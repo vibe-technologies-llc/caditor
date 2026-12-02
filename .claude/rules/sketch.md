@@ -522,7 +522,10 @@ relative to the extent.
   `offset_both_sides` runs every chain both ways), so one undoable step and one refusal naming the
   first chain that fails. `Chain::outline` joins offset curves: smooth joints meet, line corners
   meet sharp, a convex corner with an arc gets a round arc about the original corner, a concave one
-  is trimmed where the carriers cross.
+  is trimmed where the carriers cross. Two lines running on along one line (a side split in two)
+  meet with only the `Coincident` (`Joint::Straight`, since `Tangent` refuses two lines): the
+  second is `Parallel` to its original with its start on the normal through the original joint
+  (`OnDirection`, `square`), so it neither slides nor repeats the first's distance.
   - A closing notch or tab is dropped (`Chain::settle`, repeated until nothing more drops): an arc
     whose offset shrinks to nothing (`Vanished`) and, each round, the stretch the joints trim back
     the furthest past nothing (`UsedUp`, its `run_along` the untrimmed offset at or below the
@@ -543,7 +546,10 @@ relative to the extent.
   - `offset` holds the distance with the typed expression on the first curve and after every sharp
     corner; after a smooth joint or round corner it follows from the `Tangent` there, so a line only
     gets `Parallel` and an arc nothing. A closed chain's closing `Coincident` is added last, so the
-    one relation a loop repeats is never a whole redundant constraint.
+    one relation a loop repeats is never a whole redundant constraint. A closed outline with a
+    sharp corner is added starting after one (`Outline::held_start`, the returned curves still in
+    the outline's order), since a first curve after a smooth joint would hold its distance on top
+    of that joint's `Tangent` and pin the original by one degree of freedom.
   - The free ends of an open chain are held (`hold_free_ends`): the offset's first and last end
     point lies on the normal of the original end, a `Perpendicular through` (`OnDirection` with
     `square`) the original end for a line and a `Parallel through` the arc's centre along a

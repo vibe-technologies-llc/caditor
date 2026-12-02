@@ -193,6 +193,137 @@ fn a_rectangle_offset_outwards_stays_a_rectangle_its_distance_away_when_it_widen
 }
 
 #[test]
+fn a_side_split_into_two_lines_running_on_offsets_into_two_lines_meeting_on_one_line() {
+    let corners = [
+        Point2::ZERO,
+        Point2::new(40.0, 0.0),
+        Point2::new(40.0, 10.0),
+        Point2::new(40.0, 20.0),
+        Point2::new(0.0, 20.0),
+    ];
+
+    for first in 0..corners.len() {
+        let mut turned = corners;
+
+        turned.rotate_left(first);
+        assert_split_side_offsets_cleanly(&turned);
+    }
+}
+
+fn assert_split_side_offsets_cleanly(corners: &[Point2; 5]) {
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let sides: Vec<EntityId> = (0..corners.len())
+        .map(|index| sketch.add_line(corners[index], corners[(index + 1) % corners.len()]))
+        .collect();
+
+    for index in 0..sides.len() {
+        let (_, end) = ends(&sketch, sides[index]);
+        let (start, _) = ends(&sketch, sides[(index + 1) % sides.len()]);
+
+        sketch
+            .add_constraint(Constraint::Coincident(end, start))
+            .unwrap();
+    }
+
+    let freedom = solve(&sketch).solution.degrees_of_freedom();
+    let inside = sketch.offset_chain(&sides).unwrap().default_side().other();
+
+    let copies = sketch.offset(&sides, inside, 2.0, mm(2.0)).unwrap();
+
+    assert_eq!(copies.len(), 5);
+    assert_eq!(count_of(&sketch, "Tangent"), 0);
+
+    assert_corners(
+        &corner_positions(&sketch, &copies),
+        &[
+            (2.0, 2.0),
+            (38.0, 2.0),
+            (38.0, 10.0),
+            (38.0, 18.0),
+            (2.0, 18.0),
+        ],
+    );
+
+    let solved = solve(&sketch);
+
+    assert_clean(&solved);
+
+    assert_eq!(solved.solution.degrees_of_freedom(), freedom);
+
+    for (copy, side) in copies.iter().zip(&sides) {
+        let (start, end) = line_at(&solved.geometry, *copy);
+
+        assert!((distance_to_line(&solved.geometry, start, *side) - 2.0).abs() < EXACT);
+        assert!((distance_to_line(&solved.geometry, end, *side) - 2.0).abs() < EXACT);
+    }
+}
+
+#[test]
+fn a_rounded_top_over_split_sides_offsets_without_freedom_or_redundancy() {
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let top = sketch.add_line(Point2::new(-5.0, 20.0), Point2::new(5.0, 20.0));
+    let right = sketch.add_line(Point2::new(15.0, 10.0), Point2::new(15.0, 0.0));
+    let left = sketch.add_line(Point2::new(-15.0, 0.0), Point2::new(-15.0, 10.0));
+    let right_round = sketch.add_arc(
+        Point2::new(5.0, 10.0),
+        Point2::new(15.0, 10.0),
+        Point2::new(5.0, 20.0),
+    );
+    let left_round = sketch.add_arc(
+        Point2::new(-5.0, 10.0),
+        Point2::new(-5.0, 20.0),
+        Point2::new(-15.0, 10.0),
+    );
+    let right_below = sketch.add_line(Point2::new(15.0, 0.0), Point2::new(15.0, -20.0));
+    let bottom = sketch.add_line(Point2::new(15.0, -20.0), Point2::new(-15.0, -20.0));
+    let left_below = sketch.add_line(Point2::new(-15.0, -20.0), Point2::new(-15.0, 0.0));
+
+    let joins = [
+        (ends(&sketch, right).0, ends(&sketch, right_round).0),
+        (ends(&sketch, top).1, ends(&sketch, right_round).1),
+        (ends(&sketch, left).1, ends(&sketch, left_round).1),
+        (ends(&sketch, top).0, ends(&sketch, left_round).0),
+        (ends(&sketch, right_below).1, ends(&sketch, bottom).0),
+        (ends(&sketch, bottom).1, ends(&sketch, left_below).0),
+    ];
+    let held = [
+        Constraint::Horizontal(top),
+        Constraint::Vertical(right),
+        Constraint::Vertical(left),
+        Constraint::Tangent(right, right_round),
+        Constraint::Tangent(top, right_round),
+        Constraint::Tangent(left, left_round),
+        Constraint::Tangent(top, left_round),
+        Constraint::Vertical(right_below),
+        Constraint::Horizontal(bottom),
+        Constraint::Vertical(left_below),
+    ];
+
+    for (a, b) in joins {
+        sketch.add_constraint(Constraint::Coincident(a, b)).unwrap();
+    }
+    for constraint in held {
+        sketch.add_constraint(constraint).unwrap();
+    }
+
+    let freedom = solve(&sketch).solution.degrees_of_freedom();
+    let curves = sketch.offset_chain_through(top);
+    let inside = sketch.offset_chain(&curves).unwrap().default_side().other();
+
+    assert_eq!(curves.len(), 8);
+
+    sketch.offset(&curves, inside, 2.5, mm(2.5)).unwrap();
+
+    let solved = solve(&sketch);
+
+    assert_clean(&solved);
+
+    assert_eq!(solved.solution.degrees_of_freedom(), freedom);
+}
+
+#[test]
 fn an_offset_by_an_expression_keeps_it_in_every_dimension_it_adds() {
     let Rectangle {
         mut sketch, sides, ..

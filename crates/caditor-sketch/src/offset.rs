@@ -488,11 +488,12 @@ enum Joint {
     Sharp,
     Tangent,
     Concentric,
+    Straight,
 }
 
 impl Joint {
     fn carries_distance(self) -> bool {
-        matches!(self, Self::Tangent | Self::Concentric)
+        matches!(self, Self::Tangent | Self::Concentric | Self::Straight)
     }
 }
 
@@ -511,6 +512,43 @@ pub struct Outline {
 }
 
 impl Outline {
+    fn held_start(&self) -> usize {
+        let Some(closing) = self.joints.last().filter(|_| self.closed) else {
+            return 0;
+        };
+        let sharp = self.joints.iter().position(|joint| *joint == Joint::Sharp);
+        let held = match sharp {
+            Some(_) if *closing == Joint::Sharp => return 0,
+            Some(sharp) => sharp,
+            None if *closing != Joint::Straight => return 0,
+            None => match self
+                .joints
+                .iter()
+                .position(|joint| *joint != Joint::Straight)
+            {
+                Some(held) => held,
+                None => return 0,
+            },
+        };
+
+        (held + 1) % self.parts.len().max(1)
+    }
+
+    fn started_at(&self, first: usize) -> Self {
+        let mut parts = self.parts.clone();
+        let mut joints = self.joints.clone();
+
+        if first < parts.len() && first < joints.len() {
+            parts.rotate_left(first);
+            joints.rotate_left(first);
+        }
+        Self {
+            parts,
+            joints,
+            ..self.clone()
+        }
+    }
+
     pub fn faceted(&self, faceting: Faceting) -> Vec<Vec<Point2>> {
         if let Some(points) = &self.fitted {
             return SplineKind::fit(self.closed)
@@ -1017,6 +1055,8 @@ impl Chain {
 
             return Ok(Junction::Meet(if concentric {
                 Joint::Concentric
+            } else if before.is_line() && after.is_line() {
+                Joint::Straight
             } else {
                 Joint::Tangent
             }));
@@ -1689,6 +1729,8 @@ impl Sketch {
         outline: &Outline,
         value: Expression,
     ) -> Result<Vec<EntityId>, SketchError> {
+        let turn = outline.held_start();
+        let outline = &outline.started_at(turn);
         let mut made = Vec::with_capacity(outline.parts.len());
 
         for part in &outline.parts {
@@ -1701,13 +1743,19 @@ impl Sketch {
             let Some(original) = chain.elements.get(element) else {
                 continue;
             };
-            let carried = index
+            let joint_before = index
                 .checked_sub(1)
                 .and_then(|previous| outline.joints.get(previous))
-                .is_some_and(|joint| joint.carries_distance());
-            if carried {
+                .copied();
+
+            if joint_before.is_some_and(Joint::carries_distance) {
                 if original.course.is_line() {
                     self.add_constraint(Constraint::Parallel(original.curve, piece.curve))?;
+                }
+                if joint_before == Some(Joint::Straight)
+                    && let Some(start) = piece.first
+                {
+                    self.hold_end_on_normal(original, original.start, start)?;
                 }
             } else {
                 self.hold_offset(original, piece, value.clone())?;
@@ -1750,7 +1798,11 @@ impl Sketch {
         {
             self.join_offset_parts(&made, index, 0, *joint)?;
         }
-        Ok(made.iter().map(|piece| piece.curve).collect())
+
+        let mut curves: Vec<EntityId> = made.iter().map(|piece| piece.curve).collect();
+
+        curves.rotate_right(turn);
+        Ok(curves)
     }
 
     fn add_offset_part(&mut self, chain: &Chain, part: &Part) -> Result<Piece, SketchError> {
