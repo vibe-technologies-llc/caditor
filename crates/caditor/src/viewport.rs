@@ -5693,12 +5693,15 @@ impl ViewportState {
                             format!("Cut {what}"),
                         );
 
+                        let cut = selected
+                            .iter()
+                            .copied()
+                            .filter(|entity| !entity.is_reference())
+                            .collect();
+
                         transaction.remove_sketch_items(
                             feature,
-                            selected
-                                .iter()
-                                .copied()
-                                .filter(|entity| !entity.is_reference()),
+                            sketch_tools::with_their_points(sketch, cut),
                             [],
                         );
                         self.selection.clear();

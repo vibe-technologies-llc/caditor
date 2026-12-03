@@ -171,7 +171,10 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
 - A primary drag elsewhere draws a box: left to right a window taking what lies inside (curves
   faceted as drawn, `app.md`), right to left a crossing box; with Select and a lasso on, a freehand
   outline (`app-input.md`). It replaces the selection (Shift or Ctrl adds); a point is left out when a
-  curve it belongs to was taken. Double-clicking a curve (no tool) selects its chain, the lines and
+  curve it belongs to was taken. Delete and Cut take the selected curves' points too
+  (`sketch_tools::with_their_points`), except the origin and any point a curve, text or gear that
+  stays still uses, so a box and Delete leave no lone points behind (`remove_sketch_items` alone
+  removes a curve and keeps its points). Double-clicking a curve (no tool) selects its chain, the lines and
   arcs joined end to end that Offset would take (`Sketch::offset_chain_through`).
 - Select what is still free (`Command::SelectFree`, `sketch_drag::select_free`) selects points and
   curves not `EntityState::FullyConstrained` in the settled solution (`Model::settled_solution`),

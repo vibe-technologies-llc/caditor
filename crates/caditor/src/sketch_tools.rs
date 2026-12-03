@@ -1362,9 +1362,52 @@ pub fn remove_items(
     constraints: Vec<ConstraintId>,
 ) -> Transaction {
     let mut transaction = settled_transaction(model, feature, label);
+    let entities = match edited_sketch(model, feature) {
+        Some(sketch) => with_their_points(sketch, entities),
+        None => entities,
+    };
 
     transaction.remove_sketch_items(feature, entities, constraints);
     transaction.finish()
+}
+
+pub fn edited_sketch(model: &Model, feature: FeatureId) -> Option<&Sketch> {
+    model.document().feature(feature)?.kind.sketch()
+}
+
+pub fn with_their_points(sketch: &Sketch, entities: Vec<EntityId>) -> Vec<EntityId> {
+    let doomed: BTreeSet<EntityId> = entities.iter().copied().collect();
+
+    let their_points: BTreeSet<EntityId> = entities
+        .iter()
+        .filter_map(|id| sketch.entity(*id))
+        .flat_map(Entity::points)
+        .filter(|point| !point.is_reference() && !doomed.contains(point))
+        .collect();
+
+    if their_points.is_empty() {
+        return entities;
+    }
+
+    let used_by_kept_curves: BTreeSet<EntityId> = sketch
+        .entities()
+        .filter(|(user, _)| !doomed.contains(user))
+        .flat_map(|(_, entity)| entity.points())
+        .filter(|point| their_points.contains(point))
+        .collect();
+    let left_unused = their_points.into_iter().filter(|point| {
+        !used_by_kept_curves.contains(point)
+            && sketch
+                .texts_using(*point)
+                .iter()
+                .all(|text| doomed.contains(text))
+            && sketch
+                .gears_using(*point)
+                .iter()
+                .all(|gear| doomed.contains(gear))
+    });
+
+    entities.into_iter().chain(left_unused).collect()
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1660,6 +1703,44 @@ mod tests {
 
     fn measure(value: f64, unit: Unit) -> Expression {
         Expression::Measure(value, unit)
+    }
+
+    #[test]
+    fn deleting_curves_takes_their_points_unless_a_kept_curve_still_uses_them() {
+        let mut f = fixture();
+
+        let Some(&Entity::Circle { center, .. }) = f.sketch.entity(f.circle) else {
+            panic!("expected a circle");
+        };
+        let far = f.sketch.add_point(Point2::new(-10.0, 0.0));
+        let sharing = EntityId::from_raw(f.sketch.next_id());
+
+        f.sketch
+            .insert_entity(
+                sharing,
+                Entity::Line {
+                    start: f.slanted_end,
+                    end: far,
+                },
+            )
+            .unwrap();
+
+        let deleted = with_their_points(&f.sketch, vec![f.slanted, f.circle, EntityId::ORIGIN]);
+
+        assert!(deleted.contains(&f.slanted_start));
+        assert!(deleted.contains(&center));
+        assert!(!deleted.contains(&f.slanted_end));
+        assert!(!deleted.contains(&far));
+        assert_eq!(
+            deleted.iter().filter(|id| **id == EntityId::ORIGIN).count(),
+            1
+        );
+
+        let both = with_their_points(&f.sketch, vec![f.slanted, sharing]);
+
+        assert!(both.contains(&f.slanted_end));
+        assert!(both.contains(&far));
+        assert_eq!(with_their_points(&f.sketch, vec![f.lone]), vec![f.lone]);
     }
 
     #[test]
