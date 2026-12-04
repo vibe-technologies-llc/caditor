@@ -134,15 +134,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Modelling
 
-- [medium · easy] Session isolation (`visibility::Drawn`, `ViewportState::drawn`) still does not
-  reach the tools that pick bodies by the hide flags alone (`visibility::is_shown`): sketch body
-  snaps (`body_snap.rs`, `Basis::of`) offer points on bodies isolation leaves out, the default
-  targets with nothing selected (`body_selection::standing_bodies`, `tree_or_standing`: Fillet,
-  Shell, Move) take them, and so do `combine_tools.rs`, `solid_tools.rs`, `hole_tools.rs`,
-  `rib_tools.rs`, `pattern_tools.rs`, `sketch_pattern_tools.rs`, `feature_fields.rs`,
-  `projecting.rs`, `body_reach.rs` and a restored selection set (`selection_sets.rs`). Pass them a
-  `Drawn`. Done when a UI test isolating one of two bodies gets no snap on the other and Fillet with
-  nothing selected offers only the isolated body (builder).
 - [low · easy] A hole's middle search (`hole_tools.rs`, `deepest_point`) can count a grid point on
   the face's lowest row as inside when the sampled outline's vertices carry rounding noise, so a
   face too thin for any spot can still yield one at some turns (a 0.2 mm L tilted about 17 degrees
