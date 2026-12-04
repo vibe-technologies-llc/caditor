@@ -155,11 +155,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   never found (`field.rs:1243`). Hold the position through a dimension the marker can reach, or
   build the named transaction in the row as `Held` rows do. Done when typing `w = 20 mm` in
   Position X adds `w` and places the hole (builder).
-- [medium · easy] A Move ring's readout can name the wrong turn: `moved_words`
-  (`move_manipulator.rs:928`) reads `(now * start.inverse()).to_axis_angle()` without taking the
-  shorter branch, so with Turn about Z stored as 270° a +5° drag about X reads "Turn about X
-  -355°". Negate the relative rotation when its `w` is negative. Done when `moved_words` for
-  `from_turns = [0, 0, 270]` and a 5° X turn says +5 (builder).
 - [medium · easy] Measure's mass card of a body without a mesh (body preparation cancelled, or
   meshing failed) says "Working out this body's mass properties." forever and the totals card is
   missing without a word (`measure_panel.rs:652`). Tell queued, stopped and failed apart and count
@@ -231,12 +226,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   as a parameter named `full`, so such a model starts the next revolve one-sided. Store the full
   turn apart from expressions. Done when `Starts::resolving` with a parameter `full` gives no angle
   (builder).
-- [low · easy] Move's Axis segment turns a selection refusal into the Z axis silently
-  (`move_tools::first_axis`, `move_tools.rs:401`: two axes or a later one selected give "about Z"),
-  and switching Centre to Axis keeps the X, Y and Z turns, which `placed` then applies about the
-  axis's origin while the manipulator stands at the foot of the unturned centre
-  (`move_manipulator.rs:253`), off the body. Show the refusal as `axis_change` does and place the
-  manipulator from the whole placement. Done when two axes selected refuse in words (builder).
 - [low · easy] Section fields are keyed by card position (`section_panel.rs:163`, `:219`), so
   removing a plane gives the next plane's field the removed one's invalid draft with its error.
   Key them by a stable id per plane. Done when removing plane 1 leaves plane 2's draft with it
