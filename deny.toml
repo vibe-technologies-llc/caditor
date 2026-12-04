@@ -81,7 +81,6 @@ skip = [
         crate = "foldhash@0.1.5",
         reason = "petgraph under arboard's Wayland clipboard (wl-clipboard-rs) has not moved to 0.2"
     },
-    { crate = "getrandom@0.3.4", reason = "ahash 0.8 has not moved to getrandom 0.4" },
     {
         crate = "hashbrown@0.15.5",
         reason = "petgraph under arboard's Wayland clipboard (wl-clipboard-rs) has not moved to 0.17"
@@ -89,14 +88,6 @@ skip = [
     {
         crate = "hashbrown@0.16.1",
         reason = "accesskit and gpu-allocator have not moved to hashbrown 0.17"
-    },
-    {
-        crate = "jiff@0.2.46",
-        reason = "env_logger 0.11's humantime timestamps have not moved to jiff 1"
-    },
-    {
-        crate = "jiff-core@0.1.8",
-        reason = "env_logger 0.11's humantime timestamps have not moved to jiff 1"
     },
     { crate = "linux-raw-sys@0.4.15", reason = "rustix 0.38 under winit's calloop 0.13" },
     { crate = "miniz_oxide@0.8.9", reason = "png 0.18 has not moved to miniz_oxide 0.9" },
@@ -129,6 +120,14 @@ skip = [
     { crate = "zbus@5.19.0", reason = "accesskit_unix under egui-winit still uses zbus 5" },
     { crate = "zbus_macros@5.19.0", reason = "accesskit_unix under egui-winit still uses zbus 5" },
     { crate = "windows-sys@0.52.0", reason = "winit 0.30 on Windows" },
+    {
+        crate = "windows-link@0.101.0",
+        reason = "anstream's console crates and arboard's os_pipe moved to windows-sys 0.101 ahead of winit and wgpu"
+    },
+    {
+        crate = "windows-sys@0.101.0",
+        reason = "anstream's console crates and arboard's os_pipe moved to windows-sys 0.101 ahead of winit and wgpu"
+    },
     {
         crate = "windows-sys@0.59.0",
         reason = "rustix 0.38 under winit's calloop 0.13, reached through its Windows target table"
