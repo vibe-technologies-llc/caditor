@@ -61,7 +61,7 @@ env_logger = {
     features = ["auto-color", "humantime"]
 }
 glam = "0.34.3"
-graviola = "0.4.5"
+graviola = "0.4.6"
 half = { version = "2.7.1", default-features = false }
 image = {
     version = "0.25.10",
@@ -85,7 +85,7 @@ png = "0.18.1"
 pollster = "1.0.3"
 raw-window-handle = "0.6.2"
 rayon-core = "1.13.0"
-rustls-graviola = "0.4.0"
+rustls-graviola = "0.4.6"
 rfd = { version = "0.18.0", default-features = false }
 roxmltree = { version = "0.21.2", default-features = false, features = ["std"] }
 rustix = { version = "1.1.6", default-features = false }
