@@ -1446,6 +1446,10 @@ impl Files {
         self.opening.is_some()
     }
 
+    fn leaving(&self) -> bool {
+        self.closing.is_some() || self.quit
+    }
+
     pub fn should_quit(&self) -> bool {
         self.quit
     }
@@ -1720,7 +1724,7 @@ impl Files {
                 let Some((replacement, session)) = self.confirm_replace.take() else {
                     return;
                 };
-                if !confirmed {
+                if !confirmed || self.leaving() {
                     self.drop_replacement(&replacement);
                 } else if session != model.session() {
                     self.drop_replacement(&replacement);
@@ -2469,9 +2473,11 @@ impl Files {
                 "caditor could not look for unsaved work from an earlier session. It will look \
                  again the next time it starts.",
             )),
+            Event::SaveTargetChecked { .. } if self.leaving() => self.after_save = None,
             Event::SaveTargetChecked { target, session } => {
                 self.save_target_checked(target, session, model);
             }
+            Event::TemplateTargetChecked { .. } if self.leaving() => {}
             Event::TemplateTargetChecked { target, session } => {
                 self.template_target_checked(target, session, model);
             }
@@ -2482,6 +2488,7 @@ impl Files {
                      change one again to retry saving."
                 )));
             }
+            Event::OutputChecked { output, .. } if self.leaving() => self.drop_output(&output),
             Event::OutputChecked {
                 output,
                 replaced,

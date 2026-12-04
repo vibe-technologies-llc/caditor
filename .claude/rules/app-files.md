@@ -99,7 +99,9 @@ paths:
   Save As target check (`Event::SaveTargetChecked`), an output's check (`Event::OutputChecked`,
   Export again included) and the "Replace …?" confirmation (`confirm_replace`) carry the pick's
   session; arriving after another model opened they write nothing and say so
-  (`not_written_for_another_model`).
+  (`not_written_for_another_model`). Once the storage worker is closing or the app is quitting
+  (`Files::leaving`), those checks, the template target check and a confirmed "Replace …?" are
+  dropped silently and write nothing: Don't save chosen while one still ran wins over it.
 - A recovery offer leaves the list only when its discard succeeded; a failure keeps the card, worded
   through `caditor_file::DiscardError` (`DiscardFailure` adds a crashed job). A journal already gone
   counts as discarded. When recovery offers entries, the dialog footer offers **Discard all…**

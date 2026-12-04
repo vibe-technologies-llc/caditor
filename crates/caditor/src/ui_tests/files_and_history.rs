@@ -935,6 +935,69 @@ fn an_export_checked_after_another_model_opened_writes_nothing_and_says_so() {
     assert!(!root.join("plate.stl").exists());
 }
 
+#[test]
+fn a_save_as_checked_after_dont_save_was_chosen_writes_nothing() {
+    let dir = TempDir::new().unwrap();
+    let root = canonical(&dir);
+    let copy = root.join("copy.caditor");
+    let mut harness = Harness::with_directories(Some(root.as_path()));
+
+    add_parameters(&mut harness, &["depth"]);
+
+    assert!(harness.files.wait_for_jobs(FILE_TIMEOUT));
+
+    let release = harness.files.hold_jobs();
+
+    harness.answer_dialog(Some(copy.clone()));
+    harness.command(FileCommand::SaveAs);
+    harness.command(FileCommand::Quit);
+    harness.wait_until("the unsaved changes are asked about", |harness| {
+        harness.shows("Save changes to “Untitled”?")
+    });
+    harness.click("Close without saving");
+    release.send(()).unwrap();
+    harness.wait_until("caditor quits", |harness| harness.files.should_quit());
+
+    assert!(harness.files.wait_for_jobs(FILE_TIMEOUT));
+
+    harness.settle();
+
+    assert!(!copy.exists());
+    assert!(harness.model.path().is_none());
+}
+
+#[test]
+fn an_export_checked_after_dont_save_was_chosen_writes_nothing() {
+    let dir = TempDir::new().unwrap();
+    let root = canonical(&dir);
+    let mut harness = Harness::with_directories(Some(root.as_path()));
+
+    extruded_plate(&mut harness);
+
+    assert!(harness.files.wait_for_jobs(FILE_TIMEOUT));
+
+    let release = harness.files.hold_jobs();
+
+    harness.command(FileCommand::Export(ExportCommand::Show));
+    harness.click("STL");
+    harness.answer_dialog(Some(root.join("plate")));
+    harness.click("Export…");
+    harness.command(FileCommand::Quit);
+    harness.wait_until("the unsaved changes are asked about", |harness| {
+        harness.shows("Save changes to “Untitled”?")
+    });
+    harness.click("Close without saving");
+    release.send(()).unwrap();
+    harness.wait_until("caditor quits", |harness| harness.files.should_quit());
+
+    assert!(harness.files.wait_for_jobs(FILE_TIMEOUT));
+
+    harness.settle();
+
+    assert!(!harness.files.exports_running());
+    assert!(!root.join("plate.stl").exists());
+}
+
 fn plate_saved_twice(dir: &TempDir) -> Harness {
     let plate = Sample::Plate.document().unwrap();
     let mut harness = Harness::starting(Some(dir.path()), plate, Workspace::new());
