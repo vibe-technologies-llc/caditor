@@ -132,15 +132,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   bounding edge between two samples is cut only where the slopes at both samples show the turn
   (`turning_points`), not where two folds share the gap.
 
-## Modelling
-
-- [low · easy] A hole's middle search (`hole_tools.rs`, `deepest_point`) can count a grid point on
-  the face's lowest row as inside when the sampled outline's vertices carry rounding noise, so a
-  face too thin for any spot can still yield one at some turns (a 0.2 mm L tilted about 17 degrees
-  did; `a_thin_slanted_l_leaves_no_spot_for_the_search_to_find` uses 41 degrees). Test points
-  against the outline with the kernel's tolerance. Done when that test holds at 17 degrees too
-  (builder).
-
 ## Sketch solver
 
 - [medium · hard] A sketch with a closed centripetal spline tangent to a line at one of its fit
