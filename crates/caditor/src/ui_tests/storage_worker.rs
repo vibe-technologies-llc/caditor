@@ -4,7 +4,7 @@ use caditor_file::{Inspection, JournalFailure};
 use egui::{Key, Modifiers};
 use tempfile::TempDir;
 
-use super::{FILE_TIMEOUT, Harness, canonical};
+use super::{FILE_TIMEOUT, Harness, canonical, extruded_plate};
 use crate::{app, files::FileCommand};
 
 const WRITER_STOPPED: &str =
@@ -165,6 +165,45 @@ fn a_save_the_stopped_worker_cannot_take_is_reported_as_failed_and_the_next_try_
     assert_eq!(
         caditor_file::load(&path).unwrap().document,
         *harness.model.document()
+    );
+}
+
+#[test]
+fn a_failed_save_stays_on_the_bar_when_the_size_readout_is_copied() {
+    let dir = TempDir::new().unwrap();
+    let (mut harness, _) = started(&dir);
+    let path = canonical(&dir).join("plate.caditor");
+
+    let (_, top) = extruded_plate(&mut harness);
+
+    harness.select([top]);
+    harness.frame();
+    harness.frame();
+
+    harness.model.stop_storage_worker();
+    harness.model.save_to(path);
+    harness.frame();
+
+    assert!(harness.shows(WRITER_STOPPED));
+
+    let readout = harness
+        .texts
+        .iter()
+        .find(|(text, _)| text.contains("mm²"))
+        .map(|(text, rect)| (text.clone(), rect.center()))
+        .expect("the status bar shows the selected face's size");
+
+    harness.click_screen(readout.1);
+    harness.frame();
+
+    assert_eq!(harness.clipboard.as_deref(), Some(readout.0.as_str()));
+    assert!(harness.shows(WRITER_STOPPED));
+    assert_eq!(harness.model.notice().unwrap().text, WRITER_STOPPED);
+    assert!(
+        harness
+            .model
+            .recorded_notices()
+            .any(|recorded| recorded.notice.text == format!("Copied {}.", readout.0))
     );
 }
 

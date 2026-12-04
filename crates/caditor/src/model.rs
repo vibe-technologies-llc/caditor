@@ -990,8 +990,19 @@ impl Model {
             });
             self.recorded_notices.truncate(MAX_RECORDED_NOTICES);
         }
+        if self.save_failure_stands_against(&notice) {
+            return;
+        }
         self.notice = Some(notice);
         self.notice_passes = false;
+    }
+
+    fn save_failure_stands_against(&self, notice: &Notice) -> bool {
+        notice.kind == NoticeKind::Info
+            && self
+                .save_failure
+                .as_ref()
+                .is_some_and(|failure| self.notice.as_ref() == Some(failure))
     }
 
     pub fn show_passing(&mut self, notice: Notice) {
