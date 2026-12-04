@@ -298,7 +298,7 @@ PKCE, so whether its server takes this has not been verified (`docs/DECISIONS.md
   (`CloudSending::named`, keyed by the model's session) or Untitled, and Send and open (plain:
   Send) rightmost. `CloudNameCommand::{Edit, Send, Cancel}` drive it; Enter
   sends. The name is trimmed, a trailing `.step` in any case is dropped and `.step` appended
-  (`NameRefusal::Empty`, `UnsafeCharacter` refuse in a callout and disable Send). It travels as
+  (`NameRefusal::Empty`, `UnsafeCharacter`, `TrailingDot` and `DeviceName`, the downloads' `is_device_name`, refuse in a callout and disable Send). It travels as
   `Stage::Preparing`'s and `Event::CloudSendPrepared`'s `name` into `cloud_send_prepared`, which
   uses it for the file in place of `export::named_for`; a model that was replaced meanwhile sends
   nothing and says so. A saved model keeps its own name and never asks.
@@ -340,10 +340,12 @@ PKCE, so whether its server takes this has not been verified (`docs/DECISIONS.md
   vN.step` for a version, `Design - Part.step` for a part, the upload's own name with its format's
   extension). The hash covers project, item id and, for a version, the version id, for a part, the
   part id, so a version or a part never replaces the tip's file. One runs at a time; Cancel stops it
-  between and inside steps. The finished file reaches the model as `FileCommand::Drop`, so every
-  import rule in `app-files.md` applies (the extension picks STEP, mesh or drawing import; report,
-  placement, one change per body, Reload import from its file); a refused drop leaves the file where
-  it is. A file is named after its item so the body is.
+  between and inside steps. The finished file reaches the model as `FileCommand::ImportDownload`,
+  which queues it in `queued_imports` marked `downloaded`, so every import rule in `app-files.md`
+  applies (the extension picks STEP, mesh or drawing import; report, placement, one change per
+  body, Reload import from its file) and it waits, unrefused, for an import running and for any
+  blocking dialog (`Files::is_blocking`) to close; a queued file for another model is dropped, and
+  stays where it is. A file is named after its item so the body is.
 - Sending is one job (`SendJob`) of a `Shipment` (a `Destination` of service, folder and the
   folder's name for words, the file name and the exported STEP file), run at most one at a time per
   service (`Linked::sending`, `Send` with `SendStage`: `Starting`, `Uploading`, `Translating`,

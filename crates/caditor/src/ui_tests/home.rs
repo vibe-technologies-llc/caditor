@@ -607,6 +607,34 @@ fn clicking_a_design_converts_downloads_and_imports_it_in_one_go() {
 }
 
 #[test]
+fn a_download_finishing_while_the_export_dialog_is_open_is_imported_once_it_closes() {
+    let dir = TempDir::new().unwrap();
+    let downloaded = dir.path().join("Frame.step");
+
+    fs::write(&downloaded, plate_step()).unwrap();
+
+    let mut harness = Harness::with_directories(Some(dir.path()));
+
+    let before = harness.document().features().len();
+
+    harness.command(FileCommand::Export(ExportCommand::Show));
+    harness.command(FileCommand::ImportDownload(downloaded));
+    harness.settle();
+
+    assert!(harness.files.is_blocking());
+    assert_eq!(harness.document().features().len(), before);
+
+    harness.command(FileCommand::Export(ExportCommand::Hide));
+    harness.wait_until("the download is imported", |harness| {
+        harness.document().features().len() > before
+    });
+    harness.settle();
+
+    assert_eq!(harness.document().features().len(), before + 1);
+    assert_eq!(harness.model.evaluation().failed_count(), 0);
+}
+
+#[test]
 fn a_failed_conversion_is_said_in_words_and_try_again_imports_once_it_works() {
     let dir = TempDir::new().unwrap();
     let step = plate_step();

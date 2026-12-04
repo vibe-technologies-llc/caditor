@@ -59,6 +59,10 @@ pub enum NameRefusal {
     Empty,
     #[error("A file name cannot contain {0:?}.")]
     UnsafeCharacter(char),
+    #[error("“{0}” is a name Windows keeps for a device. Choose another name.")]
+    DeviceName(String),
+    #[error("A file name cannot end with a dot.")]
+    TrailingDot,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -118,6 +122,12 @@ impl CloudNaming {
             .find(|character| character.is_control() || UNSAFE_NAME_CHARACTERS.contains(character))
         {
             return Err(NameRefusal::UnsafeCharacter(unsafe_character));
+        }
+        if stem.ends_with('.') {
+            return Err(NameRefusal::TrailingDot);
+        }
+        if cloud::is_device_name(stem) {
+            return Err(NameRefusal::DeviceName(stem.to_owned()));
         }
         Ok(format!("{stem}.{}", ExportFormat::Step.extension()))
     }

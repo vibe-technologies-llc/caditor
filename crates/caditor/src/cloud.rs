@@ -34,6 +34,7 @@ mod store;
 pub(crate) mod thumbnails;
 
 pub use self::{
+    downloads::is_device_name,
     failure::Failure,
     jobs::Opener,
     private::create_dir_all as create_private_dir_all,
@@ -1519,10 +1520,7 @@ impl Cloud {
         match outcome {
             Ok(path) => {
                 linked.import = None;
-                actions.push(Action::File(FileCommand::Drop {
-                    paths: vec![path],
-                    into: None,
-                }));
+                actions.push(Action::File(FileCommand::ImportDownload(path)));
                 self.measure_downloads();
             }
             Err(failure) if failure.is_stop() => linked.import = None,

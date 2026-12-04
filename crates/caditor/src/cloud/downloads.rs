@@ -80,7 +80,7 @@ fn within_bytes(text: &str, limit: usize) -> &str {
     text.get(..end).unwrap_or_default()
 }
 
-fn is_device_name(stem: &str) -> bool {
+pub fn is_device_name(stem: &str) -> bool {
     let base = stem
         .split('.')
         .next()

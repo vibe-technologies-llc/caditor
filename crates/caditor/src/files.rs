@@ -224,6 +224,7 @@ pub enum FileCommand {
         paths: Vec<PathBuf>,
         into: Option<FeatureId>,
     },
+    ImportDownload(PathBuf),
     OpenSample(Sample),
     ClearRecent,
     ForgetRecent(PathBuf),
@@ -1230,6 +1231,7 @@ struct Queued {
     path: PathBuf,
     into: Option<FeatureId>,
     session: u64,
+    downloaded: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1849,6 +1851,7 @@ impl Files {
                 }
             }
             FileCommand::Drop { paths, into } => self.dropped(paths, into, model),
+            FileCommand::ImportDownload(path) => self.queue_download(path, model),
             FileCommand::ClearRecent => {
                 self.missing_recent.clear();
                 self.change_recent(RecentChange::Cleared, None);
@@ -1900,6 +1903,7 @@ impl Files {
                         path,
                         into,
                         session,
+                        downloaded: false,
                     }));
                 self.import_next(model);
             }
@@ -1976,6 +1980,16 @@ impl Files {
         }
     }
 
+    fn queue_download(&mut self, path: PathBuf, model: &Model) {
+        self.queued_imports.push_back(Queued {
+            path,
+            into: None,
+            session: model.session(),
+            downloaded: true,
+        });
+        self.import_next(model);
+    }
+
     fn import_next(&mut self, model: &Model) {
         if self.importing.is_some()
             || self.arranging.is_some()
@@ -1987,7 +2001,14 @@ impl Files {
         }
 
         let session = model.session();
-        while let Some(queued) = self.queued_imports.pop_front() {
+        while let Some(queued) = self.queued_imports.front() {
+            if queued.session == session && queued.downloaded && self.is_blocking() {
+                return;
+            }
+
+            let Some(queued) = self.queued_imports.pop_front() else {
+                return;
+            };
             if queued.session == session {
                 self.import(queued.path, queued.into, model);
                 return;

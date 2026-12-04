@@ -592,6 +592,38 @@ fn a_name_that_cannot_be_a_file_name_is_told_and_cannot_be_sent() {
 }
 
 #[test]
+fn a_name_windows_keeps_for_a_device_or_ending_in_a_dot_is_told_and_cannot_be_sent() {
+    let dir = TempDir::new().unwrap();
+    let provider = sendable_provider(Some(top_folder()), Vec::new());
+
+    let (mut harness, opened) = signed_in(dir.path(), &provider, opens);
+
+    extruded_plate(&mut harness);
+    choose_the_folder_without_naming(&mut harness);
+    harness.wait_until("the name is asked", |harness| {
+        harness.shows(cloud_send::NAME_SEND)
+    });
+
+    for name in ["CON", "nul.step", "part."] {
+        type_the_name(&mut harness, name);
+
+        assert!(
+            harness.shows_containing("Windows keeps for a device")
+                || harness.shows_containing("cannot end with a dot"),
+            "{name}"
+        );
+
+        harness.click(cloud_send::NAME_SEND);
+        harness.frame();
+
+        assert!(harness.shows(cloud_send::NAME_SEND), "{name}");
+    }
+
+    assert!(provider.received().is_empty());
+    assert!(opened.lock().is_empty());
+}
+
+#[test]
 fn cancelling_the_name_sends_nothing_and_exports_nothing() {
     let dir = TempDir::new().unwrap();
     let provider = sendable_provider(Some(top_folder()), Vec::new());
