@@ -195,13 +195,16 @@ paths:
   with an untitled, unchanged copy: no path, lock or journal on the template, not in recent files,
   so editing never writes it. Unreadable parts go in the report; an unreadable template leaves a new
   empty model with a notice.
-- Save as template writes a copy without versions (`templates::save`, files worker); an appended
-  extension asks before replacing, naming the open model's own file is refused in words, and the
-  model keeps its path.
+- Save as template writes a copy without versions (`templates::save`, files worker). The files
+  worker first checks the target (`check_template_target`, `Event::TemplateTargetChecked`): the
+  open model's own file however the path reaches it (`same_file_blocking`: link, letter case), a
+  file another window holds and one with unsaved changes from an earlier session are refused in
+  words. An appended extension then asks before replacing, and the model keeps its path.
 - Preferences › General › New models › Start from (`files.default_template`, a file name, empty by
   default) makes New model start from it (`Origin::DefaultTemplate`); `Files` reads it from every
   `Settings` it is handed. A missing or unreadable default starts an empty model with a notice
-  pointing to Preferences, which shows "(not found)". The welcome's Start with an empty model
+  pointing to Preferences, which shows "(not found)"; a name holding a path separator is worded
+  apart (`UnusableTemplate::NotAFileName`) and points to the setting. The welcome's Start with an empty model
   (`FileCommand::NewEmpty`) and the startup model stay empty.
 
 ## Onboarding

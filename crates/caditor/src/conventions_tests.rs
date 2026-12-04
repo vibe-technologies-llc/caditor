@@ -1504,8 +1504,12 @@ fn the_text_error_scanner_finds_string_errors_outside_tests_only() {
 }
 
 const BLOCKING_COMPARISON: &str = "same_file_blocking";
-const OFF_THREAD_FUNCTIONS: [&str; 3] =
-    ["use caditor_file", "fn open_file(", "fn check_save_target("];
+const OFF_THREAD_FUNCTIONS: [&str; 4] = [
+    "use caditor_file",
+    "fn open_file(",
+    "fn check_save_target(",
+    "fn check_template_target(",
+];
 const HEADLESS_SOURCE: &str = "headless.rs";
 
 fn enclosing_item(lines: &[&str], index: usize) -> String {

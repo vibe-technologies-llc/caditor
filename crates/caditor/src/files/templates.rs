@@ -5,15 +5,16 @@ use std::{
     sync::Arc,
 };
 
-use caditor_document::Document;
+use caditor_document::{CancelToken, Document};
 use caditor_file::{
     FILE_EXTENSION, LoadError, Loaded, SaveError, SaveOptions, Settings, save_with,
 };
 use egui::Ui;
 
 use super::{
-    Event, FileCommand, Files, Intent, Opened, Opening, Origin, Output, Purpose, Since, WriteKind,
-    internal_load_error, with_extension,
+    Event, FileCommand, Files, Intent, Journals, Opened, Opening, Origin, Output, Purpose,
+    SaveTarget, Since, TemplateTarget, WriteKind, await_handover, check_template_target,
+    internal_load_error,
 };
 use crate::{
     commands::Command,
@@ -60,12 +61,23 @@ impl Templates {
         self.names().any(|listed| listed == name)
     }
 
-    pub fn path_of(&self, name: &str) -> Option<PathBuf> {
+    pub fn path_of(&self, name: &str) -> Result<PathBuf, UnusableTemplate> {
         let plain = Path::new(name).file_name() == Some(OsStr::new(name));
-        plain
-            .then(|| self.folder.as_ref().map(|folder| folder.join(name)))
-            .flatten()
+
+        if !plain {
+            return Err(UnusableTemplate::NotAFileName);
+        }
+        self.folder
+            .as_ref()
+            .map(|folder| folder.join(name))
+            .ok_or(UnusableTemplate::NoFolder)
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnusableTemplate {
+    NoFolder,
+    NotAFileName,
 }
 
 pub fn default_template(settings: &Settings) -> Option<String> {
@@ -179,16 +191,26 @@ impl Files {
             return;
         };
         match self.templates.path_of(&name) {
-            Some(path) => {
+            Ok(path) => {
                 self.load_template(path, Origin::DefaultTemplate, Since::now(model));
             }
-            None => {
+            Err(unusable) => {
+                let notice = match unusable {
+                    UnusableTemplate::NoFolder => format!(
+                        "Could not start from the template “{}”: caditor has no templates \
+                         folder. A new empty model was started instead.",
+                        title(&name)
+                    ),
+                    UnusableTemplate::NotAFileName => format!(
+                        "Could not start from the default template “{name}”: the setting must \
+                         be the name of a file in the templates folder, not a path. A new empty \
+                         model was started instead. Choose another default template under New \
+                         models in Preferences."
+                    ),
+                };
+
                 model.replace(Document::default(), None, None, false);
-                model.perform(Action::Inform(Notice::failure(format!(
-                    "Could not start from the template “{}”: caditor has no templates folder. \
-                     A new empty model was started instead.",
-                    title(&name)
-                ))));
+                model.perform(Action::Inform(Notice::failure(notice)));
             }
         }
     }
@@ -278,18 +300,72 @@ impl Files {
         }
     }
 
-    pub(super) fn template_target(&mut self, path: PathBuf, session: u64, model: &mut Model) {
-        let named = with_extension(path.clone());
+    pub(super) fn template_target(&mut self, path: PathBuf, session: u64, model: &Model) {
+        let current = model.path().map(Path::to_path_buf);
+        let handover = model.storage_handover();
+        let recovery_dir = self.config.recovery_dir.clone();
+        let scanning = Arc::clone(&self.scanning);
+        let failed = path.clone();
 
-        if model.path() == Some(named.as_path()) || model.path() == Some(path.as_path()) {
-            model.set_notice(Notice::warning(format!(
+        self.spawn(
+            move || {
+                await_handover(handover.as_ref());
+
+                let journals = Journals {
+                    recovery_dir: recovery_dir.as_deref(),
+                    scanning: &scanning,
+                    cancel: &CancelToken::never(),
+                };
+                Event::TemplateTargetChecked {
+                    target: check_template_target(&path, current.as_deref(), &journals),
+                    session,
+                }
+            },
+            move || Event::TemplateTargetChecked {
+                target: TemplateTarget::Refused(SaveTarget::Failed(failed)),
+                session,
+            },
+        );
+    }
+
+    pub(super) fn template_target_checked(
+        &mut self,
+        target: TemplateTarget,
+        session: u64,
+        model: &mut Model,
+    ) {
+        let refusal = match target {
+            TemplateTarget::Ready(path) => {
+                self.check_output(Output::Template { path }, session);
+                return;
+            }
+            TemplateTarget::OwnFile(path) => Notice::warning(format!(
                 "“{}” is the open model's own file, so it is already saved as that template \
                  whenever you save.",
-                display_name(Some(&named))
-            )));
-            return;
-        }
-        self.check_output(Output::Template { path }, session);
+                display_name(Some(&path))
+            )),
+            TemplateTarget::Refused(refused) => Notice::failure(match &refused {
+                SaveTarget::InUse(path) => format!(
+                    "“{}” is open in another caditor window. Close it there first, or save the \
+                     template under another name.",
+                    display_name(Some(path))
+                ),
+                SaveTarget::HasRecovery(path) => format!(
+                    "“{}” has unsaved changes from an earlier session. Open it to recover or \
+                     discard them first, or save the template under another name.",
+                    display_name(Some(path))
+                ),
+                SaveTarget::Ready(path) | SaveTarget::Confirm(path) | SaveTarget::Failed(path) => {
+                    format!(
+                        "Could not save the template “{}”: caditor ran into an internal error while \
+                     checking the location. Try again, or choose another name.",
+                        display_name(Some(path))
+                    )
+                }
+            }),
+        };
+
+        model.set_notice(refusal);
     }
 
     pub(super) fn save_template(&mut self, path: PathBuf, model: &Model) {
@@ -360,7 +436,7 @@ mod tests {
 
     use caditor_file::Settings;
 
-    use super::{Templates, default_template, title, write_default_template};
+    use super::{Templates, UnusableTemplate, default_template, title, write_default_template};
 
     #[test]
     fn a_default_template_names_a_file_inside_the_templates_folder() {
@@ -368,11 +444,17 @@ mod tests {
 
         assert_eq!(
             templates.path_of("Base.caditor"),
-            Some(Path::new("config").join("templates").join("Base.caditor"))
+            Ok(Path::new("config").join("templates").join("Base.caditor"))
         );
-        assert_eq!(templates.path_of("../Base.caditor"), None);
-        assert_eq!(templates.path_of(""), None);
-        assert_eq!(Templates::in_config(None).path_of("Base.caditor"), None);
+        assert_eq!(
+            templates.path_of("../Base.caditor"),
+            Err(UnusableTemplate::NotAFileName)
+        );
+        assert_eq!(templates.path_of(""), Err(UnusableTemplate::NotAFileName));
+        assert_eq!(
+            Templates::in_config(None).path_of("Base.caditor"),
+            Err(UnusableTemplate::NoFolder)
+        );
         assert_eq!(title("Base.caditor"), "Base");
     }
 

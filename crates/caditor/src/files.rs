@@ -694,6 +694,12 @@ enum SaveTarget {
     Failed(PathBuf),
 }
 
+enum TemplateTarget {
+    Ready(PathBuf),
+    OwnFile(PathBuf),
+    Refused(SaveTarget),
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Output {
     Export {
@@ -823,6 +829,10 @@ enum Event {
     ScanFailed,
     SaveTargetChecked {
         target: SaveTarget,
+        session: u64,
+    },
+    TemplateTargetChecked {
+        target: TemplateTarget,
         session: u64,
     },
     OutputChecked {
@@ -2440,6 +2450,9 @@ impl Files {
             )),
             Event::SaveTargetChecked { target, session } => {
                 self.save_target_checked(target, session, model);
+            }
+            Event::TemplateTargetChecked { target, session } => {
+                self.template_target_checked(target, session, model);
             }
             Event::PreferencesNotSaved { error, since } => {
                 self.stored_settings = Some(since);
@@ -4637,20 +4650,43 @@ fn check_save_target(picked: &Path, current: Option<&Path>, journals: &Journals<
     if current.is_some_and(|current| same_file_blocking(current, &target)) {
         return SaveTarget::Ready(target);
     }
-    match journals.of(&target) {
-        FileJournal::InUse => return SaveTarget::InUse(target),
-        FileJournal::Recoverable(_) => return SaveTarget::HasRecovery(target),
-        FileJournal::None => {}
-        FileJournal::SetAside(kept) => {
-            for kept in kept {
-                log::warn!("an unreadable journal was kept as {}", kept.display());
-            }
-        }
+    if let Some(refusal) = journal_refusal(journals, &target) {
+        return refusal;
     }
     if named != picked && target.exists() {
         SaveTarget::Confirm(target)
     } else {
         SaveTarget::Ready(target)
+    }
+}
+
+fn check_template_target(
+    picked: &Path,
+    current: Option<&Path>,
+    journals: &Journals<'_>,
+) -> TemplateTarget {
+    let target = canonical_location(&with_extension(picked.to_path_buf()));
+
+    if current.is_some_and(|current| same_file_blocking(current, &target)) {
+        return TemplateTarget::OwnFile(target);
+    }
+    match journal_refusal(journals, &target) {
+        Some(refusal) => TemplateTarget::Refused(refusal),
+        None => TemplateTarget::Ready(picked.to_path_buf()),
+    }
+}
+
+fn journal_refusal(journals: &Journals<'_>, target: &Path) -> Option<SaveTarget> {
+    match journals.of(target) {
+        FileJournal::InUse => Some(SaveTarget::InUse(target.to_path_buf())),
+        FileJournal::Recoverable(_) => Some(SaveTarget::HasRecovery(target.to_path_buf())),
+        FileJournal::None => None,
+        FileJournal::SetAside(kept) => {
+            for kept in kept {
+                log::warn!("an unreadable journal was kept as {}", kept.display());
+            }
+            None
+        }
     }
 }
 
