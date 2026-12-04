@@ -1044,6 +1044,54 @@ fn fitting_the_view_while_a_move_is_typed_frames_the_body_where_it_is_drawn() {
 }
 
 #[test]
+fn fitting_the_view_on_a_picked_edge_of_a_moved_body_frames_it_where_it_is_drawn() {
+    use crate::{
+        bodies::{Hold, Holds},
+        model::RecomputeStatus,
+    };
+
+    let mut harness = Harness::new();
+
+    let (plate, _) = extruded_plate(&mut harness);
+
+    let edge = Pickable::Edge {
+        body: plate,
+        edge: top_edge_along_x(&harness, plate, 0.0),
+    };
+    let holds = Holds {
+        converts: Hold::holding(),
+        ..Holds::default()
+    };
+
+    harness.select([edge]);
+    harness.use_tool_with(Key::M, Modifiers::ALT);
+    harness.settle();
+
+    let (movement, _) = open_move(&harness);
+
+    harness.draft_into_field(
+        Id::unique(("move-field", "offset", 0usize, movement)),
+        "500 mm",
+    );
+    harness.model.hold_body_work(&holds);
+    harness.key(Key::Enter, Modifiers::NONE);
+    harness.wait_until("the move is recomputed with its meshes held", |harness| {
+        harness.model.status() == RecomputeStatus::UpToDate && harness.model.bodies_pending()
+    });
+    harness.select([edge]);
+
+    run_from_palette(&mut harness, "Fit view");
+    harness.workspace.viewport.advance(super::CAMERA_SETTLE);
+    harness.frame();
+
+    let target = harness.workspace.viewport.viewpoint().target;
+
+    holds.converts.release();
+
+    assert!(target.x > 500.0, "{target:?}");
+}
+
+#[test]
 fn bodies_moved_together_are_moved_once_while_their_new_meshes_arrive() {
     use crate::{
         bodies::{Hold, Holds},

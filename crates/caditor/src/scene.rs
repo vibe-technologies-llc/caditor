@@ -3976,21 +3976,16 @@ fn pickable_points(sources: &Sources<'_>, pickable: Pickable, reference_size: f6
             })
             .flat_map(|entity| pickable_points(sources, entity, reference_size))
             .collect(),
-        Pickable::Face { body, face } => bodies
-            .get(body)
-            .and_then(|mesh| mesh.face_bounds(face))
-            .map(|bounds| bounds.corners().to_vec())
-            .unwrap_or_default(),
-        Pickable::Edge { body, edge } => bodies
-            .get(body)
-            .and_then(|mesh| mesh.edge_points(edge))
-            .map(Iterator::collect)
-            .unwrap_or_default(),
-        Pickable::Vertex { body, vertex } => bodies
-            .get(body)
-            .and_then(|mesh| mesh.vertex_position(vertex))
-            .into_iter()
-            .collect(),
+        Pickable::Face { body, face } => drawn_points(bodies, body, |mesh| {
+            mesh.face_bounds(face)
+                .map(|bounds| bounds.corners().to_vec())
+        }),
+        Pickable::Edge { body, edge } => drawn_points(bodies, body, |mesh| {
+            mesh.edge_points(edge).map(Iterator::collect)
+        }),
+        Pickable::Vertex { body, vertex } => drawn_points(bodies, body, |mesh| {
+            mesh.vertex_position(vertex).map(|point| vec![point])
+        }),
         Pickable::Datum(feature) => datum_points((document, evaluation), feature, reference_size),
         Pickable::FrameAxis { feature, axis } => displayed_frame(evaluation, feature)
             .and_then(|frame| axis.in_frame(&frame))
@@ -4062,22 +4057,53 @@ fn region_points(
         .collect()
 }
 
+fn drawn_mesh<'a>(
+    bodies: &'a BodyMeshes,
+    body: FeatureId,
+    committed: &'a BodyMesh,
+    drafts_shown: bool,
+) -> (&'a BodyMesh, Option<RigidTransform>) {
+    let shown = bodies
+        .drafted(body)
+        .filter(|_| drafts_shown)
+        .map_or(committed, |draft| draft.mesh.as_ref());
+    let placement = bodies
+        .moved()
+        .and_then(|moved| moved.placement_of(body, shown.source()));
+
+    (shown, placement)
+}
+
+fn drawn_points(
+    bodies: &BodyMeshes,
+    body: FeatureId,
+    points: impl FnOnce(&BodyMesh) -> Option<Vec<Point3>>,
+) -> Vec<Point3> {
+    let Some(committed) = bodies.get(body) else {
+        return Vec::new();
+    };
+    let (shown, placement) = drawn_mesh(bodies, body, committed, true);
+    let points = points(shown).unwrap_or_default();
+
+    match placement {
+        Some(placement) => points
+            .into_iter()
+            .map(|point| placement.apply_point(point))
+            .collect(),
+        None => points,
+    }
+}
+
 fn drawn_bounds(
     bodies: &BodyMeshes,
     body: FeatureId,
     committed: &BodyMesh,
     drafts_shown: bool,
 ) -> Option<Aabb> {
-    let shown = bodies
-        .drafted(body)
-        .filter(|_| drafts_shown)
-        .map_or(committed, |draft| draft.mesh.as_ref());
+    let (shown, placement) = drawn_mesh(bodies, body, committed, drafts_shown);
     let bounds = shown.bounds()?;
 
-    match bodies
-        .moved()
-        .and_then(|moved| moved.placement_of(body, shown.source()))
-    {
+    match placement {
         Some(placement) => {
             Aabb::from_points(bounds.corners().map(|corner| placement.apply_point(corner)))
         }

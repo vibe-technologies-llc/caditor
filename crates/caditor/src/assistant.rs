@@ -99,7 +99,10 @@ enum WorkerEvent {
         source: KeySource,
         notice: Option<Notice>,
     },
-    ClisDiscovered(BTreeMap<CliTool, CliState>),
+    ClisDiscovered {
+        generation: u64,
+        discovered: BTreeMap<CliTool, CliState>,
+    },
     TextDelta {
         turn_id: u64,
         chunk: String,
@@ -145,6 +148,7 @@ pub struct Assistant {
     pending_save: Option<PendingSave>,
     keys_requested: bool,
     clis_requested: bool,
+    discovery_generation: u64,
 }
 
 struct ActiveTurn {
@@ -192,6 +196,7 @@ impl Assistant {
             pending_save: None,
             keys_requested: false,
             clis_requested: false,
+            discovery_generation: 0,
         }
     }
 
@@ -513,6 +518,10 @@ impl Assistant {
 
     pub fn refresh_clis(&mut self, prefs: &AssistantPreferences) {
         self.clis_requested = true;
+        self.discovery_generation = self.discovery_generation.saturating_add(1);
+
+        let generation = self.discovery_generation;
+
         for tool in CliTool::ALL {
             self.clis.insert(tool, CliState::Checking);
         }
@@ -535,7 +544,10 @@ impl Assistant {
                     discovered.insert(tool, cli.discover(tool, &custom));
                 }
 
-                let _ = tx.send(WorkerEvent::ClisDiscovered(discovered));
+                let _ = tx.send(WorkerEvent::ClisDiscovered {
+                    generation,
+                    discovered,
+                });
 
                 wake();
             });
@@ -686,8 +698,13 @@ impl Assistant {
                         actions.push(Action::Inform(notice));
                     }
                 }
-                WorkerEvent::ClisDiscovered(discovered) => {
-                    self.clis = discovered;
+                WorkerEvent::ClisDiscovered {
+                    generation,
+                    discovered,
+                } => {
+                    if generation == self.discovery_generation {
+                        self.clis = discovered;
+                    }
                 }
                 WorkerEvent::TextDelta { turn_id, chunk } => {
                     let Some(active) = &self.active_turn else {

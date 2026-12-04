@@ -1,7 +1,10 @@
 use std::{
     io::ErrorKind,
     path::PathBuf,
-    sync::{Arc, atomic::AtomicBool},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Duration,
 };
 
@@ -12,6 +15,7 @@ use caditor_kernel::MeshQuality;
 use caditor_render::{AdapterPreference, GraphicsInfo, Msaa, Shading};
 use caditor_sketch::{Constraint, Sketch};
 use egui::{Event, Id, Key, Modifiers, PointerButton, Pos2, Rect};
+use parking_lot::{Condvar, Mutex};
 use tempfile::TempDir;
 
 use super::{Harness, SCREEN, sample_document};
@@ -669,18 +673,65 @@ impl CliBackend for EchoingCli {
     }
 }
 
+struct GatedCli {
+    held_program: &'static str,
+    open: Mutex<bool>,
+    opened: Condvar,
+    returned: AtomicBool,
+}
+
+impl GatedCli {
+    fn new(held_program: &'static str) -> Arc<Self> {
+        Arc::new(Self {
+            held_program,
+            open: Mutex::new(false),
+            opened: Condvar::new(),
+            returned: AtomicBool::new(false),
+        })
+    }
+
+    fn release(&self) {
+        *self.open.lock() = true;
+        self.opened.notify_all();
+    }
+}
+
+impl CliBackend for GatedCli {
+    fn discover(&self, tool: CliTool, override_path: &str) -> CliState {
+        let state = EchoingCli.discover(tool, override_path);
+
+        if override_path == self.held_program {
+            let mut open = self.open.lock();
+
+            while !*open {
+                self.opened.wait(&mut open);
+            }
+            self.returned.store(true, Ordering::SeqCst);
+        }
+        state
+    }
+
+    fn run_turn(
+        &self,
+        request: &CliTurnRequest<'_>,
+        cancel: &Arc<AtomicBool>,
+        on_text: &mut dyn FnMut(String),
+    ) -> Result<CliTurnResult, AssistantFailure> {
+        EchoingCli.run_turn(request, cancel, on_text)
+    }
+}
+
 fn assistant_harness(keyring: Arc<dyn AiKeyring>) -> Harness {
+    assistant_harness_with(keyring, Arc::new(EchoingCli))
+}
+
+fn assistant_harness_with(keyring: Arc<dyn AiKeyring>, cli: Arc<dyn CliBackend>) -> Harness {
     let mut harness = Harness::new();
 
     let preferences = harness.workspace.preferences.assistant.clone();
 
     harness.workspace.assistant.set_services(
-        AssistantServices::for_tests(
-            Arc::new(ScriptedTransport::default()),
-            Arc::new(EchoingCli),
-            keyring,
-            None,
-        ),
+        AssistantServices::for_tests(Arc::new(ScriptedTransport::default()), cli, keyring, None),
         &preferences,
     );
     harness.wait_until("the assistant's programs are first looked for", |harness| {
@@ -820,4 +871,37 @@ fn undoing_restore_defaults_finds_the_assistants_custom_cli_again() {
         harness.workspace.preferences.assistant.claude_cli,
         "/opt/tools/claude"
     );
+}
+
+#[test]
+fn a_late_program_lookup_does_not_overwrite_a_newer_one() {
+    let cli = GatedCli::new("/old/bin/codex");
+    let mut harness = assistant_harness_with(FakeAiKeyring::reachable(), Arc::clone(&cli) as _);
+
+    let mut preferences = harness.workspace.preferences.assistant.clone();
+
+    preferences.codex_cli = "/old/bin/codex".to_owned();
+    harness.workspace.assistant.refresh_clis(&preferences);
+
+    preferences.codex_cli = "/new/bin/codex".to_owned();
+    harness.workspace.assistant.refresh_clis(&preferences);
+
+    let newer = PathBuf::from("/new/bin/codex");
+
+    harness.wait_until("the newer lookup lands", |harness| {
+        found_cli(harness, CliTool::CodexCli).as_ref() == Some(&newer)
+    });
+
+    cli.release();
+
+    harness.wait_until("the older lookup returns", |_| {
+        cli.returned.load(Ordering::SeqCst)
+    });
+
+    for _ in 0..20 {
+        std::thread::sleep(Duration::from_millis(5));
+        harness.frame();
+    }
+
+    assert_eq!(found_cli(&harness, CliTool::CodexCli), Some(newer));
 }
