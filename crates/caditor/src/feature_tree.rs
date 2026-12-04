@@ -11,7 +11,7 @@ use caditor_document::{
     MissingInput, PatternKind, PrimitiveKind, RollbackBar, SketchFeature, SolidFeature,
     SolidResult, Transaction, TreeRow,
 };
-use caditor_expression::Expression;
+use caditor_expression::{Dimension, Expression};
 use caditor_sketch::{Constraint, ConstraintId, Redundancy, Sketch, SketchSolution};
 use egui::{
     Align, Align2, Area, Color32, CursorIcon, FontId, Frame, Id, Key, Label, Modifiers, Order,
@@ -4236,7 +4236,15 @@ fn constraint_row(
         },
     );
     if let Some(expression) = definition.dimension() {
-        dimension_field(ui, card, state, actions, constraint, expression, label);
+        dimension_field(
+            ui,
+            card,
+            state,
+            actions,
+            (constraint, definition.dimension_kind()),
+            expression,
+            label,
+        );
     }
 }
 
@@ -4245,7 +4253,7 @@ fn dimension_field(
     card: &SketchCard<'_>,
     state: &mut PanelState,
     actions: &mut Vec<Action>,
-    constraint: ConstraintId,
+    (constraint, dimension): (ConstraintId, Option<Dimension>),
     expression: &Expression,
     label: Id,
 ) {
@@ -4296,6 +4304,7 @@ fn dimension_field(
             && let Some(preview) = field::value_preview(
                 model.parameters(),
                 field::shown_value(document, &target.owner(), expression),
+                dimension,
                 model.units(),
             )
         {

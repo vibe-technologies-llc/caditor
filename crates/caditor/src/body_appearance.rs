@@ -898,7 +898,7 @@ impl Panel<'_> {
                     .as_ref()
                     .filter(|_| field.error.is_none())
                     .and_then(|density| {
-                        field::value_preview(model.parameters(), density, model.units())
+                        field::value_preview(model.parameters(), density, None, model.units())
                     });
 
                 if let Some(preview) = preview {

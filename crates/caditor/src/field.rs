@@ -4,7 +4,8 @@ use caditor_document::{
     Document, Edit, EditError, FeatureId, Parameter, ParameterOwner, ParameterValues, Transaction,
 };
 use caditor_expression::{
-    Dimension, EvalError, Expression, Naming, ParameterId, ParseError, ParseErrorKind, Unit,
+    Dimension, EvalError, Expression, Naming, ParameterId, ParseError, ParseErrorKind, Quantity,
+    Unit,
 };
 use caditor_sketch::{Constraint, ConstraintId, DimensionError};
 use egui::{
@@ -441,7 +442,12 @@ pub fn typed_preview(model: &Model, text: &str, expected: Expected) -> Option<St
         model.units(),
     )
     .ok()?;
-    value_preview(model.parameters(), &expression, model.units())
+    value_preview(
+        model.parameters(),
+        &expression,
+        expected.dimension,
+        model.units(),
+    )
 }
 
 fn field<T, E: Display>(
@@ -1529,6 +1535,7 @@ pub fn checked<E: From<CheckError>>(
 pub fn value_preview(
     parameters: &ParameterValues,
     expression: &Expression,
+    expected: Option<Dimension>,
     unit: impl Into<Units>,
 ) -> Option<String> {
     let unit = unit.into();
@@ -1539,6 +1546,14 @@ pub fn value_preview(
     parameters
         .evaluate_expression(expression)
         .ok()
+        .map(|value| match expected {
+            Some(dimension @ (Dimension::LENGTH | Dimension::ANGLE))
+                if value.dimension.is_plain() =>
+            {
+                Quantity::new(value.value, dimension)
+            }
+            _ => value,
+        })
         .map(|value| format!("= {}", unit.show(value)))
 }
 
@@ -1666,7 +1681,7 @@ mod tests {
             "2 rad"
         );
         assert_eq!(
-            value_preview(&parameters, &Expression::Number(1.0), radians),
+            value_preview(&parameters, &Expression::Number(1.0), None, radians),
             None
         );
     }
@@ -1838,6 +1853,7 @@ mod tests {
             value_preview(
                 &parameters,
                 &document.parse(text).unwrap(),
+                Some(Dimension::LENGTH),
                 LengthUnit::Millimetre,
             )
         };
@@ -1845,6 +1861,31 @@ mod tests {
         assert_eq!(preview("width / 4"), Some("= 10 mm".to_owned()));
         assert_eq!(preview("2 cm"), None);
         assert_eq!(preview("width / zero"), None);
+        assert_eq!(preview("2 * 3"), Some("= 6 mm".to_owned()));
+    }
+
+    #[test]
+    fn a_computed_plain_value_previews_in_its_fields_dimension() {
+        let document = document();
+        let parameters = ParameterValues::evaluate(&document);
+        let expression = document.parse("2 * 3").unwrap();
+
+        let preview = |expected: Option<Dimension>| {
+            value_preview(&parameters, &expression, expected, LengthUnit::Millimetre)
+        };
+
+        assert_eq!(preview(Some(Dimension::LENGTH)), Some("= 6 mm".to_owned()));
+        assert_eq!(preview(Some(Dimension::ANGLE)), Some("= 6°".to_owned()));
+        assert_eq!(preview(None), Some("= 6".to_owned()));
+        assert_eq!(
+            value_preview(
+                &parameters,
+                &expression,
+                Some(Dimension::LENGTH),
+                LengthUnit::Centimetre
+            ),
+            Some("= 0.6 cm".to_owned())
+        );
     }
 
     fn problem(text: &str, expected: Expected) -> Option<Problem> {

@@ -238,10 +238,7 @@ impl NumberFormat {
     }
 
     fn readout(self, value: f64, decimals: Decimals, automatic: usize) -> String {
-        match (decimals, self.trailing_zeros) {
-            (Decimals::Automatic, TrailingZeros::Shown) => format!("{value:.automatic$}"),
-            _ => self.places(value, decimals.places_or(automatic)),
-        }
+        self.places(value, decimals.places_or(automatic))
     }
 
     fn value(self, value: f64, decimals: Decimals) -> String {
@@ -623,6 +620,16 @@ mod tests {
             Units::from(LengthUnit::Micrometre).readout_text(0.0123),
             "12 um"
         );
+    }
+
+    #[test]
+    fn the_default_readouts_never_show_minus_zero() {
+        let units = Units::default();
+
+        assert_eq!(units.readout_text(-0.003), "0.00 mm");
+        assert_eq!(units.angle_readout(-0.003), "0.0°");
+        assert_eq!(units.angle_text(-0.003), "0.00°");
+        assert_eq!(units.readout_text(-0.5), "-0.50 mm");
     }
 
     #[test]

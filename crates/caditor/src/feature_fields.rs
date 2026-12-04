@@ -396,7 +396,8 @@ fn expression_row_with<E: Display>(
 
         if field.error.is_none()
             && problem.is_none()
-            && let Some(preview) = field::value_preview(parameters, shown, unit)
+            && let Some(preview) =
+                field::value_preview(parameters, shown, Some(quantity.dimension), unit)
         {
             ui.add(Label::new(widgets::muted(preview, ui)).wrap_mode(TextWrapMode::Extend));
         }

@@ -85,9 +85,9 @@ pub enum Rows {
 
 fn parameter_note(source: Source<'_>, parameter: &Parameter) -> String {
     let text = source.document.expression_text(&parameter.expression);
-    let value = source
-        .values
-        .and_then(|(values, units)| field::value_preview(values, &parameter.expression, units));
+    let value = source.values.and_then(|(values, units)| {
+        field::value_preview(values, &parameter.expression, None, units)
+    });
 
     match value {
         Some(value) => format!("{text} {value}"),

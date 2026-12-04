@@ -1411,7 +1411,12 @@ fn label_text(
         Some(value) => format!("({value})"),
         None => {
             let text = model.document().expression_text(expression);
-            match field::value_preview(model.parameters(), expression, model.units()) {
+            match field::value_preview(
+                model.parameters(),
+                expression,
+                constraint.dimension_kind(),
+                model.units(),
+            ) {
                 Some(value) => format!("{text} {value}"),
                 None => text,
             }
