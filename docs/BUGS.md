@@ -143,18 +143,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   `projecting.rs`, `body_reach.rs` and a restored selection set (`selection_sets.rs`). Pass them a
   `Drawn`. Done when a UI test isolating one of two bodies gets no snap on the other and Fillet with
   nothing selected offers only the isolated body (builder).
-- [medium · easy] A hole centred on a point counts as a lone free point
-  (`hole_tools::lone_point`, `hole_tools.rs:589`, ignores the projection): the panel still offers
-  Placed on, the place handles stand at the stored coordinates rather than the point, and dragging
-  them commits a "Move Hole 1" that recompute undoes. Leave projected points out of `lone_point`.
-  Done when after "Concentric with the selection" neither Placed on nor `PlaceHandles::of` is
-  offered (builder).
-- [medium · medium] A hole's Position X and Y refuse `name = expression` for a new parameter
-  ("This value cannot be given a name here"): `positioned` (`hole_placement.rs:922`) writes only
-  `SetSketchEntity`, which `Transaction::substituting` does not rewrite, so the naming marker is
-  never found (`field.rs:1243`). Hold the position through a dimension the marker can reach, or
-  build the named transaction in the row as `Held` rows do. Done when typing `w = 20 mm` in
-  Position X adds `w` and places the hole (builder).
 - [medium · easy] Measure's mass card of a body without a mesh (body preparation cancelled, or
   meshing failed) says "Working out this body's mass properties." forever and the totals card is
   missing without a word (`measure_panel.rs:652`). Tell queued, stopped and failed apart and count
@@ -172,6 +160,12 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   give an ambiguous face its own words naming the pieces. Done when a test splitting an extruded
   ring into two halves, moving one and making a sketch on a split side face attaches it, and an
   ambiguous reference is refused in its own words (architect).
+- [low · easy] A hole's middle search (`hole_tools.rs`, `deepest_point`) can count a grid point on
+  the face's lowest row as inside when the sampled outline's vertices carry rounding noise, so a
+  face too thin for any spot can still yield one at some turns (a 0.2 mm L tilted about 17 degrees
+  did; `a_thin_slanted_l_leaves_no_spot_for_the_search_to_find` uses 41 degrees). Test points
+  against the outline with the kernel's tolerance. Done when that test holds at 17 degrees too
+  (builder).
 - [low · easy] Pressing a feature handle without moving can still change its value in two ways the
   step rounding (`handle_snap::stepped_from`) does not cover: on the press frame `follow` snaps to
   geometry within `Snap::holds`' magnet distance, so a value near an edge or face jumps onto it, and
@@ -219,9 +213,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 - [low · easy] A blend's Choose in the view adds nothing, silently, when the selected edges do not
   resolve on the body before the feature (`blend_panel.rs:404`, `blend_tools.rs:648`). Say how
   many were left out and why. Done when selecting an edge of a later feature warns (builder).
-- [low · easy] A face whose middle and 17×17 grid miss it is refused as curved
-  (`hole_tools.rs:385`, `deepest_point` mapped to `NotFlat`). Give it its own words. Done when a
-  thin L-shaped flat face gets them (builder).
 - [low · easy] A full revolve is remembered as the text `full` (`last_values.rs:290`), which parses
   as a parameter named `full`, so such a model starts the next revolve one-sided. Store the full
   turn apart from expressions. Done when `Starts::resolving` with a parameter `full` gives no angle
