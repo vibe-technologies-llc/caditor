@@ -8,7 +8,8 @@ them will do.
 ## Drawings: DXF and SVG
 
 A drawing becomes sketch geometry: in the sketch being edited, else in a new sketch named after the
-file. Before it is added, a dialog asks the unit to read it in (as the file says, by default), a
+file, which is opened for editing unless a feature, a pick or another sketch is open when the
+drawing arrives: that stays as it is and the notice says where the new sketch is. Before it is added, a dialog asks the unit to read it in (as the file says, by default), a
 scale, whether to centre it on the origin, the plane for a new sketch and, for a drawing of several
 layers, which layers to take. It shows the size the drawing will have. The centring and the plane
 start as the last import left them, also after caditor is closed. The unit and scale start from the

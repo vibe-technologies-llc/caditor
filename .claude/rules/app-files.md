@@ -487,7 +487,9 @@ paths:
   extension, else content, and gets `fonts::INTER` and `fonts::INTER_ITALIC` as
   `TextOutlines::InFont` so SVG text becomes outlines), a STEP model or a mesh, and reads it on its
   own thread. A drawing becomes one change to the edited sketch if the command came from there, else
-  to a new, entered sketch named after the file. A STEP model becomes one change adding an import
+  to a new, entered sketch named after the file, unless something else is open when it lands (a
+  feature or its pick, a plane or body choice, another sketch: `SketchEditing::is_busy_beyond`),
+  which then stays open, with no switch notice, and the import notice says where the sketch is. A STEP model becomes one change adding an import
   feature per body. `import::place_bodies` refuses in a notice, before it lands, a model whose text
   passes `MAX_MODEL_RECORDS` (`outgrows`) or whose bodies pass `MAX_RECORDS` features and parameters
   (`outnumbers`), since the rest would be lost on reopening; `Document::apply` refuses the same for

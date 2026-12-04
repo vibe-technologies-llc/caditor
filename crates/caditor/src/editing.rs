@@ -528,6 +528,17 @@ impl SketchEditing {
         self.choosing_plane
     }
 
+    pub fn is_busy_beyond(&mut self, sketch: FeatureId, model: &Model) -> bool {
+        self.sync(model);
+
+        self.solid.is_some()
+            || self.picking.is_some()
+            || self.choosing_plane
+            || self.combining.is_some()
+            || self.first_pick.is_some()
+            || self.feature().is_some_and(|edited| edited != sketch)
+    }
+
     pub fn combining(&self) -> Option<Combining> {
         self.combining
     }

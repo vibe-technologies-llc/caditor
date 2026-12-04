@@ -135,17 +135,28 @@ pub fn place_drawing(
     if model.commit(session, prepared).is_err() {
         return Placement::Stale(drawing, arrangement);
     }
-    editing.perform(EditingCommand::Enter(sketch), model);
+
+    let left_closed = editing.is_busy_beyond(sketch, model);
+
+    if !left_closed {
+        editing.perform(EditingCommand::Enter(sketch), model);
+    }
 
     let sketch = model
         .document()
         .feature(sketch)
         .map_or_else(|| "the sketch".to_owned(), |feature| feature.name.clone());
+    let placed = count(curves, "curve", "curves");
+    let notice = if left_closed {
+        format!(
+            "Imported {placed} from “{file}” into {sketch}; it is in the feature tree, and \
+             opening it there edits it."
+        )
+    } else {
+        format!("Imported {placed} from “{file}” into {sketch}.")
+    };
 
-    model.set_notice(Notice::success(format!(
-        "Imported {} from “{file}” into {sketch}.",
-        count(curves, "curve", "curves")
-    )));
+    model.set_notice(Notice::success(notice));
     Placement::Done((!notes.is_empty()).then(|| ImportReport {
         heading: format!("Imported “{file}” into {sketch}"),
         notes,

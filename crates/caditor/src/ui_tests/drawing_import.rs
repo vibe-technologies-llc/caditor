@@ -5,10 +5,10 @@ use caditor_expression::Expression;
 use caditor_file::DrawingUnit;
 use caditor_geometry::{Plane, Point2};
 use caditor_sketch::{Entity, Sketch};
-use egui::{Key, Modifiers};
+use egui::{Id, Key, Modifiers};
 use tempfile::TempDir;
 
-use super::{Harness, canonical, sample_document, square_drawing, write_drawing};
+use super::{Harness, canonical, rectangle, sample_document, square_drawing, write_drawing};
 use crate::{
     app,
     files::FileCommand,
@@ -480,6 +480,64 @@ fn a_drawing_read_while_the_model_changes_is_placed_on_the_changed_model() {
     assert_eq!(harness.document().features().len(), features);
     assert_eq!(harness.expression_text("width"), "42 mm");
     assert_eq!(harness.model.undo_label(), Some("Edit width"));
+}
+
+#[test]
+fn a_drawing_landing_while_a_feature_is_open_leaves_it_open_and_says_where_the_sketch_is() {
+    let dir = TempDir::new().unwrap();
+    let mut harness = Harness::with_directories(Some(dir.path()));
+    let square = dir.path().join("square.dxf");
+
+    square_drawing(&square);
+
+    let mut base = Sketch::new(Plane::XY);
+
+    rectangle(&mut base, Point2::new(0.0, 0.0), Point2::new(40.0, 40.0));
+    harness.add_sketch(base);
+    harness.select([]);
+    harness.click("Extrude");
+    harness.settle();
+    harness.frame();
+
+    let extrude = harness.workspace.editing.solid().unwrap();
+    let distance = Id::unique(("solid-field", "distance", extrude));
+
+    harness.draft_into_field(distance, "w");
+
+    let features = harness.document().features().len();
+    let drawing = caditor_file::read_dxf(&square, &caditor_document::CancelToken::never()).unwrap();
+    let plan = import::plan_drawing(
+        harness.model.base(),
+        &square,
+        None,
+        drawing,
+        Arrangement::default(),
+    );
+    let placement = import::place_drawing(
+        &mut harness.model,
+        &mut harness.workspace.editing,
+        &square,
+        Ok(plan),
+    );
+
+    assert!(matches!(placement, Placement::Done(None)));
+
+    harness.perform_all(Vec::new());
+    harness.frame();
+
+    let sketch = harness.document().features().last().unwrap().id();
+
+    assert_eq!(harness.document().features().len(), features + 1);
+    assert_eq!(harness.document().feature(sketch).unwrap().name, "square");
+    assert_eq!(harness.workspace.editing.solid(), Some(extrude));
+    assert_eq!(harness.editing(), None);
+    assert_eq!(harness.focused(), Some(distance));
+    assert!(harness.shows("Distance"));
+
+    let notice = harness.model.notice().unwrap().text.clone();
+
+    assert!(notice.starts_with("Imported 4 curves from “square.dxf” into square;"));
+    assert!(!notice.starts_with("Finished"));
 }
 
 #[test]
