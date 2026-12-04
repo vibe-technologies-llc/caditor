@@ -1146,3 +1146,33 @@ fn a_change_landing_after_quit_closed_storage_is_journaled_and_asked_about() {
 
     assert!(journals_in(&recovery).is_empty());
 }
+
+#[test]
+fn restoring_a_version_with_unreadable_parts_reports_them_and_says_it_was_partial() {
+    let dir = TempDir::new().unwrap();
+    let mut harness = plate_saved_twice(&dir);
+
+    harness.command(FileCommand::History(HistoryCommand::Show));
+    harness.wait_until("the versions are listed", |harness| {
+        harness.shows(version_preview::SHOW)
+    });
+    set_width(&mut harness, "47 mm");
+
+    let mut loaded = caditor_file::load(&dir.path().join("plate.caditor")).unwrap();
+
+    loaded.issues = vec!["A damaged part of the version was skipped.".to_owned()];
+
+    harness
+        .files
+        .version_arrives(0, Ok(loaded), &mut harness.model);
+    harness.frame();
+
+    assert!(harness.shows("Parts of the version of “plate.caditor” could not be read"));
+    assert!(harness.shows("A damaged part of the version was skipped."));
+    assert!(notice_starts(
+        &harness,
+        "Restored what could be read of the version saved"
+    ));
+    assert_eq!(harness.expression_text("width"), "45 mm");
+    assert_eq!(harness.model.undo_label(), Some("Restore earlier version"));
+}

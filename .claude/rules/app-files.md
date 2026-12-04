@@ -642,11 +642,15 @@ paths:
   `LoadError::VersionsChanged`) rather than act on another version; the list is then re-read.
 - One restore or Keep runs at a time (`VersionHistory::is_idle`): meanwhile every Restore and Keep,
   the preview's included, is disabled with `history::ANOTHER_BEING_CHANGED`, and `start_restoring`
-  and `start_keeping` refuse, so `finish_restoring` always marks the version it started.
+  and `start_keeping` refuse. A restore carries its `Restore` (index and ticket) through
+  `Event::VersionLoaded`, so one finishing after the list was closed, opened again and another
+  restore started marks its own version and leaves the new restore's guard in place.
 - Restore loads in the background and applies `Document::transaction_to` as one undoable change; the
   next save keeps the replaced state as a version. A version that proves damaged when restored
   (`LoadError::VersionUnavailable`) is marked from then on (`VersionHistory::finish_restoring`). A
-  restore finishing after another model opened says it was not restored.
+  restore finishing after another model opened says it was not restored. A version with unreadable
+  parts is restored with the rest and reports them as Open does (`Files::report`), the notice
+  saying only what could be read was restored.
 
 ## Preferences and units
 

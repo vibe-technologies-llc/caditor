@@ -5,7 +5,8 @@ the model. {command:file.history} lists them newest first, with when each was sa
 change.
 
 - **Restore** brings a version back as an ordinary change: Undo returns to what you had, and the
-  next save keeps it as a version too.
+  next save keeps it as a version too. If a part of the version cannot be read, the rest is
+  restored and a report lists what was left out.
 - **Preview** shows what a version holds without changing the model: a picture of its bodies and reference images, how
   many features and bodies it has, any feature that fails in it, and how it differs from the
   model now (features not in the model now, added since or changed since, and parameters changed

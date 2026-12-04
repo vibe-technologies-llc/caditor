@@ -65,7 +65,7 @@ use crate::{
     editing::{self, SketchEditing},
     export::{self, ExportChoices, ExportCommand, ExportReport, Exporter, ThumbnailJob},
     fonts,
-    history::{self, HistoryCommand, VersionHistory},
+    history::{self, HistoryCommand, Restore, VersionHistory},
     icons,
     image_export::{
         self, IMAGE_HINT, ImageCommand, ImageExporter, ImageFailure, ReadPixels, RenderJob,
@@ -967,6 +967,7 @@ enum Event {
     },
     VersionLoaded {
         path: PathBuf,
+        restore: Restore,
         state: SavedState,
         result: Result<Loaded, LoadError>,
     },
@@ -2013,7 +2014,7 @@ impl Files {
                 }
             }
             HistoryCommand::Restore(index) => {
-                if let Some((path, version)) = self.history.start_restoring(index) {
+                if let Some((path, version, restore)) = self.history.start_restoring(index) {
                     let state = version.state;
                     let (failed_path, failed_state) = (path.clone(), state.clone());
 
@@ -2021,10 +2022,12 @@ impl Files {
                         move || Event::VersionLoaded {
                             result: load_listed_version(&path, index, &version.digest),
                             path,
+                            restore,
                             state,
                         },
                         move || Event::VersionLoaded {
                             path: failed_path,
+                            restore,
                             state: failed_state,
                             result: Err(internal_load_error()),
                         },
@@ -2124,14 +2127,27 @@ impl Files {
         }
     }
 
+    #[cfg(test)]
+    pub fn version_arrives(
+        &mut self,
+        index: usize,
+        result: Result<Loaded, LoadError>,
+        model: &mut Model,
+    ) {
+        if let Some((path, version, restore)) = self.history.start_restoring(index) {
+            self.version_loaded(&path, restore, &version.state, result, model);
+        }
+    }
+
     fn version_loaded(
         &mut self,
         path: &Path,
+        restore: Restore,
         state: &SavedState,
         result: Result<Loaded, LoadError>,
         model: &mut Model,
     ) {
-        self.history.finish_restoring(path, &result);
+        self.history.finish_restoring(restore, path, &result);
         if matches!(result, Err(LoadError::VersionsChanged))
             && self.history.path().map(PathBuf::as_path) == Some(path)
         {
@@ -2159,10 +2175,28 @@ impl Files {
                     return;
                 }
                 self.history.close();
-                model.set_notice(Notice::success(format!(
-                    "Restored the version saved {}. Undo brings back what you had.",
-                    history::when_saved(state)
-                )));
+                if loaded.issues.is_empty() {
+                    model.set_notice(Notice::success(format!(
+                        "Restored the version saved {}. Undo brings back what you had.",
+                        history::when_saved(state)
+                    )));
+                } else {
+                    self.report = Some(Report {
+                        heading: format!(
+                            "Parts of the version of “{}” could not be read",
+                            display_name(Some(path))
+                        ),
+                        intro: Some(
+                            "The rest of the version was restored. Undo brings back what you had.",
+                        ),
+                        issues: loaded.issues,
+                    });
+                    model.set_notice(Notice::warning(format!(
+                        "Restored what could be read of the version saved {}. Undo brings back \
+                         what you had.",
+                        history::when_saved(state)
+                    )));
+                }
             }
             Err(error) => model.set_notice(Notice::failure(format!(
                 "Could not restore that version: {error}."
@@ -2720,9 +2754,10 @@ impl Files {
             Event::HistoryListed { path, result } => self.history.listed(&path, result),
             Event::VersionLoaded {
                 path,
+                restore,
                 state,
                 result,
-            } => self.version_loaded(&path, &state, result, model),
+            } => self.version_loaded(&path, restore, &state, result, model),
             Event::PreviewPrepared { ticket, result } => {
                 self.preview_prepared(ticket, result, model);
             }

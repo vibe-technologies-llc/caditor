@@ -40,10 +40,17 @@ enum Listing {
     Failed(LoadError),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Restore {
+    index: usize,
+    ticket: u64,
+}
+
 #[derive(Default)]
 pub struct VersionHistory {
     shown: Option<(PathBuf, Listing)>,
-    restoring: Option<usize>,
+    restoring: Option<Restore>,
+    restore_ticket: u64,
     keeping: Option<usize>,
     preview: Option<Preview>,
     preview_ticket: u64,
@@ -147,17 +154,24 @@ impl VersionHistory {
         }
     }
 
-    pub fn start_restoring(&mut self, index: usize) -> Option<(PathBuf, Version)> {
+    pub fn start_restoring(&mut self, index: usize) -> Option<(PathBuf, Version, Restore)> {
         if !self.is_idle() {
             return None;
         }
 
         let (path, version) = self.listed_version(index)?;
 
-        let started = (path.clone(), version.clone());
+        let (path, version) = (path.clone(), version.clone());
 
-        self.restoring = Some(index);
-        Some(started)
+        self.restore_ticket += 1;
+
+        let restore = Restore {
+            index,
+            ticket: self.restore_ticket,
+        };
+
+        self.restoring = Some(restore);
+        Some((path, version, restore))
     }
 
     pub fn is_idle(&self) -> bool {
@@ -181,12 +195,21 @@ impl VersionHistory {
         self.keeping = None;
     }
 
-    pub fn finish_restoring(&mut self, path: &Path, result: &Result<Loaded, LoadError>) {
-        let restored = self.restoring.take();
-        if let (Some(index), Err(LoadError::VersionUnavailable)) = (restored, result)
+    pub fn finish_restoring(
+        &mut self,
+        restore: Restore,
+        path: &Path,
+        result: &Result<Loaded, LoadError>,
+    ) {
+        if self.restoring == Some(restore) {
+            self.restoring = None;
+        }
+        if let Err(LoadError::VersionUnavailable) = result
             && let Some((shown, Listing::Loaded(history))) = &mut self.shown
             && shown == path
         {
+            let index = restore.index;
+
             for version in &mut history.versions {
                 version.available &= version.index != index;
             }
@@ -333,7 +356,9 @@ fn versions(
                             if !version.available {
                                 widgets::status_pill(ui, Tone::Error, "Damaged")
                                     .on_hover_text(DAMAGED);
-                            } else if history.restoring == Some(version.index)
+                            } else if history
+                                .restoring
+                                .is_some_and(|restore| restore.index == version.index)
                                 || history.keeping == Some(version.index)
                             {
                                 widgets::spinner(ui);
@@ -464,16 +489,70 @@ mod tests {
             }),
         );
 
-        assert!(history.start_restoring(1).is_some());
+        let (_, _, damaged) = history.start_restoring(1).unwrap();
 
-        history.finish_restoring(&path, &Err(LoadError::VersionUnavailable));
+        history.finish_restoring(damaged, &path, &Err(LoadError::VersionUnavailable));
 
         assert_eq!(history.start_restoring(1), None);
-        assert!(history.start_restoring(0).is_some());
 
-        history.finish_restoring(&path, &Err(LoadError::Empty));
+        let (_, _, empty) = history.start_restoring(0).unwrap();
+
+        history.finish_restoring(empty, &path, &Err(LoadError::Empty));
 
         assert!(history.start_restoring(0).is_some());
+    }
+
+    #[test]
+    fn a_restore_finishing_after_the_list_was_closed_and_opened_again_keeps_its_own_version() {
+        let path = PathBuf::from("/models/plate.caditor");
+        let state = SavedState {
+            saved_at: UNIX_EPOCH,
+            label: None,
+        };
+        let versions: Vec<Version> = (0..2)
+            .map(|index| Version {
+                index,
+                digest: VersionDigest::from_hex(&index.to_string()),
+                state: state.clone(),
+                available: true,
+                kept: false,
+            })
+            .collect();
+        let listing = History {
+            current: None,
+            versions,
+        };
+        let mut history = VersionHistory::default();
+
+        history.open(path.clone());
+        history.listed(&path, Ok(listing.clone()));
+
+        let (_, _, first) = history.start_restoring(0).unwrap();
+
+        history.close();
+        history.open(path.clone());
+        history.listed(&path, Ok(listing));
+
+        let (_, _, second) = history.start_restoring(1).unwrap();
+
+        history.finish_restoring(first, &path, &Err(LoadError::VersionUnavailable));
+
+        let availability = |history: &VersionHistory| match &history.shown {
+            Some((_, Listing::Loaded(listed))) => listed
+                .versions
+                .iter()
+                .map(|version| version.available)
+                .collect::<Vec<_>>(),
+            _ => Vec::new(),
+        };
+
+        assert_eq!(availability(&history), [false, true]);
+        assert!(!history.is_idle());
+
+        history.finish_restoring(second, &path, &Err(LoadError::Empty));
+
+        assert!(history.is_idle());
+        assert_eq!(availability(&history), [false, true]);
     }
 
     #[test]
@@ -504,13 +583,15 @@ mod tests {
         );
 
         assert!(history.is_idle());
-        assert!(history.start_restoring(0).is_some());
+
+        let (_, _, restore) = history.start_restoring(0).unwrap();
+
         assert!(!history.is_idle());
         assert_eq!(history.start_restoring(1), None);
         assert_eq!(history.start_restoring(0), None);
         assert_eq!(history.start_keeping(1), None);
 
-        history.finish_restoring(&path, &Err(LoadError::VersionUnavailable));
+        history.finish_restoring(restore, &path, &Err(LoadError::VersionUnavailable));
 
         assert!(history.is_idle());
         assert_eq!(history.start_restoring(0), None);
