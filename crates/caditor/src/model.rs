@@ -27,7 +27,7 @@ use caditor_sketch::{Constraint, ConstraintId, Drag, Entity, EntityId, Sketch, S
 
 use crate::{
     assistant::AssistantCommand,
-    bodies::{self, MovedBodies, ShownCut},
+    bodies::{self, MovedBodies, Preparation, ShownCut},
     body_picks::{self, Holding, Joined},
     cloud::CloudCommand,
     commands::Reason,
@@ -574,14 +574,16 @@ impl Model {
         &self.evaluation
     }
 
+    pub fn evaluation_is_current(&self) -> bool {
+        self.evaluated_revision == Some(self.revision())
+    }
+
     pub fn evaluation_generation(&self) -> u64 {
         self.evaluation_generation
     }
 
     fn current_status(&self, feature: FeatureId) -> Option<&FeatureStatus> {
-        let current = self.evaluated_revision == Some(self.revision());
-
-        if !current || self.evaluation.is_pending(feature) {
+        if !self.evaluation_is_current() || self.evaluation.is_pending(feature) {
             return None;
         }
         self.evaluation.feature(feature)
@@ -869,6 +871,11 @@ impl Model {
 
     pub fn bodies_preparing(&self) -> Option<(usize, usize)> {
         self.display.meshing.preparing()
+    }
+
+    pub fn body_preparation(&self, body: FeatureId) -> Option<Preparation> {
+        let source = self.evaluation.body_result(body)?;
+        Some(self.display.meshing.preparation(source))
     }
 
     pub fn bodies_stopped(&self) -> Option<(usize, usize)> {

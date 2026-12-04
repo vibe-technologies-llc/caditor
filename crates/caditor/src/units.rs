@@ -13,6 +13,9 @@ const MEASURED_AREA_DECIMALS: f64 = 2.0;
 const MEASURED_VOLUME_DECIMALS: f64 = 1.0;
 const MEASURED_SECOND_MOMENT_DECIMALS: f64 = 1.0;
 const MAX_MEASURED_DECIMALS: f64 = 9.0;
+const MEASURED_MASS_DIGITS: f64 = 4.0;
+const MICROGRAMS: (f64, &str) = (1e-6, "µg");
+const MASS_UNITS: [(f64, &str); 4] = [MICROGRAMS, (1e-3, "mg"), (1.0, "g"), (1e3, "kg")];
 const ANGLE_DECIMALS: usize = 2;
 const RADIAN_DECIMALS: usize = 4;
 const ANGLE_READOUT_DECIMALS: usize = 1;
@@ -170,6 +173,26 @@ impl AngleUnit {
     pub fn attach(self, expression: Expression) -> Expression {
         attach_unit(expression, self.unit())
     }
+}
+
+fn significant_magnitude(value: f64) -> f64 {
+    if value == 0.0 || !value.is_finite() {
+        return 0.0;
+    }
+
+    let places = MEASURED_MASS_DIGITS - 1.0 - value.abs().log10().floor();
+    let step = 10f64.powf(places);
+    ((value * step).round() / step).abs().log10().floor()
+}
+
+fn mass_unit(grams: f64) -> (f64, &'static str) {
+    let magnitude = 10f64.powf(significant_magnitude(grams));
+
+    MASS_UNITS
+        .into_iter()
+        .rev()
+        .find(|(scale, _)| magnitude >= *scale)
+        .unwrap_or(MICROGRAMS)
 }
 
 fn decimals_for(step: f64) -> f64 {
@@ -352,6 +375,17 @@ impl Units {
             4,
             MEASURED_SECOND_MOMENT_DECIMALS,
         )
+    }
+
+    pub fn measured_mass(self, grams: f64) -> String {
+        let (scale, symbol) = mass_unit(grams);
+        let scaled = grams / scale;
+        let automatic = (MEASURED_MASS_DIGITS - 1.0 - significant_magnitude(scaled)).max(0.0);
+
+        let number = self
+            .numbers
+            .rounded(scaled, self.numbers.lengths, automatic);
+        format!("{number} {symbol}")
     }
 
     pub fn measured_position(self, coordinates: [f64; 3]) -> String {
@@ -633,6 +667,40 @@ mod tests {
             in_angle(AngleUnit::Degree).angle_text_of_radians(std::f64::consts::FRAC_PI_4),
             "45.00°"
         );
+    }
+
+    #[test]
+    fn masses_keep_four_significant_digits_in_the_unit_that_fits_them() {
+        let units = Units::default();
+
+        assert_eq!(units.measured_mass(0.00785), "7.850 mg");
+        assert_eq!(units.measured_mass(0.004), "4.000 mg");
+        assert_eq!(units.measured_mass(0.0000004), "0.4000 µg");
+        assert_eq!(units.measured_mass(0.5), "500.0 mg");
+        assert_eq!(units.measured_mass(62.8), "62.80 g");
+        assert_eq!(units.measured_mass(999.996), "1.000 kg");
+        assert_eq!(units.measured_mass(1234.6), "1.235 kg");
+        assert_eq!(units.measured_mass(0.0), "0.000 g");
+        assert_eq!(units.measured_mass(-0.0), "0.000 g");
+    }
+
+    #[test]
+    fn masses_follow_the_numbers_preference() {
+        let fixed = formatted(
+            Decimals::Fixed(1),
+            Decimals::Automatic,
+            TrailingZeros::Shown,
+        );
+        let hidden = formatted(
+            Decimals::Automatic,
+            Decimals::Automatic,
+            TrailingZeros::Hidden,
+        );
+
+        assert_eq!(fixed.measured_mass(0.00786), "7.9 mg");
+        assert_eq!(fixed.measured_mass(62.8), "62.8 g");
+        assert_eq!(hidden.measured_mass(62.8), "62.8 g");
+        assert_eq!(hidden.measured_mass(0.004), "4 mg");
     }
 
     fn formatted(lengths: Decimals, angles: Decimals, trailing_zeros: TrailingZeros) -> Units {

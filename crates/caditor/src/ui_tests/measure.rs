@@ -439,3 +439,109 @@ fn copy_all_is_disabled_with_nothing_to_copy_and_copies_the_total_card_with_a_no
     assert!(copied.contains("All 2 bodies"), "{copied}");
     assert_eq!(notice, measure_panel::copied_cards(3));
 }
+
+#[test]
+fn bodies_whose_preparation_was_stopped_say_so_and_leave_the_total_with_a_note() {
+    use caditor_geometry::Point2;
+
+    use super::block_into;
+    use crate::bodies::{Hold, Holds};
+
+    let mut harness = Harness::new();
+    let holds = Holds {
+        converts: Hold::holding(),
+        ..Holds::default()
+    };
+
+    harness.model.hold_body_work(&holds);
+
+    let mut transaction = harness.document().transaction("Add two blocks");
+
+    block_into(
+        &mut transaction,
+        "Left",
+        [Point2::new(0.0, 0.0), Point2::new(10.0, 10.0)],
+        "5 mm",
+    );
+    block_into(
+        &mut transaction,
+        "Right",
+        [Point2::new(20.0, 0.0), Point2::new(30.0, 10.0)],
+        "5 mm",
+    );
+    harness.perform(crate::model::Action::Apply(transaction.finish()));
+    harness.select([]);
+    harness.click(crate::toolbar::MEASURE_LABEL);
+    harness.wait_until("the bodies are being prepared", |harness| {
+        harness.model.bodies_preparing().is_some()
+    });
+
+    let queued = harness.shows_containing("Waiting for this body to be prepared for display");
+
+    harness.perform(crate::model::Action::StopPreparingBodies);
+    harness.frame();
+    harness.frame();
+
+    assert!(queued);
+    assert!(harness.shows_containing("Preparing this body for display was stopped"));
+    assert!(harness.shows_containing("No total for all 2 bodies yet: 2 bodies were stopped"));
+    assert!(!harness.shows("Working out this body's mass properties."));
+}
+
+#[test]
+fn a_readout_behind_the_evaluation_is_dimmed_and_offers_no_menu() {
+    use crate::measure::Freshness;
+
+    let mut harness = Harness::new();
+
+    let (body, _) = extruded_plate(&mut harness);
+    let corner = vertex_at(&harness, body, caditor_geometry::Point3::ZERO);
+
+    harness.key(Key::I, Modifiers::NONE);
+    harness.frame();
+    harness.select([corner]);
+    harness.wait_until("the corner is measured", |harness| {
+        harness.shows("0.000, 0.000, 0.000 mm")
+    });
+    harness.read_screen();
+
+    let freshness = |harness: &Harness| {
+        harness
+            .workspace
+            .measure
+            .measurements
+            .shown()
+            .map(|(_, freshness)| freshness)
+    };
+    let live = freshness(&harness);
+    let enabled = harness.button_enabled("More for Position");
+
+    harness.model.hold_evaluations(true);
+
+    let mut transaction = harness.document().transaction("Add a block");
+
+    super::block_into(
+        &mut transaction,
+        "Beside",
+        [Point2::new(60.0, 0.0), Point2::new(70.0, 10.0)],
+        "5 mm",
+    );
+    harness.perform(crate::model::Action::Apply(transaction.finish()));
+    harness.frame();
+    harness.frame();
+    harness.read_screen();
+
+    let behind = freshness(&harness);
+    let disabled = harness.button_enabled("More for Position");
+
+    harness.model.hold_evaluations(false);
+    harness.settle();
+    harness.read_screen();
+
+    assert_eq!(live, Some(Freshness::Current));
+    assert_eq!(enabled, Some(true));
+    assert_eq!(behind, Some(Freshness::Stale));
+    assert_eq!(disabled, Some(false));
+    assert_eq!(freshness(&harness), Some(Freshness::Current));
+    assert_eq!(harness.button_enabled("More for Position"), Some(true));
+}

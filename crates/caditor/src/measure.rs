@@ -33,6 +33,15 @@ pub const TOO_MANY: &str = "Select one or two items to measure between them.";
 pub const FAILED: &str = "The measurement could not be worked out for this selection.";
 pub const UNMEASURABLE: &str =
     "Only points, edges, faces, sketch curves, sketch regions, planes and axes can be measured.";
+pub const MISSING: &str = "This item is no longer in the model, so it cannot be measured. Select it \
+                           again, or select something else.";
+pub const MASS_NOT_WORKED_OUT: &str = "This centre of mass cannot be measured until its body's \
+                                       mass properties are worked out. They are listed under \
+                                       Mass properties.";
+pub const NO_BETWEEN_REGION: &str = "A sketch region is measured for its area and section \
+                                     properties, with no distance or angle to another item. To \
+                                     measure between two items, select points, edges, faces, \
+                                     planes or axes.";
 pub const APPROXIMATELY: &str = "≈ ";
 const FULL_TURN_SLACK: f64 = 1e-9;
 const PARALLEL_SINE: f64 = 1e-9;
@@ -123,6 +132,8 @@ enum Subject {
         regions: Vec<Region>,
     },
     Unmeasurable,
+    Missing,
+    MassNotWorkedOut,
 }
 
 #[derive(Clone, Debug)]
@@ -132,6 +143,10 @@ struct Item {
 }
 
 impl Item {
+    fn is_regions(&self) -> bool {
+        matches!(self.subject, Subject::Regions { .. })
+    }
+
     fn element(&self) -> Option<Element<'_>> {
         match &self.subject {
             Subject::Point(point) => Some(Element::Point(*point)),
@@ -153,7 +168,10 @@ impl Item {
                 normal: *normal,
             }),
             Subject::CentreOfMass(centroid) => Some(Element::Point(*centroid)),
-            Subject::Regions { .. } | Subject::Unmeasurable => None,
+            Subject::Regions { .. }
+            | Subject::Unmeasurable
+            | Subject::Missing
+            | Subject::MassNotWorkedOut => None,
         }
     }
 }
@@ -594,13 +612,20 @@ pub fn body_size_text(model: &Model, body: FeatureId) -> Option<String> {
     Some(format!("Size {approximately}{text}"))
 }
 
+fn unresolved(pickable: Pickable) -> Subject {
+    match pickable {
+        Pickable::CentreOfMass(_) => Subject::MassNotWorkedOut,
+        _ => Subject::Missing,
+    }
+}
+
 fn items_of(model: &Model, selection: &Selection) -> Vec<Item> {
     let document = model.document();
     let mut items: Vec<Item> = Vec::new();
 
     for pickable in selection.iter() {
         let name = || pickable.describe(document, model.evaluation());
-        match subject_of(model, pickable).unwrap_or(Subject::Unmeasurable) {
+        match subject_of(model, pickable).unwrap_or_else(|| unresolved(pickable)) {
             Subject::Regions {
                 sketch,
                 plane,
@@ -733,21 +758,32 @@ fn read(items: &[Item], relative: Relative) -> Readout {
         ..Readout::default()
     };
 
-    if let [first, second] = items
-        && let (Some(first), Some(second)) = (first.element(), second.element())
-    {
-        match between(first, second, relative) {
-            Ok((group, line)) => {
-                readout.groups.push(group);
-                readout.line = line;
-            }
-            Err(error) => {
-                log::warn!("measuring between two items failed: {error}");
-                readout.problem = Some(FAILED);
-            }
+    if let [first, second] = items {
+        if first.is_regions() || second.is_regions() {
+            readout.problem = Some(NO_BETWEEN_REGION);
+        } else if let (Some(first), Some(second)) = (first.element(), second.element()) {
+            read_between(&mut readout, first, second, relative);
         }
     }
     readout
+}
+
+fn read_between(
+    readout: &mut Readout,
+    first: Element<'_>,
+    second: Element<'_>,
+    relative: Relative,
+) {
+    match between(first, second, relative) {
+        Ok((group, line)) => {
+            readout.groups.push(group);
+            readout.line = line;
+        }
+        Err(error) => {
+            log::warn!("measuring between two items failed: {error}");
+            readout.problem = Some(FAILED);
+        }
+    }
 }
 
 fn too_many() -> Readout {
@@ -766,7 +802,9 @@ fn describe(item: &Item) -> Group {
                 (Vec::new(), Some(FAILED.to_owned()))
             }
         },
-        (Subject::Unmeasurable, _) | (_, None) => (Vec::new(), Some(UNMEASURABLE.to_owned())),
+        (Subject::Unmeasurable, _) => (Vec::new(), Some(UNMEASURABLE.to_owned())),
+        (Subject::MassNotWorkedOut, _) => (Vec::new(), Some(MASS_NOT_WORKED_OUT.to_owned())),
+        (Subject::Missing, _) | (_, None) => (Vec::new(), Some(MISSING.to_owned())),
         (_, Some(element)) => match readings_of(item, element) {
             Ok(readings) => (readings, None),
             Err(error) => {
@@ -1132,6 +1170,7 @@ pub struct Measurements {
     ticket: u64,
     readout: Option<Readout>,
     previous: Option<Readout>,
+    behind: bool,
 }
 
 impl Measurements {
@@ -1144,6 +1183,7 @@ impl Measurements {
             masses: model.masses_measured(),
         };
 
+        self.behind = !model.evaluation_is_current();
         if self.basis.as_ref() != Some(&basis) {
             self.basis = Some(basis);
             self.restart();
@@ -1219,9 +1259,15 @@ impl Measurements {
     }
 
     pub fn shown(&self) -> Option<(&Readout, Freshness)> {
+        let freshness = if self.behind {
+            Freshness::Stale
+        } else {
+            Freshness::Current
+        };
+
         self.readout
             .as_ref()
-            .map(|readout| (readout, Freshness::Current))
+            .map(|readout| (readout, freshness))
             .or_else(|| {
                 self.previous
                     .as_ref()
@@ -1237,6 +1283,7 @@ impl Measurements {
         self.basis = None;
         self.readout = None;
         self.previous = None;
+        self.behind = false;
     }
 }
 
@@ -1368,5 +1415,49 @@ mod tests {
 
         assert!(readout.groups[0].problem.is_some());
         assert!(readout.groups[0].readings.is_empty());
+    }
+
+    #[test]
+    fn a_region_and_another_item_have_no_between_reading_and_say_why() {
+        let region = Item {
+            name: "Region".to_owned(),
+            subject: Subject::Regions {
+                sketch: FeatureId::from_raw(1),
+                plane: Plane::XY,
+                regions: Vec::new(),
+            },
+        };
+
+        let readout = measure(&[region, point(1.0, 0.0, 0.0)], Relative::WORLD);
+
+        assert_eq!(readout.problem, Some(NO_BETWEEN_REGION));
+        assert!(readout.line.is_none());
+        assert!(
+            readout
+                .groups
+                .iter()
+                .all(|group| group.title != BETWEEN_TITLE)
+        );
+    }
+
+    #[test]
+    fn an_item_that_is_gone_or_a_centre_not_worked_out_each_say_so() {
+        let describe_of = |subject| {
+            describe(&Item {
+                name: "Item".to_owned(),
+                subject,
+            })
+            .problem
+        };
+
+        assert_eq!(describe_of(Subject::Missing).as_deref(), Some(MISSING));
+        assert_eq!(
+            describe_of(Subject::MassNotWorkedOut).as_deref(),
+            Some(MASS_NOT_WORKED_OUT)
+        );
+        assert_eq!(
+            describe_of(Subject::Unmeasurable).as_deref(),
+            Some(UNMEASURABLE)
+        );
     }
 }

@@ -13,7 +13,12 @@ the closest points are joined by a line in the view. With two items selected the
 the distance, and the angle where there is one, even while Measure is closed.
 
 Selected regions of a sketch read their area, perimeter, centroid and second moments of area, the
-numbers a beam calculation needs.
+numbers a beam calculation needs. A region has no distance or angle to another item, so selected
+with one it reads alone and a note says so. An item that is no longer in the model, or a centre of
+mass whose body has no mass properties yet, says so on its card.
+
+While the model recomputes after an edit the readings and mass cards are dimmed and their menus are
+off, since they still show the model as it was.
 
 ## Mass properties
 
@@ -25,7 +30,11 @@ view, so it can be measured to. Mass properties are worked out exactly from each
 first time something asks for them, in the background; until then a body's card says so, and on a
 large assembly the total follows a few seconds later. While they are worked out the section counts
 the bodies done, and **Cancel** stops the rest: their cards say they were stopped, and **Work them
-out** starts them again. {command:view.cancel_mass_properties} and
+out** starts them again. A mass reads in micrograms, milligrams, grams or kilograms, whichever fits,
+to four significant digits, following the Numbers preference. A body not yet prepared for display
+has no mass properties to work out: its card says whether it is waiting, was stopped (**Show the
+rest** in the status bar prepares it) or could not be drawn, and a note says why the total of
+several bodies is missing. {command:view.cancel_mass_properties} and
 {command:view.work_out_mass_properties} do the same from the search and the View menu's Background
 work.
 

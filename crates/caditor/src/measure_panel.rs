@@ -8,7 +8,7 @@ use egui::{Label, Popup, TextWrapMode, Ui};
 
 use crate::{
     appearance::{SPACE_M, SPACE_S},
-    bodies::{BodyMass, BodyMesh, BodyMeshes, MassAccuracy},
+    bodies::{BodyMass, BodyMesh, BodyMeshes, MassAccuracy, Preparation},
     commands::{Command, CommandFrame},
     datum_tools, field,
     guide::Page,
@@ -54,6 +54,13 @@ const MASS_SECTION: &str = "measure-mass";
 const STALE_OPACITY: f32 = 0.5;
 const DIRECTION_STEP: f64 = 1e-4;
 const WORKING_OUT_MASS: &str = "Working out this body's mass properties.";
+const WAITING_FOR_BODY: &str = "Waiting for this body to be prepared for display; its mass \
+                                properties are worked out from that.";
+const BODY_STOPPED: &str = "Preparing this body for display was stopped, so its mass properties \
+                            are not worked out. Show the rest in the status bar prepares it.";
+const BODY_FAILED: &str = "This body could not be prepared for display, so its mass properties \
+                           cannot be worked out. Its shape is kept and later features still use \
+                           it.";
 const NO_MASSES_PENDING: &str = "No mass properties are being worked out";
 const NO_MASSES_STOPPED: &str = "No mass properties were stopped";
 const STOPPED_MASS: &str = "Stopped before this body's mass properties were worked out.";
@@ -188,7 +195,7 @@ pub fn value_text(value: Value, accuracy: Accuracy, unit: Units) -> String {
         Value::Direction(direction) => direction_text(direction),
         Value::SecondMoment(moment) => unit.measured_second_moment(moment),
         Value::Volume(volume) => unit.measured_volume(volume),
-        Value::Mass(grams) => mass_text(grams),
+        Value::Mass(grams) => unit.measured_mass(grams),
     };
     approximately(text, accuracy == Accuracy::Approximate)
 }
@@ -273,16 +280,9 @@ impl Substance<'_> {
     };
 }
 
-pub fn mass_text(grams: f64) -> String {
-    if grams.abs() < GRAMS_PER_KILOGRAM {
-        format!("{grams:.2} g")
-    } else {
-        format!("{:.3} kg", grams / GRAMS_PER_KILOGRAM)
-    }
-}
-
 fn mass_rows(
     substance: &Substance<'_>,
+    unit: Units,
     volume: f64,
     approximate: bool,
 ) -> (Vec<Row>, Option<String>) {
@@ -294,7 +294,7 @@ fn mass_rows(
         None => (NO_DENSITY.to_owned(), None),
         Some(Ok(density)) => (
             approximately(
-                mass_text(volume * density * GRAMS_PER_CUBIC_MILLIMETRE),
+                unit.measured_mass(volume * density * GRAMS_PER_CUBIC_MILLIMETRE),
                 approximate,
             ),
             None,
@@ -364,24 +364,115 @@ fn inertia_rows(
     ]
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Withheld {
+    WorkingOut,
+    MassStopped,
+    Queued,
+    BodyStopped,
+    BodyFailed,
+}
+
+impl Withheld {
+    fn of(mesh: Option<&BodyMesh>, preparation: Option<Preparation>) -> Self {
+        match (mesh, preparation) {
+            (Some(mesh), _) if mesh.mass_stopped() => Self::MassStopped,
+            (Some(_), _) => Self::WorkingOut,
+            (None, Some(Preparation::Stopped)) => Self::BodyStopped,
+            (None, Some(Preparation::Failed)) => Self::BodyFailed,
+            (None, Some(Preparation::Queued | Preparation::Ready) | None) => Self::Queued,
+        }
+    }
+
+    fn note(self) -> (Tone, String) {
+        match self {
+            Self::WorkingOut => (Tone::Neutral, WORKING_OUT_MASS.to_owned()),
+            Self::MassStopped => (Tone::Info, STOPPED_MASS.to_owned()),
+            Self::Queued => (Tone::Neutral, WAITING_FOR_BODY.to_owned()),
+            Self::BodyStopped => (Tone::Info, BODY_STOPPED.to_owned()),
+            Self::BodyFailed => (Tone::Warning, BODY_FAILED.to_owned()),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Meshless {
+    queued: usize,
+    stopped: usize,
+    failed: usize,
+}
+
+impl Meshless {
+    fn count(self) -> usize {
+        self.queued + self.stopped + self.failed
+    }
+
+    fn add(&mut self, withheld: Withheld) {
+        match withheld {
+            Withheld::Queued => self.queued += 1,
+            Withheld::BodyStopped => self.stopped += 1,
+            Withheld::BodyFailed => self.failed += 1,
+            Withheld::WorkingOut | Withheld::MassStopped => {}
+        }
+    }
+
+    fn tone(self) -> Tone {
+        if self.failed > 0 {
+            Tone::Warning
+        } else {
+            Tone::Info
+        }
+    }
+}
+
+fn bodies_that(count: usize, singular: &str, plural: &str) -> String {
+    match count {
+        1 => format!("1 body {singular}"),
+        _ => format!("{count} bodies {plural}"),
+    }
+}
+
+fn without_total_text(total: usize, meshless: Meshless) -> String {
+    let reasons: Vec<String> = [
+        (
+            meshless.queued,
+            "is waiting to be prepared for display",
+            "are waiting to be prepared for display",
+        ),
+        (
+            meshless.stopped,
+            "was stopped before it was prepared for display",
+            "were stopped before they were prepared for display",
+        ),
+        (
+            meshless.failed,
+            "could not be prepared for display",
+            "could not be prepared for display",
+        ),
+    ]
+    .into_iter()
+    .filter(|(count, ..)| *count > 0)
+    .map(|(count, singular, plural)| bodies_that(count, singular, plural))
+    .collect();
+
+    format!(
+        "No total for all {total} bodies yet: {}.",
+        reasons.join(", ")
+    )
+}
+
 fn mass_card(
-    (name, stopped): (String, bool),
+    (name, withheld): (String, Withheld),
     mass: Option<&BodyMass>,
     unit: Units,
     substance: &Substance<'_>,
     relative: Relative,
 ) -> Card {
     let Some(mass) = mass else {
-        let note = if stopped {
-            (Tone::Info, STOPPED_MASS.to_owned())
-        } else {
-            (Tone::Neutral, WORKING_OUT_MASS.to_owned())
-        };
-
         return Card {
             title: name,
             rows: Vec::new(),
-            notes: vec![note],
+            notes: vec![withheld.note()],
         };
     };
     let (approximate, notes) = match mass.accuracy {
@@ -405,7 +496,7 @@ fn mass_card(
     let properties = mass.properties;
     let centroid = relative.position(properties.centroid);
 
-    let (substance_rows, problem) = mass_rows(substance, properties.volume, approximate);
+    let (substance_rows, problem) = mass_rows(substance, unit, properties.volume, approximate);
     let inertia = match substance.density {
         Some(Ok(density)) => {
             inertia_rows(&properties.second_moment, density, unit, approximate).to_vec()
@@ -498,7 +589,7 @@ fn total_card(
         label: "Mass".to_owned(),
         text: match &densities {
             Some(_) => approximately(
-                mass_text(weighted * GRAMS_PER_CUBIC_MILLIMETRE),
+                unit.measured_mass(weighted * GRAMS_PER_CUBIC_MILLIMETRE),
                 approximate,
             ),
             None => NOT_EVERY_DENSITY.to_owned(),
@@ -581,7 +672,9 @@ pub struct Masses {
     offers: Vec<Vec<RowOffer>>,
     pending: usize,
     stopped: usize,
+    meshless: Meshless,
     listed: Vec<FeatureId>,
+    total_note: Option<(Tone, String)>,
 }
 
 fn mass_offers(
@@ -647,10 +740,15 @@ pub fn mass_cards(
                 .unwrap_or_else(|| "A deleted body".to_owned());
             let mesh = context.bodies.get(*body);
             let mass = mesh.and_then(BodyMesh::mass);
-            let stopped = mesh.is_some_and(BodyMesh::mass_stopped);
             let substance = substance_of(*body);
 
-            let card = mass_card((name, stopped), mass, unit, &substance, relative);
+            let card = mass_card(
+                (name, withheld_of(context, *body)),
+                mass,
+                unit,
+                &substance,
+                relative,
+            );
             let grams = mass
                 .zip(substance.density.as_ref())
                 .and_then(|(mass, density)| {
@@ -676,9 +774,22 @@ pub fn mass_cards(
     let meshes = || bodies.iter().filter_map(|body| context.bodies.get(*body));
     let pending = meshes().filter(|mesh| mesh.mass_pending()).count();
     let stopped = meshes().filter(|mesh| mesh.mass_stopped()).count();
+    let mut meshless = Meshless::default();
+
+    for body in bodies
+        .iter()
+        .filter(|body| context.bodies.get(**body).is_none())
+    {
+        meshless.add(withheld_of(context, *body));
+    }
+
+    let total_note = (count > 1 && meshless.count() > 0)
+        .then(|| (meshless.tone(), without_total_text(count, meshless)));
     Masses {
         cards,
         total: parts.and_then(|parts| total_card(&parts, unit, relative)),
+        meshless,
+        total_note,
         everything,
         bodies: count,
         offers,
@@ -692,6 +803,13 @@ pub fn mass_cards(
 enum MassWork {
     Stop,
     Resume,
+}
+
+fn withheld_of(context: &MeasureContext<'_>, body: FeatureId) -> Withheld {
+    Withheld::of(
+        context.bodies.get(body),
+        context.model.body_preparation(body),
+    )
 }
 
 fn mass_commands(masses: &Masses, commands: &mut CommandFrame<'_>) -> Option<MassWork> {
@@ -824,14 +942,17 @@ pub fn show(
                 ui.add_space(SPACE_M);
             } else if let Some((readout, cards, freshness)) = &cards {
                 ui.scope(|ui| {
-                    if *freshness == Freshness::Stale {
+                    let live = *freshness == Freshness::Current;
+
+                    if !live {
                         ui.multiply_opacity(STALE_OPACITY);
                     }
-                    chosen = readings(ui, readout, cards, frame);
+                    chosen = readings(ui, readout, cards, frame, live);
                 });
             }
 
-            let (mass_choice, work) = mass_section(ui, &masses);
+            let (mass_choice, work) =
+                mass_section(ui, &masses, context.model.evaluation_is_current());
 
             chosen = mass_choice.or(chosen.take());
             mass_work = work;
@@ -953,6 +1074,7 @@ fn readings(
     readout: &Readout,
     cards: &[Card],
     frame: Option<FeatureId>,
+    live: bool,
 ) -> Option<RowChoice> {
     if let Some(problem) = readout.problem {
         widgets::callout(ui, Tone::Warning, |ui| ui.label(problem.to_string()));
@@ -984,13 +1106,13 @@ fn readings(
             })
             .collect();
 
-        chosen = card_with_menus(ui, ("measured", index), card, &offers).or(chosen.take());
+        chosen = card_with_menus(ui, ("measured", index), card, &offers, live).or(chosen.take());
         ui.add_space(SPACE_M);
     }
     chosen
 }
 
-fn mass_section(ui: &mut Ui, masses: &Masses) -> (Option<RowChoice>, Option<MassWork>) {
+fn mass_section(ui: &mut Ui, masses: &Masses, live: bool) -> (Option<RowChoice>, Option<MassWork>) {
     let mut chosen = None;
     let mut work = None;
 
@@ -1007,7 +1129,7 @@ fn mass_section(ui: &mut Ui, masses: &Masses) -> (Option<RowChoice>, Option<Mass
 
             let done = masses
                 .bodies
-                .saturating_sub(masses.pending + masses.stopped);
+                .saturating_sub(masses.pending + masses.stopped + masses.meshless.count());
 
             if masses.pending > 0
                 && widgets::progress(WORKING_OUT_MASSES)
@@ -1034,19 +1156,29 @@ fn mass_section(ui: &mut Ui, masses: &Masses) -> (Option<RowChoice>, Option<Mass
                 });
                 ui.add_space(SPACE_S);
             }
+            if let Some((tone, note)) = &masses.total_note {
+                widgets::callout(ui, *tone, |ui| ui.label(note));
+                ui.add_space(SPACE_S);
+            }
             if masses.cards.is_empty() {
                 ui.label(widgets::muted("There are no bodies yet.", ui));
             }
-            if let Some(total) = &masses.total {
-                chosen = card_with_menus(ui, ("mass-total", 0), total, &[]);
-                ui.add_space(SPACE_S);
-            }
-            for (index, card) in masses.cards.iter().enumerate() {
-                let offers = masses.offers.get(index).map_or(&[][..], Vec::as_slice);
+            ui.scope(|ui| {
+                if !live {
+                    ui.multiply_opacity(STALE_OPACITY);
+                }
+                if let Some(total) = &masses.total {
+                    chosen = card_with_menus(ui, ("mass-total", 0), total, &[], live);
+                    ui.add_space(SPACE_S);
+                }
+                for (index, card) in masses.cards.iter().enumerate() {
+                    let offers = masses.offers.get(index).map_or(&[][..], Vec::as_slice);
 
-                chosen = card_with_menus(ui, ("mass", index), card, offers).or(chosen.take());
-                ui.add_space(SPACE_S);
-            }
+                    chosen =
+                        card_with_menus(ui, ("mass", index), card, offers, live).or(chosen.take());
+                    ui.add_space(SPACE_S);
+                }
+            });
 
             let unlisted = masses.bodies.saturating_sub(masses.cards.len());
             if unlisted > 0 {
@@ -1072,10 +1204,11 @@ fn card_with_menus(
     id: (&str, usize),
     card: &Card,
     offers: &[RowOffer],
+    live: bool,
 ) -> Option<RowChoice> {
     let none = RowOffer::default();
     card_rows(ui, id, card, |ui, row, index| {
-        value_with_menu(ui, row, offers.get(index).unwrap_or(&none))
+        value_with_menu(ui, row, offers.get(index).unwrap_or(&none), live)
     })
 }
 
@@ -1109,13 +1242,22 @@ fn card_rows(
     chosen
 }
 
-fn value_with_menu(ui: &mut Ui, row: &Row, offer: &RowOffer) -> Option<RowChoice> {
+fn value_with_menu(ui: &mut Ui, row: &Row, offer: &RowOffer, live: bool) -> Option<RowChoice> {
     ui.horizontal(|ui| {
         let shown = widgets::label_before_icon_buttons(ui, &row.text, 1);
-        let more = widgets::named(
-            widgets::icon_button(ui, icons::MORE, MORE_FOR_VALUE),
-            &format!("More for {}", row.label),
-        );
+        let more = ui
+            .add_enabled_ui(live, |ui| {
+                widgets::named(
+                    widgets::icon_button(ui, icons::MORE, MORE_FOR_VALUE),
+                    &format!("More for {}", row.label),
+                )
+            })
+            .inner;
+
+        if !live {
+            return None;
+        }
+
         let mut chosen = None;
 
         Popup::menu(&more).show(|ui| {
@@ -1259,14 +1401,14 @@ mod tests {
         };
 
         let card = mass_card(
-            ("Extrude 1".to_owned(), false),
+            ("Extrude 1".to_owned(), Withheld::WorkingOut),
             Some(&mass),
             Units::from(LengthUnit::Millimetre),
             &Substance::UNKNOWN,
             Relative::WORLD,
         );
         let waiting = mass_card(
-            ("Extrude 2".to_owned(), false),
+            ("Extrude 2".to_owned(), Withheld::Queued),
             None,
             Units::from(LengthUnit::Millimetre),
             &Substance::UNKNOWN,
@@ -1357,14 +1499,14 @@ mod tests {
         };
 
         let card = mass_card(
-            ("Block".to_owned(), false),
+            ("Block".to_owned(), Withheld::WorkingOut),
             Some(&mass),
             Units::from(LengthUnit::Millimetre),
             &steel,
             Relative::WORLD,
         );
         let refused = mass_card(
-            ("Block".to_owned(), false),
+            ("Block".to_owned(), Withheld::WorkingOut),
             Some(&mass),
             Units::from(LengthUnit::Millimetre),
             &wrong,
@@ -1389,8 +1531,75 @@ mod tests {
                     .to_owned()
             )]
         );
-        assert_eq!(mass_text(1234.5), "1.234 kg");
-        assert_eq!(mass_text(0.5), "0.50 g");
+        assert_eq!(Units::default().measured_mass(1234.6), "1.235 kg");
+    }
+
+    #[test]
+    fn a_one_cubic_millimetre_steel_body_reads_its_milligrams() {
+        let mass = BodyMass {
+            properties: MassProperties {
+                volume: 1.0,
+                area: 6.0,
+                centroid: Point3::ZERO,
+                second_moment: [[0.0; 3]; 3],
+            },
+            accuracy: MassAccuracy::Exact,
+            size: Some([1.0; 3]),
+        };
+        let steel = Substance {
+            material: Some(Cow::Borrowed("Steel")),
+            density: Some(Ok(7.85)),
+        };
+
+        let card = mass_card(
+            ("Grain".to_owned(), Withheld::WorkingOut),
+            Some(&mass),
+            Units::default(),
+            &steel,
+            Relative::WORLD,
+        );
+
+        assert_eq!(card.rows[2].text, "7.850 mg");
+    }
+
+    #[test]
+    fn a_body_without_a_mesh_is_told_apart_as_waiting_stopped_or_failed() {
+        let note = |withheld: Withheld| {
+            mass_card(
+                ("Body".to_owned(), withheld),
+                None,
+                Units::default(),
+                &Substance::UNKNOWN,
+                Relative::WORLD,
+            )
+            .notes
+        };
+
+        assert_eq!(
+            note(Withheld::Queued),
+            [(Tone::Neutral, WAITING_FOR_BODY.to_owned())]
+        );
+        assert_eq!(
+            note(Withheld::BodyStopped),
+            [(Tone::Info, BODY_STOPPED.to_owned())]
+        );
+        assert_eq!(
+            note(Withheld::BodyFailed),
+            [(Tone::Warning, BODY_FAILED.to_owned())]
+        );
+        assert_eq!(
+            without_total_text(
+                4,
+                Meshless {
+                    queued: 1,
+                    stopped: 2,
+                    failed: 1
+                }
+            ),
+            "No total for all 4 bodies yet: 1 body is waiting to be prepared for display, 2 \
+             bodies were stopped before they were prepared for display, 1 body could not be \
+             prepared for display."
+        );
     }
 
     #[test]

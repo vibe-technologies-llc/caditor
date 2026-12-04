@@ -1238,6 +1238,14 @@ pub enum Converted<'a> {
     Missing,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Preparation {
+    Ready,
+    Queued,
+    Stopped,
+    Failed,
+}
+
 struct Conversion {
     source: Arc<FeatureResult>,
     mesh: Option<Arc<BodyMesh>>,
@@ -1510,6 +1518,17 @@ impl BodyMeshing {
                 .map_or(Converted::Missing, Converted::Ready),
             (None, Some(solid)) if !solid.mesh_failed() => Converted::Pending,
             (None, Some(_) | None) => Converted::Missing,
+        }
+    }
+
+    pub fn preparation(&self, source: &Arc<FeatureResult>) -> Preparation {
+        if self.stopped.contains_key(&address(source)) {
+            return Preparation::Stopped;
+        }
+        match self.lookup(source) {
+            Converted::Ready(_) => Preparation::Ready,
+            Converted::Pending => Preparation::Queued,
+            Converted::Missing => Preparation::Failed,
         }
     }
 

@@ -330,12 +330,18 @@ paths:
   worker (newest job wins, a panic becomes a failed reading) only when the selection, revision,
   evaluation or the coordinate system read in changes. Until the current result arrives the previous
   readout stays, dimmed (`Freshness::Stale`) under a Measuring header; the measured line in the view
-  comes only from the current readout.
+  comes only from the current readout. A readout is stale too while the evaluation lags the revision
+  (`Model::evaluation_is_current`, `Measurements::behind`), and the mass cards dim with it; a dimmed
+  card's "⋯" button is disabled and its right-click menu closed, so nothing acts on the previous
+  selection.
 - Selected sketch regions (`Pickable::SketchRegion`) gather into one item per sketch
   (`Subject::Regions`, one item for `item_count`) and read their summed section
   (`caditor_kernel::section_of`, `kernel-profile.md`): area, perimeter, centroid, Ix, Iy, Ixy, J,
   principal moments and angle (`Value::SecondMoment`, `Units::measured_second_moment`); a spline
-  side marks every value ≈. A region is never one side of a "Between them" card.
+  side marks every value ≈. A region is never one side of a "Between them" card, and with another item the panel says so
+  (`measure::NO_BETWEEN_REGION`). An item that no longer resolves reads `MISSING`, a centre of mass
+  whose body has no mass properties yet `MASS_NOT_WORKED_OUT`; `UNMEASURABLE` is for what has no
+  reading at all.
 - A `Readout` is a card per item and, for two items, a "Between them" card; more than two asks for
   fewer without measuring any. Approximate values get a note callout under their card. Mass
   properties are read each frame from `BodyMass` for the selected items' bodies and the rows chosen
@@ -343,7 +349,11 @@ paths:
   without one) and, with a density, inertia about the centroid along the model axes and the
   principal moments (`MassProperties::second_moment`). Two or more bodies also get an "All N bodies"
   card first: summed volume and area, centroid weighted by mass (by volume unless every body has a
-  density), total mass and inertia only when every body has a density.
+  density), total mass and inertia only when every body has a density. A mass is read through
+  `Units::measured_mass`: four significant digits in µg, mg, g or kg, whichever fits, with the
+  Numbers preference's places and trailing zeros. A body with no display mesh yet says why on its
+  card (`Withheld`: waiting, preparation stopped, could not be drawn, from `Model::body_preparation`)
+  and, with two or more bodies, a note under the totals line says why there is no total.
 - Every row of the reading and mass cards (not Interference's, which share `show_card`) has a menu
   on its "⋯" button ("More for <label>") and a right-click of its value (`measure_panel::row_menu`):
   Copy value (as shown, unit and ≈ included); New parameter from this value, for a reading's

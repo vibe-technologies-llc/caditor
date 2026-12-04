@@ -6,7 +6,10 @@ use caditor_sketch::Sketch;
 use egui::{Key, Modifiers};
 
 use super::{Harness, edit_free_sketch, rectangle};
-use crate::{scene_palette, selection::Pickable};
+use crate::{
+    scene_palette,
+    selection::{Pickable, PrincipalPlane},
+};
 
 const OUTSIDE_THE_FIRST: Point2 = Point2::new(13.0, 13.0);
 const OUTSIDE_THE_SECOND: Point2 = Point2::new(3.0, 3.0);
@@ -324,6 +327,25 @@ fn selected_sketch_regions_read_their_area_and_section_in_measure_and_the_status
     assert!(harness.shows("833.3 mm⁴"));
     assert!(!harness.shows(crate::measure::TOO_MANY));
     assert!(!harness.shows(crate::measure::UNMEASURABLE));
+}
+
+#[test]
+fn a_sketch_region_and_another_item_say_why_there_is_no_between_reading() {
+    let mut harness = Harness::new();
+
+    let sketch = crossing_squares(&mut harness);
+    let outside = sketch_region(&harness, sketch, OUTSIDE_THE_FIRST);
+
+    harness.key(Key::Escape, Modifiers::NONE);
+    harness.frame();
+    harness.workspace.measure.toggle();
+    harness.select([outside, Pickable::Plane(PrincipalPlane::Xy)]);
+    harness.wait_until("the region is measured", |harness| {
+        harness.shows("84.00 mm²")
+    });
+
+    assert!(harness.shows_containing("no distance or angle to another item"));
+    assert!(!harness.shows(crate::measure::BETWEEN_TITLE));
 }
 
 #[test]

@@ -15,7 +15,6 @@ use crate::{
     bodies, datum_tools, editing,
     field::{self, CheckError},
     measure::APPROXIMATELY,
-    measure_panel::mass_text,
     model::Model,
     parameter_table,
     selection::{Pickable, Selection},
@@ -872,7 +871,7 @@ pub fn reading_text(units: Units, result: &MeasurementResult) -> String {
         Dimension::ANGLE => units.angle_text(value.value),
         AREA => units.measured_area(value.value),
         Dimension::VOLUME => units.measured_volume(value.value),
-        MASS => mass_text(value.value),
+        MASS => units.measured_mass(value.value),
         _ => units.show(value),
     };
     if result.accuracy == Accuracy::Approximate {

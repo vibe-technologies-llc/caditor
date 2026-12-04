@@ -395,7 +395,7 @@ fn a_body_takes_a_colour_and_a_material_whose_density_gives_its_mass() {
     harness.type_into_field(Id::unique(("body-material-name", plate)), "Steel");
     harness.settle();
     harness.click(crate::toolbar::MEASURE_LABEL);
-    harness.wait_until("the mass is shown", |harness| harness.shows("125.60 g"));
+    harness.wait_until("the mass is shown", |harness| harness.shows("125.6 g"));
 
     assert_eq!(refused_label, colour_label);
     assert!(refusal_shown);
