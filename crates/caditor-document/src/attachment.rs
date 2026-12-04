@@ -1,6 +1,9 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    f64::consts::FRAC_1_SQRT_2,
+};
 
-use caditor_geometry::Plane;
+use caditor_geometry::{Plane, Vector3};
 use caditor_kernel::{FaceId, FaceReference, ReferenceError, Solid, Surface};
 use caditor_sketch::{EntityId, Sketch};
 
@@ -63,6 +66,87 @@ impl FaceAttachment {
     }
 }
 
+const UNTURNED_SLACK: f64 = 1e-12;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FaceTurn {
+    cos: f64,
+    sin: f64,
+}
+
+impl FaceTurn {
+    pub fn new(cos: f64, sin: f64) -> Option<Self> {
+        let length = (cos * cos + sin * sin).sqrt();
+
+        (length.is_finite() && length > 0.0).then(|| Self {
+            cos: cos / length,
+            sin: sin / length,
+        })
+    }
+
+    pub fn lining_up_with_the_world(face: &Plane) -> Option<Self> {
+        let wanted = world_aligned_x_axis(face.normal());
+        let turn = Self::new(wanted.dot(face.x_axis()), wanted.dot(face.y_axis()))?;
+
+        (!turn.keeps_the_frame()).then_some(turn)
+    }
+
+    pub fn cos(self) -> f64 {
+        self.cos
+    }
+
+    pub fn sin(self) -> f64 {
+        self.sin
+    }
+
+    pub fn applied(self, face: Plane) -> Plane {
+        let x_axis = face.x_axis() * self.cos + face.y_axis() * self.sin;
+
+        Plane::from_frame(face.origin(), face.normal(), x_axis).unwrap_or(face)
+    }
+
+    fn keeps_the_frame(self) -> bool {
+        self.cos > 0.0 && self.sin.abs() <= UNTURNED_SLACK
+    }
+}
+
+fn world_aligned_x_axis(normal: Vector3) -> Vector3 {
+    let mostly_level = normal.z.abs() >= FRAC_1_SQRT_2;
+
+    if mostly_level {
+        Vector3::X.reject_from_normalized(normal)
+    } else {
+        Vector3::Z.reject_from_normalized(normal).cross(normal)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SketchFace {
+    pub attachment: FaceAttachment,
+    pub turn: Option<FaceTurn>,
+}
+
+impl SketchFace {
+    pub fn resolve(&self, solid: &Solid) -> Result<Plane, AttachmentError> {
+        self.attachment
+            .resolve(solid)
+            .map(|plane| self.turned(plane))
+    }
+
+    pub fn turned(&self, face: Plane) -> Plane {
+        self.turn.map_or(face, |turn| turn.applied(face))
+    }
+}
+
+impl From<FaceAttachment> for SketchFace {
+    fn from(attachment: FaceAttachment) -> Self {
+        Self {
+            attachment,
+            turn: None,
+        }
+    }
+}
+
 pub fn face_plane(solid: &Solid, face: FaceId) -> Option<Plane> {
     let face = solid.face(face)?;
     let Surface::Plane(surface) = face.surface() else {
@@ -78,7 +162,7 @@ pub fn face_plane(solid: &Solid, face: FaceId) -> Option<Plane> {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum SketchAttachment {
-    Face(Box<FaceAttachment>),
+    Face(Box<SketchFace>),
     Datum(FeatureId),
     Frame {
         frame: FeatureId,
@@ -89,7 +173,7 @@ pub enum SketchAttachment {
 impl SketchAttachment {
     pub fn body(&self) -> Option<FeatureId> {
         match self {
-            Self::Face(attachment) => Some(attachment.body),
+            Self::Face(placed) => Some(placed.attachment.body),
             Self::Datum(_) | Self::Frame { .. } => None,
         }
     }
@@ -109,15 +193,19 @@ impl SketchAttachment {
     }
 
     pub fn face(&self) -> Option<&FaceAttachment> {
+        self.sketch_face().map(|placed| &placed.attachment)
+    }
+
+    pub fn sketch_face(&self) -> Option<&SketchFace> {
         match self {
-            Self::Face(attachment) => Some(attachment),
+            Self::Face(placed) => Some(placed),
             Self::Datum(_) | Self::Frame { .. } => None,
         }
     }
 
     pub fn heap_size(&self) -> usize {
         match self {
-            Self::Face(attachment) => size_of::<FaceAttachment>() + attachment.face.heap_size(),
+            Self::Face(placed) => size_of::<SketchFace>() + placed.attachment.face.heap_size(),
             Self::Datum(_) | Self::Frame { .. } => 0,
         }
     }
@@ -131,10 +219,10 @@ pub struct SketchFeature {
 }
 
 impl SketchFeature {
-    pub fn on_face(sketch: Sketch, attachment: FaceAttachment) -> Self {
+    pub fn on_face(sketch: Sketch, attachment: impl Into<SketchFace>) -> Self {
         Self {
             sketch,
-            attachment: Some(SketchAttachment::Face(Box::new(attachment))),
+            attachment: Some(SketchAttachment::Face(Box::new(attachment.into()))),
             projections: BTreeMap::new(),
         }
     }
@@ -270,17 +358,15 @@ fn attach_failure(cause: AttachCause, fix: FeatureId) -> Failure {
 
 fn face_attached_plane(
     feature: &Feature,
-    attachment: &FaceAttachment,
+    placed: &SketchFace,
     inputs: &Inputs<'_>,
 ) -> Result<Plane, Failure> {
-    let body_name = inputs
-        .document
-        .body_label(attachment.body)
-        .unwrap_or_default();
-    let Some(solid) = inputs.body(attachment.body) else {
-        return Err(inputs.missing_body(attachment.body));
+    let body = placed.attachment.body;
+    let body_name = inputs.document.body_label(body).unwrap_or_default();
+    let Some(solid) = inputs.body(body) else {
+        return Err(inputs.missing_body(body));
     };
-    attachment.resolve(solid).map_err(|error| {
+    placed.resolve(solid).map_err(|error| {
         attach_failure(
             AttachCause::Face {
                 error,

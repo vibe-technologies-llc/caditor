@@ -652,7 +652,12 @@ paths:
   (`show_text`).
 - Losing focus without Enter or Escape keeps the text, waiting: the chrome label in `muted`, the text
   in the theme's `text_muted`, `typed_point::WAITING_HINT` as hint in place of the prompt, and clicks
-  acting at the pointer. Clicking the field, an opener typed (appended to the kept text, a leading
+  acting at the pointer. The exception is a click in the view taking focus from a lone length
+  (`typed_point::goes_toward_pointer`, not a side count, degree, rho, heading or held length): the
+  field records it (`TypedPoint::take_left_by_click`) and `ViewportState::place_typed_by_click`
+  places the typed length toward the pointer as Enter would, the click itself swallowed until the
+  button is up (`typed_click`), so a circle's typed radius is never replaced by the pointer's.
+  Clicking the field, an opener typed (appended to the kept text, a leading
   `=` dropped) or Type an exact value resumes it; Escape in the view (first in
   `ViewportState::escape`), a change of edited sketch or tool (`ViewportState::typed_owner`) or
   leaving the context clears it.

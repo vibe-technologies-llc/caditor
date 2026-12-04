@@ -10,7 +10,9 @@ Select a principal plane, a datum plane or a flat face, then choose {command:mod
 nothing selected, it asks you to click one in the view, or to pick a principal plane, datum plane
 or coordinate system plane from the **Plane** list of the **New sketch** card above the tree, which
 Tab reaches (the same list picks planes in the panels of other tools); Escape or **Cancel** stops choosing. A sketch on a face
-moves with that face when the model changes. Its row in the tree says what it lies on and offers
+moves with that face when the model changes. Its axes line up with the model's: on a face that lies
+flat, x runs along the model's X axis; on a face that stands upright, y runs up along the model's Z
+axis, however the body is turned. Its row in the tree says what it lies on and offers
 Detach and {command:model.place_sketch}.
 
 ## Editing a sketch
@@ -73,8 +75,9 @@ start with a parameter's name type `=` first, as in `=width, 20`, or put the nam
 in `(width), 20`. The same works in the value field of Offset, Sketch fillet and Tangent circle. {command:sketch.type_value} opens the field without typing anything first.
 
 While the text reads as a point, the shape being drawn follows it and shows its size, but nothing
-is placed until you press Enter. Clicking elsewhere keeps the text, shown dimmed: click the field
-or type again to carry on, or press Escape to clear it.
+is placed until you press Enter. A lone length, such as a circle's radius, is also placed by a
+click in the view, which gives it its direction. Clicking elsewhere with any other text keeps it,
+shown dimmed: click the field or type again to carry on, or press Escape to clear it.
 
 What you type is kept as dimensions, unless {command:sketch.toggle_typed_dimensions} is turned off.
 

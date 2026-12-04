@@ -904,7 +904,7 @@ impl PartialEq for MovedBodies {
 #[derive(Clone, Debug, Default)]
 pub struct OpenDraft<'a> {
     pub evaluation: Option<&'a Evaluation>,
-    pub result: Option<(FeatureId, &'a Arc<FeatureResult>)>,
+    pub results: &'a [(FeatureId, Arc<FeatureResult>)],
     pub cuts: Option<&'a [Arc<FeatureResult>]>,
     pub moved: Option<MovedBodies>,
 }
@@ -923,7 +923,7 @@ pub struct BodyMeshes {
     ghosts: Vec<BodyBefore>,
     cuts: Vec<Arc<BodyMesh>>,
     cuts_of: Option<FeatureId>,
-    draft: Option<DraftShown>,
+    drafts: Vec<DraftShown>,
     moved: Option<MovedBodies>,
     generation: u64,
     updated_for: Option<(u64, u64)>,
@@ -942,8 +942,12 @@ impl BodyMeshes {
         &self.cuts
     }
 
-    pub fn draft(&self) -> Option<&DraftShown> {
-        self.draft.as_ref()
+    pub fn drafted(&self, body: FeatureId) -> Option<&DraftShown> {
+        self.drafts.iter().find(|shown| shown.body == body)
+    }
+
+    pub fn draft_computed(&self) -> Option<bool> {
+        self.drafts.first().map(|shown| shown.computed)
     }
 
     pub fn moved(&self) -> Option<&MovedBodies> {
@@ -1141,31 +1145,27 @@ impl BodyMeshes {
                         .is_some_and(|status| status.state == FeatureState::UpToDate)
             })
         });
-        let shown = match draft
-            .result
-            .map(|(body, result)| (body, meshing.lookup(result)))
-        {
-            Some((body, Converted::Ready(mesh))) => Some(DraftShown {
-                body,
-                mesh: Arc::clone(mesh),
-                computed,
-            }),
-            Some((body, Converted::Pending)) => {
-                self.draft.clone().filter(|shown| shown.body == body)
-            }
-            Some((_, Converted::Missing)) | None => None,
-        };
-        let same_draft = match (&shown, &self.draft) {
-            (Some(new), Some(old)) => {
+        let shown: Vec<DraftShown> = draft
+            .results
+            .iter()
+            .filter_map(|(body, result)| match meshing.lookup(result) {
+                Converted::Ready(mesh) => Some(DraftShown {
+                    body: *body,
+                    mesh: Arc::clone(mesh),
+                    computed,
+                }),
+                Converted::Pending => self.drafted(*body).cloned(),
+                Converted::Missing => None,
+            })
+            .collect();
+        let same_draft = shown.len() == self.drafts.len()
+            && shown.iter().zip(&self.drafts).all(|(new, old)| {
                 new.body == old.body
                     && Arc::ptr_eq(&new.mesh, &old.mesh)
                     && new.computed == old.computed
-            }
-            (None, None) => true,
-            (Some(_), None) | (None, Some(_)) => false,
-        };
+            });
 
-        self.draft = shown;
+        self.drafts = shown;
 
         let same_move = self.moved == draft.moved;
 

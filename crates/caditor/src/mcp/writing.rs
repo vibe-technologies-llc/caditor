@@ -489,7 +489,7 @@ pub fn add_sketch(
             let body = references::body(document, evaluation, &body)?;
             let (key, _, _) = references::face(document, evaluation, body, &face)?;
 
-            let (attachment, on) = sketch_placement::attachment_in(
+            let (attachment, on) = sketch_placement::sketch_face_in(
                 document,
                 evaluation,
                 FaceChoice { body, face: key },

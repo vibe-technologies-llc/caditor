@@ -2015,10 +2015,13 @@ fn the_rim_a_hole_leaves_through_the_far_tapered_side_is_rounded_and_chamfered()
         block,
         SketchFeature {
             sketch,
-            attachment: Some(SketchAttachment::Face(Box::new(FaceAttachment {
-                body: block,
-                face: FaceReference::capture(&solid, front).unwrap(),
-            }))),
+            attachment: Some(SketchAttachment::Face(Box::new(
+                FaceAttachment {
+                    body: block,
+                    face: FaceReference::capture(&solid, front).unwrap(),
+                }
+                .into(),
+            ))),
             projections: std::collections::BTreeMap::new(),
         },
     );

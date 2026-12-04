@@ -130,7 +130,7 @@ fn face_sketch(
     name: String,
 ) -> Result<FeatureId, LoftError> {
     let (attachment, plane) =
-        sketch_placement::attachment_at(model, face, index).map_err(LoftError::FacePlacement)?;
+        sketch_placement::sketch_face_at(model, face, index).map_err(LoftError::FacePlacement)?;
     let shown = bodies::shown(model.evaluation(), face.body).ok_or(LoftError::FaceGone)?;
     let found = bodies::find_face(shown, face.face).ok_or(LoftError::FaceGone)?;
 

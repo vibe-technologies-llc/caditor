@@ -105,7 +105,10 @@ mod views;
 mod worker;
 
 pub use crate::{
-    attachment::{AttachmentError, FaceAttachment, SketchAttachment, SketchFeature, face_plane},
+    attachment::{
+        AttachmentError, FaceAttachment, FaceTurn, SketchAttachment, SketchFace, SketchFeature,
+        face_plane,
+    },
     blend::{
         Blend, BlendKind, BlendRecipe, BlendUnresolved, BlendedEdge, ChamferForm, EdgeGroup,
         EdgeRule, FilletSizing, GroupResolution,

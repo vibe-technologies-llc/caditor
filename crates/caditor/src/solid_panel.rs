@@ -633,6 +633,7 @@ impl Panel<'_> {
         match end {
             ExtrudeEnd::Distance(distance) => {
                 let model = self.model;
+                let feature = self.id();
 
                 self.expression(
                     ui,
@@ -645,7 +646,7 @@ impl Panel<'_> {
                             reversing::unsigned(model.parameters(), distance);
                         let solid =
                             with_extent_of(extrude, rebuild(ExtrudeEnd::Distance(distance)));
-                        reversing::flipping_solid(solid, negative)
+                        reversing::flipping_solid(model, feature, solid, negative)
                     },
                 );
                 if self.reaches_far_past_the_body(extrude, distance) {

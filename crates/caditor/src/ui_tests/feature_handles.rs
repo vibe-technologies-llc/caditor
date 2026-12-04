@@ -1,6 +1,6 @@
 use caditor_document::{
-    Datum, Edit, ExtrudeEnd, ExtrudeExtent, FeatureId, FeatureKind, ParameterOwner, PatternKind,
-    PlaneReference, PrimitiveShape, ShellSide, SolidFeature, Transaction,
+    BodyOperation, Datum, Edit, ExtrudeEnd, ExtrudeExtent, FeatureId, FeatureKind, ParameterOwner,
+    PatternKind, PlaneReference, PrimitiveShape, ShellSide, SolidFeature, Transaction,
 };
 use caditor_expression::Expression;
 use caditor_geometry::{Plane, Point2, Point3};
@@ -636,6 +636,58 @@ fn dragging_an_arrow_back_through_the_start_reverses_the_extrusion() {
 }
 
 #[test]
+fn an_addition_inside_its_body_dragged_back_out_of_it_keeps_adding() {
+    let mut harness = Harness::new();
+
+    let (plate, _) = extruded_plate(&mut harness);
+    let mut sketch = Sketch::new(Plane::XY);
+
+    rectangle(
+        &mut sketch,
+        Point2::new(10.0, 10.0),
+        Point2::new(30.0, 30.0),
+    );
+    harness.add_sketch(sketch);
+    harness.select([]);
+    harness.click_tool("Extrude");
+    harness.settle();
+
+    let extrude = open_feature(&harness);
+    let FeatureKind::Solid(SolidFeature::Extrude(detected)) = kind_of(&harness, extrude) else {
+        panic!("an extrusion is open");
+    };
+
+    assert_eq!(detected.operation, BodyOperation::Add(plate));
+
+    harness.workspace.viewport.advance(CAMERA_SETTLE);
+    harness.frame();
+
+    let only = Handle::Reach(Reach::Only);
+    let from = grip(&mut harness, only, 0.0);
+    let to = grip(&mut harness, only, -30.0);
+
+    hold_at(&mut harness, from, to);
+
+    let switched = harness.shows_containing("switched");
+
+    release_at(&mut harness, to);
+
+    let FeatureKind::Solid(SolidFeature::Extrude(dragged)) = kind_of(&harness, extrude) else {
+        panic!("the extrusion stays an extrusion");
+    };
+    let (reversed, distance) = one_sided(&harness, extrude);
+    let grown = harness.body_volume(plate) - 40.0 * 40.0 * 10.0;
+
+    assert!(!switched);
+    assert!(reversed);
+    assert_eq!(dragged.operation, BodyOperation::Add(plate));
+    assert!(
+        (grown - 400.0 * distance).abs() < 1.0,
+        "{grown} for {distance}"
+    );
+}
+
+#[test]
 fn a_value_typed_over_a_handle_is_refused_where_its_panel_field_would_refuse_it() {
     let mut harness = Harness::new();
     let mut sketch = Sketch::new(Plane::XY);
@@ -727,7 +779,7 @@ fn a_dragged_extrusion_keeps_its_last_preview_drawn_while_the_next_one_computes(
 
     hold_at(&mut harness, from, pulled);
     harness.wait_until("the first preview is drawn", |harness| {
-        harness.model.draft_body_result().is_some()
+        !harness.model.draft_bodies().is_empty()
     });
 
     let first = harness.model.draft_kind(extrude).cloned();
@@ -736,7 +788,7 @@ fn a_dragged_extrusion_keeps_its_last_preview_drawn_while_the_next_one_computes(
     harness.frame();
 
     assert_ne!(harness.model.draft_kind(extrude).cloned(), first);
-    assert!(harness.model.draft_body_result().is_some());
+    assert!(!harness.model.draft_bodies().is_empty());
 
     release_at(&mut harness, further);
 

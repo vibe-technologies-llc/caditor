@@ -652,7 +652,9 @@ impl FeatureKind {
         match self {
             Self::Sketch(sketch) => {
                 match &mut sketch.attachment {
-                    Some(SketchAttachment::Face(face)) => face.body = rename(face.body),
+                    Some(SketchAttachment::Face(face)) => {
+                        face.attachment.body = rename(face.attachment.body)
+                    }
                     Some(SketchAttachment::Datum(datum)) => *datum = rename(*datum),
                     Some(SketchAttachment::Frame { frame, .. }) => *frame = rename(*frame),
                     None => {}

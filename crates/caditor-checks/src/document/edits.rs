@@ -21,7 +21,7 @@ use caditor_sketch::{ChainSize, ConstraintId, Entity, EntityId, Gear, Sketch, Te
 
 use super::{
     LABEL,
-    kinds::{Family, feature_kind},
+    kinds::{Family, feature_kind, sketch_face},
     references::Scene,
 };
 use crate::{
@@ -455,9 +455,7 @@ fn outline(input: &mut Unstructured) -> Result<Outline> {
 
 fn attachment(input: &mut Unstructured, scene: &Scene) -> Result<Option<SketchAttachment>> {
     Ok(match input.int_in_range(0u8..=4)? {
-        0 => Some(SketchAttachment::Face(Box::new(
-            scene.face_attachment(input)?,
-        ))),
+        0 => Some(SketchAttachment::Face(Box::new(sketch_face(input, scene)?))),
         1 => Some(SketchAttachment::Datum(scene.datum(input)?)),
         2 => Some(SketchAttachment::Frame {
             frame: scene.datum(input)?,

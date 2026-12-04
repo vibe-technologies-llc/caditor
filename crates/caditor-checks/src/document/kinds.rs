@@ -12,17 +12,17 @@ use caditor_document::{
     CurvePatternPath, CurveSpacing, CurveStation, Datum, DatumAxis, DatumFrame, DatumPlane,
     DatumPoint, DeleteFace, Draft, EdgeGroup, EdgeRule, Emboss, EmbossForm, Extrude, ExtrudeEnd,
     ExtrudeExtent, FaceAngle, FaceAxisMate, FaceMate, FaceOnRound, FacePair, FaceTangent,
-    FaceThickness, FeatureId, FeatureKind, FilletSizing, FinePitch, Helix, HelixKind, Hole,
-    HoleBottom, HoleDepth, HoleFit, HoleShape, HoleSizing, HoleStandard, HoleStep, HoleStyle,
+    FaceThickness, FaceTurn, FeatureId, FeatureKind, FilletSizing, FinePitch, Helix, HelixKind,
+    Hole, HoleBottom, HoleDepth, HoleFit, HoleShape, HoleSizing, HoleStandard, HoleStep, HoleStyle,
     ImagePlane, ImageSize, ImageSpot, Import, LinearDirection, LinearSpacing, Loft, LoftSection,
     Mate, MatePair, MeasuredItem, Measurement, MetricSize, Mirror, MirrorOutcome, Move, MoveFace,
     Of, OffsetFace, Pattern, PatternKind, PatternOutcome, Picture, Pipe, PitchRow, PixelSize,
     PlaneRotation, PlaneThrough, PointBy, PointMate, PointTarget, PointsPattern, Primitive,
     PrimitiveAnchor, PrimitiveShape, PrincipalPlane, Reading, ReferenceImage, RegionChoice, Remove,
     ReplaceFace, Revolve, RevolveAxis, RevolveExtent, Rib, RibDirection, RibEnds, RibSide, Scale,
-    ShapeRow, Shell, ShellSide, SketchAttachment, SketchFeature, SolidFeature, SolidStart, Split,
-    SplitAlong, SplitCarry, SplitFace, StepText, Sweep, SweepPath, TappedThread, Thread,
-    ThreadFamily, ThreadForm, ThreadHand, ThreadLength, ThreadSide, TurnCentre, Wall,
+    ShapeRow, Shell, ShellSide, SketchAttachment, SketchFace, SketchFeature, SolidFeature,
+    SolidStart, Split, SplitAlong, SplitCarry, SplitFace, StepText, Sweep, SweepPath, TappedThread,
+    Thread, ThreadFamily, ThreadForm, ThreadHand, ThreadLength, ThreadSide, TurnCentre, Wall,
     sketch_regions,
 };
 use caditor_expression::Expression;
@@ -469,13 +469,26 @@ fn reference_image(input: &mut Unstructured, scene: &Scene) -> Result<Option<Fea
     ))))
 }
 
+pub(super) fn sketch_face(input: &mut Unstructured, scene: &Scene) -> Result<SketchFace> {
+    let attachment = scene.face_attachment(input)?;
+    let turn = match input.arbitrary()? {
+        true => {
+            let degrees = f64::from(input.int_in_range(0u16..=359)?);
+            let radians = degrees.to_radians();
+
+            FaceTurn::new(radians.cos(), radians.sin())
+        }
+        false => None,
+    };
+
+    Ok(SketchFace { attachment, turn })
+}
+
 fn sketch_kind(input: &mut Unstructured, scene: &Scene) -> Result<FeatureKind> {
     let on = plane(input)?;
     let drawn = sketch(input, on)?;
     let attachment = match input.int_in_range(0u8..=5)? {
-        0 => Some(SketchAttachment::Face(Box::new(
-            scene.face_attachment(input)?,
-        ))),
+        0 => Some(SketchAttachment::Face(Box::new(sketch_face(input, scene)?))),
         1 => Some(SketchAttachment::Datum(scene.datum(input)?)),
         2 => Some(SketchAttachment::Frame {
             frame: scene.datum(input)?,

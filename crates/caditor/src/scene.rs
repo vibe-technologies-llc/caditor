@@ -934,8 +934,8 @@ enum OpenView {
 
 impl OpenView {
     fn of(evaluation: &Evaluation, bodies: &BodyMeshes, open: &BodyBefore) -> Self {
-        let computed = match bodies.draft() {
-            Some(draft) => draft.computed,
+        let computed = match bodies.draft_computed() {
+            Some(computed) => computed,
             None => {
                 !evaluation.is_pending(open.feature)
                     && evaluation
@@ -1284,12 +1284,12 @@ pub fn build_keeping(
 
         match open_view {
             Some((open, OpenView::Before)) if open.body == body => {
-                split_preview =
-                    splits_faces(open).then(|| bodies.draft().map_or(mesh, |draft| &draft.mesh));
+                split_preview = splits_faces(open)
+                    .then(|| bodies.drafted(body).map_or(mesh, |draft| &draft.mesh));
                 continue;
             }
             Some((open, OpenView::Result)) if open.body == body => {
-                let shown = bodies.draft().map_or(mesh, |draft| &draft.mesh);
+                let shown = bodies.drafted(body).map_or(mesh, |draft| &draft.mesh);
 
                 builder.open_result(document, evaluation, open, shown);
                 continue;
@@ -1297,9 +1297,7 @@ pub fn build_keeping(
             Some(_) | None => {}
         }
 
-        let drafted_body = bodies
-            .draft()
-            .filter(|shown| shown.body == body && editing.is_none());
+        let drafted_body = bodies.drafted(body).filter(|_| editing.is_none());
         let mesh = drafted_body.map_or(mesh, |shown| shown.mesh.as_ref());
         let looked_in = draft
             .filter(|_| drafted_body.is_some())

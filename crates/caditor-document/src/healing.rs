@@ -191,10 +191,10 @@ pub fn referred_geometry(kind: &FeatureKind) -> ReferredGeometry {
     let mut referred = ReferredGeometry::default();
 
     if let FeatureKind::Sketch(sketch) = kind {
-        if let Some(SketchAttachment::Face(attachment)) = &sketch.attachment {
+        if let Some(SketchAttachment::Face(placed)) = &sketch.attachment {
             referred
                 .faces
-                .push((attachment.body, attachment.face.clone()));
+                .push((placed.attachment.body, placed.attachment.face.clone()));
         }
         for source in sketch.projections.values() {
             match source {
@@ -237,7 +237,9 @@ pub fn referred_geometry(kind: &FeatureKind) -> ReferredGeometry {
 pub(crate) fn visit(kind: &mut FeatureKind, visitor: &mut impl ReferenceVisitor) {
     match kind {
         FeatureKind::Sketch(sketch) => {
-            if let Some(SketchAttachment::Face(attachment)) = &mut sketch.attachment {
+            if let Some(SketchAttachment::Face(placed)) = &mut sketch.attachment {
+                let attachment = &mut placed.attachment;
+
                 visitor.face(attachment.body, &mut attachment.face, "the face it lies on");
             }
         }

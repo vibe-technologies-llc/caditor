@@ -79,9 +79,10 @@ a face is not cut by its edges; place it on the face itself.
 - {command:model.reverse_direction} sends a one-sided extrusion the other way, like the panel's
   **Reverse direction**.
 - Typing a **negative distance** on one side goes the other way. The distance becomes its positive
-  value and the extrusion is reversed in the same change; on an **Add** it also switches to **Remove**
-  and the other way round, so a sketch on a top face that grew up cuts down into the body, and a
-  notice says what changed. A new body or an intersection only reverses. An expression that comes out
+  value and the extrusion is reversed in the same change. An **Add** or **Remove** then follows where
+  it now goes: into its body it removes, out of it it adds. So a sketch on a top face that grew up
+  cuts down into the body, a cut turned back out of it adds, and an addition lying inside its body
+  turned out of it keeps adding. A notice says what changed. A new body or an intersection only reverses. An expression that comes out
   negative, such as `-depth` or `width - 30`, keeps its parameters (`depth`, `-(width - 30)`). It is one
   undo, and dragging the arrow back through its start does the same. Symmetric and two-sided
   distances, and zero, are refused. The flip happens when the value is typed: if a parameter later

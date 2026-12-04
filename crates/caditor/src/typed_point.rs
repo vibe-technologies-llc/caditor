@@ -198,6 +198,7 @@ pub struct TypedPoint {
     error: Option<String>,
     focus_pending: bool,
     waiting: bool,
+    left_by_click: bool,
 }
 
 pub struct Typed {
@@ -431,6 +432,13 @@ impl TypedPoint {
             .map(value_text)
     }
 
+    pub fn take_left_by_click(&mut self) -> Option<Typed> {
+        if !std::mem::take(&mut self.left_by_click) {
+            return None;
+        }
+        self.text.as_deref().filter(|_| self.waiting).map(Typed::of)
+    }
+
     pub fn open_from_typing(&mut self, ctx: &egui::Context) {
         if self.is_typing() {
             return;
@@ -476,6 +484,8 @@ impl TypedPoint {
         hint: &str,
         placeholder: &str,
     ) -> Option<Typed> {
+        self.left_by_click = false;
+
         let text = self.text.as_mut()?;
         let id = Id::unique("typed-point");
 
@@ -604,6 +614,7 @@ impl TypedPoint {
             return Some(typed);
         }
         self.waiting = true;
+        self.left_by_click = ctx.input(|input| input.pointer.any_click());
         None
     }
 }
@@ -972,6 +983,12 @@ pub fn length_lock(
                 })
             }),
     )
+}
+
+pub fn goes_toward_pointer(text: &str) -> bool {
+    let text = text.strip_prefix(RELATIVE_MARK).unwrap_or(text);
+
+    coordinates(text).len() == 1 && polar(text).len() == 1
 }
 
 pub fn parse_placed(model: &Model, text: &str, from: From) -> Result<Placed, TypedPointError> {

@@ -1201,7 +1201,7 @@ pub fn change(
     };
 
     let kind = rebuilt(&owner.kind, slot, value).ok_or(gone)?;
-    let kind = reversing::flipping(kind, negative);
+    let kind = reversing::flipping(model, feature, kind, negative);
     Ok(field::checked::<CheckError>(
         document,
         Transaction::single(

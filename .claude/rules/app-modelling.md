@@ -139,9 +139,12 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   whenever the feature's kind or the transaction differs). The copy keeps its parameter values
   (`Model::shown_parameters`), so a value named while typed (`h = 30`) moves arrows and a move's
   preview too.
-  - The copy is computed as a draft (`document-recompute.md`); the draft's state of the body the
-    feature makes or changes (`Feature::body`, `Model::draft_body_result`) is drawn in that body's
-    place once meshed (`BodyMeshes::draft`, `OpenDraft`). A draft replacing one of the same feature and
+  - The copy is computed as a draft (`document-recompute.md`); the draft's state of every body it
+    changes (`Model::draft_bodies`: the feature's own body, `Feature::body`, and each body whose
+    draft result is not the shown one's `Arc`, so each piece of a feature making a body of each
+    piece, a split's other part and the other bodies a cut reaches) is drawn in that body's place
+    once meshed (`BodyMeshes::drafted`, `OpenDraft::results`). A body only the draft has (a new
+    piece) waits for Enter, since the scene draws the shown bodies. A draft replacing one of the same feature and
     revision keeps the evaluation it replaces until its own arrives (`Model::preview`), so a drag never
     falls back to the committed body between steps. A removal's tools are the draft's
     (`Model::draft_cuts`). Its face looks (colours, opacities, finishes) are read from the draft's
@@ -508,8 +511,15 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   `Rule::AboveZero`, so symmetric and two-sided sides still say to enter a value above zero). The
   field's value is stored as its magnitude (`reversing::unsigned`: a leading minus is dropped, `-5` to
   `5`, `-depth` to `depth`, any other expression wrapped as `-(width - 30 mm)`, never baked to a
-  number, so parameters and units are kept) and the extrusion reversed (`reversing::flipped_extrude`):
-  an Add becomes a Remove of the same body and a Remove an Add, a New body or an Intersect only reverses.
+  number, so parameters and units are kept) and the extrusion reversed (`reversing::flipped_by_body`):
+  an Add or Remove then takes its operation from where the reversed sweep goes, judged by
+  `body_reach::reaches` on the target body as it stood before the feature
+  (`Evaluation::standing_before`) under one `REACH_BUDGET`: into the body it removes, apart from or
+  only touching it it adds, so an addition lying inside its body (a second extrusion of the sketch
+  that made the body) dragged back out keeps adding. When that cannot be told (`Verdict::Unknown`)
+  an Add becomes a Remove and a Remove an Add (`reversing::flipped_extrude`); a New body or an
+  Intersect only reverses. The reach arrow's drag works the flip out once, as it begins
+  (`ReachDrag::flipped`).
   It is one "Edit <feature>" change with an info notice naming what happened
   (`reversing::announcement`, "<feature>: reversed and switched to Remove; a negative distance cuts the
   other way"), and the typed preview shows the same before Enter since the draft is that transaction.
@@ -519,8 +529,8 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   distance's parameter. The flip happens once, when the value is typed; a parameter later turning the
   distance negative does not flip again but fails the feature with the kernel's message to enter a
   distance above zero or flip the direction. The reach arrow dragged back through its start flips the
-  same way (`ReachDrag::limited` keeps the sign of a one-sided drag, the readout adds "reversed and
-  switched to Remove"); the other ends stay at least one step. A typed revolve angle has no such
+  same way (`ReachDrag::limited` keeps the sign of a one-sided drag, the readout adds "reversed" or
+  "reversed and switched to Remove"); the other ends stay at least one step. A typed revolve angle has no such
   flip: its rules (`Rule::Turn`) refuse a negative angle and Reverse direction turns it the other
   way; only its arrow dragged back flips it.
 - A drag never drops a name a field holds (`manipulator::Held`, read from the field's caption as its
@@ -1846,6 +1856,14 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   or for a separate piece its making feature, so every face of a piece or a split half can take a
   sketch or a hole. A sketch's row says what it lies on and offers Detach and Place on the
   selection.
+- A sketch started or placed on a face lines its axes up with the world, as Fusion 360 does:
+  `sketch_placement::sketch_face_at` (`sketch_face_in` for the MCP server) captures the face and
+  turns its frame by `FaceTurn::lining_up_with_the_world`, kept on the `SketchFace` (`document.md`).
+  New sketch, Place on the selection, Hole on a face (and moving a hole's point to another face),
+  Loft and Sweep from a face all take it, so a face of a body turned 45° about Z gives a sketch whose
+  x axis is the world X, not the face's own edge direction
+  (`a_sketch_started_on_the_face_of_a_turned_body_lines_up_with_the_world_axes`). Datums, mates,
+  splits and every other face pick still take the plain `attachment_at`.
 - Every refused New sketch (including a click on a curved face while choosing) and every Fillet,
   Chamfer, Shell or datum that cannot be created leaves a notice with the reason.
 - What draws or maps onto a sketch takes its plane from the solved result (`scene::sketch_plane`,

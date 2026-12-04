@@ -13,24 +13,25 @@ use caditor_document::{
     CurvePattern, CurvePatternPath, CurveSpacing, CurveStation, Datum, DatumAxis, DatumFrame,
     DatumPlane, DatumPoint, DeleteFace, Document, Draft, EdgeGroup, EdgeRule, Edit, Emboss,
     EmbossForm, Extrude, ExtrudeEnd, ExtrudeExtent, FaceAngle, FaceAttachment, FaceAxisMate,
-    FaceColour, FaceMate, FaceOnRound, FacePair, FaceTangent, FaceThickness, Feature, FeatureId,
-    FeatureKind, FilletSizing, Finish, HOME_VIEW_NAME, Helix, HelixKind, Hole, HoleBottom,
-    HoleDepth, HoleFit, HoleShape, HoleSizing, HoleStandard, HoleStep, HoleStyle, Import,
-    LinearDirection, LinearSpacing, Loft, LoftSection, MAX_BODY_FOLDER_DEPTH, MAX_BODY_NAME_CHARS,
-    MAX_GROUP_NAME_CHARS, MAX_MATERIAL_NAME_CHARS, MAX_PATTERN_INSTANCES, MAX_SAVED_VIEWS,
-    MAX_VIEW_NAME_CHARS, MIN_OPACITY_PERCENT, Mate, MatePair, MeasuredItem, Measurement,
-    MetricSize, Mirror, MirrorOutcome, ModelProperties, ModelProperty, Move, MoveFace, NamedView,
-    OPAQUE_PERCENT, ORIGINAL_INSTANCE, Of, OffsetFace, OutlineOrigin, OutlinePart, Parameter,
-    ParameterOwner, Pattern, PatternKind, PatternOutcome, PieceKey, PieceLooks, PieceStandIns,
-    Pieces, Pipe, PitchRow, PlaneReference, PlaneRotation, PlaneThrough, PointBy, PointMate,
-    PointReference, PointTarget, PointsPattern, Primitive, PrimitiveAnchor, PrimitiveShape,
-    PrincipalAxis, PrincipalGeometry, PrincipalPlane, PrincipalShowing, ProjectionSource, Reading,
-    RegionChoice, Remove, ReplaceFace, Revolve, RevolveAxis, RevolveExtent, Rgb, Rib, RibDirection,
-    RibEnds, RibSide, RollbackBar, SavedView, SavedViews, Scale, ShapeRow, Shell, ShellSide,
-    SketchAttachment, SketchFeature, SolidFeature, SolidStart, Split, SplitAlong, SplitCarry,
-    SplitFace, StepText, Sweep, SweepPath, TappedThread, Thread, ThreadFamily, ThreadForm,
-    ThreadHand, ThreadLength, ThreadSide, ThreadSize, Transaction, TurnCentre, Wall, folder_label,
-    group_name, material_name, names_body_edges, unscaled, untwisted, view_name,
+    FaceColour, FaceMate, FaceOnRound, FacePair, FaceTangent, FaceThickness, FaceTurn, Feature,
+    FeatureId, FeatureKind, FilletSizing, Finish, HOME_VIEW_NAME, Helix, HelixKind, Hole,
+    HoleBottom, HoleDepth, HoleFit, HoleShape, HoleSizing, HoleStandard, HoleStep, HoleStyle,
+    Import, LinearDirection, LinearSpacing, Loft, LoftSection, MAX_BODY_FOLDER_DEPTH,
+    MAX_BODY_NAME_CHARS, MAX_GROUP_NAME_CHARS, MAX_MATERIAL_NAME_CHARS, MAX_PATTERN_INSTANCES,
+    MAX_SAVED_VIEWS, MAX_VIEW_NAME_CHARS, MIN_OPACITY_PERCENT, Mate, MatePair, MeasuredItem,
+    Measurement, MetricSize, Mirror, MirrorOutcome, ModelProperties, ModelProperty, Move, MoveFace,
+    NamedView, OPAQUE_PERCENT, ORIGINAL_INSTANCE, Of, OffsetFace, OutlineOrigin, OutlinePart,
+    Parameter, ParameterOwner, Pattern, PatternKind, PatternOutcome, PieceKey, PieceLooks,
+    PieceStandIns, Pieces, Pipe, PitchRow, PlaneReference, PlaneRotation, PlaneThrough, PointBy,
+    PointMate, PointReference, PointTarget, PointsPattern, Primitive, PrimitiveAnchor,
+    PrimitiveShape, PrincipalAxis, PrincipalGeometry, PrincipalPlane, PrincipalShowing,
+    ProjectionSource, Reading, RegionChoice, Remove, ReplaceFace, Revolve, RevolveAxis,
+    RevolveExtent, Rgb, Rib, RibDirection, RibEnds, RibSide, RollbackBar, SavedView, SavedViews,
+    Scale, ShapeRow, Shell, ShellSide, SketchAttachment, SketchFace, SketchFeature, SolidFeature,
+    SolidStart, Split, SplitAlong, SplitCarry, SplitFace, StepText, Sweep, SweepPath, TappedThread,
+    Thread, ThreadFamily, ThreadForm, ThreadHand, ThreadLength, ThreadSide, ThreadSize,
+    Transaction, TurnCentre, Wall, folder_label, group_name, material_name, names_body_edges,
+    unscaled, untwisted, view_name,
 };
 use caditor_expression::{BinaryOperator, Expression, ParameterId, Quantity, Unit};
 use caditor_geometry::{Plane, Point2, Point3, Rotation3, Vector2, Vector3};
@@ -364,11 +365,24 @@ pub(crate) enum FeatureKindRecord {
     RevolveOffset(Box<RevolveOffsetRecord>),
     PitchedSpiral(Box<FlatSpiralRecord>),
     BodyEdgeRegions(Box<BodyEdgeRegionsRecord>),
+    TurnedSketch(Box<TurnedSketchRecord>),
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub(crate) struct BodyEdgeRegionsRecord {
     pub feature: FeatureKindRecord,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub(crate) struct TurnedSketchRecord {
+    pub feature: FeatureKindRecord,
+    pub turn: FaceTurnRecord,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
+pub(crate) struct FaceTurnRecord {
+    pub cos: f64,
+    pub sin: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -1258,7 +1272,7 @@ pub(crate) const FEATURE_FIELDS: [&str; 5] = [
     "piece_stand_ins",
 ];
 
-pub(crate) const FEATURE_KINDS: [&str; 96] = [
+pub(crate) const FEATURE_KINDS: [&str; 97] = [
     "sketch",
     "extrude",
     "extrude_to",
@@ -1355,6 +1369,7 @@ pub(crate) const FEATURE_KINDS: [&str; 96] = [
     "mirror_new_body",
     "pitched_spiral",
     "body_edge_regions",
+    "turned_sketch",
 ];
 
 #[derive(Clone, Debug)]
@@ -2791,6 +2806,12 @@ pub(crate) enum EditRecord {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         frame: Option<FramePlaneRecord>,
     },
+    SetTurnedSketchPlacement {
+        feature: u64,
+        plane: PlaneRecord,
+        attachment: AttachmentRecord,
+        turn: FaceTurnRecord,
+    },
     SetDimension {
         feature: u64,
         constraint: u64,
@@ -3720,14 +3741,29 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
         }
         FeatureKind::Sketch(sketch) => {
             let record = FeatureKindRecord::Sketch(sketch_record(sketch));
-            match sketch.attachment.as_ref().and_then(SketchAttachment::frame) {
-                Some((frame, plane)) => {
+            let turn = sketch
+                .attachment
+                .as_ref()
+                .and_then(SketchAttachment::sketch_face)
+                .and_then(|placed| placed.turn);
+
+            match (
+                sketch.attachment.as_ref().and_then(SketchAttachment::frame),
+                turn,
+            ) {
+                (Some((frame, plane)), _) => {
                     FeatureKindRecord::SketchOnFrame(Box::new(SketchOnFrameRecord {
                         feature: record,
                         frame: frame_plane_record(frame, plane),
                     }))
                 }
-                None => record,
+                (None, Some(turn)) => {
+                    FeatureKindRecord::TurnedSketch(Box::new(TurnedSketchRecord {
+                        feature: record,
+                        turn: face_turn_record(turn),
+                    }))
+                }
+                (None, None) => record,
             }
         }
         FeatureKind::Solid(SolidFeature::Extrude(extrude)) => extrude_record(extrude),
@@ -6623,6 +6659,16 @@ fn edit_record(edit: &Edit) -> EditRecord {
         Edit::SetSketchPlacement {
             feature,
             plane,
+            attachment: Some(SketchAttachment::Face(placed)),
+        } if let Some(turn) = placed.turn => EditRecord::SetTurnedSketchPlacement {
+            feature: feature.raw(),
+            plane: plane_record(*plane),
+            attachment: attachment_record(&placed.attachment),
+            turn: face_turn_record(turn),
+        },
+        Edit::SetSketchPlacement {
+            feature,
+            plane,
             attachment,
         } => EditRecord::SetSketchPlacement {
             feature: feature.raw(),
@@ -6964,9 +7010,9 @@ fn restore_edit(record: EditRecord, texts: &mut ImportTexts) -> Option<Edit> {
             feature: FeatureId::from_raw(feature),
             plane: restore_plane(plane)?,
             attachment: match (attachment, datum, frame) {
-                (Some(record), _, _) => Some(SketchAttachment::Face(Box::new(restore_attachment(
-                    &record,
-                )?))),
+                (Some(record), _, _) => Some(SketchAttachment::Face(Box::new(
+                    restore_attachment(&record)?.into(),
+                ))),
                 (None, Some(datum), _) => Some(SketchAttachment::Datum(FeatureId::from_raw(datum))),
                 (None, None, Some(frame)) => Some(SketchAttachment::Frame {
                     frame: FeatureId::from_raw(frame.frame),
@@ -6974,6 +7020,19 @@ fn restore_edit(record: EditRecord, texts: &mut ImportTexts) -> Option<Edit> {
                 }),
                 (None, None, None) => None,
             },
+        },
+        EditRecord::SetTurnedSketchPlacement {
+            feature,
+            plane,
+            attachment,
+            turn,
+        } => Edit::SetSketchPlacement {
+            feature: FeatureId::from_raw(feature),
+            plane: restore_plane(plane)?,
+            attachment: Some(SketchAttachment::Face(Box::new(SketchFace {
+                attachment: restore_attachment(&attachment)?,
+                turn: Some(restore_face_turn(turn)?),
+            }))),
         },
         EditRecord::SetDimension {
             feature,
@@ -7168,6 +7227,30 @@ fn restore_kind(
     match record {
         FeatureKindRecord::BodyEdgeRegions(marked) => {
             restore_kind(&marked.feature, name, texts, issues)
+        }
+        FeatureKindRecord::TurnedSketch(turned) => {
+            let mut kind = restore_kind(&turned.feature, name, texts, issues);
+
+            let on_face = match &mut kind {
+                FeatureKind::Sketch(SketchFeature {
+                    attachment: Some(SketchAttachment::Face(placed)),
+                    ..
+                }) => Some(placed),
+                _ => None,
+            };
+
+            match (on_face, restore_face_turn(turned.turn)) {
+                (Some(placed), Some(turn)) => placed.turn = Some(turn),
+                (Some(_), None) => issues.push(format!(
+                    "How “{name}” is turned on its face could not be read, so it lies along the \
+                     face's own axes."
+                )),
+                (None, _) => issues.push(format!(
+                    "“{name}” was to be turned on the face it lies on, but it is not a sketch on \
+                     a face, so that was left out."
+                )),
+            }
+            kind
         }
         FeatureKindRecord::SeparatePieces(separate) => {
             issues.push(format!(
@@ -8047,7 +8130,7 @@ fn restore_kind(
             }
 
             let attachment = attachment
-                .map(|face| SketchAttachment::Face(Box::new(face)))
+                .map(|face| SketchAttachment::Face(Box::new(face.into())))
                 .or_else(|| {
                     sketch
                         .datum
@@ -11384,6 +11467,17 @@ fn restore_entity(record: &EntityKindRecord) -> Option<Entity> {
 
 pub(crate) fn restore_digest(text: &str) -> Option<u128> {
     u128::from_str_radix(text, 16).ok()
+}
+
+fn face_turn_record(turn: FaceTurn) -> FaceTurnRecord {
+    FaceTurnRecord {
+        cos: turn.cos(),
+        sin: turn.sin(),
+    }
+}
+
+fn restore_face_turn(record: FaceTurnRecord) -> Option<FaceTurn> {
+    FaceTurn::new(record.cos, record.sin)
 }
 
 fn restore_attachment(record: &AttachmentRecord) -> Option<FaceAttachment> {

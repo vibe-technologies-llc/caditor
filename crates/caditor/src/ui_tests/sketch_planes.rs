@@ -2,7 +2,7 @@ use caditor_document::{
     BodyOperation, Extrude, ExtrudeExtent, FeatureKind, RegionChoice, SolidFeature,
 };
 use caditor_expression::Expression;
-use caditor_geometry::{Plane, Point2};
+use caditor_geometry::{Plane, Point2, Point3, Vector3};
 use caditor_sketch::Sketch;
 use egui::{Id, Key, Modifiers};
 
@@ -211,6 +211,49 @@ fn a_sketch_started_on_a_selected_face_follows_it_when_the_body_changes() {
 
     assert_eq!(plane_height(&harness, sketch), 25.0);
     assert!((harness.body_volume(extrude) - (40000.0 - 2000.0)).abs() < 1.0);
+    assert_eq!(harness.model.evaluation().failed_count(), 0);
+}
+
+#[test]
+fn a_sketch_started_on_the_face_of_a_turned_body_lines_up_with_the_world_axes() {
+    let mut harness = Harness::new();
+
+    let turned = Plane::with_x_axis(Point3::ZERO, Vector3::Z, Vector3::new(1.0, 1.0, 0.0)).unwrap();
+    let mut outline = Sketch::new(turned);
+
+    rectangle(
+        &mut outline,
+        Point2::new(-20.0, -20.0),
+        Point2::new(20.0, 20.0),
+    );
+    harness.add_sketch(outline);
+    harness.select([]);
+    harness.click_tool("Extrude");
+    harness.settle();
+    harness.key(Key::Escape, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+
+    let top = harness
+        .built()
+        .picks
+        .pickables()
+        .find(|pickable| {
+            pickable.describe(harness.document(), harness.model.evaluation())
+                == "Extrude 1 › Extrude 1 end face"
+        })
+        .expect("the top face is pickable");
+
+    harness.select([top]);
+    harness.click("New sketch");
+    harness.settle();
+
+    let sketch = harness.editing().expect("the new sketch is edited");
+    let plane = harness.shown(sketch).plane();
+
+    assert!((plane.x_axis() - Vector3::X).length() < 1e-9);
+    assert!((plane.y_axis() - Vector3::Y).length() < 1e-9);
+    assert_eq!(plane_height(&harness, sketch), 10.0);
     assert_eq!(harness.model.evaluation().failed_count(), 0);
 }
 

@@ -211,6 +211,30 @@ fn a_negative_distance_on_a_remove_reverses_it_and_adds_to_the_body_it_was_cutti
 }
 
 #[test]
+fn a_negative_distance_on_an_add_into_its_body_reverses_it_out_of_the_body_and_keeps_adding() {
+    let mut harness = Harness::new();
+
+    let (plate, extrude) = open_cut_on_plate(&mut harness);
+
+    set_distance(&mut harness, extrude, "10 mm");
+    become_one_sided(&mut harness, extrude, BodyOperation::Add(plate), true);
+
+    assert!((harness.body_volume(plate) - PLATE_VOLUME).abs() < 1.0);
+
+    set_distance(&mut harness, extrude, "-5 mm");
+
+    let flipped = extrusion(&harness, extrude);
+
+    assert_eq!(flipped.operation, BodyOperation::Add(plate));
+    assert!(!reversed(flipped));
+    assert!((harness.body_volume(plate) - (PLATE_VOLUME + 5.0 * FOOTPRINT)).abs() < 1.0);
+    assert_eq!(
+        notice_text(&harness),
+        "Extrude 2: reversed; a negative distance goes the other way"
+    );
+}
+
+#[test]
 fn a_negative_distance_on_a_new_body_only_reverses_it() {
     let mut harness = Harness::new();
 

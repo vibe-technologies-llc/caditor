@@ -222,7 +222,7 @@ fn a_lost_face_fails_the_sketch_and_its_users_only() {
             Edit::SetSketchPlacement {
                 feature: stack.top,
                 plane,
-                attachment: Some(SketchAttachment::Face(Box::new(lost))),
+                attachment: Some(SketchAttachment::Face(Box::new(lost.into()))),
             },
         ))
         .unwrap();
@@ -297,10 +297,13 @@ fn placement_edits_are_checked_and_undone() {
             feature: stack.top,
             plane: lifted,
             attachment: attachment.clone().map(|attachment| {
-                SketchAttachment::Face(Box::new(FaceAttachment {
-                    body: outline,
-                    ..attachment
-                }))
+                SketchAttachment::Face(Box::new(
+                    FaceAttachment {
+                        body: outline,
+                        ..attachment
+                    }
+                    .into(),
+                ))
             }),
         },
     );
@@ -337,4 +340,109 @@ fn placement_edits_are_checked_and_undone() {
         document.check(&above_base),
         Err(EditError::AboveDependency { .. })
     ));
+}
+
+fn world_turned(face: Plane) -> Plane {
+    let placed = SketchFace {
+        attachment: FaceAttachment {
+            body: FeatureId::from_raw(1),
+            face: FaceReference::new(FaceName::from_digest(0), None, Vec::new()),
+        },
+        turn: FaceTurn::lining_up_with_the_world(&face),
+    };
+
+    placed.turned(face)
+}
+
+fn close(a: caditor_geometry::Vector3, b: caditor_geometry::Vector3) -> bool {
+    (a - b).length() < 1e-12
+}
+
+#[test]
+fn a_face_turn_lines_the_sketch_up_with_the_world_axes_on_level_and_upright_faces() {
+    use caditor_geometry::{Point3, Vector3};
+
+    let diagonal = Vector3::new(1.0, 1.0, 0.0);
+    let level = Plane::with_x_axis(Point3::ZERO, Vector3::Z, diagonal).unwrap();
+    let underside = Plane::with_x_axis(Point3::ZERO, Vector3::NEG_Z, diagonal).unwrap();
+    let front =
+        Plane::with_x_axis(Point3::ZERO, Vector3::NEG_Y, Vector3::new(1.0, 0.0, 1.0)).unwrap();
+    let slanted =
+        Plane::with_x_axis(Point3::ZERO, Vector3::new(1.0, 1.0, 0.0), Vector3::Z).unwrap();
+
+    assert!(close(world_turned(level).x_axis(), Vector3::X));
+    assert!(close(world_turned(level).y_axis(), Vector3::Y));
+    assert!(close(world_turned(underside).x_axis(), Vector3::X));
+    assert!(close(world_turned(front).x_axis(), Vector3::X));
+    assert!(close(world_turned(front).y_axis(), Vector3::Z));
+    assert!(close(world_turned(slanted).y_axis(), Vector3::Z));
+
+    for face in [level, underside, front, slanted] {
+        let turned = world_turned(face);
+
+        assert!(close(turned.normal(), face.normal()));
+        assert_eq!(turned.origin(), face.origin());
+    }
+}
+
+#[test]
+fn a_face_already_lined_up_with_the_world_takes_no_turn() {
+    assert_eq!(FaceTurn::lining_up_with_the_world(&Plane::XY), None);
+    assert_eq!(FaceTurn::lining_up_with_the_world(&Plane::XZ), None);
+    assert_eq!(FaceTurn::new(0.0, 0.0), None);
+    assert_eq!(FaceTurn::new(f64::NAN, 1.0), None);
+}
+
+#[test]
+fn a_turned_sketch_on_a_face_keeps_its_turn_as_the_face_moves_and_an_unturned_one_takes_the_face_frame()
+ {
+    let mut stack = stack();
+    let mut engine = Recompute::default();
+
+    let face_frame = sketch_plane(&evaluate(&stack.document, &mut engine), stack.top);
+    let Some(FeatureKind::Sketch(mut top)) = stack
+        .document
+        .feature(stack.top)
+        .map(|feature| feature.kind.clone())
+    else {
+        panic!("the top sketch is a sketch");
+    };
+    let Some(SketchAttachment::Face(placed)) = top.attachment.as_mut() else {
+        panic!("the top sketch lies on a face");
+    };
+
+    placed.turn = FaceTurn::new(0.0, 1.0);
+
+    let turned = placed.turned(face_frame);
+    let transaction = Transaction::single(
+        "Turn",
+        Edit::SetSketchPlacement {
+            feature: stack.top,
+            plane: turned,
+            attachment: top.attachment.clone(),
+        },
+    );
+
+    stack.document.apply(transaction).unwrap();
+
+    let on_face = sketch_plane(&evaluate(&stack.document, &mut engine), stack.top);
+
+    assert!(close(on_face.x_axis(), face_frame.y_axis()));
+    assert!(close(on_face.normal(), face_frame.normal()));
+
+    let mut transaction = stack.document.transaction("Taller");
+
+    transaction.edit(Edit::SetParameterExpression {
+        id: stack.height,
+        expression: transaction.parse("7 mm").unwrap(),
+    });
+    stack.document.apply(transaction.finish()).unwrap();
+
+    let evaluation = evaluate(&stack.document, &mut engine);
+    let raised = sketch_plane(&evaluation, stack.top);
+    let cap = sketch_plane(&evaluation, stack.cap);
+
+    assert_eq!(raised.origin().z, 7.0);
+    assert!(close(raised.x_axis(), face_frame.y_axis()));
+    assert!(close(cap.x_axis(), raised.x_axis()));
 }

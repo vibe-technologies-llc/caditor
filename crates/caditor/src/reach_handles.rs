@@ -350,6 +350,7 @@ impl ReachHandles {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReachDrag {
     start: Extrude,
+    flipped: Extrude,
     reach: Reach,
     end: Point3,
     direction: Vector3,
@@ -366,8 +367,14 @@ impl ReachDrag {
         let arrow = handles.arrow(reach)?;
         let from = distance_of(model, &start.extent, reach)?;
         let grabbed = ray.closest_along_line(arrow.end, arrow.direction)?;
+        let flipped = match reach {
+            Reach::Only => reversing::flipped_by_body(model, handles.feature, start),
+            Reach::Symmetric | Reach::Forward | Reach::Backward => start.clone(),
+        };
+
         Some(Self {
             start: start.clone(),
+            flipped,
             reach,
             end: arrow.end,
             direction: arrow.direction,
@@ -445,7 +452,10 @@ impl ReachDrag {
     pub fn transaction(&self, model: &Model, feature: FeatureId) -> Option<Transaction> {
         let distance = model.units().measured(self.distance.abs());
         let held = held(model, feature, &self.start, self.reach)?;
-        let mut extrude = self.start.clone();
+        let mut extrude = match self.flips() {
+            true => self.flipped.clone(),
+            false => self.start.clone(),
+        };
         let mut named = Vec::new();
 
         held.set(
@@ -454,11 +464,6 @@ impl ReachDrag {
             &mut named,
         );
 
-        let extrude = if self.flips() {
-            reversing::flipped_extrude(&extrude)
-        } else {
-            extrude
-        };
         let kind = FeatureKind::Solid(SolidFeature::Extrude(extrude));
         manipulator::keeping_names(model.document(), feature, kind, named)
     }
@@ -475,7 +480,7 @@ impl ReachDrag {
         };
         let flip = self
             .flips()
-            .then(|| Flip::between(&self.start, &reversing::flipped_extrude(&self.start)))
+            .then(|| Flip::between(&self.start, &self.flipped))
             .flatten();
         match flip {
             Some(flip) => format!("{shown}, {}", flip.words()),
@@ -502,7 +507,7 @@ pub fn typed(
     held.set(slot_mut(&mut extrude.extent, reach)?, value, &mut named);
 
     let extrude = if negative {
-        reversing::flipped_extrude(&extrude)
+        reversing::flipped_by_body(model, feature, &extrude)
     } else {
         extrude
     };

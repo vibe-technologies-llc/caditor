@@ -393,6 +393,15 @@ Datums:
 - Frame wrappers: `sketch_on_frame` (inner sketch record, `frame`), `move_in_frame` (inner move
   record, `frame`), `scale_in_frame`, `import_in_frame` (inner `import` or `placed_import` as
   `BodyPlacement::is_unmoved` decides). Journal `set_sketch_placement` carries `frame`.
+- `turned_sketch`: a wrapper around a sketch record on a face (`feature`) with `turn` (`cos`,
+  `sin`, the `FaceTurn`, `document.md`), written only when the sketch has a turn, so an older reader
+  reports the sketch as from a newer version rather than laying it along the face's own axes; a
+  sketch on a face without one is still a plain `sketch`. An unreadable turn (both zero, not finite)
+  loads along the face's axes, reported; a wrapped kind not on a face loads without it, reported.
+  Journal: `set_turned_sketch_placement` (`feature`, `plane`, `attachment`, `turn`), written for a
+  `SetSketchPlacement` onto a face with a turn, since `set_sketch_placement`'s readers would drop an
+  unknown field. The corpus holds both in `turned-sketches.caditor` and
+  `journal-1/turned-sketches.journal`.
 
 Moves, mates, mirrors, scale:
 

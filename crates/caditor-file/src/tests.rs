@@ -13803,3 +13803,140 @@ fn a_flat_spiral_stored_before_it_followed_a_pitch_law_keeps_its_even_shape() {
         assert!(restored.pitch_table.is_empty());
     }
 }
+
+fn turned_sketch_on(document: &mut Document, base: FeatureId) -> FeatureId {
+    use caditor_kernel::{FaceName, FaceOrigin, FaceReference};
+
+    let face = FaceAttachment {
+        body: base,
+        face: FaceReference::new(
+            FaceName::from_digest(0x7ab1e),
+            Some(FaceOrigin::EndCap {
+                feature: base.raw(),
+            }),
+            [FaceName::from_digest(7)],
+        ),
+    };
+    let placed = caditor_document::SketchFace {
+        attachment: face,
+        turn: caditor_document::FaceTurn::new(0.0, -1.0),
+    };
+    let mut transaction = document.transaction("Turned sketch");
+
+    let sketch = transaction.add_feature(
+        "Turned sketch",
+        FeatureKind::Sketch(caditor_document::SketchFeature::on_face(
+            Sketch::new(Plane::XY),
+            placed,
+        )),
+    );
+
+    document.apply(transaction.finish()).unwrap();
+    sketch
+}
+
+#[test]
+fn a_sketch_turned_on_its_face_is_saved_journaled_and_loaded_and_an_older_reader_reports_it() {
+    let (mut document, base, _) = solid_model();
+
+    let sketch = turned_sketch_on(&mut document, base);
+
+    let text = encode(&document).unwrap();
+    let loaded = decode_text(&text);
+    let older = decode_text(&text.replace("turned_sketch", "turned_sketcz"));
+
+    assert_eq!(text.matches("\"turned_sketch\"").count(), 1, "{text}");
+    assert!(
+        text.contains("\"turned_sketch\":{\"feature\":{\"sketch\":"),
+        "{text}"
+    );
+    assert_eq!(loaded.issues, Vec::<String>::new());
+    assert_eq!(loaded.document, document);
+    assert!(older.document.feature(sketch).is_none());
+    assert!(older.document.feature(base).is_some());
+
+    let attachment = document
+        .feature(sketch)
+        .and_then(|feature| feature.kind.attachment())
+        .cloned();
+    let placement = Transaction::single(
+        "Place",
+        Edit::SetSketchPlacement {
+            feature: sketch,
+            plane: Plane::XZ,
+            attachment,
+        },
+    );
+    let text = serde_json::to_string(&format::transaction_record(&placement)).unwrap();
+
+    assert!(text.contains("set_turned_sketch_placement"), "{text}");
+    assert_eq!(
+        format::restore_transaction(through_binary(&text)),
+        Some(placement)
+    );
+}
+
+#[test]
+fn a_sketch_on_a_face_without_a_turn_is_written_as_before() {
+    let (mut document, base, _) = solid_model();
+
+    let sketch = turned_sketch_on(&mut document, base);
+
+    let Some(FeatureKind::Sketch(mut unturned)) =
+        document.feature(sketch).map(|feature| feature.kind.clone())
+    else {
+        panic!("a sketch");
+    };
+    let Some(SketchAttachment::Face(placed)) = unturned.attachment.as_mut() else {
+        panic!("on a face");
+    };
+
+    placed.turn = None;
+
+    let unturned_placement = Transaction::single(
+        "Place",
+        Edit::SetSketchPlacement {
+            feature: sketch,
+            plane: Plane::XY,
+            attachment: unturned.attachment.clone(),
+        },
+    );
+
+    document.apply(unturned_placement.clone()).unwrap();
+
+    let text = encode(&document).unwrap();
+    let journaled =
+        serde_json::to_string(&format::transaction_record(&unturned_placement)).unwrap();
+
+    assert!(!text.contains("turned_sketch"), "{text}");
+    assert!(!journaled.contains("turned"), "{journaled}");
+    assert_eq!(decode_text(&text).document, document);
+}
+
+#[test]
+fn an_unreadable_turn_leaves_the_sketch_along_its_face_and_says_so() {
+    let (mut document, base, _) = solid_model();
+
+    let sketch = turned_sketch_on(&mut document, base);
+
+    let text = encode(&document).unwrap();
+    let damaged = text.replace("\"cos\":0.0,\"sin\":-1.0", "\"cos\":0.0,\"sin\":0.0");
+    let loaded = decode_text(&damaged);
+
+    assert_ne!(damaged, text);
+    assert_eq!(loaded.issues.len(), 1, "{:?}", loaded.issues);
+    assert!(
+        loaded.issues[0].contains("turned on its face"),
+        "{:?}",
+        loaded.issues
+    );
+    assert_eq!(
+        loaded
+            .document
+            .feature(sketch)
+            .and_then(|feature| feature.kind.attachment())
+            .and_then(SketchAttachment::sketch_face)
+            .map(|placed| placed.turn),
+        Some(None)
+    );
+}

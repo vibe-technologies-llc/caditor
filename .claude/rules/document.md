@@ -1720,10 +1720,20 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   (`FeatureKind::body_input`) and gives the solved geometry the face's plane, normal and frame.
   Fragments of a split face are accepted when in one plane; a lost, split or curved face fails the
   sketch alone with a fix. `SetSketchPlacement` sets plane and attachment together. A body with
-  attached sketches cannot stop making a body. A face attachment is boxed
+  attached sketches cannot stop making a body. A face attachment is a boxed `SketchFace`
   (`SketchAttachment::Face`), keeping `FeatureKind` and so `Edit` small;
   `SketchAttachment::heap_size` counts the box and its neighbour names, `SketchFeature::heap_size`
   the projections.
+- A `SketchFace` is the `FaceAttachment` and an optional `FaceTurn`: the cosine and sine of the
+  sketch's x axis in the face's own frame (normalised, never an angle, so no trigonometry). Resolving
+  turns the face frame by it (`SketchFace::resolve`, `turned`), so the sketch follows the face as
+  the body moves and keeps its turn on it. `FaceTurn::lining_up_with_the_world` gives the turn
+  that lines a face's frame up with the world: on a face whose normal is within 45° of Z the x axis
+  is the world X laid onto the face, otherwise the y axis is the world Z laid onto it (`x × y` is
+  the normal); a face already lined up takes none. The app sets it when a sketch is placed on a
+  face (`app-modelling.md`); a sketch with none, every sketch placed before it existed, keeps the
+  face frame, so nothing drawn moves. Other users of a face (datums, mates, ends, splits) hold a
+  plain `FaceAttachment`.
 - `projections` (`projection.rs`) map a projected entity to its `ProjectionSource`: an edge of a body
   (`EdgeReference`), a corner (`VertexName`), an entity of an earlier sketch, a section edge, a
   datum plane's line, an axis or a point (Datum sources below). Before solving, recompute places

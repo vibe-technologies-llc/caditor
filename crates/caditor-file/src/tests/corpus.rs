@@ -63,7 +63,7 @@ const ENTITY_FLAGS: [&str; 2] = ["construction", "split_from"];
 const SLICE: usize = 512;
 const STEP_PART: &str = include_str!("../../../../fuzz/seeds/step/horn_torus.step");
 
-const KEPT: [(&str, &str); 98] = [
+const KEPT: [(&str, &str); 100] = [
     (
         "journal-1/cylinder-diameters.journal",
         "549d80b2f01a0fd798fc74dfd1169b358e499f0fa57a118672a537e9b004bacb",
@@ -99,6 +99,14 @@ const KEPT: [(&str, &str); 98] = [
     (
         "model-1/body-edge-regions.caditor",
         "15367f93cce4c3b6b8fd1764ab44f9a63d59fdd44b6147e8e7e64ab74fbf84c1",
+    ),
+    (
+        "model-1/turned-sketches.caditor",
+        "ad6f43ee6c47405fecb7a4cca0a37c32cd4afe535fe7b1d28f0da51e30c0a3f1",
+    ),
+    (
+        "journal-1/turned-sketches.journal",
+        "dcf2b3d31cb2188c48b39df64b5de6f909ef9752afd0389446fb551918cd3bf2",
     ),
     (
         "journal-1/detail-views.journal",
@@ -1165,6 +1173,11 @@ fn corpus_of_this_version() -> Vec<(String, Vec<u8>)> {
             model("body-edge-regions"),
             saved(&body_edge_regions(), "Body edge regions"),
         ),
+        (
+            model("turned-sketches"),
+            saved(&turned_sketches().0, "Turned sketches"),
+        ),
+        (journal("turned-sketches"), turned_sketches_journal()),
         (model("shell-walls"), saved(&shell_walls(), "Shell walls")),
         (model("datums"), saved(&datums(), "Datums")),
         (model("bodies"), saved(&bodies(), "Bodies")),
@@ -4086,6 +4099,53 @@ fn drafted_emboss() -> Document {
     );
     document.apply(transaction.finish()).unwrap();
     document
+}
+
+fn turned_sketches() -> (Document, FeatureId) {
+    let (mut document, base, _) = solid_model();
+
+    let sketch = turned_sketch_on(&mut document, base);
+
+    (document, sketch)
+}
+
+fn turned_sketches_journal() -> Vec<u8> {
+    let (base, sketch) = turned_sketches();
+    let mut session = Session {
+        editor: Editor::new(base.clone()),
+        entries: Vec::new(),
+    };
+
+    let Some(SketchAttachment::Face(placed)) = base
+        .feature(sketch)
+        .and_then(|feature| feature.kind.attachment())
+        .cloned()
+    else {
+        panic!("the turned sketch lies on a face");
+    };
+    let quarter_back = caditor_document::SketchFace {
+        turn: caditor_document::FaceTurn::new(0.0, 1.0),
+        ..*placed
+    };
+
+    session.apply(Transaction::single(
+        "Turn the sketch",
+        Edit::SetSketchPlacement {
+            feature: sketch,
+            plane: Plane::XZ,
+            attachment: Some(SketchAttachment::Face(Box::new(quarter_back))),
+        },
+    ));
+
+    let model = save_bytes(&base, None, at(1_700_000_000), Some("Turned sketches")).unwrap();
+    let on_disk = decode(&model).unwrap().digest.unwrap();
+    let head = JournalHead {
+        file: Some(Path::new("/models/turned-sketches.caditor")),
+        on_disk: Some(&on_disk),
+        loaded_with_problems: false,
+        folded: 0,
+    };
+    encode_journal(&head, &base, &session.entries).unwrap()
 }
 
 fn body_edge_regions() -> Document {

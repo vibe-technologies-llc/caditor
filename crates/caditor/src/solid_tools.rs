@@ -507,7 +507,7 @@ pub fn create_on_faces(
     let document = model.document();
     let first = profile.first().ok_or(FaceSweepError::NoOutline)?;
 
-    let (attachment, plane) = sketch_placement::attachment_at(model, first, document.bar_index())
+    let (attachment, plane) = sketch_placement::sketch_face_at(model, first, document.bar_index())
         .map_err(FaceSweepError::Attachment)?;
     let shown = bodies::shown(model.evaluation(), profile.body).ok_or(FaceSweepError::NoOutline)?;
     let ids = profile
@@ -752,7 +752,7 @@ pub fn axis_name(document: &Document, sketch: FeatureId, axis: &RevolveAxis) -> 
 
 fn attached_body(document: &Document, sketch: FeatureId) -> Option<FeatureId> {
     match document.feature(sketch)?.kind.attachment()? {
-        SketchAttachment::Face(face) => Some(face.body),
+        SketchAttachment::Face(placed) => Some(placed.attachment.body),
         SketchAttachment::Datum(_) | SketchAttachment::Frame { .. } => None,
     }
 }

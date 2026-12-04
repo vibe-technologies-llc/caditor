@@ -452,6 +452,7 @@ pub struct ViewportState {
     keyboard_highlight: Option<Pickable>,
     pick_list: Option<PickList>,
     list_hold: bool,
+    typed_click: bool,
     last_cursor: Option<Vector2>,
     context_menu: Option<ViewMenu>,
     menu_waits_for_pick: Option<PickSource>,
@@ -946,6 +947,7 @@ impl ViewportState {
             keyboard_highlight: None,
             pick_list: None,
             list_hold: false,
+            typed_click: false,
             last_cursor: None,
             context_menu: None,
             menu_waits_for_pick: None,
@@ -1565,6 +1567,7 @@ impl ViewportState {
         self.keyboard_highlight = None;
         self.pick_list = None;
         self.list_hold = false;
+        self.typed_click = false;
         self.last_cursor = None;
         self.context_menu = None;
         self.menu_waits_for_pick = None;
@@ -1939,7 +1942,7 @@ impl ViewportState {
             &display.meshing,
         );
 
-        let drafted = model.draft_body_result();
+        let drafted = model.draft_bodies();
 
         self.bodies.update_open(
             document,
@@ -1949,7 +1952,7 @@ impl ViewportState {
             &self.ghosted,
             OpenDraft {
                 evaluation: model.draft_evaluation(),
-                result: drafted.as_ref().map(|(body, result)| (*body, result)),
+                results: &drafted,
                 cuts: model.draft_cuts(),
                 moved: model.draft_placement(),
             },
@@ -4114,6 +4117,12 @@ impl ViewportState {
             }
             return;
         }
+        if self.typed_click {
+            if !ui.input(|input| input.pointer.primary_down()) {
+                self.typed_click = false;
+            }
+            return;
+        }
         if self.box_zoom == BoxZoom::Ending {
             if !ui.input(|input| input.pointer.primary_down()) {
                 self.box_zoom = BoxZoom::Off;
@@ -5988,6 +5997,16 @@ impl ViewportState {
             &hint,
             placeholder,
         ) else {
+            let clicked_in_view = ui
+                .input(|input| input.pointer.interact_pos())
+                .is_some_and(|position| rect.contains(position));
+
+            if let Some(typed) = self.typed_point.take_left_by_click()
+                && clicked_in_view
+            {
+                self.place_typed_by_click(model, &sketch, from, typed, actions);
+                return;
+            }
             self.preview_typed_point(model, &sketch, from);
             return;
         };
@@ -6053,22 +6072,58 @@ impl ViewportState {
             return;
         }
         match typed_point::parse_placed(model, &typed.text, from) {
-            Ok(mut placed) => {
-                if !self.typed_dimensions {
-                    placed.dimensions.clear();
-                }
-                self.drawing.type_dimensioned(&sketch, placed);
-                match self.drawing.click(model) {
-                    Ok(Some(transaction)) => actions.push(Action::Apply(transaction)),
-                    Ok(None) => {}
-                    Err(refusal) => self
-                        .typed_point
-                        .open_with(typed.entered, refusal.reason().to_owned()),
-                }
-            }
+            Ok(placed) => self.place_typed(model, &sketch, placed, typed.entered, actions),
             Err(error) => {
                 self.typed_point.open_with(typed.entered, error);
             }
+        }
+    }
+
+    fn place_typed_by_click(
+        &mut self,
+        model: &Model,
+        sketch: &Sketch,
+        from: typed_point::From,
+        typed: Typed,
+        actions: &mut Vec<Action>,
+    ) {
+        let sets_a_value = typed_point::sides(&typed.text).is_some()
+            || typed_point::degree(&typed.text).is_some()
+            || typed_point::rho(model, &typed.text).is_some()
+            || typed_point::heading(model, &typed.text, from).is_some()
+            || typed_point::length_lock(model, &typed.text, from).is_some();
+
+        if sets_a_value || !typed_point::goes_toward_pointer(&typed.text) {
+            return;
+        }
+
+        let Ok(placed) = typed_point::parse_placed(model, &typed.text, from) else {
+            return;
+        };
+
+        self.typed_point.close();
+        self.typed_click = true;
+        self.place_typed(model, sketch, placed, typed.entered, actions);
+    }
+
+    fn place_typed(
+        &mut self,
+        model: &Model,
+        sketch: &Sketch,
+        mut placed: typed_point::Placed,
+        entered: String,
+        actions: &mut Vec<Action>,
+    ) {
+        if !self.typed_dimensions {
+            placed.dimensions.clear();
+        }
+        self.drawing.type_dimensioned(sketch, placed);
+        match self.drawing.click(model) {
+            Ok(Some(transaction)) => actions.push(Action::Apply(transaction)),
+            Ok(None) => {}
+            Err(refusal) => self
+                .typed_point
+                .open_with(entered, refusal.reason().to_owned()),
         }
     }
 

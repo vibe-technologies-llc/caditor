@@ -35,7 +35,7 @@ fn a_box_length_being_typed_is_drawn_before_it_is_entered() {
 
     harness.draft_into_field(length, "45 mm");
     harness.wait_until("the typed length is drawn", |harness| {
-        harness.model.draft_body_result().is_some()
+        !harness.model.draft_bodies().is_empty()
     });
     harness.settle();
 

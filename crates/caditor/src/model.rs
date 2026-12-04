@@ -1162,7 +1162,11 @@ impl Model {
             self.drop_draft();
         }
 
-        let drafted = self.draft_body_result().map(|(_, result)| result);
+        let drafted = self
+            .draft_bodies()
+            .into_iter()
+            .map(|(_, result)| result)
+            .collect();
         let ShownWhileOpen { mut open, clipping } = feature
             .map_or_else(Default::default, |feature| {
                 self.shown_while_open(feature, drafted)
@@ -1235,7 +1239,7 @@ impl Model {
     fn shown_while_open(
         &self,
         feature: FeatureId,
-        drafted: Option<Arc<FeatureResult>>,
+        drafted: Vec<Arc<FeatureResult>>,
     ) -> ShownWhileOpen {
         let document = self.document();
         let draft = self
@@ -1314,12 +1318,30 @@ impl Model {
         }
     }
 
-    pub fn draft_body_result(&self) -> Option<(FeatureId, Arc<FeatureResult>)> {
-        let draft = self.draft.as_ref()?;
-        let body = self.document().feature(draft.feature)?.body()?;
+    pub fn draft_bodies(&self) -> Vec<(FeatureId, Arc<FeatureResult>)> {
+        let Some(draft) = self.draft.as_ref() else {
+            return Vec::new();
+        };
+        let Some(evaluation) = draft.evaluation.as_ref() else {
+            return Vec::new();
+        };
+        let own = self
+            .document()
+            .feature(draft.feature)
+            .and_then(Feature::body);
 
-        let result = draft.evaluation.as_ref()?.body_result(body)?;
-        Some((body, Arc::clone(result)))
+        evaluation
+            .bodies()
+            .filter_map(|(body, _)| {
+                let drafted = evaluation.body_result(body)?;
+                let unchanged = self
+                    .evaluation
+                    .body_result(body)
+                    .is_some_and(|shown| Arc::ptr_eq(shown, drafted));
+
+                (Some(body) == own || !unchanged).then(|| (body, Arc::clone(drafted)))
+            })
+            .collect()
     }
 
     pub fn draft_kind(&self, feature: FeatureId) -> Option<&FeatureKind> {

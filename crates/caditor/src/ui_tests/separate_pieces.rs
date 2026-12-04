@@ -1,9 +1,9 @@
 use caditor_document::{FeatureId, FeatureState, Pieces, RegionChoice};
 use caditor_geometry::{Plane, Point2};
 use caditor_sketch::Sketch;
-use egui::{Key, Modifiers};
+use egui::{Id, Key, Modifiers};
 
-use super::{Harness, choose, open_solid, rectangle, run_from_palette};
+use super::{Harness, choose, draft_volume, open_solid, rectangle, run_from_palette};
 use crate::{model::Action, selection::Pickable};
 
 fn three_rectangles(harness: &mut Harness) -> FeatureId {
@@ -193,4 +193,41 @@ fn hide_others_on_one_piece_hides_the_other_pieces_of_its_feature_and_undoes() {
             .iter()
             .all(|piece| !harness.document().body_hidden(*piece))
     );
+}
+
+#[test]
+fn a_distance_typed_for_a_body_each_previews_every_piece_before_it_is_entered() {
+    let mut harness = Harness::new();
+
+    let extrude = extruded_rectangles(&mut harness);
+
+    choose(&mut harness, "One body", "A body each");
+
+    let pieces = harness.model.evaluation().pieces_made_by(extrude);
+
+    harness.draft_into_field(Id::unique(("solid-field", "distance", extrude)), "30 mm");
+    harness.wait_until("every piece is previewed", |harness| {
+        pieces.iter().all(|piece| {
+            harness
+                .workspace
+                .viewport
+                .bodies()
+                .drafted(*piece)
+                .is_some()
+        })
+    });
+
+    let volumes: Vec<Option<f64>> = pieces
+        .iter()
+        .map(|piece| draft_volume(&harness, *piece))
+        .collect();
+
+    assert_eq!(pieces.len(), 3);
+    assert!(
+        volumes
+            .iter()
+            .all(|volume| volume.is_some_and(|volume| (volume - 3000.0).abs() < 1.0)),
+        "{volumes:?}"
+    );
+    assert_eq!(pieces_of(&harness, extrude), Pieces::BodyEach);
 }

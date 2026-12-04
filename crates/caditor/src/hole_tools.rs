@@ -380,7 +380,7 @@ pub fn create_on_face(
     face: FaceChoice,
 ) -> Result<(Transaction, FeatureId, String), HoleToolError> {
     let document = model.document();
-    let (attachment, plane) = sketch_placement::attachment_at(model, face, document.bar_index())
+    let (attachment, plane) = sketch_placement::sketch_face_at(model, face, document.bar_index())
         .map_err(HoleToolError::Attachment)?;
     let middle = face_middle(model, face, &plane).ok_or(HoleToolError::NotFlat)?;
     let sketch_name = editing::next_sketch_name(document);
@@ -637,13 +637,13 @@ fn placed(
         .feature_index(hole.sketch)
         .ok_or(HoleToolError::Gone)?;
     let (attachment, plane) =
-        sketch_placement::attachment_at(model, face, index).map_err(HoleToolError::Attachment)?;
+        sketch_placement::sketch_face_at(model, face, index).map_err(HoleToolError::Attachment)?;
     let current = document
         .feature(hole.sketch)
         .and_then(|sketch| sketch.kind.attachment())
         .and_then(|attachment| attachment.face());
 
-    let stays = current == Some(&attachment);
+    let stays = current == Some(&attachment.attachment);
     let frame = if stays {
         scene::sketch_plane(document, model.evaluation(), hole.sketch).unwrap_or(plane)
     } else {

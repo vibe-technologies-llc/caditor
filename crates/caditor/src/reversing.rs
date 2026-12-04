@@ -1,15 +1,18 @@
+use std::time::Instant;
+
 use caditor_document::{
     BlendKind, BodyOperation, Document, Edit, EmbossForm, Extrude, ExtrudeExtent, Feature,
-    FeatureKind, ParameterValues, PatternKind, PrimitiveAnchor, RevolveExtent, SolidFeature,
-    Transaction,
+    FeatureId, FeatureKind, ParameterValues, PatternKind, PrimitiveAnchor, RevolveExtent,
+    SolidFeature, Transaction,
 };
 use caditor_expression::Expression;
 
 use crate::{
+    body_reach::{self, REACH_BUDGET, Verdict},
     coil_tools,
     field::{self, CheckError},
     helix_tools,
-    model::Notice,
+    model::{Model, Notice},
     rib_tools, solid_tools,
 };
 
@@ -287,18 +290,74 @@ pub fn flipped_extrude(extrude: &Extrude) -> Extrude {
     }
 }
 
-pub fn flipping_solid(solid: SolidFeature, negative: bool) -> SolidFeature {
+pub fn flipped_by_body(model: &Model, feature: FeatureId, extrude: &Extrude) -> Extrude {
+    let flipped = flipped_extrude(extrude);
+    let (BodyOperation::Add(body) | BodyOperation::Remove(body)) = extrude.operation else {
+        return flipped;
+    };
+
+    let operation = match reversed_sweep_meets(model, feature, &flipped, body) {
+        Verdict::Overlaps(_) => BodyOperation::Remove(body),
+        Verdict::Misses => BodyOperation::Add(body),
+        Verdict::Unknown => return flipped,
+    };
+
+    match solid_tools::with_operation(&SolidFeature::Extrude(flipped.clone()), operation) {
+        SolidFeature::Extrude(judged) => judged,
+        SolidFeature::Revolve(_) | SolidFeature::Sweep(_) => flipped,
+    }
+}
+
+fn reversed_sweep_meets(
+    model: &Model,
+    feature: FeatureId,
+    reversed: &Extrude,
+    body: FeatureId,
+) -> Verdict {
+    let document = model.document();
+    let evaluation = model.evaluation();
+
+    let before = document
+        .feature(feature)
+        .and_then(|owner| evaluation.standing_before(owner));
+    let deadline = Instant::now() + REACH_BUDGET;
+
+    let reaches = body_reach::reaches(
+        document,
+        before.as_ref().unwrap_or(evaluation),
+        model.parameters(),
+        &SolidFeature::Extrude(reversed.clone()),
+        deadline,
+        None,
+    );
+
+    reaches.map_or(Verdict::Unknown, |reaches| reaches.verdict(body))
+}
+
+pub fn flipping_solid(
+    model: &Model,
+    feature: FeatureId,
+    solid: SolidFeature,
+    negative: bool,
+) -> SolidFeature {
     match solid {
         SolidFeature::Extrude(extrude) if negative => {
-            SolidFeature::Extrude(flipped_extrude(&extrude))
+            SolidFeature::Extrude(flipped_by_body(model, feature, &extrude))
         }
         other => other,
     }
 }
 
-pub fn flipping(kind: FeatureKind, negative: bool) -> FeatureKind {
+pub fn flipping(
+    model: &Model,
+    feature: FeatureId,
+    kind: FeatureKind,
+    negative: bool,
+) -> FeatureKind {
     match kind {
-        FeatureKind::Solid(solid) => FeatureKind::Solid(flipping_solid(solid, negative)),
+        FeatureKind::Solid(solid) => {
+            FeatureKind::Solid(flipping_solid(model, feature, solid, negative))
+        }
         other => other,
     }
 }

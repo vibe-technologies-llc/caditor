@@ -368,6 +368,39 @@ fn a_field_that_loses_focus_keeps_its_text_muted_until_typing_resumes_it() {
 }
 
 #[test]
+fn a_click_in_the_view_after_a_typed_radius_draws_the_typed_circle_toward_it() {
+    let mut harness = Harness::new();
+
+    let feature = harness.draw_on_new_sketch();
+
+    harness.use_tool(Key::C);
+    harness.click_at(Point2::new(10.0, 0.0));
+    harness.type_text("2.5");
+    harness.frame();
+    harness.click_at(Point2::new(10.0, 20.0));
+    harness.settle();
+
+    let sketch = harness.sketch(feature);
+
+    assert!(
+        close(&radii_of_circles(sketch), &[2.5]),
+        "{:?}",
+        radii_of_circles(sketch)
+    );
+    assert!(!harness.shows(typed_point::FIELD_LABEL));
+    assert!(!harness.shows_hint(typed_point::WAITING_HINT));
+
+    harness.click_at(Point2::new(-30.0, 0.0));
+    harness.click_at(Point2::new(-20.0, 0.0));
+    harness.settle();
+
+    assert!(close(
+        &radii_of_circles(harness.sketch(feature)),
+        &[2.5, 10.0]
+    ));
+}
+
+#[test]
 fn escape_or_another_tool_clears_a_waiting_field() {
     let mut harness = Harness::new();
 

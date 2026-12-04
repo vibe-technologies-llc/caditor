@@ -86,7 +86,7 @@ and the session log as the app does. The user guide page is `guide/mcp.md`.
   (`body_state_in`, `face_at_bar`, `edge_at_bar`) and captured there; a datum or sketch only when
   it stands above the bar. These are serde untagged enums of `deny_unknown_fields` structs.
 - Every write is one transaction, one undo step, built with the app's own pieces: sketches as New
-  sketch makes them (`sketch_placement::attachment_in` on a face), geometry and constraints after
+  sketch makes them (`sketch_placement::sketch_face_in` on a face, lined up with the world), geometry and constraints after
   settling the sketch to its last result as sketch tools do, constraints tried first with
   `constraint_trial::conflict`, extrusions through `extrusion_detection::extrusion` unless an
   operation is given (a cut from a sketch on the cut body's face runs into it; an asked `reversed`

@@ -1,9 +1,9 @@
 use std::borrow::Cow;
 
 use caditor_document::{
-    Document, Edit, EditError, Evaluation, FaceAttachment, Feature, FeatureId, FeatureKind,
-    FeatureState, PrincipalPlane, SketchAttachment, SketchFeature, Transaction, body_part,
-    describe_plane, displayed_frame, face_plane,
+    Document, Edit, EditError, Evaluation, FaceAttachment, FaceTurn, Feature, FeatureId,
+    FeatureKind, FeatureState, PrincipalPlane, SketchAttachment, SketchFace, SketchFeature,
+    Transaction, body_part, describe_plane, displayed_frame, face_plane,
 };
 use caditor_geometry::{Plane, Vector3};
 use caditor_kernel::{FaceReference, Solid};
@@ -253,6 +253,29 @@ pub fn attachment_in(
     FaceAttachment::capture(choice.body, state, there).ok_or(AttachmentError::NotFlatHere)
 }
 
+pub fn sketch_face_at(
+    model: &Model,
+    choice: FaceChoice,
+    index: usize,
+) -> Result<(SketchFace, Plane), AttachmentError> {
+    sketch_face_in(model.document(), model.evaluation(), choice, index)
+}
+
+pub fn sketch_face_in(
+    document: &Document,
+    evaluation: &Evaluation,
+    choice: FaceChoice,
+    index: usize,
+) -> Result<(SketchFace, Plane), AttachmentError> {
+    let (attachment, face) = attachment_in(document, evaluation, choice, index)?;
+    let turn = FaceTurn::lining_up_with_the_world(&face);
+
+    let placed = SketchFace { attachment, turn };
+    let plane = placed.turned(face);
+
+    Ok((placed, plane))
+}
+
 pub fn surface_at(
     model: &Model,
     choice: FaceChoice,
@@ -289,7 +312,7 @@ pub fn new_sketch(
     choice: FaceChoice,
 ) -> Result<(Transaction, FeatureId), AttachmentError> {
     let document = model.document();
-    let (attachment, plane) = attachment_at(model, choice, document.bar_index())?;
+    let (attachment, plane) = sketch_face_at(model, choice, document.bar_index())?;
     let name = editing::next_sketch_name(document);
     let mut transaction = document.transaction(format!("Create {name}"));
 
@@ -309,13 +332,13 @@ pub fn place(
     let index = document
         .feature_index(sketch)
         .ok_or(PlaceError::SketchGone)?;
-    let (attachment, plane) = attachment_at(model, choice, index)?;
+    let (attachment, plane) = sketch_face_at(model, choice, index)?;
 
     if document
         .feature(sketch)
         .and_then(|feature| feature.kind.attachment())
         .and_then(SketchAttachment::face)
-        == Some(&attachment)
+        == Some(&attachment.attachment)
     {
         return Err(PlaceError::AlreadyOnFace);
     }
@@ -356,7 +379,9 @@ pub fn detach(model: &Model, sketch: FeatureId) -> Option<Transaction> {
 
 pub fn describe(document: &Document, attachment: &SketchAttachment) -> String {
     match attachment {
-        SketchAttachment::Face(face) => bodies::describe_origin(document, face.face.origin()),
+        SketchAttachment::Face(placed) => {
+            bodies::describe_origin(document, placed.attachment.face.origin())
+        }
         SketchAttachment::Datum(datum) => feature_name(document, *datum),
         SketchAttachment::Frame { frame, plane } => DatumTarget::Frame {
             frame: *frame,
