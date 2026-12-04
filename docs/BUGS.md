@@ -212,18 +212,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Interface
 
-- [medium · easy] Following the desktop's contrast and reduced motion waits for input:
-  `system_settings::store` (`system_settings.rs:53`) writes atomics and wakes nothing, so a change
-  in the desktop, or its first answer at startup, shows only at the next mouse or key event. Wake
-  the event loop on a change. Done when a stored change requests a redraw (builder).
-- [medium · easy] Fit view and the spoken position read the committed bodies while a move or
-  feature draft is drawn elsewhere (`model_bounds`, `scene.rs:4082`; `scene_description.rs:296`),
-  so a body previewed 500 mm away stays out of the fitted view. Fit the placed and drafted meshes
-  while they are drawn. Done when a UI test typing a large Move offset and fitting frames the moved
-  body (builder).
-- [low · easy] Cancelled and Stopped recomputes hide the failed and waiting pills and the bodies
-  being prepared with their Cancel (`status_bar.rs:474`). Draw them beside those pills. Done when a
-  cancelled recompute keeps "1 feature failed" (builder).
 - [low · easy] Clicking a dialog's dimmed backdrop cancels it (egui's `should_close`, forwarded by
   `widgets.rs:2622`), so Import options drops the read drawing. Ignore backdrop clicks. Done when
   a click outside Import options keeps it open (builder).
@@ -232,18 +220,12 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 - [low · easy] Every progress Cancel is named "Cancel" and the label, a polite live region, changes
   every second (`widgets.rs:174`). Name each after its job and announce phase changes only. Done
   when two progress rows give distinct names (builder).
-- [low · easy] `switch_to` leaves `drag_blocking` set (`model.rs:2358`), so a model opened during a
-  blocked drag shows `DRAG_BLOCKED` beside the pointer. Clear it there. Done when the cue is gone
-  after the switch (builder).
 - [low · easy] The default number format prints "-0.00 mm" and "-0.0°" (`units.rs:219`, the
   automatic branch skipping the minus-zero guard). Normalise the sign. Done when
   `readout_text(-0.003)` reads "0.00 mm" (builder).
 - [low · easy] A computed plain value previews without a unit in millimetres and degrees, with one
   in other units (`attach_plain`, `units.rs:439`; `value_preview`): `2 * 3` reads "= 6". Show the
   field's dimension. Done when it reads "= 6 mm" (builder).
-- [low · easy] The accessible item list stops at 400 without saying so
-  (`scene_description.rs:22`). Add an item counting the rest. Done when a 500-entity sketch's list
-  says 100 more (builder).
 - [low · easy] Escape in a text field of Model properties or a parameter's Note closes the dialog
   and drops everything typed (`model_properties.rs:100`, `parameter_table.rs:1252`), which
   `app-files.md` documents. Let the first Escape leave the field (`widgets::escape_cancels`) and a
@@ -255,18 +237,15 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 - [low · easy] A Close click in Configurations is lost when a cell commits in the same frame
   (`configurations.rs:253`, `outcome.or(footer)`), so the dialog needs a second click. Act on both.
   Done when typing in a cell and clicking Close closes (builder).
-- [low · easy] User themes beyond the 64th file are dropped without a word
-  (`caditor-file/src/themes.rs:84`), and choosing one then says the file does not exist
-  (`themes.rs:814`). Count what was left out and say so. Done when the 65th theme gets a callout
-  (builder).
-- [low · easy] Undo and Redo failures read "..": `"Could not undo: {error}. {HISTORY_KEPT}"`
-  (`model.rs:1425`) after errors that end in a period. Trim it. Done when `ParameterInUse` reads one
-  period (builder).
 - [low · easy] The assistant's CLI discovery results carry no generation (`assistant.rs:530`,
   `WorkerEvent::ClisDiscovered` at `:689`), so a discovery started by a reset and one started by its
   Undo can land out of order and the older lookup overwrites the newer. Tag each discovery and keep
   only the latest. Done when a test delaying the first discovery still shows the second's result
   (builder).
+- [low · easy] Fit view on a picked face, edge or corner of a body being moved or drafted frames
+  its committed place (`pickable_points`, `scene.rs:3954`), while Fit view of the whole model now
+  follows the draft (`drawn_bounds`). Read the drafted mesh and the Move's placement there too.
+  Done when fitting a face of a body previewed 500 mm away frames the preview (builder).
 
 ## STEP import
 
