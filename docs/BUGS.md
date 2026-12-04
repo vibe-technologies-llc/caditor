@@ -7,22 +7,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Kernel
 
-- [high · medium] A sketch on a face whose edge lies on a sketch circle, with a line crossing that
-  circle, gets wrong regions from `CutProfile` (`profile/cut.rs`): the plain profile is right (a
-  ring of radii 77.2 and 60.6 crossed by the line x = -67.6 gives the 483.5 mm² piece left of the
-  line, 6,702.8 for the rest of the ring and the disc), but with the face's outer edge as a cutter
-  `offered` adds a region the whole disc's area (18,723.4) whose holder is the piece left of the
-  line or the rest of the ring, and with the edge an exact circle, or 1e-7 inside it, drops the rest
-  of the ring altogether; an edge split into two arcs keeps every real region and still adds the
-  whole disc. The bogus region bounds a cutter, so `is_cut` holds and the sketch's display and
-  choice take the cut regions (`offered_cut` in `recompute.rs`, `solid::display_pieces`): drawing a
-  line across the flange of a turned part left the piece beside it untinted and unpickable, so
-  Extrude and Measure can take the wrong area. Overlapping co-circular pieces merge keeping the
-  sketch's (`kernel-profile.md`), so the cutter's pieces should vanish there; it seems that the
-  rebuild after pruning the line's dangling ends drops the cutter's cuts at the crossings and leaves
-  it a whole circle. Done when a `cut_tests.rs` case of that ring, line and coincident cutter
-  (exact, 1e-7 inside and as two arcs) offers exactly the plain regions and `is_cut` is false
-  (architect).
 - [high · hard] Booleans between the fixture solids in random placements all succeed on the survey's
   seed (`boolean::tests::random_placements_of_every_fixture`, ignored), and the failures other seeds
   (`Random::new(n)`, 7 to 19, 48, 52, 57, 76, 79, 82, 85, 160, 161, 163, 178, 214, 255, 291, 325,
@@ -150,14 +134,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Saving and files
 
-- [medium · easy] Save as template refuses the open model's own file only by plain path equality
-  (`files/templates.rs:281`, `template_target`) and the files worker writes the template with no
-  same-file or open-elsewhere check (`save_template`, `save_with` without history), so a picked
-  path reaching the model's file through a link or another letter case, or naming a model open in
-  another window, replaces that file with a copy without versions. Compare on the files worker
-  with `same_file_blocking` and refuse a file another window holds, as `check_save_target` does.
-  Done when a test saving a template through a symlink to the open model refuses and leaves the
-  file's versions (builder).
 - [medium · easy] A finished Fusion 360 download is handed on as a user drop
   (`cloud.rs:1520`, `FileCommand::Drop`) after the job is forgotten, so with any blocking dialog
   open or an import running `Files::dropped` (`files.rs:1869`) refuses it with "Finish with the
@@ -181,10 +157,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   (`files/cloud_send.rs:100`, `file_name`): `CON` aims the export at `CON.step`, which Windows
   maps to the console. Refuse them in words as the downloads do. Done when `file_name` refuses
   `CON`, `nul.step` and `part.` (builder).
-- [low · easy] A default template stored with a path separator reports "caditor has no templates
-  folder" (`files/templates.rs:63`, `path_of` returns `None` for both). Word the bad name apart and
-  point to Preferences. Done when New model with `files.default_template = ../a.caditor` names the
-  setting (builder).
 - [low · easy] A Save As target check landing after the user chose Don't save still writes the
   file: `save_target_checked` (`files.rs:3938`) checks only the session, and `save_to` on a closing
   model starts a fresh storage worker (`model.rs:2121`), so an untitled model saved through the
