@@ -141,12 +141,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   in `queued_imports` to wait for the dialog, or keep the job and word the refusal for the cloud.
   Done when a UI test delivering the download with the Export dialog open imports it once the
   dialog closes (builder).
-- [medium · easy] A failed save's notice is replaced by any later info notice
-  (`Model::set_notice`, `model.rs:993`): clicking the size readout ("Copied …",
-  `status_bar.rs:295`) or a quiet toggle takes it off the bar, and `save_failure` is kept but never
-  shown again. Let passing info notices yield to a standing failure (`show_passing`'s rule), or
-  show `save_failure` again once they pass. Done when a UI test fails a save, copies the readout and
-  still finds the failure on the bar (builder).
 - [low · easy] Replace from file and Reload import count a STEP text shared by copies once per copy
   (`import.rs:408`, summing `stored_text_len`), unlike the import check (`stored_len`, a shared text
   once) and the writer, so a model of many shared copies can be refused as over
