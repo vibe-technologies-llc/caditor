@@ -1,4 +1,5 @@
 use super::{ExportMemory, Preferences, PreferencesTab};
+use crate::graphics::{self, Graphics};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Section {
@@ -404,6 +405,76 @@ impl Section {
         )
     }
 
+    pub fn restored_words(self) -> Option<String> {
+        let graphics = Graphics::default();
+        let on_off = |on: bool| if on { "on" } else { "off" };
+
+        let words = match self {
+            Self::Units => "millimetres and degrees".to_owned(),
+            Self::Numbers => "automatic decimal places with trailing zeros shown".to_owned(),
+            Self::Files => "starting with an empty model, ten recent files listed, the start \
+                            card shown on empty models and Home shown when caditor starts"
+                .to_owned(),
+            Self::NewModels => "new models starting empty".to_owned(),
+            Self::FeatureTree => {
+                "double-click editing a feature and one body made of separate pieces".to_owned()
+            }
+            Self::VersionHistory => "the standard version history".to_owned(),
+            Self::Exports => "export choices remembered between sessions and the slicer program \
+                              found automatically"
+                .to_owned(),
+            Self::Assistant => "the AI assistant's provider, models, custom API address, CLI \
+                                programs and allowed folders (saved API keys stay)"
+                .to_owned(),
+            Self::Theme => "the system theme".to_owned(),
+            Self::Colours => "the theme's own accent, 3D view, grid and body colours and contrast \
+                              following the system"
+                .to_owned(),
+            Self::Interface => "normal interface size, caditor's title bar, standard hover help \
+                                and refusal notes that fade"
+                .to_owned(),
+            Self::InTheView => "standard edges with outlines, the view cube shown at its standard \
+                                size at the top right and principal planes shown only when needed"
+                .to_owned(),
+            Self::RenderedView => {
+                "the rendered view's first lighting and no sky picture".to_owned()
+            }
+            Self::NavigationView => {
+                "perspective with the standard field of view and view changes".to_owned()
+            }
+            Self::Input => "the caditor input mode".to_owned(),
+            Self::Movement => "normal orbit and zoom speeds, zooming and orbiting about the \
+                               pointer, scrolling up to zoom in and orbiting not inverted"
+                .to_owned(),
+            Self::SketchEditing => {
+                "looking at a sketch when it opens and Escape finishing it".to_owned()
+            }
+            Self::SketchInference => "every kind of constraint inferred while drawing".to_owned(),
+            Self::SketchStart => "constraint glyphs, snapping, size rounding, typed dimensions \
+                                  and auto-hiding crowded marks on, and grid snapping and model \
+                                  dimensions off"
+                .to_owned(),
+            Self::GraphicsDisplay => format!(
+                "vsync {} and the frame rate set to {}",
+                on_off(graphics.vsync),
+                graphics.frame_limit.label()
+            ),
+            Self::GraphicsQuality => format!(
+                "{} anti-aliasing, {} shading and {} curves",
+                graphics::msaa_label(graphics.msaa),
+                graphics::shading_label(graphics.shading),
+                graphics.curves.label()
+            ),
+            Self::GraphicsAdapter => format!(
+                "the graphics adapter preference set to {}",
+                graphics::adapter_label(graphics.adapter)
+            ),
+            Self::Cloud | Self::Keyboard | Self::Tips | Self::SavingOnWindows => return None,
+        };
+
+        Some(words)
+    }
+
     pub fn is_default(self, preferences: &Preferences) -> bool {
         let mut reset = preferences.clone();
 
@@ -538,6 +609,70 @@ mod tests {
 
         assert_eq!(changed.navigation.field_of_view, FieldOfView::Standard);
         assert_eq!(changed.unit, LengthUnit::Metre);
+    }
+
+    #[test]
+    fn every_tab_names_each_section_it_restores_and_the_graphics_words_come_from_the_defaults() {
+        for tab in PreferencesTab::ALL {
+            let words = tab.defaults();
+
+            for section in Section::of_tab(tab) {
+                assert_eq!(
+                    section.restored_words().is_some(),
+                    section.is_resettable(),
+                    "{section:?}"
+                );
+                if let Some(named) = section.restored_words() {
+                    assert!(words.contains(&named), "{tab:?} does not name {section:?}");
+                }
+            }
+        }
+
+        let graphics = PreferencesTab::Graphics.defaults();
+
+        for label in ["vsync on", "No limit", "4×", "Enhanced", "Smooth", "Auto"] {
+            assert!(
+                graphics.contains(label),
+                "{label} is missing from {graphics}"
+            );
+        }
+
+        assert!(!graphics.contains("standard shading"));
+        assert!(!graphics.contains("display's frame rate"));
+
+        let general = PreferencesTab::General.defaults();
+
+        for named in ["AI assistant", "slicer program", "start card", "Home"] {
+            assert!(general.contains(named), "{named} is missing from {general}");
+        }
+
+        assert!(
+            PreferencesTab::Sketching
+                .defaults()
+                .contains("size rounding")
+        );
+        assert!(
+            PreferencesTab::Sketching
+                .defaults()
+                .contains("constraint inferred")
+        );
+        assert!(PreferencesTab::Navigation.defaults().contains("input mode"));
+        assert!(
+            PreferencesTab::Navigation
+                .defaults()
+                .contains("not inverted")
+        );
+        assert!(PreferencesTab::Appearance.defaults().contains("grid"));
+        assert!(
+            PreferencesTab::Appearance
+                .defaults()
+                .contains("refusal notes")
+        );
+        assert!(
+            PreferencesTab::Appearance
+                .defaults()
+                .contains("contrast following the system")
+        );
     }
 
     #[test]

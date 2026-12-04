@@ -209,38 +209,22 @@ impl PreferencesTab {
         }
     }
 
-    fn defaults(self) -> &'static str {
-        match self {
+    fn defaults(self) -> String {
+        let words: Vec<String> = Section::restored_with(self)
+            .into_iter()
+            .filter_map(Section::restored_words)
+            .collect();
+        let others = match self {
             Self::General => {
-                "Go back to millimetres and degrees with automatic decimal places and trailing \
-                 zeros shown, to starting with an empty model, ten recent files, new \
-                 models starting empty, double-click editing a feature, the standard version \
-                 history and export choices remembered between sessions. Only this tab \
-                 changes; shortcuts are reset in the shortcut editor"
+                "; cloud services, tips and shortcuts are left alone (shortcuts are reset in the shortcut editor)"
             }
-            Self::Appearance => {
-                "Go back to the system theme with its own accent, 3D view and body colour, at \
-                 normal size and \
-                 contrast with caditor's title bar, standard hover help, standard edges with \
-                 outlines, the view cube shown at its standard size at the top right, principal \
-                 planes shown only when needed and the rendered view's first lighting. Only this \
-                 tab changes"
-            }
-            Self::Navigation => {
-                "Go back to perspective with the standard field of view and view changes, normal \
-                 orbit and zoom speeds, zooming and orbiting about the pointer, and scrolling up \
-                 to zoom in. Only this tab changes"
-            }
-            Self::Sketching => {
-                "Go back to looking at a sketch when it opens, Escape finishing it, constraint \
-                 glyphs, snapping, typed dimensions and auto-hiding crowded marks on, and grid \
-                 snapping and model dimensions off. Only this tab changes"
-            }
-            Self::Graphics => {
-                "Go back to vsync on, matching the display's frame rate, 4× anti-aliasing, \
-                 standard shading and smooth curves. Only this tab changes"
-            }
-        }
+            Self::Appearance | Self::Navigation | Self::Sketching | Self::Graphics => "",
+        };
+
+        format!(
+            "Go back to {}. Only this tab changes{others}",
+            words.join("; ")
+        )
     }
 
     fn index(self) -> usize {
@@ -680,6 +664,10 @@ impl Restoring {
             Self::Tab(tab) => tab,
             Self::Section(section) => section.tab(),
         }
+    }
+
+    pub fn resets(self, section: Section) -> bool {
+        self.sections().contains(&section)
     }
 
     fn sections(self) -> Vec<Section> {

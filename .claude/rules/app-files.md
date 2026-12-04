@@ -345,7 +345,9 @@ paths:
   keep what is typed as a draft in egui's memory until the stored value equals it, and closing the
   dialog (Close, Escape) applies every draft still differing (`preferences::pending_changes`)
   before hiding it, so a change is never lost for want of clicking out of the field
-  (`closing_preferences_keeps_a_field_still_being_typed_in`).
+  (`closing_preferences_keeps_a_field_still_being_typed_in`). A typed API key not yet saved is
+  saved on close too (`AssistantCommand::SaveApiKey`, its draft dropped); the MCP allowed folders
+  field holds one folder per line (`parse_folders`), so a comma belongs to a folder's name.
 
 ## Open in the Fusion 360 app
 
@@ -700,9 +702,14 @@ paths:
   renderer side is in `render.md`.
 - Restore defaults resets only the open tab (`PreferenceChange::Defaults`: its resettable sections,
   `Section::restored_with`; General leaves shortcuts and tips alone). It asks first with a callout
-  repeating what it restores, then offers Undo, which `Workspace::restored` backs
+  repeating what it restores, built from the tab's resettable sections (`Section::restored_words`,
+  the Graphics words from `Graphics::default()`), so a section added to a tab must word itself; the
+  AI assistant's settings are reset with General (saved API keys stay in the keyring). While a
+  search is open the dialog says the button acts on the open tab, not on the settings found. It
+  then offers Undo, which `Workspace::restored` backs
   (`Restored::Defaults` with a `Restoring` tab or section, `Preferences::restoring`,
-  `Preferences::undo`) until the tab changes, another preference changes or the dialog closes. A
+  `Preferences::undo`; Undo of a reset that covered the assistant looks for its CLIs again, as the
+  reset did) until the tab changes, another preference changes or the dialog closes. A
   section's reset offers the same Undo without asking first. The shortcut editor's reset works the
   same way.
 - Keys each read leniently (a missing, unknown or mistyped value is today's behaviour) and each

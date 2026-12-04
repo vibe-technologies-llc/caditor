@@ -533,9 +533,15 @@ impl Workspace {
             PreferencesCommand::Undo => {
                 if let Some(restored) = self.restored.take() {
                     let before = self.preferences.sketching.at_start;
+                    let refresh_clis = restored
+                        .restoring()
+                        .is_some_and(|restoring| restoring.resets(preferences::Section::Assistant));
 
                     self.preferences.undo(restored);
                     self.follow_preferences(model, before);
+                    if refresh_clis {
+                        self.assistant.refresh_clis(&self.preferences.assistant);
+                    }
                     files.store_settings(self.preferences.settings());
                 }
             }
@@ -1583,7 +1589,7 @@ pub fn show(
                 actions.extend(
                     preferences::pending_changes(ui.ctx(), preferences)
                         .into_iter()
-                        .map(|change| Action::Preferences(PreferencesCommand::Change(change))),
+                        .map(Action::Preferences),
                 );
             }
             actions.push(Action::Preferences(command));
@@ -1602,7 +1608,7 @@ pub fn show(
             actions.extend(
                 preferences::pending_changes(ui.ctx(), preferences)
                     .into_iter()
-                    .map(|change| Action::Preferences(PreferencesCommand::Change(change))),
+                    .map(Action::Preferences),
             );
             actions.push(Action::Preferences(PreferencesCommand::Hide));
         }

@@ -41,6 +41,7 @@ const HEIGHT_CHANGE: f32 = 0.5;
 const CONFIRM_KEY: &str = "preferences-confirm-defaults";
 const TALLEST_KEY: &str = "preferences-tallest-body";
 const RESTORE_DEFAULTS: &str = "Restore defaults";
+const FOLDER_ROWS: usize = 3;
 const RESET_KEY: &str = "preferences-reset-section";
 pub const SEARCH_FIELD: &str = "preferences-search";
 pub const SEARCH_HINT: &str = "Search settings";
@@ -121,12 +122,16 @@ pub fn dialog(
 
             let confirming = ui.data(|data| data.get_temp::<PreferencesTab>(confirm)) == Some(tab);
 
+            if searching {
+                ui.add_space(SPACE_S);
+                ui.add(Label::new(widgets::muted(searching_note(tab), ui)).wrap());
+            }
             if confirming {
                 ui.add_space(SPACE_M);
                 dialog_parts::confirmation(
                     ui,
                     &format!("Restore the defaults of the {} tab?", tab.label()),
-                    tab.defaults(),
+                    &tab.defaults(),
                 );
                 if let Some(confirmed) =
                     dialog_parts::confirm_footer(ui, RESTORE_DEFAULTS, "Cancel")
@@ -170,6 +175,14 @@ pub fn dialog(
         ctx.data_mut(|data| data.remove::<PreferencesTab>(confirm));
     }
     command
+}
+
+fn searching_note(tab: PreferencesTab) -> String {
+    format!(
+        "Restore defaults acts on the {} tab, not on the settings found; a section's own reset \
+         button puts back that section alone.",
+        tab.label()
+    )
 }
 
 fn undo_restoring(ui: &mut Ui, restoring: Restoring) -> bool {
@@ -590,7 +603,7 @@ fn keep_draft(ui: &Ui, draft_id: Id, text: String, differs: bool) {
     });
 }
 
-pub fn pending_changes(ctx: &egui::Context, preferences: &Preferences) -> Vec<PreferenceChange> {
+pub fn pending_changes(ctx: &egui::Context, preferences: &Preferences) -> Vec<PreferencesCommand> {
     let draft = |key: &str| ctx.data(|data| data.get_temp::<String>(Id::unique(key)));
     let mut pending = Vec::new();
 
@@ -602,7 +615,7 @@ pub fn pending_changes(ctx: &egui::Context, preferences: &Preferences) -> Vec<Pr
         if let Some(text) = draft(key)
             && text.trim() != preferences.cloud.client_id(service)
         {
-            pending.push(PreferenceChange::ClientId(service, text));
+            pending.push(change_of(PreferenceChange::ClientId(service, text)));
         }
     }
 
@@ -615,38 +628,54 @@ pub fn pending_changes(ctx: &egui::Context, preferences: &Preferences) -> Vec<Pr
     if let Some(text) = draft(SLICER_PROGRAM_FIELD)
         && text.trim() != stored_program
     {
-        pending.push(PreferenceChange::SlicerProgram(text));
+        pending.push(change_of(PreferenceChange::SlicerProgram(text)));
     }
     for provider in ApiProvider::ALL {
         let key = assistant_model_draft_key(provider);
         if let Some(text) = draft(&key)
             && text.trim() != preferences.assistant.model_for(provider)
         {
-            pending.push(PreferenceChange::AssistantModel(provider, text));
+            pending.push(change_of(PreferenceChange::AssistantModel(provider, text)));
         }
     }
     if let Some(text) = draft(ASSISTANT_CUSTOM_URL_FIELD)
         && text.trim() != preferences.assistant.custom_base_url
     {
-        pending.push(PreferenceChange::AssistantBaseUrl(text));
+        pending.push(change_of(PreferenceChange::AssistantBaseUrl(text)));
     }
     for tool in CliTool::ALL {
         let key = assistant_cli_draft_key(tool);
         if let Some(text) = draft(&key)
             && text.trim() != preferences.assistant.cli_program(tool)
         {
-            pending.push(PreferenceChange::AssistantCliProgram(tool, text));
+            pending.push(change_of(PreferenceChange::AssistantCliProgram(tool, text)));
         }
     }
 
-    let stored_folders = format_folders(&preferences.assistant.folders);
+    if let Some(text) = draft(ASSISTANT_FOLDERS_FIELD) {
+        let folders = parse_folders(&text);
 
-    if let Some(text) = draft(ASSISTANT_FOLDERS_FIELD)
-        && text.trim() != stored_folders
-    {
-        pending.push(PreferenceChange::AssistantFolders(parse_folders(&text)));
+        if folders != preferences.assistant.folders {
+            pending.push(change_of(PreferenceChange::AssistantFolders(folders)));
+        }
+    }
+    for provider in ApiProvider::ALL {
+        let key = assistant_key_draft_key(provider);
+
+        if let Some(text) = draft(&key)
+            && !text.trim().is_empty()
+        {
+            ctx.data_mut(|data| data.remove_temp::<String>(Id::unique(&key)));
+            pending.push(PreferencesCommand::Assistant(AssistantCommand::SaveApiKey(
+                provider, text,
+            )));
+        }
     }
     pending
+}
+
+fn change_of(change: PreferenceChange) -> PreferencesCommand {
+    PreferencesCommand::Change(change)
 }
 
 const ASSISTANT_CUSTOM_URL_FIELD: &str = "assistant-custom-url-draft";
@@ -669,11 +698,11 @@ fn format_folders(folders: &[PathBuf]) -> String {
         .iter()
         .map(|path| path.display().to_string())
         .collect::<Vec<_>>()
-        .join(", ")
+        .join("\n")
 }
 
 fn parse_folders(raw: &str) -> Vec<PathBuf> {
-    raw.split([',', '\n'])
+    raw.lines()
         .map(str::trim)
         .filter(|entry| !entry.is_empty())
         .map(PathBuf::from)
@@ -929,17 +958,18 @@ fn assistant_folders_field(
 
     let response = widgets::text_field(ui, |ui| {
         ui.add(
-            TextEdit::singleline(&mut text)
+            TextEdit::multiline(&mut text)
                 .id(Id::unique("assistant-folders-edit"))
-                .hint_text("Comma-separated extra folders for export, import and save_as")
+                .hint_text("One extra folder per line for export, import and save_as")
+                .desired_rows(FOLDER_ROWS)
                 .desired_width(f32::INFINITY),
         )
     })
     .on_hover_text(
-        "The open model's own folder is allowed automatically. Add extra folders separated by \
-         commas for unsaved models or external exports.",
+        "The open model's own folder is allowed automatically. Add extra folders, one per line, \
+         for unsaved models or external exports; a comma is part of a folder's name.",
     );
-    let differs = text.trim() != stored_text;
+    let differs = parse_folders(&text) != stored;
 
     if response.lost_focus() && differs {
         change(
@@ -1880,5 +1910,19 @@ mod tests {
             "OrcaSlicer is not at the program named"
         );
         assert_eq!(slicer_hint(slicer, None), "Looking for OrcaSlicer…");
+    }
+
+    #[test]
+    fn allowed_folders_are_written_and_read_one_per_line_and_a_comma_stays_in_the_name() {
+        let folders = vec![PathBuf::from("/data/Models, v2"), PathBuf::from("/exports")];
+        let written = format_folders(&folders);
+
+        assert_eq!(written, "/data/Models, v2\n/exports");
+        assert_eq!(parse_folders(&written), folders);
+        assert_eq!(
+            parse_folders("  /a  \n\n/b, c\n"),
+            [PathBuf::from("/a"), PathBuf::from("/b, c")]
+        );
+        assert!(parse_folders("  \n ").is_empty());
     }
 }

@@ -1,22 +1,35 @@
-use std::time::Duration;
+use std::{
+    io::ErrorKind,
+    path::PathBuf,
+    sync::{Arc, atomic::AtomicBool},
+    time::Duration,
+};
 
+use caditor_ai::{ApiProvider, fake::ScriptedTransport};
 use caditor_document::SolidResult;
 use caditor_geometry::{Plane, Point2};
 use caditor_kernel::MeshQuality;
 use caditor_render::{AdapterPreference, GraphicsInfo, Msaa, Shading};
 use caditor_sketch::{Constraint, Sketch};
-use egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect};
+use egui::{Event, Id, Key, Modifiers, PointerButton, Pos2, Rect};
 use tempfile::TempDir;
 
 use super::{Harness, SCREEN, sample_document};
 use crate::{
     app,
     app::Workspace,
+    assistant::{
+        AssistantFailure, AssistantServices, CliState, CliTool,
+        cli_runner::{CliBackend, CliTurnRequest, CliTurnResult},
+    },
+    cloud::keyring::{AiKeyring, FakeAiKeyring},
     commands::{Command, CommandFrame},
     graphics::{CurveQuality, FrameLimit, Graphics, Hardware},
     model::Action,
     panels::Focus,
-    preferences::{PreferenceChange, Preferences, PreferencesCommand, PreferencesTab},
+    preferences::{
+        self, PreferenceChange, Preferences, PreferencesCommand, PreferencesTab, Restoring,
+    },
     units::LengthUnit,
     widgets,
 };
@@ -625,4 +638,186 @@ fn coarse_curves_mesh_bodies_again_with_fewer_facets_and_apply_from_the_start() 
     app::apply_preferences(&mut harness.model, &Preferences::from_settings(stored));
 
     assert_eq!(harness.model.mesh_quality(), MeshQuality::COARSE);
+}
+
+struct EchoingCli;
+
+impl CliBackend for EchoingCli {
+    fn discover(&self, tool: CliTool, override_path: &str) -> CliState {
+        let custom = override_path.trim();
+
+        if custom.is_empty() {
+            CliState::Found(PathBuf::from(format!(
+                "/fake/bin/{}",
+                tool.default_binary()
+            )))
+        } else {
+            CliState::Found(PathBuf::from(custom))
+        }
+    }
+
+    fn run_turn(
+        &self,
+        request: &CliTurnRequest<'_>,
+        _cancel: &Arc<AtomicBool>,
+        _on_text: &mut dyn FnMut(String),
+    ) -> Result<CliTurnResult, AssistantFailure> {
+        Err(AssistantFailure::CliLaunch {
+            tool: request.tool,
+            error_kind: ErrorKind::Other,
+        })
+    }
+}
+
+fn assistant_harness(keyring: Arc<dyn AiKeyring>) -> Harness {
+    let mut harness = Harness::new();
+
+    let preferences = harness.workspace.preferences.assistant.clone();
+
+    harness.workspace.assistant.set_services(
+        AssistantServices::for_tests(
+            Arc::new(ScriptedTransport::default()),
+            Arc::new(EchoingCli),
+            keyring,
+            None,
+        ),
+        &preferences,
+    );
+    harness.wait_until("the assistant's programs are first looked for", |harness| {
+        found_cli(harness, CliTool::ClaudeCode).is_some()
+    });
+    harness
+}
+
+fn found_cli(harness: &Harness, tool: CliTool) -> Option<PathBuf> {
+    match harness.workspace.assistant.cli_state(tool) {
+        CliState::Found(path) => Some(path.clone()),
+        CliState::Checking | CliState::Missing { .. } => None,
+    }
+}
+
+#[test]
+fn restore_defaults_names_what_each_tab_resets_and_graphics_names_its_real_defaults() {
+    let mut harness = Harness::new();
+
+    open_preferences(&mut harness);
+    harness.click("Graphics");
+    harness.click("Restore defaults");
+
+    assert!(harness.shows_containing("No limit"));
+    assert!(harness.shows_containing("Enhanced shading"));
+    assert!(harness.shows_containing("Smooth curves"));
+    assert!(harness.shows_containing("Auto"));
+    assert!(!harness.shows_containing("standard shading"));
+
+    harness.click("Cancel");
+    harness.click("General");
+    harness.click("Restore defaults");
+
+    assert!(harness.shows_containing("AI assistant"));
+    assert!(harness.shows_containing("slicer program"));
+    assert!(harness.shows_containing("start card"));
+}
+
+#[test]
+fn restore_defaults_under_a_search_says_it_acts_on_the_open_tab() {
+    let mut harness = Harness::new();
+
+    open_preferences(&mut harness);
+    harness.click("Navigation");
+
+    assert!(!harness.shows_containing("Restore defaults acts on the"));
+
+    harness.draft_into_field(Id::unique(preferences::SEARCH_FIELD), "grid");
+
+    assert!(harness.shows_containing("Restore defaults acts on the Navigation tab"));
+}
+
+#[test]
+fn an_api_key_typed_but_not_saved_is_kept_when_preferences_closes() {
+    let keyring = FakeAiKeyring::reachable();
+    let mut harness = assistant_harness(Arc::clone(&keyring) as _);
+
+    open_preferences(&mut harness);
+    harness.draft_into_field(
+        Id::unique(("assistant-key-edit", ApiProvider::Claude.id())),
+        "sk-ant-typed",
+    );
+
+    assert_eq!(keyring.get_key(ApiProvider::Claude).unwrap(), None);
+
+    harness.click("Close");
+    harness.wait_until("the typed key is saved", |harness| {
+        harness
+            .workspace
+            .assistant
+            .key_source(ApiProvider::Claude)
+            .is_available()
+    });
+
+    assert_eq!(
+        keyring.get_key(ApiProvider::Claude).unwrap(),
+        Some(b"sk-ant-typed".to_vec())
+    );
+}
+
+#[test]
+fn a_folder_with_a_comma_in_its_name_round_trips_through_the_allowed_folders() {
+    let mut harness = Harness::new();
+
+    open_preferences(&mut harness);
+    harness.type_lines_into_field(
+        Id::unique("assistant-folders-edit"),
+        &["/data/Models, v2", "/exports"],
+    );
+    harness.click("Close");
+
+    let folders = vec![PathBuf::from("/data/Models, v2"), PathBuf::from("/exports")];
+
+    assert_eq!(harness.workspace.preferences.assistant.folders, folders);
+
+    let stored = harness.workspace.preferences.settings();
+
+    assert_eq!(
+        Preferences::from_settings(stored).assistant.folders,
+        folders
+    );
+}
+
+#[test]
+fn undoing_restore_defaults_finds_the_assistants_custom_cli_again() {
+    let mut harness = assistant_harness(FakeAiKeyring::reachable());
+    let custom = PathBuf::from("/opt/tools/claude");
+
+    harness.perform(Action::Preferences(PreferencesCommand::Change(
+        PreferenceChange::AssistantCliProgram(CliTool::ClaudeCode, "/opt/tools/claude".to_owned()),
+    )));
+    harness.wait_until("the custom path is found", |harness| {
+        found_cli(harness, CliTool::ClaudeCode).as_ref() == Some(&custom)
+    });
+    harness.perform(Action::Preferences(PreferencesCommand::Change(
+        PreferenceChange::Defaults(PreferencesTab::General),
+    )));
+    harness.wait_until("the default program is found", |harness| {
+        found_cli(harness, CliTool::ClaudeCode) == Some(PathBuf::from("/fake/bin/claude"))
+    });
+
+    assert!(
+        harness
+            .workspace
+            .restored
+            .as_ref()
+            .and_then(|restored| restored.restoring())
+            .is_some_and(|restoring| restoring == Restoring::Tab(PreferencesTab::General))
+    );
+
+    harness.perform(Action::Preferences(PreferencesCommand::Undo));
+    harness.wait_until("the custom path is found again", |harness| {
+        found_cli(harness, CliTool::ClaudeCode).as_ref() == Some(&custom)
+    });
+
+    assert_eq!(
+        harness.workspace.preferences.assistant.claude_cli,
+        "/opt/tools/claude"
+    );
 }
