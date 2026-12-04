@@ -212,14 +212,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Modelling
 
-- [high · easy] Pressing a reach, revolve, value or place handle without moving changes the value:
-  `follow` runs on the press frame (`viewport.rs:3066`) and rounds the absolute value to the step
-  (`reach_handles.rs:431`, `value_handles.rs:468`, `turn_handles.rs:657`,
-  `place_handles.rs:420`), so a 12.5 mm extrusion at a 5 mm step becomes 10 or 15, `has_moved`
-  holds and the release applies it as an "Edit Extrude" step; a hole's position and a revolve's
-  angle move the same way. Round the change from the grabbed value as `MoveDrag` does
-  (`from + round((wanted - from) / step) * step`). Done when a `ui_tests/handle_drags.rs` press and
-  release on an arrow of a value off the step leaves the document unchanged (builder).
 - [medium · easy] Switching a pattern's Shape keeps its left-out instances (`pattern_panel.rs:446`
   applies only `reshaped.kind`, `Panel::change` keeps `skipped`), against `app-modelling.md`, so
   `[col,row]` keys of a linear grid leave out other copies of a circular, curve or points pattern
@@ -277,6 +269,13 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   give an ambiguous face its own words naming the pieces. Done when a test splitting an extruded
   ring into two halves, moving one and making a sketch on a split side face attaches it, and an
   ambiguous reference is refused in its own words (architect).
+- [low · easy] Pressing a feature handle without moving can still change its value in two ways the
+  step rounding (`handle_snap::stepped_from`) does not cover: on the press frame `follow` snaps to
+  geometry within `Snap::holds`' magnet distance, so a value near an edge or face jumps onto it, and
+  the `limited` and `accepts` clamps run on a value already outside them, so one below a handle's
+  least step is raised. Unreproduced in a test. Leave the value as it was until the pointer moves.
+  Done when `ui_tests.rs`'s `press_without_moving` on a reach arrow beside a face and on a value
+  below the least step leaves the document unchanged (builder).
 - [low · easy] The open solid panel's "Edit the sketch" does nothing for a suppressed or rolled-back
   sketch (`solid_panel.rs:434`; `enter` returns silently). Disable it with the tree's reason. Done
   when the click on a suppressed sketch gives that reason (builder).
