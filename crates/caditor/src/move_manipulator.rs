@@ -264,7 +264,11 @@ impl MoveHandles {
                     .center();
                 let along = (before - axis.origin()).dot(axis.direction());
                 let foot = axis.origin() + axis.direction() * along;
-                (foot + shift()?, Turning::About(axis.direction()))
+                let placement = movement.placement(parameters, Pivot::Axis(axis), Some(&frame))?;
+                (
+                    placement.apply_point(foot),
+                    Turning::About(placement.apply_vector(axis.direction())),
+                )
             }
             _ => {
                 let centre = bodies
@@ -929,7 +933,14 @@ impl MoveDrag {
             let start = rotation_from_turns(self.from_turns.map(f64::to_radians));
             let now = rotation_from_turns(self.turns.map(f64::to_radians));
 
-            let (about, angle) = (now * start.inverse()).to_axis_angle();
+            let relative = now * start.inverse();
+            let shorter = if relative.w < 0.0 {
+                -relative
+            } else {
+                relative
+            };
+
+            let (about, angle) = shorter.to_axis_angle();
             let sign = if about.dot(axis.direction()) >= 0.0 {
                 1.0
             } else {
@@ -1261,5 +1272,58 @@ mod tests {
         let point = Vector3::new(1.0, -2.0, 3.0);
 
         assert!((found * point).distance(expected * point) < 1e-9);
+    }
+
+    fn drag_turning(from_turns: [f64; 3], turns: [f64; 3], axis: MoveAxis) -> MoveDrag {
+        let zero = || Expression::Measure(0.0, caditor_expression::Unit::Millimetre);
+        MoveDrag {
+            feature: FeatureId::from_raw(3),
+            handle: Handle::Turn(axis),
+            start: Move {
+                body: FeatureId::from_raw(1),
+                more_bodies: Vec::new(),
+                offset: std::array::from_fn(|_| zero()),
+                turn: std::array::from_fn(|_| zero()),
+                copy: false,
+                about: TurnCentre::Body,
+                frame: None,
+            },
+            from: [0.0; 3],
+            origin: Point3::ZERO,
+            grabbed: Point3::ZERO,
+            step: 1.0,
+            offset: [0.0; 3],
+            from_turns,
+            turns,
+            about: Vector3::Z,
+            from_angle: 0.0,
+            angle: 0.0,
+            frame: Plane::XY,
+            snapped: None,
+        }
+    }
+
+    #[test]
+    fn a_ring_readout_names_the_shorter_turn_whatever_turns_the_move_already_holds() {
+        let units = Units::default();
+
+        let held = [0.0, 0.0, 270.0];
+
+        let past_half = drag_turning(held, turned(held, MoveAxis::X, 5.0), MoveAxis::X);
+        let backwards = drag_turning(held, turned(held, MoveAxis::X, -5.0), MoveAxis::X);
+        let plain = drag_turning([0.0; 3], [0.0, 0.0, 40.0], MoveAxis::Z);
+
+        assert_eq!(
+            past_half.moved_words(units),
+            format!("Turn about X +{}", units.angle_readout(5.0))
+        );
+        assert_eq!(
+            backwards.moved_words(units),
+            format!("Turn about X {}", units.angle_readout(-5.0))
+        );
+        assert_eq!(
+            plain.moved_words(units),
+            format!("Turn about Z +{}", units.angle_readout(40.0))
+        );
     }
 }

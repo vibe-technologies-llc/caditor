@@ -759,6 +759,81 @@ fn a_move_turns_about_a_selected_edge_from_its_panel() {
 }
 
 #[test]
+fn a_move_refuses_the_axis_segment_when_several_axes_are_selected() {
+    let mut harness = Harness::new();
+
+    let (_, top) = extruded_plate(&mut harness);
+    let movement = opened_move(&mut harness, top);
+    let before = move_of(&harness, movement);
+
+    harness.select([
+        Pickable::Axis(crate::selection::Axis::X),
+        Pickable::Axis(crate::selection::Axis::Y),
+    ]);
+    harness.frame();
+    harness.click_beside(crate::move_panel::ABOUT_AXIS, crate::move_panel::TURN_ABOUT);
+    harness.settle();
+
+    let notice = harness.model.notice().expect("the refusal is a notice");
+
+    assert!(
+        notice
+            .text
+            .contains("Several axes, straight edges or round faces are selected"),
+        "{}",
+        notice.text
+    );
+    assert_eq!(move_of(&harness, movement), before);
+}
+
+#[test]
+fn the_ring_about_an_axis_stands_where_the_turns_kept_from_the_centre_put_the_body() {
+    let mut harness = Harness::new();
+
+    let (_, top) = extruded_plate(&mut harness);
+    let movement = opened_move(&mut harness, top);
+
+    let mut held = move_of(&harness, movement);
+
+    held.about = caditor_document::TurnCentre::Axis(Box::new(caditor_document::AxisTurn {
+        axis: caditor_document::AxisReference::Principal(caditor_document::PrincipalAxis::X),
+        angle: crate::solid_tools::degrees(0.0),
+    }));
+    held.turn[2] = crate::solid_tools::degrees(90.0);
+
+    let mut transaction = harness.document().transaction("Turn about X");
+
+    transaction.edit(caditor_document::Edit::SetFeatureKind {
+        id: movement,
+        kind: FeatureKind::Move(held),
+    });
+    harness.perform(Action::Apply(transaction.finish()));
+    harness.settle();
+    harness.workspace.viewport.advance(CAMERA_SETTLE);
+    harness.frame();
+
+    let ring: Vec<caditor_geometry::Point3> = (0..72)
+        .map(|step| {
+            harness
+                .workspace
+                .viewport
+                .handle_grip(Handle::TurnAbout, f64::from(step))
+                .expect("the ring about the axis is shown")
+        })
+        .collect();
+    let centre = ring.iter().copied().sum::<caditor_geometry::Point3>() / ring.len() as f64;
+
+    assert!(
+        centre.distance(caditor_geometry::Point3::new(0.0, 20.0, 0.0)) < 1e-6,
+        "{centre:?}"
+    );
+    assert!(
+        ring.iter().all(|point| (*point - centre).y.abs() < 1e-6),
+        "{ring:?}"
+    );
+}
+
+#[test]
 fn a_body_is_moved_by_distances_and_turns_typed_in_the_panel() {
     let mut harness = Harness::new();
 

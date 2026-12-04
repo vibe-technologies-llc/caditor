@@ -398,15 +398,18 @@ pub fn about_axis(movement: &Move, axis: AxisReference) -> Move {
     }
 }
 
-pub fn first_axis(model: &Model, selection: &Selection, feature: FeatureId) -> AxisReference {
+pub fn first_axis(
+    model: &Model,
+    selection: &Selection,
+    feature: FeatureId,
+) -> Result<AxisReference, MoveError> {
     let index = model
         .document()
         .feature_index(feature)
-        .unwrap_or(usize::MAX);
-    datum_tools::only_axis(model, selection, index)
-        .ok()
-        .flatten()
-        .unwrap_or(AxisReference::Principal(PrincipalAxis::Z))
+        .ok_or(MoveError::Gone { feature })?;
+    let chosen =
+        datum_tools::only_axis(model, selection, index).map_err(MoveError::AxisSelection)?;
+    Ok(chosen.unwrap_or(AxisReference::Principal(PrincipalAxis::Z)))
 }
 
 pub fn axis_change(

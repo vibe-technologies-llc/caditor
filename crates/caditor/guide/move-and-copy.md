@@ -11,6 +11,8 @@ cannot be turned back into a move; the panel says which features use it.
 
 - A distance along each axis and a turn about each.
 - **Turn about**: the centre of the bodies' box, the origin, or an axis you pick, with its angle.
+  Choosing Axis takes the one axis selected, or Z with nothing selected; several axes, or one made
+  after the move, are refused in a note and nothing changes.
 - **Directions**: the world, or a [coordinate system](coordinate-systems), whose axes the moves
   follow.
 - **Bodies**: the bodies moved together, each with a remove button; **Use selected** adds the bodies

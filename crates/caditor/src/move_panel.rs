@@ -145,10 +145,11 @@ impl Panel<'_> {
                             about: TurnCentre::Origin,
                             ..self.movement.clone()
                         },
-                        Centre::Axis => move_tools::about_axis(
-                            self.movement,
-                            move_tools::first_axis(self.model, self.selection, self.id()),
-                        ),
+                        Centre::Axis => {
+                            let axis =
+                                move_tools::first_axis(self.model, self.selection, self.id())?;
+                            move_tools::about_axis(self.movement, axis)
+                        }
                     };
                     self.change(about)
                 }),

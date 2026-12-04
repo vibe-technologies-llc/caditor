@@ -1411,7 +1411,9 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   slot does); a body made at or after the move or a copy of its own is refused. New moves turn about
   the centre of their bodies' box; Turn about (Centre, Origin, Axis) changes it. Fields are
   expressions (key `move-field`, `offset` or `turn`, axis index). Switching to Axis
-  (`move_tools::about_axis`) takes the one axis the selection names, else Z, keeping any angle set;
+  (`move_tools::about_axis`) takes the one axis the selection names, else Z when it names none,
+  keeping any angle set, and refuses a selection naming several or a later one in a notice as
+  `axis_change` does (`first_axis`);
   its Axis row is a combo of principal and earlier datum axes with Use selected and Choose in the
   view (slot `MoveAxis`, the palette's Turn moved body about selected axis,
   `move_tools::axis_change`), followed by Angle (key `angle`); the turns about X, Y and Z are then
@@ -1441,8 +1443,10 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   after the others (Z, or Y with no Z turn, or X alone) adds to its own field, any other is composed
   with the turns there and written back as three turns (`turns_about_axes`), changing only fields whose
   value changed. A move turning about the origin has no rings. A move turning about an axis stands its
-  manipulator on that axis, at the foot of the body's centre shifted by the distances, with one ring
-  (`Handle::TurnAbout`, `ScenePalette::handle`) whose drag adds the swept angle to the Angle field the
+  manipulator on that axis, at the foot of the body's centre moved by the whole placement
+  (`Move::placement`: the turns about X, Y and Z kept from another centre turn it about the axis's
+  origin, then the distances shift it), with one ring (`Handle::TurnAbout`, `ScenePalette::handle`),
+  its axis turned the same way, whose drag adds the swept angle to the Angle field the
   same way.
 
 ## Mirror, split, mate and scale
