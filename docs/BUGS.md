@@ -228,9 +228,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   a `Pending::SketchShown`, or measure it on the trial worker, and say in `app-sketching.md` that an
   unsettled sketch waits. Done when a UI test holding the recompute adds the opposite side's
   dimension as a reference after it settles (builder).
-- [low · easy] The Point tool's press-drag places two points: `place_press_point` places the press
-  and the release click a second. Place one for a tool whose shape is one point. Done when a
-  press-drag with Point adds one point (builder).
 - [low · easy] The waiting note "type to carry on" shows for the Move, Rotate, Scale, label and
   handle fields, where typing does not carry on. Word it per field. Done when those fields say what
   carries on (builder).
@@ -238,9 +235,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   again on the next transform (`resubmitted`, `viewport.rs:6478`, read at 6385, 6444 and 6574),
   in the frame between `DropQueued` and `run_due`. Tie the resubmitted text to its field. Done
   when a new transform after a dropped queue starts empty (builder).
-- [low · easy] Any typed text ending in "rho" is read as a conic's rho (`typed_point::rho`,
-  `typed_point.rs:318`, splits the last three characters with no word boundary). Require a
-  separate word. Done when `Brho` is not rho (builder).
 - [low · easy] Fix and the other batch constraints refuse the whole selection when one item is
   reference, projected, a text or a gear (`sketch_tools.rs:245`, `:629`), with "it only uses
   reference or projected geometry" or "select the points or curves to lock". Skip such items as
@@ -257,16 +251,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 - [low · easy] `Verdict::Outdated` always says "add it again" (`constraint_trial.rs:303`), for an
   edited value or a constraint turned on too. Word it by `Intent`. Done when an outdated edit says
   to enter the value again (builder).
-- [low · easy] Clicking a spline's last point with too few placed clears them silently
-  (`finish_spline`, `drawing.rs:2850`), where Enter keeps them and refuses with
-  `Refusal::SplinePoints`. Refuse the click alike. Done when the click keeps the point and says why
-  (builder).
-- [low · easy] Enter while choosing a sketch pattern's direction with nothing highlighted makes the
-  pattern (`Patterning::finish`, `patterning.rs:1253`). Do nothing while choosing. Done when Enter
-  there adds no step (builder).
-- [low · easy] The blend curve's preview is kept by its end pair only (`blend_curving.rs:77`), so
-  after the sketch moved the same ends preview the old curve while a click draws another. Key it by
-  `SketchVersion` as `filleting.rs` does. Done when a moved point updates the preview (builder).
 - [low · easy] Project every curve, Intersect body and Project the outline are not offered while
   Trim or a gathering modify tool is active (`viewport.rs:4992`), and their refusal says they work
   "only while a sketch is edited". Offer them, or say to leave the tool. Done when the palette
@@ -290,11 +274,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   the evaluation still says so until the recompute after the fix reports. Skip only when the
   evaluation is of the current revision. Done when a constraint added under a held recompute after
   Resolve is tried (builder).
-- [low · easy] A point snapped to a crossing keeps the crossing when its second curve is undone
-  mid-shape: `lost_anchor` (`drawing.rs:1222`) checks only `Target::entity`, the first curve, and
-  `Draft::constrain` drops the second `Coincident` with a debug log, so the point sits at the old
-  crossing held to one curve. Check every entity of `Target::involved`. Done when undoing the
-  second curve steps the shape back (builder).
 - [low · easy] Cut writes the clipboard and clears the selection before its removal is known to
   apply (`viewport.rs:5690`): cutting a line a revolve uses as its axis is refused
   (`EditError::EntityInUse`) but the selection is gone and the clipboard replaced. Check the
