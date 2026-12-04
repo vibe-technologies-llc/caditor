@@ -7,7 +7,7 @@ use caditor_document::{
 };
 use caditor_expression::{Expression, Unit};
 use caditor_geometry::{Plane, Point2, Ray};
-use caditor_kernel::{FaceId, Solid};
+use caditor_kernel::{FaceId, LINEAR_RESOLUTION, Solid};
 use caditor_sketch::{Entity, EntityId, Sketch};
 
 use crate::{
@@ -477,7 +477,7 @@ fn deepest_point(boundary: &[[Point2; 2]]) -> Option<Point2> {
         });
 
     let middle = (low + high) / 2.0;
-    let mut best = inside(boundary, middle).then(|| (clearance(boundary, middle), middle));
+    let mut best = depth(boundary, middle).map(|depth| (depth, middle));
     let mut centre = middle;
     let mut half = (high - low) / 2.0;
 
@@ -489,11 +489,10 @@ fn deepest_point(boundary: &[[Point2; 2]]) -> Option<Point2> {
                         - Point2::new(1.0, 1.0);
                 let candidate = centre + fraction * half;
 
-                if !inside(boundary, candidate) {
+                let Some(distance) = depth(boundary, candidate) else {
                     continue;
-                }
+                };
 
-                let distance = clearance(boundary, candidate);
                 let better = best.is_none_or(|(deepest, chosen): (f64, Point2)| {
                     distance > deepest * (1.0 + TIE)
                         || (distance >= deepest * (1.0 - TIE)
@@ -511,6 +510,12 @@ fn deepest_point(boundary: &[[Point2; 2]]) -> Option<Point2> {
         half *= 2.0 / f64::from(SEARCH_STEPS);
     }
     best.map(|(_, point)| point)
+}
+
+fn depth(boundary: &[[Point2; 2]], point: Point2) -> Option<f64> {
+    inside(boundary, point)
+        .then(|| clearance(boundary, point))
+        .filter(|clearance| *clearance > LINEAR_RESOLUTION)
 }
 
 fn inside(boundary: &[[Point2; 2]], point: Point2) -> bool {
@@ -753,7 +758,7 @@ pub fn edit(document: &Document, feature: FeatureId, hole: Hole) -> Option<Trans
 mod tests {
     use caditor_geometry::Point2;
 
-    use super::deepest_point;
+    use super::{LINEAR_RESOLUTION, clearance, deepest_point};
 
     const THIN_SLANTED_L: [(f64, f64); 6] = [
         (0.0, 0.0),
@@ -771,6 +776,31 @@ mod tests {
             .zip(points.iter().cycle().skip(1))
             .map(|(start, end)| [*start, *end])
             .collect()
+    }
+
+    fn turned_thin_l_in_whole_millimetres(
+        degrees: f64,
+        arm: f64,
+        offset: (f64, f64),
+    ) -> Vec<(f64, f64)> {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+
+        [
+            (0.0, 0.0),
+            (arm, 0.0),
+            (arm, 0.2),
+            (0.2, 0.2),
+            (0.2, arm),
+            (0.0, arm),
+        ]
+        .iter()
+        .map(|(x, y)| {
+            (
+                (x * cos - y * sin + offset.0).round(),
+                (x * sin + y * cos + offset.1).round(),
+            )
+        })
+        .collect()
     }
 
     #[test]
@@ -846,5 +876,26 @@ mod tests {
         let l_shape = outline(&THIN_SLANTED_L);
 
         assert_eq!(deepest_point(&l_shape), None);
+    }
+
+    #[test]
+    fn a_thin_l_tilted_17_degrees_gets_no_spot_on_its_outline() {
+        let cases = [
+            (29.08288209820789, (-14.361576087899957, 0.0)),
+            (29.072762475890727, (-20.352841294146256, 0.0)),
+            (29.079521410428832, (-12.47010082526916, 0.0)),
+            (28.993116231432854, (-18.35197437515461, 24.228386746158804)),
+        ];
+
+        for (arm, offset) in cases {
+            let l_shape = outline(&turned_thin_l_in_whole_millimetres(17.0, arm, offset));
+
+            if let Some(point) = deepest_point(&l_shape) {
+                assert!(
+                    clearance(&l_shape, point) > LINEAR_RESOLUTION,
+                    "{arm} {offset:?}: {point:?}"
+                );
+            }
+        }
     }
 }
