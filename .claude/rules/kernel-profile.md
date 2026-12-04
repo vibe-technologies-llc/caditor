@@ -21,10 +21,12 @@ paths:
   pruned by box before any budget is spent; running out is `TooIntricate`. Ellipses take the same
   path.
 - Overlapping collinear or co-circular pieces merge (lowest entity id kept); dangling pieces and
-  bridges are pruned. If pruning removed anything, the arrangement is rebuilt without the cuts where
-  only the cut curve survives (a stray line touching an outline, a bridge's foot), and cutter sets
-  list only curves with pieces surviving at the vertex, so stray geometry never adds or renames a
-  vertex.
+  bridges are pruned. If pruning or merging removed anything, the arrangement is rebuilt without
+  the cuts where only the cut curve survives (a stray line touching an outline, a bridge's foot)
+  and without the curves every piece of which merged into another's (a body edge on a sketch
+  circle, whole or in arcs), which would otherwise come back whole beside the curve kept and bound
+  a region of their own; cutter sets list only curves with pieces surviving at the vertex, so
+  stray geometry never adds or renames a vertex.
 - A failure that does not know its culprits is rebuilt from fewer curves (`culprits.rs`, within
   `PROBE_BUDGET` attempts) until the failing set is small enough to name (`NAMED_AT_MOST`).
 - Errors name entity ids. `NoClosedProfile` carries `OpenEnd`s (curve, point, nearest end of
@@ -95,7 +97,7 @@ paths:
   meets the plain regions' bounds (expanded by the tolerance) take part: one entirely outside cannot
   bound a region inside, and leaving it out keeps a far outline of hundreds of edges out of the
   arrangement. Cutters carry ids above every sketch entity, so a sketch curve lying along one is the
-  one kept.
+  one kept, and a cutter lying wholly along sketch curves cuts nothing.
 - The arrangement of curves and cutters is an ordinary `Profile`: its regions are keyed and named as
   any other, a cutter's pieces by the cutter's id, so a piece keeps its name while the cutter keeps
   its id. `offered` gives the regions lying inside a region of the plain profile with that region's

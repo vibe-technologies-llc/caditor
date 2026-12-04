@@ -135,19 +135,17 @@ impl Arrangement {
         let events = events(&sources, scale)?;
         let alive = vec![true; events.len()];
 
-        let (mut vertices, vertex_of, mut pieces, mut loose_ends) =
-            settled(&sources, &events, &alive, scale.tolerance)?;
+        let mut graph = settled(&sources, &events, &alive, scale.tolerance)?;
 
-        if let Some((events, alive)) = without_idle_cuts(&sources, &events, &vertex_of, &pieces)? {
-            (vertices, _, pieces, loose_ends) =
-                settled(&sources, &events, &alive, scale.tolerance)?;
+        if let Some((events, alive)) = without_idle_cuts(&sources, &events, &graph)? {
+            graph = settled(&sources, &events, &alive, scale.tolerance)?;
         }
 
         let mut arrangement = Self {
             tolerance: scale.tolerance,
-            loose_ends,
-            vertices,
-            pieces,
+            loose_ends: graph.loose_ends,
+            vertices: graph.vertices,
+            pieces: graph.pieces,
             ..Self::default()
         };
 
@@ -782,16 +780,31 @@ struct RawPiece {
     piece: GraphPiece,
 }
 
-type Settled = (Vec<Point2>, Vec<usize>, Vec<GraphPiece>, Vec<LooseEnd>);
+struct Settled {
+    vertices: Vec<Point2>,
+    vertex_of: Vec<usize>,
+    pieces: Vec<GraphPiece>,
+    loose_ends: Vec<LooseEnd>,
+    merged_away: BTreeSet<usize>,
+}
 
 fn settled(sources: &[Source], events: &[Event], alive: &[bool], tolerance: f64) -> Found<Settled> {
     let (vertices, vertex_of) = cluster(events, sources, tolerance)?;
 
     let raw = split(sources, events, &vertex_of, &vertices, tolerance, alive)?;
-    let merged = merge_overlaps(raw, sources, tolerance)?;
+    let Merged {
+        pieces: merged,
+        merged_away,
+    } = merge_overlaps(raw, sources, tolerance)?;
     let loose_ends = loose_ends(&merged, &vertices);
     let pieces = settle(merged, vertices.len())?;
-    Ok((vertices, vertex_of, pieces, loose_ends))
+    Ok(Settled {
+        vertices,
+        vertex_of,
+        pieces,
+        loose_ends,
+        merged_away,
+    })
 }
 
 fn loose_ends(pieces: &[GraphPiece], vertices: &[Point2]) -> Vec<LooseEnd> {
@@ -821,12 +834,11 @@ fn loose_ends(pieces: &[GraphPiece], vertices: &[Point2]) -> Vec<LooseEnd> {
 fn without_idle_cuts(
     sources: &[Source],
     events: &[Event],
-    vertex_of: &[usize],
-    pieces: &[GraphPiece],
+    settled: &Settled,
 ) -> Found<Option<(Vec<Event>, Vec<bool>)>> {
     let mut ends: BTreeMap<usize, BTreeMap<u64, usize>> = BTreeMap::new();
 
-    for piece in pieces {
+    for piece in &settled.pieces {
         for vertex in [piece.start, piece.end] {
             *ends
                 .entry(vertex)
@@ -838,9 +850,13 @@ fn without_idle_cuts(
 
     let mut kept = Vec::with_capacity(events.len());
     let mut alive = Vec::with_capacity(events.len());
-    let mut changed = false;
+    let mut changed = !settled.merged_away.is_empty();
 
-    for (event, vertex) in events.iter().zip(vertex_of) {
+    for (event, vertex) in events.iter().zip(&settled.vertex_of) {
+        if settled.merged_away.contains(&event.source) {
+            continue;
+        }
+
         let entity = sources
             .get(event.source)
             .ok_or_else(ProfileError::unresolved)?
@@ -873,7 +889,7 @@ fn without_idle_cuts(
         }
     }
     for ((index, source), has_events) in sources.iter().enumerate().zip(has_events) {
-        if source.closed && !has_events {
+        if source.closed && !has_events && !settled.merged_away.contains(&index) {
             kept.push(Event {
                 source: index,
                 parameter: source.range.start(),
@@ -1259,11 +1275,12 @@ fn same_path(first: &GraphPiece, second: &GraphPiece, tolerance: f64) -> bool {
     near(first, second) && near(second, first)
 }
 
-fn merge_overlaps(
-    pieces: Vec<RawPiece>,
-    sources: &[Source],
-    tolerance: f64,
-) -> Found<Vec<GraphPiece>> {
+struct Merged {
+    pieces: Vec<GraphPiece>,
+    merged_away: BTreeSet<usize>,
+}
+
+fn merge_overlaps(pieces: Vec<RawPiece>, sources: &[Source], tolerance: f64) -> Found<Merged> {
     let mut groups: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
 
     for (index, raw) in pieces.iter().enumerate() {
@@ -1307,12 +1324,26 @@ fn merge_overlaps(
             }
         }
     }
-    Ok(pieces
-        .into_iter()
-        .zip(dropped)
-        .filter(|(_, dropped)| !dropped)
-        .map(|(raw, _)| raw.piece)
-        .collect())
+
+    let mut kept_sources = BTreeSet::new();
+    let mut dropped_sources = BTreeSet::new();
+
+    for (raw, dropped) in pieces.iter().zip(&dropped) {
+        if *dropped {
+            dropped_sources.insert(raw.source);
+        } else {
+            kept_sources.insert(raw.source);
+        }
+    }
+    Ok(Merged {
+        pieces: pieces
+            .into_iter()
+            .zip(dropped)
+            .filter(|(_, dropped)| !dropped)
+            .map(|(raw, _)| raw.piece)
+            .collect(),
+        merged_away: dropped_sources.difference(&kept_sources).copied().collect(),
+    })
 }
 
 fn settle(mut pieces: Vec<GraphPiece>, vertex_count: usize) -> Found<Vec<GraphPiece>> {

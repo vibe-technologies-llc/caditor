@@ -1,11 +1,16 @@
 use std::{collections::BTreeSet, f64::consts::PI};
 
-use caditor_geometry::Point2;
+use caditor_geometry::{Maths, Point2};
 
 use super::*;
-use crate::test_support::{circle, rectangle};
+use crate::test_support::{arc, circle, line, rectangle};
 
 const DISC: u64 = 1;
+const BORE: u64 = 2;
+const ACROSS: u64 = 3;
+const FLANGE: f64 = 77.2;
+const BORE_RADIUS: f64 = 60.6;
+const ACROSS_AT: f64 = -67.6;
 const FACE: u64 = 1 << 62;
 const WINDOW: u64 = FACE + 4;
 const BOLT: u64 = FACE + 8;
@@ -158,4 +163,80 @@ fn a_sketch_with_no_region_takes_no_cutter() {
 
     assert!(cut.cutters().is_empty());
     assert_eq!(cut.offered().count(), 0);
+}
+
+fn flange_with_a_line_across() -> [ProfileCurve; 3] {
+    [
+        circle(DISC, (0.0, 0.0), FLANGE),
+        circle(BORE, (0.0, 0.0), BORE_RADIUS),
+        line(ACROSS, (ACROSS_AT, -60.0), (ACROSS_AT, 60.0)),
+    ]
+}
+
+fn flange_areas() -> Vec<f64> {
+    let beside = FLANGE * FLANGE * (-ACROSS_AT / FLANGE).acos_libm()
+        + ACROSS_AT * (FLANGE * FLANGE - ACROSS_AT * ACROSS_AT).sqrt();
+    let ring = PI * (FLANGE * FLANGE - BORE_RADIUS * BORE_RADIUS);
+
+    vec![beside, ring - beside, PI * BORE_RADIUS * BORE_RADIUS]
+}
+
+fn assert_offers_the_plain_flange(cutters: &[ProfileCurve]) {
+    let curves = flange_with_a_line_across();
+    let plain = Profile::new(&curves).unwrap();
+
+    let cut = cut(&curves, cutters);
+    let areas = offered_areas(&cut);
+    let expected = flange_areas();
+
+    assert!(!cut.is_cut(), "{areas:?}");
+    assert_eq!(areas.len(), expected.len(), "{areas:?}");
+    assert!(
+        areas
+            .iter()
+            .zip(&expected)
+            .all(|(area, expected)| close(*area, *expected)),
+        "{areas:?} against {expected:?}"
+    );
+    assert_eq!(
+        offered_keys(&cut),
+        plain.regions().iter().map(Region::key).collect()
+    );
+    assert!(cut.offered().all(|(region, holder)| region.key() == holder));
+}
+
+#[test]
+fn the_plain_flange_has_the_piece_beside_the_line_the_rest_of_the_ring_and_the_bore() {
+    let plain = Profile::new(&flange_with_a_line_across()).unwrap();
+    let mut areas: Vec<f64> = plain.regions().iter().map(Region::area).collect();
+
+    areas.sort_by(f64::total_cmp);
+
+    assert!((areas[0] - 483.5).abs() < 0.05, "{areas:?}");
+    assert!((areas[1] - 6_702.8).abs() < 0.05, "{areas:?}");
+    assert!(
+        areas
+            .iter()
+            .zip(&flange_areas())
+            .all(|(area, expected)| close(*area, *expected)),
+        "{areas:?}"
+    );
+}
+
+#[test]
+fn a_face_edge_on_the_flange_circle_leaves_its_regions_uncut() {
+    assert_offers_the_plain_flange(&[circle(FACE, (0.0, 0.0), FLANGE)]);
+}
+
+#[test]
+fn a_face_edge_just_inside_the_flange_circle_leaves_its_regions_uncut() {
+    assert_offers_the_plain_flange(&[circle(FACE, (0.0, 0.0), FLANGE - 1e-7)]);
+}
+
+#[test]
+fn a_face_edge_of_two_arcs_on_the_flange_circle_leaves_its_regions_uncut() {
+    assert_offers_the_plain_flange(&[
+        arc(FACE, (0.0, 0.0), (FLANGE, 0.0), (-FLANGE, 0.0)),
+        arc(FACE + 1, (0.0, 0.0), (-FLANGE, 0.0), (FLANGE, 0.0)),
+    ]);
 }
