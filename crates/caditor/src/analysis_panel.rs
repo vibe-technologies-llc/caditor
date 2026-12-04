@@ -22,6 +22,7 @@ use crate::{
     scene_palette::{self, Canvas, Contrast},
     selection::{Axis, Selection},
     units::Units,
+    visibility::Drawn,
     widgets::{self, FIELD_WIDTH, PanelTitle, Tone},
 };
 
@@ -78,6 +79,7 @@ const AXES: [Axis; 3] = [Axis::X, Axis::Y, Axis::Z];
 
 pub struct AnalysisContext<'a> {
     pub model: &'a Model,
+    pub drawn: Drawn<'a>,
     pub selection: &'a Selection,
     pub bodies: &'a BodyMeshes,
     pub analyses: &'a Analyses,
@@ -90,13 +92,13 @@ pub struct AnalysisContext<'a> {
 impl AnalysisContext<'_> {
     fn shown(&self) -> &[Arc<ShadedMesh>] {
         self.shown
-            .get_or_init(|| analysis::shown_meshes(self.model, self.bodies))
+            .get_or_init(|| analysis::shown_meshes(self.drawn, self.bodies))
     }
 
     pub fn into_shown(self) -> Vec<Arc<ShadedMesh>> {
         match self.shown.into_inner() {
             Some(shown) => shown,
-            None => analysis::shown_meshes(self.model, self.bodies),
+            None => analysis::shown_meshes(self.drawn, self.bodies),
         }
     }
 }

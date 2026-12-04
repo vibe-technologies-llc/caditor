@@ -710,7 +710,8 @@ paths:
   already and is not asked for twice. The status bar notice and the failed-features pill are live
   regions (`widgets::announced`: assertive for an error, polite otherwise). The viewport is named
   "3D view" and described in words (`scene_description.rs`, rebuilt only when the revision,
-  evaluation, units or edited sketch changes): bodies, sketches and datums by name and count, the
+  evaluation, units, edited sketch or isolation changes): the bodies drawn (`visibility::Drawn`, so
+  a body left out by isolation counts as hidden), sketches and datums by name and count, the
   first `NAMED_AT_MOST` bodies with size and lowest corner, or while a sketch is edited its curves,
   points, constraints, how constrained it is and the span of its points. Its child is a list named
   `SCENE_ITEMS_NAME` of one list item per item (`SceneDescription::items`, `viewport::scene_items`,

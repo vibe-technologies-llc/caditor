@@ -17,7 +17,9 @@ use crate::{
     selection::{Pickable, Selection, SelectionFilter, SketchSelectionFilter},
     sketch_placement::{self, SketchTarget},
     sketch_tools::ConstraintTool,
-    viewport, widgets,
+    viewport,
+    visibility::Drawn,
+    widgets,
 };
 
 const MENU_ID: &str = "view-menu";
@@ -195,7 +197,7 @@ impl Held {
             ..Self::default()
         }
     }
-    pub fn of(model: &Model, selection: &Selection) -> Self {
+    pub fn of(model: &Model, drawn: Drawn<'_>, selection: &Selection) -> Self {
         let items: Vec<Pickable> = selection.iter().collect();
         let bodies: BTreeSet<FeatureId> = items
             .iter()
@@ -212,7 +214,7 @@ impl Held {
                 .iter()
                 .all(|pickable| matches!(pickable, Pickable::Face { .. }))
             && bodies.iter().all(|body| {
-                body_selection::whole_bodies(model, &[*body], Kind::Faces)
+                body_selection::whole_bodies(model, drawn, &[*body], Kind::Faces)
                     .into_iter()
                     .all(|face| selection.contains(face))
             });

@@ -4,7 +4,10 @@ use caditor_geometry::{Plane, Point2};
 use caditor_sketch::{EntityId, Sketch};
 
 use super::{FILE_TIMEOUT, Harness, add_peg, extruded_plate, feature_named, top_edge_along_x};
-use crate::{editing::EditingCommand, model::Action, selection::Pickable, units::LengthUnit};
+use crate::{
+    editing::EditingCommand, model::Action, selection::Pickable, units::LengthUnit,
+    visibility::Drawn,
+};
 
 #[test]
 fn the_constraint_tools_work_out_their_candidates_when_the_selection_or_sketch_changes_not_every_frame()
@@ -225,7 +228,12 @@ fn the_interference_report_is_rebuilt_only_when_its_inputs_or_findings_change() 
     let mut interference = crate::interference::Interference::default();
 
     let mut report = interference
-        .refresh(&harness.model, &selection, &[])
+        .refresh(
+            &harness.model,
+            Drawn::new(harness.model.document(), None),
+            &selection,
+            &[],
+        )
         .expect("the first refresh reports");
     let deadline = Instant::now() + FILE_TIMEOUT;
 
@@ -233,7 +241,12 @@ fn the_interference_report_is_rebuilt_only_when_its_inputs_or_findings_change() 
         assert!(Instant::now() < deadline, "the check never finished");
 
         std::thread::sleep(Duration::from_millis(2));
-        if let Some(newer) = interference.refresh(&harness.model, &selection, &[]) {
+        if let Some(newer) = interference.refresh(
+            &harness.model,
+            Drawn::new(harness.model.document(), None),
+            &selection,
+            &[],
+        ) {
             report = newer;
         }
     }
@@ -241,12 +254,22 @@ fn the_interference_report_is_rebuilt_only_when_its_inputs_or_findings_change() 
     assert_eq!(report.checked(), 1);
     assert!(
         interference
-            .refresh(&harness.model, &selection, &[])
+            .refresh(
+                &harness.model,
+                Drawn::new(harness.model.document(), None),
+                &selection,
+                &[]
+            )
             .is_none()
     );
     assert!(
         interference
-            .refresh(&harness.model, &selection, &[])
+            .refresh(
+                &harness.model,
+                Drawn::new(harness.model.document(), None),
+                &selection,
+                &[]
+            )
             .is_none()
     );
 }

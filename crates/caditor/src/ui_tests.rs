@@ -115,6 +115,7 @@ mod import_jobs;
 mod imported_bodies;
 mod interface_fit;
 mod interleavings;
+mod isolation;
 mod keyboard_driving;
 mod laptop_input;
 mod large_interface;

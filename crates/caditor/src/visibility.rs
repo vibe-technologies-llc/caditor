@@ -109,6 +109,44 @@ pub fn is_shown(document: &Document, feature: FeatureId) -> bool {
     document.body_maker(feature).is_some() && !document.body_hidden(feature)
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct Drawn<'a> {
+    document: &'a Document,
+    isolated: Option<&'a BTreeSet<FeatureId>>,
+}
+
+impl<'a> Drawn<'a> {
+    pub fn new(document: &'a Document, isolated: Option<&'a BTreeSet<FeatureId>>) -> Self {
+        Self {
+            document,
+            isolated: isolated.filter(|isolated| !isolated.is_empty()),
+        }
+    }
+
+    pub fn document(self) -> &'a Document {
+        self.document
+    }
+
+    pub fn isolated(self) -> Option<&'a BTreeSet<FeatureId>> {
+        self.isolated
+    }
+
+    pub fn body(self, body: FeatureId) -> bool {
+        self.document.body_maker(body).is_some()
+            && match self.isolated {
+                Some(isolated) => isolated.contains(&body),
+                None => !self.document.body_hidden(body),
+            }
+    }
+
+    pub fn bodies(self, evaluation: &'a Evaluation) -> impl Iterator<Item = FeatureId> + 'a {
+        evaluation
+            .bodies()
+            .map(|(body, _)| body)
+            .filter(move |body| self.body(*body))
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct PrincipalSet(u8);
 

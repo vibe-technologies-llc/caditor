@@ -551,9 +551,16 @@ paths:
   restores the selection the drag started from. Sketch drags keep the box or lasso.
 - Session-only body isolation (`Command::IsolateBody`, `view.isolate_body`; `Command::ExitIsolate`,
   `view.exit_isolate`; `ViewportState::isolated` and `Revisions::isolated`): hides every other body
-  in the 3D scene (`scene::body_shown`) and bounds calculations for the current session without
-  mutating the document or undo stack, pruned when isolated bodies disappear and cleared when a new
-  session starts; the status bar shows an `Isolated: … · Show all` chip that exits isolate on click.
+  for the current session without mutating the document or undo stack, pruned when isolated bodies
+  disappear and cleared when a new session starts; the status bar shows an `Isolated: … · Show all`
+  chip that exits isolate on click. Which bodies are drawn is one predicate, `visibility::Drawn`
+  (`ViewportState::drawn`: the isolated bodies while any is isolated, else those the document's hide
+  flags show), and everything acting on what is drawn takes it rather than `visibility::is_shown`:
+  the scene and its bounds, the 3D view's description and items (whose cache key holds the
+  isolation), Select all, inverse, similar and whole body (the tree's too), box and paint selection,
+  selection pruning (`Pickable::is_available`, rechecked when `isolated_revision` changes), the
+  analyses and Reach's occluders (`analysis::shown_meshes`), interference (`Bodies::of`, its
+  `Inputs` holding the isolation) and the Measure mass cards (`ui_tests/isolation.rs`).
 - Double-clicking (or pressing Enter on a keyboard highlight) outside sketch editing and outside
   in-view choosing (`!editing.context().is_choosing()`) opens the owning sketch for
   `Pickable::SketchEntity` and `Pickable::SketchRegion` (`EditingCommand::Enter`) and opens the

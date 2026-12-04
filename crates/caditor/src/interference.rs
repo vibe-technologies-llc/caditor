@@ -22,7 +22,7 @@ use crate::{
     interference_panel::Listing,
     model::{Model, Waker},
     selection::{Pickable, Selection},
-    visibility,
+    visibility::Drawn,
 };
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
@@ -81,14 +81,9 @@ pub struct Bodies {
 }
 
 impl Bodies {
-    pub fn of(model: &Model, selection: &Selection, tree: &[FeatureId]) -> Self {
-        let evaluation = model.evaluation();
-        let document = model.document();
-
-        let shown: Vec<FeatureId> = evaluation
-            .bodies()
-            .map(|(body, _)| body)
-            .filter(|body| visibility::is_shown(document, *body))
+    pub fn of(model: &Model, drawn: Drawn<'_>, selection: &Selection, tree: &[FeatureId]) -> Self {
+        let shown: Vec<FeatureId> = drawn
+            .bodies(model.evaluation())
             .filter(|body| bodies_solid(model, *body).is_some())
             .collect();
         let chosen: BTreeSet<FeatureId> = selection
@@ -365,6 +360,7 @@ struct Inputs {
     tree: Vec<FeatureId>,
     revision: u64,
     evaluation: u64,
+    isolated: Option<BTreeSet<FeatureId>>,
 }
 
 #[derive(Default)]
@@ -391,6 +387,7 @@ impl Interference {
     pub fn refresh(
         &mut self,
         model: &Model,
+        drawn: Drawn<'_>,
         selection: &Selection,
         tree: &[FeatureId],
     ) -> Option<Report> {
@@ -399,6 +396,7 @@ impl Interference {
             tree: tree.to_vec(),
             revision: model.revision(),
             evaluation: model.evaluation_generation(),
+            isolated: drawn.isolated().cloned(),
         };
         let quality = model.mesh_quality();
         let same_quality = self
@@ -408,7 +406,7 @@ impl Interference {
 
         if self.inputs.as_ref() != Some(&inputs) || !same_quality {
             let basis = Basis {
-                bodies: Bodies::of(model, selection, tree),
+                bodies: Bodies::of(model, drawn, selection, tree),
                 revision: inputs.revision,
                 evaluation: inputs.evaluation,
                 quality,

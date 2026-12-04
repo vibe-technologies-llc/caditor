@@ -469,7 +469,12 @@ fn a_whole_body_offers_the_body_tools_rather_than_the_face_tools() {
     let mut harness = Harness::new();
 
     let plate = plate(&mut harness);
-    let faces = body_selection::whole_bodies(&harness.model, &[plate.extrude], Kind::Faces);
+    let faces = body_selection::whole_bodies(
+        &harness.model,
+        harness.workspace.viewport.drawn(harness.model.document()),
+        &[plate.extrude],
+        Kind::Faces,
+    );
 
     harness.select(faces);
 

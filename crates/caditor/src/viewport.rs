@@ -106,7 +106,7 @@ use crate::{
     view_cube::{self, Corner, CubeAction, CubePlacement, CubeTexts},
     view_history::{Gesture, ViewHistory},
     view_menu::{self, Held, Place, ViewMenu},
-    visibility::{self, EdgeOn, PrincipalFade},
+    visibility::{self, Drawn, EdgeOn, PrincipalFade},
 };
 
 const INITIAL_LOOK_FROM: Vector3 = Vector3::new(1.0, -1.0, 1.0);
@@ -317,6 +317,7 @@ struct Availability {
     selection: u64,
     revision: u64,
     evaluation: u64,
+    isolated: u64,
     context: editing::Context,
 }
 
@@ -620,11 +621,11 @@ fn chooses_bodies(editing: &SketchEditing) -> bool {
         })
 }
 
-fn whole_body_hovered(model: &Model, pickable: Pickable) -> Vec<Pickable> {
+fn whole_body_hovered(model: &Model, drawn: Drawn<'_>, pickable: Pickable) -> Vec<Pickable> {
     let Some(body) = pickable.body() else {
         return vec![pickable];
     };
-    match body_selection::whole_bodies(model, &[body], body_selection::Kind::Faces) {
+    match body_selection::whole_bodies(model, drawn, &[body], body_selection::Kind::Faces) {
         faces if faces.is_empty() => vec![pickable],
         faces => faces,
     }
@@ -1055,6 +1056,10 @@ impl ViewportState {
 
     pub fn isolated(&self) -> &BTreeSet<FeatureId> {
         &self.isolated
+    }
+
+    pub fn drawn<'a>(&'a self, document: &'a Document) -> Drawn<'a> {
+        Drawn::new(document, Some(&self.isolated))
     }
 
     pub fn isolate(&mut self, bodies: impl IntoIterator<Item = FeatureId>) {
@@ -1845,14 +1850,18 @@ impl ViewportState {
 
             response.widget_info(|| WidgetInfo::labeled(Role::Unknown, true, VIEWPORT_NAME));
 
-            let described = self.description.of(model, editing.feature()).to_owned();
+            let drawn = Drawn::new(model.document(), Some(&self.isolated));
+            let described = self
+                .description
+                .of(model, drawn, editing.feature())
+                .to_owned();
             let accessible = ui
                 .ctx()
                 .accesskit_node_builder(response.id, |node| node.set_description(described))
                 .is_some();
 
             if accessible {
-                let items = self.description.items(model, editing.feature());
+                let items = self.description.items(model, drawn, editing.feature());
                 if let Some(picks) = scene_items(ui, response.id, rect.min, items) {
                     self.replace_selection(picks);
                 }
@@ -1962,12 +1971,13 @@ impl ViewportState {
             selection: self.selection.generation(),
             revision: model.revision(),
             evaluation: model.evaluation_generation(),
+            isolated: self.isolated_revision,
             context,
         };
+        let drawn = Drawn::new(document, Some(&self.isolated));
 
         if self.checked_availability != Some(availability) {
-            self.selection
-                .retain_available(document, evaluation, context);
+            self.selection.retain_available(drawn, evaluation, context);
             self.checked_availability = Some(Availability {
                 selection: self.selection.generation(),
                 ..availability
@@ -1979,7 +1989,7 @@ impl ViewportState {
         {
             let filter = self.sketch_filter;
             let allowed = |pickable: Pickable| {
-                pickable.is_available(document, evaluation, context)
+                pickable.is_available(drawn, evaluation, context)
                     && filter.allows(&sketch, pickable)
             };
 
@@ -1995,7 +2005,7 @@ impl ViewportState {
         } else {
             self.hovered = self
                 .hovered
-                .filter(|hovered| hovered.is_available(document, evaluation, context));
+                .filter(|hovered| hovered.is_available(drawn, evaluation, context));
         }
 
         let highlighted = self.highlighted();
@@ -2062,7 +2072,7 @@ impl ViewportState {
             highlighted
                 .into_iter()
                 .flat_map(|highlighted| match chooses_bodies(editing) {
-                    true => whole_body_hovered(model, highlighted),
+                    true => whole_body_hovered(model, self.drawn(document), highlighted),
                     false => self.whole_body_of(model, highlighted),
                 })
                 .collect()
@@ -2185,7 +2195,7 @@ impl ViewportState {
         if let Some(highlight) = self.keyboard_highlight
             && !self.scenes.can_highlight(highlight)
             && !(matches!(highlight, Pickable::SketchConstraint { .. })
-                && highlight.is_available(document, evaluation, context))
+                && highlight.is_available(self.drawn(document), evaluation, context))
             && !self.model_dimensions.holds(highlight)
             && !(self.steps_body_items(editing) && self.has_body_item(highlight, editing))
         {
@@ -3217,6 +3227,7 @@ impl ViewportState {
         let document = model.document();
         let evaluation = model.evaluation();
         let context = editing.context().with_principal(model.principal_view());
+        let drawn = Drawn::new(document, Some(&self.isolated));
         let mut painted: Vec<Pickable> = Vec::new();
 
         for at in samples {
@@ -3229,7 +3240,7 @@ impl ViewportState {
             ) {
                 if !painted.contains(&face)
                     && !self.selection.contains(face)
-                    && face.is_available(document, evaluation, context)
+                    && face.is_available(drawn, evaluation, context)
                 {
                     painted.push(face);
                 }
@@ -3880,10 +3891,12 @@ impl ViewportState {
                     })
                 };
                 let screen = |point: Point3| Some(view.project(point)? / scale);
+                let drawn = self.drawn(document);
+
                 let shown: Vec<_> = self
                     .bodies
                     .iter()
-                    .filter(|(body, _)| visibility::is_shown(document, *body))
+                    .filter(|(body, _)| drawn.body(*body))
                     .filter(|(_, mesh)| box_selection::may_reach(mesh.bounds(), &screen, area))
                     .collect();
 
@@ -3914,12 +3927,18 @@ impl ViewportState {
         if self.active_filter() == SelectionFilter::Bodies {
             let touched: Vec<FeatureId> = caught.iter().filter_map(|item| item.body()).collect();
 
-            caught = body_selection::whole_bodies(model, &touched, body_selection::Kind::Faces);
+            caught = body_selection::whole_bodies(
+                model,
+                self.drawn(document),
+                &touched,
+                body_selection::Kind::Faces,
+            );
         }
 
         let context = editing.context().with_principal(model.principal_view());
+        let drawn = Drawn::new(document, Some(&self.isolated));
 
-        caught.retain(|pickable| pickable.is_available(document, evaluation, context));
+        caught.retain(|pickable| pickable.is_available(drawn, evaluation, context));
         if !keep {
             self.selection.clear();
         }
@@ -4694,8 +4713,12 @@ impl ViewportState {
     fn whole_body_of(&self, model: &Model, pickable: Pickable) -> Vec<Pickable> {
         match pickable {
             Pickable::Face { body, .. } if self.active_filter() == SelectionFilter::Bodies => {
-                let faces =
-                    body_selection::whole_bodies(model, &[body], body_selection::Kind::Faces);
+                let faces = body_selection::whole_bodies(
+                    model,
+                    self.drawn(model.document()),
+                    &[body],
+                    body_selection::Kind::Faces,
+                );
                 if faces.is_empty() {
                     vec![pickable]
                 } else {
@@ -5368,16 +5391,18 @@ impl ViewportState {
         actions: &mut Vec<Action>,
     ) {
         let in_sketch = editing.feature().is_some();
+        let drawn = Drawn::new(model.document(), Some(&self.isolated));
+
         let everything = body_selection::outside_sketch(
             in_sketch,
-            body_selection::offer_select_all(model, &self.selection, self.active_filter()),
+            body_selection::offer_select_all(model, drawn, &self.selection, self.active_filter()),
         );
 
         if commands.invoke(Command::SelectAllShapes, &everything)
             && let Ok(kind) = everything
         {
             self.selection
-                .replace_with_all(body_selection::select_all(model, kind));
+                .replace_with_all(body_selection::select_all(model, drawn, kind));
         }
 
         let tangent = body_selection::outside_sketch(
@@ -5440,14 +5465,14 @@ impl ViewportState {
 
         let inverse = body_selection::outside_sketch(
             in_sketch,
-            body_selection::offer_select_all(model, &self.selection, self.active_filter()),
+            body_selection::offer_select_all(model, drawn, &self.selection, self.active_filter()),
         );
 
         if commands.invoke(Command::SelectInverse, &inverse)
             && let Ok(kind) = inverse
         {
             let flipped =
-                body_selection::invert(model, &self.selection, kind, self.active_filter());
+                body_selection::invert(model, drawn, &self.selection, kind, self.active_filter());
             if flipped.is_empty() {
                 actions.push(Action::Inform(Notice::info(
                     body_selection::NOTHING_TO_INVERT,
@@ -5491,7 +5516,7 @@ impl ViewportState {
         );
 
         if commands.invoke(Command::SelectSimilar, &alike) && alike.is_ok() {
-            let similar = body_selection::similar_to(model, &self.selection);
+            let similar = body_selection::similar_to(model, drawn, &self.selection);
 
             match similar.words {
                 Some(words) if !similar.found.is_empty() => {
@@ -5514,7 +5539,7 @@ impl ViewportState {
                 .unwrap_or(body_selection::Kind::Faces);
 
             self.selection
-                .replace_with_all(body_selection::whole_bodies(model, &bodies, kind));
+                .replace_with_all(body_selection::whole_bodies(model, drawn, &bodies, kind));
         }
         self.selection_set_commands(model, in_sketch, commands, actions);
     }
@@ -6803,7 +6828,9 @@ impl ViewportState {
         let anchor = rect.min + vec2(at.x as f32, at.y as f32);
         let place = self.menu_place(editing, on_item);
         let held = match place {
-            Place::Model { on_item: true, .. } => Held::of(model, &self.selection),
+            Place::Model { on_item: true, .. } => {
+                Held::of(model, self.drawn(model.document()), &self.selection)
+            }
             Place::Sketch { on_item: true } => editing
                 .feature()
                 .map(|feature| Held::sketch(model, &self.selection, feature))

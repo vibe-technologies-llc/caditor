@@ -40,7 +40,7 @@ use crate::{
     scene_palette::{Canvas, Contrast, Highlights, PointFill, ScenePalette, SketchState},
     selection::{self, Axis, Pickable, PrincipalPlane, Selection, SelectionFilter},
     view_aids::{EdgeLook, ViewAids},
-    visibility::PrincipalView,
+    visibility::{Drawn, PrincipalView},
 };
 
 pub const fn opaque(color: egui::Color32) -> Color {
@@ -378,17 +378,6 @@ pub struct Sources<'a> {
     pub isolated: Option<&'a BTreeSet<FeatureId>>,
 }
 
-fn body_shown(
-    document: &Document,
-    isolated: Option<&BTreeSet<FeatureId>>,
-    body: FeatureId,
-) -> bool {
-    match isolated {
-        Some(isolated) => isolated.contains(&body),
-        None => !document.body_hidden(body),
-    }
-}
-
 impl BuiltScene {
     pub fn bounds_of<'a>(
         &self,
@@ -421,10 +410,7 @@ impl BuiltScene {
                 let owner = document.feature(*feature)?;
                 let drawn = bodies
                     .get(*feature)
-                    .filter(|_| {
-                        document.body_maker(*feature).is_some()
-                            && body_shown(document, isolated, *feature)
-                    })
+                    .filter(|_| Drawn::new(document, isolated).body(*feature))
                     .and_then(|mesh| mesh.bounds());
                 let sketched = sketches
                     .bounds(evaluation, owner, sketch_points_bounds)
@@ -1274,7 +1260,7 @@ pub fn build_keeping(
     let finishes = Finishes::of(builder.style, palette, editing.is_none(), &aids);
 
     for (body, mesh) in bodies.iter() {
-        if !body_shown(document, isolated, body) {
+        if !Drawn::new(document, isolated).body(body) {
             continue;
         }
 
@@ -1389,7 +1375,7 @@ pub fn build_keeping(
     for ghost in highlight.ghosts {
         let shown = bodies
             .ghost(ghost.feature)
-            .filter(|before| body_shown(document, isolated, before.body));
+            .filter(|before| Drawn::new(document, isolated).body(before.body));
         if let Some(before) = shown {
             builder.lit_ghost(document, evaluation, before, ghost);
         }
@@ -3188,10 +3174,7 @@ impl<'a> Builder<'a> {
                 .feature(thread.feature)
                 .is_some_and(|feature| feature.hidden && feature.kind.thread().is_some());
 
-            if document.body_maker(thread.body).is_none()
-                || !body_shown(document, isolated, thread.body)
-                || (hidden && !opened)
-            {
+            if !Drawn::new(document, isolated).body(thread.body) || (hidden && !opened) {
                 continue;
             }
 
@@ -4096,9 +4079,7 @@ fn model_bounds(sources: &Sources<'_>) -> Option<Aabb> {
         .reduce(Aabb::union);
     let shown_bodies = bodies
         .iter()
-        .filter(|(body, _)| {
-            document.body_maker(*body).is_some() && body_shown(document, isolated, *body)
-        })
+        .filter(|(body, _)| Drawn::new(document, isolated).body(*body))
         .filter_map(|(_, mesh)| mesh.bounds())
         .reduce(Aabb::union);
     let images = document

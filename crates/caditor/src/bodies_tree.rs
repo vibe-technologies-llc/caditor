@@ -17,7 +17,8 @@ use crate::{
     preferences::DoubleClick,
     removal, split_tools,
     tree_row::{self, CHILD_INDENT, GROUP_INDENT, Item, Look, NESTED_LEVEL, TOP_LEVEL},
-    visibility, widgets,
+    visibility::{self, Drawn},
+    widgets,
 };
 
 pub const GROUP_TITLE: &str = "Bodies";
@@ -388,6 +389,7 @@ fn row_menu(
     {
         state.selected_in_tree = Some(body_selection::whole_bodies(
             model,
+            Drawn::new(model.document(), Some(context.isolated)),
             &[body],
             body_selection::Kind::Faces,
         ));

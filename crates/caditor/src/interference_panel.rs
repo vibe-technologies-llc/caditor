@@ -16,6 +16,7 @@ use crate::{
     model::{Action, Model, Notice},
     selection::Selection,
     units::Units,
+    visibility::Drawn,
     widgets::{self, PanelTitle, Tone},
 };
 
@@ -340,14 +341,18 @@ impl Listing {
 
 pub struct InterferenceContext<'a> {
     pub model: &'a Model,
+    pub drawn: Drawn<'a>,
     pub selection: &'a Selection,
     pub tree_bodies: &'a [FeatureId],
 }
 
 pub fn refresh(context: &InterferenceContext<'_>, tool: &mut InterferenceTool) {
-    let refreshed =
-        tool.interference
-            .refresh(context.model, context.selection, context.tree_bodies);
+    let refreshed = tool.interference.refresh(
+        context.model,
+        context.drawn,
+        context.selection,
+        context.tree_bodies,
+    );
 
     if let Some(report) = refreshed {
         tool.report = Some(report);

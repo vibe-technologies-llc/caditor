@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use caditor_document::{DatumResult, FeatureId};
 use caditor_expression::format_decimals;
 use caditor_geometry::{Plane, Vector3};
@@ -12,7 +14,7 @@ use crate::{
     selection::Pickable,
     sketch_status::{self, SketchSummary},
     units::Units,
-    visibility,
+    visibility::{self, Drawn},
 };
 
 const SQUARE: f64 = 1e-9;
@@ -22,12 +24,13 @@ const NAMED_AT_MOST: usize = 6;
 const ITEMS_AT_MOST: usize = 400;
 const FACES_AT_MOST: usize = 64;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Key {
     revision: u64,
     evaluation: u64,
     units: Units,
     edited: Option<FeatureId>,
+    isolated: Option<BTreeSet<FeatureId>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,21 +69,29 @@ pub struct SceneDescription {
 }
 
 impl SceneDescription {
-    pub fn of(&mut self, model: &Model, edited: Option<FeatureId>) -> &str {
-        self.refreshed(model, edited).text.as_str()
+    pub fn of(&mut self, model: &Model, drawn: Drawn<'_>, edited: Option<FeatureId>) -> &str {
+        self.refreshed(model, drawn, edited).text.as_str()
     }
 
-    pub fn items(&mut self, model: &Model, edited: Option<FeatureId>) -> &[Item] {
-        let described = self.refreshed(model, edited);
-        described.items.get_or_insert_with(|| items(model, edited))
+    pub fn items(&mut self, model: &Model, drawn: Drawn<'_>, edited: Option<FeatureId>) -> &[Item] {
+        let described = self.refreshed(model, drawn, edited);
+        described
+            .items
+            .get_or_insert_with(|| items(model, drawn, edited))
     }
 
-    fn refreshed(&mut self, model: &Model, edited: Option<FeatureId>) -> &mut Described {
+    fn refreshed(
+        &mut self,
+        model: &Model,
+        drawn: Drawn<'_>,
+        edited: Option<FeatureId>,
+    ) -> &mut Described {
         let key = Key {
             revision: model.revision(),
             evaluation: model.evaluation_generation(),
             units: model.units(),
             edited,
+            isolated: drawn.isolated().cloned(),
         };
 
         if self
@@ -92,7 +103,7 @@ impl SceneDescription {
         }
         self.cached.get_or_insert_with(|| Described {
             key,
-            text: describe(model, edited),
+            text: describe(model, drawn, edited),
             items: None,
         })
     }
@@ -128,7 +139,7 @@ fn group(names: &[String], singular: &str, plural: &str) -> Option<String> {
     })
 }
 
-pub fn describe(model: &Model, edited: Option<FeatureId>) -> String {
+pub fn describe(model: &Model, drawn: Drawn<'_>, edited: Option<FeatureId>) -> String {
     let document = model.document();
 
     if let Some(sketch) = edited.and_then(|feature| edited_sketch(model, feature)) {
@@ -138,10 +149,8 @@ pub fn describe(model: &Model, edited: Option<FeatureId>) -> String {
     let evaluation = model.evaluation();
     let unit = model.units();
 
-    let bodies: Vec<String> = evaluation
-        .bodies()
-        .map(|(body, _)| body)
-        .filter(|body| visibility::is_shown(document, *body))
+    let bodies: Vec<String> = drawn
+        .bodies(evaluation)
         .enumerate()
         .filter_map(|(index, body)| {
             let name = document.body_name(body)?;
@@ -165,7 +174,7 @@ pub fn describe(model: &Model, edited: Option<FeatureId>) -> String {
         .collect();
     let hidden_bodies = evaluation
         .bodies()
-        .filter(|(body, _)| !visibility::is_shown(document, *body))
+        .filter(|(body, _)| !drawn.body(*body))
         .count();
     let sketches: Vec<String> = document
         .active_features()
@@ -260,7 +269,7 @@ fn direction_words(direction: Vector3) -> String {
     )
 }
 
-fn items(model: &Model, edited: Option<FeatureId>) -> Vec<Item> {
+fn items(model: &Model, drawn: Drawn<'_>, edited: Option<FeatureId>) -> Vec<Item> {
     if let Some(feature) = edited {
         return sketch_items(model, feature);
     }
@@ -271,7 +280,7 @@ fn items(model: &Model, edited: Option<FeatureId>) -> Vec<Item> {
     let mut items = Vec::new();
 
     for (body, _) in evaluation.bodies() {
-        if items.len() >= ITEMS_AT_MOST || !visibility::is_shown(document, body) {
+        if items.len() >= ITEMS_AT_MOST || !drawn.body(body) {
             continue;
         }
 

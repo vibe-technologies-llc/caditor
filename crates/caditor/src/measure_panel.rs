@@ -21,7 +21,7 @@ use crate::{
     parameter_table,
     selection::{Pickable, Selection},
     units::Units,
-    visibility,
+    visibility::Drawn,
     widgets::{self, PanelTitle, Tone},
 };
 
@@ -173,6 +173,7 @@ impl Card {
 
 pub struct MeasureContext<'a> {
     pub model: &'a Model,
+    pub drawn: Drawn<'a>,
     pub selection: &'a Selection,
     pub bodies: &'a BodyMeshes,
     pub tree_bodies: &'a [FeatureId],
@@ -546,7 +547,6 @@ fn total_card(
 
 fn measured_bodies(context: &MeasureContext<'_>) -> (Vec<FeatureId>, bool) {
     let evaluation = context.model.evaluation();
-    let document = context.model.document();
     let chosen: BTreeSet<FeatureId> = context
         .selection
         .iter()
@@ -569,11 +569,7 @@ fn measured_bodies(context: &MeasureContext<'_>) -> (Vec<FeatureId>, bool) {
         return (chosen.into_iter().collect(), false);
     }
 
-    let shown = evaluation
-        .bodies()
-        .map(|(body, _)| body)
-        .filter(|body| visibility::is_shown(document, *body))
-        .collect();
+    let shown = context.drawn.bodies(evaluation).collect();
     (shown, true)
 }
 

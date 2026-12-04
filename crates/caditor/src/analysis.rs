@@ -24,7 +24,7 @@ use crate::{
     scene_palette::ScenePalette,
     selection::{Axis, Pickable, Selection},
     variants::all_variants,
-    visibility,
+    visibility::Drawn,
 };
 
 pub const INLINE_TRIANGLES: usize = 40_000;
@@ -1135,10 +1135,10 @@ impl AnalysisTool {
     }
 }
 
-pub fn shown_meshes(model: &Model, bodies: &BodyMeshes) -> Vec<Arc<ShadedMesh>> {
+pub fn shown_meshes(drawn: Drawn<'_>, bodies: &BodyMeshes) -> Vec<Arc<ShadedMesh>> {
     bodies
         .iter()
-        .filter(|(body, _)| visibility::is_shown(model.document(), *body))
+        .filter(|(body, _)| drawn.body(*body))
         .map(|(_, mesh)| Arc::clone(&mesh.mesh))
         .collect()
 }

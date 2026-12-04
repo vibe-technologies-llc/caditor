@@ -13,7 +13,7 @@ use crate::{
     selection::{Pickable, Selection, SelectionFilter},
     selection_sets,
     similar::{self, Shape},
-    visibility,
+    visibility::{self, Drawn},
 };
 
 pub const IN_SKETCH: &str = "Finish the sketch first; faces, edges and vertices of bodies are not selectable while one is edited";
@@ -180,13 +180,13 @@ pub fn tree_or_standing(model: &Model, tree: &[FeatureId]) -> Standing {
     }
 }
 
-fn shown_bodies(model: &Model) -> impl Iterator<Item = (FeatureId, &SolidResult)> {
-    let document = model.document();
+fn drawn_bodies<'a>(
+    model: &'a Model,
+    drawn: Drawn<'a>,
+) -> impl Iterator<Item = (FeatureId, &'a SolidResult)> {
     let evaluation = model.evaluation();
-    evaluation
-        .bodies()
-        .map(|(body, _)| body)
-        .filter(|body| visibility::is_shown(document, *body))
+    drawn
+        .bodies(evaluation)
         .filter_map(|body| Some((body, bodies::shown(evaluation, body)?)))
 }
 
@@ -208,19 +208,20 @@ fn pickable_edges(
 
 pub fn offer_select_all(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     filter: SelectionFilter,
 ) -> Result<Kind, SelectionRefusal> {
     let kind = Kind::chosen(filter, selection).ok_or(SelectionRefusal::NoKindToSelect)?;
 
-    if shown_bodies(model).next().is_none() {
+    if drawn_bodies(model, drawn).next().is_none() {
         return Err(SelectionRefusal::NoShapes);
     }
     Ok(kind)
 }
 
-pub fn select_all(model: &Model, kind: Kind) -> Vec<Pickable> {
-    shown_bodies(model)
+pub fn select_all(model: &Model, drawn: Drawn<'_>, kind: Kind) -> Vec<Pickable> {
+    drawn_bodies(model, drawn)
         .flat_map(|(body, result)| everything_of(body, result, kind))
         .collect()
 }
@@ -276,8 +277,13 @@ pub fn offer_whole_bodies(selection: &Selection) -> Result<Vec<FeatureId>, Selec
     Ok(bodies)
 }
 
-pub fn whole_bodies(model: &Model, bodies: &[FeatureId], kind: Kind) -> Vec<Pickable> {
-    shown_bodies(model)
+pub fn whole_bodies(
+    model: &Model,
+    drawn: Drawn<'_>,
+    bodies: &[FeatureId],
+    kind: Kind,
+) -> Vec<Pickable> {
+    drawn_bodies(model, drawn)
         .filter(|(body, _)| bodies.contains(body))
         .flat_map(|(body, result)| everything_of(body, result, kind))
         .collect()
@@ -439,6 +445,7 @@ pub fn face_edges(model: &Model, selection: &Selection) -> Vec<Pickable> {
 
 pub fn invert(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     kind: Kind,
     filter: SelectionFilter,
@@ -446,12 +453,12 @@ pub fn invert(
     if filter == SelectionFilter::Bodies {
         let chosen = bodies_in(selection);
 
-        return shown_bodies(model)
+        return drawn_bodies(model, drawn)
             .filter(|(body, _)| !chosen.contains(body))
             .flat_map(|(body, result)| everything_of(body, result, Kind::Faces))
             .collect();
     }
-    select_all(model, kind)
+    select_all(model, drawn, kind)
         .into_iter()
         .filter(|pickable| !selection.contains(*pickable))
         .collect()
@@ -572,7 +579,7 @@ fn matched_words(
     })
 }
 
-pub fn similar_to(model: &Model, selection: &Selection) -> Similar {
+pub fn similar_to(model: &Model, drawn: Drawn<'_>, selection: &Selection) -> Similar {
     let evaluation = model.evaluation();
     let face_shapes = similar::distinct(selected_faces(selection).into_iter().filter_map(
         |(body, key)| {
@@ -590,7 +597,7 @@ pub fn similar_to(model: &Model, selection: &Selection) -> Similar {
     let mut faces = 0;
     let mut edges = 0;
 
-    for (body, result) in shown_bodies(model) {
+    for (body, result) in drawn_bodies(model, drawn) {
         if !face_shapes.is_empty() {
             for (face, key) in bodies::face_keys(&result.solid) {
                 let like = Shape::of_face(model, body, &result.solid, face)

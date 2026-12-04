@@ -1090,6 +1090,7 @@ pub fn show(
     if measure.open {
         let context = MeasureContext {
             model,
+            drawn: viewport.drawn(model.document()),
             selection: viewport.selection(),
             bodies: viewport.bodies(),
             tree_bodies: &tree_bodies,
@@ -1113,6 +1114,7 @@ pub fn show(
     let marks = if interference.open {
         let context = InterferenceContext {
             model,
+            drawn: viewport.drawn(model.document()),
             selection: viewport.selection(),
             tree_bodies: &tree_bodies,
         };
@@ -1153,6 +1155,7 @@ pub fn show(
 
         let context = AnalysisContext {
             model,
+            drawn: viewport.drawn(model.document()),
             selection: viewport.selection(),
             bodies: viewport.bodies(),
             analyses: viewport.analyses(),

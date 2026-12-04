@@ -20,7 +20,7 @@ use crate::{
     feature_values::ValueSlot,
     helix_tools,
     variants::all_variants,
-    visibility,
+    visibility::{self, Drawn},
 };
 
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq, PartialOrd, Ord)]
@@ -517,12 +517,8 @@ impl Pickable {
             .unwrap_or_default()
     }
 
-    pub fn is_available(
-        self,
-        document: &Document,
-        evaluation: &Evaluation,
-        context: Context,
-    ) -> bool {
+    pub fn is_available(self, drawn: Drawn<'_>, evaluation: &Evaluation, context: Context) -> bool {
+        let document = drawn.document();
         let editing = context.sketch;
         let outside_sketch = editing.is_none() || context.projecting;
         match self {
@@ -568,19 +564,19 @@ impl Pickable {
             }
             Self::Face { body, face } => {
                 outside_sketch
-                    && visibility::is_shown(document, body)
+                    && drawn.body(body)
                     && bodies::shown(evaluation, body)
                         .is_some_and(|solid| bodies::find_face(solid, face).is_some())
             }
             Self::Edge { body, edge } => {
                 outside_sketch
-                    && visibility::is_shown(document, body)
+                    && drawn.body(body)
                     && bodies::shown(evaluation, body)
                         .is_some_and(|solid| bodies::find_edge(solid, edge).is_some())
             }
             Self::Vertex { body, vertex } => {
                 outside_sketch
-                    && visibility::is_shown(document, body)
+                    && drawn.body(body)
                     && bodies::shown(evaluation, body)
                         .is_some_and(|solid| bodies::find_vertex(solid, vertex).is_some())
             }
@@ -647,15 +643,11 @@ impl Pickable {
                         .is_some_and(|solid| bodies::find_face(solid, face).is_some())
             }
             Self::CentreOfMass(body) => {
-                editing.is_none()
-                    && visibility::is_shown(document, body)
-                    && bodies::shown(evaluation, body).is_some()
+                editing.is_none() && drawn.body(body) && bodies::shown(evaluation, body).is_some()
             }
             Self::FeatureValue { .. } => false,
             Self::BodyItem { sketch, body, .. } => {
-                editing == Some(sketch)
-                    && !context.projecting
-                    && visibility::is_shown(document, body)
+                editing == Some(sketch) && !context.projecting && drawn.body(body)
             }
         }
     }
@@ -769,14 +761,14 @@ impl Selection {
 
     pub fn retain_available(
         &mut self,
-        document: &Document,
+        drawn: Drawn<'_>,
         evaluation: &Evaluation,
         context: Context,
     ) {
         let before = self.items.len();
 
         self.items
-            .retain(|pickable, _| pickable.is_available(document, evaluation, context));
+            .retain(|pickable, _| pickable.is_available(drawn, evaluation, context));
         if self.items.len() != before {
             self.changed();
         }
