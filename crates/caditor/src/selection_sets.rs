@@ -18,7 +18,7 @@ use crate::{
     icons,
     model::Model,
     selection::{Pickable, Selection},
-    visibility,
+    visibility::Drawn,
     widgets::{self, DialogWidth, Tone},
 };
 
@@ -343,7 +343,12 @@ fn item_body(item: SetItem) -> FeatureId {
     }
 }
 
-pub fn choose(model: &Model, index: usize, in_sketch: bool) -> Result<Chosen, SelectionSetError> {
+pub fn choose(
+    model: &Model,
+    drawn: Drawn<'_>,
+    index: usize,
+    in_sketch: bool,
+) -> Result<Chosen, SelectionSetError> {
     if in_sketch {
         return Err(SelectionSetError::InSketch);
     }
@@ -373,7 +378,7 @@ pub fn choose(model: &Model, index: usize, in_sketch: bool) -> Result<Chosen, Se
     for item in resolved.found {
         let body = item_body(item);
 
-        if !visibility::is_shown(document, body) {
+        if !drawn.body(body) {
             if !missed.hidden.contains(&body) {
                 missed.hidden.push(body);
             }

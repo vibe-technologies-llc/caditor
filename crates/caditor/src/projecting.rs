@@ -20,7 +20,7 @@ use crate::{
     model::{Action, Model, Notice},
     outlining::{OutlineRequest, STILL_OUTLINING},
     selection::{Axis, Pickable},
-    visibility,
+    visibility::Drawn,
 };
 
 pub type Projected = (ProjectionSource, Outline);
@@ -31,19 +31,37 @@ pub trait Surroundings {
     fn evaluation(&self) -> &Evaluation;
 
     fn shown_sketch<'a>(&'a self, feature: &'a Feature) -> Option<Displayed<'a>>;
+
+    fn drawn(&self) -> Drawn<'_>;
 }
 
-impl Surroundings for Model {
+#[derive(Clone, Copy)]
+pub struct Isolating<'a> {
+    model: &'a Model,
+    drawn: Drawn<'a>,
+}
+
+impl<'a> Isolating<'a> {
+    pub fn new(model: &'a Model, drawn: Drawn<'a>) -> Self {
+        Self { model, drawn }
+    }
+}
+
+impl Surroundings for Isolating<'_> {
     fn document(&self) -> &Document {
-        Model::document(self)
+        self.model.document()
     }
 
     fn evaluation(&self) -> &Evaluation {
-        Model::evaluation(self)
+        self.model.evaluation()
     }
 
     fn shown_sketch<'a>(&'a self, feature: &'a Feature) -> Option<Displayed<'a>> {
-        self.displayed_sketch(feature)
+        self.model.displayed_sketch(feature)
+    }
+
+    fn drawn(&self) -> Drawn<'_> {
+        self.drawn
     }
 }
 
@@ -201,7 +219,7 @@ pub const NO_FACE_HIGHLIGHTED: &str =
 const DEFAULT_DATUM_REACH: f64 = 50.0;
 const DATUM_REACH_MARGIN: f64 = 1.1;
 
-pub fn projectable(model: &Model, active: ActiveSketch, pickable: Pickable) -> bool {
+pub fn projectable(model: &dyn Surroundings, active: ActiveSketch, pickable: Pickable) -> bool {
     match (active.tool.intersects(), pickable) {
         (true, Pickable::Face { .. }) => true,
         (true, Pickable::Datum(datum)) => datum_tools::is_plane(model.document(), datum),
@@ -224,7 +242,11 @@ pub fn projectable(model: &Model, active: ActiveSketch, pickable: Pickable) -> b
     }
 }
 
-pub fn describe(model: &Model, active: ActiveSketch, pickable: Pickable) -> Option<String> {
+pub fn describe(
+    model: &dyn Surroundings,
+    active: ActiveSketch,
+    pickable: Pickable,
+) -> Option<String> {
     let sketch = active.feature;
     let document = model.document();
 
@@ -259,7 +281,11 @@ pub fn describe(model: &Model, active: ActiveSketch, pickable: Pickable) -> Opti
     Some(format!("Project {what}{}", whole.unwrap_or_default()))
 }
 
-fn projected_words(model: &Model, sketch: FeatureId, pickable: Pickable) -> Option<String> {
+fn projected_words(
+    model: &dyn Surroundings,
+    sketch: FeatureId,
+    pickable: Pickable,
+) -> Option<String> {
     let document = model.document();
     Some(match pickable {
         Pickable::Edge { body, edge } => {
@@ -293,7 +319,7 @@ fn projected_words(model: &Model, sketch: FeatureId, pickable: Pickable) -> Opti
 }
 
 pub fn preview(
-    model: &Model,
+    model: &dyn Surroundings,
     active: ActiveSketch,
     pickable: Pickable,
     whole: bool,
@@ -377,7 +403,7 @@ impl From<Transaction> for Projection {
 }
 
 pub fn project(
-    model: &Model,
+    model: &dyn Surroundings,
     active: ActiveSketch,
     pickable: Pickable,
     whole: bool,
@@ -393,7 +419,7 @@ pub fn project(
 }
 
 pub fn sketch_to_project(
-    model: &Model,
+    model: &dyn Surroundings,
     active: ActiveSketch,
     highlighted: Option<Pickable>,
     chosen_rows: &[FeatureId],
@@ -485,7 +511,7 @@ fn project_sketch_as(
 }
 
 pub fn body_to_project(
-    model: &Model,
+    model: &dyn Surroundings,
     highlighted: Option<Pickable>,
     chosen_rows: &[FeatureId],
 ) -> Result<FeatureId, NoBodyToProject> {
@@ -706,7 +732,7 @@ impl Counted {
 }
 
 fn project_one(
-    model: &Model,
+    model: &dyn Surroundings,
     active: ActiveSketch,
     pickable: Pickable,
 ) -> Result<Transaction, ProjectionError> {
@@ -1188,13 +1214,11 @@ fn middle(outline: &Outline, plane: &Plane) -> Option<Point3> {
 }
 
 fn reach_about(model: &dyn Surroundings, foot: Option<Point3>) -> f64 {
-    let document = model.document();
     let evaluation = model.evaluation();
 
-    let bounds = evaluation
-        .bodies()
-        .map(|(body, _)| body)
-        .filter(|body| visibility::is_shown(document, *body))
+    let bounds = model
+        .drawn()
+        .bodies(evaluation)
         .filter_map(|body| bodies::shown(evaluation, body)?.solid.bounding_box())
         .reduce(Aabb::union);
     match (bounds, foot) {

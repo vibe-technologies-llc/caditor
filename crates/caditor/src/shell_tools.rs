@@ -17,6 +17,7 @@ use crate::{
     queued::{self, Pending, Rerun},
     selection::{Pickable, Selection},
     shell_panel,
+    visibility::Drawn,
 };
 
 pub const DEFAULT_THICKNESS: f64 = 1.0;
@@ -77,6 +78,7 @@ pub struct FaceSource {
 
 pub fn selected_faces(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     tree: &[FeatureId],
 ) -> Result<FaceSource, ShellError> {
@@ -98,7 +100,7 @@ pub fn selected_faces(
 
     let body = match body {
         Some(body) => body,
-        None => match body_selection::tree_or_standing(model, tree) {
+        None => match body_selection::tree_or_standing(model, drawn, tree) {
             Standing::Only(body) => {
                 bodies::shown(model.evaluation(), body).ok_or(ShellError::NoShape { body })?;
                 body

@@ -14,6 +14,7 @@ use crate::{
     helix_tools,
     model::{Model, Notice},
     rib_tools, solid_tools,
+    visibility::Drawn,
 };
 
 pub const NOTHING_TO_REVERSE: &str = "Only an extrusion, revolve, hole, primitive, pattern, \
@@ -362,7 +363,7 @@ impl ReversalQuestion {
     pub fn verdict(&self) -> Verdict {
         let deadline = Instant::now() + REACH_BUDGET;
         let reaches = body_reach::reaches(
-            &self.document,
+            Drawn::new(&self.document, None),
             &self.evaluation,
             &self.parameters,
             &SolidFeature::Extrude(self.sweep.clone()),

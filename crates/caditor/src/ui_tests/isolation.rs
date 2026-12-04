@@ -1,15 +1,17 @@
 use caditor_document::FeatureId;
-use caditor_geometry::Point2;
+use caditor_geometry::{Plane, Point2};
+use caditor_sketch::Sketch;
 use egui::accesskit::Role;
 
-use super::{Harness, add_block, pickable_described, run_from_palette};
+use super::{Harness, add_block, edit_free_sketch, pickable_described, run_from_palette};
 use crate::{
     analysis::Band,
-    interference_panel, measure_panel,
+    blend_tools::{self, BlendError},
+    combine_tools, hole_tools, interference_panel, measure_panel, mirror_tools,
     model::Action,
     scene_palette::{Canvas, Contrast},
-    selection::Pickable,
-    toolbar,
+    selection::{Pickable, Selection},
+    thread_tools, toolbar,
 };
 
 struct Blocks {
@@ -202,4 +204,82 @@ fn a_body_left_out_by_isolation_neither_blocks_reach_nor_interferes_nor_is_weigh
     assert!(!pair_listed);
     assert!(!plate_weighed);
     assert!(!total_weighed);
+}
+
+#[test]
+fn a_sketch_is_offered_no_snap_on_a_body_left_out_by_isolation() {
+    let mut harness = Harness::new();
+
+    let blocks = overlapping_blocks(&mut harness);
+
+    edit_free_sketch(&mut harness, Sketch::new(Plane::XY));
+
+    let bodies_with_both: Vec<FeatureId> = harness
+        .workspace
+        .viewport
+        .body_snaps()
+        .steppable()
+        .into_iter()
+        .map(|(body, _)| body)
+        .collect();
+
+    isolate(&mut harness, blocks.plate);
+
+    let bodies_isolated: Vec<FeatureId> = harness
+        .workspace
+        .viewport
+        .body_snaps()
+        .steppable()
+        .into_iter()
+        .map(|(body, _)| body)
+        .collect();
+
+    assert!(bodies_with_both.contains(&blocks.plate));
+    assert!(bodies_with_both.contains(&blocks.peg));
+    assert!(bodies_isolated.contains(&blocks.plate));
+    assert!(!bodies_isolated.contains(&blocks.peg));
+}
+
+#[test]
+fn tools_started_with_nothing_selected_offer_only_the_isolated_body() {
+    let mut harness = Harness::new();
+
+    let blocks = overlapping_blocks(&mut harness);
+    let nothing = Selection::default();
+
+    let blend_with_both =
+        blend_tools::selected_edges(&harness.model, harness.drawn(), &nothing, &[]);
+
+    isolate(&mut harness, blocks.plate);
+
+    let offers = harness.workspace.selection_offers.refresh(
+        &harness.model,
+        harness.workspace.viewport.drawn(harness.model.document()),
+        &nothing,
+        &harness.workspace.editing,
+        (&[], &[]),
+    );
+    let blend = offers.blend.clone();
+    let shell = offers.shell.clone();
+    let movement = offers.movement.clone();
+    let pattern = offers.pattern.clone();
+    let thread = offers.thread.clone();
+    let hole = offers.hole;
+    let mirror = offers.mirror.clone();
+    let combine = offers.combine.clone();
+    let chosen_to_combine = combine_tools::choosable(&harness.model, harness.drawn());
+
+    assert_eq!(blend_with_both, Err(BlendError::NothingToBlend));
+    assert_eq!(blend.map(|source| source.body), Ok(blocks.plate));
+    assert_eq!(shell.map(|source| source.body), Ok(blocks.plate));
+    assert_eq!(movement.map(|source| source.body), Ok(blocks.plate));
+    assert_eq!(pattern.map(|source| source.body), Ok(blocks.plate));
+    assert_eq!(thread, Ok(thread_tools::ThreadStart::ChooseFace));
+    assert_eq!(hole, Ok(hole_tools::HoleStart::ChooseFace));
+    assert!(matches!(
+        mirror,
+        Ok(mirror_tools::MirrorStart::ChooseBodies)
+    ));
+    assert!(combine.is_err());
+    assert_eq!(chosen_to_combine, vec![blocks.plate]);
 }

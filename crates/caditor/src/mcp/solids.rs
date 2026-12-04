@@ -26,6 +26,7 @@ use crate::{
     },
     solid_tools::{self, FaceBody, Reach, Sweep},
     units::LengthUnit,
+    visibility::Drawn,
 };
 
 const THROUGH_ALL: [&str; 3] = ["through all", "through_all", "through"];
@@ -594,7 +595,7 @@ pub fn extrude_built(
         .map(|body| references::body(document, evaluation, body))
         .transpose()?;
     let standing = solid_tools::standing_body(
-        document,
+        Drawn::new(document, None),
         evaluation,
         (sketch, &template.regions),
         &document.bodies_standing_in(evaluation),
@@ -623,6 +624,7 @@ pub fn extrude_built(
             let detected = extrusion_detection::extrusion(
                 document,
                 Reach {
+                    drawn: Drawn::new(document, None),
                     evaluation,
                     parameters: &values,
                 },

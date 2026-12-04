@@ -19,6 +19,7 @@ use crate::{
     selection::{Pickable, Selection},
     shell_tools::FaceSource,
     sketch_placement::{self, FaceChoice},
+    visibility::Drawn,
 };
 
 pub const TITLE: &str = "Replace face";
@@ -145,6 +146,7 @@ fn by_body(picks: &[Pickable]) -> Vec<Picked> {
 
 pub fn selected_faces(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     tree: &[FeatureId],
 ) -> Result<ReplaceSource, ReplaceSourceError> {
@@ -154,7 +156,7 @@ pub fn selected_faces(
     let picks = selection.in_pick_order();
 
     if picks.is_empty() {
-        let body = offset_face_tools::only_body(model, tree, FacePurpose::Replace)?;
+        let body = offset_face_tools::only_body(model, drawn, tree, FacePurpose::Replace)?;
 
         return Ok(ReplaceSource {
             faces: FaceSource {

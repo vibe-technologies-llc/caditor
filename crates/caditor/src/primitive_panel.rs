@@ -11,6 +11,7 @@ use crate::{
     plane_selector, primitive_tools,
     reference_picking::Slot,
     selection::Selection,
+    visibility::Drawn,
     widgets,
 };
 
@@ -42,6 +43,7 @@ fn anchor_hover(anchor: PrimitiveAnchor) -> &'static str {
 
 struct Panel<'a> {
     model: &'a Model,
+    drawn: Drawn<'a>,
     selection: &'a Selection,
     feature: &'a Feature,
     primitive: &'a Primitive,
@@ -249,13 +251,14 @@ impl Panel<'_> {
             operation: self.primitive.operation,
             ids: ("primitive-operation", "primitive-body"),
         };
-        let chosen = feature_fields::body_operation_rows(ui, self.model, &rows, |operation| {
-            primitive_tools::change(
-                self.model,
-                self.id(),
-                primitive_tools::with_operation(self.primitive, operation),
-            )
-        });
+        let chosen =
+            feature_fields::body_operation_rows(ui, (self.model, self.drawn), &rows, |operation| {
+                primitive_tools::change(
+                    self.model,
+                    self.id(),
+                    primitive_tools::with_operation(self.primitive, operation),
+                )
+            });
 
         self.actions.extend(chosen);
     }
@@ -263,7 +266,7 @@ impl Panel<'_> {
 
 pub fn show(
     ui: &mut Ui,
-    model: &Model,
+    (model, drawn): (&Model, Drawn<'_>),
     selection: &Selection,
     actions: &mut Vec<Action>,
     feature: &Feature,
@@ -271,6 +274,7 @@ pub fn show(
 ) {
     let mut panel = Panel {
         model,
+        drawn,
         selection,
         feature,
         primitive,

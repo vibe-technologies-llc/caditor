@@ -12,6 +12,7 @@ use crate::{
     reference_picking::Slot,
     reference_rows::RowCache,
     selection::{Pickable, Selection},
+    visibility::Drawn,
     widgets,
 };
 
@@ -89,6 +90,7 @@ fn skin_hover(skin: LoftSkin) -> &'static str {
 
 struct Panel<'a> {
     model: &'a Model,
+    drawn: Drawn<'a>,
     selection: &'a Selection,
     feature: &'a Feature,
     loft: &'a Loft,
@@ -338,9 +340,10 @@ impl Panel<'_> {
             operation: self.loft.operation,
             ids: ("loft-operation", "loft-body"),
         };
-        let chosen = feature_fields::body_operation_rows(ui, self.model, &rows, |operation| {
-            self.change(loft_tools::with_operation(self.loft, operation))
-        });
+        let chosen =
+            feature_fields::body_operation_rows(ui, (self.model, self.drawn), &rows, |operation| {
+                self.change(loft_tools::with_operation(self.loft, operation))
+            });
 
         self.actions.extend(chosen);
     }
@@ -348,7 +351,7 @@ impl Panel<'_> {
 
 pub fn show(
     ui: &mut Ui,
-    model: &Model,
+    (model, drawn): (&Model, Drawn<'_>),
     (selection, opened): (&Selection, bool),
     cache: &mut RowCache,
     actions: &mut Vec<Action>,
@@ -357,6 +360,7 @@ pub fn show(
 ) {
     let mut panel = Panel {
         model,
+        drawn,
         selection,
         feature,
         loft,

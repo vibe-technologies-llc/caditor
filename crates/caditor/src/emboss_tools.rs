@@ -19,6 +19,7 @@ use crate::{
     scene,
     selection::{self, Pickable, Selection},
     solid_tools::RegionError,
+    visibility::Drawn,
 };
 
 pub const TITLE: &str = "Emboss";
@@ -111,6 +112,7 @@ fn chosen_sketch(
 
 pub fn source(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     (tree, rows): (&[FeatureId], &[FeatureId]),
 ) -> Result<EmbossSource, EmbossError> {
@@ -151,7 +153,7 @@ pub fn source(
             body = Some(attachment.body);
             attached = Some(attachment.face.clone());
         } else if let body_selection::Standing::Only(chosen) =
-            body_selection::tree_or_standing(model, tree)
+            body_selection::tree_or_standing(model, drawn, tree)
             && !tree.is_empty()
         {
             body = Some(chosen);

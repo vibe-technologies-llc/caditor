@@ -73,7 +73,8 @@ use crate::{
         InputMode, Navigation, NoticeTime, OrbitAround, PreferenceChange, PreferencesCommand,
         Sketching, StartingToggles, Transitions, ViewDetails, ZoomToward,
     },
-    primitive_tools, projecting,
+    primitive_tools,
+    projecting::{self, Isolating},
     queued::{Pending, Queued, Rerun},
     reference_picking::{self, Slot},
     replace_face_tools, reversing, saved_views,
@@ -3645,13 +3646,15 @@ impl ViewportState {
         let Some(active) = editing.active().filter(|active| active.tool.projects()) else {
             return Preview::default();
         };
+        let surroundings = Isolating::new(model, self.drawn(model.document()));
+
         let Some(pickable) = self
             .highlighted()
-            .filter(|pickable| projecting::projectable(model, active, *pickable))
+            .filter(|pickable| projecting::projectable(&surroundings, active, *pickable))
         else {
             return Preview::default();
         };
-        projecting::preview(model, active, pickable, false, faceting)
+        projecting::preview(&surroundings, active, pickable, false, faceting)
     }
 
     fn grab_snapping<'a>(
@@ -4016,9 +4019,17 @@ impl ViewportState {
         }
         self.drawing
             .draw_about(self.mirror.as_ref().map(|mirror| mirror.line));
-        if let Some(feature) = editing.feature()
-            && let Some(refreshed) = BodySnaps::refreshed(&self.body_snaps, model, feature)
-        {
+
+        let refreshed = editing.feature().and_then(|feature| {
+            BodySnaps::refreshed(
+                &self.body_snaps,
+                model,
+                self.drawn(model.document()),
+                feature,
+            )
+        });
+
+        if let Some(refreshed) = refreshed {
             self.body_snaps = refreshed;
         }
         self.drawing.use_bodies(&self.body_snaps);
@@ -4442,7 +4453,7 @@ impl ViewportState {
 
         if let Some(action) = pick_action(
             (self.hovered, ray),
-            (model, &self.selection),
+            (model, self.drawn(model.document()), &self.selection),
             editing,
             click.toggle,
         ) {
@@ -5086,18 +5097,25 @@ impl ViewportState {
             && let Ok(face) = face
         {
             actions.extend(
-                pick_action((Some(face), None), (model, &self.selection), editing, true)
-                    .unwrap_or_default(),
+                pick_action(
+                    (Some(face), None),
+                    (model, self.drawn(model.document()), &self.selection),
+                    editing,
+                    true,
+                )
+                .unwrap_or_default(),
             );
             return;
         }
+
+        let surroundings = Isolating::new(model, self.drawn(model.document()));
 
         let sketch = editing
             .active()
             .ok_or(projecting::NoSketchToProject)
             .and_then(|active| {
                 projecting::sketch_to_project(
-                    model,
+                    &surroundings,
                     active,
                     self.keyboard_highlight.or(self.hovered),
                     &self.chosen_rows,
@@ -5109,7 +5127,7 @@ impl ViewportState {
             && let Ok((active, source)) = sketch
         {
             actions.extend(projecting::projected(projecting::project_sketch(
-                model,
+                &surroundings,
                 active.feature,
                 source,
             )));
@@ -5122,7 +5140,7 @@ impl ViewportState {
             .map_err(projecting::OutlineRefusal::from)
             .and_then(|active| {
                 projecting::body_to_project(
-                    model,
+                    &surroundings,
                     self.keyboard_highlight.or(self.hovered),
                     &self.chosen_rows,
                 )
@@ -5141,7 +5159,7 @@ impl ViewportState {
             && let Ok((active, body)) = outlined
         {
             actions.extend(
-                match projecting::outline_request(model, active.feature, body) {
+                match projecting::outline_request(&surroundings, active.feature, body) {
                     Ok(request) => vec![Action::Outline(Box::new(request))],
                     Err(refusal) => projecting::projected(Err(refusal)),
                 },
@@ -5185,7 +5203,7 @@ impl ViewportState {
 
         let action = pick_action(
             (Some(pickable), None),
-            (model, &self.selection),
+            (model, self.drawn(model.document()), &self.selection),
             editing,
             false,
         )
@@ -5234,7 +5252,13 @@ impl ViewportState {
             .listed(&hits, filter)
             .into_iter()
             .filter(|pickable| {
-                projecting.is_none_or(|active| projecting::projectable(model, active, *pickable))
+                projecting.is_none_or(|active| {
+                    projecting::projectable(
+                        &Isolating::new(model, self.drawn(model.document())),
+                        active,
+                        *pickable,
+                    )
+                })
             })
             .collect();
         let rows = pick_list::rows(
@@ -5927,7 +5951,13 @@ impl ViewportState {
             .copied()
             .filter(|pickable| filter.allows(*pickable))
             .filter(|pickable| {
-                projecting.is_none_or(|active| projecting::projectable(model, active, *pickable))
+                projecting.is_none_or(|active| {
+                    projecting::projectable(
+                        &Isolating::new(model, Drawn::new(model.document(), Some(&self.isolated))),
+                        active,
+                        *pickable,
+                    )
+                })
             })
             .chain(body_items)
             .chain(constraints)
@@ -7919,9 +7949,11 @@ impl ViewportState {
         }
 
         let tool = if let Some(active) = projecting {
+            let surroundings = Isolating::new(model, self.drawn(model.document()));
+
             hovered
-                .filter(|hovered| projecting::projectable(model, active, *hovered))
-                .and_then(|hovered| projecting::describe(model, active, hovered))
+                .filter(|hovered| projecting::projectable(&surroundings, active, *hovered))
+                .and_then(|hovered| projecting::describe(&surroundings, active, hovered))
         } else if self.trimming.is_active() {
             edited_sketch(model, editing).and_then(|sketch| self.trimming.label(&sketch))
         } else if self.modifying.is_active() && !self.modifying.gathers() {
@@ -8689,7 +8721,7 @@ fn edge_feature(model: &Model, body: FeatureId, edge: EdgeName) -> Option<Featur
 
 fn pick_action(
     (pickable, ray): (Option<Pickable>, Option<Ray>),
-    (model, selection): (&Model, &Selection),
+    (model, drawn, selection): (&Model, Drawn<'_>, &Selection),
     editing: &SketchEditing,
     whole: bool,
 ) -> Option<Vec<Action>> {
@@ -8767,16 +8799,18 @@ fn pick_action(
     if let Some(tool) = editing.awaited_face() {
         return Some(
             pickable
-                .map(|pickable| first_pick::click(model, editing, tool, pickable))
+                .map(|pickable| first_pick::click(model, drawn, editing, tool, pickable))
                 .unwrap_or_default(),
         );
     }
     if let Some(active) = editing.active().filter(|active| active.tool.projects()) {
-        let target = pickable.filter(|pickable| projecting::projectable(model, active, *pickable));
+        let surroundings = Isolating::new(model, drawn);
+        let target =
+            pickable.filter(|pickable| projecting::projectable(&surroundings, active, *pickable));
 
         return Some(match target {
             Some(target) => {
-                projecting::projected(projecting::project(model, active, target, whole))
+                projecting::projected(projecting::project(&surroundings, active, target, whole))
             }
             None => Vec::new(),
         });

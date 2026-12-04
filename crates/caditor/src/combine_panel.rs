@@ -10,6 +10,7 @@ use crate::{
     field::{self, CheckError},
     icons,
     model::{Action, Model},
+    visibility::Drawn,
     widgets,
 };
 
@@ -327,9 +328,15 @@ fn keep_tool_row(
     }
 }
 
-pub fn show_choosing(ui: &mut Ui, model: &Model, combining: Combining, actions: &mut Vec<Action>) {
+pub fn show_choosing(
+    ui: &mut Ui,
+    model: &Model,
+    drawn: Drawn<'_>,
+    combining: Combining,
+    actions: &mut Vec<Action>,
+) {
     let document = model.document();
-    let bodies = combine_tools::choosable(model);
+    let bodies = combine_tools::choosable(model, drawn);
 
     let choices = |except: Option<FeatureId>, command: fn(FeatureId) -> EditingCommand| {
         bodies

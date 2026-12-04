@@ -29,7 +29,8 @@ use crate::{
     scene,
     selection::{self, Pickable, Selection},
     sketch_placement::{self, FaceChoice},
-    solid_panel, visibility,
+    solid_panel,
+    visibility::{self, Drawn},
 };
 
 pub const DEFAULT_DISTANCE: f64 = 10.0;
@@ -783,15 +784,16 @@ impl FaceBody {
 }
 
 pub fn standing_body(
-    document: &Document,
+    drawn: Drawn<'_>,
     evaluation: &Evaluation,
     (sketch, regions): (FeatureId, &RegionChoice),
     bodies: &[FeatureId],
 ) -> Option<FaceBody> {
+    let document = drawn.document();
     let attached = attached_body(document, sketch)
         .filter(|body| bodies.iter().any(|other| other.maker() == body.maker()))?;
 
-    if visibility::is_shown(document, attached) {
+    if drawn.body(attached) {
         return Some(FaceBody::Shown(attached));
     }
 
@@ -803,7 +805,7 @@ pub fn standing_body(
             .iter()
             .rev()
             .copied()
-            .filter(|body| *body != attached && visibility::is_shown(document, *body))
+            .filter(|body| *body != attached && drawn.body(*body))
             .find(|body| lies_under(evaluation, *body, &plane, &points))
     });
     Some(match lying_there {
@@ -861,26 +863,15 @@ fn lies_under(evaluation: &Evaluation, body: FeatureId, plane: &Plane, points: &
 }
 
 pub fn default_target(
-    document: &Document,
+    drawn: Drawn<'_>,
     evaluation: &Evaluation,
     solid: &SolidFeature,
     bodies: &[FeatureId],
 ) -> Option<FeatureId> {
-    standing_body(
-        document,
-        evaluation,
-        (solid.sketch(), solid.regions()),
-        bodies,
-    )
-    .and_then(FaceBody::shown)
-    .or_else(|| {
-        bodies
-            .iter()
-            .rev()
-            .copied()
-            .find(|body| visibility::is_shown(document, *body))
-    })
-    .or_else(|| bodies.last().copied())
+    standing_body(drawn, evaluation, (solid.sketch(), solid.regions()), bodies)
+        .and_then(FaceBody::shown)
+        .or_else(|| bodies.iter().rev().copied().find(|body| drawn.body(*body)))
+        .or_else(|| bodies.last().copied())
 }
 
 pub fn degrees(value: f64) -> Expression {
@@ -931,7 +922,7 @@ pub fn create(
     };
     let standing_on = match sweep {
         Sweep::Extrude => standing_body(
-            document,
+            reach.drawn,
             reach.evaluation,
             (source.sketch, &source.regions),
             &document.bodies_standing_in(reach.evaluation),
@@ -988,7 +979,7 @@ pub fn create(
             });
             let operation = match source.body {
                 Some(selected) => BodyOperation::Add(selected),
-                None => default_operation(document, reach, &solid),
+                None => default_operation(reach, &solid),
             };
             with_operation(&solid, operation)
         }
@@ -1014,36 +1005,40 @@ pub fn create(
 
 #[derive(Clone, Copy, Debug)]
 pub struct Reach<'a> {
+    pub drawn: Drawn<'a>,
     pub evaluation: &'a Evaluation,
     pub parameters: &'a ParameterValues,
 }
 
 impl<'a> Reach<'a> {
-    pub fn of(model: &'a Model) -> Self {
+    pub fn of(model: &'a Model, drawn: Drawn<'a>) -> Self {
         Self {
+            drawn,
             evaluation: model.evaluation(),
             parameters: model.parameters(),
         }
     }
 }
 
-pub fn default_operation(
-    document: &Document,
-    reach: Reach<'_>,
-    solid: &SolidFeature,
-) -> BodyOperation {
-    body_reach::reached_body(document, reach.evaluation, reach.parameters, solid)
+pub fn default_operation(reach: Reach<'_>, solid: &SolidFeature) -> BodyOperation {
+    body_reach::reached_body(reach.drawn, reach.evaluation, reach.parameters, solid)
         .map_or(BodyOperation::NewBody, BodyOperation::Add)
 }
 
 pub fn create_actions(
     model: &Model,
+    drawn: Drawn<'_>,
     sweep: Sweep,
     source: SweepSource,
     starts: &Starts,
 ) -> Vec<Action> {
-    let (transaction, feature, told) =
-        create(model.document(), Reach::of(model), sweep, source, starts);
+    let (transaction, feature, told) = create(
+        model.document(),
+        Reach::of(model, drawn),
+        sweep,
+        source,
+        starts,
+    );
 
     let mut actions = vec![
         Action::Apply(transaction),
@@ -1470,6 +1465,7 @@ mod tests {
         let parameters = ParameterValues::evaluate(document);
 
         let reach = Reach {
+            drawn: Drawn::new(document, None),
             evaluation: &evaluation,
             parameters: &parameters,
         };
@@ -1604,6 +1600,7 @@ mod tests {
         let parameters = ParameterValues::evaluate(document);
 
         let reach = Reach {
+            drawn: Drawn::new(document, None),
             evaluation: &evaluation,
             parameters: &parameters,
         };

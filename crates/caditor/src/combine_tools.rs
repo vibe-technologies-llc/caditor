@@ -11,7 +11,7 @@ use crate::{
     model::{Action, Model},
     queued::Pending,
     selection::{self, Selection},
-    visibility,
+    visibility::Drawn,
 };
 
 pub const TITLE: &str = "Combine";
@@ -62,15 +62,13 @@ pub fn tool_prompt(model: &Model, target: FeatureId) -> String {
     )
 }
 
-pub fn choosable(model: &Model) -> Vec<FeatureId> {
+pub fn choosable(model: &Model, drawn: Drawn<'_>) -> Vec<FeatureId> {
     let document = model.document();
     let evaluation = model.evaluation();
     document
         .bodies_standing_in(evaluation)
         .into_iter()
-        .filter(|body| {
-            visibility::is_shown(document, *body) && bodies::shown(evaluation, *body).is_some()
-        })
+        .filter(|body| drawn.body(*body) && bodies::shown(evaluation, *body).is_some())
         .collect()
 }
 
@@ -101,6 +99,7 @@ pub fn operation_hover(operation: CombineOperation) -> &'static str {
 
 pub fn selected_bodies(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     tree: &[FeatureId],
 ) -> Result<CombineStart, CombineError> {
@@ -141,7 +140,9 @@ pub fn selected_bodies(
             Ok(CombineStart::Pair(bodies))
         }
         [target] => {
-            let others = choosable(model).into_iter().any(|body| body != *target);
+            let others = choosable(model, drawn)
+                .into_iter()
+                .any(|body| body != *target);
             if bodies::shown(model.evaluation(), *target).is_none() {
                 Err(CombineError::NoShape)
             } else if others {
@@ -150,7 +151,7 @@ pub fn selected_bodies(
                 Err(CombineError::NoOtherBody)
             }
         }
-        [] if choosable(model).len() >= 2 => Ok(CombineStart::Choose(None)),
+        [] if choosable(model, drawn).len() >= 2 => Ok(CombineStart::Choose(None)),
         [] => Err(CombineError::NeedTwo),
     }
 }

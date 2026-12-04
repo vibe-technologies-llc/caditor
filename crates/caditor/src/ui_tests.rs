@@ -42,6 +42,7 @@ use crate::{
     save_preview, scene,
     selection::{Pickable, PrincipalPlane},
     version_preview,
+    visibility::Drawn,
 };
 
 mod accessibility;
@@ -557,6 +558,10 @@ impl Harness {
 
     fn document(&self) -> &Document {
         self.model.document()
+    }
+
+    fn drawn(&self) -> Drawn<'_> {
+        self.workspace.viewport.drawn(self.model.document())
     }
 
     fn parameter(&self, name: &str) -> ParameterId {

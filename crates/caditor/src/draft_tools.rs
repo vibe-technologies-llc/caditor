@@ -20,6 +20,7 @@ use crate::{
     queued::{self, Pending, Rerun},
     selection::{Pickable, Selection},
     shell_tools::FaceSource,
+    visibility::Drawn,
 };
 
 pub const TITLE: &str = "Draft";
@@ -67,11 +68,12 @@ pub struct DraftSource {
 
 pub fn selected_faces(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     tree: &[FeatureId],
 ) -> Result<DraftSource, FaceToolError> {
     let mut faces =
-        offset_face_tools::faces_of_one_body(model, selection, tree, FacePurpose::Draft)?;
+        offset_face_tools::faces_of_one_body(model, drawn, selection, tree, FacePurpose::Draft)?;
     let index = model.document().bar_index();
     let mut planes: Vec<PlaneReference> = Vec::new();
 

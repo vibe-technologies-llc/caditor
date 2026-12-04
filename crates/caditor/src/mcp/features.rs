@@ -30,7 +30,7 @@ use crate::{
     shell_tools,
     solid_tools::{self, Reach},
     units::{LengthUnit, Units},
-    visibility,
+    visibility::{self, Drawn},
 };
 
 const FULL_TURN_DEGREES: f64 = 360.0;
@@ -948,8 +948,8 @@ pub fn revolve_built(
 
     let operation = asked_operation.unwrap_or_else(|| {
         solid_tools::default_operation(
-            document,
             Reach {
+                drawn: Drawn::new(document, None),
                 evaluation,
                 parameters: &values,
             },

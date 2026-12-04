@@ -509,7 +509,12 @@ impl Workspace {
             }
             PreferencesCommand::SelectSet(index) => {
                 let in_sketch = self.editing.feature().is_some();
-                let notice = match selection_sets::choose(model, index, in_sketch) {
+                let notice = match selection_sets::choose(
+                    model,
+                    self.viewport.drawn(model.document()),
+                    index,
+                    in_sketch,
+                ) {
                     Ok(chosen) => {
                         self.viewport.replace_selection(chosen.pickables);
                         Notice::info(chosen.report)
@@ -755,6 +760,7 @@ pub fn show(
 
     let offers = selection_offers.refresh(
         model,
+        viewport.drawn(model.document()),
         viewport.selection(),
         editing,
         (&tree_bodies, &chosen_rows),
@@ -860,6 +866,7 @@ pub fn show(
     menu_bar::show(ui, model, &menu, &mut commands, actions);
 
     let toolbar = ToolbarContext {
+        drawn: viewport.drawn(model.document()),
         selection: viewport.selection(),
         editing,
         offers,

@@ -26,7 +26,7 @@ use crate::{
     sketch_placement::{self, FaceChoice},
     solid_tools::{self, SweepSourceError},
     units::LengthUnit,
-    visibility,
+    visibility::{self, Drawn},
 };
 
 pub const TITLE: &str = "Hole";
@@ -269,14 +269,16 @@ pub fn default_slot(unit: LengthUnit) -> HoleShape {
 
 pub fn start(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     editing: &SketchEditing,
 ) -> Result<HoleStart, HoleStartError> {
-    start_with_rows(model, selection, editing, &[])
+    start_with_rows(model, drawn, selection, editing, &[])
 }
 
 pub fn start_with_rows(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     editing: &SketchEditing,
     rows: &[FeatureId],
@@ -289,19 +291,19 @@ pub fn start_with_rows(
     match face {
         Some(face) if sketch_placement::is_flat(model, face) => Ok(HoleStart::Face(face)),
         Some(face) => Ok(HoleStart::CurvedFace(face)),
-        None => match source_with_rows(model, selection, editing, rows) {
+        None => match source_with_rows(model, drawn, selection, editing, rows) {
             Err(HoleStartError::NoSketch | HoleStartError::NoPoints)
                 if selection.is_empty() && rows.is_empty() && editing.feature().is_none() =>
             {
-                face_to_click(model)
+                face_to_click(model, drawn)
             }
             source => source.map(HoleStart::Sketch),
         },
     }
 }
 
-fn face_to_click(model: &Model) -> Result<HoleStart, HoleStartError> {
-    match body_selection::standing_bodies(model) {
+fn face_to_click(model: &Model, drawn: Drawn<'_>) -> Result<HoleStart, HoleStartError> {
+    match body_selection::standing_bodies(model, drawn) {
         Standing::Only(body) => {
             bodies::shown(model.evaluation(), body).ok_or(HoleStartError::NoShape)?;
             Ok(HoleStart::ChooseFace)
@@ -313,6 +315,7 @@ fn face_to_click(model: &Model) -> Result<HoleStart, HoleStartError> {
 
 fn source_with_rows(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     editing: &SketchEditing,
     rows: &[FeatureId],
@@ -355,7 +358,7 @@ fn source_with_rows(
                 .bodies_standing_in(model.evaluation())
                 .into_iter()
                 .rev()
-                .find(|body| crate::visibility::is_shown(document, *body))
+                .find(|body| drawn.body(*body))
         })
         .ok_or(HoleStartError::NoBody)?;
     Ok(HoleSource { sketch, body })

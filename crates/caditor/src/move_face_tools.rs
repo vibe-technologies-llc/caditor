@@ -20,6 +20,7 @@ use crate::{
     queued,
     selection::{Pickable, Selection},
     shell_tools::FaceSource,
+    visibility::Drawn,
 };
 
 pub const TITLE: &str = "Move face";
@@ -75,11 +76,12 @@ pub struct MoveFaceSource {
 
 pub fn selected_faces(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     tree: &[FeatureId],
 ) -> Result<MoveFaceSource, FaceToolError> {
     let mut faces =
-        offset_face_tools::faces_of_one_body(model, selection, tree, FacePurpose::Move)?;
+        offset_face_tools::faces_of_one_body(model, drawn, selection, tree, FacePurpose::Move)?;
     let index = model.document().bar_index();
     let mut axes: Vec<AxisReference> = Vec::new();
 

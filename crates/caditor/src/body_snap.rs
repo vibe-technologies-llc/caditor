@@ -16,7 +16,7 @@ use crate::{
     model::Model,
     projecting,
     snap::{self, Accept, Pointer, Screen, Snapped, Target},
-    visibility,
+    visibility::Drawn,
 };
 
 const SAME_POINT: f64 = 1e-9;
@@ -383,7 +383,7 @@ struct Basis {
 }
 
 impl Basis {
-    fn of(model: &Model, sketch: FeatureId) -> Option<Self> {
+    fn of(model: &Model, drawn: Drawn<'_>, sketch: FeatureId) -> Option<Self> {
         let document = model.document();
         let edited = document.feature(sketch)?;
         let plane = match model.displayed_sketch(edited) {
@@ -392,10 +392,8 @@ impl Basis {
         };
         let evaluation = model.evaluation();
 
-        let bodies = evaluation
-            .bodies()
-            .map(|(body, _)| body)
-            .filter(|body| visibility::is_shown(document, *body))
+        let bodies = drawn
+            .bodies(evaluation)
             .filter_map(|body| Some((body, evaluation.body_state_seen_by(sketch, body)?.clone())))
             .collect();
         Some(Self {
@@ -428,8 +426,13 @@ pub struct BodySnaps {
 }
 
 impl BodySnaps {
-    pub fn refreshed(current: &Arc<Self>, model: &Model, sketch: FeatureId) -> Option<Arc<Self>> {
-        let basis = Basis::of(model, sketch);
+    pub fn refreshed(
+        current: &Arc<Self>,
+        model: &Model,
+        drawn: Drawn<'_>,
+        sketch: FeatureId,
+    ) -> Option<Arc<Self>> {
+        let basis = Basis::of(model, drawn, sketch);
         let unchanged = match (&current.basis, &basis) {
             (Some(kept), Some(basis)) => kept.same(basis),
             (None, None) => true,

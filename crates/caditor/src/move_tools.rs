@@ -19,6 +19,7 @@ use crate::{
     selection::{Pickable, Selection},
     solid_tools,
     units::LengthUnit,
+    visibility::Drawn,
 };
 
 pub const TITLE: &str = "Move body";
@@ -107,6 +108,7 @@ pub enum MoveError {
 
 pub fn selected_bodies(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     tree: &[FeatureId],
 ) -> Result<MoveSource, BodyChoiceError> {
@@ -123,7 +125,7 @@ pub fn selected_bodies(
             })
         }
         Err(BodyChoiceError::Nothing { instruction }) => {
-            match body_selection::standing_bodies(model) {
+            match body_selection::standing_bodies(model, drawn) {
                 Standing::Only(only) => chosen_body(model, &Selection::default(), &[only], NO_BODY)
                     .map(MoveSource::single),
                 Standing::Several => Err(BodyChoiceError::Nothing { instruction }),
@@ -136,6 +138,7 @@ pub fn selected_bodies(
 
 pub fn chosen_or_only_body(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     tree: &[FeatureId],
     reference: Option<Pickable>,
@@ -143,7 +146,7 @@ pub fn chosen_or_only_body(
 ) -> Result<FeatureId, BodyChoiceError> {
     match chosen_body_beside(model, selection, tree, reference, none) {
         Err(BodyChoiceError::Nothing { instruction }) => {
-            match body_selection::standing_bodies(model) {
+            match body_selection::standing_bodies(model, drawn) {
                 Standing::Only(only) => chosen_body(model, &Selection::default(), &[only], none),
                 Standing::Several => Err(BodyChoiceError::Nothing { instruction }),
                 Standing::None => Err(BodyChoiceError::NoBodyShown),

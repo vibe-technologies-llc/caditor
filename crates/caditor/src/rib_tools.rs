@@ -15,6 +15,7 @@ use crate::{
     model::{Action, Model},
     queued,
     selection::{Pickable, Selection},
+    visibility::Drawn,
 };
 
 pub const TITLE: &str = "Rib";
@@ -143,6 +144,7 @@ fn selected_sketch(
 
 fn chosen_body(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     tree: &[FeatureId],
     sketch: FeatureId,
@@ -165,20 +167,21 @@ fn chosen_body(
         .feature(sketch)
         .and_then(|feature| feature.kind.attachment())
         .and_then(|attachment| attachment.body())
-        .filter(|body| standing.contains(body) && crate::visibility::is_shown(document, *body));
+        .filter(|body| standing.contains(body) && drawn.body(*body));
     attached
         .or_else(|| {
             standing
                 .iter()
                 .copied()
                 .rev()
-                .find(|body| crate::visibility::is_shown(document, *body))
+                .find(|body| drawn.body(*body))
         })
         .ok_or(RibError::NoBody)
 }
 
 pub fn source(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     (tree, rows): (&[FeatureId], &[FeatureId]),
 ) -> Result<RibStart, RibError> {
@@ -196,7 +199,7 @@ pub fn source(
         Some(sketch) => sketch,
         None => guess(model, before).ok_or(RibError::NoSketch)?,
     };
-    let body = chosen_body(model, selection, tree, sketch)?;
+    let body = chosen_body(model, drawn, selection, tree, sketch)?;
     Ok(RibStart { sketch, body })
 }
 

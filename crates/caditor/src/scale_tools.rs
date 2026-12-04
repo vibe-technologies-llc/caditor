@@ -18,6 +18,7 @@ use crate::{
     selection::{Pickable, Selection},
     sketch_placement,
     units::LengthUnit,
+    visibility::Drawn,
 };
 
 pub const TITLE: &str = "Scale body";
@@ -63,11 +64,12 @@ impl Reason for ScaleError {
 
 pub fn selected_body(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     tree: &[FeatureId],
 ) -> Result<FeatureId, ScaleError> {
     Ok(move_tools::chosen_or_only_body(
-        model, selection, tree, None, NO_BODY,
+        model, drawn, selection, tree, None, NO_BODY,
     )?)
 }
 

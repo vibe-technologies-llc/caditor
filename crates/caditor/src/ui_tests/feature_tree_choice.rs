@@ -688,7 +688,13 @@ fn hovering_a_sketch_that_projects_a_faces_edges_lights_those_edges_and_its_atta
 
     let sketch = harness.workspace.editing.feature().expect("editing sketch");
     let active = harness.workspace.editing.active().expect("active sketch");
-    let projection = crate::projecting::project(&harness.model, active, top, false).unwrap();
+    let projection = crate::projecting::project(
+        &crate::projecting::Isolating::new(&harness.model, harness.drawn()),
+        active,
+        top,
+        false,
+    )
+    .unwrap();
 
     harness.perform(Action::Apply(projection.transaction));
     harness.settle();

@@ -1551,7 +1551,7 @@ fn feature_panel_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) 
         .filter(|pickable| matches!(pickable, Pickable::Edge { .. }))
         .find_map(|pickable| {
             let selection = only(*pickable);
-            blend_tools::selected_edges(&model.model, &selection, &[]).ok()
+            blend_tools::selected_edges(&model.model, model.drawn(), &selection, &[]).ok()
         });
 
     if let Some(source) = edge {
@@ -1574,7 +1574,8 @@ fn feature_panel_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) 
 
     let faces = pickables.iter().find_map(|pickable| {
         let selection = only(*pickable);
-        let source = shell_tools::selected_faces(&model.model, &selection, &[]).ok()?;
+        let source =
+            shell_tools::selected_faces(&model.model, model.drawn(), &selection, &[]).ok()?;
         shell_tools::create(
             model.document(),
             model.model.evaluation(),
@@ -1598,7 +1599,7 @@ fn feature_panel_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) 
     }
 
     let mirrored = pickables.iter().find_map(|pickable| {
-        match mirror_tools::source(&model.model, &only(*pickable), (&[], &[])) {
+        match mirror_tools::source(&model.model, model.drawn(), &only(*pickable), (&[], &[])) {
             Ok(mirror_tools::MirrorStart::Source(source)) => Some(source),
             _ => None,
         }
@@ -1636,7 +1637,9 @@ fn feature_panel_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) 
         (Shape::Linear, "panel-linear-pattern"),
         (Shape::Circular, "panel-circular-pattern"),
     ] {
-        if let Ok(source) = pattern_tools::source(&model.model, &Selection::default(), &[], &[]) {
+        if let Ok(source) =
+            pattern_tools::source(&model.model, model.drawn(), &Selection::default(), &[], &[])
+        {
             let actions = pattern_tools::create_actions(&model.model, shape, &source);
 
             perform_all(model, actions);

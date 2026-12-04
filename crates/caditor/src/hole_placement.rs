@@ -14,11 +14,12 @@ use crate::{
     field::{self, CheckError, ExpressionError},
     hole_tools,
     model::{Action, Model, Notice},
-    projecting::{self, ProjectionError},
+    projecting::{self, Isolating, ProjectionError},
     scene,
     selection::{Pickable, Selection},
     sketch_placement::FaceChoice,
     solid_tools,
+    visibility::Drawn,
 };
 
 pub const MAX_EDGES: usize = 2;
@@ -547,7 +548,12 @@ fn projected(
 
     let plane = scene::sketch_plane(model.document(), model.evaluation(), hole.sketch)
         .ok_or(HolePlacementError::Gone)?;
-    let mut found = projecting::projections_of(model, hole.sketch, &plane, pickable)?;
+    let mut found = projecting::projections_of(
+        &Isolating::new(model, Drawn::new(model.document(), None)),
+        hole.sketch,
+        &plane,
+        pickable,
+    )?;
     match (found.pop(), found.is_empty()) {
         (Some(one), true) => Ok(one),
         _ => Err(HolePlacementError::NotProjected),

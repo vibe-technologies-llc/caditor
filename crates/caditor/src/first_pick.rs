@@ -6,6 +6,7 @@ use crate::{
     model::{Action, Model, Notice},
     selection::{Pickable, Selection},
     thread_tools::{self, ThreadToolError},
+    visibility::Drawn,
     widgets::{self, Tone},
 };
 
@@ -52,12 +53,13 @@ pub enum FirstPickRefusal {
 
 pub fn click(
     model: &Model,
+    drawn: Drawn<'_>,
     editing: &SketchEditing,
     tool: FaceTool,
     pickable: Pickable,
 ) -> Vec<Action> {
     let started = match pickable {
-        Pickable::Face { .. } => started(model, editing, tool, pickable),
+        Pickable::Face { .. } => started(model, drawn, editing, tool, pickable),
         _ => Err(FirstPickRefusal::NotAFace),
     };
     started.unwrap_or_else(|reason| {
@@ -70,6 +72,7 @@ pub fn click(
 
 fn started(
     model: &Model,
+    drawn: Drawn<'_>,
     editing: &SketchEditing,
     tool: FaceTool,
     face: Pickable,
@@ -78,7 +81,7 @@ fn started(
 
     picked.replace_with(face);
     match tool {
-        FaceTool::Hole => match hole_tools::start(model, &picked, editing) {
+        FaceTool::Hole => match hole_tools::start(model, drawn, &picked, editing) {
             Ok(start @ (HoleStart::Face(_) | HoleStart::CurvedFace(_))) => {
                 Ok(hole_tools::create_actions(model, start))
             }

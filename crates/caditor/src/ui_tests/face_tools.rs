@@ -158,14 +158,16 @@ fn a_fillet_takes_faces_of_one_body_and_says_what_it_leaves_out() {
     selection.toggle(top);
     selection.toggle(corner);
 
-    let source = blend_tools::selected_edges(&harness.model, &selection, &[]).unwrap();
+    let source =
+        blend_tools::selected_edges(&harness.model, harness.drawn(), &selection, &[]).unwrap();
 
     assert_eq!(source.body, plate);
     assert_eq!(source.edges.len(), 4);
     assert_eq!(source.left_out, vec![corner]);
 
     let unselected =
-        blend_tools::selected_edges(&harness.model, &Selection::default(), &[]).unwrap();
+        blend_tools::selected_edges(&harness.model, harness.drawn(), &Selection::default(), &[])
+            .unwrap();
 
     assert_eq!(unselected.body, plate);
     assert!(unselected.edges.is_empty());
@@ -174,7 +176,7 @@ fn a_fillet_takes_faces_of_one_body_and_says_what_it_leaves_out() {
     harness.settle();
 
     assert_eq!(
-        blend_tools::selected_edges(&harness.model, &Selection::default(), &[]),
+        blend_tools::selected_edges(&harness.model, harness.drawn(), &Selection::default(), &[]),
         Err(blend_tools::BlendError::NothingToBlend)
     );
 }

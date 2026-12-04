@@ -1369,6 +1369,7 @@ fn refusals_on_flat_faces(harness: &mut Harness) -> Vec<String> {
 
             let Ok(start) = crate::hole_tools::start(
                 &harness.model,
+                harness.drawn(),
                 harness.workspace.viewport.selection(),
                 &harness.workspace.editing,
             ) else {
@@ -1407,6 +1408,7 @@ fn drill_end_face(harness: &mut Harness, body: caditor_document::FeatureId) -> b
 
     let Ok(start) = crate::hole_tools::start(
         &harness.model,
+        harness.drawn(),
         harness.workspace.viewport.selection(),
         &harness.workspace.editing,
     ) else {
@@ -1660,6 +1662,7 @@ fn a_thin_flat_face_the_middle_search_misses_is_refused_as_too_thin_not_as_curve
 
     let start = crate::hole_tools::start(
         &harness.model,
+        harness.drawn(),
         harness.workspace.viewport.selection(),
         &harness.workspace.editing,
     )

@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use caditor_document::{AxisReference, Datum, DatumAxis, FeatureId};
 
 use crate::{
@@ -35,6 +37,7 @@ use crate::{
     sweep_tools::{self, SweepStart},
     thread_tools::{self, ThreadStart, ThreadToolError},
     units::Units,
+    visibility::Drawn,
 };
 
 pub const MAX_DESCRIBED: usize = 12;
@@ -42,6 +45,7 @@ pub const MAX_DESCRIBED: usize = 12;
 #[derive(Clone, Debug, PartialEq)]
 struct Basis {
     selection: u64,
+    isolated: Option<BTreeSet<FeatureId>>,
     tree: Vec<FeatureId>,
     rows: Vec<FeatureId>,
     revision: u64,
@@ -112,6 +116,7 @@ fn size_of(model: &Model, selection: &Selection, tree: &[FeatureId]) -> Option<S
 impl Offers {
     fn of(
         model: &Model,
+        drawn: Drawn<'_>,
         selection: &Selection,
         editing: &SketchEditing,
         (tree, rows): Chosen<'_>,
@@ -136,17 +141,19 @@ impl Offers {
             loft: loft_tools::source(model, selection, rows),
             coil: coil_tools::source(model, selection),
             helix: coil_tools::source(model, selection),
-            rib: rib_tools::source(model, selection, (tree, rows)),
+            rib: rib_tools::source(model, drawn, selection, (tree, rows)),
             sketch_target: sketch_placement::sketch_target(model, selection),
-            pattern: pattern_tools::source(model, selection, tree, rows),
+            pattern: pattern_tools::source(model, drawn, selection, tree, rows),
             curve_pattern: sketch_pattern_tools::source(
                 model,
+                drawn,
                 selection,
                 (tree, rows),
                 Shape::Curve,
             ),
             point_pattern: sketch_pattern_tools::source(
                 model,
+                drawn,
                 selection,
                 (tree, rows),
                 Shape::Points,
@@ -156,26 +163,26 @@ impl Offers {
             datum_axis: datum_tools::axis_from_selection(model, selection, end),
             datum_point: datum_tools::point_from_selection(model, selection, end),
             coordinate_system: datum_tools::frame_from_selection(model, selection, end),
-            blend: blend_tools::selected_edges(model, selection, tree),
-            shell: shell_tools::selected_faces(model, selection, tree),
-            offset_face: offset_face_tools::selected_faces(model, selection, tree),
-            delete_face: delete_face_tools::selected_faces(model, selection, tree),
-            emboss: emboss_tools::source(model, selection, (tree, rows)),
-            move_face: move_face_tools::selected_faces(model, selection, tree),
-            draft: draft_tools::selected_faces(model, selection, tree),
-            replace_face: replace_face_tools::selected_faces(model, selection, tree),
-            split_face: split_face_tools::source(model, selection, tree),
+            blend: blend_tools::selected_edges(model, drawn, selection, tree),
+            shell: shell_tools::selected_faces(model, drawn, selection, tree),
+            offset_face: offset_face_tools::selected_faces(model, drawn, selection, tree),
+            delete_face: delete_face_tools::selected_faces(model, drawn, selection, tree),
+            emboss: emboss_tools::source(model, drawn, selection, (tree, rows)),
+            move_face: move_face_tools::selected_faces(model, drawn, selection, tree),
+            draft: draft_tools::selected_faces(model, drawn, selection, tree),
+            replace_face: replace_face_tools::selected_faces(model, drawn, selection, tree),
+            split_face: split_face_tools::source(model, drawn, selection, tree),
             primitive: primitive_tools::source(model, selection),
-            combine: combine_tools::selected_bodies(model, selection, tree),
-            movement: move_tools::selected_bodies(model, selection, tree),
-            mirror: mirror_tools::source(model, selection, (tree, rows)),
+            combine: combine_tools::selected_bodies(model, drawn, selection, tree),
+            movement: move_tools::selected_bodies(model, drawn, selection, tree),
+            mirror: mirror_tools::source(model, drawn, selection, (tree, rows)),
             mirror_faces: mirror_tools::faces_source(model, selection),
-            split: split_tools::source(model, selection, tree),
-            scale: scale_tools::selected_body(model, selection, tree),
-            thread: thread_tools::start(model, selection),
+            split: split_tools::source(model, drawn, selection, tree),
+            scale: scale_tools::selected_body(model, drawn, selection, tree),
+            thread: thread_tools::start(model, drawn, selection),
             mate: mate_tools::source(model, selection),
             mate_angle: mate_tools::angle_source(model, selection),
-            hole: hole_tools::start_with_rows(model, selection, editing, rows),
+            hole: hole_tools::start_with_rows(model, drawn, selection, editing, rows),
             reference_image: image_tools::target(model, selection, editing),
             described: selection
                 .iter()
@@ -200,6 +207,7 @@ impl SelectionOffers {
     pub fn refresh(
         &mut self,
         model: &Model,
+        drawn: Drawn<'_>,
         selection: &Selection,
         editing: &SketchEditing,
         chosen: Chosen<'_>,
@@ -208,6 +216,7 @@ impl SelectionOffers {
 
         let basis = Basis {
             selection: selection.generation(),
+            isolated: drawn.isolated().cloned(),
             tree: tree.to_vec(),
             rows: rows.to_vec(),
             revision: model.revision(),
@@ -226,7 +235,7 @@ impl SelectionOffers {
                     self.computations += 1;
                 }
                 self.current
-                    .insert((basis, Offers::of(model, selection, editing, chosen)))
+                    .insert((basis, Offers::of(model, drawn, selection, editing, chosen)))
             }
         };
         offers

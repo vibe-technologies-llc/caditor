@@ -22,6 +22,7 @@ use crate::{
     reference_picking::{Picking, Slot},
     selection::{Pickable, Selection},
     sketch_pattern_tools, solid_tools,
+    visibility::Drawn,
 };
 
 pub const LINEAR_TITLE: &str = "Linear pattern";
@@ -220,17 +221,18 @@ pub enum Reference {
     Second,
 }
 
-fn last_body(model: &Model) -> Option<FeatureId> {
-    let document = model.document();
-    document
+fn last_body(model: &Model, drawn: Drawn<'_>) -> Option<FeatureId> {
+    model
+        .document()
         .bodies_standing_in(model.evaluation())
         .into_iter()
         .rev()
-        .find(|body| crate::visibility::is_shown(document, *body))
+        .find(|body| drawn.body(*body))
 }
 
 pub fn source(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     tree: &[FeatureId],
     rows: &[FeatureId],
@@ -239,7 +241,7 @@ pub fn source(
     let (body, repeated) = match repeatable(document, rows) {
         Some(repeating) => repeating,
         None if selection.is_empty() && tree.is_empty() => (
-            last_body(model).ok_or(PatternToolError::NoBody)?,
+            last_body(model, drawn).ok_or(PatternToolError::NoBody)?,
             Vec::new(),
         ),
         None => (

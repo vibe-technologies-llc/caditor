@@ -75,7 +75,7 @@ fn detect(
     let sweep = |reversed: bool| {
         let solid = SolidFeature::Extrude(directed(template, reversed));
         body_reach::reaches(
-            document,
+            reach.drawn,
             reach.evaluation,
             reach.parameters,
             &solid,
@@ -232,7 +232,7 @@ mod tests {
     use caditor_document::{Evaluation, FeatureKind};
 
     use super::*;
-    use crate::samples::Sample;
+    use crate::{samples::Sample, visibility::Drawn};
 
     #[test]
     fn a_cut_whose_reach_could_not_be_checked_says_so_and_where_to_change_it() {
@@ -251,6 +251,7 @@ mod tests {
         let unknown = extrusion(
             &document,
             Reach {
+                drawn: Drawn::new(&document, None),
                 evaluation: &unevaluated,
                 parameters: &unevaluated.parameters,
             },

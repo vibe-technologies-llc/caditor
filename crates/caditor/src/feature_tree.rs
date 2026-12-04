@@ -58,7 +58,7 @@ use crate::{
     tree_row::{self, GROUP_INDENT, Item, Look, NESTED_LEVEL, TOP_LEVEL},
     units::Units,
     viewport,
-    visibility::{self, PrincipalView, VisibilityError},
+    visibility::{self, Drawn, PrincipalView, VisibilityError},
     widgets::{self, DialogWidth, Tone},
 };
 
@@ -225,7 +225,13 @@ pub fn show(
             rows(ui, model, context, state, actions);
         });
     });
-    combining_card(ui, model, editing, actions);
+    combining_card(
+        ui,
+        model,
+        Drawn::new(model.document(), Some(context.isolated)),
+        editing,
+        actions,
+    );
     first_pick_card(ui, editing, actions);
 }
 
@@ -252,7 +258,13 @@ fn first_pick_card(ui: &mut Ui, editing: &SketchEditing, actions: &mut Vec<Actio
 #[derive(Clone, Copy)]
 struct FirstPickShown;
 
-fn combining_card(ui: &mut Ui, model: &Model, editing: &SketchEditing, actions: &mut Vec<Action>) {
+fn combining_card(
+    ui: &mut Ui,
+    model: &Model,
+    drawn: Drawn<'_>,
+    editing: &SketchEditing,
+    actions: &mut Vec<Action>,
+) {
     let shown = Id::unique("combining-card-shown");
     let Some(combining) = editing.combining() else {
         ui.data_mut(|data| data.remove_by_type::<CombiningShown>());
@@ -262,7 +274,7 @@ fn combining_card(ui: &mut Ui, model: &Model, editing: &SketchEditing, actions: 
     ui.add_space(SPACE_S);
 
     let rect = ui
-        .scope(|ui| combine_panel::show_choosing(ui, model, combining, actions))
+        .scope(|ui| combine_panel::show_choosing(ui, model, drawn, combining, actions))
         .response
         .rect;
     let first_frame = ui.data_mut(|data| data.get_temp::<CombiningShown>(shown).is_none());
@@ -363,6 +375,7 @@ fn rows(
         let row = Row {
             feature,
             selection,
+            shown_bodies: Drawn::new(document, Some(context.isolated)),
             keymap,
             edited: editing.feature() == Some(id) || editing.solid() == Some(id),
             opened: editing.opened().filter(|opened| opened.feature == id),
@@ -663,6 +676,7 @@ fn empty_tree(ui: &mut Ui, actions: &mut Vec<Action>) {
 struct Row<'a> {
     feature: &'a Feature,
     selection: &'a Selection,
+    shown_bodies: Drawn<'a>,
     keymap: &'a Keymap,
     edited: bool,
     opened: Option<Opened>,
@@ -1431,7 +1445,7 @@ fn body(
         FeatureKind::Solid(solid) => {
             solid_panel::show(
                 ui,
-                model,
+                (model, row.shown_bodies),
                 row.selection,
                 actions,
                 feature,
@@ -1579,17 +1593,31 @@ fn body(
             body_display(ui, model, feature);
         }
         FeatureKind::Primitive(primitive) => {
-            primitive_panel::show(ui, model, row.selection, actions, feature, primitive);
+            primitive_panel::show(
+                ui,
+                (model, row.shown_bodies),
+                row.selection,
+                actions,
+                feature,
+                primitive,
+            );
             body_display(ui, model, feature);
         }
         FeatureKind::Pipe(pipe) => {
-            pipe_panel::show(ui, model, row.selection, actions, feature, pipe);
+            pipe_panel::show(
+                ui,
+                (model, row.shown_bodies),
+                row.selection,
+                actions,
+                feature,
+                pipe,
+            );
             body_display(ui, model, feature);
         }
         FeatureKind::Loft(loft) => {
             loft_panel::show(
                 ui,
-                model,
+                (model, row.shown_bodies),
                 (row.selection, row.edited),
                 &mut state.reference_rows,
                 actions,
@@ -1599,7 +1627,14 @@ fn body(
             body_display(ui, model, feature);
         }
         FeatureKind::Coil(coil) => {
-            coil_panel::show(ui, model, row.selection, actions, feature, coil);
+            coil_panel::show(
+                ui,
+                (model, row.shown_bodies),
+                row.selection,
+                actions,
+                feature,
+                coil,
+            );
             body_display(ui, model, feature);
         }
         FeatureKind::Rib(rib) => {

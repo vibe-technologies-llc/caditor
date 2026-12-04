@@ -39,6 +39,7 @@ use crate::{
     split_face_tools, split_tools, sweep_tools, thread_tools,
     toggles::ToggleStates,
     viewport::CHOOSE_PLANE_PROMPT,
+    visibility::Drawn,
     widgets::ToolButton,
 };
 
@@ -71,6 +72,7 @@ enum Blocked<R: Display> {
 }
 
 pub struct ToolbarContext<'a> {
+    pub drawn: Drawn<'a>,
     pub selection: &'a Selection,
     pub editing: &'a SketchEditing,
     pub offers: &'a Offers,
@@ -635,6 +637,7 @@ fn solid_buttons(
             (Some(Ok(profile)), _) => solid_tools::create_on_faces_actions(model, sweep, profile),
             (None, Ok(Some(source))) => solid_tools::create_actions(
                 model,
+                context.drawn,
                 sweep,
                 solid_tools::with_selected_outline(model, sweep, source.clone(), context.selection),
                 &Starts::of(model),

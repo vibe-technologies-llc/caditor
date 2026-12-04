@@ -21,6 +21,7 @@ use crate::{
     model::{Action, Model, Notice},
     queued::{self, Pending},
     selection::{Pickable, Selection},
+    visibility::Drawn,
 };
 
 pub const DEFAULT_SIZE: f64 = 1.0;
@@ -143,11 +144,12 @@ fn nameable_edges(
 
 pub fn selected_edges(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     tree: &[FeatureId],
 ) -> Result<EdgeSource, BlendError> {
     match tree {
-        [] => edges_of_selection(model, selection),
+        [] => edges_of_selection(model, drawn, selection),
         [body] => edges_of_body(model, *body),
         [_, _, ..] => Err(BlendError::SeveralBodies),
     }
@@ -169,8 +171,12 @@ fn edges_of_body(model: &Model, body: FeatureId) -> Result<EdgeSource, BlendErro
     })
 }
 
-fn edges_clicked_after(model: &Model, left_out: Vec<Pickable>) -> Result<EdgeSource, BlendError> {
-    match body_selection::standing_bodies(model) {
+fn edges_clicked_after(
+    model: &Model,
+    drawn: Drawn<'_>,
+    left_out: Vec<Pickable>,
+) -> Result<EdgeSource, BlendError> {
+    match body_selection::standing_bodies(model, drawn) {
         Standing::Only(body) => {
             bodies::shown(model.evaluation(), body).ok_or(BlendError::NoShape { body })?;
             Ok(EdgeSource {
@@ -186,7 +192,11 @@ fn edges_clicked_after(model: &Model, left_out: Vec<Pickable>) -> Result<EdgeSou
     }
 }
 
-fn edges_of_selection(model: &Model, selection: &Selection) -> Result<EdgeSource, BlendError> {
+fn edges_of_selection(
+    model: &Model,
+    drawn: Drawn<'_>,
+    selection: &Selection,
+) -> Result<EdgeSource, BlendError> {
     let mut body = None;
     let mut around = Vec::new();
     let mut picked = Vec::new();
@@ -224,7 +234,7 @@ fn edges_of_selection(model: &Model, selection: &Selection) -> Result<EdgeSource
     }
 
     let Some(body) = body else {
-        return edges_clicked_after(model, left_out);
+        return edges_clicked_after(model, drawn, left_out);
     };
     let mut seen: BTreeSet<EdgeName> = around.iter().copied().collect();
 

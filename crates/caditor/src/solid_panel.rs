@@ -31,7 +31,9 @@ use crate::{
     selection::{self, Pickable, Selection},
     sketch_placement::{self, FaceChoice},
     solid_tools::{self, DEFAULT_BACKWARD_ANGLE, DEFAULT_PARTIAL_ANGLE, RegionError},
-    sweep_tools, widgets,
+    sweep_tools,
+    visibility::Drawn,
+    widgets,
 };
 
 pub const DISTANCE_SALT: &str = "distance";
@@ -205,6 +207,7 @@ const FAR_PAST_THE_BODY_TIMES: f64 = 10.0;
 
 struct Panel<'a> {
     model: &'a Model,
+    drawn: Drawn<'a>,
     selection: &'a Selection,
     feature: &'a Feature,
     solid: &'a SolidFeature,
@@ -1661,7 +1664,7 @@ impl Panel<'_> {
         self.combo(ui, "operation", operation_name(operation), |panel| {
             let target = operation.target().or_else(|| {
                 solid_tools::default_target(
-                    panel.document(),
+                    panel.drawn,
                     panel.model.evaluation(),
                     panel.solid,
                     &bodies,
@@ -2692,7 +2695,7 @@ fn operation_name(operation: BodyOperation) -> &'static str {
 
 pub fn show(
     ui: &mut Ui,
-    model: &Model,
+    (model, drawn): (&Model, Drawn<'_>),
     selection: &Selection,
     actions: &mut Vec<Action>,
     feature: &Feature,
@@ -2701,6 +2704,7 @@ pub fn show(
 ) {
     let mut panel = Panel {
         model,
+        drawn,
         selection,
         feature,
         solid,

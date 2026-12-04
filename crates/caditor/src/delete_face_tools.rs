@@ -15,16 +15,18 @@ use crate::{
     queued,
     selection::{Pickable, Selection},
     shell_tools::FaceSource,
+    visibility::Drawn,
 };
 
 pub const TITLE: &str = "Delete face";
 
 pub fn selected_faces(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     tree: &[FeatureId],
 ) -> Result<FaceSource, FaceToolError> {
-    offset_face_tools::faces_of_one_body(model, selection, tree, FacePurpose::Delete)
+    offset_face_tools::faces_of_one_body(model, drawn, selection, tree, FacePurpose::Delete)
 }
 
 pub fn create(

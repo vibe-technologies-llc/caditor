@@ -18,7 +18,7 @@ use caditor_kernel::{
 };
 use caditor_sketch::{Reference, Sketch};
 
-use crate::{editing, visibility};
+use crate::{editing, visibility::Drawn};
 
 pub const REACH_BUDGET: Duration = if cfg!(test) {
     Duration::from_secs(60)
@@ -33,29 +33,31 @@ const SLAB_PER_SIZE: f64 = 1e-3;
 const SLAB_FLOOR: f64 = 1e3 * LINEAR_RESOLUTION;
 
 pub fn reached_body(
-    document: &Document,
+    drawn: Drawn<'_>,
     evaluation: &Evaluation,
     parameters: &ParameterValues,
     solid: &SolidFeature,
 ) -> Option<FeatureId> {
     let deadline = Instant::now() + REACH_BUDGET;
-    reaches(document, evaluation, parameters, solid, deadline, None)?
+    reaches(drawn, evaluation, parameters, solid, deadline, None)?
         .most()
         .map(|reached| reached.body)
 }
 
 pub fn reaches(
-    document: &Document,
+    drawn: Drawn<'_>,
     evaluation: &Evaluation,
     parameters: &ParameterValues,
     solid: &SolidFeature,
     deadline: Instant,
     footprint_of: Option<FeatureId>,
 ) -> Option<Reaches> {
+    let document = drawn.document();
     let sketch_result = evaluation
         .feature(solid.sketch())
         .and_then(|status| status.result.as_deref())
         .and_then(FeatureResult::sketch);
+
     let sketch = sketch_result
         .map(|result| &result.geometry)
         .or_else(|| editing::edited_sketch(document, solid.sketch()))?;
@@ -65,7 +67,7 @@ pub fn reaches(
     let shown: Vec<Standing<'_>> = document
         .bodies_standing_in(evaluation)
         .into_iter()
-        .filter(|body| visibility::is_shown(document, *body))
+        .filter(|body| drawn.body(*body))
         .filter_map(|body| Standing::of(evaluation, body))
         .collect();
     let examined: Vec<FeatureId> = shown.iter().map(|body| body.body).collect();

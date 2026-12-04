@@ -18,6 +18,7 @@ use crate::{
     reference_picking::{Picking, Slot},
     selection::{Pickable, Selection},
     split_tools::{self, SplitError},
+    visibility::Drawn,
 };
 
 pub const TITLE: &str = "Split face";
@@ -96,6 +97,7 @@ fn without_faces(selection: &Selection) -> Selection {
 
 pub fn source(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     tree: &[FeatureId],
 ) -> Result<SplitFaceSource, SplitFaceError> {
@@ -117,7 +119,7 @@ pub fn source(
             bodies::shown(model.evaluation(), body).ok_or(SplitFaceError::NoShape { body })?;
             body
         }
-        None => only_body(model, tree)?,
+        None => only_body(model, drawn, tree)?,
     };
 
     let rest = without_faces(selection);
@@ -146,8 +148,12 @@ pub fn source(
     })
 }
 
-fn only_body(model: &Model, tree: &[FeatureId]) -> Result<FeatureId, SplitFaceError> {
-    match body_selection::tree_or_standing(model, tree) {
+fn only_body(
+    model: &Model,
+    drawn: Drawn<'_>,
+    tree: &[FeatureId],
+) -> Result<FeatureId, SplitFaceError> {
+    match body_selection::tree_or_standing(model, drawn, tree) {
         Standing::Only(body) => {
             bodies::shown(model.evaluation(), body).ok_or(SplitFaceError::NoShape { body })?;
             Ok(body)

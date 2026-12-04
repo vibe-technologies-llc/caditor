@@ -12,6 +12,7 @@ use crate::{
     model::{Action, Model},
     reference_picking::Slot,
     selection::Selection,
+    visibility::Drawn,
     widgets,
 };
 
@@ -92,6 +93,7 @@ pub fn with_length_value(length: &CoilLength, index: usize, value: Expression) -
 
 struct Panel<'a> {
     model: &'a Model,
+    drawn: Drawn<'a>,
     selection: &'a Selection,
     feature: &'a Feature,
     coil: &'a Coil,
@@ -296,9 +298,10 @@ impl Panel<'_> {
             operation: self.coil.operation,
             ids: ("coil-operation", "coil-body"),
         };
-        let chosen = feature_fields::body_operation_rows(ui, self.model, &rows, |operation| {
-            self.change(coil_tools::with_operation(self.coil, operation))
-        });
+        let chosen =
+            feature_fields::body_operation_rows(ui, (self.model, self.drawn), &rows, |operation| {
+                self.change(coil_tools::with_operation(self.coil, operation))
+            });
 
         self.actions.extend(chosen);
     }
@@ -306,7 +309,7 @@ impl Panel<'_> {
 
 pub fn show(
     ui: &mut Ui,
-    model: &Model,
+    (model, drawn): (&Model, Drawn<'_>),
     selection: &Selection,
     actions: &mut Vec<Action>,
     feature: &Feature,
@@ -314,6 +317,7 @@ pub fn show(
 ) {
     let mut panel = Panel {
         model,
+        drawn,
         selection,
         feature,
         coil,

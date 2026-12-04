@@ -21,7 +21,7 @@ use crate::{
     pattern_tools,
     reference_picking::{self, Picking, Slot},
     selection::Selection,
-    visibility::{self, PrincipalSet},
+    visibility::{self, Drawn, PrincipalSet},
     widgets::{self, FIELD_WIDTH, Named, Tone},
 };
 
@@ -678,7 +678,7 @@ pub struct OperationRows {
 
 pub fn body_operation_rows<E: Display>(
     ui: &mut Ui,
-    model: &Model,
+    (model, drawn): (&Model, Drawn<'_>),
     rows: &OperationRows,
     change: impl Fn(BodyOperation) -> Result<Transaction, E>,
 ) -> Vec<Action> {
@@ -693,13 +693,7 @@ pub fn body_operation_rows<E: Display>(
     let bodies = document.bodies_before_in(feature, model.evaluation());
     let target = operation
         .target()
-        .or_else(|| {
-            bodies
-                .iter()
-                .copied()
-                .rev()
-                .find(|body| crate::visibility::is_shown(document, *body))
-        })
+        .or_else(|| bodies.iter().copied().rev().find(|body| drawn.body(*body)))
         .or_else(|| bodies.last().copied());
 
     widgets::caption(ui, "Result");

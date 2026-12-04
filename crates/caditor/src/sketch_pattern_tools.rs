@@ -21,6 +21,7 @@ use crate::{
     selection::{Pickable, Selection},
     sweep_tools,
     units::LengthUnit,
+    visibility::Drawn,
 };
 
 pub const DEFAULT_CURVE_COUNT: f64 = 4.0;
@@ -270,6 +271,7 @@ fn holds_only_sketch_geometry(selection: &Selection) -> bool {
 
 pub fn source(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     (tree, rows): (&[FeatureId], &[FeatureId]),
     shape: Shape,
@@ -283,7 +285,7 @@ pub fn source(
                 .bodies_standing_in(model.evaluation())
                 .into_iter()
                 .rev()
-                .find(|body| crate::visibility::is_shown(document, *body))
+                .find(|body| drawn.body(*body))
                 .ok_or(SketchSourceError::NoBody)?,
             Vec::new(),
         ),

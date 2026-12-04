@@ -17,6 +17,7 @@ use crate::{
     reference_picking::{Picking, Slot},
     selection::{Pickable, Selection},
     sketch_placement::{self, FaceChoice},
+    visibility::Drawn,
 };
 
 pub const TITLE: &str = "Split body";
@@ -177,6 +178,7 @@ pub fn chosen_along(
 
 pub fn source(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     tree: &[FeatureId],
 ) -> Result<SplitSource, SplitError> {
@@ -196,7 +198,7 @@ pub fn source(
     }
 
     let face = chosen.as_ref().and_then(|(_, face)| *face);
-    let body = move_tools::chosen_or_only_body(model, selection, tree, face, NO_BODY)?;
+    let body = move_tools::chosen_or_only_body(model, drawn, selection, tree, face, NO_BODY)?;
     Ok(SplitSource {
         body,
         along: chosen.map(|(along, _)| along),

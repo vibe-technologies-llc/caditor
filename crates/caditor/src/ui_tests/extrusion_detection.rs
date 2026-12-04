@@ -465,13 +465,13 @@ fn a_partial_revolve_detects_a_body_only_when_its_angle_reaches_it() {
     };
 
     let short = crate::body_reach::reached_body(
-        harness.document(),
+        harness.drawn(),
         harness.model.evaluation(),
         harness.model.parameters(),
         &make(45.0),
     );
     let long = crate::body_reach::reached_body(
-        harness.document(),
+        harness.drawn(),
         harness.model.evaluation(),
         harness.model.parameters(),
         &make(270.0),

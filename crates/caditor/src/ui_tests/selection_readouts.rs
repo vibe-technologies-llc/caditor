@@ -121,6 +121,7 @@ fn a_changed_angle_or_length_unit_works_the_selection_size_out_again() {
             .selection_offers
             .refresh(
                 &harness.model,
+                harness.workspace.viewport.drawn(harness.model.document()),
                 harness.workspace.viewport.selection(),
                 &harness.workspace.editing,
                 (&[], &[]),
@@ -175,6 +176,7 @@ fn a_large_selection_is_counted_whole_but_described_and_measured_only_in_part() 
         .selection_offers
         .refresh(
             &harness.model,
+            harness.workspace.viewport.drawn(harness.model.document()),
             harness.workspace.viewport.selection(),
             &harness.workspace.editing,
             (&[], &[]),

@@ -982,8 +982,8 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   middle) it uses the projected point. One undo takes the drawing and its projections away together.
   Candidates come from `BodySnaps`, a cache per sketch session of corners (one sharing its name with
   another vertex is left out, as Project refuses it) and non-seam edges, held in `ViewportState`
-  behind an `Arc`, rebuilt only when the edited sketch, its plane or a shown body's result `Arc`
-  changes (`Basis`), and shared with `Drawing` (`Drawing::use_bodies`), a grab and the constraint
+  behind an `Arc`, rebuilt only when the edited sketch, its plane or the result `Arc` of a drawn body
+  (`visibility::Drawn`, so one isolation leaves out gives no snap) changes (`Basis`), and shared with `Drawing` (`Drawing::use_bodies`), a grab and the constraint
   offers. A placement made from an older cache (its `generation`) lands free.
   Each body keeps the sketch-plane bounds of its items and each arc or spline edge its own
   (`Bounds`, built with the cache); a scan (`point_within`, `edge_within`) first projects a bound's four corners and

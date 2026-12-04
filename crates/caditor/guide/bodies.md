@@ -9,8 +9,10 @@ To focus on one or more bodies without changing the model or undo history, use
 {command:view.isolate_body} (also on a body's **⋯** or right-click menu). Other bodies are hidden
 only for this view until you click the **Isolated** chip in the status bar or run
 {command:view.exit_isolate}. While they are hidden they are left out as hidden bodies are: selecting
-all, inverting or selecting similar faces never takes them, Measure and Interference leave them out,
-face analyses ignore them, and a screen reader hears only the bodies shown.
+all, inverting or selecting similar faces never takes them, a sketch offers no snaps on them, tools
+started with nothing selected (Fillet, Shell, Move and the like) work on the bodies left in view,
+Measure and Interference leave them out, face analyses ignore them, and a screen reader hears only
+the bodies shown.
 
 An extrusion, revolve or sweep set to make **A body each** (its **Separate pieces** row) lists one
 body per separate piece, named after the feature and the sketch curve that drew the piece, such as

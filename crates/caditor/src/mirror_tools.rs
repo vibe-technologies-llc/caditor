@@ -18,6 +18,7 @@ use crate::{
     queued::{self, Pending},
     reference_picking::{Picking, Slot},
     selection::{Pickable, Selection},
+    visibility::Drawn,
 };
 
 pub const TITLE: &str = "Mirror body";
@@ -278,6 +279,7 @@ fn hover(document: &Document, source: &MirrorSource, subject: String) -> String 
 
 pub fn source(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     (tree, rows): (&[FeatureId], &[FeatureId]),
 ) -> Result<MirrorStart, MirrorToolError> {
@@ -293,7 +295,7 @@ pub fn source(
         && selection.iter().all(|pickable| pickable.body().is_none());
 
     if nothing_named {
-        return match crate::body_selection::standing_bodies(model) {
+        return match crate::body_selection::standing_bodies(model, drawn) {
             crate::body_selection::Standing::None => Err(MirrorToolError::from(
                 move_tools::BodyChoiceError::Nothing {
                     instruction: NO_BODY,

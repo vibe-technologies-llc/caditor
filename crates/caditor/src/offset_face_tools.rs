@@ -19,6 +19,7 @@ use crate::{
     queued::{self, Pending},
     selection::{Pickable, Selection},
     shell_tools::FaceSource,
+    visibility::Drawn,
 };
 
 pub const DEFAULT_DISTANCE: f64 = 1.0;
@@ -74,18 +75,20 @@ impl Reason for FaceToolError {
 
 pub fn selected_faces(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     tree: &[FeatureId],
 ) -> Result<FaceSource, FaceToolError> {
-    faces_of_one_body(model, selection, tree, FacePurpose::Move)
+    faces_of_one_body(model, drawn, selection, tree, FacePurpose::Move)
 }
 
 pub fn only_body(
     model: &Model,
+    drawn: Drawn<'_>,
     tree: &[FeatureId],
     purpose: FacePurpose,
 ) -> Result<FeatureId, FaceToolError> {
-    match body_selection::tree_or_standing(model, tree) {
+    match body_selection::tree_or_standing(model, drawn, tree) {
         Standing::Only(body) => {
             bodies::shown(model.evaluation(), body).ok_or(FaceToolError::NoShape)?;
             Ok(body)
@@ -97,6 +100,7 @@ pub fn only_body(
 
 pub fn faces_of_one_body(
     model: &Model,
+    drawn: Drawn<'_>,
     selection: &Selection,
     tree: &[FeatureId],
     purpose: FacePurpose,
@@ -122,7 +126,7 @@ pub fn faces_of_one_body(
             bodies::shown(model.evaluation(), body).ok_or(FaceToolError::NoShape)?;
             body
         }
-        None => only_body(model, tree, purpose)?,
+        None => only_body(model, drawn, tree, purpose)?,
     };
     Ok(FaceSource {
         body,

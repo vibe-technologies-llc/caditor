@@ -29,6 +29,7 @@ use crate::{
     solid_tools::{self, Reach},
     sweep_tools, thread_tools,
     units::LengthUnit,
+    visibility::Drawn,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -472,8 +473,8 @@ pub fn sweep_built(
 
     let operation = asked_operation.unwrap_or_else(|| {
         solid_tools::default_operation(
-            document,
             Reach {
+                drawn: Drawn::new(document, None),
                 evaluation,
                 parameters: &values,
             },

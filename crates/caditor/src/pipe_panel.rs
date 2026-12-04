@@ -12,7 +12,9 @@ use crate::{
     reference_picking::Slot,
     selection::Selection,
     solid_panel::PATH,
-    sweep_tools, widgets,
+    sweep_tools,
+    visibility::Drawn,
+    widgets,
 };
 
 pub const SECTION: &str = "Section";
@@ -38,6 +40,7 @@ fn shape_hover(shape: PipeShape) -> &'static str {
 
 struct Panel<'a> {
     model: &'a Model,
+    drawn: Drawn<'a>,
     selection: &'a Selection,
     feature: &'a Feature,
     pipe: &'a Pipe,
@@ -195,9 +198,10 @@ impl Panel<'_> {
             operation: self.pipe.operation,
             ids: ("pipe-operation", "pipe-body"),
         };
-        let chosen = feature_fields::body_operation_rows(ui, self.model, &rows, |operation| {
-            self.change(pipe_tools::with_operation(self.pipe, operation))
-        });
+        let chosen =
+            feature_fields::body_operation_rows(ui, (self.model, self.drawn), &rows, |operation| {
+                self.change(pipe_tools::with_operation(self.pipe, operation))
+            });
 
         self.actions.extend(chosen);
     }
@@ -205,7 +209,7 @@ impl Panel<'_> {
 
 pub fn show(
     ui: &mut Ui,
-    model: &Model,
+    (model, drawn): (&Model, Drawn<'_>),
     selection: &Selection,
     actions: &mut Vec<Action>,
     feature: &Feature,
@@ -213,6 +217,7 @@ pub fn show(
 ) {
     let mut panel = Panel {
         model,
+        drawn,
         selection,
         feature,
         pipe,

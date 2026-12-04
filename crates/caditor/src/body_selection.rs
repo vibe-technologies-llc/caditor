@@ -13,7 +13,7 @@ use crate::{
     selection::{Pickable, Selection, SelectionFilter},
     selection_sets,
     similar::{self, Shape},
-    visibility::{self, Drawn},
+    visibility::Drawn,
 };
 
 pub const IN_SKETCH: &str = "Finish the sketch first; faces, edges and vertices of bodies are not selectable while one is edited";
@@ -150,13 +150,10 @@ pub enum Standing {
     Several,
 }
 
-pub fn standing_bodies(model: &Model) -> Standing {
-    let document = model.document();
-    let standing = document.bodies_standing_in(model.evaluation());
+pub fn standing_bodies(model: &Model, drawn: Drawn<'_>) -> Standing {
+    let standing = model.document().bodies_standing_in(model.evaluation());
 
-    let mut shown = standing
-        .into_iter()
-        .filter(|body| visibility::is_shown(document, *body));
+    let mut shown = standing.into_iter().filter(|body| drawn.body(*body));
     match (shown.next(), shown.next()) {
         (None, _) => Standing::None,
         (Some(only), None) => Standing::Only(only),
@@ -164,7 +161,7 @@ pub fn standing_bodies(model: &Model) -> Standing {
     }
 }
 
-pub fn tree_or_standing(model: &Model, tree: &[FeatureId]) -> Standing {
+pub fn tree_or_standing(model: &Model, drawn: Drawn<'_>, tree: &[FeatureId]) -> Standing {
     let document = model.document();
     let standing = document.bodies_standing_in(model.evaluation());
     let chosen: Vec<FeatureId> = tree
@@ -176,7 +173,7 @@ pub fn tree_or_standing(model: &Model, tree: &[FeatureId]) -> Standing {
     match chosen.as_slice() {
         [only] => Standing::Only(*only),
         [_, _, ..] => Standing::Several,
-        [] => standing_bodies(model),
+        [] => standing_bodies(model, drawn),
     }
 }
 

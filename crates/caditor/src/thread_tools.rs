@@ -17,6 +17,7 @@ use crate::{
     queued::{self, Pending},
     selection::{Pickable, Selection},
     sketch_placement,
+    visibility::Drawn,
 };
 
 pub const TITLE: &str = "Thread";
@@ -74,11 +75,15 @@ pub enum ThreadStart {
     ChooseFace,
 }
 
-pub fn start(model: &Model, selection: &Selection) -> Result<ThreadStart, ThreadToolError> {
+pub fn start(
+    model: &Model,
+    drawn: Drawn<'_>,
+    selection: &Selection,
+) -> Result<ThreadStart, ThreadToolError> {
     if !selection.is_empty() {
         return selected_face(model, selection).map(ThreadStart::Face);
     }
-    match body_selection::standing_bodies(model) {
+    match body_selection::standing_bodies(model, drawn) {
         Standing::Only(body) => {
             bodies::shown(model.evaluation(), body).ok_or(ThreadToolError::NoShape)?;
             Ok(ThreadStart::ChooseFace)

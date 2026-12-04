@@ -16,6 +16,7 @@ use crate::{
     projecting::{self, Surroundings},
     selection::{Axis, Pickable},
     sketch_status::up_to_date_result,
+    visibility::Drawn,
 };
 
 const CORNER_TOLERANCE: f64 = 1e-6;
@@ -72,6 +73,10 @@ impl Surroundings for Seen<'_> {
         up_to_date_result(self.evaluation, feature.id())
             .map(|result| Displayed::Borrowed(&result.geometry))
             .or_else(|| feature.kind.sketch().map(Displayed::Borrowed))
+    }
+
+    fn drawn(&self) -> Drawn<'_> {
+        Drawn::new(self.document, None)
     }
 }
 

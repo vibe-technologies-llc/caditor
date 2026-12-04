@@ -571,7 +571,16 @@ paths:
   isolation), Select all, inverse, similar and whole body (the tree's too), box and paint selection,
   selection pruning (`Pickable::is_available`, rechecked when `isolated_revision` changes), the
   analyses and Reach's occluders (`analysis::shown_meshes`), interference (`Bodies::of`, its
-  `Inputs` holding the isolation) and the Measure mass cards (`ui_tests/isolation.rs`).
+  `Inputs` holding the isolation), the Measure mass cards, the sketch body snaps
+  (`BodySnaps::refreshed`), the bodies the tools start from with nothing selected
+  (`body_selection::standing_bodies` and `tree_or_standing`, so `Offers::of` takes the `Drawn` and
+  `SelectionOffers` keys on the isolation), the combine, solid, hole, rib, pattern and sketch pattern
+  tools and the operation target of the feature panels (`feature_fields::body_operation_rows`), the
+  bodies an extrusion is judged to reach (`Reach::drawn`, `body_reach::reaches`), the reach of
+  projected datums (`projecting::Isolating`, the `Surroundings` the viewport passes) and a restored
+  selection set (`selection_sets::choose`), all in `ui_tests/isolation.rs`. The headless MCP server
+  has no isolation and passes `Drawn::new(document, None)`, as do the hole placement's projection of a
+  picked item and the background reach question of a reversed extrusion (`ReversalQuestion`).
 - Double-clicking (or pressing Enter on a keyboard highlight) outside sketch editing and outside
   in-view choosing (`!editing.context().is_choosing()`) opens the owning sketch for
   `Pickable::SketchEntity` and `Pickable::SketchRegion` (`EditingCommand::Enter`) and opens the
