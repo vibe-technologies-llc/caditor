@@ -156,22 +156,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   least step is raised. Unreproduced in a test. Leave the value as it was until the pointer moves.
   Done when `ui_tests.rs`'s `press_without_moving` on a reach arrow beside a face and on a value
   below the least step leaves the document unchanged (builder).
-- [low · easy] The open solid panel's "Edit the sketch" does nothing for a suppressed or rolled-back
-  sketch (`solid_panel.rs:434`; `enter` returns silently). Disable it with the tree's reason. Done
-  when the click on a suppressed sketch gives that reason (builder).
-- [low · easy] Switching Result away from Remove from body leaves Also cuts (or the operation body)
-  picking with no row to stop it (`solid_panel.rs:1597`), each click then refused. Stop the slot's
-  picking when the Result combo applies. Done when after the switch `reference_picking::current`
-  is none (builder).
-- [low · easy] Up to face, Along, Turn up to and Start on face turn every selection refusal into
-  picking (`solid_panel.rs:583`, `:917`, `:1141`, `:1209`), so a selected plane made later is
-  ignored without its `TargetError` words. Start picking only for `NoneSelected`. Done when picking
-  Up to face with a later datum plane selected shows its refusal (builder).
-- [low · medium] A negative extrusion distance runs `reversing::flipping_solid`'s 150 ms reach check
-  (`body_reach.rs:23`) once for the draft and again for the commit (`solid_panel.rs:645`), so on
-  a heavy body the preview can say Add and the commit Remove, and each keystroke can hold the frame
-  that long. Commit the transaction the draft was built from and take the check off the UI thread.
-  Done when the commit reuses the draft's verdict (builder).
 
 ## Technical drawings
 
