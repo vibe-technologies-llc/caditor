@@ -212,11 +212,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Interface
 
-- [medium · easy] A queued command vanishes when the awaited recompute's followed readings move the
-  revision: `poll_recomputer` (`model.rs:2089`) bumps it after the report, and `Queue::follow`
-  (`queued.rs:166`) carries only a `ConstraintCheck`, so with a measured parameter a Move pressed
-  during the recompute never starts and nothing says so. Follow every queued kind over a readings
-  bump. Done when a UI test with a measurement and a queued Move starts the Move (builder).
 - [medium · easy] Restore defaults on Graphics promises "vsync on, matching the display's frame
   rate … standard shading" (`preferences.rs:239`); the defaults are No limit and Enhanced, and the
   adapter going back to Auto is not said. Build the words from `Graphics::default()`. Done when a
@@ -231,13 +226,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   `system_settings::store` (`system_settings.rs:53`) writes atomics and wakes nothing, so a change
   in the desktop, or its first answer at startup, shows only at the next mouse or key event. Wake
   the event loop on a change. Done when a stored change requests a redraw (builder).
-- [medium · easy] Clicking Undo or Redo while a feature value field holds typed text redoes the
-  undone step: the field commits as it loses focus in the same frame, the toolbar's `Undo` is pushed
-  first (`app.rs:867`, panels at `:1053`) and the field's whole-kind `SetFeatureKind`, built from
-  the document before the undo, applies after it, putting the undone value back and clearing redo
-  while the notice says "Undid …". Let the commit run first or drop it, or refuse an `Apply` built
-  on an older revision. Done when a UI test typing in a field and clicking Undo undoes the step
-  and keeps or drops the typed value visibly (builder).
 - [medium · easy] Fit view and the spoken position read the committed bodies while a move or
   feature draft is drawn elsewhere (`model_bounds`, `scene.rs:4082`; `scene_description.rs:296`),
   so a body previewed 500 mm away stays out of the fitted view. Fit the placed and drafted meshes
