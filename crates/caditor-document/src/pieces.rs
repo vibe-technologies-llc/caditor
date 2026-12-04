@@ -1,5 +1,5 @@
 use caditor_geometry::Ray;
-use caditor_kernel::{Curve, Edge, EdgeId, FaceId, ReferenceError, Sense, Solid};
+use caditor_kernel::{Curve, Edge, EdgeId, FaceId, FaceReference, ReferenceError, Sense, Solid};
 
 use crate::tolerance;
 
@@ -104,6 +104,12 @@ fn one_curve(first: &Curve, other: &Curve) -> bool {
         }
         _ => first == other,
     }
+}
+
+pub fn face_pieces(solid: &Solid, reference: &FaceReference) -> Resolution<FaceId> {
+    Resolution::of(reference.resolve(solid), |pieces| {
+        pieces_of_one_face(solid, pieces)
+    })
 }
 
 pub(crate) fn pieces_of_one_face(solid: &Solid, pieces: &[FaceId]) -> bool {

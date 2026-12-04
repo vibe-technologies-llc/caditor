@@ -1,5 +1,7 @@
 use caditor_document::{
-    BodyOperation, Extrude, ExtrudeExtent, FeatureKind, RegionChoice, SolidFeature,
+    BodyOperation, Combine, CombineOperation, Edit, Extrude, ExtrudeExtent, FeatureId, FeatureKind,
+    Move, RegionChoice, SolidFeature, Split, SplitAlong, Transaction, TransactionBuilder,
+    TurnCentre,
 };
 use caditor_expression::Expression;
 use caditor_geometry::{Plane, Point2, Point3, Vector3};
@@ -399,5 +401,216 @@ fn leaving_a_sketch_for_a_feature_built_on_it_is_quiet_and_starting_another_says
     assert_eq!(
         harness.model.notice().map(|notice| notice.text.as_str()),
         Some("Finished Sketch 1 to start a new sketch.")
+    );
+}
+
+fn extruded_outline(
+    transaction: &mut TransactionBuilder<'_>,
+    name: &str,
+    outline: Sketch,
+    height: &str,
+) -> FeatureId {
+    let sketch = transaction.add_feature(format!("{name} outline"), FeatureKind::from(outline));
+    transaction.add_feature(
+        name,
+        FeatureKind::Solid(SolidFeature::Extrude(Extrude {
+            sketch,
+            regions: RegionChoice::All,
+            extent: ExtrudeExtent::one_side(Expression::parse_stored(height).unwrap(), false),
+            operation: BodyOperation::NewBody,
+            start: None,
+            other_bodies: Vec::new(),
+            taper: None,
+            wall: None,
+            direction: None,
+        })),
+    )
+}
+
+fn moved_along_x(body: FeatureId, distance: &str) -> FeatureKind {
+    let zero = |unit: &str| Expression::parse_stored(&format!("0 {unit}")).unwrap();
+
+    FeatureKind::Move(Move {
+        body,
+        more_bodies: Vec::new(),
+        offset: [
+            Expression::parse_stored(distance).unwrap(),
+            zero("mm"),
+            zero("mm"),
+        ],
+        turn: [zero("deg"), zero("deg"), zero("deg")],
+        copy: false,
+        about: TurnCentre::Origin,
+        frame: None,
+    })
+}
+
+struct SplitRing {
+    ring: FeatureId,
+    half: FeatureId,
+    moved: FeatureId,
+}
+
+fn split_and_moved_ring(harness: &mut Harness) -> SplitRing {
+    let mut ring = Sketch::new(Plane::XY);
+    let mut tool = Sketch::new(Plane::XY);
+
+    ring.add_circle(Point2::ZERO, 10.0);
+    ring.add_circle(Point2::ZERO, 6.0);
+    rectangle(&mut tool, Point2::new(0.0, -15.0), Point2::new(20.0, 15.0));
+
+    let mut transaction = harness.document().transaction("Build");
+
+    let ring = extruded_outline(&mut transaction, "Ring", ring, "4 mm");
+    let tool = extruded_outline(&mut transaction, "Tool", tool, "6 mm");
+
+    let half = transaction.add_feature(
+        "Split 1",
+        FeatureKind::Split(Split {
+            body: ring,
+            along: SplitAlong::Body(tool),
+            flipped: false,
+        }),
+    );
+    let moved = transaction.add_feature("Move 1", moved_along_x(half, "5 mm"));
+
+    harness.perform(Action::Apply(transaction.finish()));
+    harness.settle();
+    harness.frame();
+    harness.frame();
+    SplitRing { ring, half, moved }
+}
+
+fn face_of(harness: &mut Harness, body: FeatureId, ending: &str) -> Pickable {
+    let pickables: Vec<Pickable> = harness.built().picks.pickables().collect();
+
+    pickables
+        .into_iter()
+        .find(|pickable| {
+            matches!(pickable, Pickable::Face { body: on, .. } if *on == body)
+                && pickable
+                    .describe(harness.document(), harness.model.evaluation())
+                    .ends_with(ending)
+        })
+        .unwrap_or_else(|| panic!("a face of the body ending with {ending:?} is pickable"))
+}
+
+#[test]
+fn a_sketch_on_a_cut_face_of_a_split_and_moved_ring_attaches_and_follows_the_move() {
+    let mut harness = Harness::new();
+
+    let SplitRing { half, moved, .. } = split_and_moved_ring(&mut harness);
+    let cut = face_of(&mut harness, half, "part 1 of 2");
+
+    assert_eq!(harness.model.evaluation().failed_count(), 0);
+
+    harness.select([cut]);
+    harness.click("New sketch");
+    harness.settle();
+
+    let sketch = harness.editing().expect("the new sketch is edited");
+    let plane = harness.shown(sketch).plane();
+
+    assert_eq!(harness.model.undo_label(), Some("Create Sketch 1"));
+    assert_eq!(attached_body(&harness, sketch), Some(half));
+    assert!((plane.origin().x - 5.0).abs() < 1e-9);
+    assert!((plane.normal() + Vector3::X).length() < 1e-9);
+    assert_eq!(harness.model.evaluation().failed_count(), 0);
+
+    harness.workspace.viewport.advance(CAMERA_SETTLE);
+    harness.frame();
+    harness.use_tool(Key::R);
+    harness.click_at(Point2::new(7.0, 1.0));
+    harness.click_at(Point2::new(9.0, 3.0));
+    harness.click("Finish sketch");
+    harness.perform(Action::Apply(Transaction::single(
+        "Move further",
+        Edit::SetFeatureKind {
+            id: moved,
+            kind: moved_along_x(half, "8 mm"),
+        },
+    )));
+    harness.settle();
+
+    assert!((harness.shown(sketch).plane().origin().x - 8.0).abs() < 1e-9);
+    assert_eq!(harness.model.evaluation().failed_count(), 0);
+}
+
+#[test]
+fn a_cut_face_whose_pieces_lie_in_different_places_is_refused_saying_so() {
+    let mut harness = Harness::new();
+
+    let SplitRing { ring, half, .. } = split_and_moved_ring(&mut harness);
+    let mut transaction = harness.document().transaction("Join");
+
+    transaction.add_feature(
+        "Combine 1",
+        FeatureKind::Combine(Combine::new(ring, half, CombineOperation::Join)),
+    );
+    harness.perform(Action::Apply(transaction.finish()));
+    harness.settle();
+    harness.frame();
+    harness.frame();
+
+    let cut = face_of(&mut harness, ring, "part 1 of 4");
+    let features = harness.document().features().len();
+
+    assert_eq!(harness.model.evaluation().failed_count(), 0);
+
+    harness.select([cut]);
+    harness.click("New sketch");
+    harness.settle();
+
+    assert_eq!(harness.editing(), None);
+    assert_eq!(harness.document().features().len(), features);
+    assert_eq!(
+        harness.model.notice().map(|notice| notice.text.as_str()),
+        Some(
+            "New sketch: The selected face is one of 4 pieces sharing its name in different \
+             places, and nothing tells them apart; select another face or a plane."
+        )
+    );
+
+    let top = face_of(&mut harness, ring, "Ring end face, part 1 of 2");
+
+    harness.select([top]);
+    harness.click("New sketch");
+    harness.settle();
+
+    let sketch = harness
+        .editing()
+        .expect("the sketch on the top in one plane is edited");
+
+    assert_eq!(attached_body(&harness, sketch), Some(ring));
+    assert_eq!(plane_height(&harness, sketch), 4.0);
+    assert_eq!(harness.model.evaluation().failed_count(), 0);
+}
+
+#[test]
+fn a_datum_on_a_corner_shared_by_the_pieces_of_a_cut_face_is_refused_saying_so() {
+    let mut harness = Harness::new();
+
+    let SplitRing { half, .. } = split_and_moved_ring(&mut harness);
+    let corner = harness
+        .built()
+        .picks
+        .pickables()
+        .find(|pickable| matches!(pickable, Pickable::Vertex { body, .. } if *body == half))
+        .expect("a corner of the half is pickable");
+
+    harness.select([corner]);
+
+    let end = harness.document().features().len();
+    let refusal = crate::datum_tools::point_from_selection(
+        &harness.model,
+        harness.workspace.viewport.selection(),
+        end,
+    )
+    .expect_err("a corner the pieces share cannot place a point");
+
+    assert_eq!(
+        refusal.to_string(),
+        "The selected corner is one of 2 corners between the same faces here, and nothing tells \
+         them apart; select another corner"
     );
 }

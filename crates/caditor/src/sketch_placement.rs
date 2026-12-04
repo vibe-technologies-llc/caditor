@@ -1,12 +1,13 @@
 use std::borrow::Cow;
 
 use caditor_document::{
-    Document, Edit, EditError, Evaluation, FaceAttachment, FaceTurn, Feature, FeatureId,
-    FeatureKind, FeatureState, PrincipalPlane, SketchAttachment, SketchFace, SketchFeature,
-    Transaction, body_part, describe_plane, displayed_frame, face_plane,
+    AttachmentError as Unresolved, Document, Edit, EditError, Evaluation, FaceAttachment, FaceTurn,
+    Feature, FeatureId, FeatureKind, FeatureState, PrincipalPlane, Resolution, SketchAttachment,
+    SketchFace, SketchFeature, Transaction, body_part, describe_plane, displayed_frame,
+    face_pieces, face_plane,
 };
 use caditor_geometry::{Plane, Vector3};
-use caditor_kernel::{FaceReference, Solid};
+use caditor_kernel::{FaceId, FaceReference, Solid};
 use caditor_sketch::Sketch;
 
 use crate::{
@@ -103,23 +104,34 @@ pub enum AttachmentError {
     MadeAfter,
     #[error("{}", NOT_FLAT_HERE)]
     NotFlatHere,
+    #[error(
+        "The selected face is one of {pieces} pieces sharing its name in different places, and \
+         nothing tells them apart; select another face or a plane"
+    )]
+    Ambiguous { pieces: usize },
+    #[error(
+        "The selected face is split into {pieces} pieces here, and only a whole face can be \
+         followed; select another face or a plane"
+    )]
+    Pieces { pieces: usize },
 }
 
 impl AttachmentError {
-    pub fn reason(self) -> &'static str {
+    pub fn reason(self) -> Cow<'static, str> {
         match self {
-            Self::Gone => GONE,
-            Self::NotFlat => NOT_FLAT,
-            Self::NotRecomputed => NOT_RECOMPUTED,
-            Self::MadeAfter => FACE_MADE_AFTER,
-            Self::NotFlatHere => NOT_FLAT_HERE,
+            Self::Gone => Cow::Borrowed(GONE),
+            Self::NotFlat => Cow::Borrowed(NOT_FLAT),
+            Self::NotRecomputed => Cow::Borrowed(NOT_RECOMPUTED),
+            Self::MadeAfter => Cow::Borrowed(FACE_MADE_AFTER),
+            Self::NotFlatHere => Cow::Borrowed(NOT_FLAT_HERE),
+            Self::Ambiguous { .. } | Self::Pieces { .. } => Cow::Owned(self.to_string()),
         }
     }
 }
 
 impl Reason for AttachmentError {
     fn reason(&self) -> Cow<'static, str> {
-        Cow::Borrowed(AttachmentError::reason(*self))
+        AttachmentError::reason(*self)
     }
 
     fn pending(&self) -> Option<Pending> {
@@ -247,10 +259,45 @@ pub fn attachment_in(
     let state =
         body_state_in(document, evaluation, choice.body, index).map_err(StateError::face)?;
 
-    let there = reference
-        .resolve(state)
-        .map_err(|_| AttachmentError::MadeAfter)?;
-    FaceAttachment::capture(choice.body, state, there).ok_or(AttachmentError::NotFlatHere)
+    match carried(reference, state)? {
+        Carried::One(there) => {
+            FaceAttachment::capture(choice.body, state, there).ok_or(AttachmentError::NotFlatHere)
+        }
+        Carried::Pieces { reference, pieces } => {
+            let attachment = FaceAttachment {
+                body: choice.body,
+                face: reference,
+            };
+            let plane = attachment.resolve(state).map_err(|error| match error {
+                Unresolved::NotFlat => AttachmentError::NotFlatHere,
+                Unresolved::Ambiguous => AttachmentError::Ambiguous { pieces },
+                Unresolved::Missing => AttachmentError::MadeAfter,
+            })?;
+            Ok((attachment, plane))
+        }
+    }
+}
+
+enum Carried {
+    One(FaceId),
+    Pieces {
+        reference: FaceReference,
+        pieces: usize,
+    },
+}
+
+fn carried(reference: FaceReference, state: &Solid) -> Result<Carried, AttachmentError> {
+    match face_pieces(state, &reference) {
+        Resolution::One(face) => Ok(Carried::One(face)),
+        Resolution::Pieces(pieces) => Ok(Carried::Pieces {
+            reference,
+            pieces: pieces.len(),
+        }),
+        Resolution::Tied(pieces) => Err(AttachmentError::Ambiguous {
+            pieces: pieces.len(),
+        }),
+        Resolution::Missing => Err(AttachmentError::MadeAfter),
+    }
 }
 
 pub fn sketch_face_at(
@@ -297,9 +344,10 @@ pub fn surface_in(
     let state =
         body_state_in(document, evaluation, choice.body, index).map_err(StateError::face)?;
 
-    let there = reference
-        .resolve(state)
-        .map_err(|_| AttachmentError::MadeAfter)?;
+    let there = match carried(reference, state)? {
+        Carried::One(there) => there,
+        Carried::Pieces { pieces, .. } => return Err(AttachmentError::Pieces { pieces }),
+    };
     let face = FaceReference::capture(state, there).ok_or(AttachmentError::Gone)?;
     Ok(FaceAttachment {
         body: choice.body,

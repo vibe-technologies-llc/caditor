@@ -7,7 +7,9 @@ use caditor_document::{
     PrincipalAxis, PrincipalPlane, Transaction,
 };
 use caditor_geometry::{Aabb, Plane, Point3, Vector3};
-use caditor_kernel::{EdgeReference, FaceReference, ReferenceError, Surface, vertex_names};
+use caditor_kernel::{
+    EdgeName, EdgeReference, FaceReference, ReferenceError, Surface, VertexName, vertex_names,
+};
 
 use crate::{
     bodies, body_selection,
@@ -61,9 +63,13 @@ pub enum UnusableSelection {
     #[error("{}", self.text())]
     EdgeNeitherStraightNorRound,
     #[error("{}", self.text())]
+    EdgeAmbiguous { edges: usize },
+    #[error("{}", self.text())]
     CornerState(StateError),
     #[error("{}", self.text())]
     CornerNotFound,
+    #[error("{}", self.text())]
+    CornerAmbiguous { corners: usize },
     #[error("{}", self.text())]
     SketchPointLater,
     #[error("{}", self.text())]
@@ -83,29 +89,42 @@ impl UnusableSelection {
         }
     }
 
-    fn text(self) -> &'static str {
+    fn text(self) -> Cow<'static, str> {
         match self {
             Self::FaceNeitherFlatNorRound => {
-                "The selected face is neither flat nor round, so it gives no plane or axis"
+                "The selected face is neither flat nor round, so it gives no plane or axis".into()
             }
             Self::Face(error) => error.reason(),
-            Self::EdgeState(state) => state.edge(),
+            Self::EdgeState(state) => state.edge().into(),
             Self::EdgeNeitherStraightNorRound => {
                 "The selected edge is neither straight nor round, so it gives no axis or centre"
+                    .into()
             }
-            Self::CornerState(state) => state.corner(),
+            Self::EdgeAmbiguous { edges } => format!(
+                "The selected edge is one of {edges} edges between the same faces here, and \
+                 nothing tells them apart; select another edge"
+            )
+            .into(),
+            Self::CornerState(state) => state.corner().into(),
             Self::CornerNotFound => {
-                "The selected corner is not found where this datum sits in the tree"
+                "The selected corner is not found where this datum sits in the tree".into()
             }
-            Self::SketchPointLater => "Only sketch points made before this datum can place it",
+            Self::CornerAmbiguous { corners } => format!(
+                "The selected corner is one of {corners} corners between the same faces here, \
+                 and nothing tells them apart; select another corner"
+            )
+            .into(),
+            Self::SketchPointLater => {
+                "Only sketch points made before this datum can place it".into()
+            }
             Self::SketchEntityUnsupported => {
-                "Only sketch points and straight lines can place a datum"
+                "Only sketch points and straight lines can place a datum".into()
             }
             Self::CoordinateSystemOrigin => {
-                "Select one of the coordinate system's axes or planes rather than its origin"
+                "Select one of the coordinate system's axes or planes rather than its origin".into()
             }
             Self::AfterThisPoint => {
-                "The selected plane, axis or point comes after this point in the tree"
+                "The selected plane, axis or point comes after this point in the tree".into()
             }
         }
     }
@@ -143,31 +162,35 @@ impl Reason for DatumFromSelectionError {
 }
 
 impl DatumFromSelectionError {
-    fn text(self) -> &'static str {
+    fn text(self) -> Cow<'static, str> {
         match self {
             Self::PlaneChoices => {
                 "Select a plane or flat face to offset (and an axis to turn about), three \
                  points, two planes to lie midway between, an axis and a point, two lines in \
                  one plane, a round or curved edge to stand square to, or a curved face and a \
                  point to touch it nearest"
+                    .into()
             }
-            Self::SeveralStartPlanes => "Select only one plane or flat face to start from",
+            Self::SeveralStartPlanes => "Select only one plane or flat face to start from".into(),
             Self::SeveralTurnAxes => {
-                "Select only one axis, straight edge or round face to turn about"
+                "Select only one axis, straight edge or round face to turn about".into()
             }
             Self::AxisChoices => {
                 "Select one axis, straight edge or round face, two planes or flat faces that \
                  cross, two points, a plane and a point to stand square on, or a curved face \
                  and a point to stand square to it nearest"
+                    .into()
             }
             Self::PointChoices => {
                 "Select one corner, round edge, sphere or torus, sketch point or datum point to \
                  place it at, a face to sit at its centre, a straight or curved edge to measure \
                  along, two lines that cross, a line and a plane, or three planes"
+                    .into()
             }
             Self::FrameChoices => {
                 "Select at most one point for its origin, one axis or straight edge for its X \
                  axis and one plane or flat face for its XY plane"
+                    .into()
             }
             Self::Unusable(unusable) => unusable.text(),
         }
@@ -665,13 +688,13 @@ fn why_unusable(model: &Model, pickable: Pickable, index: usize) -> Option<Unusa
                 Ok(_) => None,
             }
         }
-        Pickable::Edge { body, .. } => Some(match state(body) {
+        Pickable::Edge { body, edge } => Some(match state(body) {
             Some(error) => UnusableSelection::EdgeState(error),
-            None => UnusableSelection::EdgeNeitherStraightNorRound,
+            None => unusable_edge(model, body, edge, index),
         }),
-        Pickable::Vertex { body, .. } => Some(match state(body) {
+        Pickable::Vertex { body, vertex } => Some(match state(body) {
             Some(error) => UnusableSelection::CornerState(error),
-            None => UnusableSelection::CornerNotFound,
+            None => unusable_corner(model, body, vertex.name, index),
         }),
         Pickable::SketchEntity { feature, .. } => {
             Some(if comes_before(model.document(), feature, index) {
@@ -687,6 +710,43 @@ fn why_unusable(model: &Model, pickable: Pickable, index: usize) -> Option<Unusa
             Some(UnusableSelection::AfterThisPoint)
         }
         _ => None,
+    }
+}
+
+fn unusable_edge(
+    model: &Model,
+    body: FeatureId,
+    edge: EdgeName,
+    index: usize,
+) -> UnusableSelection {
+    let resolved = bodies::shown(model.evaluation(), body)
+        .and_then(|shown| EdgeReference::capture(&shown.solid, bodies::find_edge(shown, edge)?))
+        .zip(sketch_placement::body_state_before(model, body, index).ok())
+        .map(|(reference, state)| reference.resolve(state));
+    match resolved {
+        Some(Err(ReferenceError::Missing)) => UnusableSelection::EdgeState(StateError::MadeAfter),
+        Some(Err(ReferenceError::Ambiguous(edges))) => {
+            UnusableSelection::EdgeAmbiguous { edges: edges.len() }
+        }
+        Some(Ok(_)) | None => UnusableSelection::EdgeNeitherStraightNorRound,
+    }
+}
+
+fn unusable_corner(
+    model: &Model,
+    body: FeatureId,
+    vertex: VertexName,
+    index: usize,
+) -> UnusableSelection {
+    let named = sketch_placement::body_state_before(model, body, index).map_or(0, |state| {
+        vertex_names(state)
+            .values()
+            .filter(|name| **name == vertex)
+            .count()
+    });
+    match named {
+        0 | 1 => UnusableSelection::CornerNotFound,
+        corners => UnusableSelection::CornerAmbiguous { corners },
     }
 }
 

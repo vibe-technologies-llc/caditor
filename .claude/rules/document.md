@@ -989,7 +989,8 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   state before the feature, each to a `Resolution` (`pieces.rs`; the panel uses the same terms): one
   match; the pieces of a split edge on one line or circle (a shell face tied between fragments of
   one surface opens all of them); tied between separate ones; missing. A lost or tied reference
-  fails the feature. A blend's edges go through `SplitEdges::follow` (`split_edges.rs`,
+  fails the feature. `face_pieces` gives a `FaceReference`'s `Resolution` in a solid with the same
+  test of one surface, for the app placing sketches and datums on faces (`app-modelling.md`). A blend's edges go through `SplitEdges::follow` (`split_edges.rs`,
   `kernel-naming.md`): an edge whose sketch curve a later trim, split or break cut into pieces
   resolves to the pieces along it (`Resolution::Pieces`), and one only partly traced fails as
   `BlendUnresolved::PartlyFollowed` (the panel shows it as tied). So `Blend::resolve`, `resolutions`

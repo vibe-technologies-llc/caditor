@@ -253,7 +253,7 @@ pub use crate::{
         PictureError, PictureFormat, PixelSize, Sniffed, UnsupportedPicture, picture_format,
         sniff_picture,
     },
-    pieces::{Resolution, Unresolved},
+    pieces::{Resolution, Unresolved, face_pieces},
     pipe::{
         PIPE_SHAPE, Pipe, shape_name as pipe_shape_name, size_name as pipe_size_name,
         stand as pipe_stand,

@@ -1890,6 +1890,16 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   or for a separate piece its making feature, so every face of a piece or a split half can take a
   sketch or a hole. A sketch's row says what it lies on and offers Detach and Place on the
   selection.
+- The face's reference is resolved there through `caditor_document::face_pieces`, the one
+  `Resolution` every feature takes: one face is captured afresh in that state; pieces of one face
+  the reference cannot tell apart (both cut faces of half a split ring share name and neighbours)
+  keep the captured reference and its plane, which `FaceAttachment::resolve` accepts while they lie
+  in one plane, so nothing is told apart by position; pieces in different places are refused as
+  `AttachmentError::Ambiguous` naming how many, and a missing face as made after this point.
+  `surface_at` refuses pieces of one face (`Pieces`), since its users (curved ends, round targets,
+  holes on a curve) need one face. A datum on an edge or corner the state cannot tell apart is
+  refused in the same words for edges and corners (`EdgeAmbiguous`, `CornerAmbiguous`); an edge
+  missing there is made after this point.
 - A sketch started or placed on a face lines its axes up with the world, as Fusion 360 does:
   `sketch_placement::sketch_face_at` (`sketch_face_in` for the MCP server) captures the face and
   turns its frame by `FaceTurn::lining_up_with_the_world`, kept on the `SketchFace` (`document.md`).

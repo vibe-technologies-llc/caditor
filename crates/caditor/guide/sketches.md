@@ -13,7 +13,9 @@ Tab reaches (the same list picks planes in the panels of other tools); Escape or
 moves with that face when the model changes. Its axes line up with the model's: on a face that lies
 flat, x runs along the model's X axis; on a face that stands upright, y runs up along the model's Z
 axis, however the body is turned. Its row in the tree says what it lies on and offers
-Detach and {command:model.place_sketch}.
+Detach and {command:model.place_sketch}. A face cut into pieces that still lie in one plane, such
+as the two cut faces of half a ring, takes a sketch on that plane; pieces of one face that now lie
+in different places, with nothing to tell them apart, are refused, saying so.
 
 ## Editing a sketch
 
