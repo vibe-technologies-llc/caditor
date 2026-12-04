@@ -1,7 +1,7 @@
 use caditor_document::{
     Annotation, AnnotationId, DetailParent, DetailScale, DimensionMeasure, DrawingDimension,
-    DrawnView, EdgePoint, EdgeSpot, MAX_DRAWINGS, Projection, ResolvedPlace, ScaleRatio,
-    SectionPlace, SectionPlane, SheetPlan, StandardView,
+    DrawingId, DrawingNote, DrawnView, EdgePoint, EdgeSpot, MAX_DRAWINGS, NoteLeader, Projection,
+    ResolvedPlace, ScaleRatio, SectionPlace, SectionPlane, SheetPlan, StandardView,
 };
 use caditor_expression::Expression;
 use caditor_geometry::{Point2, Vector2};
@@ -17,7 +17,7 @@ use crate::{
         NEW, NO_ANNOTATIONS, NO_DETAILS, NO_SECTIONS, NONE_YET, RENAME, SHEET_IN_VIEW_NOTE,
         SHEET_TO_PANEL, SHEET_TO_VIEW, TEXT_OFFSET, WORKING, detail_field_id, offset_field_id,
     },
-    model::Action,
+    model::{Action, NoticeKind},
     sheet_canvas::{MOVE_DOWN, MOVE_LEFT, RESET_POSITION, ZOOM_IN},
     sheet_tools::{DIMENSION_TOOL, NOTE_FIELD, PLACE_DIMENSION, PLACE_NOTE, SECOND_EDGE},
 };
@@ -1108,4 +1108,251 @@ fn a_dimension_whose_edge_is_gone_says_why_in_the_panel_and_is_deleted_there() {
     assert!(drawn(&harness).dimensions.is_empty());
     assert!(harness.shows(NO_ANNOTATIONS));
     assert!(harness.has_button(DIMENSION_TOOL));
+}
+
+fn two_drawings_each_with_a_note() -> (Harness, DrawingId, DrawingId) {
+    let mut harness = Harness::new();
+
+    extruded_plate(&mut harness);
+    run_from_palette(&mut harness, "New drawing");
+    harness.frame();
+    run_from_palette(&mut harness, "New drawing");
+    harness.frame();
+
+    let ids: Vec<DrawingId> = harness
+        .document()
+        .drawings()
+        .drawings
+        .iter()
+        .map(|drawing| drawing.id)
+        .collect();
+
+    for (id, text) in ids.iter().zip(["First note", "Second note"]) {
+        let change = harness
+            .document()
+            .changing_drawing(*id, "Add note", |drawing| {
+                let id = drawing.new_annotation_id();
+
+                drawing.notes.push(DrawingNote {
+                    id,
+                    text: text.to_owned(),
+                    at: Point2::new(5.0, 5.0),
+                    leader: None,
+                });
+            })
+            .unwrap();
+
+        harness.perform(Action::Apply(change));
+    }
+    harness.frame();
+    (harness, ids[0], ids[1])
+}
+
+fn note_texts(harness: &Harness, drawing: DrawingId) -> Vec<String> {
+    harness
+        .document()
+        .drawing(drawing)
+        .unwrap()
+        .notes
+        .iter()
+        .map(|note| note.text.clone())
+        .collect()
+}
+
+const KEEP_NOTE_TEXT: &str = "Keep the note's new text";
+
+#[test]
+fn a_note_being_edited_stays_with_its_drawing_when_another_is_chosen() {
+    let (mut harness, first, second) = two_drawings_each_with_a_note();
+
+    harness.workspace.drawings.chosen = Some(first);
+    harness.frame();
+    wait_for_views(&mut harness);
+
+    let over_the_panel = harness.panel_rect("drawings").center();
+
+    harness.wheel_until_shown(
+        over_the_panel,
+        "Note 1: \u{201c}First note\u{201d}",
+        Wheel::Down,
+    );
+    harness.click_button("Change the text of note 1");
+    harness.frame();
+    harness.read_screen();
+
+    assert!(harness.has_button(KEEP_NOTE_TEXT));
+
+    harness.workspace.drawings.chosen = Some(second);
+    harness.frame();
+    harness.frame();
+    harness.read_screen();
+
+    assert!(!harness.has_button(KEEP_NOTE_TEXT));
+    assert_eq!(note_texts(&harness, second), ["Second note"]);
+    assert_eq!(note_texts(&harness, first), ["First note"]);
+
+    harness.workspace.drawings.chosen = Some(first);
+    harness.frame();
+    harness.frame();
+    harness.read_screen();
+
+    assert!(!harness.has_button(KEEP_NOTE_TEXT));
+}
+
+#[test]
+fn a_sheet_exported_with_a_view_that_failed_warns_naming_it() {
+    let dir = TempDir::new().unwrap();
+    let mut harness = Harness::with_directories(Some(dir.path()));
+
+    extruded_plate(&mut harness);
+    run_from_palette(&mut harness, "New drawing");
+    harness.frame();
+    wait_for_views(&mut harness);
+
+    harness.click(ADD_SECTION);
+    harness.frame();
+    wait_for_views(&mut harness);
+
+    harness.click(AT_OFFSET);
+    harness.frame();
+    harness.click(SectionPlane::Xy.name());
+    harness.frame();
+    wait_for_views(&mut harness);
+
+    assert!(harness.shows_containing("could not be drawn"));
+
+    let over_the_panel = harness.panel_rect("drawings").center();
+
+    harness.wheel_until_shown(over_the_panel, EXPORT, Wheel::Down);
+    harness.answer_dialog(Some(dir.path().join("cut")));
+    harness.click(EXPORT);
+    harness.wait_until("the sheet is written", |harness| {
+        harness
+            .model
+            .notice()
+            .is_some_and(|notice| notice.text.starts_with("Exported the drawing"))
+    });
+
+    let notice = harness.model.notice().unwrap();
+
+    assert_eq!(notice.kind, NoticeKind::Warning);
+    assert!(
+        notice
+            .text
+            .contains("The section view A\u{2013}A could not be drawn")
+    );
+    assert!(dir.path().join("cut.pdf").exists());
+}
+
+#[test]
+fn an_export_held_for_its_views_writes_the_drawing_it_was_started_for() {
+    let dir = TempDir::new().unwrap();
+    let (mut harness, first, second) = two_drawings_each_with_a_note();
+
+    harness.workspace.drawings.chosen = Some(first);
+    harness.frame();
+    wait_for_views(&mut harness);
+    harness.workspace.drawings.chosen = Some(second);
+    harness.frame();
+    wait_for_views(&mut harness);
+    harness.workspace.drawings.chosen = Some(first);
+    harness.frame();
+    wait_for_views(&mut harness);
+
+    harness.answer_dialog(Some(dir.path().join("held")));
+    harness
+        .workspace
+        .drawings
+        .hold_export(harness.model.document());
+    harness.workspace.drawings.chosen = Some(second);
+    harness.frame();
+    harness.wait_until("the held sheet is written", |harness| {
+        harness
+            .model
+            .notice()
+            .is_some_and(|notice| notice.text.starts_with("Exported the drawing"))
+    });
+
+    let text = harness.model.notice().unwrap().text.clone();
+
+    assert!(
+        text.starts_with("Exported the drawing “Drawing 1” with"),
+        "{text}"
+    );
+    assert!(dir.path().join("held.pdf").exists());
+}
+
+#[test]
+fn a_section_letter_freed_by_deleting_a_section_brings_no_marks_to_the_next() {
+    let mut harness = Harness::new();
+
+    extruded_plate(&mut harness);
+    run_from_palette(&mut harness, "New drawing");
+    harness.frame();
+    wait_for_views(&mut harness);
+
+    harness.click(ADD_SECTION);
+    harness.frame();
+    wait_for_views(&mut harness);
+
+    let id = drawn(&harness).id;
+    let lost = EdgeName::from_digest(0xdead_beef);
+
+    let change = harness
+        .document()
+        .changing_drawing(id, "Add marks", |drawing| {
+            let dimension = drawing.new_annotation_id();
+            let note = drawing.new_annotation_id();
+
+            drawing.dimensions.push(DrawingDimension {
+                id: dimension,
+                view: DrawnView::Section('A'),
+                measure: DimensionMeasure::Diameter(lost),
+                place: Point2::new(5.0, 5.0),
+                decimals: 2,
+                text_offset: 0.0,
+                tolerance: None,
+            });
+            drawing.notes.push(DrawingNote {
+                id: note,
+                text: "Keep me".to_owned(),
+                at: Point2::new(5.0, 5.0),
+                leader: Some(NoteLeader {
+                    view: DrawnView::Section('A'),
+                    edge: lost,
+                }),
+            });
+        })
+        .unwrap();
+
+    harness.perform(Action::Apply(change));
+    harness.frame();
+
+    harness.click_button("Delete section A\u{2013}A");
+    harness.frame();
+
+    assert!(drawn(&harness).sections.is_empty());
+    assert!(drawn(&harness).dimensions.is_empty());
+
+    harness.click(ADD_SECTION);
+    harness.frame();
+
+    let drawing = drawn(&harness);
+
+    assert_eq!(drawing.sections[0].letter, 'A');
+    assert!(drawing.dimensions.is_empty());
+    assert_eq!(drawing.notes.len(), 1);
+    assert_eq!(drawing.notes[0].text, "Keep me");
+    assert!(drawing.notes[0].leader.is_none());
+
+    harness.key(Key::Z, Modifiers::COMMAND);
+    harness.frame();
+    harness.key(Key::Z, Modifiers::COMMAND);
+    harness.frame();
+
+    let restored = drawn(&harness);
+
+    assert_eq!(restored.sections.len(), 1);
+    assert_eq!(restored.dimensions.len(), 1);
+    assert!(restored.notes[0].leader.is_some());
 }

@@ -966,6 +966,7 @@ enum Event {
     SheetExported {
         path: PathBuf,
         name: String,
+        failed_views: Vec<String>,
         result: Result<SheetExported, ExportError>,
     },
     HistoryListed {
@@ -2786,8 +2787,13 @@ impl Files {
 
                 model.set_notice(notice);
             }
-            Event::SheetExported { path, name, result } => {
-                let notice = sheet_export::finished(&path, &name, result);
+            Event::SheetExported {
+                path,
+                name,
+                failed_views,
+                result,
+            } => {
+                let notice = sheet_export::finished(&path, &name, &failed_views, result);
                 let notice = self.offering_folder(notice, &path);
 
                 model.set_notice(notice);
@@ -3228,6 +3234,7 @@ impl Files {
             return;
         };
         let failed = (path.clone(), job.name.clone());
+        let failed_views = job.left_out_names();
 
         self.spawn_write(
             WriteKind::Drawing,
@@ -3237,12 +3244,14 @@ impl Files {
                 Event::SheetExported {
                     path,
                     name: job.name,
+                    failed_views,
                     result,
                 }
             },
             move || Event::SheetExported {
                 path: failed.0,
                 name: failed.1,
+                failed_views: Vec::new(),
                 result: Err(ExportError::Encoding),
             },
         );

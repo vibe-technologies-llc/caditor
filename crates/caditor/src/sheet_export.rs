@@ -4,7 +4,9 @@ use std::{
     sync::Arc,
 };
 
-use caditor_document::{CancelToken, DrawingViewError, PlacedView, SheetPlan, ViewLines};
+use caditor_document::{
+    CancelToken, DrawingViewError, DrawnView, PlacedView, SheetPlan, ViewLines,
+};
 use caditor_file::{ExportError, SheetExported, SheetFormat, SheetView};
 
 use crate::{
@@ -20,6 +22,7 @@ pub struct SheetJob {
     pub name: String,
     pub plan: SheetPlan,
     pub views: Vec<(PlacedView, Arc<Result<ViewLines, DrawingViewError>>)>,
+    pub left_out: Vec<DrawnView>,
     pub hidden_lines: bool,
 }
 
@@ -27,6 +30,10 @@ impl SheetJob {
     pub fn file_name(&self, format: SheetFormat) -> String {
         let stem = file_name_stem(&self.name);
         format!("{stem}.{}", format.extension())
+    }
+
+    pub fn left_out_names(&self) -> Vec<String> {
+        self.left_out.iter().map(|view| view.describe()).collect()
     }
 
     pub fn write(&self, path: &Path, cancel: &CancelToken) -> Result<SheetExported, ExportError> {
@@ -61,7 +68,12 @@ pub fn with_format_extension(path: PathBuf, format: SheetFormat) -> PathBuf {
     PathBuf::from(named)
 }
 
-pub fn finished(path: &Path, drawing: &str, result: Result<SheetExported, ExportError>) -> Notice {
+pub fn finished(
+    path: &Path,
+    drawing: &str,
+    failed_views: &[String],
+    result: Result<SheetExported, ExportError>,
+) -> Notice {
     let name = display_name(Some(path));
     match result {
         Ok(exported) => {
@@ -99,11 +111,24 @@ pub fn finished(path: &Path, drawing: &str, result: Result<SheetExported, Export
                     count(some, "annotation or leader", "annotations or leaders")
                 ),
             };
-            Notice::success(format!(
+            let text = format!(
                 "Exported the drawing “{drawing}” with {} to “{name}”.{approximated}{annotated}\
                  {left_out}",
                 count(exported.views, "view", "views")
-            ))
+            );
+            match failed_views.split_last() {
+                None => Notice::success(text),
+                Some((last, rest)) => {
+                    let (named, pronoun) = match rest {
+                        [] => (last.clone(), "it"),
+                        _ => (format!("{} and {last}", rest.join(", ")), "them"),
+                    };
+                    Notice::warning(format!(
+                        "{text} The {named} could not be drawn, so the sheet is written without \
+                         {pronoun}. Correct {pronoun} in the Drawings panel and export again."
+                    ))
+                }
+            }
         }
         Err(ExportError::Cancelled) => Notice::info("The export was cancelled."),
         Err(error) => Notice::failure(format!("Could not export “{name}”: {error}.")),

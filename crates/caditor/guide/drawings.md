@@ -71,7 +71,8 @@ in the column right of the other views (until it is placed by hand), under the l
 shows the lines of the view inside the circle, clipped exactly to it, and the circle round them;
 the hatching of a section carries on inside it. A detail of a view that is not on the sheet, or
 that could not be drawn, says so in the panel. Deleting a section view also deletes the details of
-it.
+it, and the dimensions, centre marks and callouts placed on them; a note pointing into them keeps
+its text without the leader. Undo brings it all back together.
 
 The title block takes the title, part number, revision, author and organisation from
 [model properties](templates) (the title falls back to the model's file name), and shows the scale,
@@ -242,4 +243,6 @@ the three extensions to change it.
 Lines, circles, arcs and ellipses stay exact; other curves are written as short straight pieces,
 and the notice says how many. A dimension, centre mark or callout that lost what it refers to is
 left out of the file, and a note whose edge is gone is written without its leader; the notice
-says how many.
+says how many. A view that could not be drawn is left out of the file as well, and the notice is
+a warning naming it, so a sheet is never taken for complete when it is not; correct the view in
+the panel and export again.

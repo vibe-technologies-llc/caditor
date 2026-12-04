@@ -131,9 +131,25 @@ pub struct DrawingsTool {
     in_view: bool,
     renaming: Option<String>,
     rename_focus_pending: bool,
-    export_pending: bool,
-    note_editing: Option<(AnnotationId, String)>,
+    export_pending: Option<PendingExport>,
+    note_editing: Option<(DrawingId, AnnotationId, String)>,
     note_focus_pending: bool,
+}
+
+struct PendingExport {
+    drawing: DrawingId,
+    views: DrawingViews,
+    sheet: SheetViews,
+}
+
+impl PendingExport {
+    fn of(drawing: DrawingId) -> Self {
+        Self {
+            drawing,
+            views: DrawingViews::default(),
+            sheet: SheetViews::default(),
+        }
+    }
 }
 
 impl DrawingsTool {
@@ -149,7 +165,8 @@ impl DrawingsTool {
         self.sheet = SheetViews::default();
         self.renaming = None;
         self.note_editing = None;
-        self.export_pending = false;
+        self.note_focus_pending = false;
+        self.export_pending = None;
         self.in_view = false;
         self.canvas.reset();
     }
@@ -209,6 +226,8 @@ impl DrawingsTool {
             self.views.forget();
             self.sheet = SheetViews::default();
             self.in_view = false;
+            self.note_editing = None;
+            self.note_focus_pending = false;
             return;
         };
 
@@ -217,7 +236,35 @@ impl DrawingsTool {
             self.canvas.reset();
             self.renaming = None;
         }
+        if self
+            .note_editing
+            .as_ref()
+            .is_some_and(|(edited, ..)| *edited != drawing.id)
+        {
+            self.note_editing = None;
+            self.note_focus_pending = false;
+        }
         self.sheet = self.views.refresh(model, drawing);
+
+        let shown = drawing.id;
+
+        if let Some(pending) = &mut self.export_pending {
+            if pending.drawing == shown {
+                if pending.sheet.drawing.is_some() {
+                    pending.views.forget();
+                    pending.sheet = SheetViews::default();
+                }
+            } else if let Some(held) = model.document().drawing(pending.drawing) {
+                pending.sheet = pending.views.refresh(model, held);
+            }
+        }
+    }
+
+    pub fn hold_export(&mut self, document: &Document) {
+        self.open = true;
+        self.export_pending = self
+            .current(document)
+            .map(|drawing| PendingExport::of(drawing.id));
     }
 
     pub fn is_ready(&self) -> bool {
@@ -230,30 +277,39 @@ impl DrawingsTool {
         Some(plan_of(model, drawing, &self.sheet))
     }
 
+    #[cfg(test)]
     pub fn job(&self, model: &Model) -> Result<SheetJob, SheetRefusal> {
-        let document = model.document();
-        let drawing = self.current(document).ok_or(SheetRefusal::NoDrawing)?;
+        let drawing = self
+            .current(model.document())
+            .ok_or(SheetRefusal::NoDrawing)?;
 
-        if !self.sheet.is_ready() || self.sheet.drawing != Some(drawing.id) {
-            return Err(SheetRefusal::Working);
-        }
-
-        let plan = plan_of(model, drawing, &self.sheet);
-        let views = plan
-            .views
-            .iter()
-            .filter_map(|placed| {
-                let outcome = self.sheet.outcome(placed.view)?;
-                Some((*placed, outcome))
-            })
-            .collect();
-        Ok(SheetJob {
-            name: drawing.name.clone(),
-            plan,
-            views,
-            hidden_lines: drawing.hidden_lines,
-        })
+        job_of(model, drawing, &self.sheet)
     }
+}
+
+fn job_of(model: &Model, drawing: &Drawing, sheet: &SheetViews) -> Result<SheetJob, SheetRefusal> {
+    if !sheet.is_ready() || sheet.drawing != Some(drawing.id) {
+        return Err(SheetRefusal::Working);
+    }
+
+    let plan = plan_of(model, drawing, sheet);
+    let views = plan
+        .views
+        .iter()
+        .filter_map(|placed| {
+            let outcome = sheet.outcome(placed.view)?;
+            Some((*placed, outcome))
+        })
+        .collect();
+    let left_out = sheet.failed().map(|(view, _)| view).collect();
+
+    Ok(SheetJob {
+        name: drawing.name.clone(),
+        plan,
+        views,
+        left_out,
+        hidden_lines: drawing.hidden_lines,
+    })
 }
 
 pub fn plan_of(model: &Model, drawing: &Drawing, sheet: &SheetViews) -> SheetPlan {
@@ -350,8 +406,7 @@ pub fn commands(
     };
 
     if commands.invoke(Command::ExportDrawingSheet, &exportable) {
-        tool.open = true;
-        tool.export_pending = true;
+        tool.hold_export(model.document());
     }
     if commands.invoke(Command::SheetInView, &exportable) {
         let shown = !tool.sheet_in_view();
@@ -391,17 +446,25 @@ pub fn commands(
 }
 
 pub fn export_when_ready(model: &Model, tool: &mut DrawingsTool, actions: &mut Vec<Action>) {
-    if !tool.export_pending {
+    let Some(pending) = &tool.export_pending else {
         return;
-    }
-    match tool.job(model) {
+    };
+    let job = match model.document().drawing(pending.drawing) {
+        None => Err(SheetRefusal::NoDrawing),
+        Some(drawing) if tool.sheet.drawing == Some(drawing.id) => {
+            job_of(model, drawing, &tool.sheet)
+        }
+        Some(drawing) => job_of(model, drawing, &pending.sheet),
+    };
+
+    match job {
         Ok(job) => {
-            tool.export_pending = false;
+            tool.export_pending = None;
             actions.push(Action::File(FileCommand::ExportSheet(Box::new(job))));
         }
         Err(SheetRefusal::Working) => {}
         Err(refusal) => {
-            tool.export_pending = false;
+            tool.export_pending = None;
             actions.push(Action::Inform(Notice::failure(format!("{refusal}."))));
         }
     }
@@ -864,10 +927,19 @@ fn sections_rows(
                     drawing.id,
                     "Delete section view",
                     |drawing| {
+                        let gone: Vec<DrawnView> = drawing
+                            .details
+                            .iter()
+                            .filter(|kept| kept.parent == DetailParent::Section(letter))
+                            .map(|kept| DrawnView::Detail(kept.letter))
+                            .chain([DrawnView::Section(letter)])
+                            .collect();
+
                         drawing.sections.retain(|kept| kept.letter != letter);
                         drawing
                             .details
                             .retain(|kept| kept.parent != DetailParent::Section(letter));
+                        forget_marks_on(drawing, &gone);
                     },
                     actions,
                 );
@@ -896,6 +968,21 @@ fn sections_rows(
                 .map(|(transaction, _)| transaction),
             actions,
         );
+    }
+}
+
+fn forget_marks_on(drawing: &mut Drawing, gone: &[DrawnView]) {
+    drawing.dimensions.retain(|mark| !gone.contains(&mark.view));
+    drawing.centres.retain(|mark| !gone.contains(&mark.view));
+    drawing.callouts.retain(|mark| !gone.contains(&mark.view));
+    for note in &mut drawing.notes {
+        if note
+            .leader
+            .as_ref()
+            .is_some_and(|leader| gone.contains(&leader.view))
+        {
+            note.leader = None;
+        }
     }
 }
 
@@ -1386,7 +1473,7 @@ pub fn show(
     );
 
     if export {
-        tool.export_pending = true;
+        tool.hold_export(model.document());
     }
     if panel.closed {
         tool.toggle();
@@ -2013,7 +2100,11 @@ fn note_editing_row(
     drawing: DrawingId,
     actions: &mut Vec<Action>,
 ) {
-    let Some((id, text)) = tool.note_editing.as_mut() else {
+    let Some((_, id, text)) = tool
+        .note_editing
+        .as_mut()
+        .filter(|(edited, ..)| *edited == drawing)
+    else {
         return;
     };
     let id = *id;
@@ -2044,7 +2135,7 @@ fn note_editing_row(
         tool.note_editing = None;
         return;
     }
-    if done && let Some((_, text)) = tool.note_editing.clone() {
+    if done && let Some((_, _, text)) = tool.note_editing.clone() {
         let changed = model
             .document()
             .changing_drawing(drawing, "Change note text", |drawing| {
@@ -2098,7 +2189,7 @@ fn note_rows(
             )
             .clicked()
             {
-                tool.note_editing = Some((note.id, note.text.clone()));
+                tool.note_editing = Some((drawing.id, note.id, note.text.clone()));
                 tool.note_focus_pending = true;
             }
             if note.leader.is_some()
@@ -2128,7 +2219,7 @@ fn note_rows(
         if tool
             .note_editing
             .as_ref()
-            .is_some_and(|(editing, _)| *editing == note.id)
+            .is_some_and(|(edited, editing, _)| *edited == drawing.id && *editing == note.id)
         {
             note_editing_row(ui, model, tool, drawing.id, actions);
         }

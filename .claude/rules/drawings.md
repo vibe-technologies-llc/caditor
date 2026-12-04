@@ -472,7 +472,10 @@ SVG or DXF. It is model content, worked out from the kernel's hidden lines, neve
 
 - Commands: Drawings (toggles the right-hand `DrawingsTool` panel), New drawing (of the bodies
   selected in the view or chosen in the tree, else every shown body; opens it), Export drawing
-  sheet… (opens the panel and exports once the views are ready) and Drawing sheet in the view
+  sheet… (opens the panel and exports once the views are ready: the held export keeps the drawing
+  it was started for, working out that drawing's views on its own `DrawingViews` while another is
+  chosen, and a view that failed is named in a warning after the export, never reported as plain
+  success) and Drawing sheet in the view
   (`Command::SheetInView`, a View toggle, in the View menu and the palette; refused with no
   drawing). Every setting in the panel is one
   undoable `changing_drawing`; Delete is undoable.
@@ -496,7 +499,10 @@ SVG or DXF. It is model content, worked out from the kernel's hidden lines, neve
   length when committed), and scale (twice the sheet's, or an ISO 5455 ratio), with Delete; Add a
   detail view puts a circle of a quarter of the parent's smaller side on the lower left corner of
   its box (where lines meet), on the first drawn view. Deleting a section deletes the details
-  enlarging it in the same transaction.
+  enlarging it in the same transaction, and with them the dimensions, centre marks and callouts
+  on the section and those details and the leaders of notes pointing into them, so the letter the
+  next section takes brings none of them back. A note being edited belongs to the drawing it was
+  opened on and closes when another is shown.
 - `sheet_canvas.rs` paints the plan in theme tokens (paper `raised`, lines `text`, hidden lines
   and hatching `text_muted`, hidden dashed, cutting lines chained with thick ends), fitted to the
   space it is given whole: `zoom_delta` (pinch, Ctrl and scroll) zooms about the pointer
