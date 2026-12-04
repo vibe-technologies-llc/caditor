@@ -11,31 +11,31 @@ paths:
   `EdgeName` and `ViewEdgeKind`, the silhouette of a named face, or the crossing of two named faces
   of two solids) and whether it is `exact`. A `HiddenLineView` is a look direction and an up
   (`new`), or a plane seen square (`square_to`); either way a `Plane` whose normal points at the
-  viewer, so its local coordinates are the view's. Orthographic only. It runs on
-  the calling thread and the scoped threads it fans out (below): callers keep it off the UI thread
-  or under a deadline, and it polls `interrupt::check` per edge, face, ray and every `POLL_EVERY`
-  segments (`HiddenLineError::Cancelled`).
+  viewer, so its local coordinates are the view's. Orthographic only. It runs on the calling thread
+  and the scoped threads it fans out (below): callers keep it off the UI thread or under a
+  deadline, and it polls `interrupt::check` per edge, face, ray and every `POLL_EVERY` segments
+  (`HiddenLineError::Cancelled`).
 - Pipeline: a `Track` per curve to draw (`tracks_of_scene`), its splits (below), each stretch
   between splits judged at its middle (`visibility::verdict`), neighbours of one class merged, a
   closed conic's last and first pieces joined round its seam so a whole circle is one piece. Every
   piece of a curve keeps one `Curve2`; a fold makes separate tracks, so nothing merges across one.
-- Both halves of the work are fanned out with `fan_out::each_in_order` (scoped threads up to what the
-  helper budget spares, `kernel.md`, at least a few items each, each worker taking the next item, the caller's
-  interrupt installed on every one); each item's result is its own, kept in item order and joined
-  after, so the pieces, the `undecided` count and the first error (a cancel from any thread) are
-  those of one thread whatever the thread count; `hidden_lines_on` and `outer_outline_on` take the
-  count for the tests. Building the tracks (`tracks_of_scene`) fans out over the edges (flattening,
-  roots on curved faces, each returning its tracks and the boundary points it found, merged in edge
-  order), over the faces (contours), over chunks of the sampled segments (crossings) and of the
-  tracks (track ends, piercings); a chunk returns its splits as `(track, parameter)` pairs applied
-  in chunk order, so every track's splits come in the order of the serial run. Only the
-  segment tree, turn-backs and the merges are serial. The judging of tracks, the part that casts
-  rays, fans out over the tracks (`TRACKS_PER_THREAD` each). A perforated plate
-  (`fixtures::perforated_plate`, release, a machine at about twice its cores in load, 16 threads,
-  median of 15, `hidden_line_costs` ignored) took, 202 faces: building tracks 16.5 ms on one
-  thread against 5.2 on 16, `hidden_lines` 30.3 against 12.4 and `outer_outline` 33.6 against
-  12.8; 70 faces 10.3 against 4.3 and 10.8 against 4.8; 22 faces 2.2 against 1.3 and 2.4 against
-  1.6.
+- Both halves of the work are fanned out with `fan_out::each_in_order` (scoped threads up to what
+  the helper budget spares, `kernel.md`, at least a few items each, each worker taking the next
+  item, the caller's interrupt installed on every one); each item's result is its own, kept in item
+  order and joined after, so the pieces, the `undecided` count and the first error (a cancel from
+  any thread) are those of one thread whatever the thread count; `hidden_lines_on` and
+  `outer_outline_on` take the count for the tests. Building the tracks (`tracks_of_scene`) fans out
+  over the edges (flattening, roots on curved faces, each returning its tracks and the boundary
+  points it found, merged in edge order), over the faces (contours), over chunks of the sampled
+  segments (crossings) and of the tracks (track ends, piercings); a chunk returns its splits as
+  `(track, parameter)` pairs applied in chunk order, so every track's splits come in the order of
+  the serial run. Only the segment tree, turn-backs and the merges are serial. The judging of
+  tracks, the part that casts rays, fans out over the tracks (`TRACKS_PER_THREAD` each). A
+  perforated plate (`fixtures::perforated_plate`, release, a machine at about twice its cores in
+  load, 16 threads, median of 15, `hidden_line_costs` ignored) took, 202 faces: building tracks 16.5
+  ms on one thread against 5.2 on 16, `hidden_lines` 30.3 against 12.4 and `outer_outline` 33.6
+  against 12.8; 70 faces 10.3 against 4.3 and 10.8 against 4.8; 22 faces 2.2 against 1.3 and 2.4
+  against 1.6.
 
 ## Projecting (`flatten.rs`)
 
@@ -96,8 +96,8 @@ paths:
   leaving one sample and rises into the next (slopes by a forward difference of `SLOPE_STEP` of the
   gap, `turning_points`) holds a turn, found by safeguarded cubic Hermite steps on the two values
   and slopes (`TURN_STEPS`, `TURN_GUARD`); a turn of the other sign gives a root either side, so a
-  contour folding across the edge between two samples is cut at the edge. A contour lying along an edge reads `OnBoundary` and is dropped,
-  since the edge draws it. The same roots split the edge.
+  contour folding across the edge between two samples is cut at the edge. A contour lying along an
+  edge reads `OnBoundary` and is dropped, since the edge draws it. The same roots split the edge.
 
 ## Crossings (`crossings.rs`)
 
@@ -130,7 +130,8 @@ paths:
   where a crossing test sees nothing); reversals of the sampled direction (`add_turn_backs`, a
   contour's cusp); and, for several solids, intersections with the faces of other solids whose boxes
   it overlaps (for a crossing, solids other than its two). A failed piercing counts in
-  `undecided`. The segments share one `BoxTree`; spare splits only cost a ray and merge away. Splits within `SAME_SPLIT` in the view are one.
+  `undecided`. The segments share one `BoxTree`; spare splits only cost a ray and merge away.
+  Splits within `SAME_SPLIT` in the view are one.
 
 ## Visibility (`visibility.rs`, `SolidClassifier::ray_view`)
 
@@ -145,12 +146,13 @@ paths:
   circle, a bore's lines) is hidden there. A sampled contour's point is first put back on the
   surface (`on_contour`), since its chord lies up to the chord off.
 - Then `ray_view` along the view over the solids the line reaches (`Scene::tree`): a hit strictly
-  beyond `RAY_TOUCH`, or an overlap holding a probe of `OVERLAP_PROBES` beyond it, on or inside a face
-  covers. The stretch's own faces skip point hits within `OWN_FACE_REACH` (a tangent ray's double root
-  lands a little past zero), and a stretch's own plane skips point hits altogether. Coincident
-  lines are therefore hidden behind a visible one, not doubled as visible, and a line's sides
-  never decide it. A ray that cannot be decided is tried at a quarter and three quarters; a piece
-  still undecided is kept visible and counted in `HiddenLines::undecided`, never guessed silently.
+  beyond `RAY_TOUCH`, or an overlap holding a probe of `OVERLAP_PROBES` beyond it, on or inside a
+  face covers. The stretch's own faces skip point hits within `OWN_FACE_REACH` (a tangent ray's
+  double root lands a little past zero), and a stretch's own plane skips point hits altogether.
+  Coincident lines are therefore hidden behind a visible one, not doubled as visible, and a line's
+  sides never decide it. A ray that cannot be decided is tried at a quarter and three quarters; a
+  piece still undecided is kept visible and counted in `HiddenLines::undecided`, never guessed
+  silently.
 - `meets_smoothly` flags `ViewEdgeKind::Tangent`, a face used twice `Seam`, so a drawing can leave
   them out; the pieces are all there, so visible plus hidden length is each edge's projected length.
 
@@ -179,8 +181,8 @@ paths:
 
 - `tests.rs` holds the fixture solids to known answers, `edge_totals` to the sum over each edge,
   `verdicts_agree_with_rays_cast_at_a_fine_mesh` every fixture to rays against a fine mesh wherever
-  the mesh decides clearly, and `work_on_a_row_of_blocks_grows_about_linearly` the cost by `tally` on one thread (tally is
-  per thread). `lines_found_on_many_threads_are_those_of_one_thread` and
+  the mesh decides clearly, and `work_on_a_row_of_blocks_grows_about_linearly` the cost by `tally`
+  on one thread (tally is per thread). `lines_found_on_many_threads_are_those_of_one_thread` and
   `it_can_be_cancelled_anywhere_on_many_threads` hold the fan-out to the serial answer and to
   cancelling at every poll. A ring of bars whose hole meets the outside at one corner, built in
   every order, and checkerboards with their edges shuffled hold the outline walk to the outside

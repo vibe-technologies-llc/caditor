@@ -32,10 +32,11 @@ paths:
 
 # Technical drawings
 
-A drawing lays out standard views, section views and detail views of the model's bodies on an ISO sheet with a
-frame and a title block, with dimensions measured from the model (toleranced if wanted), notes,
-centre marks and centrelines, and hole and thread callouts, and exports it as PDF, SVG or DXF. It is model content, worked out from the kernel's hidden
-lines, never a picture of the 3D view.
+A drawing lays out standard views, section views and detail views of the model's bodies on an ISO
+sheet with a frame and a title block, with dimensions measured from the model (toleranced if
+wanted), notes, centre marks and centrelines, and hole and thread callouts, and exports it as PDF,
+SVG or DXF. It is model content, worked out from the kernel's hidden lines, never a picture of the
+3D view.
 
 ## In the document (`drawings.rs`)
 
@@ -49,12 +50,12 @@ lines, never a picture of the 3D view.
   `MAX_DRAWING_NAME_CHARS`), `size` (`SheetSize`, ISO 216 A4 to A0, A3 by default), `orientation`,
   `projection` (`Projection::FirstAngle` by default, or `ThirdAngle`), `scale` (`DrawingScale::Fit`
   or a `ScaleRatio` of whole terms up to `MAX_SCALE_TERM`; `ScaleRatio::PREFERRED` are ISO 5455's
-  ratios from 50:1 to 1:1000), `views` (a set of `StandardView`s), `bodies` (empty draws every
-  shown body; at most `MAX_DRAWING_BODIES`), `hidden_lines`, `sections` (`SectionView`s, below) and `details` (`DetailView`s, below).
-  At most `MAX_DRAWINGS` per model. `checked` (given the document) refuses the rest in words
-  (`EditError::Drawing*`), and an offset naming a parameter the model lacks (`MissingParameter`); a
-  body id is stored like any (its maker storable) and raises the feature counter like a selection
-  set's.
+  ratios from 50:1 to 1:1000), `views` (a set of `StandardView`s), `bodies` (empty draws every shown
+  body; at most `MAX_DRAWING_BODIES`), `hidden_lines`, `sections` (`SectionView`s, below) and
+  `details` (`DetailView`s, below). At most `MAX_DRAWINGS` per model. `checked` (given the document)
+  refuses the rest in words (`EditError::Drawing*`), and an offset naming a parameter the model
+  lacks (`MissingParameter`); a body id is stored like any (its maker storable) and raises the
+  feature counter like a selection set's.
 - A parameter a section's offset names is in use like one a feature names: `used_parameters`,
   `parameter_user_ids` (`ParameterUser::Drawing`) and `parameter_users` count it, so
   `RemoveParameter` refuses it, `inline_parameter` substitutes its expression into the offset in
@@ -64,20 +65,20 @@ lines, never a picture of the 3D view.
   `changing_drawing(id, label, change)`, `deleting_drawing(id)`, `adding_section_view(id)` (returns
   its letter); the app changes and deletes a section through `changing_drawing`.
 - A `SectionView` is a `letter` (one of `VIEW_LETTERS`, A to Z without I, O and Q as ISO 128
-  advises, unique among the drawing's sections and details together, so at most
-  `MAX_SECTION_VIEWS`; `Drawing::new_section` takes the first free one, `unused_letter`, and is the
-  drawing's key for the view), its `parent` (`StandardView::SECTIONED`:
-  front, top, right or left), a `plane` (`SectionPlane`: YZ, XZ or XY through a point on its
-  axis), a `place` (`SectionPlace::Centre` of the drawn bodies' box, or `Offset`, the plane's
-  distance from the origin along its axis, an `Expression` of length kept as typed so it follows
-  the parameters it names) and `reversed`. `SectionPlace::resolve` evaluates it against
-  `ParameterValues` when the views are worked out, to a `ResolvedPlace` (`Centre` or `Offset(mm)`)
-  or a `DrawingViewError::Offset` (the evaluation error) or `OffsetOutOfRange` (not finite or past
-  `MAX_SECTION_OFFSET`), so a value only a parameter can change is never refused when stored.
-  The plane must be seen as a line in the parent (`SectionPlane::is_edge_on_in`), else
-  `SectionPlaneFacesParent`. It looks like the standard view along the plane's axis (YZ as the right
-  view, XZ as the front, XY as the top), the other way when `reversed`; the kept bodies are on the
-  side it looks toward. `DrawnView` (`Standard`, `Section(letter)` or `Detail(letter)`) keys every drawn view.
+  advises, unique among the drawing's sections and details together, so at most `MAX_SECTION_VIEWS`;
+  `Drawing::new_section` takes the first free one, `unused_letter`, and is the drawing's key for the
+  view), its `parent` (`StandardView::SECTIONED`: front, top, right or left), a `plane`
+  (`SectionPlane`: YZ, XZ or XY through a point on its axis), a `place` (`SectionPlace::Centre` of
+  the drawn bodies' box, or `Offset`, the plane's distance from the origin along its axis, an
+  `Expression` of length kept as typed so it follows the parameters it names) and `reversed`.
+  `SectionPlace::resolve` evaluates it against `ParameterValues` when the views are worked out, to a
+  `ResolvedPlace` (`Centre` or `Offset(mm)`) or a `DrawingViewError::Offset` (the evaluation error)
+  or `OffsetOutOfRange` (not finite or past `MAX_SECTION_OFFSET`), so a value only a parameter can
+  change is never refused when stored. The plane must be seen as a line in the parent
+  (`SectionPlane::is_edge_on_in`), else `SectionPlaneFacesParent`. It looks like the standard view
+  along the plane's axis (YZ as the right view, XZ as the front, XY as the top), the other way when
+  `reversed`; the kept bodies are on the side it looks toward. `DrawnView` (`Standard`,
+  `Section(letter)` or `Detail(letter)`) keys every drawn view.
 - A `DetailView` is a `letter` (the same `VIEW_LETTERS` pool, so a letter is a section or a detail,
   never both: `ViewLetterRepeated`; at most `MAX_DETAIL_VIEWS`), its `parent` (`DetailParent`: a
   `StandardView`, drawn or not, or a section's letter, which the drawing must have:
@@ -104,8 +105,9 @@ lines, never a picture of the 3D view.
   counter at least the one it had, and `Drawing::same_content` (so `Drawings::same_content`)
   ignores it. At most `MAX_ANNOTATIONS` together; an id repeated, a dimension's `place` past
   `MAX_DETAIL_EXTENT` or not finite, its `text_offset` past `MAX_TEXT_OFFSET`, `decimals` past
-  `MAX_DIMENSION_DECIMALS`, a note's text empty or past `MAX_NOTE_CHARS` (`note_text` trims each line,
-  collapses its spaces and drops blank lines at either end and doubled ones inside, in `normalized`) or its `at` past `MAX_VIEW_PLACE` are refused in words.
+  `MAX_DIMENSION_DECIMALS`, a note's text empty or past `MAX_NOTE_CHARS` (`note_text` trims each
+  line, collapses its spaces and drops blank lines at either end and doubled ones inside, in
+  `normalized`) or its `at` past `MAX_VIEW_PLACE` are refused in words.
 - A dimension is a `view` (`DrawnView`), a `measure` (`DimensionMeasure`: `Linear` between two
   `EdgePoint`s, an edge's `EdgeSpot` `Start`, `End` or `Centre`, `Horizontal`, `Vertical` or
   `Aligned` (`DimensionDirection`); `Parallel` between two straight edges; `Radius` or `Diameter`
@@ -115,9 +117,10 @@ lines, never a picture of the 3D view.
   `Document::scaled` moves it with the part by `Rescaler::view_shift` of its view or a detail's
   parent), `decimals` (the most shown, trailing zeros dropped) and `text_offset` (sheet millimetres
   along its line). Edges are referred to by `EdgeName` alone and a cylinder by `FaceName` alone,
-  never by position, so a dimension follows edits as features do. A dimension whose view is gone is kept, not dropped: it shows as
-  lost. A note is `text` (lines joined by `\n`), `at` (sheet millimetres from the view area's middle, like a position) and
-  an optional `NoteLeader` (a view and an `EdgeName`).
+  never by position, so a dimension follows edits as features do. A dimension whose view is gone is
+  kept, not dropped: it shows as lost. A note is `text` (lines joined by `\n`), `at` (sheet
+  millimetres from the view area's middle, like a position) and an optional `NoteLeader` (a view
+  and an `EdgeName`).
 - A dimension's optional `tolerance` (`DimensionTolerance`): `Symmetric` (±, above zero),
   `Deviations` or `Limits` (an upper and a lower deviation, upper above lower), or `Fit` (an
   `IsoFit` and whether its deviations are written). Deviations are plain millimetres (degrees on an
@@ -211,13 +214,13 @@ lines, never a picture of the 3D view.
   or diameter whose radius has no room for one arrow (`arrow_fits`) points its arrows in from
   outside, a diameter's line run past the far side. The marks and texts hold the moved pieces, so
   bounds, `distance_to`, picking and export follow, and the DXF dimension's text point is the
-  moved value's. A lost dimension is laid out at its place as a short line and its
-  value as `?` (`R?`, `⌀?`, `?°`), with the problem; one whose view lines are still being worked
-  out is left off until they are. A note stands at its place: each non-blank line is its own `SheetText`, centred on
-  the place's x, the first at the place and each next one `line_pitch(NOTE_TEXT_HEIGHT)` (the
+  moved value's. A lost dimension is laid out at its place as a short line and its value as `?`
+  (`R?`, `⌀?`, `?°`), with the problem; one whose view lines are still being worked out is left off
+  until they are. A note stands at its place: each non-blank line is its own `SheetText`, centred
+  on the place's x, the first at the place and each next one `line_pitch(NOTE_TEXT_HEIGHT)` (the
   lettering's pitch) lower, a blank line only leaving a gap; a leader runs from a shoulder beside
-  the first line, past the block's widest line, to the middle of its edge with an arrowhead, or is left out with the problem when the
-  edge is gone.
+  the first line, past the block's widest line, to the middle of its edge with an arrowhead, or is
+  left out with the problem when the edge is gone.
 - Values keep clear of what the sheet draws, by sketch export's rule (`file-import-export.md`)
   without its lanes, since a sheet dimension's place is the user's (`drawing_clearance.rs`).
   `annotate` builds one `Clearance` per plan: texts go into an `annotation::Obstacles`, every box
@@ -284,13 +287,13 @@ lines, never a picture of the 3D view.
 - `callout_feature` finds what an edge belongs to in the drawn bodies: a Thread whose face
   resolves to one of the edge's faces first, else the hole whose feature made one of them (the
   original of a patterned copy); anything else is `CalloutRefusal::NotAHole`.
-- `callout_lines` reads the feature now, with the evaluation's parameter values, into
-  `CalloutLine`s of text and `CalloutSymbol`s (⌀, ↧ depth, ⌴ counterbore, ⌵ countersink): a tapped
-  hole's thread designation and depth first (its own depth, else the hole's), then the bore
-  (`⌀d ↧depth`, the depth only when blind; a slot as width × overall length), then a line per
-  counterbore or step (`⌴⌀d ↧depth`) or the countersink (`⌵⌀d × angle°`); a thread's designation
-  and depth. Holes sized by circles take their circle's diameter (and scale the heads like the
-  feature); when the circles differ the hole's point is found from the edge's face origin
+- `callout_lines` reads the feature now, with the evaluation's parameter values, into `CalloutLine`s
+  of text and `CalloutSymbol`s (⌀, ↧ depth, ⌴ counterbore, ⌵ countersink): a Thread feature gives
+  its designation and depth alone; a hole gives a tapped hole's thread designation and depth first
+  (its own depth, else the hole's), then the bore (`⌀d ↧depth`, the depth only when blind; a slot as
+  width × overall length), then a line per counterbore or step (`⌴⌀d ↧depth`) or the countersink
+  (`⌵⌀d × angle°`). Holes sized by circles take their circle's diameter (and scale the heads like
+  the feature); when the circles differ the hole's point is found from the edge's face origin
   (`Hole::point_of`). A feature gone is `FeatureGone`, an expression that does not evaluate
   `CalloutValue`. `callout_texts` reads every callout of a drawing; the app passes them to
   `SheetPlan::annotate`, so the plan follows hole edits each time it is laid out.
@@ -303,14 +306,14 @@ lines, never a picture of the 3D view.
 
 ## Details (`drawing_details.rs`)
 
-- `detail_view(detail, parent)` takes the parent's finished `ViewLines` and keeps its pieces
-  inside the `Disc` of the circle: a line by exact segment-circle clipping (`Disc::clip_segment`),
-  any other curve by sampling at a thousandth of the radius and bisecting each crossing of the
-  circle to full precision (`BISECTIONS`), so a kept piece's ends lie on the circle, and a periodic
-  curve crossing its seam comes out as two pieces. Pieces whose box misses the circle are skipped
-  first. The result is a `ViewLines` of view `Detail(letter)` with `bounds` the circle's box, the
-  parent's `section` (so hatching and the no-hidden-lines rule carry over) and `clip` the disc,
-  which `drawn_hatching` uses to clip a section's hatch lines on the sheet. It polls
+- `detail_view(detail, parent)` takes the parent's finished `ViewLines` and keeps its pieces inside
+  the `Disc` of the circle: a line by exact segment-circle clipping (`Disc::clip_segment`), any
+  other curve by sampling (chord a thousandth of the radius, at most 2° apart) and bisecting each
+  crossing of the circle to full precision (`BISECTIONS`), so a kept piece's ends lie on the circle,
+  and a periodic curve crossing its seam comes out as two pieces. Pieces whose box misses the circle
+  are skipped first. The result is a `ViewLines` of view `Detail(letter)` with `bounds` the circle's
+  box, the parent's `section` (so hatching and the no-hidden-lines rule carry over) and `clip` the
+  disc, which `drawn_hatching` uses to clip a section's hatch lines on the sheet. It polls
   `interrupt::check` per piece and runs under `catch_unwind`. The parent being unavailable is
   `DrawingViewError::ParentFailed` or `ParentNotDrawn`.
 
@@ -335,26 +338,26 @@ lines, never a picture of the 3D view.
 
 ## Sheet (`drawing_sheet.rs`)
 
-- `lay_out_sheet(drawing, fields, extents)` is pure layout in millimetres, origin bottom left. ISO
-  5457 frame: 20 mm filing margin on the left, 10 mm elsewhere (20 mm on A0 and A1), centring marks
-  at each side's middle. Title block `TITLE_BLOCK_WIDTH` by `TITLE_BLOCK_HEIGHT` at the frame's
-  bottom right: Title (falling back to the model's name), Part number, Revision, Organisation,
-  Drawn by (author), Drawing (its name), Scale, Size, Projection with the ISO 128 symbol drawn as
-  marks, Units (mm) and Sheet 1 / 1 (`TitleFields::of` the model properties). Text heights are cap
-  heights; widths come from `caditor-lettering`'s Inter (`text_width`), so an overlong value is
-  shrunk to 2 mm then cut with an ellipsis, never run past its cell.
+- `lay_out_sheet(drawing, fields, extents, cuts)` is pure layout in millimetres, origin bottom left.
+  ISO 5457 frame: 20 mm filing margin on the left, 10 mm elsewhere (20 mm on A0 and A1), centring
+  marks at each side's middle. Title block `TITLE_BLOCK_WIDTH` by `TITLE_BLOCK_HEIGHT` at the
+  frame's bottom right: Title (falling back to the model's name), Part number, Revision,
+  Organisation, Drawn by (author), Drawing (its name), Scale, Size, Projection with the ISO 128
+  symbol drawn as marks, Units (mm) and Sheet 1 / 1 (`TitleFields::of` the model properties). Text
+  heights are cap heights; widths come from `caditor-lettering`'s Inter (`text_width`), so an
+  overlong value is shrunk to 2 mm then cut with an ellipsis, never run past its cell.
 - Views sit in a 3 by 3 grid of the view area: the front in the middle, the others lined up with it
   by projection (first angle: top below, right view on the left; third angle the opposite), the
   isometric top right; each row and column as wide as its largest view, `VIEW_GAP` between. Section
   and detail views stand in a column right of the grid (`SideColumn`), as wide as the widest,
-  sections first and then details in the drawing's order, each under its label ("A–A" or
-  "B (2:1)", `SECTION_LETTER_HEIGHT`), the column centred down the view area. A detail is placed at
-  its own scale (`DetailScale::ratio_at` the sheet's), so the column's size depends on the sheet
-  scale; the label rows and gaps are fixed sheet lengths. `Fit` takes the largest preferred ratio
-  at which the grid and the column fit (`Grid::fits`, tried from 50:1 down); a chosen ratio that does
-  not fit still lays out, with `SheetPlan::fits` false for the app to say so.
-- `lay_out_sheet(drawing, fields, extents, cuts)` takes each finished section's cutting plane by
-  letter. Its `CuttingLine` on the parent view (ISO 128-44) runs across the parent's extent
+  sections first and then details in the drawing's order, each under its label ("A–A" or "B (2:1)",
+  `SECTION_LETTER_HEIGHT`), the column centred down the view area. A detail is placed at its own
+  scale (`DetailScale::ratio_at` the sheet's), so the column's size depends on the sheet scale; the
+  label rows and gaps are fixed sheet lengths. `Fit` takes the largest preferred ratio at which the
+  grid and the column fit (`Grid::fits`, tried from 50:1 down); a chosen ratio that does not fit
+  still lays out, with `SheetPlan::fits` false for the app to say so.
+- `lay_out_sheet`'s `cuts` are each finished section's cutting plane by letter. A section's
+  `CuttingLine` on the parent view (ISO 128-44) runs across the parent's extent
   `CUTTING_OVERSHOOT` past it each way, as a chain line with `CUTTING_END` thick ends; open arrows
   (`SheetMark` lines) touch each end pointing the way the section looks and the letter stands
   beyond each tail. A section whose parent is not on the sheet (or not yet worked out) is in
@@ -393,76 +396,68 @@ lines, never a picture of the 3D view.
   unusable scale fits, unknown views and unstorable bodies are dropped; `next_id` becomes at least
   `first_free_id`. Models from before drawings read with none (the corpus holds
   `model-1/drawings.caditor` and `journal-1/drawings.journal`).
-- A section's place is written `offset` (a number) when the expression is a plain number, which
-  older readers still read, else `expression` in stored text; loading repairs an expression that
-  does not read or names a missing parameter (`restore_drawings` is given what exists) to the
-  centre, with a report. The corpus holds `model-1/section-parameter-offsets.caditor`.
-- Each drawing's `details` is a field written only when it has any, each detail `Lenient`, so older
-  drawings read with none and an older reader drops them (nothing computed depends on them). A
-  detail is `letter`, `parent` (`standard` with a view key, or `section` with a letter), `centre`
-  as two numbers, `radius` and `scale` (`enlarged` or `ratio`). Loading takes the letters the
-  sections left (a repeated or unusable letter takes the next free one), leaves out with a report a
-  detail that is unreadable, past `MAX_DETAIL_VIEWS`, whose parent is unknown or a section the
-  drawing lacks, or whose circle cannot be used, and gives an unusable scale `Enlarged`. The
-  corpus holds `model-1/detail-views.caditor` and `journal-1/detail-views.journal`.
-- Each drawing's `positions` is a field written only when it has any: a list of `view` (`standard`
-  with a view key, `section` or `detail` with a letter) and `at` (two numbers), each `Lenient`, so
-  older drawings read with none and lay out automatically, and an older reader drops them (losing
-  only where the views were placed). Loading leaves out, with one report per drawing, a position
-  that is unreadable, names a view the drawing lacks, repeats a view or lies past
-  `MAX_VIEW_PLACE`. The corpus holds `model-1/placed-views.caditor` and
-  `journal-1/placed-views.journal`.
-- Each drawing's `dimensions` and `notes` are fields written only when it has any, each `Lenient`,
-  with `next_annotation` written when not zero, so older drawings read with none and an older
-  reader drops them (losing only the annotations; nothing computed depends on them). A dimension
-  is `id`, `view` (as positions write it), `measure` (`linear` with `from` and `to`, each `edge` as
-  hex and `spot` key, and `direction` key; `parallel` or `angle` with `first` and `second`;
-  `radius` or `diameter` with the edge; `cylinder_diameter` with the face as hex, which an older
-  reader leaves out as an unknown measure, reported), `place` (two numbers), `decimals` and `text_offset` (when
-  not zero); a note `id`, `text` (a newline stays one in the JSON string, so a one-line note reads as before and an older reader flattens a several-line one to one line), `at` and `leader` (when any: `view` and `edge`). Loading leaves
-  out, with one report per drawing and kind, a record unreadable, with a repeated id, an unknown
-  view or measure, an unreadable edge or a place out of range, an empty note or one out of range,
-  and those past `MAX_ANNOTATIONS`; more decimals than the most are cut to it, an unknown direction
-  is aligned, an overlong note is cut (each line tidied by `note_text`), an unreadable leader dropped (each reported); a dimension in
-  a view the drawing lacks is kept, shown lost. `next_annotation` becomes at least the first free
-  id. The corpus holds `model-1/dimensions-and-notes.caditor` and
-  `journal-1/dimensions-and-notes.journal`.
-- A dimension's `tolerance` is a field written only when it has one (`symmetric` with a number,
-  `deviations` or `limits` with `upper` and `lower`, or `fit` with its code and `deviations`), and
-  each drawing's `centres` (`id`, `view`, `target` as `circle` or `cylinder` with a hex name) and
-  `callouts` (`id`, `view`, `feature`, `edge` as hex, `at`) are fields written only when it has
-  any, each `Lenient`, so drawings from before them read without them and an older reader drops
-  them (losing only these annotations). Loading drops a tolerance that does not read or would be
-  refused, with a report, keeping its dimension; and leaves out, with one report per drawing and
-  kind, a centre mark or callout unreadable, with a repeated id (shared with dimensions and notes),
-  an unknown view or target, an unreadable name, a feature id past the storable ones or a place
-  out of range. The corpus holds `model-1/centre-marks-callouts-and-tolerances.caditor` and
-  `journal-1/centre-marks-callouts-and-tolerances.journal`; a cylinder diameter is in
-  `model-1/cylinder-diameters.caditor` and `journal-1/cylinder-diameters.journal`.
-- Each drawing's `sections` is a field written only when it has any, each section `Lenient`, so
-  drawings stored before section views read with none and an older reader drops them (losing only
-  the section views; nothing computed depends on them). Loading repairs a section as
-  `file-format.md` says (letter, parent, plane and place each fall back, with a report). The corpus
-  holds `model-1/section-views.caditor` and `journal-1/section-views.journal`.
+- Each drawing's `sections`, `details`, `positions`, `dimensions`, `notes`, `centres`, `callouts`
+  and a dimension's `tolerance` are fields written only when there is any, each record `Lenient`,
+  so drawings from before a field read without it and an older reader drops it, losing only what it
+  holds (nothing computed depends on them; for `positions`, only where the views were placed).
+  Corpus files named below sit under `model-1/` (`.caditor`) and `journal-1/` (`.journal`).
+- `sections`: loading repairs a section as `file-format.md` says (letter, parent, plane and place
+  each fall back, with a report). A section's place is written `offset` (a number) when the
+  expression is a plain number, which older readers still read, else `expression` in stored text;
+  loading repairs an expression that does not read or names a missing parameter
+  (`restore_drawings` is given what exists) to the centre, with a report. The corpus holds
+  `section-views` and (model only) `section-parameter-offsets`.
+- `details`: a detail is `letter`, `parent` (`standard` with a view key, or `section` with a
+  letter), `centre` as two numbers, `radius` and `scale` (`enlarged` or `ratio`). Loading takes the
+  letters the sections left (a repeated or unusable letter takes the next free one), leaves out
+  with a report a detail that is unreadable, past `MAX_DETAIL_VIEWS`, whose parent is unknown or a
+  section the drawing lacks, or whose circle cannot be used, and gives an unusable scale
+  `Enlarged`. The corpus holds `detail-views`.
+- `positions`: a list of `view` (`standard` with a view key, `section` or `detail` with a letter)
+  and `at` (two numbers). Loading leaves out, with one report per drawing, a position that is
+  unreadable, names a view the drawing lacks, repeats a view or lies past `MAX_VIEW_PLACE`. The
+  corpus holds `placed-views`.
+- `dimensions` and `notes`, with `next_annotation` written when not zero. A dimension is `id`,
+  `view` (as positions write it), `measure` (`linear` with `from` and `to`, each `edge` as hex and
+  `spot` key, and `direction` key; `parallel` or `angle` with `first` and `second`; `radius` or
+  `diameter` with the edge; `cylinder_diameter` with the face as hex, which an older reader leaves
+  out as an unknown measure, reported), `place` (two numbers), `decimals` and `text_offset` (when
+  not zero); a note `id`, `text` (a newline stays one in the JSON string, so a one-line note reads
+  as before and an older reader flattens a several-line one to one line), `at` and `leader` (when
+  any: `view` and `edge`). Loading leaves out, with one report per drawing and kind, a record
+  unreadable, with a repeated id, an unknown view or measure, an unreadable edge or a place out of
+  range, an empty note or one out of range, and those past `MAX_ANNOTATIONS`; more decimals than
+  the most are cut to it, an unknown direction is aligned, an overlong note is cut (each line
+  tidied by `note_text`), an unreadable leader dropped (each reported); a dimension in a view the
+  drawing lacks is kept, shown lost. `next_annotation` becomes at least the first free id. The
+  corpus holds `dimensions-and-notes`.
+- A dimension's `tolerance` (`symmetric` with a number, `deviations` or `limits` with `upper` and
+  `lower`, or `fit` with its code and `deviations`), `centres` (`id`, `view`, `target` as `circle`
+  or `cylinder` with a hex name) and `callouts` (`id`, `view`, `feature`, `edge` as hex, `at`).
+  Loading drops a tolerance that does not read or would be refused, with a report, keeping its
+  dimension; and leaves out, with one report per drawing and kind, a centre mark or callout
+  unreadable, with a repeated id (shared with dimensions and notes), an unknown view or target, an
+  unreadable name, a feature id past the storable ones or a place out of range. The corpus holds
+  `centre-marks-callouts-and-tolerances`, and `cylinder-diameters` for a cylinder diameter.
 
 ## Export (`export/drawing_sheet.rs`, `export/pdf.rs`)
 
-- `export_sheet(path, plan, views, hidden_lines, format, cancel)` builds one `Figure` at the
-  sheet's real size from the same `SheetPlan` the app shows, so views placed by hand are written
-  where the sheet shows them: view pieces on `Layer::Visible` and `Layer::Hidden`, hatch lines
-  (`drawn_hatching`, clipped to a detail's circle) on `Layer::Hatching`, cutting chain lines on `Layer::Cutting` with their thick ends on `Visible`,
-  frame, marks (arrows included) and title block on `Layer::Frame`, and the plan's annotations on
-  `Layer::Annotation` ("Annotations", 0.25 mm): a dimension as one `Shape::Dimension` (a DXF
-  `DIMENSION` with its own block, a `CylinderDiameter` a rotated linear one whose text keeps the
-  `⌀`; marks and value in SVG and PDF, a tolerance's further texts in
-  `Dimension::more`, drawn in the block, and the DXF text override all of them joined), a note or
-  callout as its lines and texts, and centre marks and centrelines on `Layer::Centre` ("Centre
-  lines", 0.25 mm long-dash-dot like cutting lines, `DASHDOT` in DXF). A lost dimension, centre
-  mark or callout is left out and a lost leader not drawn, each counted in
+- `export_sheet(path, plan, views, hidden_lines, format, cancel)` builds one `Figure` at the sheet's
+  real size from the same `SheetPlan` the app shows, so views placed by hand are written where the
+  sheet shows them: view pieces on `Layer::Visible` and `Layer::Hidden`, hatch lines
+  (`drawn_hatching`, clipped to a detail's circle) on `Layer::Hatching`, cutting chain lines on
+  `Layer::Cutting` with their thick ends on `Visible`, frame, marks (arrows included) and title
+  block on `Layer::Frame`, and the plan's annotations on `Layer::Annotation` ("Annotations", 0.25
+  mm): a dimension as one `Shape::Dimension` (a DXF `DIMENSION` with its own block, a
+  `CylinderDiameter` a rotated linear one whose text keeps the `⌀`; marks and value in SVG and PDF,
+  a tolerance's further texts in `Dimension::more`, drawn in the block, and the DXF text override
+  all of them joined), a note or callout as its lines and texts, and centre marks and centrelines on
+  `Layer::Centre` ("Centre lines", 0.25 mm long-dash-dot like cutting lines, `DASHDOT` in DXF). A
+  lost dimension, centre mark or callout is left out and a lost leader not drawn, each counted in
   `SheetExported::left_out` beside `dimensions`, `notes`, `centres` and `callouts`, which the export
-  notice reports. Lines, circles, arcs and ellipses stay exact; other curves become
-  polylines within the sheet chord and are counted in `SheetExported::approximated`. Written
-  atomically. `SheetFormat::of` picks by extension (PDF by default).
+  notice reports. Lines, circles, arcs and ellipses stay exact; other curves become polylines within
+  the sheet chord and are counted in `SheetExported::approximated`. Written atomically.
+  `SheetFormat::of` reads the extension; an unknown one writes PDF.
 - SVG is the page itself (`width`/`height` in mm, viewBox the sheet), strokes per layer (0.5 mm
   visible, 0.25 mm hidden dashed 3/1.5, 0.25 mm hatching, 0.25 mm cutting chain 12/3/0.5/3,
   0.35 mm frame); PDF the same widths and dash patterns. DXF names its layers with lineweights,
@@ -481,16 +476,16 @@ lines, never a picture of the 3D view.
   (`Command::SheetInView`, a View toggle, in the View menu and the palette; refused with no
   drawing). Every setting in the panel is one
   undoable `changing_drawing`; Delete is undoable.
-- `DrawingViews` works out each wanted view (standard, section and detail) on its own `drawing views`
-  thread, keyed by the view (a section by its whole `SectionView` and its resolved place, so a
-  parameter edit redoes it and a failing offset is its outcome) and the drawn bodies' result
-  `Arc`s, so a view is redone only when a body it draws or its section settings change; a newer
-  basis bumps a shared ticket that interrupts the view in flight. A panic becomes `Panicked`. A
-  detail is keyed by its `DetailView` and its parent's outcome `Arc` (by pointer), so it is redone
+- `DrawingViews` works out each wanted view (standard, section and detail) on its own
+  `drawing views` thread, keyed by the view (a section by its whole `SectionView` and its resolved
+  place, so a parameter edit redoes it and a failing offset is its outcome) and the drawn bodies'
+  result `Arc`s, so a view is redone only when a body it draws or its section settings change; a
+  newer basis bumps a shared ticket that interrupts the view in flight. A panic becomes `Panicked`.
+  A detail is keyed by its `DetailView` and its parent's outcome `Arc` (by pointer), so it is redone
   when either changes, and is `Working` until the parent is done; a parent that failed or is not
-  among the drawing's views gives `ParentFailed` or `ParentNotDrawn`. A
-  failing view is a callout naming it and why; the others draw as usual. Closing the panel or a
-  new session forgets everything.
+  among the drawing's views gives `ParentFailed` or `ParentNotDrawn`. A failing view is a callout
+  naming it and why; the others draw as usual. Closing the panel or a new session forgets
+  everything.
 - The panel's Section views rows set each section's parent view (combo), plane (the two the
   parent sees as lines), Through Centre or Offset (switching takes the plane's current place) with
   a Distance value field (units and parameters, the value kept), Look the other way and Delete;
@@ -499,9 +494,9 @@ lines, never a picture of the 3D view.
 - The panel's Detail views rows set each detail's parent (the drawing's views and its sections,
   combo), centre across and up and radius (value fields: units and parameters, evaluated to a
   length when committed), and scale (twice the sheet's, or an ISO 5455 ratio), with Delete; Add a
-  detail view puts a circle of a quarter of the parent's smaller side on the lower left
-  corner of its box (where lines meet), on the first drawn view. Deleting a section deletes the details enlarging it in the same
-  transaction.
+  detail view puts a circle of a quarter of the parent's smaller side on the lower left corner of
+  its box (where lines meet), on the first drawn view. Deleting a section deletes the details
+  enlarging it in the same transaction.
 - `sheet_canvas.rs` paints the plan in theme tokens (paper `raised`, lines `text`, hidden lines
   and hatching `text_muted`, hidden dashed, cutting lines chained with thick ends), fitted to the
   space it is given whole: `zoom_delta` (pinch, Ctrl and scroll) zooms about the pointer
@@ -521,33 +516,34 @@ lines, never a picture of the 3D view.
   buttons) and the commands Dimension the drawing and Add a note to the drawing
   (`DrawingsTool::start_tool`, refused with no drawing; in the Model menu and the palette) start a
   `SheetTool` on the shared canvas; a row under the toolbar says the next step and holds Stop
-  adding. The dimension tool takes two `pick_line` clicks, edges or outlines (the picks and the line under the pointer
-  drawn heavier in `accent_text`), checked with `dimension_from_picks` as they come (a refusal is a
-  notice, the step kept), then previews the dimension at the pointer and places it on the next
-  click or drop: one Add dimension change, the new one picked and the tool kept for the next.
-  Re-attach (the panel) runs it with `replacing`, keeping the dimension's id, decimals and offset,
-  and ends after one. The note tool takes a click for its place, focuses the Note text field under
-  the toolbar, takes a click on an edge as its leader (elsewhere moves the note) and is placed by
-  Place the note or Enter as one Add note change; its field is multi-line, Shift+Enter starting a
-  new line (`note_text_edit`, shared with the panel's note editor). Escape steps the tool back, then ends it
-  (`SheetCanvas::let_go`, also from the sheet view's Escape).
+  adding. The dimension tool takes two `pick_line` clicks, edges or outlines (the picks and the line
+  under the pointer drawn heavier in `accent_text`), checked with `dimension_from_picks` as they
+  come (a refusal is a notice, the step kept), then previews the dimension at the pointer and places
+  it on the next click or drop: one Add dimension change, the new one picked and the tool kept for
+  the next. Re-attach (the panel) runs it with `replacing`, keeping the dimension's id, decimals and
+  offset, and ends after one. The note tool takes a click for its place, focuses the Note text field
+  under the toolbar, takes a click on an edge as its leader (elsewhere moves the note) and is placed
+  by Place the note or Enter as one Add note change; its field is multi-line, Shift+Enter starting a
+  new line (`note_text_edit`, shared with the panel's note editor). Escape steps the tool back, then
+  ends it (`SheetCanvas::let_go`, also from the sheet view's Escape).
 - A click without a tool picks the annotation under it before a view (`annotation_at`), shown with
   a solid outline round its bounds; a drag on one moves it (Move dimension, Move note); with it
   picked and the sheet focused the arrow keys and move buttons move it, and Delete or Backspace
   deletes it (Delete dimension, Delete note). Plain Delete is otherwise Delete selection's, so the
   app lets the focused canvas claim it before dispatching commands (`DrawingsTool::claim_delete`).
   Lost annotations are drawn dashed in `error`, the rest in `text`; values turn with their line.
-- The panel's Annotations rows (after Layout) name each dimension ("Dimension 1: 40
-  horizontal distance in the front view", numbered by id plus one, so names never repeat) with
-  Re-attach and Delete, an error callout saying what it lost, and Measures (direction, or radius
-  and diameter; nothing to choose for a cylinder diameter, "⌀8 cylinder diameter"), Tolerance (a combo of No tolerance, Plus or minus, Deviations, Limits and, but on
-  an angle, ISO 286 fit; then Deviation, Upper and Lower deviation value fields, or Fit and Grade
-  combos and Show the deviations), Decimals and Value along (`text_offset`), with a muted line
-  giving a fit's deviations at the size measured or a warning past the table; each note with
-  Change the text (a field like Rename), Remove the leader and Delete, and a warning when its
-  leader lost its edge; each centre mark or centreline ("Centre mark 3 of a circle in the top
-  view") and callout ("Callout 4 of Hole 1 in the top view", its words on hover) with Delete and
-  an error callout when lost. Angles take no tolerance in the panel, since its fields are lengths.
+- The panel's Annotations rows (after Layout) name each dimension ("Dimension 1: 40 horizontal
+  distance in the front view", numbered by id plus one, so names never repeat) with Re-attach and
+  Delete, an error callout saying what it lost, and Measures (direction, or radius and diameter;
+  nothing to choose for a cylinder diameter, "⌀8 cylinder diameter"), Tolerance (a combo of No
+  tolerance, Plus or minus, Deviations, Limits and, but on an angle, ISO 286 fit; then Deviation,
+  Upper and Lower deviation value fields, or Fit and Grade combos and Show the deviations), Decimals
+  and Value along (`text_offset`), with a muted line giving a fit's deviations at the size measured
+  or a warning past the table; each note with Change the text (a field like Rename), Remove the
+  leader and Delete, and a warning when its leader lost its edge; each centre mark or centreline
+  ("Centre mark 3 of a circle in the top view") and callout ("Callout 4 of Hole 1 in the top view",
+  its words on hover) with Delete and an error callout when lost. Angles take no tolerance in the
+  panel, since its fields are lengths.
 - Centre marks and callouts (`sheet_tools.rs`): Add a centre mark or centreline and Add a callout
   to a hole (toolbar buttons and the commands of those names) start `SheetTool::Centre` (one click
   on a circle or a cylinder's outline adds one, refused in words on anything else or on what is

@@ -24,9 +24,8 @@ paths:
   outside and an inside sample is refined while its path turns in u or v where its bound reaches the
   patch's edge (`TurnsAtBound`): a path monotone in both holds at most one inside run, but a circle
   cutting a face's corner and grazing the side beyond it hid a short arc between the two samples.
-  Ends are then bisected exactly. Guided
-  clipping polls `interrupt::check` before every sample and probe; a branch's probes project from
-  the previous probe's foot.
+  Ends are then bisected exactly. Guided clipping polls `interrupt::check` before every sample and
+  probe; a branch's probes project from the previous probe's foot.
 - Points within `LINEAR_RESOLUTION` are one point; one at a range end takes the exact end
   parameter; a closed curve's wrap point is reported once. `tangent` flags touches (no sign change,
   or parallel tangent). Clusters of roots closer than the resolution collapse to one tangent
@@ -35,11 +34,10 @@ paths:
   farther apart than the resolution (a curve dipping through a surface by less than the resolution)
   is a crossing at each of them, not one touch between: a torus's equator seam passing 3.8e-7
   through its copy turned 0.25 radians, its roots 0.012 apart, was pooled at the dip's bottom,
-  5e-4 off the section crossing it at both roots, and the result was `Invalid`. A curve-surface
-  cluster holding a range end within the resolution of the surface and a single crossing farther
-  than the resolution from it (a circle running within the resolution of a wall from its seam to
-  where it crosses it) reports both, the end as a touch. Branches shorter than `MIN_BRANCH_LENGTH`
-  are dropped.
+  5e-4 off the section crossing it at both roots: `Invalid`. A curve-surface cluster holding a
+  range end within the resolution of the surface and a single crossing farther than the resolution
+  from it (a circle running within the resolution of a wall from its seam to where it crosses it)
+  reports both, the end as a touch. Branches shorter than `MIN_BRANCH_LENGTH` are dropped.
 - Every search is budgeted; exhausting one is `IntersectionError::TooComplex`. Sorting a curve
   pair's candidates into points and overlaps polls `interrupt::check` every `POLL_EVERY`
   candidates and clusters, since each costs projections onto the other curve.
@@ -50,17 +48,18 @@ paths:
   lines, circles and ellipses against elementary surfaces (a line's quadratic against a cone keeps
   only roots on the cone's own nappe before polishing, `implicit_on_sheet`: polished from the far
   nappe, a root crept towards the near one and stopped 4.4e-7 short, within the resolution, so a
-  hollow cuboid's edge was met twice 1e-6 apart and the cone's two sections through that point
-  ended at different vertices, `Open`), else subdivides the curve on piece boxes
-  (widened by a second-derivative sagitta within a spline span, since span hulls do not shrink),
-  prunes by the surface's Lipschitz distance (a spline surface first by its span patches,
-  `patches_miss`, which needs no projection: a helical crest 0.15 beside a thread flank of 286
-  spans cost 1.5 million evaluations pruned by control windows and 44 thousand by patches), brackets sign changes of the signed distance and minimises it for touches
-  (Brent's method). The minimisation stops once the distance is below minus the tolerance (a
-  crossing, bracketed on both sides) or above the tolerance by twice the curve's reach across the
-  bracket, since the distance changes no faster than the curve moves. A minimum past the surface
-  but within the tolerance is bracketed on both sides too, and is two roots when they lie farther
-  apart than the resolution, else a touch: a leaf's samples step over such a dip.
+  hollow cuboid's edge was met twice 1e-6 apart and the cone's two sections through that point ended
+  at different vertices, `Open`), else subdivides the curve on piece boxes (widened by a
+  second-derivative sagitta within a spline span, since span hulls do not shrink), prunes by the
+  surface's Lipschitz distance (a spline surface first by its span patches, `patches_miss`, which
+  needs no projection: a helical crest 0.15 beside a thread flank of 286 spans cost 1.5 million
+  evaluations pruned by control windows, 44 thousand by patches), brackets sign changes of the
+  signed distance and minimises it for touches (Brent's method). The minimisation stops once the
+  distance is below minus the tolerance (a crossing, bracketed on both sides) or above the tolerance
+  by twice the curve's reach across the bracket, since the distance changes no faster than the curve
+  moves. A minimum past the surface but within the tolerance is bracketed on both sides too, and is
+  two roots when they lie farther apart than the resolution, else a touch: a leaf's samples step
+  over such a dip.
   - A spline piece holding fewer than `MAX_TIGHT_SPANS` knots is boxed by the tight bounds of each
     span part, not the control hull of every span it touches; otherwise a helix just off a cylinder
     over hundreds of spans halves at every knot and ends `TooComplex`.
@@ -114,28 +113,28 @@ paths:
   across the point and returned one self-crossing loop with no vertex where it crosses.
 - Everything else is marched (`march.rs`):
   - Seeds come from paired subdivision of both patches, each solved by Gauss–Newton, then a sign
-    scan of the distance for tiny loops (`grid_seed`). A sign change is bracketed only while the
-    two ends' distances could both fall to zero along the path between them, their sum at most
+    scan of the distance for tiny loops (`grid_seed`). A sign change is bracketed only while the two
+    ends' distances could both fall to zero along the path between them, their sum at most
     `MAX_ARC_TO_CHORD` times the chord plus twice the resolution (`bracket_reachable_root`): the
-    signed distance to a strip jumps where the foot leaves its side, and bisecting that jump to
-    the last bit cost the lead screw's two flanks a hundred projections each, 4 a leaf, 30 s in
-    all. Near-coincident patches prune little, so pairs are
-    budgeted at `MAX_SEED_PAIRS`. A seed whose normals' sine is at most `TOUCH_SINE` is a touch,
-    not traced; it equals `STOP_SINE` (1e-6), since a torus and its copy turned 1e-5 radians meet
-    at sines no larger than about the turn anywhere, and at 1e-5 every seed of their meridian
-    sections was set aside, leaving each tube divided only at its equators. A subdivision box is apart from a spline surface when it misses
+    signed distance to a strip jumps where the foot leaves its side, and bisecting that jump to the
+    last bit cost the lead screw's two flanks a hundred projections each, 4 a leaf, 30 s in all.
+    Near-coincident patches prune little, so pairs are budgeted at `MAX_SEED_PAIRS`. A seed whose
+    normals' sine is at most `TOUCH_SINE` is a touch, not traced; it equals `STOP_SINE` (1e-6),
+    since a torus and its copy turned 1e-5 radians meet at sines no larger than about the turn
+    anywhere, and at 1e-5 every seed of their meridian sections was set aside, leaving each tube
+    divided only at its equators. A subdivision box is apart from a spline surface when it misses
     the control hull of every span (`BSplineSurface::hulls_miss`: the hull's box, then the axis
     across the span's corner diagonals; through the span tree on a large net), from any other
-    surface when its centre's projection lies farther than its half diagonal (a projection onto
-    a spline off its surface is a full seed search) or, to second order, when the distance from
-    the patch's centre exceeds the sine between the two normals times the patch's reach plus both
-    curvatures (the other's doubled, as the curvature of its distance field) times the reach
-    squared (`apart_to_second_order`). Without it a cone and its copy turned 0.03 radians, about
-    0.05 apart everywhere, never pruned a leaf and ran out of seed pairs. A cylinder patch's box is
-    the union of its two end arcs' boxes, exact for a ruled surface of constant radius. A spline
-    patch running across a closed surface's seam (a face widened past it) is bounded by the boxes
-    of its pieces either side (`BSplineSurface::bounds`, `seam_pieces`), never the whole net,
-    or subdivision near the seam would never prune.
+    surface when its centre's projection lies farther than its half diagonal (a projection onto a
+    spline off its surface is a full seed search) or, to second order, when the distance from the
+    patch's centre exceeds the sine between the two normals times the patch's reach plus both
+    curvatures (the other's doubled, as the curvature of its distance field) times the reach squared
+    (`apart_to_second_order`). Without it a cone and its copy turned 0.03 radians, about 0.05 apart
+    everywhere, never pruned a leaf and ran out of seed pairs. A cylinder patch's box is the union
+    of its two end arcs' boxes, exact for a ruled surface of constant radius. A spline patch running
+    across a closed surface's seam (a face widened past it) is bounded by the boxes of its pieces
+    either side (`BSplineSurface::bounds`, `seam_pieces`), never the whole net, or subdivision near
+    the seam would never prune.
   - A patch's subdivision (`subdivision.rs`, `Subdivision`) keeps what depends on the patch alone:
     each piece's box (for a spline its restricted control net, the costly part), centre, normal,
     reach and curvature; only whether a piece lies apart from the other surface is judged per pair.
@@ -267,25 +266,25 @@ paths:
   surface and the nearest crossing's outward normal decides. A ray that grazes, is tangent, lies in
   a face, or meets an edge or vertex no farther than its nearest clean crossing is discarded for
   the next.
-- `point_in_face(face, uv)` uses the pcurve polygons by parity over every periodic shift that
-  brings the point into the face's uv box (at most `MAX_PERIOD_SHIFTS`, 4096, nearest first), since
-  a curve winding many times round a pole or periodic surface (a thread's root, healed from a
-  strip per turn) carries uvs many periods away. Near the boundary it uses the exact edge (the side
-  of the nearest non-seam coedge, or of both coedges at a vertex: convex corners need both); within
+- `point_in_face(face, uv)` uses the pcurve polygons by parity over every periodic shift that brings
+  the point into the face's uv box (at most `MAX_PERIOD_SHIFTS`, 4096, nearest first), since a curve
+  winding many times round a pole or periodic surface (a thread's root, healed from a strip per
+  turn) carries uvs many periods away. Near the boundary it uses the exact edge (the side of the
+  nearest non-seam coedge, or of both coedges at a vertex: convex corners need both); within
   `LINEAR_RESOLUTION` of an edge it answers `OnBoundary`, while `exactly_inside_face` gives the side
   even there. At a cusp (the coedges' tangents opposite within `CUSP_SINE`), where the sign of the
   turn is rounding noise, a point nearest the vertex lies past the tip: outside when the face is the
   spike between the curves, inside when the spike is a notch in it, told apart by which curve bends
-  farther to the left of the arriving tangent `CUSP_STEP` of the way along each (`Cusp`), the old
-  rule left where they bend alike. A concave fillet's spandrel ends in such a tip where its round
-  meets a wall it is tangent to, and the point 1e-4 past it (the widened patch's end) read inside,
-  so a fill meeting its neighbour at the tip pooled a vertex there that split the wall's edge and
-  the round's, the boolean then cut the round with the wall's piece lying within 2.5e-9 of it
-  (`Split`). Seams bound nothing (the face lies on both sides), so a point within the resolution of
-  a seam edge and away from every other edge is inside: parity there sits on the seam's own polygon
-  edge and answered either way, losing the vertex where two holes' axis-aligned seams cross. The classifier keeps a tree of face boxes (`box_tree.rs`) and each face indexes its
-  boundary on first use (`PolygonIndex`, `topology/polygons.rs`): building is linear, a query
-  logarithmic in the face's boundary.
+  farther to the left of the arriving tangent `CUSP_STEP` of the way along each (`Cusp`). A concave
+  fillet's spandrel ends in such a tip where its round meets a wall it is tangent to, and the point
+  1e-4 past it (the widened patch's end) read inside, so a fill meeting its neighbour at the tip
+  pooled a vertex there that split the wall's edge and the round's, the boolean then cut the round
+  with the wall's piece lying within 2.5e-9 of it (`Split`). Seams bound nothing (the face lies on
+  both sides), so a point within the resolution of a seam edge and away from every other edge is
+  inside: parity there sits on the seam's own polygon edge and answered either way, losing the
+  vertex where two holes' axis-aligned seams cross. The classifier keeps a tree of face boxes
+  (`box_tree.rs`) and each face indexes its boundary on first use (`PolygonIndex`,
+  `topology/polygons.rs`): building is linear, a query logarithmic in the face's boundary.
 - `classify_boundary_point(point, normal)` adds `Coincident { face, sense }` for a point on a face
   with a parallel normal, and `Touching(face)` otherwise. `classify_fragment_point` also requires
   the two elementary surfaces to be the same surface, so a plane tangent to a cylinder along a
@@ -297,9 +296,9 @@ paths:
   split into runs, each end bisected to the boundary. It polls the interrupt once a line
   (`IsoparametricError::Cancelled`).
 - `ray_view(origin, direction, own)` asks whether anything covers a ray, for hidden lines
-  (`kernel-hidden-lines.md`): any hit or overlap on or inside a face past `RAY_TOUCH`, stopping at the
-  first; graze and edge hits count, since what stands only coincident behind a line is hidden, and a
-  ray failing on a face is `Undecided` only when nothing else covers it.
+  (`kernel-hidden-lines.md`): any hit or overlap on or inside a face past `RAY_TOUCH`, stopping at
+  the first; graze and edge hits count, since what stands only coincident behind a line is hidden,
+  and a ray failing on a face is `Undecided` only when nothing else covers it.
 - `first_crossing(origin, direction, beyond)` casts one ray the same way: the nearest clean
   crossing past `beyond` (face, distance, whether the ray enters), `Nothing`, or `Undecided` when a
   graze, tangent, overlap or edge comes no later. Hits up to `beyond` are ignored, so a ray may

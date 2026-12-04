@@ -94,8 +94,8 @@ paths:
 
 - Edges are sampled on the calling thread, which numbers their positions in edge order; pole
   samplings, and faces once overlapping ends are parted, run on scoped threads (`fan_out.rs`: as
-  many helpers as the process budget spares, at least `FACES_PER_THREAD` faces each, `kernel.md`). Helpers run under the
-  caller's interrupt; a panic in one is resumed on the caller.
+  many helpers as the process budget spares, at least `FACES_PER_THREAD` faces each, `kernel.md`).
+  Helpers run under the caller's interrupt; a panic in one is resumed on the caller.
 - A face of at least `SPLIT_POINTS` points holding at least a `DOMINANT_SHARE`th of the body's
   positions placed before it (`pieces::allowed`) is triangulated in pieces (`pieces.rs`), so the
   largest face does not bound the body's time. The mapped plane is cut into vertical strips of
@@ -127,11 +127,12 @@ paths:
   `a_large_face_triangulated_in_pieces_is_covered_once_without_gaps` and
   `a_reach_sized_by_the_widest_gap_keeps_the_triangles_of_narrow_strips` (at least nine tenths kept,
   on staggered and mirror-symmetric plates).
-- A face makes a `FacePatch` (`patch.rs`): interior points, vertices (each on a boundary position
-  or its own interior point) and triangles in its own indices. Patches are placed in face order,
+- A face makes a `FacePatch` (`patch.rs`): interior points, vertices (each on a boundary position or
+  its own interior point) and triangles in its own indices. Patches are placed in face order,
   numbering positions, vertices and triangles exactly as one thread would
   (`faces_meshed_on_many_threads_make_the_mesh_of_one_thread`); the point budget is checked as each
-  is placed. Its `PatchShape` records grid size, points triangulated and whether pieces were allowed.
+  is placed. Its `PatchShape` records grid size, points triangulated and whether pieces were
+  allowed.
 - A vertex is made only for a kept triangle, in emission order, so each face's vertices and interior
   positions are contiguous and in order of first use. The app's `ShadedMesh` relies on it to read a
   body's mesh in place (`render.md`).
@@ -144,10 +145,11 @@ paths:
   face at the key's slot. A face key is a few dozen bytes plus four per boundary point, since an
   assembly of millions of faces keeps one per face (a full surface per key held 1.2 GiB of the
   VZ330). A face whose name has an equal key in the earlier mesh (uv equal by digest, labels equal
-  in pattern) reads its patch back, labels mapped, instead of being triangulated; the result equals meshing afresh (a patch whose pieces decision would differ in the
-  new body is made again). The display tolerance follows the solid's extent rounded to the nearest
-  power of two (`MeshQuality::display_tolerance`, within √2 of the quality's chord), so a small edit
-  of the box keeps the tolerance and every untouched face
+  in pattern) reads its patch back, labels mapped, instead of being triangulated; the result equals
+  meshing afresh (a patch whose pieces decision would differ in the new body is made again). The
+  display tolerance follows the solid's extent rounded to the nearest power of two
+  (`MeshQuality::display_tolerance`, within √2 of the quality's chord), so a small edit of the box
+  keeps the tolerance and every untouched face
   (`a_lengthened_extrusion_reuses_the_mesh_of_the_faces_it_left_alone`); crossing a step meshes
   every face again. `display_mesh_costs` (ignored, release) times both.
 
@@ -160,21 +162,22 @@ paths:
   radii large against the solid.
 - `Solid::display_mesh(quality)` meshes within `DISPLAY_POINTS` at the stepped display tolerance.
   Any failure but cancellation (over budget, a boundary still crossing after the retries) meshes
-  again at the quality made at least as coarse as `COARSE` (`MeshQuality::at_least`) within
-  `MAX_POINTS`: a body is shown coarser rather than not at all.
+  again, when the quality is finer than `COARSE` in chord or angle, at the quality made at least as
+  coarse as `COARSE` (`MeshQuality::at_least`) within `MAX_POINTS`: a body is shown coarser rather
+  than not at all.
 - Export does not use it: it has its own `MeshResolution` (`file-import-export.md`).
 
 ## `Mesh`
 
 - Vertices are per face and carry the surface's analytic normal (flipped by the face sense, nudged
   into the triangle at a pole, where each triangle gets a vertex of its own so none takes another's
-  nudge): curved faces shade smoothly, the edge between a cylinder and its
-  cap stays crisp. Edge polylines are the samplings the faces used, so outlines follow silhouettes.
+  nudge): curved faces shade smoothly, the edge between a cylinder and its cap stays crisp. Edge
+  polylines are the samplings the faces used, so outlines follow silhouettes.
 - Positions stay f64 (`Point3`), but a normal is a display attribute, so a `MeshVertex` is a
   position index and a `MeshNormal` (`normal.rs`): octahedral, two `i32` snorms, zero or non-finite
   kept as the corner code (-1, -1) and a direction rounding onto it taking the opposite corner
-  (both are -Z). `vector()` comes back within 1e-8 rad (finer than the f32 the app's analyses
-  and the GPU read), the axes exactly. A vertex is 12 bytes, not 32
+  (both are -Z). `vector()` comes back within 1e-8 rad (finer than the f32 the app's analyses and
+  the GPU read), the axes exactly. A vertex is 12 bytes, not 32
   (`a_packed_normal_is_eight_bytes_and_a_mesh_vertex_twelve`); a mesh of the VZ330 holds about 150
   MiB of them, not 400. Nothing exact reads normals: mass properties, validation's volume checks
   and every export (facet normals from positions) use positions alone.

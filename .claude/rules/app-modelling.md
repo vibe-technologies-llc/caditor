@@ -144,12 +144,12 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
     draft result is not the shown one's `Arc`, so each piece of a feature making a body of each
     piece, a split's other part and the other bodies a cut reaches) is drawn in that body's place
     once meshed (`BodyMeshes::drafted`, `OpenDraft::results`). A body only the draft has (a new
-    piece) waits for Enter, since the scene draws the shown bodies. A draft replacing one of the same feature and
-    revision keeps the evaluation it replaces until its own arrives (`Model::preview`), so a drag never
-    falls back to the committed body between steps. A removal's tools are the draft's
-    (`Model::draft_cuts`). Its face looks (colours, opacities, finishes) are read from the draft's
-    evaluation too, so a face only the draft makes, such as a second piece of a split face, takes the
-    colour of the face it came from.
+    piece) waits for Enter, since the scene draws the shown bodies. A draft replacing one of the
+    same feature and revision keeps the evaluation it replaces until its own arrives
+    (`Model::preview`), so a drag never falls back to the committed body between steps. A removal's
+    tools are the draft's (`Model::draft_cuts`). Its face looks (colours, opacities, finishes) are
+    read from the draft's evaluation too, so a face only the draft makes, such as a second piece of
+    a split face, takes the colour of the face it came from.
   - A feature making no body (open datum `scene::drafted`, open thread `placed_threads`) is drawn from
     `Model::draft_evaluation_of`, handed to the scene as `Sources::draft` with `Revisions::draft` and
     `Model::draft_generation` in its key.
@@ -162,9 +162,9 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
     The manipulator stands from the drafted move itself (`Model::draft_move`).
   - Entering the value commits, and the draft stays shown (held) until the model has recomputed and
     meshed; the field reporting it was left after the commit does not drop a held draft whose kind
-    the document now has (`Model::is_committed`). A draft whose feature fails shows the body before it (a datum or thread its committed
-    result), and the focused row shows the failure as an error callout
-    (`feature_fields::draft_failure_row`, `Model::draft_failure`).
+    the document now has (`Model::is_committed`). A draft whose feature fails shows the body before
+    it (a datum or thread its committed result), and the focused row shows the failure as an error
+    callout (`feature_fields::draft_failure_row`, `Model::draft_failure`).
 
 ## What a command acts on
 
@@ -180,12 +180,12 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   Extrude, Revolve, Sweep, Loft, Pipe, Hole and Emboss also take active sketches or helices chosen
   in the tree (`Offers::tree_rows`); Measure and Interference take every chosen row's body. Offers
   carry the tree's bodies and rows in their basis.
-- Several candidates for one slot (two planes, two axes, curves of two sketches, faces of two bodies)
-  are refused naming the conflict (`datum_tools::only_plane`, `only_axis`, `chosen_plane`, answering `OneChoiceError`; the datum tools' `*_from_selection` answer
-  `DatumFromSelectionError`, the selection commands `SelectionRefusal`),
-  except where pick order decides: a revolve turns about the line or axis picked last
-  (`solid_tools::with_model_axis`), and a pattern's direction ignores edges and faces of the patterned
-  body when an axis outside it is selected.
+- Several candidates for one slot (two planes, two axes, curves of two sketches, faces of two
+  bodies) are refused naming the conflict (`datum_tools::only_plane`, `only_axis`, `chosen_plane`,
+  answering `OneChoiceError`; the datum tools' `*_from_selection` answer `DatumFromSelectionError`,
+  the selection commands `SelectionRefusal`), except where pick order decides: a revolve turns about
+  the line or axis picked last (`solid_tools::with_model_axis`), and a pattern's direction ignores
+  edges and faces of the patterned body when an axis outside it is selected.
 - What a command drops from a mixed selection is said in a notice (`body_selection::left_out_words`;
   the body card: `body_appearance::other_faces_note`).
 - The tree's selection-taking commands (Place sketch, Use selected axis, Up to selected, Start at
@@ -203,27 +203,26 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   `SketchEditing::sync` closes an edited sketch or open feature that becomes one, and the tree's Edit
   says why.
 - Starting values are the `DEFAULT_*` constants of each `*_tools.rs`, except those the user has set
-  before: `last_values::Remembered` names the slots (fillet and chamfer size, chamfer form and second
-  distance or angle, shell thickness, hole diameter and blind depth, extrusion distance, linear and
-  circular pattern counts, a linear pattern's first spacing between copies, a one-sided revolve's
-  angle, a thin wall's thickness, a pipe's size and bend radius, a rib's thickness, an offset
-  face's distance, a draft's angle, a moved face's distance, a circular pattern's total angle).
-  `app::perform` hands every applied transaction to `last_values::changes`,
+  before: `last_values::Remembered` names the slots (fillet and chamfer size, chamfer form and
+  second distance or angle, shell thickness, hole diameter and blind depth, extrusion distance,
+  linear and circular pattern counts, a linear pattern's first spacing between copies, a one-sided
+  revolve's angle, a thin wall's thickness, a pipe's size and bend radius, a rib's thickness, an
+  offset face's distance, a draft's angle, a moved face's distance, an emboss's depth, a circular
+  pattern's total angle). `app::perform` hands every applied transaction to `last_values::changes`,
   which keeps slots a `SetFeatureKind` changed (a tool's insert changes nothing, so open-and-cancel
   never overwrites, and a spacing worked out from the body stays the start until the user edits
-  one), and `PreferencesCommand::RememberLast` stores their text with the document's parameter
-  names then (a feature's own named parameter stores its expression). A revolve set back to a full
-  turn stores `FULL_TURN`, which reads as no angle, so the next starts full again
+  one), and `PreferencesCommand::RememberLast` stores their text with the document's parameter names
+  then (a feature's own named parameter stores its expression). A revolve set back to a full turn
+  stores `FULL_TURN`, which reads as no angle, so the next starts full again
   (`solid_tools::starting_turn`). The creators (`blend_tools::create`, `shell_tools::create`,
   `solid_tools::create` and `create_on_faces`, `solid_tools::default_wall` for the Fill switch too,
   `hole_tools::new_hole`, `pattern_tools::kind_for` and `direction`, `pipe_tools::create`,
   `rib_tools::create`, `offset_face_tools::create`, `draft_tools::create`,
-  `move_face_tools::create`) take a `last_values::Starts` from
-  `Model::last_values` against the current document (`Starts::of`): a text that no longer parses,
-  evaluates, has the slot's dimension or the slot's sign (above zero; zero or more for a bend; not
-  zero for an offset or moved face's distance, which keeps its sign) gives way to the default for
-  that slot alone.
-  Twist, end scale and loft weights are not remembered: their defaults are the common case.
+  `move_face_tools::create`) take a `last_values::Starts` from `Model::last_values` against the
+  current document (`Starts::of`): a text that no longer parses, evaluates, has the slot's dimension
+  or the slot's sign (above zero; zero or more for a bend; not zero for an offset or moved face's
+  distance, which keeps its sign) gives way to the default for that slot alone. Twist, end scale and
+  loft weights are not remembered: their defaults are the common case.
 
 ## Cancelling an open feature
 
@@ -235,21 +234,22 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   before `OpenSolid`, and a Choose in the view adding selected edges, count as the opening), and
   whether a step of that batch inserted the feature (`added`: Cancel removes it, worded "Cancel the new
   <name>"). Opening the already open feature keeps the record.
-- `SketchEditing::cancelling` checks before undoing: `Model::undo_steps_since` the mark must still lead
-  back to it (`Editor::undo_steps_since`, `document.md`), else `CancelRefusal::UndoneBeyond` when Undo went below the mark (Redo back to it cancels) or
-  `HistoryChanged` when the history dropped it; every
-  step since must touch only the feature and parameters it owns (`Transaction::touched`; the adding
-  step excepted), else `ChangedElsewhere` naming the step. A refusal is a notice leaving feature and
-  model as they are. Otherwise it performs that many ordinary journaled `Action::Undo`s (Redo brings
-  them back) and closes; with nothing changed it only closes.
+- `SketchEditing::cancelling` checks before undoing: `Model::undo_steps_since` the mark must still
+  lead back to it (`Editor::undo_steps_since`, `document.md`), else `CancelRefusal::UndoneBeyond`
+  when Undo went below the mark (Redo back to it cancels) or `HistoryChanged` when the history
+  dropped it; every step since must touch only the feature and parameters it owns
+  (`Transaction::touched`; the adding step excepted), else `ChangedElsewhere` naming the step. A
+  refusal is a notice leaving feature and model as they are. Otherwise it performs that many
+  ordinary journaled `Action::Undo`s (Redo brings them back) and closes; with nothing changed it
+  only closes.
 - Opening a feature while a sketch is edited, or entering a sketch or starting a new one while a
   feature is open, closes it with a notice and, when the opening batch changed the document, an
   Undo that returns to it (`app-sketching.md`, Editing context). Escape on an open feature still
   keeps its changes and closes it.
 - A tool whose body has no shape yet while a recompute runs (Move, Mirror, Combine, Fillet, Chamfer,
-  Shell, Offset faces, Delete face, Emboss, Move face, Draft, Replace face, Split face, Thread, Sweep, and Hole on a face, whose
-  `hole_tools::create_actions` needs the body's state at the bar) is queued, not refused
-  (`app-input.md`, Queued actions), and runs when the shape arrives.
+  Shell, Offset faces, Delete face, Emboss, Move face, Draft, Replace face, Split face, Thread,
+  Sweep, and Hole on a face, whose `hole_tools::create_actions` needs the body's state at the bar)
+  is queued, not refused (`app-input.md`, Queued actions), and runs when the shape arrives.
 
 ## Feature panels
 
@@ -259,14 +259,15 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   runs Shape, Sketch, Placed on before its sizes (a slot's Length and Angle with the values), and a
   move's and a mirror's Result come before Body.
 - Every value row (`feature_fields::Quantity` carries the feature) and sketch dimension is a
-  `field::NamedField`: typing `name = expression` names the value (`document.md`, Model parameters). A
-  new name is one transaction inserting a parameter owned by the field (`ParameterOwner::Feature` with
-  the row's caption, or `Dimension`) holding what was typed (a plain number taking the field's unit),
-  with the field set to it: the panel's change is built with a marker (the value negated twice) and
-  `Transaction::substituting` puts the reference where the marker went, so no panel knows about naming;
-  a change that drops the marker refuses as `NOT_NAMEABLE`. A field holding its own named value shows
-  `name = expression` and previews that expression; `name = …` typed there renames or edits the
-  parameter (one "Edit <name>" change), a plain expression unnames it (`Document::releasing`).
+  `field::NamedField`: typing `name = expression` names the value (`document.md`, Model parameters).
+  A new name is one transaction inserting a parameter owned by the field (`ParameterOwner::Feature`
+  with the row's caption, or `Dimension`) holding what was typed (a plain number taking the field's
+  unit), with the field set to it: the panel's change is built with a marker (the value negated
+  twice) and `Transaction::substituting` puts the reference where the marker went, so no panel knows
+  about naming; a change that drops the marker refuses as `NamedEditError::NotNameable`. A field
+  holding its own named value shows `name = expression` and previews that expression; `name = …`
+  typed there renames or edits the parameter (one "Edit <name>" change), a plain expression unnames
+  it (`Document::releasing`).
 - A mode switch keeps named values with their fields: every parameterized feature tool
   (`solid_tools`, `blend_tools`, `hole_tools`, `primitive_tools`, `pipe_tools`, `coil_tools`,
   `helix_tools`, `pattern_tools`, `draft_tools`, `shell_tools`, `loft_tools`, `move_tools`,
@@ -278,24 +279,25 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   spacing or text. An unset reference reads None chosen; a missing body or sketch reads Missing with
   the warning colour and icon; a refused change leaves the notice "<feature name> was not changed:
   <reason>".
-- A reference row offers Use selected when the selection gives a change, else Choose in the view, which
-  opens the feature and starts choosing that slot (`reference_picking::Picking`, held by
+- A reference row offers Use selected when the selection gives a change, else Choose in the view,
+  which opens the feature and starts choosing that slot (`reference_picking::Picking`, held by
   `SketchEditing` and published to panels through egui temp data each frame, since the tree's call
-  signatures carry no editing state). While choosing, a click (or the activated keyboard highlight) is
-  tried as the selection for that slot: it applies and stops, or leaves a warning notice with the
+  signatures carry no editing state). While choosing, a click (or the activated keyboard highlight)
+  is tried as the selection for that slot: it applies and stops, or leaves a warning notice with the
   reason. A datum axis keeps a first plane pending until a second crosses it. Escape stops choosing
   before anything else; opening another feature, closing this one, or choosing a value from a panel
   dropdown or quick button that satisfies the active slot (`feature_fields::stop_picking_if_for`)
   stops it too; pressing Enter while a multi-pick (`Slot::keeps_choosing`) slot is active stops
-  choosing and closes the open feature keeping its changes. While a slot is
-  being chosen its row shows the prompt and Stop choosing (`feature_fields::choosing_prompt`, shared
-  by every reference row, the shell's Own thickness and the hole's anchors and Add another hole).
-  Lists of regions, blend edges and shell, offset, delete and split faces use `feature_fields::list_in_view`:
-  Choose in the view (`widgets::choose_in_view`, the shared `CHOOSE_IN_VIEW` wording) opens the
-  feature so clicks toggle entries, and while it is open the row shows the prompt and Stop choosing,
-  which closes the feature keeping its changes, as Escape does.
-- A slot that goes on choosing after a click (`Slot::keeps_choosing`: the sweep's path, the shell's
-  own thickness faces, the draft's own angle faces, Add another hole) and every list row while open show an info pill
+  choosing and closes the open feature keeping its changes. While a slot is being chosen its row
+  shows the prompt and Stop choosing (`feature_fields::choosing_prompt`, shared by every reference
+  row, the shell's Own thickness and the hole's anchors and Add another hole). Lists of regions,
+  blend edges and shell, offset, delete and split faces use `feature_fields::list_in_view`: Choose
+  in the view (`widgets::choose_in_view`, the shared `CHOOSE_IN_VIEW` wording) opens the feature so
+  clicks toggle entries, and while it is open the row shows the prompt and Stop choosing, which
+  closes the feature keeping its changes, as Escape does.
+- A slot that goes on choosing after a click (`Slot::keeps_choosing`: the sweep's path, a pattern's
+  edges, the mirror's and move's bodies, Also cuts, loft profiles, the shell's own thickness faces,
+  the draft's own angle faces, Add another hole) and every list row while open show an info pill
   `KEEPS_CHOOSING` ("Keeps choosing until Esc") beside Stop; a single-click slot has none.
 - Axis references are one row, `feature_fields::axis_row` (Revolve, Pattern, Mate, Move): a combo of
   what the feature can use, with the picker under it, reading None chosen when unset.
@@ -329,7 +331,7 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   extrusion of it added to that body outward, with a notice naming the sketch
   (`solid_tools::create_on_faces`). Revolve does the same with the axis, straight edge or round face
   picked last (`FaceProfile::axis`), a full turn as `RevolveAxis::Model`, refusing faces without one
-  (`NO_AXIS_FOR_FACE`). A curved face, faces of two bodies or two planes are refused
+  (`FaceSweepError::NoAxis`). A curved face, faces of two bodies or two planes are refused
   (`solid_tools::faces_to_sweep`, via `Offers::extrude_faces` and `revolve_faces`); a cone within
   `NEARLY_FLAT_DEGREES` of flat (a revolved sketch line a little off square to its axis) is
   refused as `FaceSweepError::NearlyFlat`, naming the face, its slope and the Horizontal or
@@ -349,30 +351,31 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   holding no sketch is refused (`NOTHING_TO_EXTRUDE`, `NOTHING_TO_REVOLVE`). The revolve axis is the
   line, sketch axis, principal axis, datum axis, straight edge or round face picked last; the panel's
   axis picker refuses several.
-- A new extrusion's operation, direction and end are detected together (`extrusion_detection::extrusion`,
-  from `solid_tools::create`), a revolve's operation alone (`solid_tools::default_operation`,
-  `body_reach::reached_body`). An extrusion adds to the body whose faces are selected with its sketch
-  (`SweepSource::body`); one of a sketch on a face of a body still standing instead cuts that body,
-  reversed into it, unless faces of another body are selected. Otherwise it adds to the body it
-  reaches, else makes a new body. The body a sketch stands on is `solid_tools::standing_body`
-  (`FaceBody`): its face's body when shown; when that body is hidden, the last shown body standing
-  with a flat face in the sketch's plane holding one of the chosen regions' anchors (or, taking all
-  regions, a curve's first point; at most `SAMPLES_UNDER_SKETCH`), `InPlaceOfHidden`, which the
-  extrusion treats as the face's body; else `Hidden`, and nothing is cut by default. A hidden body
-  is never the default target: the user could not see the cut, and `body_reach::reaches` looks only
-  at shown bodies, so cutting it could only ever end in "Could not tell". Both cases say so in
-  `Detected::told` (naming the hidden body and, in place of it, the shown one, pointing at Body).
-  Three signals refine that, each deciding only from what the kernel judged and leaving the plain
-  default when it could not (an unmeshed body, an unsupported sweep, a failed or timed-out check,
-  `Verdict::Unknown`):
+- A new extrusion's operation, direction and end are detected together
+  (`extrusion_detection::extrusion`, from `solid_tools::create`), a revolve's operation alone
+  (`solid_tools::default_operation`, `body_reach::reached_body`). An extrusion adds to the body
+  whose faces are selected with its sketch (`SweepSource::body`); one of a sketch on a face of a
+  body still standing instead cuts that body, reversed into it, unless faces of another body are
+  selected. Otherwise it adds to the body it reaches, else makes a new body. The body a sketch
+  stands on is `solid_tools::standing_body` (`FaceBody`): its face's body when shown; when that body
+  is hidden, the last shown body standing with a flat face in the sketch's plane holding one of the
+  chosen regions' anchors (or, taking all regions, a curve's first point; at most
+  `SAMPLES_UNDER_SKETCH`), `InPlaceOfHidden`, which the extrusion treats as the face's body; else
+  `Hidden`, and nothing is cut by default. A hidden body is never the default target: the user could
+  not see the cut, and `body_reach::reaches` looks only at shown bodies, so cutting it could only
+  ever end in "Could not tell". Both cases say so in `Detected::told` (naming the hidden body and,
+  in place of it, the shown one, pointing at Body). Three signals refine that, each deciding only
+  from what the kernel judged and leaving the plain default when it could not (an unmeshed body, an
+  unsupported sweep, a failed or timed-out check, `Verdict::Unknown`):
   - Direction: with the forward sweep reaching no body (or not the selected one) and the reversed
     sweep reaching one, the extrusion turns toward it (`reversed`) and adds to it, and a notice says
     so. A forward sweep touching or overlapping a body is never turned, unless it touches only along
-    an edge, which cannot be added (`Reaches::meets_only_along_an_edge`: the kernel's union of the
-    sweep and the body it touches is `NonManifold`, as with a ring drawn round the top of a boss;
-    run only for the body about to be added to, under a `REACH_BUDGET` of its own, and taken as
-    joining when it runs out): the reversed sweep is tried as above and the notice says the other
-    way meets it only along an edge, else the extrusion makes a new body and says why.
+    an edge, which cannot be added (`Reaches::meeting` answering `Meeting::OnlyAlongAnEdge`: the
+    kernel's union of the sweep and the body it touches is `NonManifold`, as with a ring drawn round
+    the top of a boss; run only for the body about to be added to, under a `REACH_BUDGET` of its
+    own, and taken as joining when it runs out): the reversed sweep is tried as above and the notice
+    says the other way meets it only along an edge, else the extrusion makes a new body and says
+    why.
   - A cut that would remove nothing: when the sweep into the face's body is judged to miss it
     (`Verdict::Misses`: apart, or only touching), as with a profile drawn off the face, the
     extrusion does not cut; it takes the outward direction and a notice says the sketch lies off the
@@ -397,16 +400,16 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
     meets it only along an edge", `Meeting::Unchecked`), Result. An ordinary cut into the face's
     body or a new body of an unreached sketch is the default and says nothing.
   - Reaching is decided once, at creation, on the UI thread from the evaluation shown (one
-    `REACH_BUDGET` for all the sweeps one extrusion tries, `body_reach::reaches` taking the deadline): only shown
-    bodies standing at the bar (`Document::bodies_standing`, so never one a Combine consumed) whose
-    `SolidResult::bounding_box` meets a bound of the sweep (outline widened by a wall's thickness and a
-    slack, swept by the distance or turned about the axis) are looked at, so with nothing near no
-    kernel work is done. For those the tool is swept as the feature will be and checked with
-    `caditor_kernel::interference` under a `REACH_BUDGET` deadline through the kernel interrupt. An
-    overlap ranks above a touch, several overlaps go to the largest volume, ties (within `SAME_VOLUME`)
-    and touches to the later body in the tree; a check that fails or times out counts as a touch.
-    Deciding before the feature exists keeps creation one undoable step and the preview in its final
-    colour from the first frame.
+    `REACH_BUDGET` for all the sweeps one extrusion tries, `body_reach::reaches` taking the
+    deadline): only shown bodies standing at the bar (`Document::bodies_standing`, so never one a
+    Combine consumed) whose `SolidResult::bounding_box` meets a bound of the sweep (outline widened
+    by a wall's thickness and a slack, swept by the distance or turned about the axis) are looked
+    at, so with nothing near no kernel work is done. For those the tool is swept as the feature will
+    be and checked with `caditor_kernel::interference` under a `REACH_BUDGET` deadline through the
+    kernel interrupt. An overlap ranks above a touch, several overlaps go to the largest volume,
+    ties (within `SAME_VOLUME`) and touches to the later body in the tree; a check that fails or
+    times out counts as a touch. Deciding before the feature exists keeps creation one undoable step
+    and the preview in its final colour from the first frame.
   - The panel's Body list is `Document::bodies_before_in` (every body standing before it in the
     evaluation, a separating feature's pieces in place of its own id; every body list and
     last-body fallback in a panel or tool reads the `_in` forms, and body labels come from
@@ -480,59 +483,60 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   then only says the wall follows every curve. A new extrusion or revolve of every region of a sketch
   whose curves enclose nothing starts as a thin wall, and such an unused sketch is one Extrude guesses
   (`solid_tools::is_open_profile`).
-- While an extrusion is open (nothing being chosen in the view), each end set by a distance has a reach
-  arrow (`reach_handles.rs`, `Handle::Reach`) at that end over the middle of the bounds of the
-  regions it sweeps (`reach_handles::swept_bounds`: the chosen regions, else the whole sketch, as for a
-  thin wall), measured from where the extrusion starts (`reach_handles::start_offset`; for a start face or plane
-  `displayed_start_offset`, resolved on the body as the feature sees it), pointing the way that side
-  runs, in `ScenePalette::handle` at the move arrows' size, left out when pointing at the eye. A
-  symmetric extrusion has one, on its forward side, whose drag grows the whole distance twice as fast.
-  It drags like a move arrow (`manipulator.rs` holds both behind `Manipulator` and `Manipulating`): in
-  steps, snapping to geometry (Ctrl drags freely; Value handles below), previewed with the distance
-  beside the pointer, committed on release as one edit setting a measured distance of at least one
-  step, dragging back through the start flips it (below). Arrows follow a typed distance's preview
-  (`Model::draft_kind`, `Model::shown_parameters`).
-- While a revolve turning by angles is open, each end set by an angle has an arrow (`turn_handles.rs`,
-  `Handle::Revolve`, `TurnEnd`) at the middle of `revolved_bounds` (the chosen regions and `AxisSide`,
-  falling back to the farthest corner when the centroid lies on the axis) turned about the axis to that end,
-  with per-grip `per_point` scaling and `END_ON` sight culling:
-  positive angles sweep toward the sketch normal, a reversed one-sided turn the other way, a symmetric
-  turn shows its forward half and drags the total twice as fast, two angles an arrow each. A drag
-  follows the pointer's angle about the axis in the plane square to it, unwrapped past half a turn (a
-  ray within `EDGE_ON_FACING` of that plane, such as a view square to the sketch, takes the angle of the ring's
-  point nearest the ray instead, the one nearest the last angle while dragging, `Swing::degrees_near`), in
-  steps of `STEP_DEGREES` (Ctrl free) or snapping onto a point (Value handles below) between one step
-  and what the full turn leaves beside the other angle. A one-sided turn's arrow dragged back past
-  its sketch turns the other way (`TurnDrag::limited` keeps the sign, the release writes the
-  magnitude and flips `reversed`, the readout adds "reversed"). A revolve starting off its sketch plane turns profile and axis shifted along the normal by the
-  start, so its arrows stand and turn there (`start_offset`).
+- While an extrusion is open (nothing being chosen in the view), each end set by a distance has a
+  reach arrow (`reach_handles.rs`, `Handle::Reach`) at that end over the middle of the bounds of the
+  regions it sweeps (`reach_handles::swept_bounds`: the chosen regions, else the whole sketch, as
+  for a thin wall), measured from where the extrusion starts (`reach_handles::start_offset`; for a
+  start face or plane `displayed_start_offset`, resolved on the body as the feature sees it),
+  pointing the way that side runs, in `ScenePalette::handle` at the move arrows' size, left out when
+  pointing at the eye. A symmetric extrusion has one, on its forward side, whose drag grows the
+  whole distance twice as fast. It drags like a move arrow (`manipulator.rs` holds both behind
+  `Manipulator` and `Manipulating`): in steps, snapping to geometry (Ctrl drags freely; Value
+  handles below), previewed with the distance beside the pointer, committed on release as one edit
+  setting a measured distance of at least one step, dragging back through the start flips it
+  (below). Arrows follow a typed distance's preview (`Model::draft_kind`,
+  `Model::shown_parameters`).
+- While a revolve turning by angles is open, each end set by an angle has an arrow
+  (`turn_handles.rs`, `Handle::Revolve`, `TurnEnd`) at the middle of `revolved_bounds` (the chosen
+  regions and `AxisSide`, falling back to the farthest corner when the centroid lies on the axis)
+  turned about the axis to that end, with per-grip `per_point` scaling and `END_ON` sight culling:
+  positive angles sweep toward the sketch normal, a reversed one-sided turn the other way, a
+  symmetric turn shows its forward half and drags the total twice as fast, two angles an arrow each.
+  A drag follows the pointer's angle about the axis in the plane square to it, unwrapped past half a
+  turn (a ray within `EDGE_ON_FACING` of that plane, such as a view square to the sketch, takes the
+  angle of the ring's point nearest the ray instead, the one nearest the last angle while dragging,
+  `Swing::degrees_near`), in steps of `STEP_DEGREES` (Ctrl free) or snapping onto a point (Value
+  handles below) between one step and what the full turn leaves beside the other angle. A one-sided
+  turn's arrow dragged back past its sketch turns the other way (`TurnDrag::limited` keeps the sign,
+  the release writes the magnitude and flips `reversed`, the readout adds "reversed"). A revolve
+  starting off its sketch plane turns profile and axis shifted along the normal by the start, so its
+  arrows stand and turn there (`start_offset`).
 - A negative one-sided extrusion distance flips the extrusion instead of being refused
   (`Rule::FlipWhenNegative`, which refuses only zero; every other extrusion distance keeps
   `Rule::AboveZero`, so symmetric and two-sided sides still say to enter a value above zero). The
-  field's value is stored as its magnitude (`reversing::unsigned`: a leading minus is dropped, `-5` to
-  `5`, `-depth` to `depth`, any other expression wrapped as `-(width - 30 mm)`, never baked to a
-  number, so parameters and units are kept) and the extrusion reversed (`reversing::flipped_by_body`):
-  an Add or Remove then takes its operation from where the reversed sweep goes, judged by
-  `body_reach::reaches` on the target body as it stood before the feature
+  field's value is stored as its magnitude (`reversing::unsigned`: a leading minus is dropped, `-5`
+  to `5`, `-depth` to `depth`, any other expression wrapped as `-(width - 30 mm)`, never baked to a
+  number, so parameters and units are kept) and the extrusion reversed
+  (`reversing::flipped_by_body`): an Add or Remove then takes its operation from where the reversed
+  sweep goes, judged by `body_reach::reaches` on the target body as it stood before the feature
   (`Evaluation::standing_before`) under one `REACH_BUDGET`: into the body it removes, apart from or
   only touching it it adds, so an addition lying inside its body (a second extrusion of the sketch
   that made the body) dragged back out keeps adding. When that cannot be told (`Verdict::Unknown`)
   an Add becomes a Remove and a Remove an Add (`reversing::flipped_extrude`); a New body or an
   Intersect only reverses. The reach arrow's drag works the flip out once, as it begins
-  (`ReachDrag::flipped`).
-  It is one "Edit <feature>" change with an info notice naming what happened
-  (`reversing::announcement`, "<feature>: reversed and switched to Remove; a negative distance cuts the
-  other way"), and the typed preview shows the same before Enter since the draft is that transaction.
-  Three places commit a typed distance and all flip: the panel's Distance field
-  (`solid_panel::end_rows`), the value label on the model (`feature_values::change`) and a value typed
-  over the reach arrow (`reach_handles::typed`), the last also writing the magnitude into a named
-  distance's parameter. The flip happens once, when the value is typed; a parameter later turning the
-  distance negative does not flip again but fails the feature with the kernel's message to enter a
-  distance above zero or flip the direction. The reach arrow dragged back through its start flips the
-  same way (`ReachDrag::limited` keeps the sign of a one-sided drag, the readout adds "reversed" or
-  "reversed and switched to Remove"); the other ends stay at least one step. A typed revolve angle has no such
-  flip: its rules (`Rule::Turn`) refuse a negative angle and Reverse direction turns it the other
-  way; only its arrow dragged back flips it.
+  (`ReachDrag::flipped`). It is one "Edit <feature>" change with an info notice naming what happened
+  (`reversing::announcement`, "<feature>: reversed and switched to Remove; a negative distance cuts
+  the other way"), and the typed preview shows the same before Enter since the draft is that
+  transaction. Three places commit a typed distance and all flip: the panel's Distance field
+  (`solid_panel::end_rows`), the value label on the model (`feature_values::change`) and a value
+  typed over the reach arrow (`reach_handles::typed`), the last also writing the magnitude into a
+  named distance's parameter. The flip happens once, when the value is typed; a parameter later
+  turning the distance negative does not flip again but fails the feature with the kernel's message
+  to enter a distance above zero or flip the direction. The reach arrow dragged back through its
+  start flips the same way (`ReachDrag::limited` keeps the sign of a one-sided drag, the readout
+  adds "reversed" or "reversed and switched to Remove"); the other ends stay at least one step. A
+  typed revolve angle has no such flip: its rules (`Rule::Turn`) refuse a negative angle and Reverse
+  direction turns it the other way; only its arrow dragged back flips it.
 - A drag never drops a name a field holds (`manipulator::Held`, read from the field's caption as its
   `ParameterOwner`, captions shared with the panels: `solid_panel::DISTANCE` and others,
   `move_panel::distance_caption`, `turn_caption`, `ANGLE`). A plain number is replaced by the measured
@@ -541,15 +545,16 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   `manipulator::keeping_names`); a value using any other parameter, directly or through its named value
   (`h = depth * 2`), is driven: its handle does not drag and its hover says what drives it
   (`Manipulator::driven`, `words`). A ring that rewrites all three turns is driven when any is.
-- Reverse the direction (`Command::ReverseDirection`, palette, no default key; `reversing::reverse_change`,
-  in `feature_tree::feature_commands`' changes) acts on the open feature, else the tree's current one,
-  doing what its panel's reverse control does (an extrusion's one-sided end, a revolve's one-sided or
-  up-to turn, a hole, a primitive not centred on its place, a pattern's first direction, a mate's
-  facing or side, a split's kept side, a coil, helix or rib's side or way, a draft's pull direction,
-  an emboss's raised/recessed form, or an asymmetric/angle chamfer's measured face) as one
-  "Reverse <feature>" change. An extrusion or revolve running both ways, a full turn and an equal
-  chamfer (`EqualChamfer`) are refused in words, an angle or point mate saying it has no side
-  (`MATE_HAS_NO_SIDE`); other kinds `NOTHING_TO_REVERSE`.
+- Reverse the direction (`Command::ReverseDirection`, palette, no default key;
+  `reversing::reverse_change`, in `feature_tree::feature_commands`' changes) acts on the open
+  feature, else the tree's current one, doing what its panel's reverse control does (an extrusion's
+  one-sided end, a revolve's one-sided or up-to turn, a hole, a primitive not centred on its place,
+  a pattern's first direction, a mate's facing or side, a split's kept side, a coil, helix or rib's
+  side or way, a draft's pull direction, an emboss's raised/recessed form, or an asymmetric/angle
+  chamfer's measured face) as one "Reverse <feature>" change. An extrusion or revolve running both
+  ways, a full turn and an equal chamfer (`EqualChamfer`) are refused in words, an angle or point
+  mate saying it has no side (`ReverseError::MateHasNoSide`); other kinds
+  `ReverseError::NothingToReverse`.
 - A revolve can also take two angles (refusing a pair turning more than a full turn), turn Up to
   next (`solid_panel::TURN_UP_TO_NEXT`, offered disabled with `UpToNextNeedsABody` for a new body),
   or turn Up to face (`solid_panel::TURN_UP_TO`): the selected flat face or plane (`UpTo`), else a
@@ -557,8 +562,8 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   the view (`Slot::RevolveTarget`); a curved face shows as a reference row with its picker. Up to
   next and Up to face keep their Reverse direction row (`reverse_turn_row`) and take an angle offset
   field (`solid_panel::END_OFFSET`, key `turn-offset`, `turn_offset_row`; any sign, zero clearing),
-  kept when the end switches between the kinds or takes another face. Its Profile switch (Whole, One side) keeps one side of
-  the axis, starting from the side holding more of the chosen regions' area
+  kept when the end switches between the kinds or takes another face. Its Profile switch (Whole, One
+  side) keeps one side of the axis, starting from the side holding more of the chosen regions' area
   (`solid_panel::larger_side`), with Keep the other side of the axis to swap.
 - A removal's panel lists under Body the other bodies it Also cuts, each with a stop button, and an Add
   another body list of `bodies_before` not yet cut; switching away from Remove from body drops them
@@ -584,23 +589,23 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   (`is_path_curve`: any curve but a reference, construction ones too), the selected edges of one
   body, or one selected helix (`Pickable::Datum` of a `Helix`, `sweep_tools::helix_path`); mixing
   them, curves of two other sketches, edges of two bodies or a helix with anything else
-  (`HELIX_AND_OTHERS`) is refused in words.
+  (`SweepError::HelixAndOthers`) is refused in words.
 - A new sweep adds to the path edges' body, else the body of selected faces, else is a new body;
   it hides the profile's sketch but not the path's, whose curves stay clickable. With no path it
   opens choosing one (`Slot::SweepPath`).
-- Panel: Sketch, Regions, Path (`path_words`, "2 curves of Path", a helix by its name; Use
-  selected replaces it,
-  `selected_change`; Choose in the view; the cross clears it), Orientation (`SQUARE_TO_PATH`,
-  `PARALLEL`, a segmented choice that becomes a list when narrow), Twist (`solid_panel::TWIST`, any
-  angle, keyed `("solid-field", "twist", feature)`), End scale (`END_SCALE`, a plain number above
-  zero, keyed `"scale"`; both captioned for parameter owners by `solid_panel::captioned`), a
-  "Row n at fraction", "Row n twist" and "Row n scale" per row of the twist and scale table
-  (`shape_law_rows`, keyed `law-<n>-<field>`, with add (`ADD_SHAPE_ROW`, halfway between the last
-  row and the end at the even law's twist and scale there, so adding changes nothing) and
-  remove-last (`REMOVE_SHAPE_ROW`) buttons, up to `MAX_SHAPE_ROWS`) and Body. While choosing the
-  path each click toggles a curve or edge (`toggled_path`: the same sketch or body toggles, another
-  starts a new path; a click on a helix makes it the path) and choosing goes on until Escape (`reference_picking::click` keeps every
-  `Slot::keeps_choosing` slot). With no path it waits (`MissingInput::Path`). Edges are captured in the body as the sweep sees it
+- Panel: Sketch, Regions, Path (`path_words`, "2 curves of Path", a helix by its name; Use selected
+  replaces it, `selected_change`; Choose in the view; the cross clears it), Orientation
+  (`SQUARE_TO_PATH`, `PARALLEL`, a segmented choice that becomes a list when narrow), Twist
+  (`solid_panel::TWIST`, any angle, keyed `("solid-field", "twist", feature)`), End scale
+  (`END_SCALE`, a plain number above zero, keyed `"scale"`; both captioned for parameter owners by
+  `solid_panel::captioned`), a "Row n at fraction", "Row n twist" and "Row n scale" per row of the
+  twist and scale table (`shape_law_rows`, keyed `law-<n>-<field>`, with add (`ADD_SHAPE_ROW`,
+  halfway between the last row and the end at the even law's twist and scale there, so adding
+  changes nothing) and remove-last (`REMOVE_SHAPE_ROW`) buttons, up to `MAX_SHAPE_ROWS`) and Body.
+  While choosing the path each click toggles a curve or edge (`toggled_path`: the same sketch or
+  body toggles, another starts a new path; a click on a helix makes it the path) and choosing goes
+  on until Escape (`reference_picking::click` keeps every `Slot::keeps_choosing` slot). With no path
+  it waits (`MissingInput::Path`). Edges are captured in the body as the sweep sees it
   (`Evaluation::body_result_seen_by`, else as shown).
 - It has no arrows; Reverse direction refuses it (it follows its path from the profile)
   and `body_reach` decides nothing for it.
@@ -610,9 +615,9 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
 - `Command::Pipe` (Alt+Shift+I, `pipe_tools.rs`, `Offers::pipe`; Solid group menu, Model menu,
   palette, `view_menu::SKETCH_TOOLS`) makes a `Pipe` of `DEFAULT_SIZE` round, solid, with a
   `DEFAULT_BEND` radius, and opens it. `pipe_tools::source` takes the selected path curves of one
-  sketch (`sweep_tools::is_path_curve`), edges of one body or one helix in pick order, refusing a mix, two
-  sketches or two bodies in words (`sweep_tools::SEVERAL_SKETCHES`, `CURVES_AND_EDGES`,
-  `PATH_EDGES_OF_SEVERAL_BODIES`); along edges it adds to their body, else it is a new body. With
+  sketch (`sweep_tools::is_path_curve`), edges of one body or one helix in pick order, refusing a
+  mix, two sketches or two bodies in words (`SweepError::SeveralSketches`, `CurvesAndEdges`,
+  `PathEdgesOfSeveralBodies`); along edges it adds to their body, else it is a new body. With
   nothing selected it opens choosing its path (`Slot::SweepPath`) and waits (`MissingInput::Path`).
 - The path is chosen and toggled as a sweep's (`sweep_tools::selected_path`, `toggled_path` with no
   profile sketch to leave out; `reference_picking::change` routes `Slot::SweepPath` of a `Pipe` to
@@ -662,6 +667,7 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   1 and shows Start weight or End weight, a plain number above zero keyed
   `("loft-field", feature, "start" | "end")`) and the shared Result and Body rows
   (`feature_fields::body_operation_rows`). Reverse direction refuses it. It has no arrows.
+
 ## Coil
 
 - `Command::Coil` (no default key, `coil_tools.rs`, `Offers::coil`; Solid group menu, Model menu,
@@ -682,6 +688,7 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   under `Rule::CoilTurns`. Reverse direction (`reversing.rs`) flips `reversed`. Its value arrows are
   `Measured::CoilDiameter`, `CoilSection`, `CoilPitch` and `CoilHeight` (`value_gauges.rs`, listed
   there).
+
 ## Helix
 
 - `Command::Helix` (no default key, `helix_tools.rs`, `Offers::helix` from `coil_tools::source`;
@@ -691,43 +698,45 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   `Command::FlatSpiral` (Flat spiral, beside it in the same places, `helix_tools::create_actions`
   with `HelixKind::FlatSpiral`) makes the same feature as a flat spiral named "Spiral N"
   (`helix_tools::title`).
-- Panel (`helix_panel.rs`): a description (`SPIRAL_DESCRIPTION` for a flat spiral), Shape
-  (`SHAPE`, Helix or Flat spiral, `helix_tools::with_kind`, which first sizes it by turns and pitch
-  so a height never becomes an outer diameter), Axis with Reverse direction, Sized by and its two
-  fields (a flat spiral's height field captioned `OUTER_DIAMETER`, its sizings "Outer diameter and
-  turns" and "and pitch", resized by `helix_tools::spiral_span` through
-  `coil_tools::resized_length` since its turns are the outer minus the inner radius over the
-  pitch), Diameter (`INNER_DIAMETER` for a flat spiral), Taper, Pitch (`PITCH_LAW`, Even, Progressive or Table,
+- Panel (`helix_panel.rs`): a description (`SPIRAL_DESCRIPTION` for a flat spiral), Shape (`SHAPE`,
+  Helix or Flat spiral, `helix_tools::with_kind`, which first sizes it by turns and pitch so a
+  height never becomes an outer diameter), Axis with Reverse direction, Sized by and its two fields
+  (a flat spiral's height field captioned `OUTER_DIAMETER`, its sizings "Outer diameter and turns"
+  and "and pitch", resized by `helix_tools::spiral_span` through `coil_tools::resized_length` since
+  its turns are the outer minus the inner radius over the pitch), Diameter (`INNER_DIAMETER` for a
+  flat spiral), Taper, Pitch (`PITCH_LAW`, Even, Progressive or Table,
   `helix_tools::with_progression` starting the final pitch at twice the evaluated pitch, and while
   progressive Final pitch, `Rule::AboveZero`; `with_pitch_table` starting two rows, the pitch at
-  half the turns between the ends and twice it at all of them (`covered_turns`), clearing the
-  final pitch, and while tabled a "Row n at turn" and "Row n pitch" field per row,
-  `Rule::AboveZero`, with add (`ADD_PITCH_ROW`, halfway between the last row and the end of the
-  covered turns at the last pitch, or, when the last row already stands at that end (as the
-  starting table's does) and a row past it would fail, inserted halfway between the last row and
-  the one before it (the start at the start pitch) at the pitch the line between them has there,
-  `row_before_last`, so the shape stays; up to `MAX_PITCH_ROWS`) and remove-last (`REMOVE_PITCH_ROW`,
-  keeping one) buttons; `with_progression` clears the table, closing the ends leaves it) and Ends
-  (`ENDS`, Open or Closed, `helix_tools::with_closed_ends` setting `ClosedEnds::default`, and
-  while closed End turns, `Rule::ZeroOrMore`, End pitch and End change, `Rule::AboveZero`; Taper
-  and Ends are left out for a flat spiral and `with_kind` drops the ends switching to one, while
-  Pitch stays, with its Final pitch and rows, and sizes the spiral by its outer diameter;
-  `sized_by` resizes through `span_with_pitch` with `helix_tools::evaluated_plan`, a flat
-  spiral's through `helix_tools::spiral_span` over the same plan with no ends),
-  Starts at (`STARTS_AT`: a `Slot::HelixStart` picker for a corner, round edge,
-  sketch point or datum point made before the helix, `datum_tools::only_point`, through
-  `helix_tools::start_point_change`; its remove button, `with_start_point(None)`, returns to the
-  typed angle; a point on the axis is applied and fails the helix in words, the kernel never sees
-  it), Start angle (`helix_panel::START_ANGLE`, any angle, shown only while no point is chosen) and
-  Turning, built like the coil's (`coil_panel::length_fields`, `with_length_value`,
-  `turning_hover`; `helix_tools::sized_by` through `coil_tools::sized_length`). Fields are keyed `("helix-field", feature, "diameter" |
-  "taper" | "start" | "turns" | "pitch" | "height" | "end-turns" | "end-pitch" | "end-change" | "final-pitch")`. Reverse direction flips `reversed`. Its value
-  arrows are the coil's `Measured::CoilDiameter`, `CoilPitch` and `CoilHeight` (Value handles).
+  half the turns between the ends and twice it at all of them (`covered_turns`), clearing the final
+  pitch, and while tabled a "Row n at turn" and "Row n pitch" field per row, `Rule::AboveZero`, with
+  add (`ADD_PITCH_ROW`, halfway between the last row and the end of the covered turns at the last
+  pitch, or, when the last row already stands at that end (as the starting table's does) and a row
+  past it would fail, inserted halfway between the last row and the one before it (the start at the
+  start pitch) at the pitch the line between them has there, `row_before_last`, so the shape stays;
+  up to `MAX_PITCH_ROWS`) and remove-last (`REMOVE_PITCH_ROW`, keeping one) buttons;
+  `with_progression` clears the table, closing the ends leaves it) and Ends (`ENDS`, Open or Closed,
+  `helix_tools::with_closed_ends` setting `ClosedEnds::default`, and while closed End turns,
+  `Rule::ZeroOrMore`, End pitch and End change, `Rule::AboveZero`; Taper and Ends are left out for a
+  flat spiral and `with_kind` drops the ends switching to one, while Pitch stays, with its Final
+  pitch and rows, and sizes the spiral by its outer diameter; `sized_by` resizes through
+  `span_with_pitch` with `helix_tools::evaluated_plan`, a flat spiral's through
+  `helix_tools::spiral_span` over the same plan with no ends), Starts at (`STARTS_AT`: a
+  `Slot::HelixStart` picker for a corner, round edge, sketch point or datum point made before the
+  helix, `datum_tools::only_point`, through `helix_tools::start_point_change`; its remove button,
+  `with_start_point(None)`, returns to the typed angle; a point on the axis is applied and fails the
+  helix in words, the kernel never sees it), Start angle (`helix_panel::START_ANGLE`, any angle,
+  shown only while no point is chosen) and Turning, built like the coil's
+  (`coil_panel::length_fields`, `with_length_value`, `turning_hover`; `helix_tools::sized_by`
+  through `coil_tools::sized_length`). Fields are keyed `("helix-field", feature, "diameter" |
+  "taper" | "start" | "turns" | "pitch" | "height" | "end-turns" | "end-pitch" | "end-change" |
+  "final-pitch")`. Reverse direction flips `reversed`. Its value arrows are the coil's
+  `Measured::CoilDiameter`, `CoilPitch` and `CoilHeight` (Value handles).
 - The scene draws a built helix like a datum (`Builder::helix`: `helix_tools::points`, 64 per turn,
   as reference-layer lines in the datum colour, widened when open, tinted when failed), picked as
   `Pickable::Datum` of the helix (`Pickable::is_available` asks `helix_tools::is_built`, never
   while a sketch is edited); it hides with the datums (`visibility::Kind::Datums`) and counts in
   fitting. A sweep or pipe takes it as its path (Sweep, Pipe above).
+
 ## Rib
 
 - `Command::Rib` (no default key; `rib_tools.rs`, `Offers::rib`; Solid group menu, Model menu,
@@ -788,27 +797,26 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   lists it as "All edges of <face>" or "All edges of <body>" (`blend_panel::group_row`). A click on an
   edge an `EdgeGroup` stands for (`blend_tools::toggle_edge`) replaces the group with its current edges
   less the clicked one's chain.
-- A rule over a kind of edge (`EdgeRule`: convex, concave, made by a feature; `document.md`) is added
-  from the panel's Add edges by rule list (`blend_panel::rule_row`: Every convex edge, Every
+- A rule over a kind of edge (`EdgeRule`: convex, concave, made by a feature; `document.md`) is
+  added from the panel's Add edges by rule list (`blend_panel::rule_row`: Every convex edge, Every
   concave edge, Every edge made by each earlier feature that made an edge of the body; one already
   taken is shown chosen; Convex and Concave matching no edge are disabled with the reason, and a
-  feature matching none is not listed) and
-  from the palette: Add every convex edge, Add every concave edge, Add every edge made by the
-  selected face's feature (`blend_tools::add_rule`, `made_by_selected`, offered on the open or
-  current fillet or chamfer, refused in words when taken or matching no edge, one undoable
-  change). The panel lists it as "Every convex edge (12 edges now)" (`blend_panel::group_row`). Edges and openable faces (flat, cylinder, cone, sphere, torus:
+  feature matching none is not listed) and from the palette: Add every convex edge, Add every
+  concave edge, Add every edge made by the selected face's feature (`blend_tools::add_rule`,
+  `made_by_selected`, offered on the open or current fillet or chamfer, refused in words when taken
+  or matching no edge, one undoable change). The panel lists it as "Every convex edge (12 edges
+  now)" (`blend_panel::group_row`). Edges and openable faces (flat, cylinder, cone, sphere, torus:
   `openable_face`, `BodyFace::openable`) of the body before the feature (`BodyMeshes::body_before`)
   are `Pickable::BlendEdge` and `Pickable::ShellFace`, drawn as in Preview while open; a click
   toggles one, and opening a face drops its own thickness (`shell_tools::without_own_thickness`).
-- Choose in the view on a fillet or chamfer first adds the edges selected in the view of its body and
-  its selected faces as `EdgeGroup`s (`blend_tools::with_selected_edges`, one undoable change, edges
-  already in a chosen chain and faces whose edges are all chosen skipped), then opens it. A shell's,
-  an offset face's, a move face's, a delete face's and an emboss's do the same with the selected faces of their body
-  (`shell_tools::with_selected_faces`, openable faces only; `offset_face_tools::with_selected_faces`,
-  `move_face_tools::with_selected_faces`, `delete_face_tools::with_selected_faces`,
-  `emboss_tools::with_selected_faces`; already chosen
-  skipped), the panels taking the
-  selection through their `FacesRow`.
+- Choose in the view on a fillet or chamfer first adds the edges selected in the view of its body
+  and its selected faces as `EdgeGroup`s (`blend_tools::with_selected_edges`, one undoable change,
+  edges already in a chosen chain and faces whose edges are all chosen skipped), then opens it. A
+  shell's, an offset face's, a move face's, a delete face's and an emboss's do the same with the
+  selected faces of their body (`shell_tools::with_selected_faces`, openable faces only;
+  `offset_face_tools::with_selected_faces`, `move_face_tools::with_selected_faces`,
+  `delete_face_tools::with_selected_faces`, `emboss_tools::with_selected_faces`; already chosen
+  skipped), the panels taking the selection through their `FacesRow`.
 - A chamfer's Distances (Equal, Two, Angle; `blend_tools::FormChoice`) follow Shape: Two names the size
   First distance and adds Second distance (starting as the first), Angle adds an angle field (45 deg to
   start, refused at or past 180°, `Rule::ChamferAngle`), each previewed while typed, and either adds
@@ -833,10 +841,11 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   an opened or unoffsettable face refused in a notice. The thickness arrow stands on the first opened
   flat face's rim pointing into the wall: inward for Inside, outward for Outside, outward at half
   scale for Both sides.
-- Hovering a row of the edges, opened, moved, drafted, replaced, deleted or split faces in an open fillet's,
-  chamfer's, shell's, offset face's, move face's, draft's, replace face's, delete face's, emboss's or split face's panel lights that edge or face (its pieces when split) as hovered
-  (`widgets::removable_row_hovered`, `RowCache::preview`, handed to `ViewportState::preview_entities`
-  each frame).
+- Hovering a row of the edges, opened, moved, drafted, replaced, deleted or split faces in an open
+  fillet's, chamfer's, shell's, offset face's, move face's, draft's, replace face's, delete face's,
+  emboss's or split face's panel lights that edge or face (its pieces when split) as hovered
+  (`widgets::removable_row_hovered`, `RowCache::preview`, handed to
+  `ViewportState::preview_entities` each frame).
 - A failed fillet's, chamfer's, shell's, offset face's, move face's, draft's, replace face's or
   delete face's row callout offers Leave this edge out or Leave this face out when the failure
   names one of its picks (`FeatureError::pick`, `document-recompute.md`): `leaving_out::listed`
@@ -853,13 +862,13 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
 
 ## Offset face, Move face, Delete face, Emboss and Split face
 
-- Offset face (Alt+Q) takes the selected faces of one body, any shape (`offset_face_tools::selected_faces`),
-  and creates an `OffsetFace` of 1 mm that opens (faces in words with Leave this face out, a signed
-  Distance, Move the faces tangent to these too as `tangent`). While open and computed, the result is
-  drawn and its faces are `Pickable::ShellFace`s, moved ones in the selected colour
-  (`FaceChoice::Moving`, `Builder::choosable_faces`, tangent chain included); a click moves a face or
-  leaves it out; faces keep their keys across the feature. A failed or pending one shows the body before
-  it with every face pickable.
+- Offset face (Alt+Q) takes the selected faces of one body, any shape
+  (`offset_face_tools::selected_faces`), and creates an `OffsetFace` of 1 mm that opens (faces in
+  words with Leave this face out, a signed Distance, Move the faces tangent to these too as
+  `tangent`). While open and computed, the result is drawn and its faces are `Pickable::ShellFace`s,
+  moved ones in the selected colour (`FaceChoice::Moving`, `Builder::choosable_faces`, tangent chain
+  included); a click moves a face or leaves it out; faces keep their keys across the feature. A
+  failed or pending one shows the body before it with every face pickable.
 - Move face (Alt+Shift+J) takes the selected faces of one body (`move_face_tools::selected_faces`,
   through `offset_face_tools::faces_of_one_body`) and any unique pre-selected axis, straight edge,
   round face or sketch line as its direction (`MoveFaceSource`), creating a `MoveFace` shifting 1 mm
@@ -941,27 +950,29 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   shown on flat and wrapped faces alike), and the Body. A new emboss has no draft. Regions of the
   sketch selected when Emboss is chosen are the ones chosen (`EmbossSource::regions`, else All).
   With none of the faces or the sketch chosen it waits (`FacesToEmboss`, `SketchToEmboss`), and with
-  no region chosen `RegionsToEmboss`; the tree row offers to start `Slot::EmbossSketch` or open it. While open and computed it shows the result as an offset face does
-  (`FaceChoice::Embossing`, chosen faces in the selected colour), a click embossing a face or
-  leaving it out (`emboss_tools::toggle_face`); failed or pending, the body before it with every
-  face pickable. Only while Chosen, the regions of its sketch are drawn as fills over the faces
+  no region chosen `RegionsToEmboss`; the tree row offers to start `Slot::EmbossSketch` or open it.
+  While open and computed it shows the result as an offset face does (`FaceChoice::Embossing`,
+  chosen faces in the selected colour), a click embossing a face or leaving it out
+  (`emboss_tools::toggle_face`); failed or pending, the body before it with every face pickable.
+  Only while Chosen, the regions of its sketch are drawn as fills over the faces
   (`Builder::emboss_regions`, `Pickable::Region` with the emboss as `feature`, the same fills and
   colours as an extrusion's, `selection::region_sketch` finding the sketch) and a click chooses a
-  region or leaves it out (`emboss_tools::toggle_region`, "Choose regions of <emboss>"); the palette's
-  Select all regions and Clear chosen regions and the tree's Take all regions reach it through
-  `solid_tools`. Its value arrow is the Depth (Value handles): it stands over the first chosen region on
-  the face's plane, or on a wrapped emboss's cylinder or cone where the region's anchor lands
-  (kernel `wrapped_stand`), pointing along the surface normal there, towards the axis for a bore.
-- Split face (Alt+Shift+K) takes the selected faces of one body (`split_face_tools::source`) and, from
-  the rest of the selection, a principal or datum plane or the curves of one earlier sketch
-  (`split_tools::chosen_along`, faces left aside), else none (`SplitAlong::Unchosen`: the feature waits, `MissingInput::SplitAlong`,
-  and opens choosing on `Slot::SplitPlane`), and creates a `SplitFace` that
-  opens; what it drops is said in a notice. Split along has Use selected and Choose in the view on
-  `Slot::SplitPlane`, as the palette's Split along selected does. For a sketch, Carried is
-  `split_face_panel::SQUARE` or `ALONG` (as an extrusion's Direction row, through
-  `split_face_tools::direction_change`, `Slot::SplitDirection`) or `WRAPPED` round the faces (through
-  `split_face_tools::wrapped_change`, disabled with the reason unless the chosen faces lie on one
-  cylinder or cone as the body before it stands, `on_one_unrolled_surface`; also
+  region or leaves it out (`emboss_tools::toggle_region`, "Choose regions of <emboss>"); the
+  palette's Select all regions and Clear chosen regions and the tree's Take all regions reach it
+  through `solid_tools`. Its value arrow is the Depth (Value handles): it stands over the first
+  chosen region on the face's plane, or on a wrapped emboss's cylinder or cone where the region's
+  anchor lands (kernel `wrapped_stand`), pointing along the surface normal there, towards the axis
+  for a bore.
+- Split face (Alt+Shift+K) takes the selected faces of one body (`split_face_tools::source`) and,
+  from the rest of the selection, a principal or datum plane or the curves of one earlier sketch
+  (`split_tools::chosen_along`, faces left aside), else none (`SplitAlong::Unchosen`: the feature
+  waits, `MissingInput::SplitAlong`, and opens choosing on `Slot::SplitPlane`), and creates a
+  `SplitFace` that opens; what it drops is said in a notice. Split along has Use selected and Choose
+  in the view on `Slot::SplitPlane`, as the palette's Split along selected does. For a sketch,
+  Carried is `split_face_panel::SQUARE` or `ALONG` (as an extrusion's Direction row, through
+  `split_face_tools::direction_change`, `Slot::SplitDirection`) or `WRAPPED` round the faces
+  (through `split_face_tools::wrapped_change`, disabled with the reason unless the chosen faces lie
+  on one cylinder or cone as the body before it stands, `on_one_unrolled_surface`; also
   `Command::WrapSplitCurves` on the open feature else the tree's row).
 - A split face's pieces carry new names, so the result's faces are not the keys of the state before it:
   while open it always shows the body before it (`OpenView::Before`, `FaceChoice::Splitting`) with every
@@ -1014,24 +1025,25 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   Position rows. Its placement handles (`place_handles.rs`, `Subject::Curved`) stand on the tangent
   plane at its foot (from the draft's evaluation while one is shown); a drag's point is projected onto
   the face (`hole_on_curve::moved_to`) and only the datum point moves.
-- Otherwise it takes the sketch as Extrude does (edited, selected, or with nothing selected the opened
-  or last one; else `NOTHING_TO_DRILL`, or with nothing selected and no sketch with points to guess
-  it waits for the face clicked next, see Fillets, chamfers and shells) and needs at least one layout point (`sketch.md`) or circle
-  in it (`hole_centres`); its body is the one the sketch is attached to, else the one whose faces are
-  selected, else the last body standing. It creates a plain blind hole of 6 mm by 10 mm, hides the
-  sketch and opens the panel.
+- Otherwise it takes the sketch as Extrude does (edited, selected, or with nothing selected the
+  opened or last one; else `HoleStartError::NothingToDrill`, or with nothing selected and no sketch
+  with points to guess it waits for the face clicked next, see Fillets, chamfers and shells) and
+  needs at least one layout point (`sketch.md`) or circle in it (`hole_centres`); its body is the
+  one the sketch is attached to, else the one whose faces are selected, else the last body standing.
+  It creates a plain blind hole of 6 mm by 10 mm, hides the sketch and opens the panel.
 - Panel specifics: a size sets exact millimetre values, and typing any hole, counterbore or
   countersink size makes it Custom. Fit is the size's `fits` (Close, Normal, Loose, Tapped, Fine,
   Insert from M2 to M8); tapped ones add Pitch (when the size has several fine pitches), Thread form
   (Modelled, Cosmetic; `hole_tools::new_hole` makes new holes Modelled, the note under Fit says
-  whether the bore is cut or drawn), Thread class, hand and length (Whole bore, To a depth, key `thread-depth`), an insert a note with its length and
-  least wall. Style (Plain, Counterbore, Countersink, Stepped) takes the size's head dimensions when it
-  has them, else defaults; Stepped starts from the counterbore and a step midway to the hole. Sized by
-  Circles sets `CirclesAndHeads` and shows while the sketch has circles or the hole is sized by them.
-  Depth (Blind, Through all, Up to next, Up to face) takes the face like an extrusion's end through
+  whether the bore is cut or drawn), Thread class, hand and length (Whole bore, To a depth, key
+  `thread-depth`), an insert a note with its length and least wall. Style (Plain, Counterbore,
+  Countersink, Stepped) takes the size's head dimensions when it has them, else defaults; Stepped
+  starts from the counterbore and a step midway to the hole. Sized by Circles sets `CirclesAndHeads`
+  and shows while the sketch has circles or the hole is sized by them. Depth (Blind, Through all, Up
+  to next, Up to face) takes the face like an extrusion's end through
   `solid_panel::selected_target`, else chooses with `Slot::HoleTarget`; either up-to kind has the
-  extrusion's Past the face field, key `end-offset`. A blind round hole has Drill point (a 118° cone,
-  key `drill-point-angle`). The Sketch row's Edit the sketch enters it, hidden or not.
+  extrusion's Past the face field, key `end-offset`. A blind round hole has Drill point (a 118°
+  cone, key `drill-point-angle`). The Sketch row's Edit the sketch enters it, hidden or not.
 - The panel places the holes while the sketch reads as a placement (`hole_placement::read`): only free
   points, each held by nothing (free, optionally by a `HorizontalDistance` and `VerticalDistance` from
   the sketch origin, `PlacedHole::along`), by `Distance` constraints to at most `MAX_EDGES` projected
@@ -1094,32 +1106,32 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   (`Manipulator::Holes`, `Handle::Hole(HoleGrip)`, standing where the place handles do and drawn,
   hit and cleared of value arrows the same way): a square on each free point
   (`HoleGrip::Square(point)`) and, on a point measured from edges, an arrow per `Distance`
-  (`HoleGrip::Distance(constraint)`) standing at the point and pointing along the edge's normal
-  away from the edge (`leaving`, read off the solved sketch of the draft's evaluation while one is
+  (`HoleGrip::Distance(constraint)`) standing at the point and pointing along the edge's normal away
+  from the edge (`leaving`, read off the solved sketch of the draft's evaluation while one is
   shown); a point centred on an edge has none. A point measured from exactly one edge also has an
-  arrow along that edge (`HoleGrip::Along(point)`, `running`) sliding it along it: the `Slide`
-  runs on the edge's direction with no least value, and release commits one "Move <hole>"
+  arrow along that edge (`HoleGrip::Along(point)`, `running`) sliding it along it: the `Slide` runs
+  on the edge's direction with no least value, and release commits one "Move <hole>"
   `SetSketchEntity` of the point (`hole_placement::slid`), the distance constraint untouched, so the
   solver keeps the distance. It is never driven (a point with edges has no origin dimensions) and
   takes a typed length, signed and with units or expressions, as the displacement from where the
   point stands along the arrow (the drag's readout "Along the edge", `hole_handles::sliding`), the
-  same `slid` change. A drag is a `place_handles::Slide` (shared with
-  `PlaceDrag`: a plane or a line, steps, Ctrl free, snapping to corners, edge middles and round
-  centres, the arrow also kept at least one step from the edge) committed on release as one "Move
-  <hole>" change: the square through `hole_placement::positioned` with the moved axes as measured
-  values, the arrow as a `SetDimension` of that constraint's value or, for a named one, an
-  `Edit::SetParameterExpression` (`manipulator::Held`, read from the panel's `EDGE_DISTANCE`
-  caption). A free point whose origin dimensions each hold exactly one parameter (the expression
-  negated or not, through parameters that are themselves just another parameter, down to one whose
-  expression uses none: `hole_placement::driver`, the dimension holding the magnitude), with no
-  parameter on both axes, drags by editing those parameters: `hole_placement::dragged` writes
-  `Edit::SetParameterExpression` of the root parameter to the measured magnitude (negative when the
-  chain is negated) for each moved axis and the point beside it, the dimension untouched, and the
-  hover says "by changing <parameters>" (`Stand::driving`). A point whose dimensions hold anything
-  else (a number, an expression, one parameter twice), and a distance using parameters, are driven:
-  the handle does not drag, its hover names what drives it and typing opens no field. Typing over a square takes "x, y" and over an arrow a length at least zero, as the
-  panel's fields do (`hole_handles::typed`). The hover names the hole ("hole 2") once there are
-  several.
+  same `slid` change. A drag is a `place_handles::Slide` (shared with `PlaceDrag`: a plane or a
+  line, steps, Ctrl free, snapping to corners, edge middles and round centres, the arrow also kept
+  at least one step from the edge) committed on release as one "Move <hole>" change: the square
+  through `hole_placement::positioned` with the moved axes as measured values, the arrow as a
+  `SetDimension` of that constraint's value or, for a named one, an `Edit::SetParameterExpression`
+  (`manipulator::Held`, read from the panel's `EDGE_DISTANCE` caption). A free point whose origin
+  dimensions each hold exactly one parameter (the expression negated or not, through parameters that
+  are themselves just another parameter, down to one whose expression uses none:
+  `hole_placement::driver`, the dimension holding the magnitude), with no parameter on both axes,
+  drags by editing those parameters: `hole_placement::dragged` writes `Edit::SetParameterExpression`
+  of the root parameter to the measured magnitude (negative when the chain is negated) for each
+  moved axis and the point beside it, the dimension untouched, and the hover says "by changing
+  <parameters>" (`Stand::driving`). A point whose dimensions hold anything else (a number, an
+  expression, one parameter twice), and a distance using parameters, are driven: the handle does not
+  drag, its hover names what drives it and typing opens no field. Typing over a square takes "x, y"
+  and over an arrow a length at least zero, as the panel's fields do (`hole_handles::typed`). The
+  hover names the hole ("hole 2") once there are several.
 
 ## Value handles
 
@@ -1139,17 +1151,18 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   - A blind hole's Depth (bottom of its first hole) and Diameter (along the sketch diagonal between
     the place arrows, at the level the bore starts under a counterbore, countersink or steps, across
     the side of a slot; not when sized by circles; dragging makes the size Custom). A counterbore's
-    Diameter (its mouth) and Depth (down its wall, opposite the bore's arrow); a countersink's Diameter
-    (its mouth) and Angle (an arrow down the bore wall at the foot of the cone, so dragging the foot
-    deeper narrows the cone); a stepped hole's Step n diameter (at the step's mouth, on the rim
-    diagonal at the level its wall starts, the sum of the depths above) and Step n depth (down the
-    step's wall, opposite, `Measured::StepDiameter`, `StepDepth`, captions `hole_panel::step_diameter_caption`
-    and `step_depth_caption`); a slot's Length (its tip) and Angle (a turn arrow at the other tip); a
-    tapped hole's Thread depth (down the bore wall from where the bore starts, only with a thread
-    length); and an up-to hole's Past the face, standing where its axis meets the face (an up-to-next
-    hole's from the plane the recompute recorded, `ReachedEnd`). The countersink's are left out for a
-    slot (which cannot be countersunk); dragging a counterbore, countersink or step value makes the
-    size Custom as the diameter does, the thread depth and slot values keep it.
+    Diameter (its mouth) and Depth (down its wall, opposite the bore's arrow); a countersink's
+    Diameter (its mouth) and Angle (an arrow down the bore wall at the foot of the cone, so dragging
+    the foot deeper narrows the cone); a stepped hole's Step n diameter (at the step's mouth, on the
+    rim diagonal at the level its wall starts, the sum of the depths above) and Step n depth (down
+    the step's wall, opposite, `Measured::StepDiameter`, `StepDepth`, captions
+    `hole_panel::step_diameter_caption` and `step_depth_caption`); a slot's Length (its tip) and
+    Angle (a turn arrow at the other tip); a tapped hole's Thread depth (down the bore wall from
+    where the bore starts, only with a thread length); and an up-to hole's Past the face, standing
+    where its axis meets the face (an up-to-next hole's from the plane the recompute recorded,
+    `ReachedEnd`). The countersink's are left out for a slot (which cannot be countersunk); dragging
+    a counterbore, countersink or step value makes the size Custom as the diameter does, the thread
+    depth and slot values keep it.
   - A hole sized by circles has all of these but the Diameter, standing on its first hole
     (`HoleTop`): the bore is that hole's circle (or the typed diameter when its centre has no
     circle), and with `CirclesAndHeads` every counterbore, countersink and step diameter and depth is
@@ -1160,24 +1173,24 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
     chosen flat face: raised, at the top of the material (the arrow along the face's outward
     normal); recessed, at the floor (along the inward normal, so a deeper drag cuts deeper). Left
     out for a wrapped emboss (faces of a cylinder or cone) and while no flat face is chosen.
-  - A move face's Distance (`Measured::MoveDistance`), standing at the middle of the first chosen face
-    (`face_stand`) along the Direction axis or the first flat chosen face's outward normal, and its
-    Angle (`MoveAngle`), a turn arrow about the Tilt about axis standing at the middle of the first
-    chosen face's first edge (`rim_stand`, apart from the distance arrow, which `clear_of` would
-    otherwise drop), turning from that point at the face's distance from the axis or an arm of
+  - A move face's Distance (`Measured::MoveDistance`), standing at the middle of the first chosen
+    face (`face_stand`) along the Direction axis or the first flat chosen face's outward normal, and
+    its Angle (`MoveAngle`), a turn arrow about the Tilt about axis standing at the middle of the
+    first chosen face's first edge (`rim_stand`, apart from the distance arrow, which `clear_of`
+    would otherwise drop), turning from that point at the face's distance from the axis or an arm of
     `ARROW_POINTS` if that is less (`Builder::swing_to`); the angle arrow is left out with no Tilt
     about axis. A draft's Draft angle (`DraftAngle`), a turn arrow about the hinge of its first
     chosen flat face (the line where the face meets the neutral plane, worked out as the kernel's
     `tilt` does) standing at the face's middle, its radial turned back by the face's current slope
-    so the foot follows where the face's middle lands, and held to the kernel's steepest draft
-    less a step; each face in `Own angle` also has its own turn arrow (`Measured::DraftFaceAngle(index)`,
-    captioned `draft_panel::own_angle_caption`). Angle beyond has no arrow. An offset face's Distance;
-    a datum plane's Offset and Angle (an arrow along the turn at an arm of `ARROW_POINTS` from the
-    axis), and a `Datum::PointBy(Along)` or `Datum::PlaneThrough(SquareToCurve)`'s distance along an
-    edge (`Measured::CurveDistance` on a `Track::Curve` from `displayed_station_track`); a `Thread`
-    with `ThreadLength::Depth`'s depth (`Measured::ThreadedDepth`); and a `Scale`'s `Factor`
-    (`Measured::ScaleFactor`, `Amount::Factor`, stepping by `FACTOR_STEP` along the body's arm from
-    the scale centre).
+    so the foot follows where the face's middle lands, and held to the kernel's steepest draft less
+    a step; each face in `Own angle` also has its own turn arrow (`Measured::DraftFaceAngle(index)`,
+    captioned `draft_panel::own_angle_caption`). Angle beyond has no arrow. An offset face's
+    Distance; a datum plane's Offset and Angle (an arrow along the turn at an arm of `ARROW_POINTS`
+    from the axis), and a `Datum::PointBy(Along)` or `Datum::PlaneThrough(SquareToCurve)`'s distance
+    along an edge (`Measured::CurveDistance` on a `Track::Curve` from `displayed_station_track`); a
+    `Thread` with `ThreadLength::Depth`'s depth (`Measured::ThreadedDepth`); and a `Scale`'s
+    `Factor` (`Measured::ScaleFactor`, `Amount::Factor`, stepping by `FACTOR_STEP` along the body's
+    arm from the scale centre).
   - A fillet's or chamfer's size (along the bisector of its faces into the material, foot on the
     rounded or cut face: `1/cos(a/2) - 1` or `sin(a/2)` of the size for faces turned by `a`, from the
     faces' normals at the edge's middle, which holds for convex and concave edges alike). A chamfer
@@ -1214,28 +1227,30 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
     wire at the coil's end. The pitch is left out when the coil is sized by height and turns, the
     height unless it is sized by it; like any arrow one pointing along the view is not shown, and
     the section's caption follows its shape (`coil_size_name`).
-  - A helix's Diameter, Pitch and Height take the same `Measured` variants (`winding_mut` writes
-    the helix's fields, the hover names a helix, `winding_noun`), standing on the kernel's
-    `HelixSpec` made of the displayed axis (`Builder::helix`): the diameter from the axis along
+  - A helix's Diameter, Pitch and Height take the same `Measured` variants (`winding_mut` writes the
+    helix's fields, the hover names a helix, `winding_noun`), standing on the kernel's `HelixSpec`
+    made of the displayed axis (`Builder::helix`): the diameter from the axis along
     `HelixSpec::start_frame`'s x axis, so it follows the start angle, at half speed; the pitch
-    upward from `HelixSpec::point_at` a turn past `body_start` (past the closed end and its
-    change of pitch; a progressive pitch's arrow stands on the start pitch a turn on, its end a
-    hair off the mean pitch of that turn), the height (`HelixSpec::height`) from its end, left out as a coil's.
-    A flat spiral's arrows stand on `SpiralSpec` instead (`Builder::spiral` in `value_gauges.rs`):
-    the inner diameter as the helix's, the pitch outward from where it starts, the outer diameter
-    (`CoilHeight`, captioned and hovered as one, `is_flat_spiral`) from the axis through its end at
-    half speed; its pitch and outer diameter never reverse it (`Measured::reversed`).
+    upward from `HelixSpec::point_at` a turn past `body_start` (past the closed end and its change
+    of pitch; a progressive pitch's arrow stands on the start pitch a turn on, its end a hair off
+    the mean pitch of that turn), the height (`HelixSpec::height`) from its end, left out as a
+    coil's. A flat spiral's arrows stand on `SpiralSpec` instead (`Builder::spiral` in
+    `value_gauges.rs`): the inner diameter as the helix's, the pitch outward from where it starts,
+    the outer diameter (`CoilHeight`, captioned and hovered as one, `is_flat_spiral`) from the axis
+    through its end at half speed; its pitch and outer diameter never reverse it
+    (`Measured::reversed`).
   - A rib's Thickness (`Measured::RibThickness`), standing on the first chain of the rib's sketch
     (`caditor_document::rib_stand`): for a rib parallel to its sketch on the first curve (a quarter
     of the way along) across the sketch, along or against its normal for One side and Other side,
     at half speed for Symmetric; for a web at the start of the chain along the way the curves are
     thickened (left of the walk from the first end for One side, right for Other side).
   - A shell's and a thin wall's Thickness; a shell's Own thickness of each face given one
-    (`Measured::ShellFaceThickness(index)`, captioned `shell_panel::own_thickness_caption`), standing
-    on the face (the middle of a flat face, `hole_tools::middle_of`; the middle of a curved face's
-    first edge) along its outward normal, inward for Inside walls and outward for Outside and Both
-    sides (half the thickness for the latter), left out for a face that matches several or none; an
-    extrusion's Taper (shown with no taper too, zero clearing it; not along a direction) and an end Up to face's or Up to next's Past the face (an Up to next end stands on the first
+    (`Measured::ShellFaceThickness(index)`, captioned `shell_panel::own_thickness_caption`),
+    standing on the face (the middle of a flat face, `hole_tools::middle_of`; the middle of a curved
+    face's first edge) along its outward normal, inward for Inside walls and outward for Outside and
+    Both sides (half the thickness for the latter), left out for a face that matches several or
+    none; an extrusion's Taper (shown with no taper too, zero clearing it; not along a direction)
+    and an end Up to face's or Up to next's Past the face (an Up to next end stands on the first
     face's plane the recompute recorded, `ReachedEnd::level_over`; none when that face is slanted or
     curved).
   - A primitive's sizes (`primitive_arrows`, the mapping worked out from the footprint and anchor),
@@ -1261,11 +1276,11 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   Outside. Symmetric, centred and Both sides values, a curve pattern (reversed walks from the other
   end of its path, so no drag runs through it) and every other value keep their least value.
 - `Manipulator` holds them beside the primary handles as `Reach`, `Revolve`, `Place`'s and `Holes`'
-  second part, or alone as `Manipulator::Value`, hit before the primary handles. Since value arrows stand at model
-  positions while primary handles keep their size on screen, one coming within `CLEARANCE_POINTS` on
-  screen of a primary handle's arrows or square, or of an earlier value arrow, is left out
-  (`ValueHandles::clear_of`, `move_manipulator::segments_apart`) until zooming in parts them; its panel
-  field stays and typing reaches it.
+  second part, or alone as `Manipulator::Value`, hit before the primary handles. Since value arrows
+  stand at model positions while primary handles keep their size on screen, one coming within
+  `CLEARANCE_POINTS` on screen of a primary handle's arrows or square, or of an earlier value arrow,
+  is left out (`ValueHandles::clear_of`, `move_manipulator::segments_apart`) until zooming in parts
+  them; its panel field stays and typing reaches it.
 - While a handle is dragged (or its value typed) the open feature's panel is drawn from the draft's
   kind (`manipulator::publish_dragged`, `dragged`, read in `feature_tree::body`).
 - Every handle drag snaps to the shown geometry under the pointer, ahead of the steps (Ctrl drags
@@ -1360,23 +1375,25 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
 - Combine (Alt+J) creates a Join at once when the selection touches faces, edges or vertices of two
   or more shown bodies, or two or more bodies are chosen in the tree. Picked in the view, the first
   picked is the target and the rest are the tools (`Selection::in_pick_order` through
-  `body_selection::bodies_in`); in the tree, the earliest body is the target and the rest are tools. With one body named (it becomes the target) or none, while
-  two shown bodies stand (`combine_tools::choosable`), it enters choosing instead
-  (`EditingCommand::ChooseCombined`, `SketchEditing::combining`), since a plain click replaces the
-  selection and two bodies are hard to select: the view prompts for the target, then for the body to
-  combine into it; a click on a body (`EditingCommand::CombineWith`) sets the target, and on a second
-  body creates the Join, a click on the target again unsets it. A card at the end of the tree, scrolled
-  into view when it appears (`combine_panel::show_choosing`, `feature_tree::combining_card`) lists the target and tool bodies to choose from the keyboard, with
-  Cancel; Esc, Cancel or the lit Combine button stops; opening a sketch or feature ends it. Box
-  selection, the view's menu and sketch region picks are off meanwhile. Fewer than two shown bodies
-  refuse in words (`CombineError::NeedTwo`, `NoOtherBody`). The created Join opens the panel: Operation (Join, Cut, Intersect),
-  Target and Tool lists (`Document::bodies_before`, each leaving out bodies the other rows hold), Swap
-  target and tool (`combine_panel::SWAP`, `swapped`) in one edit, Also with further tool bodies, and
-  Keep tool. Nothing is chosen in the view while it is open.
+  `body_selection::bodies_in`); in the tree, the earliest body is the target and the rest are tools.
+  With one body named (it becomes the target) or none, while two shown bodies stand
+  (`combine_tools::choosable`), it enters choosing instead (`EditingCommand::ChooseCombined`,
+  `SketchEditing::combining`), since a plain click replaces the selection and two bodies are hard to
+  select: the view prompts for the target, then for the body to combine into it; a click on a body
+  (`EditingCommand::CombineWith`) sets the target, and on a second body creates the Join, a click on
+  the target again unsets it. A card at the end of the tree, scrolled into view when it appears
+  (`combine_panel::show_choosing`, `feature_tree::combining_card`) lists the target and tool bodies
+  to choose from the keyboard, with Cancel; Esc, Cancel or the lit Combine button stops; opening a
+  sketch or feature ends it. Box selection, the view's menu and sketch region picks are off
+  meanwhile. Fewer than two shown bodies refuse in words (`CombineError::NeedTwo`, `NoOtherBody`).
+  The created Join opens the panel: Operation (Join, Cut, Intersect), Target and Tool lists
+  (`Document::bodies_before`, each leaving out bodies the other rows hold), Swap target and tool
+  (`combine_panel::SWAP`, `swapped`) in one edit, Also with further tool bodies, and Keep tool.
+  Nothing is chosen in the view while it is open.
 
 ## Move
 
-- Move body (Alt+M) takes every body whose faces, edges or vertices are selected or chosen in the
+- Move body (Alt+M, M) takes every body whose faces, edges or vertices are selected or chosen in the
   tree (`move_tools::selected_bodies`, `MoveSource`) and creates one `Move` of them all (the first
   its `body` and the rest `more_bodies`) of zero turns and distances, then opens it. With nothing
   naming a body (no selection of one, no tree row), Move, Copy, Scale and Split body take the only
@@ -1431,30 +1448,31 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
 - Mirror body (Alt+Shift+M) takes every body of the selection or chosen in the tree
   (`move_tools::chosen_bodies_beside`) and creates one `Mirror` of them all, the first its `body`
   and the rest `more_bodies` (`MirrorSource::also`), each image a new body
-  (`mirror_tools::NEW_MIRROR_OUTCOME`, `MirrorOutcome::NewBody`, as Copy body makes one, leaving
-  the originals as they are), across the one principal or datum plane selected with it, else the
-  one selected flat face (of that body or another), else the YZ plane (`datum_tools::chosen_plane`);
-  a selected datum axis or point, a datum after the bar or several planes are refused. With nothing
+  (`mirror_tools::NEW_MIRROR_OUTCOME`, `MirrorOutcome::NewBody`, as Copy body makes one, leaving the
+  originals as they are), across the one principal or datum plane selected with it, else the one
+  selected flat face (of that body or another), else the YZ plane (`datum_tools::chosen_plane`); a
+  selected datum axis or point, a datum after the bar or several planes are refused. With nothing
   naming a body (no body pick, no tree body, no face taken as the plane) it never picks one itself:
   `mirror_tools::source` answers `MirrorStart::ChooseBodies` and the command enters choosing
-  (`EditingCommand::AwaitFirstPick(FirstPick::MirroredBodies)`, `SketchEditing::is_choosing_mirrored`, prompt
-  `CHOOSE_BODIES_PROMPT`, Escape `CancelFirstPick`), refused when no body stands; a click on a body
-  (`viewport::pick_action`, `mirror_tools::chosen_body_actions`) creates the mirror of it across a
-  plane selected beforehand, opens it and goes on choosing on `Slot::MirrorBodies`. While bodies
-  are chosen (this, Combine's choosing, or `Slot::MirrorBodies`) the hovered body lights whole
-  (`viewport::whole_body_hovered`), and an open whole-body mirror lights the bodies it mirrors as
-  chosen rows do (`viewport::mirrored_bodies`). The panel chooses a principal, datum or
-  coordinate system plane from a combo, or any earlier plane or flat face with Use selected, Choose
-  in the view (slot `MirrorPlane`) or the palette's Mirror across selected. Its Result row
-  (`mirror_panel::RESULT`, a `feature_fields::segmented_row`) chooses New body, Add to body (each
-  joined to its original) or Replace body (each image in its original's place), each one "Edit
-  <mirror>" change; leaving New body while a later feature uses an image is refused in a notice
-  (`BodyInUse`). Its Bodies rows (`mirror_panel::BODIES`, whole-body mirrors only; otherwise a
-  plain Body row) list each body with Stop mirroring this body (`mirror_tools::without_body`, the
-  last one disabled), Use selected (`added_bodies`) and Choose in the view on `Slot::MirrorBodies`,
-  which keeps choosing: a click on a body adds it or leaves it out (`toggled_body`), a click on a
-  plane makes it the mirror's plane (`chosen_body_or_plane`); a body made at or after the mirror
-  (`LaterBody`) or one of its own images (`OwnImage`) is refused in words.
+  (`EditingCommand::AwaitFirstPick(FirstPick::MirroredBodies)`,
+  `SketchEditing::is_choosing_mirrored`, prompt `CHOOSE_BODIES_PROMPT`, Escape `CancelFirstPick`),
+  refused when no body stands; a click on a body (`viewport::pick_action`,
+  `mirror_tools::chosen_body_actions`) creates the mirror of it across a plane selected beforehand,
+  opens it and goes on choosing on `Slot::MirrorBodies`. While bodies are chosen (this, Combine's
+  choosing, or `Slot::MirrorBodies`) the hovered body lights whole (`viewport::whole_body_hovered`),
+  and an open whole-body mirror lights the bodies it mirrors as chosen rows do
+  (`viewport::mirrored_bodies`). The panel chooses a principal, datum or coordinate system plane
+  from a combo, or any earlier plane or flat face with Use selected, Choose in the view (slot
+  `MirrorPlane`) or the palette's Mirror across selected. Its Result row (`mirror_panel::RESULT`, a
+  `feature_fields::segmented_row`) chooses New body, Add to body (each joined to its original) or
+  Replace body (each image in its original's place), each one "Edit <mirror>" change; leaving New
+  body while a later feature uses an image is refused in a notice (`BodyInUse`). Its Bodies rows
+  (`mirror_panel::BODIES`, whole-body mirrors only; otherwise a plain Body row) list each body with
+  Stop mirroring this body (`mirror_tools::without_body`, the last one disabled), Use selected
+  (`added_bodies`) and Choose in the view on `Slot::MirrorBodies`, which keeps choosing: a click on
+  a body adds it or leaves it out (`toggled_body`), a click on a plane makes it the mirror's plane
+  (`chosen_body_or_plane`); a body made at or after the mirror (`LaterBody`) or one of its own
+  images (`OwnImage`) is refused in words.
 - The principal planes show while bodies are chosen for a mirror (`is_choosing_mirrored`,
   `Slot::MirrorBodies` wanting planes) and while a whole-body mirror is open
   (`visibility::used_principal`), so its plane can be clicked: while choosing the first body a
@@ -1476,31 +1494,32 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   the tree's row) takes the faces selected in the view now (`mirror_tools::faces_change`), as Mirror the
   chosen features takes tree rows, each clearing the other. Result shows only while the whole
   body is mirrored.
-- Split body (Alt+K, also a body's right-click menu) takes the body the same way and creates a `Split`
-  along what is selected (`split_tools::source`, `source_for` from the Bodies group): a plane or flat
-  face chosen as Mirror's is, else curves or regions of one earlier sketch, else exactly one selected
-  curved face (`chosen_surface`, through `sketch_placement::surface_at`) as a `SplitAlong::Surface` with
-  the body beside it split, else, with faces or edges of exactly two bodies and no tree rows, the first
-  picked is split along the second; nothing chosen leaves it `SplitAlong::Unchosen`, waiting, opened
-  choosing on `Slot::SplitPlane`, which choosing from the Split along list stops. Split along lists principal planes,
-  every other body standing before the split and every earlier sketch that is one open chain
-  (`is_open_chain`), worded by `split_tools::describe`; Use selected, Choose in the view (slot
-  `SplitPlane`) and the palette's Split along selected take a plane or flat face, a sketch curve, one
-  curved face, or an edge of another earlier body (`along_change`); Split face takes the same through
-  `chosen_along`. While open both bodies show as previews.
-- Mate body takes picks in pick order (`mate_tools::source`), resolved at the bar, the first on the
-  body to move (which must be shown); when two picks have one fixed plane or axis and one movable
-  body face or axis, either pick order works (`ordered_pair`). Two picks make, tried in this order: a faces mate (a flat face of
-  the body, then a flat face of another body or a plane, `datum_tools::plane_reference`); an axes mate
-  (an axis of the body, a straight edge or round face, then any axis, `axis_reference`); a tangent mate
-  (a cylindrical or spherical face of the body, `moving_round`, then a plane); a flat face resting on a
-  round one (flat face of the body, then a cylindrical or spherical face of another body,
-  `round_target`); a point mate (a corner, round edge or sphere of the body, then a point,
-  `point_reference`, or else a plane). Four picks, two on the body (a flat face and an axis) and two off
-  it (a plane and an axis), in any order within each pair, make a flush and concentric mate. Mate body
-  at an angle takes the same two flat faces or axes and makes an angle mate at 90 deg (`angle_source`).
-  Either creates "Mate N" (faces flush at distance 0) and opens it. A mate keeps the kind it was made
-  with.
+- Split body (Alt+K, also a body's right-click menu) takes the body the same way and creates a
+  `Split` along what is selected (`split_tools::source`, `source_for` from the Bodies group): a
+  plane or flat face chosen as Mirror's is, else curves or regions of one earlier sketch, else
+  exactly one selected curved face (`chosen_surface`, through `sketch_placement::surface_at`) as a
+  `SplitAlong::Surface` with the body beside it split, else, with faces or edges of exactly two
+  bodies and no tree rows, the first picked is split along the second; nothing chosen leaves it
+  `SplitAlong::Unchosen`, waiting, opened choosing on `Slot::SplitPlane`, which choosing from the
+  Split along list stops. Split along lists principal planes, every other body standing before the
+  split and every earlier sketch that is one open chain (`is_open_chain`), worded by
+  `split_tools::describe`; Use selected, Choose in the view (slot `SplitPlane`) and the palette's
+  Split along selected take a plane or flat face, a sketch curve, one curved face, or an edge of
+  another earlier body (`along_change`); Split face takes the same through `chosen_along`. While
+  open both bodies show as previews.
+- Mate body takes picks in pick order (`mate_tools::source`), resolved at the bar. Of two picks the
+  first naming a body is the one moved (it must be shown), so a fixed plane or axis may come first;
+  two picks of one body are refused (`MateError::SameBody`). Two picks make, tried in this order: a
+  faces mate (a flat face of the body, then a flat face of another body or a plane,
+  `datum_tools::plane_reference`); an axes mate (an axis of the body, a straight edge or round face,
+  then any axis, `axis_reference`); a tangent mate (a cylindrical or spherical face of the body,
+  `moving_round`, then a plane); a flat face resting on a round one (flat face of the body, then a
+  cylindrical or spherical face of another body, `round_target`); a point mate (a corner, round edge
+  or sphere of the body, then a point, `point_reference`, or else a plane). Four picks, two on the
+  body (a flat face and an axis) and two off it (a plane and an axis), in any order within each
+  pair, make a flush and concentric mate. Mate body at an angle takes the same two flat faces or
+  axes and makes an angle mate at 90 deg (`angle_source`). Either creates "Mate N" (faces flush at
+  distance 0) and opens it. A mate keeps the kind it was made with.
 - The mate panel (`mate_panel.rs`) names each reference with Use selected and Choose in the view (slots
   `MateMoving(MatePart)`, taking only the moving body's references, and `MateTarget(MatePart)`, only
   references off it; `MatePart::Axis` is the axis pair of a flush and concentric mate); an angle mate's
@@ -1584,8 +1603,8 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
 - Each linear direction has a Measured switch (Each, Overall), captioned Spacing or Total length.
   Switching keeps the copies in place when the count is a plain number (`pattern_panel::respaced`: a
   literal multiplied, or divided where the quotient is exact in decimal (`5 mm` over 2 is `2.5 mm`,
-  `10 mm` over 3 stays `10 mm / 3`), else the expression times or over the steps), otherwise it keeps the
-  expression.
+  `10 mm` over 3 stays `10 mm / 3`), else the expression times or over the steps), otherwise it
+  keeps the expression.
 - Instances is a grid of `widgets::instance_toggle`s, one per instance at its step along each
   direction, checked when made; clicking one leaves it out or brings it back as one undoable change, the
   original disabled. The grid is laid out like the copies in a view along the pattern's directions
@@ -1607,19 +1626,19 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   refused in words; `PatternSource::edges`), the body being the edges' unless chosen in the tree. A
   curve pattern starts with 4 copies spread evenly, kept as they are (`sketch_pattern_tools::curve`);
   a point pattern moves its copies from the origin.
-- The Shape switch has all four kinds (Linear, Circular, Curve, Points). Switching to Curve or Points
-  keeps the pattern's sketch when it fits, else guesses one, else is refused saying what to draw
-  (`pattern_tools::reshaped`); a count carries over between Linear, Circular and Curve. A curve
-  pattern's Curve row lists fitting sketches above it (`sketch_pattern_tools::listed`, `Slot::PatternPath`),
-  reading "None, it follows edges" while it follows edges, and its Edges row
+- The Shape switch has all four kinds (Linear, Circular, Curve, Points). Switching to Curve or
+  Points keeps the pattern's sketch when it fits, else guesses one, else is refused saying what to
+  draw (`pattern_tools::reshaped`); a count carries over between Linear, Circular and Curve. A curve
+  pattern's Curve row lists fitting sketches above it (`sketch_pattern_tools::listed`,
+  `Slot::PatternPath`), reading "None, it follows edges" while it follows edges, and its Edges row
   (`pattern_panel::edges_row`, `edges_words`) counts the edges and their body and takes edges by
   `Slot::PatternEdges`, which keeps choosing: a click adds an edge of the path's body or takes it
-  out again (`sketch_pattern_tools::toggled_edges`, resolved in the body as the pattern sees it),
-  an edge of another body starts a new path, and the copies left out are cleared. A curve pattern
-  waiting for its edges opens that slot from the tree;
-  a point pattern's Base point takes a point as a datum point does (`Slot::PatternBase`) and, as its
-  copies are named by point, it has no instance grid but a line counting the copies left out with Bring
-  the copies back. Reverse the direction refuses a point pattern in words.
+  out again (`sketch_pattern_tools::toggled_edges`, resolved in the body as the pattern sees it), an
+  edge of another body starts a new path, and the copies left out are cleared. A curve pattern
+  waiting for its edges opens that slot from the tree; a point pattern's Base point takes a point as
+  a datum point does (`Slot::PatternBase`) and, as its copies are named by point, it has no instance
+  grid but a line counting the copies left out with Bring the copies back. Reverse the direction
+  refuses a point pattern in words.
 - Result (`pattern_panel::RESULT`, a `feature_fields::segmented_row` before Body, hidden while the
   pattern repeats features) chooses Add to body or New bodies (`PatternOutcome`), each one "Edit
   <pattern>" change; leaving New bodies while a later feature uses a copy is refused in a notice
@@ -1707,14 +1726,15 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   corner, the centre of a round edge, the centre of a spherical or toroidal face or a sketch point made
   before the datum; a sketch line is an axis (`axis_reference`).
 - Plane starts from the selected plane or flat face (XY otherwise), turned about the selected axis,
-  straight edge or round face if any, else offset; three points make a plane through them, two planes
-  one midway, an axis and a point one through both. Axis runs along the selected axis, straight edge,
-  round face or sketch line, where two selected planes or flat faces meet, through two points, or
-  square to a plane through a point. Point (Alt+Shift+P) sits at the one selected point, else the
-  origin, with zero offsets. The XY plane and origin are the start only for an empty selection; a
-  non-empty one holding nothing usable (a sketch region or constraint, a centre of mass, a body item) is
-  refused with `PLANE_CHOICES` or `POINT_CHOICES`, as Axis is. A selected face, edge or corner giving
-  nothing (curved, made later, not recomputed) refuses with that reason.
+  straight edge or round face if any, else offset; three points make a plane through them, two
+  planes one midway, an axis and a point one through both. Axis runs along the selected axis,
+  straight edge, round face or sketch line, where two selected planes or flat faces meet, through
+  two points, or square to a plane through a point. Point (Alt+Shift+P) sits at the one selected
+  point, else the origin, with zero offsets. The XY plane and origin are the start only for an empty
+  selection; a non-empty one holding nothing usable (a sketch region or constraint, a centre of
+  mass, a body item) is refused with `DatumFromSelectionError::PlaneChoices`, `AxisChoices` or
+  `PointChoices`. A selected face, edge or corner giving nothing (curved, made later, not
+  recomputed) refuses with that reason.
 - Selections giving the constructed forms (`document.md`): Plane with two axes or straight edges passes
   through both, and with one non-straight edge and nothing else stands square to it at 0 mm along
   (`PlaneThrough::SquareToCurve`); Point with two axes or straight edges sits where they cross, with an
@@ -1814,25 +1834,25 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
 ## Coordinate systems
 
 - Coordinate system (`Command::CoordinateSystem`, Datums group, no default key) takes from the
-  selection (`datum_tools::frame_from_selection`) at most one point for its origin (else the origin),
-  one axis, straight edge, round face, sketch line or another system's axis for its X axis and one
-  plane, flat face or another system's plane for its XY plane, two of a kind refused with
-  `FRAME_CHOICES`. A missing axis is the principal axis lying flattest in the chosen plane, a missing
-  plane the principal plane holding the chosen axis best (directions read through
-  `measure::direction_of`), so defaults never stand square to each other. Origin, X axis and XY plane
-  rows each have Use selected and Choose in the view (slots `FrameOrigin`, `FrameAxis`, `FramePlane`,
-  `datum_panel::frame_change`).
+  selection (`datum_tools::frame_from_selection`) at most one point for its origin (else the
+  origin), one axis, straight edge, round face, sketch line or another system's axis for its X axis
+  and one plane, flat face or another system's plane for its XY plane, two of a kind refused with
+  `DatumFromSelectionError::FrameChoices`. A missing axis is the principal axis lying flattest in
+  the chosen plane, a missing plane the principal plane holding the chosen axis best (directions
+  read through `measure::direction_of`), so defaults never stand square to each other. Origin, X
+  axis and XY plane rows each have Use selected and Choose in the view (slots `FrameOrigin`,
+  `FrameAxis`, `FramePlane`, `datum_panel::frame_change`).
 - It is drawn (`scene::Builder::frame`) as a triad at its origin `FRAME_AXIS_SCALE` of the reference
   size long: an origin marker that is `Pickable::Datum` (selecting and opening the feature), an axis
-  line per axis in the palette's axis colours (`Pickable::FrameAxis`) and a small square in the datum
-  colours per plane (`Pickable::FramePlane`), tinted when failed. Those pickables are axes and planes
-  wherever one is taken from the selection (`datum_tools` `plane_reference`, `axis_reference`,
-  `chosen_plane`, `sketch_placement::DatumTarget`), so patterns, mirrors, splits, primitives, revolves,
-  moves, datums and sketches use them, and they are listed in the pattern and move axis lists
-  (`pattern_tools::listed_axes`) and every plane list (`datum_tools::listed_planes`, `plane_selector.rs`) for
-  every system above the feature. Its origin marker is a point wherever one is taken from the selection
-  (`PointReference::Frame`), so a datum point, plane or axis through a system's origin needs no point of
-  its own.
+  line per axis in the palette's axis colours (`Pickable::FrameAxis`) and a small square in the
+  datum colours per plane (`Pickable::FramePlane`), tinted when failed. Those pickables are axes and
+  planes wherever one is taken from the selection (`datum_tools` `plane_reference`,
+  `axis_reference`, `chosen_plane`, `sketch_placement::DatumTarget`), so patterns, mirrors, splits,
+  primitives, revolves, moves, datums and sketches use them, and they are listed in the pattern and
+  move axis lists (`pattern_tools::listed_axes`) and every plane list (`datum_tools::listed_planes`,
+  `plane_selector.rs`) for every system above the feature. Its origin marker is a point wherever one
+  is taken from the selection (`PointReference::Frame`), so a datum point, plane or axis through a
+  system's origin needs no point of its own.
 - A move's Directions combo (World, or a coordinate system above it; shown once the model has one) sets
   `Move::frame`; the manipulator's arrows, squares and rings follow the system's axes
   (`Model::move_frame`, the world being `Plane::XY`). The scale's Centre in and the import's Placed in
@@ -1840,13 +1860,14 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
 
 ## Sketches on faces and planes
 
-- New sketch starts on the one selected principal plane, datum plane, coordinate system plane or flat
-  face (`sketch_placement::sketch_target`, several refused with `SEVERAL_TO_SKETCH_ON`, as Place on the
-  selection does); while choosing a plane a click on any of them does the same. Choosing also shows a
-  New sketch card above the tree (`new_sketch_panel.rs`): a Plane combo (`plane_selector::combo`) of
-  the principal planes and every datum and coordinate system plane before the bar
-  (`datum_tools::listed_planes_at_the_bar`), each disabled with the reason `new_sketch_on_datum` gives
-  when it cannot take a sketch, choosing one sending the same `EditingCommand` a click does; Cancel sends `CancelNewSketch`, as Escape does, so a plane is
+- New sketch starts on the one selected principal plane, datum plane, coordinate system plane or
+  flat face (`sketch_placement::sketch_target`, several refused with `SEVERAL_TO_SKETCH_ON`, as
+  Place on the selection does); while choosing a plane a click on any of them does the same.
+  Choosing also shows a New sketch card above the tree (`new_sketch_panel.rs`): a Plane combo
+  (`plane_selector::combo`) of the principal planes and every datum and coordinate system plane
+  before the bar (`datum_tools::listed_planes_at_the_bar`), each disabled with the reason
+  `new_sketch_on_datum` gives when it cannot take a sketch, choosing one sending the same
+  `EditingCommand` a click does; Cancel sends `CancelNewSketch`, as Escape does, so a plane is
   chosen without the pointer.
 - The attachment is captured from the body's state where the sketch sits in the tree: a face made
   further down is refused with the reason, and one whose body is not recomputed that far says so

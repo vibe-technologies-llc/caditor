@@ -43,13 +43,13 @@ paths:
   (`MAX_STEP` of the scale) as reaching's are, not its norm. After a Newton step the next tries
   Newton first; a Gauss-Newton line search stays the fallback, and solves whose Gauss-Newton steps
   all land whole are unchanged.
-- Convergence is checked after every step and cancellation before it (and before each further
-  Newton shift), so the diagnosis budget counts steps taken; the analysis polls cancellation before each part, constraint and null-space
-  solve. Tests bound cost with `solve/tally.rs` work units (`fit.rs` adds its passes over the
-  samples, `offset/around.rs` its curve evaluations and segment tests, `intersect.rs` its samples,
-  chord pairs and Newton steps), never wall-clock time. The tally counts in tests and with the
-  `fuzzing` feature, where `fuzzing::measure_work` lets `caditor-checks` bound a generator's
-  edits by it; elsewhere adding to it is free.
+- Convergence is checked after every step and cancellation before it (and before each further Newton
+  shift), so the diagnosis budget counts steps taken; the analysis polls cancellation before each
+  part, constraint and null-space solve. Tests bound cost with `solve/tally.rs` work units (`fit.rs`
+  adds its passes over the samples, `offset/around.rs` its curve evaluations and segment tests,
+  `intersect.rs` its samples, chord pairs and Newton steps), never wall-clock time. The tally counts
+  in tests and with the `fuzzing` feature, where `fuzzing::measure_work` lets `caditor-checks` bound
+  a generator's edits by it; elsewhere adding to it is free.
 - An attempt ends converged, at a least-squares minimum, pressed against a collapse (such a minimum
   with a moving line or arc span, or a radius, near the collapse length) or unfinished. A minimum
   is a Newton step under the least shift predicting under a billionth of the cost
@@ -71,11 +71,11 @@ paths:
   coordinates of each end, since a point's x and y may fall in different parts), so collapse checks
   look at a part's own spans.
 - A solve that would collapse a line or an arc's radius to nothing is not converged, reported as a
-  conflict; if it already had no length, `SketchError::NoLength` naming it.
-  The same holds for a part solved by diagnosis (`diagnosis::Found`) alone: its probe judges collapse
-  against the drawn positions of the other parts, so after applying every `Found` the combined
-  solution is checked again and a collapsed span is a `Conflict` naming the failed parts'
-  constraints, never a solved sketch with a line of no length.
+  conflict; if it already had no length, `SketchError::NoLength` naming it. The same holds for a
+  part solved by diagnosis (`diagnosis::Found`) alone: its probe judges collapse against the drawn
+  positions of the other parts, so after applying every `Found` the combined solution is checked
+  again and a collapsed span is a `Conflict` naming the failed parts' constraints, never a solved
+  sketch with a line of no length.
 
 ## Dragging
 
@@ -92,8 +92,8 @@ paths:
 - `solve_dragging` takes `Drag`s (a point or a circle's radius with its target). It starts from the
   targets and first holds them there (`FROZEN`, one attempt without the perturbed retries
   (`Solver::retrying`): a pointer past what the geometry reaches fails every retry too, a third
-  of a chain's frame); when that cannot work they are only `STIFF` times
-  as willing to leave their targets as free geometry is to move. Geometry already satisfying its
+  of a chain's frame); when that cannot work they are only `STIFF` times as willing to leave their
+  targets as free geometry is to move. Geometry already satisfying its
   constraints does not move; under-constrained geometry moves as little as possible.
 - A part above `DENSE_LIMIT` whose `FROZEN` solve fails, and whose only held variables are
   dragged ones, is not solved `STIFF`: the pose `FROZEN` ended at, pressed toward its targets, is
@@ -120,8 +120,9 @@ paths:
   on the augmented Lagrangian at the current pose, `(H + ρ JᵀJ) p = -(g + Jᵀλ)` with `ρ`
   `AUGMENTATION` times the steepest curvature, factored by `sparse::Cholesky` (the multiplier
   Hessian probed by colour as in `newton.rs`) under a shift from `LEAST_SHIFT` of that curvature,
-  raised until it factors, then its remainder off the null space removed through the Gram factor. A tiny shift matters: a long chain turning about its
-  end bends in modes whose curvature falls with the square of its length. Steps are capped by
+  raised until it factors, then its remainder off the null space removed through the Gram factor. A
+  tiny shift matters: a long chain turning about its end bends in modes whose curvature falls with
+  the square of its length. Steps are capped by
   their largest single move (`MAX_STEP` of the scale), not their norm, since swinging a long chain
   moves everything. The step is halved (each step starting from twice the last fraction) until a
   restoration lands closer: Gauss-Newton corrections in the metric of the constraints' own
@@ -178,16 +179,18 @@ paths:
 - `System::add_splines` builds every spline's `SplineHandle` once, before the constraints (control
   point handles, degree, knots, weights); the forms read only the handle, so each constraint works
   on every kind. Open control spline: its points; closed: its points taken round again (`points +
-  degree` handles on `periodic_knots`, gradients arriving at each copy); a piece (`SplineKind::Piece`)
-  its points on `piece_knots`; a knotted spline (`SplineKind::Knotted`) on `span_knots`; a graded one (`SplineKind::Graded`) on `graded_knots` at its own degree, or closed on `looped_knots` at its own degree (`looped_handle`, as a closed `Knotted` is at degree 3); conic: three points with
-  rational weights, from the active `Rho` dimension else the stored rho, and `Key::weights` holds
-  them in the memo key since rho is no variable.
-- A fit-point spline's control points are variables of their own (`System::hidden`, `Variable::Control`
-  in the memo, counted in `entity_variables`), started from the interpolation of the fit points,
-  which implicit `Form::Through` equations hold on the curve (an open spline shares its end points
-  and holds the inner ones, a closed one holds all). Knots and parameters are the `FitLayout` where
-  the solve starts. It counts two degrees of freedom per fit point, which take constraints and
-  dimensions like any point.
+  degree` handles on `periodic_knots`, gradients arriving at each copy); a piece
+  (`SplineKind::Piece`) its points on `piece_knots`; a knotted spline (`SplineKind::Knotted`) on
+  `span_knots`; a graded one (`SplineKind::Graded`) on `graded_knots` at its own degree, or closed
+  on `looped_knots` at its own degree (`looped_handle`, as a closed `Knotted` is at degree 3);
+  conic: three points with rational weights, from the active `Rho` dimension else the stored rho,
+  and `Key::weights` holds them in the memo key since rho is no variable.
+- A fit-point spline's control points are variables of their own (`System::hidden`,
+  `Variable::Control` in the memo, counted in `entity_variables`), started from the interpolation of
+  the fit points, which implicit `Form::Through` equations hold on the curve (an open spline shares
+  its end points and holds the inner ones, a closed one holds all). Knots and parameters are the
+  `FitLayout` where the solve starts. It counts two degrees of freedom per fit point, which take
+  constraints and dimensions like any point.
 - A fit spline with active tangent handles (`System::handled_fit`) takes the
   `HandledLayout` of its handles where the solve starts: one hidden control point more per handle,
   the inner fit points held by `Form::Through` as before (an open spline sharing its end points; a
@@ -227,15 +230,15 @@ paths:
   bound), so a point slides across the seam. An ellipse's is its angle over the whole ellipse, as a
   point on an arc lies on its whole circle.
 - It starts at the closest point (or the stationary point of the distance to the other curve),
-  refined by Newton so geometry that already holds does not move (only a refinement that settles
-  is a candidate of its own: one still creeping after `REFINEMENTS`, as at a cusp where the first
-  and second derivative vanish, is the sample it started from, never a parameter chosen by the
-  rounding of the distances. Settling is a step within `f64::EPSILON`, or one within `ROUNDING_STEP`
-  no shorter than the one before: Newton on a converged point can cycle between two floats a few
-  ulps apart, and taking that for creeping started a point lying exactly on a spline at the sample
-  beside it, so the solve pulled point and curve together by millimetres; a clamped end counts as
-  stationary when the Newton step there is within `SETTLED_AT_END`, so a spline square to a
-  distance at its end keeps that end over the other end tied with it); among starts equally near (within
+  refined by Newton so geometry that already holds does not move (only a refinement that settles is
+  a candidate of its own: one still creeping after `REFINEMENTS`, as at a cusp where the first and
+  second derivative vanish, is the sample it started from, never a parameter chosen by the rounding
+  of the distances. Settling is a step within `f64::EPSILON`, or one within `ROUNDING_STEP` no
+  shorter than the one before: Newton on a converged point can cycle between two floats a few ulps
+  apart, and taking that for creeping started a point lying exactly on a spline at the sample beside
+  it, so the solve pulled point and curve together by millimetres; a clamped end counts as
+  stationary when the Newton step there is within `SETTLED_AT_END`, so a spline square to a distance
+  at its end keeps that end over the other end tied with it); among starts equally near (within
   `TIE`) one with a non-vanishing first derivative wins, and where it vanishes a tangency uses the
   second derivative, never a fixed fallback. A step pushing a parameter already at an end of its
   range further out is retaken with it held.
@@ -262,8 +265,9 @@ paths:
   points all coincide has derivatives of rounding noise, which would turn the direction with every
   evaluation. That fallback (`start_tangent`) is likewise the tangent or second derivative at the
   start, else the direction holding the drawn geometry: square to the offset to a point, along a
-  line, across a circle's radius, so a spline collapsed to a point measures a plain distance. Spline cases: a point on a spline, at a distance from it (`Form::SplineFoot` square to it
-  there, `Form::SplineDistance` signed distance along its normal on the starting side), a tangent
+  line, across a circle's radius, so a spline collapsed to a point measures a plain distance.
+  Spline cases: a point on a spline, at a distance from it (`Form::SplineFoot` square to it there,
+  `Form::SplineDistance` signed distance along its normal on the starting side), a tangent
   between a spline and a curve not sharing one of its end points, a distance from a spline to a
   line or circle (the tangency forms `Form::SplineOnLine` and `SplineOnCircle`, which carry a side
   from the start and the value, tangency being side 1 and value 0, with `SplineAlongLine` or
@@ -332,17 +336,19 @@ paths:
 ## Point targets (`solve/target.rs`)
 
 - A target is a `TargetHandle`: a weighted sum of point handles (a point, a line's middle, the
-  centre of corners and sides, with a hidden point per arc), a circle's centre plus its radius along a fixed direction (`Rim`, a
-  quadrant, the radius through `push_radius`) or an ellipse turned to a fixed cosine and sine
-  (`Turned`, an axis end, through `EllipseHandle::turned` and `push_point`).
+  centre of corners and sides, with a hidden point per arc), a circle's centre plus its radius
+  along a fixed direction (`Rim`, a quadrant, the radius through `push_radius`) or an ellipse
+  turned to a fixed cosine and sine (`Turned`, an axis end, through `EllipseHandle::turned` and
+  `push_point`).
 - A crossing and the middle of an arc or elliptical arc have no closed form, so the constraint gets
-  a hidden point of its own (`System::targets`: two variables allocated after the curve
-  parameters, `Variable::Target` in the memo numbered on per hidden point, perturbed like geometry, owned by no entity) held by
-  the forms defining it, owned by the constraint: on each curve (`Form::OnLine`, the circle form,
-  `OnEllipse`, or `OnSpline` along x and y at a curve parameter of the constraint started at the
-  closest point, `target_parameter_start`), or the forms `Midpoint` uses (`middle_forms`, shared).
-  It starts at `Sketch::target_position`, so a solve keeps the crossing the drawing chose; two
-  variables and two equations, it adds no freedom while the curves cross at an angle.
+  a hidden point of its own (`System::targets`: two variables allocated after the curve parameters,
+  `Variable::Target` in the memo numbered on per hidden point, perturbed like geometry, owned by no
+  entity) held by the forms defining it, owned by the constraint: on each curve (`Form::OnLine`, the
+  circle form, `OnEllipse`, or `OnSpline` along x and y at a curve parameter of the constraint
+  started at the closest point, `target_parameter_start`), or the forms `Midpoint` uses
+  (`middle_forms`, shared). It starts at `Sketch::target_position`, so a solve keeps the crossing
+  the drawing chose; two variables and two equations, it adds no freedom while the curves cross at
+  an angle.
 - `HorizontalPoints` and `VerticalPoints` on a sketch point stay `Form::SameY` and `SameX`; on any
   other target they are `Form::Level` (`along · (point − target)`). `OnDirection` is
   `Form::OnDirection`: the offset from the target dotted with the line's unit direction (square)
@@ -353,10 +359,9 @@ paths:
   `Form::OnBisector` and `Form::ArcBulge` across its chord; when the chord has no length (ends
   coincident) both take the radius to the start turned a right angle instead (`ArcChord`), so the
   middle of an arc closed on itself is held on its circle opposite its start, as `middle_of` puts
-  it, not wherever the drawn chord pointed. Hidden points are per
-  constraint (`System::targets`, one per arc member or one for a crossing or arc middle,
-  `hidden_target_starts`), each two variables and two equations. Their rows belong to their
-  constraint, so degrees of freedom, redundancy and conflict diagnosis need nothing of their own.
+  it, not wherever the drawn chord pointed. Their rows belong to their constraint, so degrees of
+  freedom, redundancy and conflict diagnosis need nothing of their own. Hidden points are one per
+  arc member or one per crossing or arc middle (`hidden_target_starts`).
 
 ## Constraint state
 
@@ -406,11 +411,11 @@ paths:
 - A probe's failure only steers the search. The set found is trimmed, oldest first, of every
   constraint without which it still fails; each kept constraint comes with a witness, a solution of
   the set without it. A descent is conclusive when its unperturbed attempt ends at a least-squares
-  minimum clearly above tolerance, or pressed against a collapse, and no retry converges. A
-  minimum within `CLEAR_RESIDUAL` tolerances is clear too when a residual exceeds the tolerance at
-  the smaller of the drawing's and the landing scale and survives the best linear step
-  (`is_a_small_conflict`): contradictory rows leave it where only slow convergence would not. The set
-  cannot hold when its own probe and every descent from the drawn shape (also with spline
+  minimum clearly above tolerance, or pressed against a collapse, and no retry converges. A minimum
+  within `CLEAR_RESIDUAL` tolerances is clear too when a residual exceeds the tolerance at the
+  smaller of the drawing's and the landing scale and survives the best linear step
+  (`is_a_small_conflict`): contradictory rows leave it where only slow convergence would not. The
+  set cannot hold when its own probe and every descent from the drawn shape (also with spline
   parameters mid-range and held) and from the closest witnesses are conclusive; any descent that
   converges means it holds (remembered, the search reruns); otherwise inconclusive.
 - Trimming tries a step before a descent (`witness.rs`): the failing part is linearised and

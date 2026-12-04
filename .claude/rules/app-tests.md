@@ -8,10 +8,10 @@ paths:
 
 - `ui_tests.rs` drives the real toolbars, panels and viewport through a headless egui context with
   synthetic input. It holds only the harness, the helpers more than one topic uses and the `mod`
-  list; the screen is 1400 by 1004 points, the 4 over a round 1000 being what the ribbons' caption row
-  (`app-look.md`) added, so the 3D view keeps the height the camera-sensitive tests were written for;
-  every test lives in a topic module under `ui_tests/`, with the helpers only that topic
-  uses, so parallel changes meet in a small file rather than a 20,000-line one.
+  list; the screen is 1400 by 1004 points, the 4 over a round 1000 being the ribbons' caption row
+  (`app-look.md`), so the 3D view keeps the height the camera-sensitive tests were written for;
+  every test lives in a topic module under `ui_tests/` with the helpers only that topic uses, so
+  parallel changes meet in a small file.
 - Picking needs the GPU, so the harness answers pick requests as the renderer would: nothing under
   the cursor until a test hovers a chosen `Pickable` (`hover_pickable`); `picks_held` holds answers
   back like a slow GPU. It answers sharing the built scene's `PickTable`, never cloning the scene.
@@ -25,9 +25,9 @@ paths:
   carries twice says which by place: `click_topmost_button` (a Bodies group row above the feature
   of the same name, the first of a list's rows), `click_lowest_button` (a status bar notice's
   action rather than the toolbar's), `click_nth_button` (the button sweep, which clicks every
-  button of a name by its place in reading order). A test reading
-  accessibility at only a few screens leaves AccessKit off and calls `Harness::read_screen` before
-  each check (one frame with it on).
+  button of a name by its place in reading order). A test reading accessibility at only a few
+  screens leaves AccessKit off and calls `Harness::read_screen` before each check (one frame with
+  it on).
 - Modifier keys reach egui only through `Event::ModifiersChanged` (`click_with`); tree drags hold
   the button across frames (`hold_drag`, `release_drag`) to read mid-drag state.
 - Overlap checks compare only the visible part of each text (`Harness::text_clips`).
@@ -43,15 +43,15 @@ paths:
   over the model, an edited sketch, the palette, every Preferences tab and the window each command
   opens (four shares): every target of a button, check box, radio button, tab, link, slider,
   combo box, text input or menu item is 24 points either way or has no other target (nor another
-  undersized one) within reach, at 100% and 200% (the
-  ways and group arrows of both ribbons are split-button columns 24 points wide), and the ribbon
-  group titles are held 24 points tall; every such control has a name (its label, value or the label it is `labelled_by`); and Tab, pressed until a control repeats, comes round
-  in at most `MOST_TAB_STOPS` stops with every focus on screen, animations let finish between
-  presses since focus scrolling is animated.
+  undersized one) within reach, at 100% and 200% (the ways and group arrows of both ribbons are
+  split-button columns 24 points wide), and the ribbon group titles are held 24 points tall; every
+  such control has a name (its label, value or the label it is `labelled_by`); and Tab, pressed
+  until a control repeats, comes round in at most `MOST_TAB_STOPS` stops with every focus on
+  screen, animations let finish between presses since focus scrolling is animated.
 - `Harness::pass` fails a frame in which a command was triggered after the handler offering it had
   run (`Workspace::dropped_commands`, `CommandFrame::triggered_after_their_handler`): the click was
-  left in the frame's list and dropped, as the menu bar's gear once was. Commands with no offer in
-  the frame are not counted, since the palette refuses those beforehand.
+  left in the frame's list and dropped. Commands with no offer in the frame are not counted, since
+  the palette refuses those beforehand.
 - `ui_tests/command_sweep.rs` queues every `Command` (`Workspace::queue_command`) in a fresh
   harness over the sample model, in four shares that run in parallel: none may panic, none may be
   unavailable with an empty reason, and each window one opens (found by the new visible layers)
@@ -61,7 +61,7 @@ paths:
 - `ui_tests/button_sweep.rs` clicks every enabled, fully visible button (by accessible name, once
   each) in the idle sample model and in the sketch editor, each in a fresh harness: none may
   panic, and the dropped-command guard above does the rest, so a button whose command nothing reads
-  fails here without a test of its own. It would have caught the gear.
+  fails here without a test of its own.
 - `ui_tests/interleavings.rs` plays seeded sequences of edits, undo, redo and held recomputes
   (`Model::hold_evaluations`; only undo, redo and frames while held, since `settle` never returns
   with a hold on) and checks that, once released, the model shows the evaluation a fresh

@@ -72,22 +72,22 @@ paths:
   fragments), to the best neighbour match; when the name is gone, to the face of the same origin
   sharing a neighbour.
 - An `EdgeReference` is an edge's name, its two face names with `FaceOrigin`s (`None` for a face
-  that has none) and end vertex names. It resolves by name, else among edges between the same faces, told apart by
-  matching ends (an edge sharing no end is never taken). With no edge between those faces (a cap
-  renamed because a hole was added) it falls back to edges whose faces each keep the name, then the
-  origin; `resolve_by_names_in` skips the fallback.
-- `EdgeNaming` indexes a solid's edges in one pass; code handling many references builds it once
-  per solid and uses `capture_in` and `resolve_in`, or uses `EdgeReference::capture_with_vertices`
-  with already-cached vertex names (such as `SolidResult::edge_reference`). When only an exact-name
-  match is wanted (such as `viewport::LitRows` lighting referred geometry), `FaceReference::resolve_named`
+  that has none) and end vertex names. It resolves by name, else among edges between the same
+  faces, told apart by matching ends (an edge sharing no end is never taken). With no edge between
+  those faces (a cap renamed because a hole was added) it falls back to edges whose faces each keep
+  the name, then the origin; `resolve_by_names_in` skips the fallback.
+- `EdgeNaming` indexes a solid's edges in one pass; code handling many references builds it once per
+  solid and uses `capture_in` and `resolve_in`, or uses `EdgeReference::capture_with_vertices` with
+  already-cached vertex names (such as `SolidResult::edge_reference`). When only an exact-name match
+  is wanted (such as `viewport::LitRows` lighting referred geometry), `FaceReference::resolve_named`
   and `EdgeReference::resolve_named` resolve against the solid's cached `NameIndex` without building
   `EdgeNaming` or scanning the solid per reference.
 - An edge along an extrusion's or revolve's side whose sketch curve was later split by trim, split
   or break is followed onto its pieces (`SplitEdges::follow`, `caditor-document/src/split_edges.rs`,
   used by blends, measured edges, edge middles, stations along an edge and selection sets). The
-  split-off piece's side face has a new name, so the reference resolves to
-  the edge on the kept curve alone; the pieces are known from provenance, not geometry: the sketch
-  records the curve each piece was split from (`Sketch::split_from`, `pieces_of`, `sketch.md`).
+  split-off piece's side face has a new name, so the reference resolves to the edge on the kept
+  curve alone; the pieces are known from provenance, not geometry: the sketch records the curve
+  each piece was split from (`Sketch::split_from`, `pieces_of`, `sketch.md`).
   Ends are compared with the face names around each vertex rewritten to the reference's (every
   side face of a piece to the reference's side, the shared cap to its other face), so a renamed cap
   does not hide them. The found edge is widened only at an end that no longer matches: walking
@@ -97,7 +97,7 @@ paths:
   piece no longer on the curve that carries the missing end, or pieces of a curve that cannot be
   ordered, is `Followed::PartlyLost`: the blend fails saying the edge was split and only some
   pieces can be traced, with the fix to choose them again (`BlendUnresolved::PartlyFollowed`). An
-  end matched nowhere (changed by something else) keeps the one edge, as before. Healing leaves a
+  end matched nowhere (changed by something else) keeps the one edge. Healing leaves a
   widened reference as it is (`ReferenceVisitor::followed_edges`, which every user of
   `SplitEdges` goes through), so Update references never narrows it to one piece.
 - Each user takes the pieces as what it means by the edge. A selection set's edge is every piece (a
@@ -117,8 +117,9 @@ paths:
   their ids and nothing is lost. Gapped or partly traced pieces fail the sketch (`Unjoined`,
   `PartlyTraced`) rather than projecting one piece or bridging the gap; gapped pieces are offered
   as one curve each (`SplitEdges::pieces`: the resolved piece first, the rest by distance from it,
-  each captured afresh so it matches at both ends and stays on its piece; `document.md`). A section edge goes
-  through the same joining without `SplitEdges` (its fragments are ambiguous matches only).
+  each captured afresh so it matches at both ends and stays on its piece; `document.md`). A
+  section edge goes through the same joining without `SplitEdges` (its fragments are ambiguous
+  matches only).
   `trace_edge` gives the app the same answer (`TracedEdge`) for a measurement's pick: found as
   one edge or as pieces, partly traced, or gone.
 - A body's projected outline (`document.md`) holds an `EdgeReference` or `FaceReference` per curve

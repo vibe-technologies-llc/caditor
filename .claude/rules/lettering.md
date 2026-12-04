@@ -14,13 +14,13 @@ it without either depending on the other.
   `crates/caditor/assets/fonts/`); the app's `fonts.rs` takes them from here, so the binary holds
   one copy. SVG import still has the faces handed in (`TextOutlines`), the app passing these.
 - `Typeface` (`font.rs`) reads a face pair: one `Cut` per face, an `Instance` of weight and italic,
-  one `skrifa` `Location` per weight, the `wght` axis clamped to the face's range and rounded to the nearest hundred (`WEIGHT_STEP`), so
-  the advances, metrics and outlines of a weight are those of its hundred and any whole weight from
-  101 to 899 shares at most nine cached outlines per glyph, GPOS `kern` pair
-  kerning (Latin, else the default script), advances, cap height (`Metrics::cap_height`), the
-  OS/2 subscript and superscript offsets (`Typeface::subscript_drop`, `superscript_rise`, font
-  units, `None` when the face gives zero) and outlines. A glyph's outline is cached per weight and glyph as `Segment`s (lines and quadratic or
-  cubic Béziers, as drawn) after merging.
+  one `skrifa` `Location` per weight with the `wght` axis clamped to the face's range and rounded to
+  the nearest hundred (`WEIGHT_STEP`), so advances, metrics and outlines are those of that hundred
+  and any whole weight from 101 to 899 shares at most nine cached outlines per glyph. It gives GPOS
+  `kern` pair kerning (Latin, else the default script), advances, cap height
+  (`Metrics::cap_height`), the OS/2 subscript and superscript offsets (`Typeface::subscript_drop`,
+  `superscript_rise`; font units, `None` when the face gives zero) and outlines, cached per weight
+  and glyph as `Segment`s (lines and quadratic or cubic Béziers, as drawn) after merging.
 - A variable font keeps overlapping contours (Inter's `e`, `t`, `f`, `k`), which even-depth regions
   would read as notches, so `overlap.rs` merges each glyph first (`merged`): its segments build a
   kernel `Profile`, faces whose anchor has non-zero winding over the original contours (Béziers
@@ -28,7 +28,8 @@ it without either depending on the other.
   Casteljau) meeting exactly at junctions, zero-length pieces dropped. A glyph the profile cannot
   build keeps its contours as drawn; a merge the kernel interrupt cancels (`merged` polls it first
   and returns `Interrupted`) is not cached and ends `Typeface::outline`, `lettered`
-  (`LetteringError::Cancelled`) and the SVG walk (`ImportError::Cancelled`) there. Different glyphs that overlap are not merged.
+  (`LetteringError::Cancelled`) and the SVG walk (`ImportError::Cancelled`) there. Different glyphs
+  that overlap are not merged.
 - `lettered(content, Style, Alignment)` (`layout.rs`) lays text out in the bundled Inter, held in a
   `LazyLock` behind a `parking_lot::Mutex` so recompute threads share the glyph cache: weight 400,
   or 700 when bold, the italic face when italic. Units are cap heights: the first line's baseline
@@ -47,11 +48,12 @@ it without either depending on the other.
   follows.
 - Inter has no diameter sign, depth, counterbore or countersink (U+2300 ⌀, U+21A7 ↧, U+2334 ⌴,
   U+2335 ⌵), which drawings write in a dimension's value and a callout, so `signs.rs` draws them
-  itself: in cap heights, from a stroke width, as ring arcs (Bézier circles) and mitred polylines
+  itself in cap heights from a stroke width, as ring arcs (Bézier circles) and mitred polylines
   closed into outlines, then merged like a glyph. `Cut::sign` scales a design to the face, takes
   its stroke from the width of Inter's `I` at the weight (a heavier weight draws heavier signs,
   `FALLBACK_STEM` when the face has no `I`), shears it by the italic cut's `post` angle, and caches
   it per weight and character beside the glyph outlines. `lay_line` asks for a sign only for a
   character the face lacks, so it is never listed in `Lettered::missing`; it advances by the
-  design's width plus a side bearing, takes no kerning and is a `Letter` like any other. `Typeface::sign` is
-  the one source: SVG import asks it too for a character without a glyph (`file-import-export.md`).
+  design's width plus a side bearing, takes no kerning and is a `Letter` like any other.
+  `Typeface::sign` is the one source: SVG import asks it too for a character without a glyph
+  (`file-import-export.md`).

@@ -31,20 +31,20 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
 - Off-thread preparation: `Editor::base` hands out the document with the revision, `Base::prepare`
   applies a transaction to that copy, `Editor::commit` swaps it in only if the revision is
   unchanged, else `Stale`.
-- Edits carry their IDs, so redo restores them; counters never move backwards. Parameter and
-  feature IDs stay below `FIRST_UNSTORABLE_ID` (`ReservedId`); the IDs at or above it name the bodies
-  of separate pieces (Separate pieces below), never a feature.
+- Edits carry their IDs, so redo restores them; counters never move backwards. Parameter and feature
+  IDs stay below `FIRST_UNSTORABLE_ID` (`ReservedId`); the IDs at or above it name the bodies of
+  separate pieces (Separate pieces below), never a feature.
 - Edits refuse to break invariants: references to a feature below the one using it or to itself
   (an insert naming its own id too), an insert landing below a feature already using its id
-  (`BelowUser`, found through `FeatureList::users_of`), unknown parameters, parameter cycles, deleting a parameter in
-  use, moving a feature past one it uses by `features()` or a measurement it reads (what inserts
-  and kind changes check, `Readings::features_read_by`), two features sharing a name (loading
-  renames the second, with a report). Weaker ties (`origin_features`, a Combine consuming a used
-  body) are not invariants, since inserts and kind changes may break them, so `MoveFeature` does not
-  refuse them and the inverse of a move always applies; `move_row` and `move_features` do (Rollback
-  bar below). A parameter the
-  configurations name (`Configurations::parameters_named`: a configured column or a cell of any
-  row) is in use: `used_parameters` and `parameter_users` count it and `RemoveParameter` refuses it.
+  (`BelowUser`, found through `FeatureList::users_of`), unknown parameters, parameter cycles,
+  deleting a parameter in use, moving a feature past one it uses by `features()` or a measurement it
+  reads (what inserts and kind changes check, `Readings::features_read_by`), two features sharing a
+  name (loading renames the second, with a report). Weaker ties (`origin_features`, a Combine
+  consuming a used body) are not invariants, since inserts and kind changes may break them, so
+  `MoveFeature` does not refuse them and the inverse of a move always applies; `move_row` and
+  `move_features` do (Rollback bar below). A parameter the configurations name
+  (`Configurations::parameters_named`: a configured column or a cell of any row) is in use:
+  `used_parameters` and `parameter_users` count it and `RemoveParameter` refuses it.
 - Deleting a feature others use is allowed: they keep its ID and fail with a reason until the
   deletion is undone. So a feature may be inserted or changed while referring to a feature not in
   the document; the feature ID counter is raised past every referenced ID. `dependents_of` gives
@@ -55,9 +55,8 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
 - `ParameterList` indexes parameters by ID and name, and the parameters using each one
   (`users_of`, gathered on first ask, then kept by inserts, removals and expression changes); the
   `DependencyGraph` survives inserts and removals within an `apply`, keeping version restores and
-  cycle checks near linear. Order is the
-  user's (`MoveParameter`) and changes nothing computed; `note` (`SetParameterNote`, trimmed, at
-  most `MAX_PARAMETER_NOTE_CHARS`) is free text.
+  cycle checks near linear. Order is the user's (`MoveParameter`) and changes nothing computed;
+  `note` (`SetParameterNote`, trimmed, at most `MAX_PARAMETER_NOTE_CHARS`) is free text.
 - `FeatureList` (`feature_list.rs`) indexes features by ID and names (`name_taken_besides`), kept
   by every insert, removal and move, so `Document::feature` and `feature_index` are lookups (the
   app calls them per body and row; scans were quadratic on imports of thousands of bodies). The
@@ -67,13 +66,13 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   (`users_of`, present or not) are gathered on first ask, then kept by inserts and removals and
   forgotten by any change to a feature's name or kind, so loading and `transaction_to`, which
   insert every feature, stay linear. The features tied to each maker for moves (`tied_to`: the
-  makers of `dependencies`, `bodies_used` and `consumed_bodies`, itself included) and those
-  consuming a body of it (`consuming`) are kept the same way. The measurements of each parameter
-  (`measurements_of`, `measures_nothing`) and the features whose kind uses it (`reading`) are kept
-  the same way. Edits of what no index reads (hidden, suppressed, appearance,
-  group, pieces, their looks and stand-ins) go through `FeatureList::unindexed_by_id`, which hands
-  out only those fields and keeps every index: an import's appearance and group edits between its
-  inserts once rebuilt the name and use indexes at each insert, 1.4 s on a 3,970-body import.
+  makers of `dependencies`, `bodies_used` and `consumed_bodies`, itself included), those consuming
+  a body of it (`consuming`), the measurements of each parameter (`measurements_of`,
+  `measures_nothing`) and the features whose kind uses it (`reading`) are kept the same way. Edits
+  of what no index reads (hidden, suppressed, appearance, group, pieces, their looks and stand-ins)
+  go through `FeatureList::unindexed_by_id`, which hands out only those fields and keeps every
+  index, since rebuilding the name and use indexes at each insert of an import's appearance and
+  group edits cost 1.4 s on a 3,970-body import.
 - `Document::in_use_order` (`use_order.rs`) puts features about to be inserted in an order every
   insert accepts: a stable topological order by `Measured::features_read_by`, the earliest stored
   ready feature first, returning the list unchanged after one pass when nothing is used from
@@ -112,11 +111,10 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   references: a datum point "Origin, scaled", for planes and axes a coordinate system "Axes and
   planes, scaled" (exact images, frame origins included); a datum plane offset from a principal
   plane that something uses is rebased on the frame's plane with only its offset scaled; a sketch
-  projecting a principal axis gets a datum axis "<axis>, scaled" along the frame's axis and one
-  projecting the origin the "Origin, scaled" point; a sketch
-  projecting a principal plane gets a datum plane "<plane>, scaled", since a projection cannot name
-  a frame's plane. `ScaleSummary::moved` and `datums` list what moved and was added. Saved views
-  follow (target mapped, distance multiplied).
+  projecting a principal axis gets a datum axis "<axis>, scaled" along the frame's axis, one
+  projecting the origin the "Origin, scaled" point, and one projecting a principal plane a datum
+  plane "<plane>, scaled", since a projection cannot name a frame's plane. `ScaleSummary::moved` and
+  `datums` list what moved and was added. Saved views follow (target mapped, distance multiplied).
 - The transaction ends with one `SetConfigurations` rewriting the length cells of inactive rows
   through the same rescaler (`Rescaler::configurations`: every cell when parameters are scaled too,
   else only cells of named values without parameters of their own), leaving angles, counts,
@@ -151,7 +149,8 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   (`parameter_user_ids`, counting configurations as `parameter_users` does) is removed, users
   before what they use; any other loses its owner. A removal `RemoveParameter` refuses leaves the
   value pending, so it still loses its owner. `deletion` releases values owned by deleted features,
-  `remove_sketch_items` those of removed dimensions; `reshape_sketch` keeps the IDs of the constraints it keeps and releases those of the dimensions `after` no longer has.
+  `remove_sketch_items` those of removed dimensions; `reshape_sketch` keeps the IDs of the
+  constraints it keeps and releases those of the dimensions `after` no longer has.
 
 ## Pasting features (`paste.rs`)
 
@@ -275,8 +274,9 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   (`app-modelling.md`, Visibility).
 - Content in the `same_content`/`transaction_to`/`heap_size` family, ignored by recompute: a
   feature's `group`, `appearance`, `piece_looks`, `ModelProperties`, `SavedViews`, `SelectionSets`,
-  `Drawings` (`drawings.md`) and `Configurations`. Each has one whole-set edit whose inverse holds the previous set. A
-  feature's `pieces` is in the family too but is computed (Separate pieces below).
+  `Drawings` (`drawings.md`) and `Configurations`. Each has one whole-set edit whose inverse holds
+  the previous set. A feature's `pieces` is in the family too but is computed (Separate pieces
+  below).
 
 ### Feature groups (`grouping.rs`)
 
@@ -355,7 +355,7 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   `InsertParameter`, `SetFeatureSuppressed`, `SetBodyAppearance`, `InsertFeature`,
   `RemoveFeature`, `SetFeatureKind`) writes it into or drops it from the active row
   (`settle_active_row`; its inverse writes it back), and `SetConfigurations` settles the active row
-  the same way. So undo, `transaction_to` and a saved file all see the row the model holds.
+  the same way, so undo, `transaction_to` and a saved file all see the row the model holds.
   `configuration_setting` reads a row, the live value for the active one.
 - `Edit::SetConfigurations` sets the table whole (names trimmed, one line, unique ignoring case,
   `MAX_CONFIGURATION_NAME_CHARS`, `MAX_CONFIGURATIONS` rows, `MAX_CONFIGURED_VALUES` columns;
@@ -365,9 +365,9 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   when the row's settings are not the live values; a column the row has no setting for is not out
   of step and keeps its live value, which the row then records (a setting for a value the model
   lacks is dropped). When that settling changed the row, its inverse is a `SetConfigurations` of
-  the table before. `activating` is the one undoable switch: none active, the row's
-  settings applied as ordinary edits (values using parameters first set to 0, then those using none,
-  then the rest, so values referring to each other never pass a cycle), then the row active.
+  the table before. `activating` is the one undoable switch: none active, the row's settings
+  applied as ordinary edits (values using parameters first set to 0, then those using none, then
+  the rest, so values referring to each other never pass a cycle), then the row active.
 - Builders each make one transaction: `adding_configuration`, `duplicating_configuration`,
   `renaming_configuration`, `moving_configuration`, `deleting_configuration`, `configuring`,
   `unconfiguring`, `setting_configuration`. A new row copies the live values and is active when none
@@ -392,9 +392,8 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   `Finish`, `name`, `opacity`, `faces`. `Edit::SetBodyAppearance` sets it whole on a feature that
   `makes_body` (else `NotABody`), or, given a piece's body, on that piece (Separate pieces below); a
   feature that stops making a body keeps it unused. `Document::body_appearance` and `body_hidden`
-  read a body's look whichever it is. Recompute
-  ignores it except a measurement of a whole body, whose cache key holds the appearance and the
-  density's parameters.
+  read a body's look whichever it is. Recompute ignores it except a measurement of a whole body,
+  whose cache key holds the appearance and the density's parameters.
 - Material name: trimmed, blank is none, past `MAX_MATERIAL_NAME_CHARS` refused. `name` is the
   body's own name, one line (`MAX_BODY_NAME_CHARS`, `BodyNameTooLong`); `Document::body_name`
   gives it, else the making feature's name. `opacity` is a percent from `MIN_OPACITY_PERCENT`
@@ -408,8 +407,9 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   zero and at most `MAX_DENSITY`, else a `DensityError`.
 - `faces` lists `FaceColour`s (a `FaceReference`, colour, optional opacity below which
   `MIN_OPACITY_PERCENT` is refused and above 100 held at 100, optional `Finish`), later entries
-  winning. `InsertFeature` settles an appearance as `SetBodyAppearance` does (`BodyAppearance::settled`),
-  so every appearance the document holds is one a model file reads back. `face_appearances`
+  winning. `InsertFeature` settles an appearance as `SetBodyAppearance` does
+  (`BodyAppearance::settled`), so every appearance the document holds is one a model file reads
+  back. `face_appearances`
   maps a solid's faces to entries in one pass (`face_colours`, `face_opacities`, `face_finishes`
   read it; the scene takes it once per body): every face of the reference's name (so fragments of a
   split face keep their colour) or of a name a split face gives its pieces, else the face the
@@ -459,8 +459,8 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   file, a fuzzed insert): an `AddSketchEntity` under one is refused (`EntityNumberNamed`), so the
   inverse of every addition, a removal, applies. Every other outside reference to a sketch entity
   (`FeatureKind::named_entities`: those curves plus the sketch points and lines named by datums,
-  measurements, mates, moves, coils, a loft's end point, patterns' axes and bases, a split
-  face's carry, a revolve's or extrusion's model axis, and the projection sources of other sketches) may
+  measurements, mates, moves, coils, a loft's end point, patterns' axes and bases, a split face's
+  carry, a revolve's or extrusion's model axis, and the projection sources of other sketches) may
   name a number the sketch lacks the same way, but removing the entity stays allowed (the user fails
   with a reason until the deletion is undone), so its re-adding is not refused; instead inserts and
   kind changes raise the named sketch's ID counter past every such number, so a newly drawn entity
@@ -468,11 +468,12 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   are left out of those, since an instance decodes to any number up to 2^64 and raising the counter
   on loading would change how shipped files read (the format corpus holds one skipping copy 2^40);
   `Editor::new` reserves them instead (`Document::reserve_skipped_points`), so a document the app
-  opens never draws a point under a number a pattern skips while a loaded file reads as it was. `AddSketchEntity` carries the construction flag and
-  the curve a piece was split from (`split_from`), `AddSketchConstraint` the inactive flag and label offset, so undoing
-  a removal restores them; `SetSketchConstraintActive` and `SetSketchLabel` change one;
-  `reshape_sketch` emits them for kept constraints that differ. Setting an entity changes only its
-  value, never its kind or points.
+  opens never draws a point under a number a pattern skips while a loaded file reads as it was.
+  `AddSketchEntity` carries the construction flag and the curve a piece was split from
+  (`split_from`), `AddSketchConstraint` the inactive flag and label offset, so undoing a removal
+  restores them; `SetSketchConstraintActive` and `SetSketchLabel` change one; `reshape_sketch` emits
+  them for kept constraints that differ. Setting an entity changes only its value, never its kind or
+  points.
 - `Edit::SetSketchProjection` gives an entity a `ProjectionSource` (or none) and sets the projected
   flag on it and its points in one step. The flags always follow `projections`: an entity is
   flagged when it or a curve using it has a source, so taking one projection off leaves a point
@@ -480,28 +481,29 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   the flags before. A projected entity is never removed while flagged
   (`StillProjected`), so `remove_sketch_items` first takes the projection off every doomed
   projected entity and takes a projected curve's points with it (undo restores in opposite order).
-- `Edit::AddSketchText`, `RemoveSketchText` and `SetSketchText` (`TransactionBuilder::add_sketch_text`,
-  `set_sketch_text`) add, remove and change a sketch text under its id, checking the parameters its
-  height and angle use as a dimension's are checked. `remove_sketch_items` takes text ids with the
-  entities: a doomed point takes the texts standing on it, and a doomed text takes its anchor when
-  no curve and no surviving text uses it (with the constraints on it); texts go after constraints
-  and before curves and points. `reshape_sketch` removes a text whose anchor was replaced or
-  changed, adds new ones after the entities and sets changed ones. Model scale scales a text's
-  height like a length dimension; inlining a parameter rewrites a text's height and angle.
-- `Edit::AddSketchGear`, `RemoveSketchGear` and `SetSketchGear` (`TransactionBuilder::add_sketch_gear`,
-  `set_sketch_gear`) do the same for a stored gear (`sketch.md`, Gear), checking the parameters any
-  of its expressions use (seven for a free gear, the three of a meshing one or of a sprocket). `remove_sketch_items`
-  and `reshape_sketch` treat gears as texts, a lone centre shared by texts and gears going only
-  when all its users do. A removal also takes the meshing gears of every gear it takes, and gears
-  are removed partners first (`partners_first`) because `Sketch::remove_gear` refuses a driver
-  with partners; `reshape_sketch` renews a partner whose driver is renewed (a replaced centre) and
-  adds drivers before partners, so an undo, a journal and a reshape replay in an order the sketch
-  accepts. Model scale scales a gear's module, root fillet and bore like length dimensions and
-  leaves its counts and angles (a meshing gear's bore only, the rest follows its driver; a
-  sprocket's bore only, since the chain fixes the rest);
-  inlining a parameter rewrites every expression it stores. A gear whose values cannot make one
-  fails its sketch (`SketchCause::Gear`) naming it, fixing the parameter when one failed; a
-  partner that cannot be cut names itself and the meshing problem.
+- `Edit::AddSketchText`, `RemoveSketchText` and `SetSketchText`
+  (`TransactionBuilder::add_sketch_text`, `set_sketch_text`) add, remove and change a sketch text
+  under its id, checking the parameters its height and angle use as a dimension's are checked.
+  `remove_sketch_items` takes text ids with the entities: a doomed point takes the texts standing on
+  it, and a doomed text takes its anchor when no curve and no surviving text uses it (with the
+  constraints on it); texts go after constraints and before curves and points. `reshape_sketch`
+  removes a text whose anchor was replaced or changed, adds new ones after the entities and sets
+  changed ones. Model scale scales a text's height like a length dimension; inlining a parameter
+  rewrites a text's height and angle.
+- `Edit::AddSketchGear`, `RemoveSketchGear` and `SetSketchGear`
+  (`TransactionBuilder::add_sketch_gear`, `set_sketch_gear`) do the same for a stored gear
+  (`sketch.md`, Gear), checking the parameters any of its expressions use (seven for a free gear,
+  the three of a meshing one or of a sprocket). `remove_sketch_items` and `reshape_sketch` treat
+  gears as texts, a lone centre shared by texts and gears going only when all its users do. A
+  removal also takes the meshing gears of every gear it takes, and gears are removed partners first
+  (`partners_first`) because `Sketch::remove_gear` refuses a driver with partners; `reshape_sketch`
+  renews a partner whose driver is renewed (a replaced centre) and adds drivers before partners, so
+  an undo, a journal and a reshape replay in an order the sketch accepts. Model scale scales a
+  gear's module, root fillet and bore like length dimensions and leaves its counts and angles (a
+  meshing gear's bore only, the rest follows its driver; a sprocket's bore only, since the chain
+  fixes the rest); inlining a parameter rewrites every expression it stores. A gear whose values
+  cannot make one fails its sketch (`SketchCause::Gear`) naming it, fixing the parameter when one
+  failed; a partner that cannot be cut names itself and the meshing problem.
 - `reshape_sketch(feature, before, after)` turns a sketch edited as a whole (trim, extend) into
   edits; an entity whose kind or points changed is removed and added again under its ID with
   everything using it, its `split_from` included. `settle_sketch` moves the definition to a solved
@@ -543,14 +545,14 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
 ### Solid (`solid.rs`)
 
 - A sketch's profile curves (`solid::profile_curves`, used by regions, extrude, revolve, walls,
-  ribs, splits, emboss) are its non-construction curves and the letters of its texts (`lettering.rs`):
-  `placed_text` lays a text out with `caditor-lettering` at its anchor in the solved geometry,
-  scaled by its height (cap height) and turned by its angle, each Bézier and line a `ProfileCurve`
-  named `letter_curve` (`sketch.md`), so letters become regions and holes like drawn outlines and
-  extruded side faces are named from them. A stored gear contributes the same way
+  ribs, splits, emboss) are its non-construction curves and the letters of its texts
+  (`lettering.rs`): `placed_text` lays a text out with `caditor-lettering` at its anchor in the
+  solved geometry, scaled by its height (cap height) and turned by its angle, each Bézier and line a
+  `ProfileCurve` named `letter_curve` (`sketch.md`), so letters become regions and holes like drawn
+  outlines and extruded side faces are named from them. A stored gear contributes the same way
   (`gear_curves.rs`): its outline's pieces (a `ToothedOutline`, a sprocket's gaps as arcs) as lines,
-  arcs and splines and its bore as a circle, each named `gear_curve`. `PlacedText::polylines` facets them for the app and
-  `lettered_at` lays out a text not yet in a sketch, for the preview.
+  arcs and splines and its bore as a circle, each named `gear_curve`. `PlacedText::polylines` facets
+  them for the app and `lettered_at` lays out a text not yet in a sketch, for the preview.
 - An `Extrude` or `Revolve` of a sketch's regions (`RegionChoice::All`, or chosen
   `RegionReference`s resolved by `resolve_regions` so a changed region is healed or left out; fails
   only on a tie or when none is left) with a `BodyOperation`: `NewBody`, or `Add`, `Remove`,
@@ -619,20 +621,20 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   fail in words), with the same tool: they are in `bodies_used` and `Feature::bodies`, their
   results are `SolidResult::others`, through all reaches past all of them, the target and repeats
   are skipped, and a body the tool removes entirely fails the feature naming it.
-- `RevolveExtent::UpTo { target, reversed, offset }` turns until its half-plane first lies in the plane of
-  a flat face or plane holding the axis (boxed `PlaneReference`, resolved, counted and healed like
-  an extrusion's end; `Turn` in `solid.rs`, from the chosen regions' middle). A target holding the
-  profile itself fails in words; a flat face not holding the axis is stopped at as
+- `RevolveExtent::UpTo { target, reversed, offset }` turns until its half-plane first lies in the
+  plane of a flat face or plane holding the axis (boxed `PlaneReference`, resolved, counted and
+  healed like an extrusion's end; `Turn` in `solid.rs`, from the chosen regions' middle). A target
+  holding the profile itself fails in words; a flat face not holding the axis is stopped at as
   `UpToSurface` is; a datum or principal plane not holding it fails (`NotThroughAxis`).
 - `RevolveExtent::UpToNext { reversed, offset }` (needs a target body, `TurnNextNeedsBody`) and
-  `UpToSurface { face, reversed, offset }` (boxed `FaceAttachment`, counted among `end_bodies` and healed
-  like an extrusion's surface end; a flat face holding the axis ends on its plane as `UpTo`) turn
-  `SEARCHED_TURN` (a full turn less `SEARCH_GAP`, 1°) and cut the tool back where it first meets the
-  body (kernel `stop_turning_at_body`, `TurnStop` and `Stopping::trim_turning`). A chosen face met
-  after other faces of its body fails naming them (`StopBeforeFace`); an addition starting inside
-  the body, a removal first entering it, part of the profile turning past it, a profile straddling
-  it and a body wholly inside the turn fail as `TurnUnstopped` (`Unstopped`), worded for a
-  revolution.
+  `UpToSurface { face, reversed, offset }` (boxed `FaceAttachment`, counted among `end_bodies` and
+  healed like an extrusion's surface end; a flat face holding the axis ends on its plane as `UpTo`)
+  turn `SEARCHED_TURN` (a full turn less `SEARCH_GAP`, 1°) and cut the tool back where it first
+  meets the body (kernel `stop_turning_at_body`, `TurnStop` and `Stopping::trim_turning`). A chosen
+  face met after other faces of its body fails naming them (`StopBeforeFace`); an addition starting
+  inside the body, a removal first entering it, part of the profile turning past it, a profile
+  straddling it and a body wholly inside the turn fail as `TurnUnstopped` (`Unstopped`), worded for
+  a revolution.
 - Each of the three up-to revolve extents may carry an `offset`, a signed angle expression (boxed,
   zero stored as absent, counted among the feature's expressions): on a plane the turn goes that far
   past it or stops short of it (`TurnOffsetShort` when that turns back past the start), on a stop
@@ -667,40 +669,39 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
 ### Sweep (`sweep.rs`)
 
 - `SolidFeature::Sweep` (`Sweep { sketch, regions, path, orientation, twist, scale, shape_law,
-  operation, other_bodies }`)
-  carries the chosen regions along a `SweepPath`: `Curves { sketch, curves }` of another sketch
-  (lifted to its solved plane through `profile_curve`, each keyed by its entity id), `Edges { body,
-  edges }` (`EdgeReference`s resolved with `EdgeNaming` in the body as it stands at the sweep, each
-  keyed by its edge name's digest), `Helix { helix }` (the turns of a `Helix` feature's result, each
-  a kernel `HelixTurn::path_segment` keyed by its turn from 1 and winding about the helix's axis,
-  labelled "turn N" of the helix), or `Unchosen`. It shares `solid::evaluate` with extrusion and
-  revolve (regions, body operation, other bodies cut, boolean wording) and calls kernel
-  `sweep_shaped` with the kernel's `SweepOrientation` and a `SweepShape` (`sweep::shape_of`):
-  `twist`, an angle (`untwisted()`, 0 deg, by default) in radians, and `scale`, the end scale, a
-  plain number above zero (`unscaled()`, 1, by default; zero or less fails in words, a value of the
-  wrong kind asks for a plain number such as 0.5). Both are its expressions (`Sweep::expressions`,
-  counted, inlined and pasted with the rest), never scaled with the model; `Sweep::is_shaped` tells
-  either from its literal default. `shape_law` (`Vec<ShapeRow>`, each a `fraction` plain number
-  above 0 and below 1, a `twist` angle and a `scale` number, at most `MAX_SHAPE_ROWS`) is a table
-  of twist and scale reached at fractions of the path, the kernel `SweepShape::law`, among the
-  expressions; rows out of order are `SweepCause::ShapeLawOrder`, too many `ShapeLawLong`. It has
-  no start, taper or wall.
+  operation, other_bodies }`) carries the chosen regions along a `SweepPath`: `Curves { sketch,
+  curves }` of another sketch (lifted to its solved plane through `profile_curve`, each keyed by its
+  entity id), `Edges { body, edges }` (`EdgeReference`s resolved with `EdgeNaming` in the body as it
+  stands at the sweep, each keyed by its edge name's digest), `Helix { helix }` (the turns of a
+  `Helix` feature's result, each a kernel `HelixTurn::path_segment` keyed by its turn from 1 and
+  winding about the helix's axis, labelled "turn N" of the helix), or `Unchosen`. It shares
+  `solid::evaluate` with extrusion and revolve (regions, body operation, other bodies cut, boolean
+  wording) and calls kernel `sweep_shaped` with the kernel's `SweepOrientation` and a `SweepShape`
+  (`sweep::shape_of`): `twist`, an angle (`untwisted()`, 0 deg, by default) in radians, and `scale`,
+  the end scale, a plain number above zero (`unscaled()`, 1, by default; zero or less fails in
+  words, a value of the wrong kind asks for a plain number such as 0.5). Both are its expressions
+  (`Sweep::expressions`, counted, inlined and pasted with the rest), never scaled with the model;
+  `Sweep::is_shaped` tells either from its literal default. `shape_law` (`Vec<ShapeRow>`, each a
+  `fraction` plain number above 0 and below 1, a `twist` angle and a `scale` number, at most
+  `MAX_SHAPE_ROWS`) is a table of twist and scale reached at fractions of the path, the kernel
+  `SweepShape::law`, among the expressions; rows out of order are `SweepCause::ShapeLawOrder`, too
+  many `ShapeLawLong`. It has no start, taper or wall.
 - The path's sketch is in `reference_sketches` and `features()`, its body in `bodies_used`, its
   helix in `features()` (`SweepPath::features`), its edges' origins among `origin_features`, and
   healing visits its edges. A curve of the path cannot be removed (`EntityInUse`, as a revolve's
   axis line); a path sketch or helix deleted, or a helix that is not built, fails the sweep.
-- Failures are worded per `PathSweepError` (`SweepCause`, `sweep_cause.rs`), naming path curves by label and
-  sketch ("Line 3 of Path") or edges by their faces (no path waits instead,
-  `MissingInput::Path`): a branching or separate path; a sharp corner (remedy: a fillet in the path's sketch, Parallel, or straight lines so it is mitred); a
-  mitre too sharp; a profile too large for a bend (fix on the profile's sketch); a path leaving
-  along the profile's plane or, kept parallel, turning along it; a closed path missing the
-  profile's plane; a closed path bringing the profile back turned, in degrees with the twist that
-  closes it (the current twist less the angle, to three decimals; fixed on the sweep), or back
-  tilted (a path in one plane, or the profile square to the path); a closed path with an end
-  scale; a twisted or scaled sweep at a sharp corner between lines; a twist or scale out of range;
-  a sweep running into itself. The kernel's profile
-  errors go through `sweep_failure` as "sweep". A path curve no longer in its sketch, or an edge
-  lost or tied, asks to choose the path again.
+- Failures are worded per `PathSweepError` (`SweepCause`, `sweep_cause.rs`), naming path curves by
+  label and sketch ("Line 3 of Path") or edges by their faces (no path waits instead,
+  `MissingInput::Path`): a branching or separate path; a sharp corner (remedy: a fillet in the
+  path's sketch, Parallel, or straight lines so it is mitred); a mitre too sharp; a profile too
+  large for a bend (fix on the profile's sketch); a path leaving along the profile's plane or, kept
+  parallel, turning along it; a closed path missing the profile's plane; a closed path bringing the
+  profile back turned, in degrees with the twist that closes it (the current twist less the angle,
+  to three decimals; fixed on the sweep), or back tilted (a path in one plane, or the profile square
+  to the path); a closed path with an end scale; a twisted or scaled sweep at a sharp corner between
+  lines; a twist or scale out of range; a sweep running into itself. The kernel's profile errors go
+  through `sweep_failure` as "sweep". A path curve no longer in its sketch, or an edge lost or tied,
+  asks to choose the path again.
 
 ### Pipe (`pipe.rs`)
 
@@ -717,33 +718,33 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
 - `pipe::stand` (exported as `pipe_stand`) resolves the path from an `Evaluation` the way the
   recompute does (the path sketch's result, the path body as the pipe sees it) and asks kernel
   `pipe_stand` for the start section's plane and first corner, for the app's value arrows.
-- The path's sketch is in `reference_sketches` and `features()`, its body in `bodies_used`, its
-  edges' origins among `origin_features`; healing visits its edges (`healing::visit_path`), a path
-  curve cannot be removed (`EntityInUse`) and no path waits (`MissingInput::Path`).
+- The path counts as a sweep's (sketch in `reference_sketches` and `features()`, body in
+  `bodies_used`, edges' origins among `origin_features`); healing visits its edges
+  (`healing::visit_path`), a path curve cannot be removed (`EntityInUse`) and no path waits
+  (`MissingInput::Path`).
 - Failures: a wall too thick names the limit (half the diameter or width, a third of the triangle's
   height); a bend too tight for the section or one needing more than the curves at a corner names
   the two path curves, fixed on the pipe; a corner too sharp to turn; a sharp corner touching an
   arc, spline or edge curve with no bend radius, fixed on the pipe by giving it one; the rest per
-  `PathSweepError` in
-  `sweep::path_failure` (a `SweepCause` shared by any path follower: branches, gaps, a curve too short, a
-  sharp corner where an arc meets another curve, a bend of the path too tight, running into itself).
+  `PathSweepError` in `sweep::path_failure` (a `SweepCause` shared by any path follower: branches,
+  gaps, a curve too short, a sharp corner where an arc meets another curve, a bend of the path too
+  tight, running into itself).
 - Faces are worded "<pipe> outside" and "<pipe> inside" (`pipe::side_name`: entities past the
   section's `PipeShape::curves` are the inner outline), caps as a sweep's.
 
 ### Loft (`loft.rs`)
 
 - `Loft { profiles, end, skin, closed, square_start, square_end, operation }` passes through
-  `LoftSection`s in order (a sketch and an
-  optional `RegionReference`; none takes the sketch's even-depth shapes, which must be one), ending
-  at an optional `PointReference` resolved like a datum point's, with the kernel's `LoftSkin`. Each
-  section's region resolves on the sketch's result as an extrusion's does (`resolve_regions`), the
-  plane is the solved sketch plane, and kernel `loft` builds the tool, joined, cut or intersected
-  like a primitive's (`primitive::combined`, so patterns and mirrors repeat it, `repeatable_on`).
-  Kernel `loft_through` takes `LoftEnds`: `closed` runs back into the first profile, and
-  `square_start` and `square_end`, weights (plain numbers above zero, "start weight" and "end
-  weight"; zero or less fails in words) present only when that end leaves its profile square.
-  The weights are its expressions (parameters, inlining, pasting; never scaled);
-  `Loft::has_ends_shaped` tells any of the three apart from a plain loft.
+  `LoftSection`s in order (a sketch and an optional `RegionReference`; none takes the sketch's
+  even-depth shapes, which must be one), ending at an optional `PointReference` resolved like a
+  datum point's, with the kernel's `LoftSkin`. Each section's region resolves on the sketch's result
+  as an extrusion's does (`resolve_regions`), the plane is the solved sketch plane, and kernel
+  `loft` builds the tool, joined, cut or intersected like a primitive's (`primitive::combined`, so
+  patterns and mirrors repeat it, `repeatable_on`). Kernel `loft_through` takes `LoftEnds`: `closed`
+  runs back into the first profile, and `square_start` and `square_end`, weights (plain numbers
+  above zero, "start weight" and "end weight"; zero or less fails in words) present only when that
+  end leaves its profile square. The weights are its expressions (parameters, inlining, pasting;
+  never scaled); `Loft::has_ends_shaped` tells any of the three apart from a plain loft.
 - The sketches and the end point's sketch are `reference_sketches` and `features()`, the end's
   body, datum and frame `bodies_used`, `points_used` and `frames_used`, its origins
   `origin_features`; healing visits the end point, pasting renames all of them and model scale
@@ -756,6 +757,7 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   profile problems go through `solid::profile_failure`.
 - Side faces are worded "<loft> side from <curve>" of the first profile's sketch
   (`describe_origin`), caps as a sweep's.
+
 ### Coil (`coil.rs`)
 
 - `Coil { axis, reversed, diameter, length, shape, size, placement, taper, turning, operation }`
@@ -779,9 +781,11 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   sizes it cannot be built with.
 - Faces are worded "<coil> start" and "end", a round section's sides "<coil> surface" and a
   square's "inside", "outside", "top" and "underside" (`coil::part_name`).
+
 ### Helix (`helix.rs`)
 
-- `Helix { kind, axis, reversed, diameter, length, taper, turning, start, start_point, ends, final_pitch, pitch_table }` is a curve feature: the axis,
+- `Helix { kind, axis, reversed, diameter, length, taper, turning, start, start_point, ends,
+  final_pitch, pitch_table }` is a curve feature: the axis,
   sizing (`CoilLength`, `coil::span`), taper (`coil::taper`) and turning are a coil's, resolved,
   counted, healed ("axis it winds around"), pasted, inlined and anchored for model scale the same
   way (`Helix::lengths_mut` scales the diameter and lengths), with the frame from `Helix::frame` (x
@@ -857,40 +861,40 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   (`SpiralSpec::narrowest_pitch`, the least over the law's stops and the end) against a bound that
   holds wherever the turns lie (`SpiralSpec::turns_clear_of`) and says "its narrowest pitch"; a
   sweep's profile too wide for the pitch fails as running into itself, as along a helix.
+
 ### Rib (`rib.rs`, `rib_tool.rs`)
 
-- `Rib { sketch, body, thickness, draft, side, direction, ends, reversed }` joins thin walls along the
-  non-construction curves of a whole sketch to a body (`Feature::body` is the body; not
+- `Rib { sketch, body, thickness, draft, side, direction, ends, reversed }` joins thin walls along
+  the non-construction curves of a whole sketch to a body (`Feature::body` is the body; not
   `makes_body`, not `modifies_body`). `RibDirection::Parallel` (a rib) puts the material in the
   sketch plane on the left of each chain walked from its first end (the end on the curve of lowest
   entity id, as a split's; the right when `reversed`) and the thickness across the plane
   (`RibSide::OneSide` in front, along the normal, `OtherSide` behind, `Symmetric` half each);
   `Square` (a web) thickens each chain in the plane (`OneSide` left of the walk, `OtherSide` right,
   `Symmetric` centred; `wall_regions`, `Inside` or `Outside` picked by a probe point, since an open
-  chain's inside is its bend; lines, arcs, splines and elliptical arcs, a spline's or ellipse's
-  wall edges being fitted splines) and runs it along the sketch normal (against it when
-  `reversed`).
-  The thickness and the draft (an angle, 0 when made, below `MAX_RIB_DRAFT_DEGREES`; negative or
-  steeper fails on the rib) are its expressions (parameters, inlining; model scale reaches the
-  thickness, a length). A web's draft
-  tapers its wall outward away from the sketch (`extrude_tapered` by minus the draft), so it widens
-  toward the body; lines, arcs, splines and ellipses all take it (a wall's edges along a spline
-  are fitted splines the taper sweeps as ruled surfaces, two splines meeting at a corner are
-  mitred, `kernel-profile.md`). A rib parallel to its sketch takes it too, as flanks: its
-  thickness is its width at the free edge (the sketch's curves) and its broad faces lean the draft
-  from the sketch plane, widening toward the body (`Rib::is_drafted` says whether the draft is a
-  literal zero); a drafted rib's region is closed by one big circle round the whole sketch and
+  chain's inside is its bend; lines, arcs, splines and elliptical arcs, a spline's or ellipse's wall
+  edges being fitted splines) and runs it along the sketch normal (against it when `reversed`). The
+  thickness and the draft (an angle, 0 when made, below `MAX_RIB_DRAFT_DEGREES`; negative or steeper
+  fails on the rib) are its expressions (parameters, inlining; model scale reaches the thickness, a
+  length). A web's draft tapers its wall outward away from the sketch (`extrude_tapered` by minus
+  the draft), so it widens toward the body; lines, arcs, splines and ellipses all take it (a wall's
+  edges along a spline are fitted splines the taper sweeps as ruled surfaces, two splines meeting at
+  a corner are mitred, `kernel-profile.md`). A rib parallel to its sketch takes it too, as flanks:
+  its thickness is its width at the free edge (the sketch's curves) and its broad faces lean the
+  draft from the sketch plane, widening toward the body (`Rib::is_drafted` says whether the draft is
+  a literal zero); a drafted rib's region is closed by one big circle round the whole sketch and
   body instead of the bounding rectangle (so no short rim edge is drawn in to nothing), the flat
   slab keeps its thickness and a flank (`extrude_flared`, from the slab's face up to the depth the
   farthest corner of the body's box lies from the curves, so it is cut by the body) is united to
-  each face that leans: both for `Symmetric`, the front for `OneSide`, the back for `OtherSide`
-  (a one-sided rib's other face stays in the sketch plane). The flank's faces carry the curve's
-  entity marked `FRONT_FLANK` or `BACK_FLANK` (`is_flank`, read as "drafted face along"), so they
-  are named apart from the edge face. A flank whose bend closes up (`TaperCloses`) is tried again
-  at half, a quarter and an eighth of the depth; a kept lump reaching the flank's far cap is
-  `RunsPastFlank`, as is `DraftCloses` in words. A rib's draft above 0 and under
-  `MIN_FLANK_DEGREES` is `DraftShallow`. `RibEnds` says whether the free arc ends of a rib or a web run on
-  straight (`Straight`) or round their circles (`RoundArcs`). The sketch is in `reference_sketches` and `features()`.
+  each face that leans: both for `Symmetric`, the front for `OneSide`, the back for `OtherSide` (a
+  one-sided rib's other face stays in the sketch plane). The flank's faces carry the curve's entity
+  marked `FRONT_FLANK` or `BACK_FLANK` (`is_flank`, read as "drafted face along"), so they are named
+  apart from the edge face. A flank whose bend closes up (`TaperCloses`) is tried again at half, a
+  quarter and an eighth of the depth; a kept lump reaching the flank's far cap is `RunsPastFlank`,
+  as is `DraftCloses` in words. A rib's draft above 0 and under `MIN_FLANK_DEGREES` is
+  `DraftShallow`. `RibEnds` says whether the free arc ends of a rib or a web run on straight
+  (`Straight`) or round their circles (`RoundArcs`). The sketch is in `reference_sketches` and
+  `features()`.
 - `rib_tool::rib_tools` builds a generous tool per chain and keeps only what lies between the drawn
   curves and the body. Chains (`rib_tool::chains`) come from the curve ends shared at each point
   (`split::curve_links`): at a point where several ends meet, the two running straightest through
@@ -957,16 +961,18 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   bores touch, which no blend fits) left out, each once). A rule is `Convex` or `Concave` (every
   edge of the body by `caditor_kernel::edge_convexity`, from the two faces' outward normals and the
   edge tangent at the middle of the edge; a smooth edge, one whose faces meet back to back, one
-  with a repeated face or one with other than two faces has none and is skipped) or `MadeBy(feature)`: an edge belongs to the latest feature, in tree
-  order, among those that made its two faces (`origin_feature`: the pattern for a copy), so a
+  with a repeated face or one with other than two faces has none and is skipped) or
+  `MadeBy(feature)`: an edge belongs to the latest feature, in tree order, among those that made its
+  two faces (`origin_feature`: the pattern for a copy), so a
   pocket's rim, floor and corners are the pocket's and the base keeps the rest; faces with no
   origin or a feature no longer in the document count for none. `MadeBy` is a dependency of the
   blend (`Blend::features`, renamed on paste) and a rule matching nothing leaves the blend waiting
   for edges like an empty selection. `group_resolutions` takes the document (`MadeBy` needs the
-  tree order) and a rule resolves to the `Rule { rule, edges }` it found. Resolved edges and group edges are joined once (`Blend::resolve`). A
-  lost or tied face fails with `BlendUnresolved::Faces`; a face group's origins count among
-  `origin_features` and healing visits it (a rule has no face to heal). `entry_count`, `remove_entry`, `entry_edges` treat edges
-  then groups as one list, the panel's.
+  tree order) and a rule resolves to the `Rule { rule, edges }` it found. Resolved edges and group
+  edges are joined once (`Blend::resolve`). A lost or tied face fails with
+  `BlendUnresolved::Faces`; a face group's origins count among `origin_features` and healing visits
+  it (a rule has no face to heal). `entry_count`, `remove_entry`, `entry_edges` treat edges then
+  groups as one list, the panel's.
 - A `Shell` holds the opened faces, a `thickness`, a `ShellSide` (`Inside`, `Outside`,
   `BothSides`, handed to the kernel's `Walls`) and `faces`, a list of `FaceThickness` (a
   `FaceReference` and its own thickness expression, every piece of a split face taking it).
@@ -1007,15 +1013,14 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
 
 - `MoveFace { body, faces, distance, direction, angle, axis }` resolves its `FaceReference`s in the
   body's state before it (lost or tied fails, none waits as `MissingInput::FacesToMove`) and carries
-  them by one rigid motion (kernel `move_faces`): a tilt by `angle` about `axis`, then a shift by the
-  signed `distance` along `direction`. No `direction` means square to the first flat face among the
-  chosen, in reference order, out of the body (`flat_normal`; none flat with a distance is
-  `NoNormal`); a
-  non-zero angle with no `axis` is `NoAxis`; both nought is `Unmoved`. Both references are
-  `AxisReference`s resolved through `Resolver::axis` (an edge's or datum's direction, its origin
-  for the tilt), counted in `bodies_used`, `axes_used`, `frames_used`, `reference_sketches`,
-  `named_entities`, healed (`direction`, `tilt axis`) and renamed when pasted; the tilt axis is
-  anchored under model scaling and the distance scales as a length.
+  them by one rigid motion (kernel `move_faces`): a tilt by `angle` about `axis`, then a shift by
+  the signed `distance` along `direction`. No `direction` means square to the first flat face among
+  the chosen, in reference order, out of the body (`flat_normal`; none flat with a distance is
+  `NoNormal`); a non-zero angle with no `axis` is `NoAxis`; both nought is `Unmoved`. Both
+  references are `AxisReference`s resolved through `Resolver::axis` (an edge's or datum's direction,
+  its origin for the tilt), counted in `bodies_used`, `axes_used`, `frames_used`,
+  `reference_sketches`, `named_entities`, healed (`direction`, `tilt axis`) and renamed when pasted;
+  the tilt axis is anchored under model scaling and the distance scales as a length.
 - It modifies its body (`modifies_body`), keeps every face and edge name and the state before it.
   Kernel refusals become sentences naming the face, edge or corner (`MoveError`), with what to do:
   move the fillet along an edge that cannot follow too, or move less.
@@ -1071,11 +1076,12 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   resolved in the body's state before it (pieces of one split face accepted; lost or tied fails,
   none waits as `MissingInput::FacesToReplace`).
 - It has no values, so no expressions or parameters, and model scale changes nothing but the
-  anchored target. Kernel refusals become sentences naming the face, edge or corner, each with
-  what to change: a curved face onto a plane, a flat one onto a round target, a round one off its
-  axis (a cylinder only onto one not parallel to it), a target square to a face, a target on or past the far side of the body (turning it inside
-  out), faces that would lie on the target but cannot be joined, every face already on it, and a
-  move's (a face that would vanish, faces that would cross, a neighbour that cannot follow).
+  anchored target. Kernel refusals become sentences naming the face, edge or corner, each with what
+  to change: a curved face onto a plane, a flat one onto a round target, a round one off its axis (a
+  cylinder only onto one not parallel to it), a target square to a face, a target on or past the far
+  side of the body (turning it inside out), faces that would lie on the target but cannot be joined,
+  every face already on it, and a move's (a face that would vanish, faces that would cross, a
+  neighbour that cannot follow).
 - It modifies its body (`modifies_body`) and keeps the state before it and every face and edge name,
   but for faces merged on the target, which keep one name between them (`kernel-operations.md`).
 
@@ -1083,8 +1089,9 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
 
 - `DeleteFace { body, faces }` resolves its `FaceReference`s in the body's state before it (lost or
   tied fails, no face waits as `MissingInput::FacesToDelete`) and removes them, the faces around
-  closing the gap (kernel `delete_faces`, which levels a riser and grows a blend's chain). It modifies
-  its body (`modifies_body`), keeps the state before it and every name the kernel keeps; it has no expressions. Kernel refusals become sentences
+  closing the gap (kernel `delete_faces`, which levels a riser and grows a blend's chain). It
+  modifies its body (`modifies_body`), keeps the state before it and every name the kernel keeps; it
+  has no expressions. Kernel refusals become sentences
   naming the face (`DeleteError`: neighbours that cannot close the gap, with what to choose too; a
   face that would vanish; faces that would cross; a result that would not stay valid).
 
@@ -1123,22 +1130,22 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   pattern's rays, never their hub) and at the centre of every non-construction circle
   (`hole::centres`), down the sketch plane's normal, or up when reversed.
 - `HoleDepth`: blind, through all (as an extrusion's), up to next or up to face (boxed
-  `PlaneReference` resolved like an extrusion's end; body, datum, frame counted, face healed),
-  each up-to with an optional signed `offset`. Each hole's depth is where its axis meets the plane
+  `PlaneReference` resolved like an extrusion's end; body, datum, frame counted, face healed), each
+  up-to with an optional signed `offset`. Each hole's depth is where its axis meets the plane
   (offset along the plane's normal), so a slanted face gives each hole its own depth and a flat
   bottom. Up to next asks kernel `next_face` along the hole's outline (circle or slot) in the body
-  before the feature and fails in words when the hole first enters the body or passes beside it;
-  the plane it found, per hole in drilling order, is recorded in the result's `reached` as an
-  extrusion's is. Where the first faces are curved or several, each drill
-  is made through all (`reach`) and cut back where it leaves the body (kernel `stop_at_body` in
-  `Context::stopped`, nothing recorded in `reached`; a counterbore or steps are cut back with it,
-  `head_fits` does not apply); an offset moves the cut back drill's end along the hole by kernel
-  `move_end` (`NextOffset` where it reaches farther than the drill is long, which includes the
-  thinnest place of a drill stopped by a channel whose top lies just under the face it starts on; a
-  channel level with that face cannot be cut, the plate being left meeting itself along an edge). A
-  hole starting partly inside the body, around a void, or not buildable fails alone (`NextStraddles`,
-  `NextEnclosed`, `NextUnbuilt`). An up-to hole's counterbore, countersink or steps must stay
-  shallower than each depth, and it ends flat whatever its bottom says.
+  before the feature and fails in words when the hole first enters the body or passes beside it; the
+  plane it found, per hole in drilling order, is recorded in the result's `reached` as an
+  extrusion's is. Where the first faces are curved or several, each drill is made through all
+  (`reach`) and cut back where it leaves the body (kernel `stop_at_body` in `Context::stopped`,
+  nothing recorded in `reached`; a counterbore or steps are cut back with it, `head_fits` does not
+  apply); an offset moves the cut back drill's end along the hole by kernel `move_end` (`NextOffset`
+  where it reaches farther than the drill is long, which includes the thinnest place of a drill
+  stopped by a channel whose top lies just under the face it starts on; a channel level with that
+  face cannot be cut, the plate being left meeting itself along an edge). A hole starting partly
+  inside the body, around a void, or not buildable fails alone (`NextStraddles`, `NextEnclosed`,
+  `NextUnbuilt`). An up-to hole's counterbore, countersink or steps must stay shallower than each
+  depth, and it ends flat whatever its bottom says.
 - `HoleStyle`: plain, counterbore (diameter, depth), countersink (diameter, angle) or stepped
   (`HoleStep`s from the mouth down, 1 to `MAX_HOLE_STEPS`, each a diameter and own depth; each
   narrower than the one above and wider than the hole, together shallower than a blind hole; a
@@ -1197,15 +1204,15 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   the form says) modifies its body (`Feature::body`, `modifies_body`, state before kept) after the
   same checks: `Bore::modelled_spec` builds the kernel `ThreadSpec` (frame at the start along the
   thread, a start at an open end runs out, the far end runs out only when the whole face is threaded
-  and that end is open, else both stop square) with `ThreadSize::modelled_profile`, and
-  `cut_thread` subtracts the kernel's `thread_tools` one by one, keeping them as the result's
-  `cuts` (so patterns and mirrors of features repeat the thread). Profiles: ISO metric is the basic
-  ISO 68-1 profile, crest and root at D (d) and D1 = d1 = D - 1.0825 P for both sides, flats P/8 and
-  P/4, whatever the class; ISO 228 Whitworth truncated flat at 2/3 H (flats P/6); trapezoidal 15°
-  flanks between the table's major and minor diameters with crest flats of the basic profile
-  (0.366 P). Kernel refusals become sentences naming the size and the face (`ThreadCause::Modelled`), each
-  ending "or make the thread cosmetic"; a failing boolean gives its point. Thread faces are worded
-  "<feature> thread root/flank/crest/groove/end" (`thread::part_name`).
+  and that end is open, else both stop square) with `ThreadSize::modelled_profile`, and `cut_thread`
+  subtracts the kernel's `thread_tools` one by one, keeping them as the result's `cuts` (so patterns
+  and mirrors of features repeat the thread). Profiles: ISO metric is the basic ISO 68-1 profile,
+  crest and root at D (d) and D1 = d1 = D - 1.0825 P for both sides, flats P/8 and P/4, whatever the
+  class; ISO 228 Whitworth truncated flat at 2/3 H (flats P/6); trapezoidal 15° flanks between the
+  table's major and minor diameters with crest flats of the basic profile (0.366 P). Kernel refusals
+  become sentences naming the size and the face (`ThreadCause::Modelled`), each ending "or make the
+  thread cosmetic"; a failing boolean gives its point. Thread faces are worded "<feature> thread
+  root/flank/crest/groove/end" (`thread::part_name`).
 - `Document::threads_as_cosmetic` is a copy with every modelled thread and tapped hole cosmetic (the
   app recomputes it while the session shows modelled threads as cosmetic); `has_modelled_threads`
   says whether there is any. Feature content differs, so recompute caches both evaluations.
@@ -1229,24 +1236,24 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   `M8x1-6H-LH`, `G 1/2 A`, `Rc 3/4`, `R 1 LH`, `Tr 20x4 LH-7e`).
 - `placed_threads` places every thread for showing and exporting on the bodies as they finally
   stand, so a thread follows a later move, mirror or scale of its body (names kept) and lands on the
-  body a combine joined it into; a face no longer found there, and failed threads, are not placed.
-  A tapped round hole (`hole_thread`: a `standard` with tapped or fine fit, size in the metric
-  tables) places one thread per wall face (`Hole::is_wall`, grouped by copy and entity so a split
-  bore is one thread; copies from patterns and mirrors included, `FaceOrigin::Copy`), as its
-  `TappedThread` says: class (none is the family's first internal class, 6H), hand, form, and the
-  whole wall or a depth (a length expression, a parameter user) from the bore's open end. The hole
-  fails alone when the class is not an internal one of the family or the depth is not a length above
-  zero. A modelled tapped hole (`Hole::is_modelled_thread`) cuts, after drilling, a thread into each
-  wall (grouped by entity) as a Thread does, with the tools from `thread_tools_numbered`: each part's
-  entity becomes `Hole::thread_entity(wall, part)` (bit 55 set, the wall entity above 16 bits of
-  part, the ring's parts marked by bit 15), so bores keep their threads apart and `is_wall` and
-  `part_name` tell them from the hole's own faces; the tools join the hole's `cuts`.
+  body a combine joined it into; a face no longer found there, and failed threads, are not placed. A
+  tapped round hole (`hole_thread`: a `standard` with tapped or fine fit, size in the metric tables)
+  places one thread per wall face (`Hole::is_wall`, grouped by copy and entity so a split bore is
+  one thread; copies from patterns and mirrors included, `FaceOrigin::Copy`), as its `TappedThread`
+  says: class (none is the family's first internal class, 6H), hand, form, and the whole wall or a
+  depth (a length expression, a parameter user) from the bore's open end. The hole fails alone when
+  the class is not an internal one of the family or the depth is not a length above zero. A modelled
+  tapped hole (`Hole::is_modelled_thread`) cuts, after drilling, a thread into each wall (grouped by
+  entity) as a Thread does, with the tools from `thread_tools_numbered`: each part's entity becomes
+  `Hole::thread_entity(wall, part)` (bit 55 set, the wall entity above 16 bits of part, the ring's
+  parts marked by bit 15), so bores keep their threads apart and `is_wall` and `part_name` tell them
+  from the hole's own faces; the tools join the hole's `cuts`.
 - Placing reads the result: a modelled Thread's (a `Solid` result) and a hole's are found on the
   final bodies by their thread faces (`thread_faces`, grouped by copy and wall): the axis and side
   from a root face's cylinder, the extent along it from every face's edges, the start at the end of
-  the lowest turn (`modelled_placement`), marked `PlacedThread::modelled`; a hole wall with no thread
-  faces places a cosmetic thread as before. So an evaluation of `threads_as_cosmetic` places them
-  cosmetic for the same document.
+  the lowest turn (`modelled_placement`), marked `PlacedThread::modelled`; a hole wall with no
+  thread faces places a cosmetic thread as before. So an evaluation of `threads_as_cosmetic` places
+  them cosmetic for the same document.
 
 ### Move (`movement.rs`)
 
@@ -1341,9 +1348,10 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
 - With `mirrored` features (`Mirror::mirroring`, chosen as a pattern's repeated ones by
   `repeatable_on`) it reflects their tools instead: each placed as copy `MIRROR_IMAGE` (kernel
   `pattern_copies`) and cut from or joined to the body as it stands, a fillet or chamfer blended on
-  the image as a pattern repeats it (Repeated blends, Pattern below), originals staying;
-  `outcome` is then kept but ignored, and makes no body. The lookup (`pattern::seed`, the `Repeater` that words it) is shared with the
-  pattern, the mirrored features are in `features()`, and the cut images are the mirror's `cuts`.
+  the image as a pattern repeats it (Repeated blends, Pattern below), originals staying; `outcome`
+  is then kept but ignored, and makes no body. The lookup (`pattern::seed`, the `Repeater` that
+  words it) is shared with the pattern, the mirrored features are in `features()`, and the cut
+  images are the mirror's `cuts`.
 - With `faces` (`Mirror::mirroring_faces`, `FaceReference`s resolved on the body at the mirror,
   pieces accepted, lost or tied fails) and no mirrored features (`mirrors_faces`) it reflects the
   region the faces bound: kernel `enclose_faces` closes them across their openings (flat, or with a
@@ -1366,8 +1374,9 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
 - `Split { body, along, flipped }` cuts its body along a `SplitAlong`: the part on one side stays
   (the other when `flipped`), the rest becomes a body of the split's own (`makes_body`). Both come
   from one tool solid, intersected and subtracted, so the pieces share the cut face's name.
-  - `Unchosen`: nothing chosen yet; the feature waits (`MissingInput::SplitAlong`) rather than failing,
-    as a split face does, and the app creates it so when the selection names nothing to split along.
+  - `Unchosen`: nothing chosen yet; the feature waits (`MissingInput::SplitAlong`) rather than
+    failing, as a split face does, and the app creates it so when the selection names nothing to
+    split along.
   - `Plane`: a `PlaneReference` resolved like a mirror's; the side its normal faces stays. The tool
     is a half-space block past the body's box by `HALF_SPACE_REACH` of its diagonal plus
     `HALF_SPACE_MARGIN`.
@@ -1385,14 +1394,15 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
     half-space, a cylinder a solid cylinder extruded along its axis past the box, a cone the solid
     cone of its nappe, a sphere and torus their whole solids, with entities `SURFACE_ENTITY`,
     `CAP_ENTITY`, `AXIS_ENTITY`. The side the outward normal faces stays (outside a shaft, inside a
-    bore), the other when `flipped`. A freeform face, a lost face and pieces no longer on one surface
-    fail in words. Body counted in `bodies_used`, origins among the feature's, healing visits.
+    bore), the other when `flipped`. A freeform face, a lost face and pieces no longer on one
+    surface fail in words. Body counted in `bodies_used`, origins among the feature's, healing
+    visits.
   - A tool that misses the body fails naming the plane, curve or body; a sketch's own problems fail
     with the fix on the sketch.
-- Its result holds two bodies: the kept part is the result's `SolidResult` and the split-off part
-  is in `SolidResult::others`. `Feature::bodies` lists both (settling counts both), the walk stands
-  each part under its own body (`body_parts`), and `Evaluation::body_result` and `body_seen_by` find a
-  body inside its state's result (`body_part`). A feature making a body of each piece holds its
+- Its result holds two bodies: the kept part is the result's `SolidResult` and the split-off part is
+  in `SolidResult::others`. `Feature::bodies` lists both (settling counts both), the walk stands
+  each part under its own body (`body_parts`), and `Evaluation::body_result` and `body_seen_by` find
+  a body inside its state's result (`body_part`). A feature making a body of each piece holds its
   pieces the same way (Separate pieces below).
 
 ### Separate pieces (`body_pieces.rs`)
@@ -1414,46 +1424,46 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   `consumed_bodies` keep the piece IDs. A piece of a feature with a larger ID, or keyed past 2^32,
   fails the feature in words.
 - The key is the sketch curve that drew the piece, never its place in the result:
-  `body_pieces::separated` takes the built solid apart (`Solid::lumps`), gathers the entities of each
-  lump's side faces made by the feature (`FaceOrigin::Side`), and keys the lump by the lowest of
-  them; lumps sharing their lowest curve (a long line under two shapes) each take their lowest curve
-  no other lump has, and lumps drawn wholly by shared curves fail the feature saying they cannot be
-  told apart. Moving shapes, drawing new ones (new bodies) and holes inside a shape keep every key;
-  pieces that grow together into one keep the key of the one whose curve was drawn first (the lowest
-  entity ID), and the other's body is gone. Each curve counts as the lowest deleted curve it stands
-  in for (`PieceStandIns::standing_for`, the feature's `piece_stand_ins`), so deleting and redrawing
-  one curve of a shape keeps its key: `Transaction::remove_sketch_items` and `reshape_sketch`
-  (`keeping_piece_keys`, for each separating feature on the sketch) hand a deleted curve's key, or
-  the deleted key it carried, to the lowest-standing curve meeting one of its ends
-  (`Entity::ends` within `LINEAR_RESOLUTION`, construction left out) when that stands lower than
-  the curve, in one `Edit::SetPieceStandIns` (whole set, inverse the previous) per feature, keeping
-  one entry per carrier; a curve with no curve at its ends (a circle, a whole shape deleted) hands
+  `body_pieces::separated` takes the built solid apart (`Solid::lumps`), gathers the entities of
+  each lump's side faces made by the feature (`FaceOrigin::Side`), and keys the lump by the lowest
+  of them; lumps sharing their lowest curve (a long line under two shapes) each take their lowest
+  curve no other lump has, and lumps drawn wholly by shared curves fail the feature saying they
+  cannot be told apart. Moving shapes, drawing new ones (new bodies) and holes inside a shape keep
+  every key; pieces that grow together into one keep the key of the one whose curve was drawn first
+  (the lowest entity ID), and the other's body is gone. Each curve counts as the lowest deleted
+  curve it stands in for (`PieceStandIns::standing_for`, the feature's `piece_stand_ins`), so
+  deleting and redrawing one curve of a shape keeps its key: `Transaction::remove_sketch_items` and
+  `reshape_sketch` (`keeping_piece_keys`, for each separating feature on the sketch) hand a deleted
+  curve's key, or the deleted key it carried, to the lowest-standing curve meeting one of its ends
+  (`Entity::ends` within `LINEAR_RESOLUTION`, construction left out) when that stands lower than the
+  curve, in one `Edit::SetPieceStandIns` (whole set, inverse the previous) per feature, keeping one
+  entry per carrier; a curve with no curve at its ends (a circle, a whole shape deleted) hands
   nothing on, so a shape drawn again is a new body. The recompute cache compares the stand-ins with
-  `pieces`, pasting carries them. Pieces sort by key: the first is the result's own
-  `SolidResult`, the rest its `others`, all under the making feature's state, so `body_part`,
+  `pieces`, pasting carries them. Pieces sort by key: the first is the result's own `SolidResult`,
+  the rest its `others`, all under the making feature's state, so `body_part`,
   `Evaluation::body_result`, `bodies` and the stale last good bodies (`last_good_bodies`, by maker)
   read them like any body; `Evaluation::pieces_made_by` lists a feature's pieces. Settling at a
-  separating feature's index settles each of its pieces no later feature changes
-  (`settled_bodies`).
+  separating feature's index settles each of its pieces no later feature changes (`settled_bodies`).
 - A feature using a piece that no longer stands fails through `Inputs::missing_body`
   (`missing_piece`): with the maker separating, "The piece of <feature> drawn by <curve> is no
-  longer there" ("a curve since deleted" when the curve is gone), fixed on the sketch; with the maker
-  no longer separating, saying to set it back to a body each.
-- `piece_looks` (`PieceLooks`) holds each piece's own `BodyAppearance` and hidden flag by key. A piece
-  without its own look takes the feature's appearance without its name (`Feature::piece_appearance`,
-  `inherited_piece_appearance`); `SetBodyAppearance` of an appearance equal to that stores none, so
-  the inverse restores exactly what was there. `InsertFeature` settles each look and checks it but
-  keeps one equal to the inherited look, since a piece's look can come to equal its feature's
-  through a later `SetBodyAppearance` on the maker, and undoing a deletion must bring it back held; their densities count among the feature's parameters, inlining rewrites them per
-  piece and pasting carries them. Looks of pieces gone are kept, so a piece drawn again gets its
-  look back.
+  longer there" ("a curve since deleted" when the curve is gone), fixed on the sketch; with the
+  maker no longer separating, saying to set it back to a body each.
+- `piece_looks` (`PieceLooks`) holds each piece's own `BodyAppearance` and hidden flag by key. A
+  piece without its own look takes the feature's appearance without its name
+  (`Feature::piece_appearance`, `inherited_piece_appearance`); `SetBodyAppearance` of an appearance
+  equal to that stores none, so the inverse restores exactly what was there. `InsertFeature` settles
+  each look and checks it but keeps one equal to the inherited look, since a piece's look can come
+  to equal its feature's through a later `SetBodyAppearance` on the maker, and undoing a deletion
+  must bring it back held; their densities count among the feature's parameters, inlining rewrites
+  them per piece and pasting carries them. Looks of pieces gone are kept, so a piece drawn again
+  gets its look back.
 - `Document::body_name` (a `Cow`) gives a piece's own name, else "<feature> (<curve label>)"
-  (`piece_curve`, the key entity's label in the sketch while it exists, else its carrier's); `body_label` gives a piece that
-  name and any other body its feature's name, which every failure naming a body uses. `body_maker`
-  is the making feature. `features_on_body` of a piece includes the features on its maker, so the
-  scene's health and `face_splits` see them. `bodies_before_in` and `bodies_standing_in` list the
-  bodies with each separating feature's pieces, read from an `Evaluation`; `bodies_before` and
-  `bodies_standing` stay by making feature.
+  (`piece_curve`, the key entity's label in the sketch while it exists, else its carrier's);
+  `body_label` gives a piece that name and any other body its feature's name, which every failure
+  naming a body uses. `body_maker` is the making feature. `features_on_body` of a piece includes the
+  features on its maker, so the scene's health and `face_splits` see them. `bodies_before_in` and
+  `bodies_standing_in` list the bodies with each separating feature's pieces, read from an
+  `Evaluation`; `bodies_before` and `bodies_standing` stay by making feature.
 - Pasting maps a piece of a copied feature through the piece of its input's placeholder, so a
   copy using a piece of a copy uses the matching piece of the new feature.
 
@@ -1461,25 +1471,25 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
 
 - `SplitFace { body, faces, along, carry }` divides the chosen faces of its body (`FaceReference`s
   resolved in the state before it, pieces accepted, lost or tied fails) along a `SplitAlong`,
-  without changing the shape (kernel `split_faces`): a plane's half-space (`split::half_space_solid`,
-  the normal side `Inside`), a sketch of one open chain (`Sweep::half_space`, left side inside), a
-  sketch of closed outlines extruded through the body (`Sweep::outlines`, outlines inside), another
-  body as it stands (inside it), or a body face's surface carried past its edges (`surface_tool`). A
-  sketch with one open chain plus closed outlines (`split::mixed_curves`: curves grouped by shared
-  ends, exactly one group with free ends, whose bridges, curves on no cycle, form the chain; its
-  other curves join the outlines; a chain end at an outline's corner is carried straight on) splits
-  twice under the same feature: along the outlines, then the resulting pieces along the chain, named
-  `split(feature, split(feature, original, outline side), chain side)`; a pass dividing nothing is
-  skipped, both skipped is the miss below. It modifies its body (`modifies_body`, state before kept);
-  its plane's datum and face body, tool body and sketch count as used like a split's, healing visits
-  its faces and plane.
+  without changing the shape (kernel `split_faces`): a plane's half-space
+  (`split::half_space_solid`, the normal side `Inside`), a sketch of one open chain
+  (`Sweep::half_space`, left side inside), a sketch of closed outlines extruded through the body
+  (`Sweep::outlines`, outlines inside), another body as it stands (inside it), or a body face's
+  surface carried past its edges (`surface_tool`). A sketch with one open chain plus closed outlines
+  (`split::mixed_curves`: curves grouped by shared ends, exactly one group with free ends, whose
+  bridges, curves on no cycle, form the chain; its other curves join the outlines; a chain end at an
+  outline's corner is carried straight on) splits twice under the same feature: along the outlines,
+  then the resulting pieces along the chain, named `split(feature, split(feature, original, outline
+  side), chain side)`; a pass dividing nothing is skipped, both skipped is the miss below. It
+  modifies its body (`modifies_body`, state before kept); its plane's datum and face body, tool body
+  and sketch count as used like a split's, healing visits its faces and plane.
 - `carry` (`SplitCarry`) says how a sketch's curves reach the faces: `Square`, `Along` a boxed
   `AxisReference` or `Wrapped`. It applies only to a sketch; `SplitFace::with_along` sets it square
   when the split switches to a plane, body or surface.
 - `Along` (edge, axis, round face's axis or sketch line) carries the curves along that line (kernel
   `extrude_along`, turned to rise along the sketch normal); the block's outline covers the body's
-  box projected along it onto the sketch plane. A direction in the sketch plane fails naming axis and
-  sketch. Body, datum, frame, sketch count as used (`direction_body` etc.), origins among the
+  box projected along it onto the sketch plane. A direction in the sketch plane fails naming axis
+  and sketch. Body, datum, frame, sketch count as used (`direction_body` etc.), origins among the
   feature's, healing keeps it.
 - `Wrapped` wraps the curves round the cylinder or cone the chosen faces lie on: every face on one
   such surface (cylinder axis line and radius, cone apex, opening and half angle, within
@@ -1495,54 +1505,53 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
 
 ### Emboss (`emboss.rs`)
 
-- `Emboss { body, faces, sketch, regions, depth, draft, form }` raises (`EmbossForm::Raised`) or sinks
-  (`Recessed`) every closed outline of its sketch (`Selection::EvenDepth` of `solid::profile_curves`,
-  so a letter's counter stays open and curves enclosing nothing are ignored), or only the chosen
-  `regions` (a `RegionChoice` as an extrusion's, `RegionReference`s resolved against the sketch's
-  cached profile so a changed region is healed by the healing visitor or left out; none chosen waits
-  as `MissingInput::RegionsToEmboss`, every chosen one gone or a tie fails with `RegionGone` or
-  `RegionAmbiguous` naming the sketch) on the chosen faces by `depth`, a length above zero (an
-  expression, scaled with the model). `draft` (an angle, `Emboss::undrafted` 0 deg when made, from
-  0 to below `MAX_EMBOSS_DRAFT_DEGREES`; negative or steeper fails before the kernel, never scaled)
-  leans the walls in away from the face; both are its expressions (`expressions_mut`, parameters,
-  inlining). `faces` are `FaceReference`s
-  resolved as a split face's (pieces accepted, lost or tied fails); none waits as
-  `MissingInput::FacesToEmboss`, no `sketch` as `SketchToEmboss`. It modifies its body
-  (`modifies_body`, state before kept); its sketch is in `features()` and `reference_sketches`, its
-  faces' origins among `origin_features`, healing visits the faces ("its embossed face").
-- The material is one tool body, joined to the body (raised) or cut from it (recessed), and a union or
-  difference of it is the whole result; its faces are named from the feature as an extrusion's are
-  (`FaceName::side` of the sketch entity, a top `end_cap`/`start_cap` of the region), so later
-  features hold the letters' tops and floors. `describe_origin` words them "<emboss> top" (raised) or
-  "floor" (recessed) and "<emboss> side from <curve>". The tool spans from `EMBED` (0.01 mm) on the
-  other side of the face to `depth` on the chosen one, so it crosses the face rather than lying on it.
-  The tool is also kept as the result's `joins` (raised) or `cuts` (recessed), which patterns and
-  mirrors of features repeat as a rigid copy (`repeatable_on`), never wrapped again.
-  - Flat faces (all `face_plane`s in one plane, `tolerance::same_plane`): the sketch must be parallel
-    to the plane (`NotParallel`); the tool is kernel `extrude_tapered` by the draft (plain
+- `Emboss { body, faces, sketch, regions, depth, draft, form }` raises (`EmbossForm::Raised`) or
+  sinks (`Recessed`) every closed outline of its sketch (`Selection::EvenDepth` of
+  `solid::profile_curves`, so a letter's counter stays open and curves enclosing nothing are
+  ignored), or only the chosen `regions` (a `RegionChoice` as an extrusion's, `RegionReference`s
+  resolved against the sketch's cached profile so a changed region is healed by the healing visitor
+  or left out; none chosen waits as `MissingInput::RegionsToEmboss`, every chosen one gone or a tie
+  fails with `RegionGone` or `RegionAmbiguous` naming the sketch) on the chosen faces by `depth`, a
+  length above zero (an expression, scaled with the model). `draft` (an angle, `Emboss::undrafted` 0
+  deg when made, from 0 to below `MAX_EMBOSS_DRAFT_DEGREES`; negative or steeper fails before the
+  kernel, never scaled) leans the walls in away from the face; both are its expressions
+  (`expressions_mut`, parameters, inlining). `faces` are `FaceReference`s resolved as a split face's
+  (pieces accepted, lost or tied fails); none waits as `MissingInput::FacesToEmboss`, no `sketch` as
+  `SketchToEmboss`. It modifies its body (`modifies_body`, state before kept); its sketch is in
+  `features()` and `reference_sketches`, its faces' origins among `origin_features`, healing visits
+  the faces ("its embossed face").
+- The material is one tool body, joined to the body (raised) or cut from it (recessed), and a union
+  or difference of it is the whole result; its faces are named from the feature as an extrusion's
+  are (`FaceName::side` of the sketch entity, a top `end_cap`/`start_cap` of the region), so later
+  features hold the letters' tops and floors. `describe_origin` words them "<emboss> top" (raised)
+  or "floor" (recessed) and "<emboss> side from <curve>". The tool spans from `EMBED` (0.01 mm) on
+  the other side of the face to `depth` on the chosen one, so it crosses the face rather than lying
+  on it. The tool is also kept as the result's `joins` (raised) or `cuts` (recessed), which patterns
+  and mirrors of features repeat as a rigid copy (`repeatable_on`), never wrapped again.
+  - Flat faces (all `face_plane`s in one plane, `tolerance::same_plane`): the sketch must be
+    parallel to the plane (`NotParallel`); the tool is kernel `extrude_tapered` by the draft (plain
     `extrude` at 0) of the regions on the sketch plane moved into the face's plane, so the taper's
     reference is the face: the outlines keep their drawn size there and narrow both ways, the
     `EMBED` part inside the body too, the side faces towards the depth keeping their undrafted names
-    (`kernel-naming.md`). A draft closing an outline is `DraftCloses`, a loop of one whole spline
-    or ellipse `DraftUnsupported` (fixed on the sketch).
+    (`kernel-naming.md`). A draft closing an outline is `DraftCloses`, a loop of one whole spline or
+    ellipse `DraftUnsupported` (fixed on the sketch).
   - Faces of one cylinder or cone (`wrapping_surface`, shared with split face, so a sphere, faces of
-    several surfaces and `NotAlongAxis` fail as its wrap does): the tool is `wrap_regions_within` with a
-    `WrapBand` of `depth` towards the side the material goes and `EMBED` the other, `inward` and
-    `outward` swapped for a concave face (a bore, sense reversed) so Raise always leaves the body. A
-    depth leaving no radius (`WrapError::ReachesAxis`) is `TooDeep`. A draft there is the band's
-    `leaning(draft, WrapNarrowing)`, narrowing away from the body (`Outward` when the material
-    stands out of the face, `Inward` when it sinks into it, so a bore's raise narrows `Inward`):
-    the outlines keep their drawn size on the face and the walls lean by the angle along the axis,
-    a little more or less across it (`kernel-operations.md`). A draft closing an outline is
-    `DraftCloses` as on a flat face.
+    several surfaces and `NotAlongAxis` fail as its wrap does): the tool is `wrap_regions_within`
+    with a `WrapBand` of `depth` towards the side the material goes and `EMBED` the other, `inward`
+    and `outward` swapped for a concave face (a bore, sense reversed) so Raise always leaves the
+    body. A depth leaving no radius (`WrapError::ReachesAxis`) is `TooDeep`. A draft there is the
+    band's `leaning(draft, WrapNarrowing)`, narrowing away from the body (`Outward` when the
+    material stands out of the face, `Inward` when it sinks into it, so a bore's raise narrows
+    `Inward`): the outlines keep their drawn size on the face and the walls lean by the angle along
+    the axis, a little more or less across it (`kernel-operations.md`). A draft closing an outline
+    is `DraftCloses` as on a flat face.
 - Before joining, kernel `split_faces` of the chosen faces along the tool must divide them, and no
   piece inside the tool (`FaceName::split(feature, name, Inside)`) may border a face that is not
   chosen (`reaching_edge`): an outline reaching or crossing the edge of a face, or a hole in it, is
   `RunsOff` naming sketch and face, and one touching none is `Misses`. Boolean failures go through
   `trouble.rs` ("Move its curves"); a recess leaving nothing is `LeavesNothing`.
-- Wrapped outlines and their errors are those of split face (`document.md`, Split face): outlines
-  reaching round more than once, past a cone's apex and a sketch plane across the axis are worded
-  with the fix on the sketch.
+- Wrapped outlines and their errors are those of Split face above, worded with the fix on the
+  sketch.
 
 ### Remove (`removal.rs`)
 
@@ -1584,16 +1593,17 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   A copy left out or past the count fails its users (`Upstream::CopyGone`), a pattern no longer
   making bodies `CopiesJoined`; starting or stopping while a copy is used is `BodyInUse` or
   `PiecesInUse`.
-- With `repeated` features (`Pattern::repeating`; `repeatable_on`: an extrusion, revolve,
-  primitive, pipe, coil or loft adding to or removing from a body, a hole, an emboss, a fillet or
-  chamfer, or a shell) it repeats their tools instead: for each, in tree order, the tools kept in its result
+- With `repeated` features (`Pattern::repeating`; `repeatable_on`: an extrusion, revolve, primitive,
+  pipe, coil or loft adding to or removing from a body, a hole, an emboss, a fillet or chamfer, or a
+  shell) it repeats their tools instead: for each, in tree order, the tools kept in its result
   (`SolidResult::cuts` of a removal or hole, `joins` of an addition) are placed at every copy and
   unioned without the original (kernel `pattern_copies`), then cut from or joined to the body as it
-  stands. A blend is repeated as Repeated blends below, a shell as Repeated shells. The repeated features are in `features()` and a
-  change to their tools recomputes it (`same_shapes` compares cuts and joins). A repeated feature
-  with a missing result, that changes another body, or that neither adds nor removes fails the
-  pattern naming it. A rigid copy that misses the body changes nothing. The cut copies are the pattern's
-  `cuts`; their faces are `FaceOrigin::Copy` of the pattern.
+  stands. A blend is repeated as Repeated blends below, a shell as Repeated shells. The repeated
+  features are in `features()` and a change to their tools recomputes it (`same_shapes` compares
+  cuts and joins). A repeated feature with a missing result, that changes another body, or that
+  neither adds nor removes fails the pattern naming it. A rigid copy that misses the body changes
+  nothing. The cut copies are the pattern's `cuts`; their faces are `FaceOrigin::Copy` of the
+  pattern.
 - Landing copies (`landing.rs`, shared with the mirror): a repeated feature whose end depends on
   the body (`Lander::of`: an extrusion with any end not a distance, up to next, face or surface or
   through all; a hole not blind and not a modelled tapped one) is not placed rigidly but built
@@ -1627,23 +1637,23 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   on the pattern. Every other repeated feature keeps the rigid placement.
 - Repeated blends (`repeat_blend.rs`, shared with the mirror): a blend's result keeps a
   `BlendRecipe` (`SolidResult::blending`): its `BlendShape` and, per edge it blended, the
-  `EdgeReference` and the faces (names and origins) around each end, captured on the body before
-  it. `pattern::seed` returns it as `Repeated::Blend`. `CopiedNames` follows each face name onto a
-  copy: a face made by a feature repeated earlier in the list (origin not itself a copy) is
+  `EdgeReference` and the faces (names and origins) around each end, captured on the body before it.
+  `pattern::seed` returns it as `Repeated::Blend`. `CopiedNames` follows each face name onto a copy:
+  a face made by a feature repeated earlier in the list (origin not itself a copy) is
   `FaceName::pattern(pattern, copy, name)`, a face of an earlier repeated blend is the name that
   blend gave on that copy (recorded as `blend(blend, edge)` to `blend(pattern, copied edge)`), any
   other face of the body keeps its name (a plate the boss stands on). A corner face of an earlier
   repeated blend (`FaceName::corner` of the blend and the vertex) is followed too: for each end of
   each edge that blend repeated on a copy, the corner of the original's faces around the end is
   recorded as `corner(pattern, ...)` of the followed faces, which is what `blend_copy` names it. An
-  edge none of whose faces is followed is not repeated; a blend with no such edge fails (`NoRepeatedEdge`, asking to repeat the
-  feature it blends too). For each copy the edges are rebuilt as references (`between` of the
-  followed faces, ends `VertexName::of_faces` of the followed faces around) and resolved by name
-  alone in the body as it stands, then blended on that copy (kernel `blend_copy`, faces `Copy` of
-  the pattern with the blend's feature). A copy where none is found changes nothing (the copy
-  missed the body); some missing or one tied fails the pattern naming the blend and the copy, as
-  does a kernel refusal (`repeat_blend::failure`). Edge references are rebuilt per copy, so a
-  raised count blends its new copies.
+  edge none of whose faces is followed is not repeated; a blend with no such edge fails
+  (`NoRepeatedEdge`, asking to repeat the feature it blends too). For each copy the edges are
+  rebuilt as references (`between` of the followed faces, ends `VertexName::of_faces` of the
+  followed faces around) and resolved by name alone in the body as it stands, then blended on that
+  copy (kernel `blend_copy`, faces `Copy` of the pattern with the blend's feature). A copy where
+  none is found changes nothing (the copy missed the body); some missing or one tied fails the
+  pattern naming the blend and the copy, as does a kernel refusal (`repeat_blend::failure`). Edge
+  references are rebuilt per copy, so a raised count blends its new copies.
 - Repeated shells (`repeat_shell.rs`, shared with the mirror): a shell's result keeps a
   `ShellRecipe` (`SolidResult::shelled`, compared by `same_shapes`): the body state it hollowed
   (the `Arc` of the state before it, counted in the history's measure with cuts and joins), the
@@ -1672,18 +1682,18 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   same copies back. Copies made keep their indices and names.
 - `PatternKind::Curve` (`CurvePattern`) follows a `CurvePatternPath`: `Sketch`, an earlier sketch
   whose non-construction curves form one chain, open or closed (`pattern_path.rs`, `curve_path`); a
-  branch, second chain or zero-length curve fails with the fix on the sketch. An open chain is walked from its end on the curve of
-  lowest entity id (that curve's start if both are), a closed one from the start of its lowest
-  curve, the other way when `reversed` (an open one from its far end). Copy `[i, 0]` stands at arc
-  length `i` steps along it: `CurveSpacing::Spread` shares the whole length (over `count - 1` steps,
-  `count` round a closed chain), `Distance` is the `spacing` expression; copies reaching past the
-  end fail saying how long the curve is. Each copy is the original moved as the walk's start point
-  would move to that station (`along_curve`), turned about the sketch normal through the start by
-  the change of tangent when `CopyOrientation::Following`. Arc length is exact on lines and arcs
-  and bisected on splines and ellipses. `PatternPath` hands the walk to the interface: the length,
-  whether it is closed, and `copy_at` for the placement, point and tangent of the copy at an arc
-  length, so the pattern's arrows stand where its copies do (`PatternPath::of` a sketch,
-  `along_edges` of a solid).
+  branch, second chain or zero-length curve fails with the fix on the sketch. An open chain is
+  walked from its end on the curve of lowest entity id (that curve's start if both are), a closed
+  one from the start of its lowest curve, the other way when `reversed` (an open one from its far
+  end). Copy `[i, 0]` stands at arc length `i` steps along it: `CurveSpacing::Spread` shares the
+  whole length (over `count - 1` steps, `count` round a closed chain), `Distance` is the `spacing`
+  expression; copies reaching past the end fail saying how long the curve is. Each copy is the
+  original moved as the walk's start point would move to that station (`along_curve`), turned about
+  the sketch normal through the start by the change of tangent when `CopyOrientation::Following`.
+  Arc length is exact on lines and arcs and bisected on splines and ellipses. `PatternPath` hands
+  the walk to the interface: the length, whether it is closed, and `copy_at` for the placement,
+  point and tangent of the copy at an arc length, so the pattern's arrows stand where its copies do
+  (`PatternPath::of` a sketch, `along_edges` of a solid).
 - `CurvePatternPath::Edges { body, edges }` follows a chain of model edges, the 3D path: the
   `EdgeReference`s are resolved with `EdgeNaming` in the body as it stands at the pattern
   (`edge_segments`, each a `PathSegment` keyed by its edge name's digest, as a sweep's) and ordered
@@ -1708,9 +1718,10 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   is its point's id plus one split into two words (`point_instance`, `instance_point`; the original
   stays `[0, 0]`), so adding or deleting points never renames others; copies are worded "the copy at
   point N" (`Pattern::instance_words`, `describe_origin`). `instances` is none.
-- Both sketches (a curve pattern's when it follows one) are in `features()` and
-  `reference_sketches` (an edit naming a non-sketch is `NotASketch`), so an edit to the sketch recomputes the pattern, which stays below it; a failed
-  sketch fails the pattern naming it. `SetFeatureKind` may switch a pattern between all four kinds.
+- Both sketches (a curve pattern's when it follows one) are in `features()` and `reference_sketches`
+  (an edit naming a non-sketch is `NotASketch`), so an edit to the sketch recomputes the pattern,
+  which stays below it; a failed sketch fails the pattern naming it. `SetFeatureKind` may switch a
+  pattern between all four kinds.
 
 ### Sketch and datum (`attachment.rs`, `datum.rs`)
 
@@ -1725,48 +1736,48 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   `SketchAttachment::heap_size` counts the box and its neighbour names, `SketchFeature::heap_size`
   the projections.
 - A `SketchFace` is the `FaceAttachment` and an optional `FaceTurn`: the cosine and sine of the
-  sketch's x axis in the face's own frame (normalised, never an angle, so no trigonometry). Resolving
-  turns the face frame by it (`SketchFace::resolve`, `turned`), so the sketch follows the face as
-  the body moves and keeps its turn on it. `FaceTurn::lining_up_with_the_world` gives the turn
-  that lines a face's frame up with the world: on a face whose normal is within 45° of Z the x axis
-  is the world X laid onto the face, otherwise the y axis is the world Z laid onto it (`x × y` is
-  the normal); a face already lined up takes none. The app sets it when a sketch is placed on a
+  sketch's x axis in the face's own frame (normalised, never an angle, so no trigonometry).
+  Resolving turns the face frame by it (`SketchFace::resolve`, `turned`), so the sketch follows the
+  face as the body moves and keeps its turn on it. `FaceTurn::lining_up_with_the_world` gives the
+  turn that lines a face's frame up with the world: on a face whose normal is within 45° of Z the x
+  axis is the world X laid onto the face, otherwise the y axis is the world Z laid onto it (`x × y`
+  is the normal); a face already lined up takes none. The app sets it when a sketch is placed on a
   face (`app-modelling.md`); a sketch with none, every sketch placed before it existed, keeps the
   face frame, so nothing drawn moves. Other users of a face (datums, mates, ends, splits) hold a
   plain `FaceAttachment`.
-- `projections` (`projection.rs`) map a projected entity to its `ProjectionSource`: an edge of a body
-  (`EdgeReference`), a corner (`VertexName`), an entity of an earlier sketch, a section edge, a
+- `projections` (`projection.rs`) map a projected entity to its `ProjectionSource`: an edge of a
+  body (`EdgeReference`), a corner (`VertexName`), an entity of an earlier sketch, a section edge, a
   datum plane's line, an axis or a point (Datum sources below). Before solving, recompute places
   each in the sketch plane from the source as it stands at the sketch (`refreshed`): a line, circle
-  or arc in a parallel plane (turned to stay counter-clockwise), a point, or otherwise a spline through `PROJECTED_SPLINE_POINTS` samples;
-  another sketch's spline maps its points and keeps its kind (exact except a centripetal fit spline
-  on a non-parallel plane, which passes the projected fit points but spaces them as in the new
-  plane); an ellipse or elliptical arc (another sketch's, or a body's elliptical edge) in a parallel
-  plane projects as an ellipse or elliptical arc (ends swapped when the planes face opposite ways),
-  else as a sampled spline. The entity keeps the kind and point count it was made with, so a source
-  that now projects to another kind, is missing, split ambiguously or unavailable fails the sketch
-  alone naming entity and source. An edge an upstream trim, split or break cut into pieces is
-  followed as the pieces it became (`SplitEdges::run`, `kernel-naming.md`): while they run on end
-  to end the one projected curve spans all of them (a line, an arc or an elliptical arc from the
-  run's start to its end, else a spline sampled along the run), keeping its entity, points and so
-  every constraint and dimension on them. When a gap opens between the pieces, or one left the
-  line, no single curve follows the edge: the sketch fails (`ProjectionError::Unjoined`,
-  `PartlyTraced`) saying the edge was cut into parts, with the fix to delete the projection and
-  project the parts wanted (which deletes the constraints on it, never silently), and never
-  projects one piece or bridges the gap on its own. A gap between pieces that all still lie on the
-  edge's curve (`Unjoined` of an `Edge` source) also offers to project each piece as a curve of its
-  own (`projected_pieces.rs`, `FeatureError::pieces`, a boxed `ProjectedPieces` worked out by
-  `pieces_found` from `SplitEdges::pieces`): the entity keeps its id, points, constraints and
-  dimensions on the piece its reference resolves to, recaptured so it matches at both ends and is
-  no longer widened, and every other piece, ordered by its distance from that one, becomes a new
-  projected curve (`add_projection`, ids from the sketch counter) with its own freshly captured
-  `Edge` source. It is offered only when the first piece still projects to the entity's kind and
-  point count and every piece is captured. `ProjectedPieces::update` builds the one undoable
-  transaction ("Project both pieces of Line 3", "Project the 3 pieces of …") against the document
-  as it stands, refused once the sketch no longer maps the entity to the source the failure was
-  found with, so a lagging evaluation never rewrites an edit; the records are ordinary `edge`
-  projections, so the file format is unchanged. Only the entity the failure names is offered; a
-  second gapped projection in the sketch fails and offers its own pieces after the first is
+  or arc in a parallel plane (turned to stay counter-clockwise), a point, or otherwise a spline
+  through `PROJECTED_SPLINE_POINTS` samples; another sketch's spline maps its points and keeps its
+  kind (exact except a centripetal fit spline on a non-parallel plane, which passes the projected
+  fit points but spaces them as in the new plane); an ellipse or elliptical arc (another sketch's,
+  or a body's elliptical edge) in a parallel plane projects as an ellipse or elliptical arc (ends
+  swapped when the planes face opposite ways), else as a sampled spline. The entity keeps the kind
+  and point count it was made with, so a source that now projects to another kind, is missing, split
+  ambiguously or unavailable fails the sketch alone naming entity and source. An edge an upstream
+  trim, split or break cut into pieces is followed as the pieces it became (`SplitEdges::run`,
+  `kernel-naming.md`): while they run on end to end the one projected curve spans all of them (a
+  line, an arc or an elliptical arc from the run's start to its end, else a spline sampled along the
+  run), keeping its entity, points and so every constraint and dimension on them. When a gap opens
+  between the pieces, or one left the line, no single curve follows the edge: the sketch fails
+  (`ProjectionError::Unjoined`, `PartlyTraced`) saying the edge was cut into parts, with the fix to
+  delete the projection and project the parts wanted (which deletes the constraints on it, never
+  silently), and never projects one piece or bridges the gap on its own. A gap between pieces that
+  all still lie on the edge's curve (`Unjoined` of an `Edge` source) also offers to project each
+  piece as a curve of its own (`projected_pieces.rs`, `FeatureError::pieces`, a boxed
+  `ProjectedPieces` worked out by `pieces_found` from `SplitEdges::pieces`): the entity keeps its
+  id, points, constraints and dimensions on the piece its reference resolves to, recaptured so it
+  matches at both ends and is no longer widened, and every other piece, ordered by its distance from
+  that one, becomes a new projected curve (`add_projection`, ids from the sketch counter) with its
+  own freshly captured `Edge` source. It is offered only when the first piece still projects to the
+  entity's kind and point count and every piece is captured. `ProjectedPieces::update` builds the
+  one undoable transaction ("Project both pieces of Line 3", "Project the 3 pieces of …") against
+  the document as it stands, refused once the sketch no longer maps the entity to the source the
+  failure was found with, so a lagging evaluation never rewrites an edit; the records are ordinary
+  `edge` projections, so the file format is unchanged. Only the entity the failure names is offered;
+  a second gapped projection in the sketch fails and offers its own pieces after the first is
   applied. A section edge's fragments are joined the same way. Source bodies count in `bodies_used`,
   source sketches in `features()`, edge origins in `origin_features`.
 - `TransactionBuilder::add_projection` adds an `Outline` (`edge_outline`, `vertex_outline`,
@@ -1851,9 +1862,9 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   middle's resolve through `SplitEdges::run` (`kernel-naming.md`): an edge a sketch edit split into
   pieces still running end to end is walked as one `EdgeRun`; pieces with a gap or only partly
   traced fail in words asking to choose the piece or edge again. `PlaneThrough::Lines` holds two
-  lines (`AxisReference`s) that cross or are parallel (the same line, or neither, fails naming both).
-  `Datum::PointBy` is a datum point with no offsets: `LinesCross`, `AxisAndPlane` (parallel or
-  lying in it fails), `ThreePlanes` (two parallel or all three sharing a line fail), `Along` a
+  lines (`AxisReference`s) that cross or are parallel (the same line, or neither, fails naming
+  both). `Datum::PointBy` is a datum point with no offsets: `LinesCross`, `AxisAndPlane` (parallel
+  or lying in it fails), `ThreePlanes` (two parallel or all three sharing a line fail), `Along` a
   `CurveStation`. Stations' bodies and edge origins count as used, their distance is a parameter
   user, healing matches their edges and faces.
 - Curved faces at a point (a `FaceTangent`'s face and `toward` point, `face_foot`): the point of the
@@ -1904,10 +1915,11 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   `SetParameterExpression` of `reading_literal`, which `Editor::follow_readings` applies outside the
   undo history as a new revision, so a change prepared off the UI thread before it commits as
   `Stale` rather than over the readings (the app runs it on every evaluation of the current
-  revision, `app.md`); an undo that drops it is followed again on the next evaluation. `Document::deletion` (`keeping_readings`) also writes the stored reading into each
-  surviving measured parameter in its own transaction, so a journal replayed onto a base that never
-  followed still leaves the last reading. A failed or suppressed measurement's users still fail; the
-  stored value is no fallback.
+  revision, `app.md`); an undo that drops it is followed again on the next evaluation.
+  `Document::deletion` (`keeping_readings`) also writes the stored reading into each surviving
+  measured parameter in its own transaction, so a journal replayed onto a base that never followed
+  still leaves the last reading. A failed or suppressed measurement's users still fail; the stored
+  value is no fallback.
 - `Measured` maps measured parameters to their measurements and every parameter reading one,
   directly or through others, to the measurements it reads (`measurements_read`, from evaluation
   order); recompute, the tree and `dependents_of` build it, and nothing at all when no feature
@@ -1916,17 +1928,17 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   parameter; `Document::reading_users` down through `ParameterList::users_of` to
   `FeatureList::reading`), give the same answers, and skip when nothing is measured. An `apply`
   keeps one `Readings` (in its `ParameterGraph`), forgotten after an expression change, a removed
-  parameter or an inserted, removed or changed measurement, so loading, a version restore and a
-  run of moves walk each parameter once between such edits. A feature using a measured or derived parameter depends on its measurements
-  (`dependencies_of`, which `dependents_of`, the tree's moves and the app's Uses and Used by take).
-  Edits refuse a feature at or above a measurement it reads (a sketch's `SetDimension` and
-  `AddSketchConstraint` too), an expression change making a parameter read a measurement some
-  feature using it (`reading_users`) does not stand below, and a measurement placed below a feature
-  reading its parameter, each as `MeasurementBelowUser` naming the chain as a path ("Base → half →
-  clearance → Measurement 1 → Base", `Document::parameter_path`); a second measurement feeding the
-  same parameter (`ParameterMeasuredTwice`); and inlining a measured parameter
-  (`MeasuredParameterInlined`). A pasted measurement feeds nothing; its references follow a datum's
-  paste rules.
+  parameter or an inserted, removed or changed measurement, so loading, a version restore and a run
+  of moves walk each parameter once between such edits. A feature using a measured or derived
+  parameter depends on its measurements (`dependencies_of`, which `dependents_of`, the tree's moves
+  and the app's Uses and Used by take). Edits refuse a feature at or above a measurement it reads (a
+  sketch's `SetDimension` and `AddSketchConstraint` too), an expression change making a parameter
+  read a measurement some feature using it (`reading_users`) does not stand below, and a measurement
+  placed below a feature reading its parameter, each as `MeasurementBelowUser` naming the chain as a
+  path ("Base → half → clearance → Measurement 1 → Base", `Document::parameter_path`); a second
+  measurement feeding the same parameter (`ParameterMeasuredTwice`); and inlining a measured
+  parameter (`MeasuredParameterInlined`). A pasted measurement feeds nothing; its references follow
+  a datum's paste rules.
 - Scale tests bound cost by `tally.rs` work units (free outside tests): one per feature `Measured`
   scans or a feature or parameter index gathers, per parameter the evaluation order sorts,
   `Measured` walks or a reading walk visits, per feature `reading_users` finds, and per node a
@@ -1941,8 +1953,8 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   plane without a sketch there, hides with the datums, and one feature row is what the user opens,
   hides, deletes and undoes. Keeping it out of `Sketch` also keeps the solver, sketch records and
   clipboard free of picture bytes. It makes no body (`Feature::body` none) and can be hidden.
-- `ReferenceImage { picture, plane, at, turn, flipped, size, opacity, in_front, locked }`: `at` is two
-  lengths along the plane's X and Y to the picture's middle, `turn` an angle about the normal,
+- `ReferenceImage { picture, plane, at, turn, flipped, size, opacity, in_front, locked }`: `at` is
+  two lengths along the plane's X and Y to the picture's middle, `turn` an angle about the normal,
   `flipped` mirrors it left to right, `size` is `ImageSize::Width` (a length above zero) or
   `Calibrated` (`Calibration`: two `ImageSpot`s, fractions of the picture's width and height from
   its bottom left as unflipped, and the real `distance` between them; the width is the distance over
@@ -1978,8 +1990,8 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   not). The text is needed only to write the file, and caditor's STEP text is about six times its
   packed size (the VZ330 kept 984 MiB of it unpacked). Packing is deterministic, so two packed texts
   are equal exactly when their frames are; `len` is the text's length (what a file record holds),
-  `held_bytes` what memory holds (what undo counts), `address` the shared buffer's identity. The body is `Solid::imported`, so later features hold its faces and edges like
-  any body's.
+  `held_bytes` what memory holds (what undo counts), `address` the shared buffer's identity. The
+  body is `Solid::imported`, so later features hold its faces and edges like any body's.
 - `placement` (`BodyPlacement`, `movement.rs`) turns the body about X, Y then Z through the origin,
   then shifts it, as a `Move` does, all expressions (any sign) counted in the feature's parameters
   and inlined. With `frame` (counted in `frames_used`) the file's origin and axes are the system's:

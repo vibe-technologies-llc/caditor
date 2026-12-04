@@ -31,8 +31,9 @@ paths:
 - `skrifa` (`std` only, through its `raw` re-export of `read-fonts`) reads outlines, the `wght` axis,
   cap height and GPOS kerning in `caditor-lettering` (SVG text and sketch text). It takes the latest
   release like every other dependency; epaint's glyph stack (`harfrust`) pins an older `skrifa` and
-  `read-fonts`, so `deny.toml` skips that second copy until epaint catches up. `ttf-parser` is left only through winit's `sctk-adwaita`, which is why `deny.toml`
-  ignores its unmaintained advisory; nothing of ours uses it.
+  `read-fonts`, so `deny.toml` skips that second copy until epaint catches up. `ttf-parser` is left
+  only through winit's `sctk-adwaita`, which is why `deny.toml` ignores its unmaintained advisory;
+  nothing of ours uses it.
 - `zvariant`, `zbus_names` and `zvariant_derive` (merged into `zbus` 6) come in only through
   `egui-winit` → `accesskit_unix` 0.24 → `atspi` → `zbus` 5, so `deny.toml` ignores their
   unmaintained advisories until an `accesskit_unix` on `zbus` 6 is published.
@@ -43,26 +44,13 @@ paths:
 - `half` (no default features) packs the environment picture's texels as `f16`; it is the copy
   `naga` and `tiff` already build.
 - Reference pictures are decoded by `image` (no default features; `bmp`, `gif`, `hdr` (the rendered
-  view's environment pictures), `jpeg` through the
-  pure-Rust `zune-jpeg`, `png`, `qoi`, `tga`, `tiff`, `webp` through `image-webp`) and `jxl-oxide`
-  (no default features, so no rayon; its `lcms2` and `moxcms` stay off), both pure Rust and the
-  copies `arboard` already builds. AVIF and HEIC have no mature pure-Rust decoder and no C one is
+  view's environment pictures), `jpeg` through the pure-Rust `zune-jpeg`, `png`, `qoi`, `tga`,
+  `tiff`, `webp` through `image-webp`) and `jxl-oxide` (no default features, so no rayon; its
+  `lcms2` and `moxcms` stay off), both pure Rust and the copies `arboard` already builds. AVIF and HEIC have no mature pure-Rust decoder and no C one is
   taken in for them: `image`'s `avif` features stay off and such files are refused in words.
   `tiff` is a dev-dependency of `caditor-file` only, for writing a two-page test file; its `zstd`
   feature, which links C, stays off.
-- Crates the UI tests spend their time in are built at `opt-level = 3` in the dev profile
-  (`[profile.dev.package.*]`): `egui`, `emath`, `epaint` and its glyph stack (`skrifa`,
-  `read-fonts`, `font-types`, `harfrust`, `vello_cpu`, `vello_common`, `fearless_simd`, the Unicode
-  tables), the PNG encoder (`png`, `fdeflate`, `miniz_oxide`, `flate2`, `crc32fast`,
-  `simd-adler32`) and the kernel's `nalgebra`, `spade`, `robust`. Unoptimised, font rasterising
-  dominated every UI test. A crate topping a profile of the UI tests joins the list.
-- The workspace's own model crates (`caditor-kernel`, `-sketch`, `-document`, `-file`, `-geometry`,
-  `-expression`, `-step`, `-lettering`) are built at `opt-level = 3` and the dev profile keeps
-  `debug = "line-tables-only"` for workspace crates and none for dependencies (`build.md`, with the
-  measurements): unoptimised, the kernel suite took 100 s and the whole workspace 209 s; at level 1
-  they took 10 s and 54 s, and level 3 cut the test run's CPU time by another third. Line tables
-  instead of full debug info shrink the app's test binary from 1.5 GB to 0.5 GB. The app and render
-  crates stay unoptimised, since their tests spend their time in egui and the GPU.
+- Which crates build at `opt-level = 3` in the dev profile, and why, is in `build.md`.
 - `libm` (default features, so its exactly rounded `sqrt`, `fma` and rounding may use the CPU's
   instructions) is pure Rust and supplies the kernel's and the geometry crate's transcendental maths
   (`kernel.md`); `caditor-geometry` also turns on `glam`'s `libm` feature, which `glam` already

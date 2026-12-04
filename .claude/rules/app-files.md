@@ -37,11 +37,11 @@ paths:
 
 - `files.rs` owns the File menu and shortcuts; `files/dialogs.rs` draws its dialogs (opening, the
   unsaved-changes prompt, both "Closing…" waits, replacing, changed on disk, reloading over unsaved
-  changes, the load report and the recovery offer). Native dialogs
-  run on their own thread (`contained::spawn`); recovery scans and other file checks run on the files worker, each job
-  under `catch_unwind` so a panic becomes its failure. Opening and imports never use the files
-  worker: each runs on a thread of its own (`Files::spawn_own`, named `open` or `import`, on the UI
-  thread when none can start), so a slow one never queues a save.
+  changes, the load report and the recovery offer). Native dialogs run on their own thread
+  (`contained::spawn`); recovery scans and other file checks run on the files worker, each job under
+  `catch_unwind` so a panic becomes its failure. Opening and imports never use the files worker:
+  each runs on a thread of its own (`Files::spawn_own`, named `open` or `import`, on the UI thread
+  when none can start), so a slow one never queues a save.
 - `portal.rs` holds the request and error types; `portal/xdg.rs` shows Unix dialogs through the XDG
   portal over `zbus` (no `libdbus`) with a `zenity` fallback, `portal/windows.rs` through rfd. The
   dialog's parent is `x11:<id>` on X11 (`portal::own_dialogs`) and an `xdg-foreign` handle
@@ -50,17 +50,17 @@ paths:
   that cannot be shown or that dies (`PortalClosed`, `ZenityKilled`) is a `DialogError` whose
   `notice` says what to install, never a silent Cancel; only the portal's cancel response and
   zenity's status 1 are cancels, which is what clears a save waiting to continue.
-- While a native dialog is open (`Files::picking`: ticket, purpose, the model's `Since`) the window is
-  blocked; Stop waiting (and Esc) abandons the pick as a cancel and a late answer carries an old
+- While a native dialog is open (`Files::picking`: ticket, purpose, the model's `Since`) the window
+  is blocked; Stop waiting (and Esc) abandons the pick as a cancel and a late answer carries an old
   ticket and is ignored. Close is drawn over dialogs (`window_frame::over_dialogs`), so the
   unsaved-changes prompt can be raised meanwhile; its Save abandons the pick first (`stop_picking`).
-  A save waiting to continue (`after_save`) waits only for a save that was sent or a Save as pick that
-  started (`pick`, `pick_save_path` drops the continuation otherwise); only the Save as pick's cancel
-  drops it, so a later save never quits or opens for a long-answered prompt. Quit while a save is in
-  flight (`Model::is_saving`) asks nothing: it waits as `AfterSave::Quit` with a
-  `QUITS_ONCE_SAVED` notice and requests Quit again on `FileEvent::Saved` (asking if the model changed
-  meanwhile); on `FileEvent::SaveFailed` it requests Quit, which asks as usual, so the journal is
-  never discarded behind a save that then fails. A save the prompt's Save started
+  A save waiting to continue (`after_save`) waits only for a save that was sent or a Save as pick
+  that started (`pick`, `pick_save_path` drops the continuation otherwise); only the Save as pick's
+  cancel drops it, so a later save never quits or opens for a long-answered prompt. Quit while a
+  save is in flight (`Model::is_saving`) asks nothing: it waits as `AfterSave::Quit` with a
+  `QUITS_ONCE_SAVED` notice and requests Quit again on `FileEvent::Saved` (asking if the model
+  changed meanwhile); on `FileEvent::SaveFailed` it requests Quit, which asks as usual, so the
+  journal is never discarded behind a save that then fails. A save the prompt's Save started
   (`AfterSave::Continue`) is dropped on failure instead.
 - A model with a file is proposed under that file's name; one never saved under
   `Model::proposed_stem`: the Title of its properties cleaned of file-name characters
@@ -70,21 +70,23 @@ paths:
   Import end with All files (`Filter::any`), the content check deciding. Every save dialog confirms
   replacing itself (zenity gets `--confirm-overwrite`).
 - The unsaved-changes prompt precedes every action that replaces or ends the document (Save primary,
-  the discard a `danger_button` far left, `widgets::footer_split`). Quit waits for the storage worker
-  in a "Closing…" `widgets::waiting_dialog` (no close button, Escape ignored); after
-  `QUIT_ANYWAY_AFTER` it says the disk is slow and offers Quit anyway at the far left. While a model or image export or a drawing, parameter
-  configuration or template write runs, `run(Intent::Quit)` closes nothing: `Files::waiting_for_exports` shows
-  `finishing_exports` (a dialog: Don't quit is the primary, as are its close button and Escape) and `poll` closes storage once none is left (`stop_waiting_for_exports`), unless
-  the model gained unsaved changes, which raises the prompt for `Intent::Quit`. Writes run on the
-  files worker, which `App::finish` waits for only `SETTINGS_FLUSH`, so each is counted from
-  `Files::spawn_write` to its event (`Files::writing`, `Event::written`). Cancel export and quit
-  raises the exports' cancel; a write cannot be cancelled, so while only writes remain Quit anyway
-  appears after `QUIT_ANYWAY_AFTER`. The close button and Quit command both reach the wait through
-  `FileCommand::Quit`, which it ignores. `Files::hold_jobs` (test only) blocks the files worker.
-  `close_storage` notes the model's `Since` (`StorageClosing`), and `Model::close` drops the queued
-  action so no due rerun applies while closing; when closing finishes with unsaved changes made
-  since (`Files::closed`), storage starts again (`Model::resume_storage`, journaling them) and the
-  prompt for `Intent::Quit` is raised instead of quitting.
+  the discard a `danger_button` far left, `widgets::footer_split`). Quit waits for the storage
+  worker in a "Closing…" `widgets::waiting_dialog` (no close button, Escape ignored); after
+  `QUIT_ANYWAY_AFTER` it says the disk is slow and offers Quit anyway at the far left. While a model
+  or image export or a drawing, parameter configuration or template write runs, `run(Intent::Quit)`
+  closes nothing: `Files::waiting_for_exports` shows `finishing_exports` (a dialog: Don't quit is
+  the primary, as are its close button and Escape) and `poll` closes storage once none is left
+  (`stop_waiting_for_exports`), unless the model gained unsaved changes, which raises the prompt for
+  `Intent::Quit`. Writes run on the files worker, which `App::finish` waits for only
+  `SETTINGS_FLUSH`, so each is counted from `Files::spawn_write` to its event (`Files::writing`,
+  `Event::written`). Cancel export and quit raises the exports' cancel; a write cannot be cancelled,
+  so while only writes remain Quit anyway appears after `QUIT_ANYWAY_AFTER`. The close button and
+  Quit command both reach the wait through `FileCommand::Quit`, which it ignores. `Files::hold_jobs`
+  (test only) blocks the files worker. `close_storage` notes the model's `Since` (`StorageClosing`),
+  and `Model::close` drops the queued action so no due rerun applies while closing; when closing
+  finishes with unsaved changes made since (`Files::closed`), storage starts again
+  (`Model::resume_storage`, journaling them) and the prompt for `Intent::Quit` is raised instead of
+  quitting.
 - Opening shows a cancellable dialog. Each open counts an attempt (`Files::open_attempt`); an
   abandoned one's result is ignored. Cancelling, or starting another open, raises the open's
   `CancelToken`, which `caditor_file::load_cancellable` checks after reading, between records and
@@ -92,11 +94,12 @@ paths:
   it (with a notice) before the prompt is raised.
 - A result arriving after a pick, check or wait is held against the model as it was when the intent
   ran (`Since`: session and revision, taken by `run`, `pick` and `list_templates`). An open or
-  template load (`Event::Opened`, `Event::TemplateLoaded`) replacing a model with new unsaved changes
-  (`Since::has_new_unsaved_changes`) raises the prompt with `Intent::Replace` first. The Save As
-  target check (`Event::SaveTargetChecked`), an output's check (`Event::OutputChecked`, Export again
-  included) and the "Replace …?" confirmation (`confirm_replace`) carry the pick's session; arriving
-  after another model opened they write nothing and say so (`not_written_for_another_model`).
+  template load (`Event::Opened`, `Event::TemplateLoaded`) replacing a model with new unsaved
+  changes (`Since::has_new_unsaved_changes`) raises the prompt with `Intent::Replace` first. The
+  Save As target check (`Event::SaveTargetChecked`), an output's check (`Event::OutputChecked`,
+  Export again included) and the "Replace …?" confirmation (`confirm_replace`) carry the pick's
+  session; arriving after another model opened they write nothing and say so
+  (`not_written_for_another_model`).
 - A recovery offer leaves the list only when its discard succeeded; a failure keeps the card, worded
   through `caditor_file::DiscardError` (`DiscardFailure` adds a crashed job). A journal already gone
   counts as discarded. When recovery offers entries, the dialog footer offers **Discard all…**
@@ -130,8 +133,8 @@ paths:
   Replace far left but not a danger button (the outside contents become a version). A save started
   from the prompt continues after either and is dropped on Cancel. The prompt keeps the refused
   model's session (`FileEvent::ChangedOnDisk`, `Files::changed_on_disk`); once another model is open
-  `poll` drops it with a notice (`not_saved_for_another_model`), so Replace never writes another model
-  over that file.
+  `poll` drops it with a notice (`not_saved_for_another_model`), so Replace never writes another
+  model over that file.
 - When the window regains focus (`egui::Event::WindowFocused(true)`, which egui-winit makes of
   winit's `Focused(true)`; `files::show` turns it into `FileCommand::CheckOnDisk`), a model with a
   path and a head digest (`Model::last_seen_on_disk`) is compared on the files worker by
@@ -161,9 +164,9 @@ paths:
   any open, and says "Reloaded …". After Save a copy the model's path is the copy, so the reload is
   an ordinary Open of the original.
 - Each dialog purpose remembers the folder last picked for the app session (`Folder`: open, import,
-  export, drawing, parameter and configuration files; the image export keeps its own), else the model's folder, else
-  the most recent file's. Save as and templates keep their own. The export folders outlast the
-  session as the remembered export choices say (Export memory below).
+  export, drawing, parameter and configuration files; the image export keeps its own), else the
+  model's folder, else the most recent file's. Save as and templates keep their own. The export
+  folders outlast the session as the remembered export choices say (Export memory below).
 - Revert to the saved version (`Command::RevertToSaved`) applies `Document::transaction_to` the last
   saved document (`Model::saved_version`) as one undoable change; unavailable with the reason when
   never saved, unchanged, or the saved document is unknown after a recovery.
@@ -211,9 +214,7 @@ paths:
   text uses the names the UI uses.
 - Home (`home.rs`, `cloud.md`) is a page over the view that opens at startup on an empty model
   (`onboarding.home`, Preferences › General › Starting and recent files) and from File › Home: the
-  starts, Recent files (`Files::recent`), the opt-out Fusion 360 and Onshape sections, the samples. It closes on
-  any choice, Escape or a change of the model underneath, and the start card stays away while it
-  is open.
+  starts, Recent files (`Files::recent`), the opt-out Fusion 360 and Onshape sections, the samples.
 - The start card on an empty model (`app-input.md`) is `onboarding.start_card` (on by default),
   Preferences › General › Starting and recent files › Show the start card on empty models, reset
   with that section.
@@ -243,23 +244,24 @@ paths:
 - A 3MF export first has its thumbnail drawn: the `Exporter` holds the job (`thumbnail_job`) until
   the session draws the chosen bodies alone, framed from the initial view on a transparent
   background at `THUMBNAIL_SIZE` (`ViewportState::thumbnail`, `snapshot::of_bodies`) with
-  `Renderer::render_image`; the export thread reads the bands before writing. A busy renderer
-  leaves the job for a later frame (`Exporter::thumbnail_rendered`); a failing one, a panic
-  reading its bands (`read_thumbnail`) or a frame failing after the job was taken
-  (`Exporter::after_failed_frame`) means no thumbnail. The command line draws it offscreen when an adapter exists.
+  `Renderer::render_image`; the export thread reads the bands before writing. A busy renderer leaves
+  the job for a later frame (`Exporter::thumbnail_rendered`); a failing one, a panic reading its
+  bands (`read_thumbnail`) or a frame failing after the job was taken
+  (`Exporter::after_failed_frame`) means no thumbnail. The command line draws it offscreen when an
+  adapter exists.
 - With two or more configurations (`document.md`) the dialog adds Configurations: This configuration
   or Every configuration (`Exporter::every_configuration`), one file per configuration beside the
   chosen one, its name added to the stem (unsafe characters replaced, an empty name becoming
   "Configuration <position>"). `configuration_export::files_for` plans every file before the job
-  starts, case-insensitively apart (" (2)", " (3)" on clashes). The plan travels in
-  `Output::Export` from check to job (`Exporter::configuration_files`, `ConfigurationJob::files`), so
-  checked files are written files; existing ones are asked about once ("Replace N files?",
-  `Replacement::Output`'s `replaced`) and the chosen path itself is never written. The
-  `ConfigurationJob` on the export thread switches a copy of the document to each configuration
-  (`Document::activating`), recomputes without display data (one `Recompute`, reusing unchanged
-  features) and exports the bodies not left out; Cancel stops between and inside configurations,
-  keeping files written. The model never switches. One notice lists the files and per-configuration
-  refused switches, failed features and left-out bodies. Such a 3MF has no thumbnail.
+  starts, case-insensitively apart (" (2)", " (3)" on clashes). The plan travels in `Output::Export`
+  from check to job (`Exporter::configuration_files`, `ConfigurationJob::files`), so checked files
+  are written files; existing ones are asked about once ("Replace N files?", `Replacement::Output`'s
+  `replaced`) and the chosen path itself is never written. The `ConfigurationJob` on the export
+  thread switches a copy of the document to each configuration (`Document::activating`), recomputes
+  without display data (one `Recompute`, reusing unchanged features) and exports the bodies not left
+  out; Cancel stops between and inside configurations, keeping files written. The model never
+  switches. One notice lists the files and per-configuration refused switches, failed features and
+  left-out bodies. Such a 3MF has no thumbnail.
 - With modelled threads in the model the dialog adds Threads (`ExportThreads`, in `ExportChoices`):
   Modelled (the default) or As shown. Modelled while the session shows them as cosmetic
   (`Exporter::recomputes_threads`) hands the job the document as stored and the export thread
@@ -286,10 +288,10 @@ paths:
   answers or the file is gone; on Windows `explorer.exe /select,"<path>"` as one raw argument,
   since Explorer does not take the quoting `Command::arg` writes. Tests never start a file
   manager: the harness replaces the revealer (`Files::reveal_with`) and records the paths.
-- Every model export records a `LastExport` in `Files` (path, `ExportChoices`, model session) and, on
-  success, each written file's size and modification time (`Stamp`, `ExportReport::written`). Export
-  again (`Command::ExportAgain`, titled through `Command::title_with`) restores the choices and
-  repeats the export without a dialog; the targets, planned again from the model as it is, are
+- Every model export records a `LastExport` in `Files` (path, `ExportChoices`, model session) and,
+  on success, each written file's size and modification time (`Stamp`, `ExportReport::written`).
+  Export again (`Command::ExportAgain`, titled through `Command::title_with`) restores the choices
+  and repeats the export without a dialog; the targets, planned again from the model as it is, are
   checked on the files worker, and a file whose stamp differs from what this export left is asked
   about with "Replace …?". Unavailable with the reason before an export in this session, while an
   export runs or the model recomputes, and for the model's own file.
@@ -297,18 +299,18 @@ paths:
 ## Open in a slicer
 
 - Open in OrcaSlicer (`Command::OpenInSlicer`, File › Export, the palette, and the Export dialog's
-  Open in OrcaSlicer beside Export…, `ExportCommand::OpenInSlicer`) exports as 3MF with the
-  dialog's resolution and threads, This configuration only, without asking for a file, then starts
-  the slicer with it. The bodies are the ones selected in the view or chosen in the tree when the
-  command is run from the menu or palette (`FileCommand::OpenInSlicer(bodies)`, taken by `app::show`
-  as the tree's bodies, else `body_selection::bodies_in`, handed to `files::menu` through
-  `MenuContext::bodies`), else the ones chosen in the Export dialog, whose button sends no bodies.
-  A selection naming no body that can be exported counts as no selection
-  (`Exporter::has_chosen_body`, `start_among`; asked every frame the menus are drawn, so it reads
-  the evaluation's body results and builds no `ExportSource`, which on a 3,970-body import cost
-  2.5 s a frame), and the bodies are kept in `Slicing::only` across
-  the preparing step, so the dialog's choices are never changed by it. OrcaSlicer is the only `slicer::Slicer` so far; a new
-  one is a variant with its program names, install places and launch.
+  Open in OrcaSlicer beside Export…, `ExportCommand::OpenInSlicer`) exports as 3MF with the dialog's
+  resolution and threads, This configuration only, without asking for a file, then starts the slicer
+  with it. The bodies are the ones selected in the view or chosen in the tree when the command is
+  run from the menu or palette (`FileCommand::OpenInSlicer(bodies)`, taken by `app::show` as the
+  tree's bodies, else `body_selection::bodies_in`, handed to `files::menu` through
+  `MenuContext::bodies`), else the ones chosen in the Export dialog, whose button sends no bodies. A
+  selection naming no body that can be exported counts as no selection (`Exporter::has_chosen_body`,
+  `start_among`; asked every frame the menus are drawn, so it reads the evaluation's body results
+  and builds no `ExportSource`, which on a 3,970-body import cost 2.5 s a frame), and the bodies are
+  kept in `Slicing::only` across the preparing step, so the dialog's choices are never changed by
+  it. OrcaSlicer is the only `slicer::Slicer` so far; a new one is a variant with its program names,
+  install places and launch.
 - `slicer.rs` finds and starts it, platform parts in its `os` pair. `find` takes the program named
   in Preferences › General › Exports (`slicer.program`, empty by default; a path that does not exist
   is `FindError::ChosenMissing`), else `orca-slicer` on `PATH`, else on Unix the Flathub
@@ -331,8 +333,8 @@ paths:
   model's session says nothing was opened. Tests swap the finder and launcher
   (`find_slicers_with`, `launch_slicers_with`), so no test starts a real slicer.
 - Preferences › General › Exports › Slicer program shows in its empty field what the last search
-  found (`PreferencesView::slicer`, `slicer_hint`): the program's path, that the slicer was not found
-  where it is usually installed, that the named program is missing, or that it is still being
+  found (`PreferencesView::slicer`, `slicer_hint`): the program's path, that the slicer was not
+  found where it is usually installed, that the named program is missing, or that it is still being
   looked for; never a claim it was found that nothing checked.
 - The text fields of Preferences that apply on leaving the field (Slicer program, the client IDs)
   keep what is typed as a draft in egui's memory until the stored value equals it, and closing the
@@ -345,9 +347,10 @@ paths:
 - Open in Fusion 360 (`Command::OpenInFusionApp`, File › Export, the palette, and the Export
   dialog's Open in Fusion 360, `ExportCommand::OpenInFusionApp`) needs no sign-in and no cloud
   setting: it exports as STEP, without asking for a file, and hands the file to the Fusion 360 app
-  on this computer. Its bodies are chosen as the slicer's are (`FileCommand::OpenInFusionApp(bodies)`,
-  `FusionApp::only`): the selection, else the Export dialog's choices. It is not the cloud send (`cloud.md`, titled
-  Upload to Fusion 360 and open online), which uploads to the user's Autodesk account.
+  on this computer. Its bodies are chosen as the slicer's are
+  (`FileCommand::OpenInFusionApp(bodies)`, `FusionApp::only`): the selection, else the Export
+  dialog's choices. It is not the cloud send (`cloud.md`, titled Upload to Fusion 360 and open
+  online), which uploads to the user's Autodesk account.
 - `fusion_app.rs` holds the hand-over: Autodesk's documented link
   `fusion360://host/?command=open&file=<percent-encoded path>` (`address`; backslashes become
   forward slashes, every byte but letters, digits and `-._~` is encoded, a path that is not text is
@@ -371,8 +374,8 @@ paths:
 
 ## Drawing export
 
-- Export sketch (`Command::ExportSketch`, `feature_tree::commands`) is offered for the sketches among
-  the features chosen in the tree, else the current or edited one
+- Export sketch (`Command::ExportSketch`, `feature_tree::commands`) is offered for the sketches
+  among the features chosen in the tree, else the current or edited one
   (`drawing_export::exportable_sketches`), once every one has solved geometry. Export face
   (`Command::ExportFace`, `drawing_export::face_commands`) is offered while faces are selected, all
   flat (a curved one refuses in words). Each takes the other's source too: Export sketch the flat
@@ -381,18 +384,19 @@ paths:
   checkbox, on each time it opens, and the files worker writes both into one drawing
   (`caditor_file::export_drawing`), announced by `drawing_export::both_finished`.
 - Both send `FileCommand::ExportDrawing` with a `DrawingSource`, opening the dialog
-  (`drawing_export::dialog`, `DrawingExporter` in `Files`, `FileCommand::DrawingExport`): Layout side
-  by side (default, a single sketch keeping its coordinates) or nested on a sheet (width 600 mm and
-  spacing 5 mm, units and expressions; turns on: quarter turns and the 15° step boxing a part
+  (`drawing_export::dialog`, `DrawingExporter` in `Files`, `FileCommand::DrawingExport`): Layout
+  side by side (default, a single sketch keeping its coordinates) or nested on a sheet (width 600 mm
+  and spacing 5 mm, units and expressions; turns on: quarter turns and the 15° step boxing a part
   smallest); Dimensions and names (off by default); for sketches the construction choice. Choices
-  (`DrawingChoices`, with the format last picked, which names the file the dialog proposes) last
-  for the session and are remembered as below. Export… picks a `.dxf` or `.svg` path
-  (`Purpose::Drawing`, `.dxf` appended to any other); the dialog stays open behind the picker and a refused replacement. The files worker
-  writes a clone of each displayed sketch, or each face found again by key in the shown body's result
-  (an `Arc`), named after the feature or face. Notices count what was written, what was left out or
-  kept, polylines and parts wider than the sheet (`drawing_export.rs`).
-- Keep construction geometry in drawings (`Command::KeepDrawingConstruction`, File menu, palette, the
-  dialog's checkbox) writes construction curves on their own dashed layer; kept in `Files` and
+  (`DrawingChoices`, with the format last picked, which names the file the dialog proposes) last for
+  the session and are remembered as below. Export… picks a `.dxf` or `.svg` path
+  (`Purpose::Drawing`, `.dxf` appended to any other); the dialog stays open behind the picker and a
+  refused replacement. The files worker writes a clone of each displayed sketch, or each face found
+  again by key in the shown body's result (an `Arc`), named after the feature or face. Notices count
+  what was written, what was left out or kept, polylines and parts wider than the sheet
+  (`drawing_export.rs`).
+- Keep construction geometry in drawings (`Command::KeepDrawingConstruction`, File menu, palette,
+  the dialog's checkbox) writes construction curves on their own dashed layer; kept in `Files` and
   remembered with the drawing choices.
 
 ## Image export
@@ -415,9 +419,9 @@ paths:
   exported to), under `export.*` keys written only
   where they differ from the defaults and read leniently (an unknown value, a size or sheet out of
   range is the default).
-- Each pick of a model, drawing, drawing sheet or image export path (`Files::picked` through `note_export`)
-  snapshots the choices into `Files::take_exports_to_remember`; `app::perform` hands it to the
-  workspace as `PreferencesCommand::RememberExports`, which stores it when it changed and
+- Each pick of a model, drawing, drawing sheet or image export path (`Files::picked` through
+  `note_export`) snapshots the choices into `Files::take_exports_to_remember`; `app::perform` hands
+  it to the workspace as `PreferencesCommand::RememberExports`, which stores it when it changed and
   `Preferences::export_memory` (`export.remember`: `always` by default, or `session`) allows.
   `Files::settings_loaded` restores it at startup only (`restore_exports`), never from later
   settings, so a preference change mid-dialog never resets the dialog.
@@ -430,12 +434,12 @@ paths:
   canvas, without hover, selection, keyboard highlights, grid, drawing preview or egui overlays. A
   wider image shows more at the sides; sketch curves are faceted for the image's size.
 - After the save dialog the job waits in `Files` (`image_job`); the session starts it with
-  `Renderer::render_image` before the frame's own drawing, hands its `ImageBands` (as `RenderedRows`)
-  to the PNG writer and calls `advance_image` every frame (UI tests stand in with rows of their own).
-  The PNG streams band by band on its own thread under `catch_unwind`, cancellable from the status
-  bar and palette; cancelling drops the bands, stopping the tiles still to draw. A frame failing
-  after the job was taken and before its bands were handed over ends the export
-  (`ImageExporter::after_failed_frame`) rather than drawing it again.
+  `Renderer::render_image` before the frame's own drawing, hands its `ImageBands` (as
+  `RenderedRows`) to the PNG writer and calls `advance_image` every frame (UI tests stand in with
+  rows of their own). The PNG streams band by band on its own thread under `catch_unwind`,
+  cancellable from the status bar and palette; cancelling drops the bands, stopping the tiles still
+  to draw. A frame failing after the job was taken and before its bands were handed over ends the
+  export (`ImageExporter::after_failed_frame`) rather than drawing it again.
 - Failures say what to change (size, scale, anti-aliasing, folder).
 
 ## Model previews
@@ -456,11 +460,11 @@ paths:
   ends; a failing renderer, an edit before the frame, a panic or a picture over the limit declines
   the drawing instead, and the file is saved without a picture; nothing is reported to the user.
 - The picture is the bodies alone (`snapshot::of_bodies_alone`: no sketches, datums, helices,
-  principal planes or axes the model does not set to `Shown`, no grid or highlights), from the model's home
-  view (`snapshot::home_viewpoint`: the saved Home view, else the initial isometric one) fitted to the
-  bodies, in the scene palette of the canvas in use, on that canvas's background
-  (`Background::Viewport`). It shows the bodies as last meshed, so a save sent mid-recompute pictures
-  the last good result.
+  principal planes or axes the model does not set to `Shown`, no grid or highlights), from the
+  model's home view (`snapshot::home_viewpoint`: the saved Home view, else the initial isometric
+  one) fitted to the bodies, in the scene palette of the canvas in use, on that canvas's background
+  (`Background::Viewport`). It shows the bodies as last meshed, so a save sent mid-recompute
+  pictures the last good result.
 - Recent tiles read it back with `files/recent_pictures.rs` (`RecentPictures` in `Files`): a tile
   in view with no entry, or one checked more than `RECHECK_AFTER` ago, sends
   `FileCommand::LoadRecentPicture`; `Files` starts at most `AT_ONCE` reads, each on a thread of its
@@ -484,21 +488,20 @@ paths:
   (`outnumbers`), since the rest would be lost on reopening; `Document::apply` refuses the same for
   other changes (`TooManyRecords`, `document.md`), this check only words the import notice.
 - A read drawing opens the import options dialog (`import_options.rs`, `Files::arranging`) before
-  anything is planned: unit (`DrawingUnit`, as the file says by default, SI only), scale, centring on
-  the origin, for a new sketch the plane (`Arrangement`), and for several layers which to import
+  anything is planned: unit (`DrawingUnit`, as the file says by default, SI only), scale, centring
+  on the origin, for a new sketch the plane (`Arrangement`), and for several layers which to import
   (Import disabled while none). It shows the resulting size and warns when the chosen layers pass
-  `MAX_DRAWING_CURVES` (`Drawing::chosen_curve_count`); Cancel adds nothing, a queue of dropped files
-  waits behind it. The dialog starts from the centring and plane the last confirmed import used
-  (`StartingPlacement`, `Files::import_placement`, kept in the preferences under
-  `import.drawing.recentre` and `import.drawing.plane` through
-  `PreferencesCommand::RememberImport`, read leniently). A file that names its unit
-  (`Drawing::unit_source` is `Named`) always starts its unit and scale from the file. One that names
-  none (`Assumed`) starts from the unit and scale the last confirmed import of such a file used
-  (`StartingPlacement::unitless`, a `UnitlessStart`, keys `import.drawing.unitless.unit` and
-  `import.drawing.unitless.scale`, absent when that import left As the file says with a scale of 1,
-  an unreadable unit reads as none and an unreadable scale as 1), and an info callout under the
-  units says so while they are still those. Confirming an import of a file that names its unit
-  leaves the remembered unit alone.
+  `MAX_DRAWING_CURVES` (`Drawing::chosen_curve_count`); Cancel adds nothing, a queue of dropped
+  files waits behind it. The dialog starts from the centring and plane the last confirmed import
+  used (`StartingPlacement`, `Files::import_placement`, kept in the preferences under
+  `import.drawing.recentre` and `import.drawing.plane` through `PreferencesCommand::RememberImport`,
+  read leniently). A file that names its unit (`Drawing::unit_source` is `Named`) always starts its
+  unit and scale from the file. One that names none (`Assumed`) starts from the unit and scale the
+  last confirmed import of such a file used (`StartingPlacement::unitless`, a `UnitlessStart`, keys
+  `import.drawing.unitless.unit` and `import.drawing.unitless.scale`, absent when that import left
+  As the file says with a scale of 1, an unreadable unit reads as none and an unreadable scale as
+  1), and an info callout under the units says so while they are still those. Confirming an import
+  of a file that names its unit leaves the remembered unit alone.
 - A new STL or OBJ import whose read came back with a guessed unit (`UnitReading::is_guess`, a
   longest side that is implausible in millimetres, `file-import-export.md`) opens the unit offer
   (`import_unit.rs`, `Files::scaling`, `Scaling`) instead of placing the bodies: an info callout
@@ -511,19 +514,19 @@ paths:
   file and Reload import never ask: they read with the guess. The report says which unit was
   used. Like the drawing options dialog it blocks while open and holds a queue of dropped files.
 - An import's details (`import_panel.rs`) end with its placement: Placed in (World or a coordinate
-  system, `feature_fields::frame_row`), Turn about and Move along X, Y, Z, then Scale (a factor above
-  zero), all expressions (key `import-field`, `turn` or `offset` and the axis index, or
+  system, `feature_fields::frame_row`), Turn about and Move along X, Y, Z, then Scale (a factor
+  above zero), all expressions (key `import-field`, `turn` or `offset` and the axis index, or
   `("scale", 0)`), each entered value one undoable `SetFeatureKind` named "Place <name>".
-- Replace from file (`Command::ReplaceImport`) picks a STEP or mesh file, reads it on an import thread
-  and applies one `SetFeatureKind` putting its body in place of the import, keeping its placement, so
-  dependants keep it and find faces again by name. A file of several bodies gives the one named like
-  the feature (or like it before a " 2" suffix), else nothing with the reason; a drawing is refused.
-  Reload import from its file (`Command::ReloadImport`) does the same with the kept path
-  (`import::kept_source`, made absolute by `import::read_model`) without a dialog; a body imported
-  before paths were kept points to Replace. The UI thread touches no file for either: whether the
-  kept file exists and is a model (`ReplacementSource::check`) is decided in the job, whose refusal
-  (`SourceRefusal`, `Event::ReplacementRefused`) becomes the notice, so a gone share cannot freeze
-  the window.
+- Replace from file (`Command::ReplaceImport`) picks a STEP or mesh file, reads it on an import
+  thread and applies one `SetFeatureKind` putting its body in place of the import, keeping its
+  placement, so dependants keep it and find faces again by name. A file of several bodies gives the
+  one named like the feature (or like it before a " 2" suffix), else nothing with the reason; a
+  drawing is refused. Reload import from its file (`Command::ReloadImport`) does the same with the
+  kept path (`import::kept_source`, made absolute by `import::read_model`) without a dialog; a body
+  imported before paths were kept points to Replace. The UI thread touches no file for either:
+  whether the kept file exists and is a model (`ReplacementSource::check`) is decided in the job,
+  whose refusal (`SourceRefusal`, `Event::ReplacementRefused`) becomes the notice, so a gone share
+  cannot freeze the window.
 - Every import step (reading, replanning after `Placement::Stale`, Replace, Reload) is one job on a
   thread of its own (`Files::start_import`, named `import`, spawned through `run_where_possible`,
   which runs it on the UI thread, logged, if no thread starts). Each counts an attempt
@@ -531,9 +534,9 @@ paths:
 - The status bar shows progress and Cancel: each job carries a `ReadingProgress`
   (`Importing::progress`) the reader fills (`ModelReader`, `read_step_file_reporting`), then parts
   stored (`files::import_text`); `Command::CancelImport` (offered only while a file is being read)
-  does the same. Cancelling raises the job's `CancelToken` (`file-import-export.md`), forgets the job
-  at once, drops its result even if the reader ignores the token, clears queued dropped files and
-  says so. A pick still on the file dialog is stopped with Stop waiting. Opening another model
+  does the same. Cancelling raises the job's `CancelToken` (`file-import-export.md`), forgets the
+  job at once, drops its result even if the reader ignores the token, clears queued dropped files
+  and says so. A pick still on the file dialog is stopped with Stop waiting. Opening another model
   meanwhile is allowed; the result is dropped as from another session.
 - The worker plans the change on the model as it was at the start (`import::plan_drawing` with the
   `Arrangement`, `Model::base`); the UI thread only commits it (`Model::commit`) and replans on
@@ -557,16 +560,16 @@ paths:
 ## Parameter files
 
 - `Command::ImportParameters` and `ExportParameters` (`files/parameters.rs`) move the model's
-  parameters through a CSV file (`file-import-export.md`). Export is offered only while the model has
-  parameters; the text is made on the UI thread and written on the files worker, `.csv` appended,
-  a notice counting what was written.
+  parameters through a CSV file (`file-import-export.md`). Export is offered only while the model
+  has parameters; the text is made on the UI thread and written on the files worker, `.csv`
+  appended, a notice counting what was written.
 - Import reads on an `import` thread (a result after another model opened is dropped). The rows open
   a preview (`ParameterImportDraft`, a modal counted by `is_blocking`) planned by
   `Document::plan_parameter_import`: per parameter a pill (New, Replaces, Kept, Same, Left out), the
   expression and why it is replaced or left out, a warning callout counting values the model has
-  differently and an error callout counting rows left out. "Replace values the model already has" (on
-  by default) replans with conflicts kept instead. Import replans against the model as it is then
-  and applies one transaction ("Import parameters from <file>") with a notice summing up added,
+  differently and an error callout counting rows left out. "Replace values the model already has"
+  (on by default) replans with conflicts kept instead. Import replans against the model as it is
+  then and applies one transaction ("Import parameters from <file>") with a notice summing up added,
   changed, kept and left out (a warning when any row was left out); disabled with the reason when
   nothing would change. An unreadable file is a notice.
 
@@ -574,11 +577,12 @@ paths:
 
 - `Command::ImportConfigurations` and `ExportConfigurations` (`files/configurations.rs`) move the
   configurations table through a CSV file (`file-import-export.md`), from the palette and from the
-  Configurations dialog's footer (Import from CSV…, Export to CSV…, `configurations::Outcome::File`).
-  They share the parameter files' remembered folder. Export is offered only while the model
-  has configurations (the reason is the disabled tooltip and the palette's), makes its text on the
-  UI thread and writes it on the files worker (`WriteKind::Configurations`, counted by the quit
-  wait), `.csv` appended, a notice counting the rows.
+  Configurations dialog's footer (Import from CSV…, Export to CSV…,
+  `configurations::Outcome::File`). They share the parameter files' remembered folder. Export is
+  offered only while the model has configurations (the reason is the disabled tooltip and the
+  palette's), makes its text on the UI thread and writes it on the files worker
+  (`WriteKind::Configurations`, counted by the quit wait), `.csv` appended, a notice counting the
+  rows.
 - Import reads on an `import` thread and opens a preview (`ConfigurationImportDraft`, a modal
   counted by `is_blocking`, drawn over the Configurations dialog) planned by
   `Document::plan_configuration_import`: a pill per column (Configured, New value, Left out with
@@ -604,33 +608,33 @@ paths:
   Restore, Keep and Preview (per-row buttons reached by Tab, no palette commands); a damaged one
   shows a "Damaged" `status_pill` with the reason on hover and no button. No footer,
   `DialogWidth::Wide`.
-- Preview (`HistoryCommand::Preview`; `version_preview.rs`) shows a card under the list: a picture of
-  the bodies, feature and body counts, failing features and unreadable parts (warning callouts), and
-  how it differs from the model now by stable id (`Changes::between`; lists cut at `MAX_NAMED`),
+- Preview (`HistoryCommand::Preview`; `version_preview.rs`) shows a card under the list: a picture
+  of the bodies, feature and body counts, failing features and unreadable parts (warning callouts),
+  and how it differs from the model now by stable id (`Changes::between`; lists cut at `MAX_NAMED`),
   plus Restore this version. It never touches the document or undo history. The version is read
   (`caditor_file::load_listed_version_cancellable`), recomputed with display data and meshed
   (`snapshot::take_unless`) on a `preview` thread (`Files::spawn_own`) with a spinner, the stage
-  (`version_preview::Progress`) and Cancel (`HistoryCommand::StopPreview`). Choosing another version,
-  Hide preview, closing, or a listing where the version is gone or changed raises its `CancelToken`;
-  a result with an older ticket is dropped. Failures are in words (`PreviewFailure`,
+  (`version_preview::Progress`) and Cancel (`HistoryCommand::StopPreview`). Choosing another
+  version, Hide preview, closing, or a listing where the version is gone or changed raises its
+  `CancelToken`; a result with an older ticket is dropped. Failures are in words (`PreviewFailure`,
   `PictureFailure`) and the rest of the card still shows.
 - The picture is drawn like the 3MF thumbnail: the prepared `Snapshot` (initial viewpoint fitted to
   the bodies, no grid or highlights, the version's reference images decoded on the `preview` thread
-  by `ImageTextures::decoded_for` and handed to `snapshot::take_unless`) waits until the session draws it at `PICTURE_SIZE` with
-  `Renderer::render_image`, in the scene palette of the canvas in use when Preview was pressed
-  (carried by `HistoryCommand::Preview` to `version_preview::prepare`; `Files::preview_picture`,
-  `preview_rendered`; a busy renderer leaves it waiting). Bands are read on a `preview` thread into
-  an egui texture (`read_picture`), named for screen readers. A version's picture is computed on
-  demand, never stored: the file keeps one picture, of the newest saved state (Model previews), and
-  any restorable version can be recomputed.
+  by `ImageTextures::decoded_for` and handed to `snapshot::take_unless`) waits until the session
+  draws it at `PICTURE_SIZE` with `Renderer::render_image`, in the scene palette of the canvas in
+  use when Preview was pressed (carried by `HistoryCommand::Preview` to `version_preview::prepare`;
+  `Files::preview_picture`, `preview_rendered`; a busy renderer leaves it waiting). Bands are read
+  on a `preview` thread into an egui texture (`read_picture`), named for screen readers. A version's
+  picture is computed on demand, never stored: the file keeps one picture, of the newest saved state
+  (Model previews), and any restorable version can be recomputed.
 - `Files::poll` compares again whenever the session or revision changes
   (`VersionHistory::compare_preview`), and says it is not compared while another model is open.
 - Keep / Stop keeping marks a version so age-based thinning never removes it (`file-format.md`),
   shown by `icons::KEPT_VERSION` and the word "Kept". The mark lives in the file, so it is a
   file-level change applied at once on the storage worker (`HistoryCommand::Keep`,
   `Model::keep_version`, `Report::VersionKept`), not a document change: it does not dirty the model,
-  Undo does not undo it (Stop keeping reverses it) and it works with unsaved changes. The row shows a
-  spinner and other buttons are disabled (`VersionHistory::start_keeping`); the list is re-read on
+  Undo does not undo it (Stop keeping reverses it) and it works with unsaved changes. The row shows
+  a spinner and other buttons are disabled (`VersionHistory::start_keeping`); the list is re-read on
   finish, a failure is a notice.
 - Keep, Restore and Preview carry the listed version's digest with its index (`KeepRequest::digest`,
   `caditor_file::load_listed_version`), so a save landing after the listing, which shifts indexes
@@ -674,15 +678,15 @@ paths:
   buttons (`InputMode::navigation_hint`).
 - Length units are SI only (`ux.md`). The projection preference (perspective, orthographic or
   automatic via `Command::AutomaticProjection` and Preferences; O leaves for perspective) changes
-  only when asked; standard views and sketching never change it. The interface scale is the egui zoom
-  factor, with egui's keyboard zoom and quit shortcut off (`app::apply_appearance`).
-- Graphics settings (`graphics::Graphics`, keys `graphics.*`) are read clamped to what is offered. An
-  option the adapter cannot do is disabled with the reason on hover, never hidden, and a stored level
-  the adapter lacks gets an info callout naming the one used. The tab ends with the adapter details
-  (`graphics::Hardware`), the adapter preference (Auto default, power saving or performance, applied
-  at once by opening a new device when what it resolves to differs; Auto says what it chose and why,
-  `graphics::auto_summary`) and Copy details for bug reports. Defaults are in code; the renderer side
-  is in `render.md`.
+  only when asked; standard views and sketching never change it. The interface scale is the egui
+  zoom factor, with egui's keyboard zoom and quit shortcut off (`app::apply_appearance`).
+- Graphics settings (`graphics::Graphics`, keys `graphics.*`) are read clamped to what is offered.
+  An option the adapter cannot do is disabled with the reason on hover, never hidden, and a stored
+  level the adapter lacks gets an info callout naming the one used. The tab ends with the adapter
+  details (`graphics::Hardware`), the adapter preference (Auto default, power saving or performance,
+  applied at once by opening a new device when what it resolves to differs; Auto says what it chose
+  and why, `graphics::auto_summary`) and Copy details for bug reports. Defaults are in code; the
+  renderer side is in `render.md`.
 - Restore defaults resets only the open tab (`PreferenceChange::Defaults`: its resettable sections,
   `Section::restored_with`; General leaves shortcuts and tips alone). It asks first with a callout
   repeating what it restores, then offers Undo, which `Workspace::restored` backs
@@ -690,41 +694,39 @@ paths:
   `Preferences::undo`) until the tab changes, another preference changes or the dialog closes. A
   section's reset offers the same Undo without asking first. The shortcut editor's reset works the
   same way.
-- Keys added with the settings a broad user base expects, each read leniently (a missing, unknown
-  or mistyped value is today's behaviour) and each wired end to end: `navigation.zoom_toward`
-  (`pointer`, `centre`), `navigation.orbit_around` (`pointer`, `centre`),
-  `navigation.invert_orbit_x` and `_y`, `navigation.transitions` (`system`, `off`, `quick`,
-  `standard`, `slow`: `Transitions::scale` of the camera's transitions; `system` is Follow the
-  system, see Reduced motion below), `navigation.field_of_view`
-  (`narrow`, `standard`, `wide`: 20°, 30°, 45°), `appearance.tooltip_delay` (`at_once`,
-  `standard`, `later`, applied over the installed styles by `app::apply_appearance`),
-  `view.edges` (`thin`, `standard`, `thick`), `view.outlines`, `view.view_cube`,
-  `view.view_cube_size` (`small`, `standard`, `large`), `view.view_cube_corner` (`top_left`,
-  `top_right`, `bottom_left`, `bottom_right`), `view.principal_when_needed` (on unless stored
-  off, `app-modelling.md`), `sketch.look_at`,
+- Keys each read leniently (a missing, unknown or mistyped value is today's behaviour) and each
+  wired end to end: `navigation.zoom_toward` (`pointer`, `centre`), `navigation.orbit_around`
+  (`pointer`, `centre`), `navigation.invert_orbit_x` and `_y`, `navigation.transitions` (`system`,
+  `off`, `quick`, `standard`, `slow`: `Transitions::scale` of the camera's transitions; `system` is
+  Follow the system, see Reduced motion below), `navigation.field_of_view` (`narrow`, `standard`,
+  `wide`: 20°, 30°, 45°), `appearance.tooltip_delay` (`at_once`, `standard`, `later`, applied over
+  the installed styles by `app::apply_appearance`), `view.edges` (`thin`, `standard`, `thick`),
+  `view.outlines`, `view.view_cube`, `view.view_cube_size` (`small`, `standard`, `large`),
+  `view.view_cube_corner` (`top_left`, `top_right`, `bottom_left`, `bottom_right`),
+  `view.principal_when_needed` (on unless stored off, `app-modelling.md`), `sketch.look_at`,
   `sketch.escape_finishes`, the starting states `sketch.glyphs`, `sketch.snapping`,
-  `sketch.grid_snapping`, `sketch.size_rounding` (on unless stored off), `sketch.typed_dimensions`, `model.dimensions` and
-  `sketch.auto_hide_marks`
-  (`StartingToggles`, set on the viewport at startup and again when one of them changes, the
-  toggles staying session state), one flag per kind of constraint drawing infers
-  (`sketch.infer.horizontal`, `vertical`, `parallel`, `perpendicular`, `tangent`, `equal_length`,
-  `coincident`, `on_curve`, `midpoint`, `centre`, `intersection`, `quadrant`, `tracks`: `Inference`,
-  `Sketching::inferred`, each on unless stored off, so a file without them and a kind added later
-  start on; Preferences › Sketching › Constraints drawing infers, a resettable section handed to the
-  viewport every frame, `app-sketching.md`), `files.startup` (`empty`, `last`), `files.recent_listed` (`3`,
-  `5`, `10`), `tree.double_click` (`edit`, `rename`), `modelling.new_bodies` (`one_body`,
-  `body_each`: `NewBodies`, shown in the Feature tree section as New bodies from separate pieces,
-  handed to `Model::set_new_body_pieces` by `apply_preferences`; whether a new extrusion, revolve or
-  sweep starts with `Pieces::BodyEach`, `app-modelling.md`) and `files.version_retention` (`more`,
-  `standard`, `fewer`: `caditor_file::Retention`, a `Choice`, in General › Version history, handed
-  to the model by `apply_preferences` and sent with every `SaveRequest`, `file-format.md`), and
-  the rendered view's light (`rendering.light_follows` `view` or `model`, `rendering.azimuth`,
-  `elevation`, `strength`, `temperature`, `environment`, `bounce`, `occlusion`, `exposure`,
-  `shadows`, `backdrop_turn`, `backdrop_exposure`, `backdrop_colour`, `floor`; numbers
-  read clamped, `lighting::Lighting`, Appearance › Rendered view, `app.md`) and the sky picture's
-  file (`rendering.backdrop_image`, `Preferences::backdrop`, read and written by
-  `backdrop::read` and `backdrop::write`, restored with the Rendered view section).
-  Recovery's journal and atomic saving have no setting (`reliability.md`).
+  `sketch.grid_snapping`, `sketch.size_rounding` (on unless stored off), `sketch.typed_dimensions`,
+  `model.dimensions` and `sketch.auto_hide_marks` (`StartingToggles`, set on the viewport at startup
+  and again when one of them changes, the toggles staying session state), one flag per kind of
+  constraint drawing infers (`sketch.infer.horizontal`, `vertical`, `parallel`, `perpendicular`,
+  `tangent`, `equal_length`, `coincident`, `on_curve`, `midpoint`, `centre`, `intersection`,
+  `quadrant`, `tracks`: `Inference`, `Sketching::inferred`, each on unless stored off, so a file
+  without them and a kind added later start on; Preferences › Sketching › Constraints drawing
+  infers, a resettable section handed to the viewport every frame, `app-sketching.md`),
+  `files.startup` (`empty`, `last`), `files.recent_listed` (`3`, `5`, `10`), `tree.double_click`
+  (`edit`, `rename`), `modelling.new_bodies` (`one_body`, `body_each`: `NewBodies`, shown in the
+  Feature tree section as New bodies from separate pieces, handed to `Model::set_new_body_pieces` by
+  `apply_preferences`; whether a new extrusion, revolve or sweep starts with `Pieces::BodyEach`,
+  `app-modelling.md`) and `files.version_retention` (`more`, `standard`, `fewer`:
+  `caditor_file::Retention`, a `Choice`, in General › Version history, handed to the model by
+  `apply_preferences` and sent with every `SaveRequest`, `file-format.md`), and the rendered view's
+  light (`rendering.light_follows` `view` or `model`, `rendering.azimuth`, `elevation`, `strength`,
+  `temperature`, `environment`, `bounce`, `occlusion`, `exposure`, `shadows`, `backdrop_turn`,
+  `backdrop_exposure`, `backdrop_colour`, `floor`; numbers read clamped, `lighting::Lighting`,
+  Appearance › Rendered view, `app.md`) and the sky picture's file (`rendering.backdrop_image`,
+  `Preferences::backdrop`, read and written by `backdrop::read` and `backdrop::write`, restored with
+  the Rendered view section). Recovery's journal and atomic saving have no setting
+  (`reliability.md`).
 - Reduced motion: Follow the system (`Transitions::System`, not the default) takes the standard
   speed, or none while the desktop turns animations off. `system_settings.rs` keeps the answers
   (reduced motion, more contrast) in atomics that `ViewportState::advance` hands the camera each
@@ -750,9 +752,9 @@ paths:
   changes › No motion stays available for a fixed choice.
 - `Files` reads `files.startup` and `files.recent_listed` from every `Settings` it is handed, as it
   does the default template. `Files::recent` lists only the newest `RecentListed::count` (the menu,
-  the welcome and the palette's recent slots); the stored list keeps `RECENT_LIMIT`. With The last
-  model, `Files::start` without a file to open marks the newest recent model to open, and
-  `Event::Started` opens it (`open_last_model`) only while the model is untitled and unchanged,
+  the welcome and the palette's recent slots); the stored list keeps `caditor_file::RECENT_LIMIT`.
+  With The last model, `Files::start` without a file to open marks the newest recent model to open,
+  and `Event::Started` opens it (`open_last_model`) only while the model is untitled and unchanged,
   nothing is opening and no recovery was offered.
 - Changes apply at once and save on the files worker (a slider on release,
   `PreferencesCommand::Preview` until then). The palette's Recent commands are kept the same way
@@ -777,27 +779,27 @@ paths:
   custom colours (`Preferences::recent_colours`, `body.recent_colours`, hex strings newest first, at
   most `RECENT_COLOURS_LIMIT`, set by `PreferenceChange::RecentColour`, which leaves out the fixed
   swatches and moves a repeated colour to the front; unreadable or repeated entries skipped, written
-  only when any exist; read by the body card through `Model::recent_colours`, `app-look.md`), and the
-  starting values of new features (`Preferences::last_values`, `last_values::LastValues`, keys
-  `modelling.last.<slot>` such as `modelling.last.fillet_size`, `app-modelling.md`; the text as typed,
-  set by `PreferencesCommand::RememberLast` from each applied edit; a missing or empty key is no
-  value; read through `Model::last_values`).
-- `Workspace` owns the `Preferences`; `Model` carries the length unit; `app::apply_preferences` hands
-  the model its share at startup and after every change, and the session passes graphics settings to
-  the renderer after each frame's actions (`Renderer::set_graphics`). `Workspace::follow_preferences`
-  hands the viewport its share after every change and undo (`ViewportState::set_navigation`,
-  `set_view_details`, `set_sketching`, and `start_with` when a starting state changed); `app::show`
-  hands `PanelState::double_click` over each frame.
+  only when any exist; read by the body card through `Model::recent_colours`, `app-look.md`), and
+  the starting values of new features (`Preferences::last_values`, `last_values::LastValues`, keys
+  `modelling.last.<slot>` such as `modelling.last.fillet_size`, `app-modelling.md`; the text as
+  typed, set by `PreferencesCommand::RememberLast` from each applied edit; a missing or empty key is
+  no value; read through `Model::last_values`).
+- `Workspace` owns the `Preferences`; `Model` carries the length unit; `app::apply_preferences`
+  hands the model its share at startup and after every change, and the session passes graphics
+  settings to the renderer after each frame's actions (`Renderer::set_graphics`).
+  `Workspace::follow_preferences` hands the viewport its share after every change and undo
+  (`ViewportState::set_navigation`, `set_view_details`, `set_sketching`, and `start_with` when a
+  starting state changed); `app::show` hands `PanelState::double_click` over each frame.
 - Units are for display and input only; models stay unit-explicit. `Preferences::unit` is the
   `LengthUnit`, `Preferences::angle` an `AngleUnit` (degrees or radians, `units.angle`);
-  `Model::units()` pairs them as `Units`, which derefs to the length unit. A plain number typed for a
-  length or angle gets the chosen unit (`Units::attach_plain`; `Units::show` shows computed values in
-  them), a plain value for an angle parameter gets the angle unit (`field::parameter_expression`),
-  and new angle dimensions, the measure tool and the drawing readout use it too. A dimension measured
-  from drawn geometry (`LengthUnit::measured`, `AngleUnit::measured`) is rounded to the model's
-  precision (a micrometre, a thousandth of a degree) in the chosen unit, so creating it never moves
-  the geometry. Defaults that are round numbers of degrees (a revolve's turn, a pattern's angle) and
-  mesh angles stay in degrees.
+  `Model::units()` pairs them as `Units`, which derefs to the length unit. A plain number typed for
+  a length or angle gets the chosen unit (`Units::attach_plain`; `Units::show` shows computed values
+  in them), a plain value for an angle parameter gets the angle unit
+  (`field::parameter_expression`), and new angle dimensions, the measure tool and the drawing
+  readout use it too. A dimension measured from drawn geometry (`LengthUnit::measured`,
+  `AngleUnit::measured`) is rounded to the model's precision (a micrometre, a thousandth of a
+  degree) in the chosen unit, so creating it never moves the geometry. Defaults that are round
+  numbers of degrees (a revolve's turn, a pattern's angle) and mesh angles stay in degrees.
 - Every readout of a length, area, volume or angle is written by `Units` (`units.rs`), which carries
   the Numbers preference (`NumberFormat`: `units.length_decimals`, `units.angle_decimals`, each
   `automatic` or `0` to `6`, and `units.trailing_zeros`, `shown` or `hidden`; `Decimals` and

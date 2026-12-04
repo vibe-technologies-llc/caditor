@@ -67,10 +67,10 @@ paths:
   (`(1 / 5 m) m`). An exponent is read at power 0, so the lengths inside it scale and its value
   stays. The caller checks the result and falls back when it does not agree (`document.md`); the
   `expression` fuzz target holds it to the factor wherever no comparison or stepless rounding
-  could tell the scaled values apart (`ci.md`).
-  Every node's result is worked out once, bottom up, by the evaluator's own step (`evaluate_over`), so
-  `if`, `and` and `or` keep their laziness and a parameter is read once per occurrence; the
-  rebuilt tree then recurses within the tree depth limit.
+  could tell the scaled values apart (`ci.md`). Every node's result is worked out once, bottom up,
+  by the evaluator's own step (`evaluate_over`), so `if`, `and` and `or` keep their laziness and a
+  parameter is read once per occurrence; the rebuilt tree then recurses within the tree depth
+  limit.
 
 ## Limits
 

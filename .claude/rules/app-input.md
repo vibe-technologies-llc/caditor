@@ -155,10 +155,11 @@ paths:
   depend on it (`DependencyGraph::cycle`). After the parameters come the constants and built-in
   functions starting with it (`completion::Source`; a function is inserted with its opening
   bracket, `Candidate::inserted`), left out when the word follows a number and a space
-  (`Token::follows_number`), where it is a unit being typed. The list is an `Area` (`completion::list`, opening above the field when it would run past the
-  window's bottom and there is room above, its width held to `widgets::fitting_width`), a `ListBox`
-  named `LIST_NAME` of `ListBoxOption`s; the field keeps focus and carries `has_popup`, `expanded`
-  and the active descendant. While open (known from last frame's `Suggesting`) Up and Down choose a
+  (`Token::follows_number`), where it is a unit being typed. The list is an `Area`
+  (`completion::list`, opening above the field when it would run past the window's bottom and there
+  is room above, its width held to `widgets::fitting_width`), a `ListBox` named `LIST_NAME` of
+  `ListBoxOption`s; the field keeps focus and carries `has_popup`, `expanded` and the active
+  descendant. While open (known from last frame's `Suggesting`) Up and Down choose a
   row instead of stepping, Tab inserts the first or chosen one, Enter only one chosen with the
   arrows (else it commits), Escape closes until the identifier changes; keys are taken before the
   text edit, whose `EventFilter` (`completion::filter`) claims Tab and Escape while open.
@@ -238,13 +239,13 @@ paths:
 - The Cancel of every background wait is a command, and so is the button that picks the work up
   again, so each is in the palette and the View menu's Background work: `CancelAnalysis`,
   `CancelMassProperties`, `CancelPreparingBodies`, `CancelUploading`, `CancelIsocurves`,
-  `CancelInterference`, `CancelOutline` and `AnalyseAgain`, `WorkOutMassProperties`, `ShowRestOfBodies`,
-  `ContinueUploading`, `CheckInterferenceAgain` (with
-  `CancelRecompute`, `CancelImport`, `CancelPaste` and the export Cancels, which already were).
-  The code drawing the wait calls `invoke` beside its button and ORs the two
-  (`status_bar::body_commands` for the bodies, `status_bar::upload_commands` for the graphics card;
-  `analysis_panel`, `measure_panel`, `isocurve_panel`
-  and `interference_panel` for the rest), so the click and the command run one path. Each is offered
+  `CancelInterference`, `CancelOutline` and `AnalyseAgain`, `WorkOutMassProperties`,
+  `ShowRestOfBodies`, `ContinueUploading`, `CheckInterferenceAgain` (as are `CancelRecompute`,
+  `CancelImport`, `CancelPaste` and the export Cancels). The code drawing the wait calls `invoke`
+  beside its button and ORs the two (`status_bar::body_commands` for the bodies,
+  `status_bar::upload_commands` for the graphics card; `analysis_panel`, `measure_panel`,
+  `isocurve_panel` and `interference_panel` for the rest), so the click and the command run one
+  path. Each is offered
   (unavailable, with a reason such as `NOT_ANALYSING`) only while the panel or bar drawing it is
   on screen, ready only while its work runs or was stopped, and has no default key: Escape is
   reserved and already closes, cancels or stops choosing in the view, panels and dialogs, so
@@ -270,11 +271,12 @@ paths:
   recomputed (`queued::QUEUE_ON_CLICK`); the click calls `CommandFrame::queue`, which refuses the
   command with the offer's own reason, so it queues exactly as the same key does. A menu item
   (`menu_bar::MenuEntries`) stays enabled the same way and its click is chosen like any other, then
-  refused and queued next frame. A button or item blocked for any other reason stays disabled. The shell's own-thickness click in the view (`shell_tools::own_thickness_click`, a
-  shell input with no shape yet) queues `Rerun::OwnThickness` naming the feature and the clicked
-  `Pickable`, which `app::run_due` replays through the same click only while the feature's
-  own-thickness picking is still active; the draft's own-angle click (`draft_tools::own_angle_click`)
-  queues `Rerun::OwnAngle` the same way.
+  refused and queued next frame. A button or item blocked for any other reason stays disabled. The
+  shell's own-thickness click in the view (`shell_tools::own_thickness_click`, a shell input with no
+  shape yet) queues `Rerun::OwnThickness` naming the feature and the clicked `Pickable`, which
+  `app::run_due` replays through the same click only while the feature's own-thickness picking is
+  still active; the draft's own-angle click (`draft_tools::own_angle_click`) queues
+  `Rerun::OwnAngle` the same way.
 - `Model` keeps one `queued::Queue`: a newer queued action replaces it. It is held only while what
   it waits for runs (`Model::awaits`: a recompute, or a constraint trial); otherwise the refusal is
   a warning notice saying what to do first (`Queued::refusal`). It carries the session and
@@ -292,12 +294,11 @@ paths:
 - A model keeps named camera views (`document.md`, `saved_views.rs`). Save the current view saves
   `Camera::destination` as the next free "View N". Saved views… opens a modal
   (`Workspace::saved_views`, dropped with the session) with clickable view titles, Show, Replace,
-  Rename and Delete per
-  view, a Name field with Save view, and the Isometric section (reading the Isometric shortcut from
-  `Keymap` and disabling Reset with a hover explanation when already built-in). Escape in a rename row of this dialog, of
-  Selection sets and of Configurations cancels the rename alone (`widgets::escape_cancels`, which
-  consumes the key, since egui drops the field's focus on the Escape frame and the modal would
-  otherwise take it and close). Each change is one undoable
+  Rename and Delete per view, a Name field with Save view, and the Isometric section (reading the Isometric shortcut from
+  `Keymap` and disabling Reset with a hover explanation when already built-in). Escape in a rename
+  row of this dialog, of Selection sets and of Configurations cancels the rename alone
+  (`widgets::escape_cancels`, which consumes the key, since egui drops the field's focus on the
+  Escape frame and the modal would otherwise take it and close). Each change is one undoable
   `SetSavedViews` built by `saved_views::save`, `update`, `rename`, `delete`, `set_home` or
   `reset_home`, checked before it is offered; a refused name is a callout and nothing is applied.
 - A view is restored from View › Saved views, the dialog or a palette search
@@ -311,8 +312,8 @@ paths:
   `view_history::ViewHistory`, the session's last `KEPT_VIEWS` viewpoints in `ViewportState`.
   `ViewportState::go_to` keeps the camera's destination before every animated change the user asks
   for (standard views, the cube, fit, a zoom to a box, Show where, looking at a face or sketch, a
-  saved view, entering a sketch), never the fit after opening. An orbit, pan or zoom is a `Gesture` kept once,
-  from where it started, when it ends: a drag when no button is down, wheel and key gestures when
+  saved view, entering a sketch), never the fit after opening. An orbit, pan or zoom is a
+  `Gesture` kept once, from where it started, when it ends: a drag when no button is down, wheel and key gestures when
   another kind starts or after `IDLE_SECONDS`, and any pending one before a jump or a step back.
   Views equal to the last kept are not kept, stepping back skips views equal to the current one, a
   new session clears it, and with nothing earlier the command is unavailable with `NO_EARLIER_VIEW`.
@@ -409,8 +410,9 @@ paths:
 - Viewport commands cover measure, standard views, projection, orbit, pan, zoom and looking straight
   at the selection (`look_at::look_target`, framed like Fit view). Repeating it while the view
   already looks that way turns a quarter turn about that direction (`look_at::quarter_turned`);
-  entering a sketch only faces it, from the side of its plane the camera is on (`viewport::entering`, `Viewpoint::facing_from_behind`). Fit view, Show where, looking at a face or sketch and the orbit,
-  pan and zoom keys start from where the camera is heading (`Camera::destination_view`), not the
+  entering a sketch only faces it, from the side of its plane the camera is on
+  (`viewport::entering`, `Viewpoint::facing_from_behind`). Fit view, Show where, looking at a face
+  or sketch and the orbit, pan and zoom keys start from where the camera is heading (`Camera::destination_view`), not the
   view shown mid-turn; keys glide (`Camera::glide_to`) and the orbit step is
   `KEYBOARD_ORBIT_FRACTION` of the view's height times the orbit speed preference. The view cube
   takes focus like a button and arrows step to the neighbouring view (`app-look.md`). Sketch
@@ -448,12 +450,13 @@ paths:
   still for `HOLD_TO_LIST` (not while drawing, Trim or the modifying tools, which take presses
   themselves) or List everything under the pointer (`view.list_under_pointer`; at the pointer, else
   where it last was in the view, else the view's centre) opens a popup (measured and flipped upward
-  when needed via `widgets::menu_opening_down` and `widgets::measured_menu`) listing every pickable under
-  it, from `Scene::hits_through` (`render.md`) through `PickTable::listed` (each pick's tolerance
+  when needed via `widgets::menu_opening_down` and `widgets::measured_menu`) listing every pickable
+  under it, from `Scene::hits_through` (`render.md`) through `PickTable::listed` (each pick's tolerance
   and the selection filter), named as hover names them, one row per body with the Bodies filter.
   Rows are `widgets::menu_choice`s with `icons::pickable`; the first takes focus, and the pointed or
-  focused row (clearing stale hover focus when the pointer leaves) is drawn as hovered and described at once at the band's top left, as a keyboard
-  highlight is (`described_in_band`), never beside the pointer under the list. Choosing one acts as Activate does
+  focused row (clearing stale hover focus when the pointer leaves) is drawn as hovered and described
+  at once at the band's top left, as a keyboard highlight is (`described_in_band`), never beside the
+  pointer under the list. Choosing one acts as Activate does
   (`ViewportState::choose`) but replaces the selection, adding with Shift or Ctrl. The press that
   opened it never counts as a click; with nothing under the pointer an info notice says so.
 - The 3D view's context menu (`view_menu.rs`, `ViewportState::context_menu`) opens on egui's
@@ -586,8 +589,7 @@ paths:
   `Scene::flat_meshes`, unlit in `ScenePalette::drawing_face`, still pickable and hiding what lies
   behind), X-ray (faces in `Scene::translucent_meshes` at `XRAY_FACE_ALPHA`, unpickable) or
   rendered (faces as shaded without edges, every face finished and the scene lit by the Lighting
-  preference, `app.md`). Every
-  style that draws edges also gives each body a `Silhouette` in the edge colour and width (dashed for
+  preference, `app.md`). Every style that draws edges also gives each body a `Silhouette` in the edge colour and width (dashed for
   a troubled body, dimmed for background bodies), so the outline of curved faces is drawn as the
   view turns (`render.md`); with hidden edges dashed a coloured body's silhouette is
   `dashed_where_hidden` and never picks. It applies to bodies outside sketch editing, reaches the
@@ -613,8 +615,8 @@ paths:
   width and ellipse minor radius `r`, matching the beside-pointer readout). A length measured from
   the last point (lone, `@length < angle`, held with `<`) goes half as far when `From::reach` is
   `Reach::BothWays`, a line drawn from its middle, whose readout and dimension are the whole line's.
-  The point must be within `MAX_LENGTH` of the origin. Offset's distance, Sketch fillet's radius and Move reuse it as one
-  length expression (`modifying::Value`, `app-sketching.md`). Outside a sketch it opens the same way
+  The point must be within `MAX_LENGTH` of the origin. Offset's distance, Sketch fillet's radius and
+  Move reuse it as one length expression (`modifying::Value`, `app-sketching.md`). Outside a sketch it opens the same way
   over a hovered or held handle of the open feature (`ViewportState::type_handle`,
   `app-modelling.md`, Value handles). Its input shares `field::Assist` with value fields, so it
   completes parameter names (and inserts clicked dimensions or parameters), steps plain numbers with

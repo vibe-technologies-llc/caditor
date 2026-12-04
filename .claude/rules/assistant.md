@@ -13,8 +13,8 @@ paths:
 
 ## `caditor-ai`
 
-Pure-Rust streaming LLM client crate with no UI or CAD dependency, built on the workspace's `ureq`,
-`rustls-graviola` and `webpki-roots` stack.
+Pure-Rust streaming LLM client crate with no UI or CAD dependency, built on the workspace's `ureq`
+(`rustls-webpki-roots`) and `rustls-graviola`.
 
 - `ApiProvider` covers Anthropic Claude (`anthropic.rs`, Messages API SSE), Google Gemini
   (`gemini.rs`, Generative Language SSE with `normalize_schema` converting union type arrays into

@@ -388,78 +388,85 @@ paths:
   at the pooled vertices on it. Where two branches of one face pair cross (sections meeting where
   the surfaces touch: tori whose equators touch, a torus and its copy turned a little, whose
   equators cross the meridians in the plane of the turn), the crossing inside both faces is pooled
-  too (`branch_crossings`), so both branches split there and tracing has a vertex to turn at. An edge lying on a face is split where a branch between that face and one of the edge's own faces crosses it (`overlaps_crossing_branches`, tangent meetings left out): a torus's meridian seam beside its copy shifted 1e-5 along Y stays 6e-12 from the copy, changing side at the top and bottom circles by less than any tolerance, and the circles crossing it unsplit left a loop that could not be traced (`Split`). An edge found lying on the other solid's surface that passes from
+  too (`branch_crossings`), so both branches split there and tracing has a vertex to turn at. An
+  edge lying on a face is split where a branch between that face and one of the edge's own faces
+  crosses it (`overlaps_crossing_branches`, tangent meetings left out): a torus's meridian seam
+  beside its copy shifted 1e-5 along Y stays 6e-12 from the copy, changing side at the top and
+  bottom circles by less than any tolerance, and the circles crossing it unsplit left a loop that
+  could not be traced (`Split`). An edge found lying on the other solid's surface that passes from
   one side of it to the other (at least `CROSSING_SIDE`, half the resolution, off at one end,
-  `CROSSING_FLOOR`, a tenth, at the other, and changing side once, `shallow_crossing`) crosses it
-  at a shallow angle instead: it is split where it changes side, where the faces' own intersection meets it, and is no overlap (a plug's rim
-  1.5e-6 off its bore's axis was otherwise split where it came within the resolution, far from the
-  walls' crossing). A piece of an edge lying on a face is a cut of it when its middle lies strictly
-  inside the face, unless the edge only lies within the resolution's band of a face its own faces
-  meet elsewhere (`met_elsewhere`): every face of the edge differs from that face's surface, runs
-  along it (normals within `ALONG_SINE`), and meets it in branches, one passing through an end of
-  the piece and none through its middle. A torus's seam on its equator, beside its copy turned
-  3e-4 radians, starts where the equator sections cross it and drifts 8.7e-4 from them while staying
-  2.6e-7 from the copy; cut, it left a sliver whose edge four fragments used (`NonManifold`). A
-  plug's seam running beside the line where its wall crosses its bore's meets no branch at its
-  ends and stays a cut, so the twin strips below decide it. The middle's rule is
-  `OverlapCuts::AtMiddle`; on the retry a piece cuts when some of `INSIDE_SAMPLES` lies
-  strictly inside and none outside (`WhereverInside`: a crescent rising past the resolution only
-  near its end, a plug 1.1e-6 off its bore's axis). The middle stays the first rule, since a whole
-  rim rising past the resolution in one bulge beside coincident walls must not cut. A branch piece is kept when no sample along it lies outside either
-  face and some sample lies strictly inside each (so a piece a micrometre or two long still cuts);
-  a piece no longer than twice the resolution is kept when no sample lies outside either face, as
-  is one running within the resolution along an edge piece with the same end vertices when one of
-  its two faces is bounded by no such edge (`cuts_beside_edge`; three plates turned about their
-  shared edge each have their own edge there, and the kept piece, joined to another shell's edge,
-  left a face that could not be divided, so a pattern of them failed as `Split` instead of keeping
-  separate shells), which it then joins (a cylinder's cap meeting a block's bottom in a chord 2.9e-6 long along the block's
-  edge, where the cap crosses that edge 1.4e-6 inside its rim: dropped, the bottom had no cut to
-  turn along the edge's piece between the cap and the rim, and the result was `Open`). A longer
-  piece no sample of which lies strictly inside a face is still kept when it runs along no one edge
-  of that face and its middle lies exactly inside (`cuts_within`): a frustum's cap taking a
-  triangle 3.6e-6 by 3.8e-6 by 2e-6 off a void's corner stays within the resolution of one leg or
-  the other all along its hypotenuse, and dropped, the result was `Open`.
-  Pieces with the same end vertices and geometry within `LINEAR_RESOLUTION` (the bound validation
-  holds edges to) are one edge, so an intersection along an existing edge and coincident faces need
-  no special case; pieces a few micrometres apart stay two edges bounding a sliver. Pieces of two
-  different edges of one operand stay apart (`pinched_apart`): a valid solid has such a pair only
-  where it pinches, as two bores extruded from tangent circles meet in two coincident edges along
-  the line where they touch, and joined into one they read as an edge used four times, so any cut
-  or join beside the pinch failed as `NonManifold` there. A piece whose two vertices are joined
-  through other pieces too short to keep and which is itself no longer than `PINCHED_PIECE` (four
-  resolutions) is dropped (`pinched_pieces`), the pieces of its curve on either side meeting at
-  the parameter of the vertex kept: two split points 1.2e-6 apart, one a tangent root, became one
-  vertex and left a piece from it to itself that the trace walked into twice. Edges of the two
-  operands crossing within the resolution meet the other solid's faces at points spread along the
-  crossing, which can pool into two vertices a little over the resolution apart with a piece of
-  each edge between them: when a piece of an edge of each operand, both no longer than
-  `PINCHED_PIECE`, runs between the same two vertices and the edges carry on to different
-  vertices at both ends (`crossing_edges`), the edges cross there, so the two vertices are joined
-  before branches are clipped and the pieces between them are pinched. Kept as one shared piece,
-  it was used by both faces of each edge: a holed block's edge leaving an extruded spline 1.8e-7
-  from its bottom edge, its vertices 1.4e-6 apart, made the difference `NonManifold`. A piece
-  under the resolution long joins the two stops at its ends though the points themselves may lie
-  farther apart, so once vertices are joined any piece ending farther than the resolution from its
-  vertex moves that end along its curve to the point nearest the vertex, and a vertex still too far
-  from some end moves to the middle of the ends meeting there (`bring_ends_to_vertices`): edges of
-  two blocks passing 1.04e-6 apart, each holding one vertex of the pair the other's faces make, left
-  one vertex that far from the second edge (`Invalid`).
+  `CROSSING_FLOOR`, a tenth, at the other, and changing side once, `shallow_crossing`) crosses it at
+  a shallow angle instead: it is split where it changes side, where the faces' own intersection
+  meets it, and is no overlap (a plug's rim 1.5e-6 off its bore's axis would be split where it came
+  within the resolution, far from the walls' crossing). A piece of an edge lying on a face is a cut
+  of it when its middle lies strictly inside the face, unless the edge only lies within the
+  resolution's band of a face its own faces meet elsewhere (`met_elsewhere`): every face of the edge
+  differs from that face's surface, runs along it (normals within `ALONG_SINE`), and meets it in
+  branches, one passing through an end of the piece and none through its middle. A torus's seam on
+  its equator, beside its copy turned 3e-4 radians, starts where the equator sections cross it and
+  drifts 8.7e-4 from them while staying 2.6e-7 from the copy; cut, it left a sliver whose edge four
+  fragments used (`NonManifold`). A plug's seam running beside the line where its wall crosses its
+  bore's meets no branch at its ends and stays a cut, so the twin strips below decide it. The
+  middle's rule is `OverlapCuts::AtMiddle`; on the retry a piece cuts when some of `INSIDE_SAMPLES`
+  lies strictly inside and none outside (`WhereverInside`: a crescent rising past the resolution
+  only near its end, a plug 1.1e-6 off its bore's axis). The middle stays the first rule, since a
+  whole rim rising past the resolution in one bulge beside coincident walls must not cut. A branch
+  piece is kept when no sample along it lies outside either face and some sample lies strictly
+  inside each (so a piece a micrometre or two long still cuts); a piece no longer than twice the
+  resolution is kept when no sample lies outside either face, as is one running within the
+  resolution along an edge piece with the same end vertices when one of its two faces is bounded by
+  no such edge (`cuts_beside_edge`; three plates turned about their shared edge each have their own
+  edge there, and the kept piece, joined to another shell's edge, left a face that could not be
+  divided, so a pattern of them failed as `Split` instead of keeping separate shells), which it then
+  joins (a cylinder's cap meeting a block's bottom in a chord 2.9e-6 long along the block's edge,
+  where the cap crosses that edge 1.4e-6 inside its rim: dropped, the bottom had no cut to turn
+  along the edge's piece between the cap and the rim, and the result was `Open`). A longer piece no
+  sample of which lies strictly inside a face is still kept when it runs along no one edge of that
+  face and its middle lies exactly inside (`cuts_within`): a frustum's cap taking a triangle 3.6e-6
+  by 3.8e-6 by 2e-6 off a void's corner stays within the resolution of one leg or the other all
+  along its hypotenuse, and dropped, the result was `Open`. Pieces with the same end vertices and
+  geometry within `LINEAR_RESOLUTION` (the bound validation holds edges to) are one edge, so an
+  intersection along an existing edge and coincident faces need no special case; pieces a few
+  micrometres apart stay two edges bounding a sliver. Pieces of two different edges of one operand
+  stay apart (`pinched_apart`): a valid solid has such a pair only where it pinches, as two bores
+  extruded from tangent circles meet in two coincident edges along the line where they touch, and
+  joined into one they read as an edge used four times, so any cut or join beside the pinch failed
+  as `NonManifold` there. A piece whose two vertices are joined through other pieces too short to
+  keep and which is itself no longer than `PINCHED_PIECE` (four resolutions) is dropped
+  (`pinched_pieces`), the pieces of its curve on either side meeting at the parameter of the vertex
+  kept: two split points 1.2e-6 apart, one a tangent root, became one vertex and left a piece from
+  it to itself that the trace walked into twice. Edges of the two operands crossing within the
+  resolution meet the other solid's faces at points spread along the crossing, which can pool into
+  two vertices a little over the resolution apart with a piece of each edge between them: when a
+  piece of an edge of each operand, both no longer than `PINCHED_PIECE`, runs between the same two
+  vertices and the edges carry on to different vertices at both ends (`crossing_edges`), the edges
+  cross there, so the two vertices are joined before branches are clipped and the pieces between
+  them are pinched. Kept as one shared piece, it was used by both faces of each edge: a holed
+  block's edge leaving an extruded spline 1.8e-7 from its bottom edge, its vertices 1.4e-6 apart,
+  made the difference `NonManifold`. A piece under the resolution long joins the two stops at its
+  ends though the points themselves may lie farther apart, so once vertices are joined any piece
+  ending farther than the resolution from its vertex moves that end along its curve to the point
+  nearest the vertex, and a vertex still too far from some end moves to the middle of the ends
+  meeting there (`bring_ends_to_vertices`): edges of two blocks passing 1.04e-6 apart, each holding
+  one vertex of the pair the other's faces make, left one vertex that far from the second edge
+  (`Invalid`).
 - Face tracing: a face with no cuts and no split edges passes through with its own loops and
   pcurves. Otherwise it is traced into loops from its boundary pieces and cuts; at each vertex the
   next edge is the first clockwise from the arriving one about the outward normal (at a pole, the
   mean normal of a ring around it); ties and cusps (`ANGLE_TIE`) are decided by chords at a common
   distance. A cut dangling into the face (its far vertex left only by its own reverse, not at a
-  pole, where a seam ends so) bounds nothing and is dropped first, repeatedly
-  (`without_spikes`): an edge of the other operand 1.7e-6 long, between where a fillet foot meets a
-  torus exactly and where the tool's own marched corner lies, otherwise had its spike taken as a
-  loop of its own. A cut one traced loop walks both ways at one place in the domain bounds nothing
-  and only ties two loops together (`bridges`, seams lying a period apart being left alone): it is
-  dropped and the face traced again. A block's edge lying 1.4e-6 along another block's face, from
-  where it enters that face to where it leaves past the face's edge, tied the hole a corner of the
-  block cuts there to the face's outer loop (`Invalid`). A traced loop whose fitted pcurves enclose no area has its coedges halved round after round
-  (`untangle::open_flat`) before it is refused as `Split`: a cylinder's cap meeting a frustum's
-  wall in an ellipse that leaves the top rim and rejoins it 0.055 along, never more than 4.1e-5
-  below it, had both edges fitted from their ends alone at a tolerance wider than that.
+  pole, where a seam ends so) bounds nothing and is dropped first, repeatedly (`without_spikes`): an
+  edge of the other operand 1.7e-6 long, between where a fillet foot meets a torus exactly and where
+  the tool's own marched corner lies, would otherwise have its spike taken as a loop of its own. A
+  cut one traced loop walks both ways at one place in the domain bounds nothing and only ties two
+  loops together (`bridges`, seams lying a period apart being left alone): it is dropped and the
+  face traced again. A block's edge lying 1.4e-6 along another block's face, from where it enters
+  that face to where it leaves past the face's edge, tied the hole a corner of the block cuts there
+  to the face's outer loop (`Invalid`). A traced loop whose fitted pcurves enclose no area has its
+  coedges halved round after round (`untangle::open_flat`) before it is refused as `Split`: a
+  cylinder's cap meeting a frustum's wall in an ellipse that leaves the top rim and rejoins it 0.055
+  along, never more than 4.1e-5 below it, had both edges fitted from their ends alone at a tolerance
+  wider than that.
 - Traced pcurves are sharpened until they hold the face's shape (`untangle.rs`): coedges whose uv
   polygons properly cross (compared only where boxes overlap; a turn within `COLLINEAR_SINE` counts
   as none, so the two traversals of one iso-parametric edge never cross) are refined to half their
@@ -506,13 +513,14 @@ paths:
   that class to the rest unsampled, since the other solid's boundary could part them only by
   crossing the piece, which splits it there, or running along it, which makes it shared. A
   fragment judged coincident or only by lying along gives nothing, and settling across seams
-  follows as before. A thread's land on the face, its groove's root and its flank sides are each
+  still follows. A thread's land on the face, its groove's root and its flank sides are each
   one region across the seam and helices joining their turns, so cutting an M4x20 shaft judges 3
   fragments rather than 193 and an M8 bore 2 rather than 79
-  (`a_thread_judges_a_fragment_per_region_rather_than_per_turn`, `threads_cut_like_the_full_pipeline`
-  against `Input::with_carrying(.., false)`); with every flooded fragment also judged, no fragment
-  of the kernel suite changed between kept and dropped. Of coincident faces only the first solid's fragment can
-  stay: same orientation for union and intersection, opposite for difference. A difference
+  (`a_thread_judges_a_fragment_per_region_rather_than_per_turn`,
+  `threads_cut_like_the_full_pipeline` against `Input::with_carrying(.., false)`); with every
+  flooded fragment also judged, no fragment of the kernel suite changed between kept and dropped.
+  Of coincident faces only the first solid's fragment can stay: same orientation for union and
+  intersection, opposite for difference. A difference
   reverses the second solid's kept fragments. Every result edge must then have one use each way,
   else `Open`, or `NonManifold` when solids meet only along an edge. First, an edge two operands'
   edges were joined into whose four uses are, for each operand, one face either side of that face's
@@ -630,23 +638,24 @@ paths:
   winning. A run is split where a contact moves onto the next face, at the parameter where it
   crosses the shared edge (bisection on its signed distance), so every piece is smooth on one face
   per side. When the section on the earlier faces cannot be solved at the far end of the sampled
-  bracket (past a tapered rim's corner the ball no longer meets the corner's cylinder), that end
-  is pulled halfway towards where the chosen faces changed until it solves on the far side of the
-  edge; only a section unsolvable throughout, or while bisecting, leaves the switch where the faces
+  bracket (past a tapered rim's corner the ball no longer meets the corner's cylinder), that end is
+  pulled halfway towards where the chosen faces changed until it solves on the far side of the edge;
+  only a section unsolvable throughout, or while bisecting, leaves the switch where the faces
   changed. That place alone is where the new foot comes within the resolution of its face, and
   inside a corner barely wider than the ball (a box widening upwards, 2.2 mm corners under a 2 mm
   rim fillet) the old foot then lies R/(R − r) times as far past the edge, so the two sections at
-  the joint stood more than `JOINT_GAP` apart (`Intricate`), or the retraced edges along the
-  switch missed their ends (`Rounding(Untraced)`). A chamfer's split is moved `BREAK_OFFSET` past that edge, as a tool joint on
-  a body edge leaves the boolean nothing to divide; a fillet's is not, its contact moving by the
-  radius over the face's radius times the offset. Sections double from `FIRST_STATIONS` until the
-  interpolated rows hold the sections between them within `OUTLINE_FIT` (chamfer) or `FOOT_FIT`
-  and `ARC_FIT` (fillet), at most `MAX_STATIONS` (`Intricate` beyond). Station tangents of a piece
-  blend linearly into the joint tangents, and the two sections at a joint, solved on slightly
-  different faces, are averaged when within `JOINT_GAP` (else `Intricate`), so neighbouring pieces
-  share it exactly. Either refusal is `TooLarge` instead when a section's foot or ball centre
-  reaches past `1 - FOLDING_SPEED` of the way to the edge's centre of curvature (`folds`), since
-  the blend then folds back on itself (a rim fillet over rounded corners no larger than it).
+  the joint stood more than `JOINT_GAP` apart (`Intricate`), or the retraced edges along the switch
+  missed their ends (`Rounding(Untraced)`). A chamfer's split is moved `BREAK_OFFSET` past that
+  edge, as a tool joint on a body edge leaves the boolean nothing to divide; a fillet's is not, its
+  contact moving by the radius over the face's radius times the offset. Sections double from
+  `FIRST_STATIONS` until the interpolated rows hold the sections between them within `OUTLINE_FIT`
+  (chamfer) or `FOOT_FIT` and `ARC_FIT` (fillet), at most `MAX_STATIONS` (`Intricate` beyond).
+  Station tangents of a piece blend linearly into the joint tangents, and the two sections at a
+  joint, solved on slightly different faces, are averaged when within `JOINT_GAP` (else
+  `Intricate`), so neighbouring pieces share it exactly. Either refusal is `TooLarge` instead when a
+  section's foot or ball centre reaches past `1 - FOLDING_SPEED` of the way to the edge's centre of
+  curvature (`folds`), since the blend then folds back on itself (a rim fillet over rounded corners
+  no larger than it).
 - The tool (`loft.rs`) is a prism of ruled B-spline faces through each section's outline: the chord
   between the feet overhanging both by `OVERHANG` of its length (crossing the faces transversally),
   an apex `APEX_REACH` out along the feet's normal bisector (into the body for a concave edge), and
@@ -686,10 +695,11 @@ paths:
   of its length either side of the meeting, leaves the face, so a foot lying along an edge or
   touching a corner of it does not cross: feet meeting exactly across a face use it up, a skirt's
   fill meeting a rim chamfer, two top edges of a block chamfered or filleted half its width each
-  into a ridge or a half round), whose foot crosses another blend's on that face (`feet.rs`; edges sharing a vertex excepted). An edge
-  whose faces meet back to back (opposite normals, where two bores touch) is `BackToBack`, since no
-  size fits there. A sample past the plane of a flat face at one of the edge's ends
-  (`end_planes`) fits whatever face it lands on, since that end extends or clips the tool there.
+  into a ridge or a half round), whose foot crosses another blend's on that face (`feet.rs`; edges
+  sharing a vertex excepted). An edge whose faces meet back to back (opposite normals, where two
+  bores touch) is `BackToBack`, since no size fits there. A sample past the plane of a flat face at
+  one of the edge's ends (`end_planes`) fits whatever face it lands on, since that end extends or
+  clips the tool there.
 - Convex tools are lifted clear of the faces they cut and subtracted; concave ones are flush and
   added. All concave edges go first, then the convex ones are re-found by reference in the filled
   solid (errors about unchosen edges of the filled solid are `AfterFill` without an id). One not
@@ -753,14 +763,15 @@ paths:
   in the planes' normals turned to face away from the tool (`away_from_tool`): outward for a
   convex corner, whose tool lies in the material, inward for a concave one, whose tool lies in
   the air, so one construction serves both.
-- A straight edge whose ball corners' setbacks at its two ends meet within the resolution is used
-  up by the corners and has no tool of its own (`Span::UsedUpByCorners`); setbacks passing each
-  other are `TooLarge`. A 4 mm pocket's corners and floor edges filleted 2 mm so fill it to a bore
-  over a hemisphere, the four ball corners sharing one sphere, and with its rim edges too the rim
-  is carried onto the bore's circle (`carried_onto_bevels`) and rounded into a torus meeting the
-  hemisphere tangentially, the walls used up (`fills_using_up_a_pocket_s_walls_carry_its_rim_onto_the_corner_bevels`).
-  The corner rounds touch each other along the walls' middles, so united in pairs they are
-  `NonManifold` and stay apart, and each is added to the body alone.
+- A straight edge whose ball corners' setbacks at its two ends meet within the resolution is used up
+  by the corners and has no tool of its own (`Span::UsedUpByCorners`); setbacks passing each other
+  are `TooLarge`. A 4 mm pocket's corners and floor edges filleted 2 mm so fill it to a bore over a
+  hemisphere, the four ball corners sharing one sphere, and with its rim edges too the rim is
+  carried onto the bore's circle (`carried_onto_bevels`) and rounded into a torus meeting the
+  hemisphere tangentially, the walls used up
+  (`fills_using_up_a_pocket_s_walls_carry_its_rim_onto_the_corner_bevels`). The corner rounds touch
+  each other along the walls' middles, so united in pairs they are `NonManifold` and stay apart, and
+  each is added to the body alone.
 - A straight edge filleted, alone at its vertex, with the radius of the two earlier cylinder
   fillets that rise from its faces there and rest on one flat face (`after_blends`: the uprights
   of a box whose top edges were filleted at the same radius, convex, or the corners of a pocket
@@ -1123,12 +1134,13 @@ paths:
     never held to lie inside the closing as a shrinking face is (`Collapses::closes_over` skips it),
     since the gap may close outward (a convex fillet) or inward (a concave one).
 - Which edges vanish is chosen per face (`candidates`): pairs of non-adjacent edges of its loop
-  whose two sides lie beyond kept faces other than itself that are not parallel planes, the
-  shortest across first (a fillet's or chamfer's ends), then every edge (a corner patch closing to a
-  point, a chamfer's triangle or a fillet's sphere, whatever lies beyond). Combinations are tried in order, at most `MAX_TRIALS`, the first
-  that builds without a kept face vanishing wins; when several faces fail together each is tried
-  alone to name the culprit. Kept faces keep their names and origins (`Naming::Kept`), edges their
-  names, new edges `between` their faces; `find_crossing` then refuses faces crossing.
+  whose two sides lie beyond kept faces other than itself that are not parallel planes, the shortest
+  across first (a fillet's or chamfer's ends), then every edge (a corner patch closing to a point, a
+  chamfer's triangle or a fillet's sphere, whatever lies beyond). Combinations are tried in order,
+  at most `MAX_TRIALS`, the first that builds without a kept face vanishing wins; when several faces
+  fail together each is tried alone to name the culprit. Kept faces keep their names and origins
+  (`Naming::Kept`), edges their names, new edges `between` their faces; `find_crossing` then refuses
+  faces crossing.
 - So a fillet or chamfer goes back to its sharp edge (a rim of fillets or mitred chamfers at once,
   every blend of a fully rounded or bevelled box with its corner patches),
   a hole's rim chamfer or round goes leaving the hole, a torus rim fillet of a drum goes, and a
@@ -1232,26 +1244,27 @@ paths:
 - A helix's pitch follows a `PitchLaw` (`coil/pitch.rs`; a coil's is `PitchLaw::even`), carried in
   `Winding` with the taper as `spread` (radial growth per unit of rise), so radius and height both
   follow the law's rise. `HelixSpec::final_pitch` makes it `progressive`: linear in angle from the
-  pitch to the final pitch over all the turns. `HelixSpec::ends` (`HelixEnds { turns, pitch,
-  change }`) makes it `closed_ends`: the end pitch for `turns` at each end, changing linearly in
-  angle to the pitch (to the final pitch at the far end) over `change` turns (`HelixEnds::
-  with_default_change` uses `END_CHANGE_TURNS`, half a turn), so the pitch is continuous. Pieces are cut at the law's
-  breaks (`faces::pieces_through`, each stretch between breaks in `ceil` equal pieces of at most a
-  turn), so the law is linear across every span: span ends lie at the exact rise (the integral of
-  the pitch) and the middle control at the start's rise plus `half · pitch(start) / 2π`
-  (`PitchLaw::middle_rise`), which equals the end's rise less `half · pitch(end) / 2π`, so the legs
-  either side of every joint match and the curve is C1 (for an even law the old net exactly).
-  `HelixSpec::height`, `point_at` (the law's analytic rise) and `body_start` (where the end
-  pitch has changed) follow the law; `HelixPitch` (`ends` and `final_pitch`) solves the sizing: the
-  height is the ends' turns at the end pitch plus the rest at the mean of the pitch and final
-  pitch (`height`, `pitch_for` giving the start pitch, `turns_for`). Refusals: an end pitch or
-  final pitch not above the resolution `NoPitch`, end turns neither zero nor at least
-  `LEAST_COIL_TURNS` `EndTurns`, a change under `LEAST_COIL_TURNS` `EndChange`, ends taking more
-  turns than the helix makes or leaving fewer than `LEAST_COIL_TURNS` between them `EndsTooLong`,
-  and ends taking every turn of a helix whose final pitch differs `ProgressionWithoutBody`. `HelixSpec::table` (`PitchStop { turns, pitch }`) is a table of pitches
+  pitch to the final pitch over all the turns. `HelixSpec::ends` (`HelixEnds { turns, pitch, change
+  }`) makes it `closed_ends`: the end pitch for `turns` at each end, changing linearly in angle to
+  the pitch (to the final pitch at the far end) over `change` turns
+  (`HelixEnds::with_default_change` uses `END_CHANGE_TURNS`, half a turn), so the pitch is
+  continuous. Pieces are cut at the law's breaks (`faces::pieces_through`, each stretch between
+  breaks in `ceil` equal pieces of at most a turn), so the law is linear across every span: span
+  ends lie at the exact rise (the integral of the pitch) and the middle control at the start's rise
+  plus `half · pitch(start) / 2π` (`PitchLaw::middle_rise`), which equals the end's rise less `half
+  · pitch(end) / 2π`, so the legs either side of every joint match and the curve is C1 (an even law
+  gives the plain coil's net exactly). `HelixSpec::height`, `point_at` (the law's analytic rise) and
+  `body_start` (where the end pitch has changed) follow the law; `HelixPitch` (`ends` and
+  `final_pitch`) solves the sizing: the height is the ends' turns at the end pitch plus the rest at
+  the mean of the pitch and final pitch (`height`, `pitch_for` giving the start pitch, `turns_for`).
+  Refusals: an end pitch or final pitch not above the resolution `NoPitch`, end turns neither zero
+  nor at least `LEAST_COIL_TURNS` `EndTurns`, a change under `LEAST_COIL_TURNS` `EndChange`, ends
+  taking more turns than the helix makes or leaving fewer than `LEAST_COIL_TURNS` between them
+  `EndsTooLong`, and ends taking every turn of a helix whose final pitch differs
+  `ProgressionWithoutBody`. `HelixSpec::table` (`PitchStop { turns, pitch }`) is a table of pitches
   by turn instead: stops at the start's `pitch` and then each row, linear between them and constant
-  after the last (`PitchLaw::tabled`), refused with a final pitch (`TableWithOther`), rows
-  not strictly increasing from above zero (`TableOrder`) or past the turns (`TableBeyond`, shared
+  after the last (`PitchLaw::tabled`), refused with a final pitch (`TableWithOther`), rows not
+  strictly increasing from above zero (`TableOrder`) or past the turns (`TableBeyond`, shared
   `pitch::checked_table`); `HelixPitch::table` sizes it (height the law's rise, the start pitch
   solved from the rise's linearity in it, turns by inverting the rise stretch by stretch,
   `PitchLaw::turns_for`). With closed ends the law is `PitchLaw::closed_ends_tabled`: the end pitch
@@ -1259,8 +1272,9 @@ paths:
   (`body_start`), the last row's pitch held to the end of the body, the change to the end pitch and
   the far end turns; rows past the body's turns are `TableBeyondEnds`. `HelixPitch` sizes it as the
   ends' rise (`2 * end_turns + change` turns at the end pitch plus the two changes) plus the table's
-  over the body, and `turns_for` solves the body's turns and adds the ends'. A sweep along it keeps the screw motion's
-  placement, so its section keeps the lean to the axis it starts with where the pitch changes.
+  over the body, and `turns_for` solves the body's turns and adds the ends'. A sweep along it keeps
+  the screw motion's placement, so its section keeps the lean to the axis it starts with where the
+  pitch changes.
 - `spiral(SpiralSpec)` (`coil/spiral.rs`) winds a flat (Archimedean) spiral in the frame's plane:
   radius from the inner `radius` growing by `pitch` a turn, `hand`, `start_angle` and pieces as a
   helix's (`HelixTurn`s winding about the frame's normal, so a sweep or pipe follows it as a
@@ -1276,13 +1290,16 @@ paths:
   pieces are cut at the law's breaks as a helix's, so no span straddles a change of slope, and
   `Shape` carries the spec with its law through the fit. A table with a final pitch is
   `TableWithFinalPitch`, rows out of order or past the turns `TableOrder` and `TableBeyond`.
-  `SpiralSpec` is no longer `Copy` (the table is a `Vec`).
-  `SpiralSpec::point_at`, `radius_at`, `outer_radius` and `length` (the closed form of its arc
-  length for an even pitch, else Simpson over each stretch between the law's breaks) are
-  analytic; `turns_clear_of(across)` and `least_pitch_for(across)` say whether a
-  section that wide in the spiral's plane keeps its turns apart: the section square to the path
-  meets the meridian stretched by `sqrt(r² + b²) / r` (b the pitch over a turn), worst at the inner
-  turn and the one outside it, plus the coil's `LEAST_GAP`. With a changing pitch they judge the narrowest pitch (`narrowest_pitch`) against a bound holding wherever the turns lie: a turn's separation is at least the narrowest pitch, and the stretch is bounded by the widest pitch at the inner radius, so `least_pitch_for` is `across * sqrt(r0² + (widest / 2π)²) / r0` plus the gap. Refusals: non-finite values, no
+  `SpiralSpec` is not `Copy` (the table is a `Vec`). `SpiralSpec::point_at`, `radius_at`,
+  `outer_radius` and `length` (the closed form of its arc length for an even pitch, else Simpson
+  over each stretch between the law's breaks) are analytic; `turns_clear_of(across)` and
+  `least_pitch_for(across)` say whether a section that wide in the spiral's plane keeps its turns
+  apart: the section square to the path meets the meridian stretched by `sqrt(r² + b²) / r` (b the
+  pitch over a turn), worst at the inner turn and the one outside it, plus the coil's `LEAST_GAP`.
+  With a changing pitch they judge the narrowest pitch (`narrowest_pitch`) against a bound holding
+  wherever the turns lie: a turn's separation is at least the narrowest pitch, and the stretch is
+  bounded by the widest pitch at the inner radius, so `least_pitch_for` is
+  `across * sqrt(r0² + (widest / 2π)²) / r0` plus the gap. Refusals: non-finite values, no
   radius or pitch, turns out of range, a reach past `MAX_SIZE`. `coil/spiral_tests.rs` holds its
   points to the spiral, its length to the closed form, and a pipe along it to a valid watertight
   solid of the volume the screw motion's flux gives.

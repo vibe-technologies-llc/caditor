@@ -85,36 +85,35 @@ Each past fix was reversed in the source and the suites run; a mutation that sur
 property or a pinned input.
 
 - The stale parameter fingerprint of a parameter derived from a measurement (`988545dd`) fails the
-  incremental suite at seed 12, the 13th case, once `addition` offers the chain (`derived_chain`: a
-  measurement keeping `measured`, `derived = measured + spare`, a datum point offset by `derived`);
-  before it, 2,000 and 6,000 random cases passed. `stale-parameter-derived-from-a-measurement.bin`
-  replays that case. Seed 395 once looked like a catch; it was a sketch with free degrees of
-  freedom solved differently warm and fresh, which is by design, so sketch geometry is compared only
-  for fully constrained sketches.
+  incremental suite at seed 12 only once `addition` offers the chain (`derived_chain`: a measurement
+  keeping `measured`, `derived = measured + spare`, a datum point offset by `derived`); 2,000 and
+  6,000 random cases passed without it. `stale-parameter-derived-from-a-measurement.bin` replays
+  it. Seed 395 looked like a catch but was a sketch with free degrees of freedom solved differently
+  warm and fresh, which is by design, so sketch geometry is compared only for fully constrained
+  sketches.
 - A failure's words naming a feature that a face reference only mentions (the pattern or maker of
   the face's origin, deleted or renamed since) survived until the key held `dependencies()` names
   rather than `features()` names (seed 95, `stale-origin-name-in-a-failure.bin`).
-- A healing kept the whole feature it checked, so a feature hidden since its references were
-  healed compared unequal to the fresh pass's (seed 1652, `stale-visibility-in-a-healing.bin`);
-  `Healing` now keeps only the feature's id and the kind it checked.
-- A failure naming the feature that consumed a body it uses kept that name after the consumer was
-  suppressed (seed 9268, `stale-consumer-in-a-failure.bin`), until the key's upstream held every
-  feature of the view, the consumers of its bodies included.
+- A healing keeping the whole feature it checked made a feature hidden since its references were
+  healed compare unequal to the fresh pass's (seed 1652, `stale-visibility-in-a-healing.bin`);
+  `Healing` keeps only the feature's id and the kind it checked.
+- A failure naming the feature that consumed a body kept that name after the consumer was suppressed
+  (seed 9268, `stale-consumer-in-a-failure.bin`) until the key's upstream held every feature of the
+  view, the consumers of its bodies included.
 - The undo that could not be applied around configurations and moves (`b94cd16b`) fails the undo,
   save, soundness and recompute suites alike, with the generator's `check_inverse` naming the edit.
 - An exact mass reading short where a face falls back to its mesh failed the boolean volumes at
   seed 6413 of the stress job (intersection plus difference 3108.31 against 3111.06): the
   difference's torus face missed the boundary integral's tolerance and took its triangles at the
-  suite's `CHORD`, 2.75 short, while the boolean itself was right. Accepting a boundary piece
-  within `BOUNDARY_NOISE` fixed it (`kernel.md`); `kernel_tests.rs` replays the seed and asserts no
-  face of its union, intersection or difference is meshed.
+  suite's `CHORD`, 2.75 short, while the boolean was right. Accepting a boundary piece within
+  `BOUNDARY_NOISE` fixed it (`kernel.md`); `kernel_tests.rs` replays the seed and asserts no face of
+  its union, intersection or difference is meshed.
 - A sampled loop winding against its curves failed both kernel suites at seed 4853 of the stress
   job ("the edge 0->2 has no opposite"): a quarter revolve of a 0.005 mm wide sliver between two
-  crossing pieces of one spline, whose end cap's single chord of one piece passed beyond the
-  other's samples, so the cap's triangles faced the same way as the revolved faces'. Parting
-  such a loop like a crossing fixed it (`kernel-tessellation.md`); `kernel_tests.rs` replays the
-  seed through the soundness of the solid, of its unions and difference, and the volume
-  identities.
+  crossing pieces of one spline, whose end cap's single chord of one piece passed beyond the other's
+  samples, so the cap's triangles faced the same way as the revolved faces'. Parting such a loop
+  like a crossing fixed it (`kernel-tessellation.md`); `kernel_tests.rs` replays the seed through
+  the soundness of the solid, of its unions and difference, and the volume identities.
 - The menu bar's gear dropping its command (`49903142`) fails the button sweep and the harness's
   dropped-command guard in `app-tests.md`, with no test written for the gear.
 - Layout regressions of a side panel (`73c8123c`, the parameter table's names) are caught only by

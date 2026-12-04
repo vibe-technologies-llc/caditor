@@ -17,24 +17,23 @@ paths:
   not the workflow's name: inside a called workflow `github.workflow` is the caller's, and GitHub
   would take the release's own group as a deadlock and cancel it.
 - Tests run under cargo-nextest (`cargo nextest run --profile ci`, `build.md`), `--locked`, with
-  `CADITOR_REQUIRE_GPU=1` on lavapipe (without it the offscreen render tests skip). The `ci` profile
-  never stops at the first failure and ends a test still running after twenty minutes. Clippy runs
-  `--all-features` so the `fuzzing` modules are linted. Also: `rust-formatter --check`, `cargo deny` on the root and fuzz workspaces, a snapshot archive checked by
-  `packaging/check-install.sh`, the `.deb`, `.rpm` and AppImage built from it by
-  `packaging/build-packages.sh` and checked (every file of the archive, `THIRD-PARTY-NOTICES.txt`
-  included, must be in each), the `.deb` installed and removed with `apt-get` by
-  `packaging/check-packages.sh --install`, and a minute of fuzzing per target.
+  `CADITOR_REQUIRE_GPU=1` on lavapipe (without it the offscreen render tests skip). Clippy runs
+  `--all-features` so the `fuzzing` modules are linted. Also: `rust-formatter --check`, `cargo deny`
+  on the root and fuzz workspaces, a snapshot archive checked by `packaging/check-install.sh`, the
+  `.deb`, `.rpm` and AppImage built from it by `packaging/build-packages.sh` and checked (every file
+  of the archive, `THIRD-PARTY-NOTICES.txt` included, must be in each), the `.deb` installed and
+  removed with `apt-get` by `packaging/check-packages.sh --install`, and a minute of fuzzing per
+  target.
 - `fuzz-build` builds every fuzz target once (`cargo fuzz build`), keeping `fuzz/target` and the
   cargo registry under `fuzz-build-<toolchain>-<lock hash>` so registry dependencies are not
   rebuilt, and uploads the binaries as one `fuzz-targets` artifact: a zstd tarball, since a zip
   drops the executable bit. Each `fuzz` matrix job `needs` it, downloads the artifact and runs its
   one binary directly with `ASAN_OPTIONS=detect_odr_violation=0` and the `-artifact_prefix` that
-  `cargo fuzz run` sets: no Rust, no `cargo-fuzz`, no build cache. A job that ran `cargo fuzz run`
-  itself spent four minutes extracting the 8-10 GB build cache and 13 more recompiling every
-  workspace crate and its target, since a fresh checkout's file times are newer than the cached
-  fingerprints, which with a minute of fuzzing met the 20-minute limit. The `Fuzz` step has its own
-  10-minute timeout and the job 15, so a hang fails the step with its log instead of cancelling
-  the job.
+  `cargo fuzz run` sets: no Rust, no `cargo-fuzz`, no build cache. Running `cargo fuzz run` in each
+  job cost four minutes extracting the 8-10 GB build cache and 13 recompiling every workspace
+  crate (a fresh checkout's file times are newer than the cached fingerprints), which with a
+  minute of fuzzing met the 20-minute limit. The `Fuzz` step has its own 10-minute timeout and the
+  job 15, so a hang fails the step with its log instead of cancelling the job.
 - The check job runs cargo as the unprivileged `builder` user (`as-builder`), since root ignores the
   file modes the unreadable-file tests rely on, with its own `XDG_RUNTIME_DIR=/run/user/1001` (Mesa's
   Vulkan stack probes for Wayland and libwayland prints an error each time when unset). It fails if
@@ -74,8 +73,9 @@ paths:
   handful of named release runs gain nothing from a process each) and fails when fewer ran than were
   named, so a renamed test cannot leave the job green running nothing.
   `random_placements_of_every_fixture` asserts every boolean of its seed succeeds. An ignored test
-  pinning a known failure (`vertical_edges_are_rounded_after_the_top_rim_is_chamfered`) or only
-  timing (`display_mesh_costs`) is left out.
+  pinning a known failure
+  (`a_closed_spline_tangent_to_a_line_at_a_fit_point_held_on_it_stays_put_when_solved_again`) or
+  only timing (`display_mesh_costs`) is left out.
 - `deny.toml` resolves both release targets, Linux and Windows.
 - Ubuntu 22.04's `desktop-file-validate` rejects keys newer than its spec; `caditor.desktop` uses only
   keys it knows.
@@ -114,14 +114,18 @@ paths:
   `fuzz/fuzz_targets`. CI runs them with `--target x86_64-unknown-linux-gnu`: the released cargo-fuzz
   binary is built for musl and would otherwise build for musl, which AddressSanitizer refuses.
 - Byte targets feed parsers and loaders (expression, DXF, SVG, model files, journal, zstd, STEP,
-  meshes, preferences, recent files, parameter files, configuration files, environment pictures, and `mcp`: JSON-RPC lines through the MCP server's reader and
-  tool argument decoding, `caditor::fuzzing::mcp_lines`); `model_sealed` and the resealed journal target recompute chunk
-  checksums so the decoders behind them are reached, while `journal_torn` leaves a damaged tail torn.
-- Structured targets (`profile_sweep`, `boolean`, `sketch_solve`, `sketch_edit`, `document`, `save_load`) decode bytes
-  with `arbitrary::Unstructured` through the generators in `crates/caditor-checks` (`checks.md`), biased to near-coincident and
-  aligned geometry. They hold the invariants of their subject: an `Ok` solid validates, each
-  transaction is undone exactly by its inverse, every saved version loads back.
-- The document generators (`crates/caditor-checks/src/document/`) make every `Edit` variant and every feature kind:
+  meshes, preferences, recent files, parameter files, configuration files, environment pictures,
+  and `mcp`: JSON-RPC lines through the MCP server's reader and tool argument decoding,
+  `caditor::fuzzing::mcp_lines`); `model_sealed` and `journal` recompute chunk checksums
+  (`fuzzing::reseal`) so the decoders behind them are reached, while `journal_torn` leaves a
+  damaged tail torn.
+- Structured targets (`profile_sweep`, `boolean`, `sketch_solve`, `sketch_edit`, `document`,
+  `save_load`) decode bytes with `arbitrary::Unstructured` through the generators in
+  `crates/caditor-checks` (`checks.md`), biased to near-coincident and aligned geometry. They hold the invariants of their subject: an
+  `Ok` solid validates, each transaction is undone exactly by its inverse, every saved version
+  loads back.
+- The document generators (`crates/caditor-checks/src/document/`) make every `Edit` variant and
+  every feature kind:
   `addition` (parameters, owned ones, a feature of each `Family`), `parameter_edit`, `tree_edit`
   (`SetFeatureKind` with a new kind of the feature's own family, groups, appearance), `sketch_edit`
   (projections, labels, active flags, placements with attachments, the builder's `add_projection`
@@ -151,10 +155,10 @@ paths:
   read through `caditor_sketch::fuzzing` (behind the crate's `fuzzing` feature, which
   `caditor-checks` turns on), with every entity in use still in the sketch. Splines of any size
   are offset, since an offset's work is bounded by `MAX_FIT_POINTS` (`sketch.md`).
-- Kernel and solver work runs under `WORK_BUDGET`, so slow inputs cancel instead of tripping
-  libFuzzer's timeout: the structured targets but `sketch_edit` (sketch edits take no interrupt)
-  and both STEP targets (`step`, `step_import`). Every
-  panic counts, including ones recompute would contain.
+- Kernel and solver work runs under `WORK_BUDGET` (3 s, `caditor-checks`), so slow inputs cancel
+  instead of tripping libFuzzer's timeout: the structured targets but `sketch_edit` (sketch edits
+  take no interrupt), plus `mesh`, `step` and `step_import`. Every panic counts, including ones
+  recompute would contain.
 - The byte entry points are `caditor_file::fuzzing` and `caditor::fuzzing`, behind their `fuzzing`
   features.
 - A byte input a target once timed out or crashed on is kept as a file in
@@ -167,8 +171,8 @@ paths:
   reads), seeded with a small picture of each format (`write_picture_fuzz_seeds`, checked by
   `picture_seeds_decode`); the document generators make reference images with a few bytes behind a
   PNG signature, since the document never decodes them.
-- A crash in a structured target (`document` first) is copied to `crates/caditor-checks/regressions/<suite>/`
-  and replayed by `cargo test` (`checks.md`); byte targets keep theirs in `crates/caditor-file/regressions`.
+- A crash in a structured target (`document` first) is copied to
+  `crates/caditor-checks/regressions/<suite>/` and replayed by `cargo test` (`checks.md`); byte targets keep theirs in `crates/caditor-file/regressions`.
 - `parameters` and `configurations` feed bytes (as lossy text) to `caditor_file::fuzzing::parameters`
   and `configurations`, then plan and apply the import twice into a document, the second time over
   what the first made; `environment` feeds `decode_environment` and holds the decoded size to the

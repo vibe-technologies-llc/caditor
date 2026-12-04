@@ -22,9 +22,9 @@ paths:
   palette commands refused with `Refusal::Off` naming how to turn it back on, no thread, no
   request. It also revokes and forgets a saved sign-in (`Cloud::configure`). `Section::Cloud` is not
   resettable, so Restore defaults never turns it back on.
-- caditor contacts a service only after the user clicks Sign in to it; a saved sign-in makes requests
-  from the next start on, nothing else does (`Cloud::start_restoring` reads one small file).
-  `cloud.on_home` keeps the cloud off Home while it stays in the manager and the palette.
+- caditor contacts a service only after the user clicks Sign in to it; a saved sign-in makes
+  requests from the next start on, nothing else does (`Cloud::start_restoring` reads one small
+  file). `cloud.on_home` keeps the cloud off Home while it stays in the manager and the palette.
 - Home itself is `onboarding.home` (Preferences › General › Starting and recent files, or Home's
   footer), read leniently, on by default. The footer follows it (`HomeView::opens_at_start`):
   Don't show Home when caditor starts while on, Show Home when caditor starts (keeping Home open)
@@ -39,46 +39,48 @@ a `Transport`; the app never speaks a service's protocol itself.
   `FolderRef`, `Folder` (sub-folders, `Design`s a service converts, and `Upload`s it stores as they
   are, each with an `UploadFormat` told from its file name: STEP, STL, OBJ, 3MF, DXF, SVG),
   `Version` (a design's saved version, `number` and time), `Part` (`PartId` and name, one body of a
-  design a service can convert alone; a `Design` says `has_parts`), `Translation` and `Download`, whose
-  strings only their provider reads. A `Folder` also names its `place`, the `FolderRef` a file can be
-  put in (a Fusion folder's own; none for a project top that lists several folders, and for an
-  Onshape version, which cannot change; an Onshape workspace is its own place). `Outgoing` (folder, file name, bytes) is what is sent and `Sent` (the name, a
-  `SendOutcome`, `Created` or `NewVersion { number }`, and what opening it needs: the `ItemId` and
-  `VersionId` Fusion made or found and the https `web_link` its answer carried, each absent when the
-  service does not say) what came of it. Ids are newtypes, never
-  positional.
+  design a service can convert alone; a `Design` says `has_parts`), `Translation` and `Download`,
+  whose strings only their provider reads. A `Folder` also names its `place`, the `FolderRef` a file
+  can be put in (a Fusion folder's own; none for a project top that lists several folders, and for
+  an Onshape version, which cannot change; an Onshape workspace is its own place). `Outgoing`
+  (folder, file name, bytes) is what is sent and `Sent` (the name, a `SendOutcome`, `Created` or
+  `NewVersion { number }`, and what opening it needs: the `ItemId` and `VersionId` Fusion made or
+  found and the https `web_link` its answer carried, each absent when the service does not say) what
+  came of it. Ids are newtypes, never positional.
 - `Provider` (`provider.rs`): `start_sign_in`/`finish_sign_in` (OAuth 2 with PKCE, `Redirect`,
-  `Callback`, `SignIn`), `refresh`, `revoke`, `account`, `workspaces`, `projects`, `root`,
-  `folder`, `versions` (a design's saved versions, newest first; none for a service whose versions
-  are folders), `parts` (a design's parts; empty by default) with `start_part_conversion` (one
-  part converted to STEP; `NotOffered` by default), the conversion trio `start_conversion` (the tip, or a chosen `Version`),
-  `poll_conversion`, `fetch`, `fetch_upload` (an `Upload` streamed as it is stored, with no
-  conversion), `send` (an `Outgoing` into a folder, with progress and stop),
-  `send_part_studio`/`poll_part_studio` (a service that can import the file as its own model
-  rather than store it: `NotOffered` by default; Onshape only) and
-  `thumbnail`
-  (a design's picture as the bytes the service sent, `Ok(None)` when it has none; the default is
-  none, so a service without one implements nothing). A service is one variant of `Service`
-  (`service.rs`, which also holds the words that differ: `company`, `app_name`, `project_name`,
-  `has_workspaces`) and one `Provider`: a new service is that variant, a module
-  mapping its projects, workspaces and STEP translation onto this vocabulary, one arm in
-  `Cloud::provider` and its copy in Home's `Wording`. `rest.rs` holds what Fusion and Onshape share:
-  the status-to-`Error` mapping, JSON reading, the bearer `get` and the token exchange.
-- `Transport` (`transport.rs`) is `send` (a bounded answer body, JSON or a
-  picture's bytes; a request is a GET, POST or PUT whose body is empty, a form, JSON, JSON:API
+  `Callback`, `SignIn`), `refresh`, `revoke`, `account`, `workspaces`, `projects`, `root`, `folder`,
+  `versions` (a design's saved versions, newest first; none for a service whose versions are
+  folders), `parts` (a design's parts; empty by default) with `start_part_conversion` (one part
+  converted to STEP; `NotOffered` by default), the conversion trio `start_conversion` (the tip, or a
+  chosen `Version`), `poll_conversion`, `fetch`, `fetch_upload` (an `Upload` streamed as it is
+  stored, with no conversion), `send` (an `Outgoing` into a folder, with progress and stop),
+  `send_part_studio`/`poll_part_studio` (a service that can import the file as its own model rather
+  than store it: `NotOffered` by default; Onshape only) and `thumbnail` (a design's picture as the
+  bytes the service sent, `Ok(None)` when it has none; the default is none, so a service without one
+  implements nothing). A service is one variant of `Service` (`service.rs`, which also holds the
+  words that differ: `company`, `app_name`, `project_name`, `has_workspaces`) and one `Provider`: a
+  new service is that variant, a module mapping its projects, workspaces and STEP translation onto
+  this vocabulary, one arm in `Cloud::provider` and its copy in Home's `Wording`. `rest.rs` holds
+  what Fusion and Onshape share: the status-to-`Error` mapping, JSON reading, the bearer `get` and
+  the token exchange.
+- `Transport` (`transport.rs`) is `send` (a bounded answer body, JSON or a picture's bytes; a
+  request is a GET, POST or PUT whose body is empty, a form, JSON, JSON:API
   (`application/vnd.api+json`), bytes or a `Multipart` of text fields and one file, whose boundary
   is random per upload and whose names reach the headers percent-encoded unless plain ASCII),
   `send_tracked` (the same for a multipart, reporting the body's bytes as they go out and stopping
-  when progress says so; `Network` streams it, other bodies fall back to `send`) and `fetch` (a streamed body into a sink with progress and stop); its errors are `TransportError`s. `Network` (`network.rs`) is
-  ureq over rustls with the pure-Rust graviola crypto provider and bundled roots: no OpenSSL, no
-  `ring`, no C. HTTPS only, at most five redirects, an answer capped at 16 MiB, a download at twice
-  its `Content-Length` plus 1 MiB (4 GiB when it gives none) as `TransportError::TooLarge`, separate timeouts
-  for answers, downloads and uploads (a request carrying bytes or a multipart, which also wait
-  for the body to go out), a `caditor/<version>` User-Agent and nothing else identifying.
-- `Client` (`client.rs`) holds a provider, a transport and the `Session`: it refreshes an
-  expiring session once under a lock (so two jobs never spend one refresh token twice), retries a
-  call once after a 401 and then says `Error::SignedOut`, and hands each renewed session to a
-  `Saved` callback after the lock is released, so a keyring unlock prompt holds no other job. `finish_sign_in` refuses a callback whose `state` is not the attempt's.
+  when progress says so; `Network` streams it, other bodies fall back to `send`) and `fetch` (a
+  streamed body into a sink with progress and stop); its errors are `TransportError`s. `Network`
+  (`network.rs`) is ureq over rustls with the pure-Rust graviola crypto provider and bundled roots:
+  no OpenSSL, no `ring`, no C. HTTPS only, at most five redirects, an answer capped at 16 MiB, a
+  download at twice its `Content-Length` plus 1 MiB (4 GiB when it gives none) as
+  `TransportError::TooLarge`, separate timeouts for answers, downloads and uploads (a request
+  carrying bytes or a multipart, which also wait for the body to go out), a `caditor/<version>`
+  User-Agent and nothing else identifying.
+- `Client` (`client.rs`) holds a provider, a transport and the `Session`: it refreshes an expiring
+  session once under a lock (so two jobs never spend one refresh token twice), retries a call once
+  after a 401 and then says `Error::SignedOut`, and hands each renewed session to a `Saved` callback
+  after the lock is released, so a keyring unlock prompt holds no other job. `finish_sign_in`
+  refuses a callback whose `state` is not the attempt's.
 - `Session` (`session.rs`), `Verifier` (`pkce.rs`), `Callback` and the text bodies of a `Request`
   (`Form`, `Json`, `JsonApi`: only their size) never print a secret, not even in `Debug`. A token
   endpoint's refusal of a refresh is `SignedOut`; of the first `authorization_code` grant,
@@ -111,16 +113,17 @@ made before `data:create` was added goes on working for everything but sending (
 403, worded as `Error::SendForbidden`, which says to ask for edit access or sign in again).
 
 - Account: the OIDC `userinfo`. Hubs, projects and folders: Data Management (`/project/v1`,
-  `/data/v1`), following `links.next` only when `rest::is_within` finds its scheme, host and port the API's (no userinfo, a look-alike host or another port never gets the bearer), at most
+  `/data/v1`), following `links.next` only when `rest::is_within` finds its scheme, host and port
+  the API's (no userinfo, a look-alike host or another port never gets the bearer), at most
   `MAX_PAGES`. A project with one top folder shows its contents, with several the folders. Only
   `items:autodesk.fusion360:Design` items are listed.
 - Import: the item's tip version (or the version the user chose from `…/items/{id}/versions`, whose
   `versionNumber` and `lastModifiedTime` make a `Version`), its id as an unpadded URL-safe base64
-  URN, a Model Derivative job to `step`, the manifest polled until the `step` derivative has a child with role `step`, then
-  that derivative streamed. The design's picture is the Model Derivative thumbnail
-  (`<urn>/thumbnail?width=200&height=200`, a PNG) of the same version URN; 404 and 202 (nothing
-  rendered yet) are no picture, not errors. Fusion's own file format is closed, so STEP through
-  Autodesk is the way a design comes in; it then goes through the ordinary STEP import.
+  URN, a Model Derivative job to `step`, the manifest polled until the `step` derivative has a child
+  with role `step`, then that derivative streamed. The design's picture is the Model Derivative
+  thumbnail (`<urn>/thumbnail?width=200&height=200`, a PNG) of the same version URN; 404 and 202
+  (nothing rendered yet) are no picture, not errors. Fusion's own file format is closed, so STEP
+  through Autodesk is the way a design comes in; it then goes through the ordinary STEP import.
 - Uploaded files: an `items` entry that is not a Fusion design and whose display name ends in a
   known `UploadFormat` extension (`Resource::entry`; hidden items and other kinds such as PDF are
   left out) is listed as an `Upload` beside the designs. `fetch_upload` asks the item's tip for
@@ -129,25 +132,25 @@ made before `data:create` was added goes on working for everything but sending (
   minutes) with the bearer, and streams that link without the bearer. A missing or malformed
   storage object, or a link absent or not https, is `Error::NoStoredFile`. No Model Derivative job
   is made.
-- Sending (`Provider::send`) follows Autodesk's Data Management upload flow for a file that is not
-  a Fusion design (`items:autodesk.core:File`), in order: the folder's contents are read for an item
+- Sending (`Provider::send`) follows Autodesk's Data Management upload flow for a file that is not a
+  Fusion design (`items:autodesk.core:File`), in order: the folder's contents are read for an item
   of the same display name (case-insensitive, a Fusion design never counts); `POST
   /data/v1/projects/{id}/storage` (JSON:API, the folder as `target`) makes the storage object
-  `urn:adsk.objects:os.object:<bucket>/<object>`;
-  `GET /oss/v2/buckets/{bucket}/objects/{object}/signeds3upload?parts=N&firstPart=1&minutesExpiration=60`
-  gives an `uploadKey` and N https links; each part (`PART_BYTES`, 5 MiB, the last may be
-  smaller) is PUT to its link without the bearer, with progress reported before the first part and
-  after each; `POST` to the same `signeds3upload` with `{"uploadKey"}` completes the object; then
-  `POST …/items` with the first version (`included`, storage as its relationship) makes the file,
-  or `POST …/versions` with the existing `item` and the storage makes a new version of it. A 403
-  is `SendForbidden`, a 409 `NameTaken` (a name Autodesk will not reuse), a part the storage
-  refuses or a completion that fails `UploadIncomplete`, a link count that is not the part count or
-  a non-https link `Unreadable`. The answer of the item or version `POST` is read for the `Sent`:
-  the created item's `data.id` with the first `included` version, or the found item's id with the
-  new version's `data.id`, and `links.webView.href` of the item, else of the version, kept only
-  when it is https and holds no whitespace. Onshape fills none of these. Progress returning false stops it with `Error::Stopped` before
-  the completion, so no item is made and the storage object it leaves behind is never listed. The
-  flow is tested only against the documented JSON shapes, like the rest of this module.
+  `urn:adsk.objects:os.object:<bucket>/<object>`; `GET
+  /oss/v2/buckets/{bucket}/objects/{object}/signeds3upload?parts=N&firstPart=1&minutesExpiration=60`
+  gives an `uploadKey` and N https links; each part (`PART_BYTES`, 5 MiB, the last may be smaller)
+  is PUT to its link without the bearer, with progress reported before the first part and after
+  each; `POST` to the same `signeds3upload` with `{"uploadKey"}` completes the object; then `POST
+  …/items` with the first version (`included`, storage as its relationship) makes the file, or `POST
+  …/versions` with the existing `item` and the storage makes a new version of it. A 403 is
+  `SendForbidden`, a 409 `NameTaken` (a name Autodesk will not reuse), a part the storage refuses or
+  a completion that fails `UploadIncomplete`, a link count that is not the part count or a non-https
+  link `Unreadable`. The answer of the item or version `POST` is read for the `Sent`: the created
+  item's `data.id` with the first `included` version, or the found item's id with the new version's
+  `data.id`, and `links.webView.href` of the item, else of the version, kept only when it is https
+  and holds no whitespace. Onshape fills none of these. Progress returning false stops it with
+  `Error::Stopped` before the completion, so no item is made and the storage object it leaves behind
+  is never listed.
 - The app registered with Autodesk is a deployment fact, not code: a public-client app with the
   Data Management and Model Derivative APIs and the callback
   `http://localhost:49617/callback` (`CALLBACK_PORT`). Its client ID reaches a build as
@@ -179,19 +182,19 @@ PKCE, so whether its server takes this has not been verified (`docs/DECISIONS.md
 - A project's root is its default workspace's Part Studios and assemblies
   (`/documents/d/{did}/w/{wid}/elements`), then sub-folders for its other branches
   (`/documents/d/{did}/workspaces`, "Branch X", by name) and its versions
-  (`/documents/d/{did}/versions?limit=50`, "Version X", newest `createdAt` first). A
-  `FolderId` is `w/<id>` or `v/<id>` (`Place`), and `folder` lists that place's elements
+  (`/documents/d/{did}/versions?limit=50`, "Version X", newest `createdAt` first). A `FolderId` is
+  `w/<id>` or `v/<id>` (`Place`), and `folder` lists that place's elements
   (`.../{w|v}/{id}/elements`), no deeper. A failing branch or version list leaves them out of the
-  root, never the designs. A `DesignId` is `<partstudios|assemblies>/<w|v>/<id>/<element>`,
-  since the translation endpoint needs all of them. A Part Studio's `Design` has `has_parts`, an
-  assembly's does not. Drawings are not offered; a blob element whose name ends in a known `UploadFormat` extension is an `Upload`
-  (`w|v/<id>/<element>`, `UploadPlace`), listed beside the designs. An element carries no date, so
-  a workspace's blobs are dated from `/documents/d/{did}/w/{wid}/documenthistory` (read only when
-  the workspace holds a blob of a known format): the entry whose `microversionId` is the element's
-  own gives `date`. A history that cannot be read, or has no such entry, leaves the blob undated;
-  only a lost sign-in or a rate limit fails the folder. A version's blobs are never dated. That the
-  element's `microversionId` matches a history entry is unverified against a live server
-  (`docs/DECISIONS.md`).
+  root, never the designs. A `DesignId` is `<partstudios|assemblies>/<w|v>/<id>/<element>`, since
+  the translation endpoint needs all of them. A Part Studio's `Design` has `has_parts`, an
+  assembly's does not. Drawings are not offered; a blob element whose name ends in a known
+  `UploadFormat` extension is an `Upload` (`w|v/<id>/<element>`, `UploadPlace`), listed beside the
+  designs. An element carries no date, so a workspace's blobs are dated from
+  `/documents/d/{did}/w/{wid}/documenthistory` (read only when the workspace holds a blob of a known
+  format): the entry whose `microversionId` is the element's own gives `date`. A history that cannot
+  be read, or has no such entry, leaves the blob undated; only a lost sign-in or a rate limit fails
+  the folder. A version's blobs are never dated. That the element's `microversionId` matches a
+  history entry is unverified against a live server (`docs/DECISIONS.md`).
 - Import: a `translations` request with `formatName: STEP` and `storeInDocument: false` (the
   document is never changed), `Translation::source` being `<document>/<translation>`, polled until
   `requestState` is `DONE` with a `resultExternalDataIds` entry, then
@@ -235,11 +238,11 @@ PKCE, so whether its server takes this has not been verified (`docs/DECISIONS.md
 
 ## The app service (`cloud.rs`)
 
-- `Cloud` lives in `Workspace`, one `Connection` per `Service` (Fusion 360, Onshape) with a typed `Link`: `Off`,
-  `Starting`, `SignedOut`, `SigningIn`, `Linked`. `Linked` holds `Load<T>`s (`Idle`, `Loading`,
-  `Ready`, `Failed`) for the account, hubs, projects and each folder, plus the running `Import`.
-  The UI reads `&Cloud` and returns `CloudCommand`s as `Action::Cloud`; `app::perform` runs them
-  and the actions they answer with, and `app::show` polls it each frame.
+- `Cloud` lives in `Workspace`, one `Connection` per `Service` (Fusion 360, Onshape) with a typed
+  `Link`: `Off`, `Starting`, `SignedOut`, `SigningIn`, `Linked`. `Linked` holds `Load<T>`s (`Idle`,
+  `Loading`, `Ready`, `Failed`) for the account, hubs, projects and each folder, plus the running
+  `Import`. The UI reads `&Cloud` and returns `CloudCommand`s as `Action::Cloud`; `app::perform`
+  runs them and the actions they answer with, and `app::show` polls it each frame.
 - Every request is a thread of its own (`Courier::spawn`, named `cloud`) under `catch_unwind`; the
   answer is an `Event` carrying the connection's generation, which a sign-out, refresh or hub
   change bumps, so a late answer is dropped. A thread that cannot start is a `Failure::Spawn`
@@ -249,42 +252,43 @@ PKCE, so whether its server takes this has not been verified (`docs/DECISIONS.md
   `xdg-open` or `gio`, `rundll32 url.dll,FileProtocolHandler`), wait up to five minutes, trade the
   code, save the session. Cancel stops the wait. A sign-in or refresh finishing after Cancel, Sign
   out, a changed client ID or turning cloud off never keeps its session: each service has a
-  `Keeping` generation that `Cloud::leave` retires on the UI thread (an atomic, never a lock)
-  before queueing the forget. The sign-in job and the client's `Saved` callback save through a
-  `Keeper` holding the `Ticket` of the generation they started in; `SessionStore::save` compares it
-  under the store's lock and drops a save of a retired ticket (`Kept::Late`), and the job or the
-  callback then revokes that session at the service (`jobs::revoke_late`). `forget(through)` (and
-  `load`) takes the same lock, so a save already inside the keyring finishes first and is then removed, and it
+  `Keeping` generation that `Cloud::leave` retires on the UI thread (an atomic, never a lock) before
+  queueing the forget. The sign-in job and the client's `Saved` callback save through a `Keeper`
+  holding the `Ticket` of the generation they started in; `SessionStore::save` compares it under the
+  store's lock and drops a save of a retired ticket (`Kept::Late`), and the job or the callback then
+  revokes that session at the service (`jobs::revoke_late`). `forget(through)` (and `load`) takes
+  the same lock, so a save already inside the keyring finishes first and is then removed, and it
   leaves alone a session saved with a ticket at or after `through`, so a forget queued behind a new
   sign-in never removes it. A sign-in whose job saved before the retirement reaches the UI as an
   attempt no longer current and is revoked by a courier job. Leaving a service that is signing in or
   still restoring forgets its saved sign-in too, whatever `revoke` says.
-- The hub a user chooses is remembered in `<state>/cloud/<service>-hub.json` (written atomically
-  by a job on the courier, read by the job that lists the hubs). After a restart or Refresh the
-  hub in use wins, then the remembered one if it is still listed, then `first_workspace` (the team
-  hub first); a vanished hub keeps its file, so it returns with the hub. Only a deliberate choice writes it (`ChooseWorkspace`, never the automatic pick); an
-  explicit sign-out or turning cloud off deletes it with the session, an ended sign-in does not.
-- Upload to Fusion 360 and open online (`CloudOpenInFusion`, `CloudCommand::OpenInFusion`; File › Cloud,
-  File › Export and the palette, gated by `Cloud::can_open_in_fusion` and
+- The hub a user chooses is remembered in `<state>/cloud/<service>-hub.json` (written atomically by
+  a job on the courier, read by the job that lists the hubs). After a restart or Refresh the hub in
+  use wins, then the remembered one if it is still listed, then `first_workspace` (the team hub
+  first); a vanished hub keeps its file, so it returns with the hub. Only a deliberate choice writes
+  it (`ChooseWorkspace`, never the automatic pick); an explicit sign-out or turning cloud off
+  deletes it with the session, an ended sign-in does not.
+- Upload to Fusion 360 and open online (`CloudOpenInFusion`, `CloudCommand::OpenInFusion`; File ›
+  Cloud, File › Export and the palette, gated by `Cloud::can_open_in_fusion` and
   `Files::cloud_send_availability`, so a refusal names its reason before anything is exported) is
   the ordinary send with a `Destination` whose `after` is `AfterSend::OpenOnTheWeb`. The folder is
   remembered per hub, in memory in `Linked::destinations` and in
-  `<state>/cloud/fusion-destination.json` (`SessionStore`, a list of hub, project, folder and
-  folder name written atomically by a courier job, each write carrying a sequence so a late older
-  write is skipped, read by the job that lists the hubs and never overriding what this run already
-  holds). It is remembered when a send with `after` starts from the manager's Send and open in
-  Fusion 360 button (primary when the dialog was opened by the command with nothing remembered;
-  the manager says which folder the command sends to). With a folder remembered for the hub in
-  use the command runs `FileCommand::SendToCloud` at once; with none it opens the manager
-  (`ShowCloudToOpen`). The decision to keep it per hub in the state directory, not in the model
-  file or the preferences, is recorded as open in `docs/DECISIONS.md`. Sign-out and turning cloud
-  off delete the file with the hub's.
+  `<state>/cloud/fusion-destination.json` (`SessionStore`, a list of hub, project, folder and folder
+  name written atomically by a courier job, each write carrying a sequence so a late older write is
+  skipped, read by the job that lists the hubs and never overriding what this run already holds). It
+  is remembered when a send with `after` starts from the manager's Send and open in Fusion 360
+  button (primary when the dialog was opened by the command with nothing remembered; the manager
+  says which folder the command sends to). With a folder remembered for the hub in use the command
+  runs `FileCommand::SendToCloud` at once; with none it opens the manager (`ShowCloudToOpen`). The
+  decision to keep it per hub in the state directory, not in the model file or the preferences, is
+  recorded as open in `docs/DECISIONS.md`. Sign-out and turning cloud off delete the file with the
+  hub's.
 - The Export dialog has the command as an Upload to Fusion 360 button beside Open in OrcaSlicer
   (`ExportCommand::OpenInFusion`, `export::FUSION_LABEL`). `Files` cannot start a cloud send, so
   `files::show` turns the outcome into `Export(Hide)` and `CloudCommand::OpenInFusion` and nothing
-  reaches `Files::perform`. `app::show` hands it the command's own verdict (`Cloud::can_open_in_fusion`
-  then `Files::cloud_send_availability`): no button with cloud off, the button disabled with the
-  reason (or the dialog's own blocker) otherwise.
+  reaches `Files::perform`. `app::show` hands it the command's own verdict
+  (`Cloud::can_open_in_fusion` then `Files::cloud_send_availability`): no button with cloud off, the
+  button disabled with the reason (or the dialog's own blocker) otherwise.
 - A send of a model with no file asks for the name first, as nothing else names it, whether it
   opens (`Destination::opening`) or not and for either service and either `SendAs`:
   `Files::send_to_cloud` checks `cloud_send_availability` and then holds a `CloudNaming`
@@ -314,29 +318,32 @@ PKCE, so whether its server takes this has not been verified (`docs/DECISIONS.md
   when no keyring takes it. `save` writes the keyring and then removes any file; when the keyring
   fails it writes the file. `load` reads a file first, since a file is by construction newer than
   any keyring entry (it exists only because a keyring write failed, and a refresh token is spent
-  once): it moves the file into the keyring and deletes it on success, and keeps it while the keyring
-  cannot take it. With no file it reads the keyring; an unreachable keyring is no sign-in, never an
-  error. A damaged file or entry is dropped, not fatal. `forget` removes both; a keyring that is
-  absent (no bus, no Secret Service, no default collection) is not an error, one that refuses
-  (locked and not unlocked, prompt dismissed) is logged, since the entry would sign the user in
-  again at the next start. Sign-out and turning cloud off revoke at the service (best effort) and
-  forget; a damaged file or entry is logged by line and column only, never its text; every keyring call, forgetting included, runs on a courier thread, never on the UI
-  thread (`Cloud::leave` spawns even when nothing is linked).
+  once): it moves the file into the keyring and deletes it on success, and keeps it while the
+  keyring cannot take it. With no file it reads the keyring; an unreachable keyring is no sign-in,
+  never an error. A damaged file or entry is dropped, not fatal. `forget` removes both; a keyring
+  that is absent (no bus, no Secret Service, no default collection) is not an error, one that
+  refuses (locked and not unlocked, prompt dismissed) is logged, since the entry would sign the user
+  in again at the next start. Sign-out and turning cloud off revoke at the service (best effort) and
+  forget; a damaged file or entry is logged by line and column only, never its text; every keyring
+  call, forgetting included, runs on a courier thread, never on the UI thread (`Cloud::leave` spawns
+  even when nothing is linked).
 - `<state>/cloud` (sessions, downloads, thumbnails, the outgoing file) is owner-only on Unix: every
-  folder made under it is mode 0700 (`cloud/private.rs`) and `SessionStore::load` closes one an older
-  version left open. Windows relies on the inheritance of the per-user state folder.
+  folder made under it is mode 0700 (`cloud/private.rs`) and `SessionStore::load` closes one an
+  older version left open. Windows relies on the inheritance of the per-user state folder.
 - An import is one job (`ImportJob`) of an `ImportItem`: a `Design` (the tip), a `Version` of a
-  design, a `Part` of one, or an `Upload`. A design, version or part is converted, polled every two seconds for ten
-  minutes at most, and streamed; an upload is streamed straight (`Client::fetch_upload`, progress
-  `Stage::Downloading` only). Either goes to `<state>/cloud/downloads/<id hash>/<name>.<ext>`
-  through a hidden `.part` file, fsync, rename (a name is cut to 200 bytes at a character boundary, and a Windows device name such as `CON` or `COM1` gets a `_` prefix), then the newest `KEPT_DESIGNS` are kept (`.step`
-  for a design, `Name vN.step` for a version, `Design - Part.step` for a part, the upload's own
-  name with its format's extension). The hash covers project, item id and, for a version, the
-  version id, for a part, the part id, so a version or a part never replaces the tip's file. One runs at a time; Cancel stops it between and inside steps. The finished file
-  reaches the model as `FileCommand::Drop`, so every import rule in `app-files.md` applies (the
-  extension picks STEP, mesh or drawing import; report, placement, one change per body, Reload
-  import from its file); a refused drop leaves the file where it is. A file is named after its
-  item so the body is.
+  design, a `Part` of one, or an `Upload`. A design, version or part is converted, polled every two
+  seconds for ten minutes at most, and streamed; an upload is streamed straight
+  (`Client::fetch_upload`, progress `Stage::Downloading` only). Either goes to
+  `<state>/cloud/downloads/<id hash>/<name>.<ext>` through a hidden `.part` file, fsync, rename (a
+  name is cut to 200 bytes at a character boundary, and a Windows device name such as `CON` or
+  `COM1` gets a `_` prefix), then the newest `KEPT_DESIGNS` are kept (`.step` for a design, `Name
+  vN.step` for a version, `Design - Part.step` for a part, the upload's own name with its format's
+  extension). The hash covers project, item id and, for a version, the version id, for a part, the
+  part id, so a version or a part never replaces the tip's file. One runs at a time; Cancel stops it
+  between and inside steps. The finished file reaches the model as `FileCommand::Drop`, so every
+  import rule in `app-files.md` applies (the extension picks STEP, mesh or drawing import; report,
+  placement, one change per body, Reload import from its file); a refused drop leaves the file where
+  it is. A file is named after its item so the body is.
 - Sending is one job (`SendJob`) of a `Shipment` (a `Destination` of service, folder and the
   folder's name for words, the file name and the exported STEP file), run at most one at a time per
   service (`Linked::sending`, `Send` with `SendStage`: `Starting`, `Uploading`, `Translating`,
@@ -346,17 +353,18 @@ PKCE, so whether its server takes this has not been verified (`docs/DECISIONS.md
   (Onshape's Send as a Part Studio button) `Client::send_part_studio`s and then polls
   `poll_part_studio` every two seconds for ten minutes at most (`Error::PartStudioTimedOut`),
   reporting `Translating`, Cancel stopping the wait between polls; the outcome is
-  `SendOutcome::PartStudio`, worded as a new Part Studio. Try again keeps the `SendAs`. On success the destination folder and the
-  project's root are dropped from `Linked` so the manager lists the new file, and a notice says
-  whether it is a new file or version N; a sign-in that has ended signs the connection out with a
-  notice; any other failure stays as `SendStage::Failed` with Try again, which exports again. The
-  model reaches the job through `files/cloud_send.rs`: `FileCommand::SendToCloud(Destination)` is
-  refused as opening in the slicer is (`CloudSendRefusal`: no body, all left out, an export
-  running, a recompute running, already preparing, no state folder), clears and makes
-  `<state>/cloud/outgoing/` on a job, exports the bodies chosen for export as STEP there with the
-  ordinary exporter (so its cancel, its left-out rules and its notices apply; a left-out body means
-  nothing is sent), and hands the file to `app::perform` through `Files::take_cloud_shipment`,
-  which runs `CloudCommand::Send`. `Cloud::can_send_anywhere` (cloud on, a signed-in service) gates the `CloudSend` command.
+  `SendOutcome::PartStudio`, worded as a new Part Studio. Try again keeps the `SendAs`. On success
+  the destination folder and the project's root are dropped from `Linked` so the manager lists the
+  new file, and a notice says whether it is a new file or version N; a sign-in that has ended signs
+  the connection out with a notice; any other failure stays as `SendStage::Failed` with Try again,
+  which exports again. The model reaches the job through `files/cloud_send.rs`:
+  `FileCommand::SendToCloud(Destination)` is refused as opening in the slicer is
+  (`CloudSendRefusal`: no body, all left out, an export running, a recompute running, already
+  preparing, no state folder), clears and makes `<state>/cloud/outgoing/` on a job, exports the
+  bodies chosen for export as STEP there with the ordinary exporter (so its cancel, its left-out
+  rules and its notices apply; a left-out body means nothing is sent), and hands the file to
+  `app::perform` through `Files::take_cloud_shipment`, which runs `CloudCommand::Send`.
+  `Cloud::can_send_anywhere` (cloud on, a signed-in service) gates the `CloudSend` command.
 - A design's versions (`Linked::versions`, `Load<Vec<Version>>` per `DesignId`) load only when the
   user opens them in the manager (`LoadVersions`; `ReloadVersions` after a failure) and are
   dropped by Refresh and by choosing another hub. A Part Studio's parts (`Linked::parts`,
@@ -405,11 +413,11 @@ PKCE, so whether its server takes this has not been verified (`docs/DECISIONS.md
   first advert shown also holds Cloud projects… and Turn off cloud features. Signed in, a header
   with hub and account (Sign out, Cloud projects…, Refresh; beside the title while the page is at
   least `HEADER_SIDE_BY_SIDE_WIDTH` points wide, else wrapping on a row under it, the account line
-  wrapping too) and a line per project,
-  `PROJECT_ROWS_ON_HOME` of them, each loading its root only once drawn (`LoadProject`), with the
-  newest designs as tiles (uploaded files are not shown on Home) that import on a click (the design's picture replaces the tile's icon once
-  it arrives) and `N more…` going to the manager. Tiles are disabled while an import runs, and the
-  import's progress, failure and Cancel sit at the head of the section.
+  wrapping too) and a line per project, `PROJECT_ROWS_ON_HOME` of them, each loading its root only
+  once drawn (`LoadProject`), with the newest designs as tiles (uploaded files are not shown on
+  Home) that import on a click (the design's picture replaces the tile's icon once it arrives) and
+  `N more…` going to the manager. Tiles are disabled while an import runs, and the import's
+  progress, failure and Cancel sit at the head of the section.
 - The manager (`Command::Cloud`, File › Cloud) is the window for everything outside Home:
   accounts (state pill, Sign in, Cancel, Sign out, Refresh, the last failure), then per signed-in
   service a hub combo (only where `Service::has_workspaces`), a project list beside a folder
@@ -441,12 +449,13 @@ carries it so tests inject `FakeKeyring` (reachable or not), and the UI tests of
 use an unreachable one. No test touches the real keyring.
 
 - Linux (`keyring/secret_service.rs`): the freedesktop Secret Service over `zbus` (the workspace's
-  zbus 6, already built for the portal), a new session-bus connection per call under `zbus::block_on`
-  on the calling job thread. `OpenSession` with the `plain` algorithm, the default collection
-  (`ReadAlias("default")`), items found by the attributes `application=caditor`, `kind=cloud-session`,
-  `service=<id>`; `CreateItem` replaces the entry. A locked collection is unlocked (`Unlock` and its
-  prompt, waited for at most two minutes and then dismissed by a helper thread, so a job never
-  waits forever); a prompt the user dismisses is `PromptDismissed` and the file is used.
+  zbus 6, already built for the portal), a new session-bus connection per call under
+  `zbus::block_on` on the calling job thread. `OpenSession` with the `plain` algorithm, the default
+  collection (`ReadAlias("default")`), items found by the attributes `application=caditor`,
+  `kind=cloud-session`, `service=<id>`; `CreateItem` replaces the entry. A locked collection is
+  unlocked (`Unlock` and its prompt, waited for at most two minutes and then dismissed by a helper
+  thread, so a job never waits forever); a prompt the user dismisses is `PromptDismissed` and the
+  file is used.
 - `plain` is chosen over the DH session (`dh-ietf1024-sha256-aes128-cbc-pkcs7`) deliberately. The
   secret then crosses only the user's own session bus, a Unix socket in the user's private runtime
   directory, to a daemon that holds it as the user; a process of that user could equally read the
@@ -472,17 +481,19 @@ dependency builds C.
 
 `caditor-cloud` tests every provider call against Autodesk- and Onshape-shaped JSON through
 `ScriptedTransport`, PKCE against RFC 7636, the listener over a real socket (both loopbacks, other
-states, a client that never finishes its request) and the client's refresh and retry.
-`FakeProvider::holding` stops the code exchange or a refresh at a `Hold` until the test releases
-it, and `FakeKeyring::hold_sets` does the same inside a keyring write, so the store's tests and
-`ui_tests/home.rs` drive each late-session order (Cancel or cloud off during the exchange, Cancel
-during the keyring write, sign-out during a refresh) with channels, never sleeps.
-`ui_tests/opening_in_fusion.rs` drives the open command with a `FakeProvider` and an injected
-`Opener` that records addresses, so no test starts a browser: the first run choosing a folder, the
-second making version 2 without asking, Cancel, a browser that fails, an answer without an address,
-a vanished folder, sign-out and the refusals. `ui_tests/home.rs` drives the app with a
-`FakeProvider` through a real loopback sign-in: the page, its order, one-click import into a model, failure and Try again, sending a model
-(a new file, then a new version, into an Onshape workspace, nothing sent without a body or from a project top, a refusal and
-Try again, the palette command, opt-out), restart, sign-out, opt-out (no call reaches the
-provider), the manager and Preferences. The live handshake
-with Autodesk's hosts is not part of any test; a run needs a registered app.
+states, a client that never finishes its request) and the client's refresh and retry. The live
+handshake with Autodesk's hosts is not part of any test; a run needs a registered app.
+
+- `FakeProvider::holding` stops the code exchange or a refresh at a `Hold` until the test releases
+  it, and `FakeKeyring::hold_sets` does the same inside a keyring write, so the store's tests and
+  `ui_tests/home.rs` drive each late-session order (Cancel or cloud off during the exchange, Cancel
+  during the keyring write, sign-out during a refresh) with channels, never sleeps.
+- `ui_tests/opening_in_fusion.rs` drives the open command with a `FakeProvider` and an injected
+  `Opener` that records addresses, so no test starts a browser: the first run choosing a folder, the
+  second making version 2 without asking, Cancel, a browser that fails, an answer without an
+  address, a vanished folder, sign-out and the refusals.
+- `ui_tests/home.rs` drives the app with a `FakeProvider` through a real loopback sign-in: the page,
+  its order, one-click import into a model, failure and Try again, sending a model (a new file, then
+  a new version, into an Onshape workspace, nothing sent without a body or from a project top, a
+  refusal and Try again, the palette command, opt-out), restart, sign-out, opt-out (no call reaches
+  the provider), the manager and Preferences.

@@ -17,53 +17,52 @@ paths:
   expansion, per object and per decoded shape, both added to the `tally` the refusal tests read),
   `MAX_DRAWING_POINTS`, and `MAX_FIT_WORK` (`TooManySplines`, the backstop for a parse nothing can
   cancel, such as the fuzz targets': `flatten` charges each spline it actually rebuilds by sampling
-  or `BSpline::through` the work `BSpline::fit_work` / `through_work` say it can take, samples
-  times the attempts at doubling control points, and refuses the drawing, DXF or SVG, past the
-  limit). `read_dxf` and `read_drawing` parse under the import's interrupt, and a parse with an
-  interrupt in place (`current_interrupt`) has no work limit: its shapes are flattened on every
-  core (`flatten_all`, the calling thread and helpers taking shapes in turn, the cache shared and
-  the curves put back in file order), each fit checks the interrupt, and Cancel ends it as
-  `Cancelled`. Rebuilt splines are cached (`dxf/fit_cache.rs`)
-  by degree, knots, weights and their control points in the frame of the first distinct one
-  (translation, rotation, mirror and size divided out), so the copies a block's INSERT array makes
-  are placed from one fit and charged nothing; a copy is reused only while the stored deviation
-  scaled to its size stays within the drawing's tolerance, or when the stored fit took every attempt
-  its samples allow without reaching the tolerance (`Reach::ClosestTheSamplesAllow`), since a copy
-  has the same knots and so the same samples and a refit can do no better for its size, and
-  refitting each copy of such a spline would spend the work limit on one shape; a copy under a
-  non-uniform scale matches
-  nothing and is fitted. Within one degree, knots and weights the entries sit in a grid by their
-  point count and two sums a mirror leaves alone (the points' x and their distances from the
-  origin, each in cells of `CELL`), and a lookup reads only the cells within the reach the points'
-  matching tolerance allows, then takes the first stored of those that match, so a hit is the one
-  a scan in storing order would have found.
-  Curves past `MAX_READ_CURVES` are left out with a note, the rest of an item
-  past it counted in one step. The sketch's
-  `MAX_DRAWING_CURVES` applies in `Drawing::arranged` to the chosen layers' curves in drawing order
-  with a note (so leaving layers out brings later curves in); `drawing_transaction` never adds more.
+  or `BSpline::through` the work `BSpline::fit_work` / `through_work` say it can take, samples times
+  the attempts at doubling control points, and refuses the drawing, DXF or SVG, past the limit).
+  `read_dxf` and `read_drawing` parse under the import's interrupt, and a parse with an interrupt in
+  place (`current_interrupt`) has no work limit: its shapes are flattened on every core
+  (`flatten_all`, the calling thread and helpers taking shapes in turn, the cache shared and the
+  curves put back in file order), each fit checks the interrupt, and Cancel ends it as `Cancelled`.
+  Rebuilt splines are cached (`dxf/fit_cache.rs`) by degree, knots, weights and their control points
+  in the frame of the first distinct one (translation, rotation, mirror and size divided out), so
+  the copies a block's INSERT array makes are placed from one fit and charged nothing; a copy is
+  reused only while the stored deviation scaled to its size stays within the drawing's tolerance, or
+  when the stored fit took every attempt its samples allow without reaching the tolerance
+  (`Reach::ClosestTheSamplesAllow`), since a copy has the same knots and so the same samples and a
+  refit can do no better for its size, and refitting each copy of such a spline would spend the work
+  limit on one shape; a copy under a non-uniform scale matches nothing and is fitted. Within one
+  degree, knots and weights the entries sit in a grid by their point count and two sums a mirror
+  leaves alone (the points' x and their distances from the origin, each in cells of `CELL`), and a
+  lookup reads only the cells within the reach the points' matching tolerance allows, then takes the
+  first stored of those that match, so a hit is the one a scan in storing order would have found.
+  Curves past `MAX_READ_CURVES` are left out with a note, the rest of an item past it counted in one
+  step. The sketch's `MAX_DRAWING_CURVES` applies in `Drawing::arranged` to the chosen layers'
+  curves in drawing order with a note (so leaving layers out brings later curves in);
+  `drawing_transaction` never adds more.
 - Units: `$INSUNITS` converts to millimetres with a note; unknown or missing reads as millimetres
   with a note, except missing with imperial `$MEASUREMENT`, which reads as inches.
 - Damage ends reading where found: earlier records are interpreted, a note says where, the
   interrupted record is dropped. Damage before any section or before anything was drawn is refused
   with the damage as the error.
 - Left out silently: paper space, invisible entities, off, frozen and `DEFPOINTS` layers.
-  Annotations (text, dimensions) are counted in a note. HATCH imports boundary paths only, never
-  the fill (counted), and a path whose source objects are all drawn entities of the same space is
-  left to them so an associative hatch does not double its outline.
+  Annotations (text, dimensions) are counted in a note. HATCH imports boundary paths only, never the
+  fill (counted), and a path whose source objects are all drawn entities of the same space is left
+  to them so an associative hatch does not double its outline.
 - `Drawing::arranged` applies `DrawingOptions` without touching the original, a note per change: a
   replacement unit (`Drawing::unit_scale` is what the header applied, so the choice converts from
   the file's own numbers), a scale within `MIN_SCALE..=MAX_SCALE`, centring the outline's bounding
   box (arcs by sweep) on the origin, layers left out. Each curve keeps its layer index
   (`Drawing::curve_layers` into `Drawing::layers`, first-use order, names compared without case;
   layer 0 inside a block takes its INSERT's layer); only layers that kept a curve are listed.
-- `Drawing::unit_source` (`UnitSource`) says whether the file named its unit: `Named` for a DXF whose
-  `$INSUNITS` is a unit caditor knows, and for an SVG with a viewBox whose width or height is in
-  mm, cm, in, pt or pc; `Assumed` for every other reading (DXF unitless, unknown code or only
+- `Drawing::unit_source` (`UnitSource`) says whether the file named its unit: `Named` for a DXF
+  whose `$INSUNITS` is a unit caditor knows, and for an SVG with a viewBox whose width or height is
+  in mm, cm, in, pt or pc; `Assumed` for every other reading (DXF unitless, unknown code or only
   `$MEASUREMENT` imperial, SVG in pixels, plain numbers, no size or no viewBox). The import dialog
   uses it to decide whether a remembered unit may start the options (`app-files.md`).
-- Dashed linetypes make a curve construction geometry (`Drawing::construction`), with a note.
-  Blocks and INSERTs nest with cycle and depth limits; a block's content is decoded once and shared. An INSERT naming a block the drawing lacks is listed by
-  name in one note, and one naming no block at all is counted in a note of its own.
+- Dashed linetypes make a curve construction geometry (`Drawing::construction`), with a note. Blocks
+  and INSERTs nest with cycle and depth limits; a block's content is decoded once and shared. An
+  INSERT naming a block the drawing lacks is listed by name in one note, and one naming no block at
+  all is counted in a note of its own.
 - SPLINE uses control points up to `MAX_SPLINE_DEGREE`, else fit points: with an end tangent the
   cubic AutoCAD draws (`FitPoints::cubic`), otherwise `DrawingCurve::FitSpline`, which
   `drawing_transaction` makes a centripetal fit-point spline (closed when flag 70 bit 1 is set and
@@ -114,9 +113,9 @@ paths:
   millimetres gets a note; a bare number, and every user unit without viewBox or size, is a CSS
   pixel (96 to the inch, noted as 0.2646 mm). The viewBox origin is not subtracted, so caditor's own
   SVG export reads back where drawn; y is flipped to point up. `Drawing::unit_scale` is millimetres
-  per user unit, so the dialog's unit choice reads user units as that unit. Inner lengths use
-  96 px to the inch and percentages of the nearest viewport (radius: the normalised diagonal); a
-  nested `svg` places its viewBox with x, y, width, height and `preserveAspectRatio`.
+  per user unit, so the dialog's unit choice reads user units as that unit. Inner lengths use 96 px
+  to the inch and percentages of the nearest viewport (radius: the normalised diagonal); a nested
+  `svg` places its viewBox with x, y, width, height and `preserveAspectRatio`.
 - `path` reads every command (implicit repeats, reflected S/T controls); damaged data is read up to
   the damage and counted. Béziers become exact sketch splines (as `BSpline::clamped`), one whose
   controls lie on its chord a line; elliptical arcs follow the SVG centre conversion (radii scaled
@@ -126,8 +125,8 @@ paths:
   zero-sized shapes draw nothing.
 - `transform` lists compose down the tree; an unreadable one is ignored and counted. `use` places
   its target (`href` or `xlink:href`, by id) at x and y; a `symbol` is fitted like a nested `svg`
-  into the use's width and height (else its own, else 100%), drawing nothing when either is zero.
-  A target that is the use's own ancestor or already being placed, uses nested past `MAX_USE_DEPTH`
+  into the use's width and height (else its own, else 100%), drawing nothing when either is zero. A
+  target that is the use's own ancestor or already being placed, uses nested past `MAX_USE_DEPTH`
   and elements nested past `MAX_NESTING` are left out with a note. Inside a use every element and
   shape is charged against `MAX_EXPANDED_OBJECTS` (`TooManyCopies`); an element's properties and
   local shapes are decoded once and shared by its instances.
@@ -162,11 +161,11 @@ paths:
 
 - Text becomes the outlines of its letters. `parse_svg` and `read_drawing` take `TextOutlines`:
   `InFont { upright, italic }` or `LeftOut`. Fonts are handed in, not bundled by `caditor-file`: the
-  app passes Inter's upright (`fonts::INTER`, `InterVariable.ttf`) and italic (`fonts::INTER_ITALIC`,
-  `InterVariable-Italic.ttf`, same Inter 4.1 release and licence, used by import only) faces, and
-  headless importers must pass the same bytes to get the same letters. Without upright data, or
-  bytes `skrifa` cannot read, each `text` is counted as left out; a `None` or unreadable italic
-  draws italic text upright.
+  app passes Inter's upright (`fonts::INTER`, `InterVariable.ttf`) and italic
+  (`fonts::INTER_ITALIC`, `InterVariable-Italic.ttf`, same Inter 4.1 release and licence, used by
+  import only) faces, and headless importers must pass the same bytes to get the same letters.
+  Without upright data, or bytes `skrifa` cannot read, each `text` is counted as left out; a `None`
+  or unreadable italic draws italic text upright.
 - Layout (`lettering.rs`): `text`, `tspan` and `a` content gathers into letters with inherited
   style; whitespace collapses as CSS unless `xml:space="preserve"`; a `tspan` with `display: none`
   adds no letters, one hidden or unpainted keeps its room but draws nothing. `x`, `y`, `dx`, `dy`
@@ -176,15 +175,15 @@ paths:
   `word-spacing`, with GPOS `kern` pair kerning between two letters of the same weight and face
   unless the second is absolutely placed.
 - `textLength` (innermost first): `lengthAdjust` `spacing` (default) spreads the difference over the
-  gaps, `spacingAndGlyphs` stretches places and glyphs (`Placed::stretch`). `baseline-shift` moves
-  a span's letters without moving the pen and adds up through nested spans (`TextStyle::rise`
-  for lengths and ems). `sub` and `super` shift by the parent's size times the face's own
+  gaps, `spacingAndGlyphs` stretches places and glyphs (`Placed::stretch`). `baseline-shift` moves a
+  span's letters without moving the pen and adds up through nested spans (`TextStyle::rise` for
+  lengths and ems). `sub` and `super` shift by the parent's size times the face's own
   `ySubscriptYOffset` and `ySuperscriptYOffset` (OS/2, `Typeface::subscript_drop` and
   `superscript_rise`, the default instance's values since MVAR is not read), and a percentage by
   that share of the face's normal line height at the parent's size (`Typeface::line_height`), all
   carried as sums of sizes in `TextStyle::font_shift` and turned into pixels per letter
-  (`font_rise`) because the cascade has no face; a face without those metrics falls back to
-  0.2 and 0.4 of the size and the size itself.
+  (`font_rise`) because the cascade has no face; a face without those metrics falls back to 0.2 and
+  0.4 of the size and the size itself.
 - `textPath` (`text_path.rs`) lays letters along the referenced shape (`href`/`xlink:href`, through
   its own `transform`) or its SVG 2 `path` data, sampled into a `Track` (at most `MAX_TRACK_POINTS`,
   each shape sampled lazily so no more is computed); `side="right"` walks it backwards,
@@ -199,22 +198,23 @@ paths:
   curve touch at their baseline ends instead of fanning apart; gaps between letters (spacing,
   kerning) stay arc lengths, and on a straight track it is `exact` (the default, arc-length
   advances). `method="stretch"` (`stretched_along`, `warped`) keeps the straight layout and bends
-  each glyph's outline onto the track: a point at x along the run goes to the track at
-  `startOffset` plus x, and its height above the baseline along the track's normal there
-  (the track extended straight past its ends), the outline's lines and curves cut into pieces of
-  a sixth of the advance (at most `MOST_PIECES` per segment, and only where the track turns within
-  the segment's reach; a straight track leaves letters as the exact lines and splines they are)
-  with each piece's control points mapped. It ignores `rotate` and `spacing`, and keeps the
-  off-path rule by the letter's middle.
+  each glyph's outline onto the track: a point at x along the run goes to the track at `startOffset`
+  plus x, and its height above the baseline along the track's normal there (the track extended
+  straight past its ends), the outline's lines and curves cut into pieces of a sixth of the advance
+  (at most `MOST_PIECES` per segment, and only where the track turns within the segment's reach; a
+  straight track leaves letters as the exact lines and splines they are) with each piece's control
+  points mapped. It ignores `rotate` and `spacing`, and keeps the off-path rule by the letter's
+  middle.
 - Text style (`text_style.rs`) cascades `font-size` (16 px unset), `font-family`, `font-weight`,
   `font-style`, `text-anchor`, `letter-spacing`, `word-spacing` and the `font` shorthand (system
   font names ignored). Every family is drawn in Inter; a first family other than Inter or a generic
-  sans-serif is named in one note (at most `MAX_NAMED_ELEMENTS`). Weight sets the `wght` axis
-  (100 to 900), rounded to the nearest hundred inside the face's range (`lettering.md`); italic and oblique use the italic face, upright and noted only when none was handed
-  in. A character without a glyph is first asked of `Typeface::sign`: the diameter, depth, counterbore and
-  countersink signs (U+2300, U+21A7, U+2334, U+2335) draw as outlines at the letter's weight and lean, advance by their
-  own width, take no kerning, and warp, fit and anchor like any glyph. Any other takes the missing
-  glyph's advance, draws nothing and is counted.
+  sans-serif is named in one note (at most `MAX_NAMED_ELEMENTS`). Weight sets the `wght` axis (100
+  to 900), rounded to the nearest hundred inside the face's range (`lettering.md`); italic and
+  oblique use the italic face, upright and noted only when none was handed in. A character without a
+  glyph is first asked of `Typeface::sign`: the diameter, depth, counterbore and countersink signs
+  (U+2300, U+21A7, U+2334, U+2335) draw as outlines at the letter's weight and lean, advance by
+  their own width, take no kerning, and warp, fit and anchor like any glyph. Any other takes the
+  missing glyph's advance, draws nothing and is counted.
 - Glyphs come from `caditor-lettering` (`lettering.md`): its `Typeface` reads the faces handed in,
   kerns, and gives each glyph merged into one outline, which `path::traced` turns into the same
   exact splines and lines `path` makes. `read_drawing` installs its `CancelToken` as the kernel
@@ -226,9 +226,9 @@ paths:
   `MAX_EXPANDED_OBJECTS` (`TooManyCopies`), so many `textPath`s or uses of one long path are refused
   instead of hanging. Letters are charged like shapes; past `MAX_READ_CURVES` a glyph is counted
   without being merged. The `tally` counts each element `Walker::visit` visits and each shape
-  `place` places beside the path steps and track points, so `svg_seeds_are_read_within_their_work_bound`
-  holds an SVG seed to twice its bytes and curves, and a refused one to its bytes and
-  `MAX_EXPANDED_OBJECTS`.
+  `place` places beside the path steps and track points, so
+  `svg_seeds_are_read_within_their_work_bound` holds an SVG seed to twice its bytes and curves, and
+  a refused one to its bytes and `MAX_EXPANDED_OBJECTS`.
 
 ## STEP import (`import/model.rs`)
 
@@ -243,61 +243,63 @@ paths:
   distinct part once, unplaced, by writing with caditor's own writer and reading back
   (`read_own_step`, which skips the crossing check the first read made), so what is stored is
   exactly what later loads. Parts are canonicalised in parallel, then copies placed in parallel
-  (`in_parallel`, `parallel.rs`: scoped threads with the caller's interrupt, results in input order, so bodies and
-  notes match a sequential pass). `read_step_file_reporting` fills a `ReadingProgress` the app
-  polls (`ReadingStage`). One `ImportedBody` per copy, or per lump of a copy (each canonicalised
-  alone) when a multi-lump solid reads back as several; a part that cannot be stored is left out
-  with a note per copy.
-- A rigidly placed copy becomes an `Import` sharing the part's solid and STEP text (`Import::shared`)
-  with a `BodyPlacement` (`body_placement`: turns about X, Y then Z, rounded with the shift to a
-  billionth of a degree or millimetre, kept only when every corner of the part's box lands within a
-  tenth of `LINEAR_RESOLUTION` of where the file puts it), so the user can move it like any placed
-  import. A scaled or mirrored copy, or one the turns cannot reproduce, is mapped and canonicalised
-  alone at the origin; if mapping fails it is left out with `Misplacement::CopyUnplaceable`'s note.
+  (`in_parallel`, `parallel.rs`: scoped threads with the caller's interrupt, results in input order,
+  so bodies and notes match a sequential pass). `read_step_file_reporting` fills a `ReadingProgress`
+  the app polls (`ReadingStage`). One `ImportedBody` per copy, or per lump of a copy (each
+  canonicalised alone) when a multi-lump solid reads back as several; a part that cannot be stored
+  is left out with a note per copy.
+- A rigidly placed copy becomes an `Import` sharing the part's solid and STEP text
+  (`Import::shared`) with a `BodyPlacement` (`body_placement`: turns about X, Y then Z, rounded with
+  the shift to a billionth of a degree or millimetre, kept only when every corner of the part's box
+  lands within a tenth of `LINEAR_RESOLUTION` of where the file puts it), so the user can move it
+  like any placed import. A scaled or mirrored copy, or one the turns cannot reproduce, is mapped
+  and canonicalised alone at the origin; if mapping fails it is left out with
+  `Misplacement::CopyUnplaceable`'s note.
 - Each `ImportedBody` carries the copy's STEP `colour`, `opacity`, `finish` (`caditor_step::Finish`
   turned into the document's) and `layer` as `group`, and its faces' looks as `ImportedFace`s (index
   in the stored solid, colour, opacity, finish; kept only when one differs from the body's), carried
   onto each lump through `caditor_step::lump_faces` for every lump whose face count matches. STEP
   opacity (percent) is snapped on reading to the nearest body opacity step, solid included
-  (`nearest_opacity_step`, `document.md`), so a nearly solid body imports solid.
-  A part whose face looks could not all be carried (no lump faces to line up with, another lump
-  count, a lump of another face count, or a face in no lump) gets one note naming it and how many
-  were left out (`FaceLooks::dropped`, `dropped_looks_note`); the body keeps its own look.
+  (`nearest_opacity_step`, `document.md`), so a nearly solid body imports solid. A part whose face
+  looks could not all be carried (no lump faces to line up with, another lump count, a lump of
+  another face count, or a face in no lump) gets one note naming it and how many were left out
+  (`FaceLooks::dropped`, `dropped_looks_note`); the body keeps its own look.
 - `bodies_transaction` adds an `Import` feature per body under unique names (stored as `import` or
   `placed_import`, `file-format.md`). A coloured or see-through body gets one `SetBodyAppearance`;
   each `ImportedFace` a `FaceColour` naming it (`FaceName::imported`, origin `Imported`), coloured
   with its own colour, else the body's, else `DEFAULT_BODY_COLOUR`, so a face see-through but
-  coloured by neither stays see-through, with its finish. A layered body goes in the folder named
-  by its layer (one line, cut at `MAX_GROUP_NAME_CHARS`), a layer's bodies moved together at its
-  first body; mesh imports have neither. The app refuses, before applying, an import whose STEP text
-  plus the existing imports' (`FeatureKind::stored_text_len`, a text shared by copies counted once)
-  would exceed `MAX_MODEL_RECORDS`, since that model could be neither saved nor journaled.
+  coloured by neither stays see-through, with its finish. A layered body goes in the folder named by
+  its layer (one line, cut at `MAX_GROUP_NAME_CHARS`), a layer's bodies moved together at its first
+  body; mesh imports have neither. The app refuses, before applying, an import whose STEP text plus
+  the existing imports' (`FeatureKind::stored_text_len`, a text shared by copies counted once) would
+  exceed `MAX_MODEL_RECORDS`, since that model could be neither saved nor journaled.
 
 ## Mesh import (`import/mesh.rs`)
 
 - `read_mesh_file` picks the format by extension (`MeshFormat`): STL (binary when its size matches
   the triangle count; else text when UTF-8 starting with `solid` and not damaged; else binary with
   the smaller of the header count and the records the body holds, trailing bytes or a short body
-  noted in the import report), OBJ (`v` and `f`, polygons fanned, `/` parts and negative
-  indices) and 3MF (`zip_read.rs`: stored and deflated entries, no ZIP64, `Archive::read` telling a
-  missing entry from a damaged or oversized one, `EntryError`; entries indexed once per archive by ASCII-lower-cased name, the first of names alike
-  once lower-cased winning, so a part read is a lookup, not a scan; model part from `_rels/.rels`, build
-  items and nested components placed by their transforms). Every model part and `_rels/.rels` is
-  read with `import/xml.rs`, never roxmltree.
+  noted in the import report), OBJ (`v` and `f`, polygons fanned, `/` parts and negative indices)
+  and 3MF (`zip_read.rs`: stored and deflated entries, no ZIP64, `Archive::read` telling a missing
+  entry from a damaged or oversized one, `EntryError`; entries indexed once per archive by
+  ASCII-lower-cased name, the first of names alike once lower-cased winning, so a part read is a
+  lookup, not a scan; model part from `_rels/.rels`, build items and nested components placed by
+  their transforms). Every model part and `_rels/.rels` is read with `import/xml.rs`, never
+  roxmltree.
 - 3MF model parts (`Package`): a build item or component with the Production extension's `path`
-  (namespace `http://schemas.microsoft.com/3dmanufacturing/production/2015/06`, matched by
-  namespace not prefix) takes its object from that part, as Bambu Studio and OrcaSlicer keep meshes
-  in `3D/Objects/*.model`; otherwise from its own part. Object ids are scoped per part
-  (`UntrustedMap`). `part_path` normalises a path (relative to the referring part's folder unless
-  it starts with `/`; `..` escaping is `ModelPartOutsidePackage`), found without regard to case;
-  each part is read at most once and only when something placed refers to it, so an absent one is
+  (namespace `http://schemas.microsoft.com/3dmanufacturing/production/2015/06`, matched by namespace
+  not prefix) takes its object from that part, as Bambu Studio and OrcaSlicer keep meshes in
+  `3D/Objects/*.model`; otherwise from its own part. Object ids are scoped per part
+  (`UntrustedMap`). `part_path` normalises a path (relative to the referring part's folder unless it
+  starts with `/`; `..` escaping is `ModelPartOutsidePackage`), found without regard to case; each
+  part is read at most once and only when something placed refers to it, so an absent one is
   `MissingModelPart` only then. Each part's `unit` converts its vertices and transform translations
   to millimetres. A part is parsed once into owned objects (`Shape`, `Reference`), failures kept per
   object and component and raised only when placed. Objects, vertices, triangles and components are
   read by the spec's fixed paths through `children()` (`resources/object`, `mesh/vertices/vertex`,
   `mesh/triangles/triangle`, `components/component`), never `descendants()`, so an object nested
-  inside another is not declared and its vertices are not gathered again; each loop polls the
-  kernel interrupt every `LINES_BETWEEN_INTERRUPT_POLLS` items.
+  inside another is not declared and its vertices are not gathered again; each loop polls the kernel
+  interrupt every `LINES_BETWEEN_INTERRUPT_POLLS` items.
 - 3MF budgets belong to the package: inflated bytes of every part (and `_rels/.rels`) come out of
   one `MAX_FILE_SIZE`, and `zip_read::Archive::read` inflates any one part to at most
   `MAX_UNPACKED_PART` (`PartUnpacksTooLarge` for either), every part's elements and attributes out
@@ -309,23 +311,22 @@ paths:
   are being placed is `ComponentCycle` naming object and part; nesting past `MAX_COMPONENT_DEPTH` is
   damage. The `tally` counts each vertex and triangle `read_shape` reads, each placed object and
   each vertex and triangle `add_mesh` places, so `mesh_seeds_are_read_within_their_work_bound`
-  (`import/seed_tests.rs`, `ci.md`) holds a 3MF seed to its unpacked bytes and what it places,
-  and a refused one to the placement limits besides.
-- Text STL and OBJ are charged the same way: vertices and triangles each against `MAX_MODEL_ELEMENTS`
-  (`ModelTooManyElements`), an OBJ face counted before its fan is made, a binary STL's header count
-  before any triangle is read, and the kernel interrupt is
-  polled every `LINES_BETWEEN_INTERRUPT_POLLS` lines, so Cancel stops a crafted file's parse.
+  (`import/seed_tests.rs`, `ci.md`) holds a 3MF seed to its unpacked bytes and what it places, and a
+  refused one to the placement limits besides.
+- Text STL and OBJ are charged the same way: vertices and triangles each against
+  `MAX_MODEL_ELEMENTS` (`ModelTooManyElements`), an OBJ face counted before its fan is made, a
+  binary STL's header count before any triangle is read, and the kernel interrupt is polled every
+  `LINES_BETWEEN_INTERRUPT_POLLS` lines, so Cancel stops a crafted file's parse.
 - STL and OBJ have no units (`import/mesh_unit.rs`). `UnitReading` on `ModelImport::unit` (none for
   3MF and STEP) says which `MeshUnit` (micrometres, millimetres, centimetres, metres) scaled the
-  positions to millimetres before `faceted_solids` runs, so its tolerances see the real size, and
-  on what `UnitBasis`: `Assumed` (millimetres, nothing suggested otherwise), `Guessed` or `Chosen`
+  positions to millimetres before `faceted_solids` runs, so its tolerances see the real size, and on
+  what `UnitBasis`: `Assumed` (millimetres, nothing suggested otherwise), `Guessed` or `Chosen`
   (`read_mesh_file_in` and `parse_mesh_in` take the choice; `read_mesh_file` and `parse_mesh`
-  guess). `MeshUnit::guess` looks at the longest side as written: from `1e-4` up to below 1 reads
-  as metres, past 10,000 as micrometres, anything else (or an empty or non-finite mesh) is
-  assumed millimetres; centimetres is offered but never guessed. `UnitReading::size` is the
-  bounding box as written, so a dialog shows the part's size in any unit without building it. The
-  import-report note says which unit was used and why (assumed, guessed with the sizes it rests
-  on, or chosen).
+  guess). `MeshUnit::guess` looks at the longest side as written: from `1e-4` up to below 1 reads as
+  metres, past 10,000 as micrometres, anything else (or an empty or non-finite mesh) is assumed
+  millimetres; centimetres is offered but never guessed. `UnitReading::size` is the bounding box as
+  written, so a dialog shows the part's size in any unit without building it. The import-report note
+  says which unit was used and why (assumed, guessed with the sizes it rests on, or chosen).
 - Triangles become solids through the kernel's `faceted_solids` (`kernel.md`), each canonicalised
   like a STEP body and imported as an `Import` named after the file; what the kernel repaired or
   left out becomes import-report notes. A corner that is not a finite number is damage
@@ -348,10 +349,10 @@ paths:
     body, coloured with the body's colour or the app's default (`ExportBody::look`).
   - OBJ: one named object per body, global 1-based indices, millimetres, Z up, no normals; bodies
     with a look name a material `<index>_<material or body>` (whitespace as `_`) from a `.mtl` of
-    the same stem written first, `Kd` the colour; when the `.obj` then fails to write, the
-    previous `.mtl` is put back (removed if there was none), so a library and mesh never mismatch;
-    an existing `.mtl` not starting with caditor's header, or a link of any kind (dangling
-    ones included), is never replaced and the OBJ goes without colours.
+    the same stem written first, `Kd` the colour; when the `.obj` then fails to write, the previous
+    `.mtl` is put back (removed if there was none), so a library and mesh never mismatch; an
+    existing `.mtl` not starting with caditor's header, or a link of any kind (dangling ones
+    included), is never replaced and the OBJ goes without colours.
   - Binary glTF (`.glb`): one node and mesh per body, f32 positions in metres with Y up (`x, z, -y`
     of the model's, keeping winding) with the bounds glTF requires, no normals (flat); a body with a
     look gets a material named like its 3MF base, colour as linear `baseColorFactor`.
@@ -381,9 +382,9 @@ paths:
   publishes no site or identity to base an `http` one on; it is `CADITOR_NAMESPACE` and never
   changes once files carry it: new fields are new names, a changed meaning a new name.
 - Exports save atomically like a model. Cancellation is checked between bodies and before writing;
-  failures are sentences naming the body. A body that cannot be meshed or written (a panic
-  included) is left out and returned in `Exported::left_out` (the app says so in a notice that
-  outlasts edits); the export fails only when no body could be written. STEP does this through
+  failures are sentences naming the body. A body that cannot be meshed or written (a panic included)
+  is left out and returned in `Exported::left_out` (the app says so in a notice that outlasts
+  edits); the export fails only when no body could be written. STEP does this through
   `write_step_keeping_what_can_be`.
 - `export_png` writes 8-bit RGBA, straight alpha, sRGB chunk, through the pure-Rust `png` crate,
   atomically, streaming whatever `PixelRows` yields (bands of whole rows) into the encoder so the
@@ -411,53 +412,53 @@ paths:
   them by a `DrawingSheet` (`export/sheet.rs`) and writes with `export/dxf.rs` or `export/svg.rs`;
   `SketchFormat::of` picks DXF or SVG from the path. It returns `DrawingExported` (a
   `SketchExported`, a `FaceExported`, plus the parts wider than the sheet) and fails with `NoCurves`
-  only when no sketch draws anything and there is no face. `export_sketches`/`export_faces` are
-  its one-kind forms, `export_sketch`/`export_face` the one-source, default-sheet ones. Written
+  only when no sketch draws anything and there is no face. `export_sketches`/`export_faces` are its
+  one-kind forms, `export_sketch`/`export_face` the one-source, default-sheet ones. Written
   atomically, cancellation checked between sources, while nesting and before writing.
 - A sketch writes its solved curves in its own 2D coordinates on layer 0, and a `POINT` for a point
   no curve uses; an ellipse or elliptical arc is an `ELLIPSE` (`figure::drawn_ellipse`, longer
   radius as major axis since DXF wants a ratio at most 1). Construction curves are counted and left
   out (`Construction::LeftOut`), or with `Construction::OnLayer` written on layer `Construction`
   dashed and counted in `SketchExported::construction`. The DXF reads back through `parse_dxf` as
-  the same curves, construction ones as construction. A sketch text writes its letters, every line aligned as drawn
-  (`caditor_document::placed_text`), as lines and Bézier splines on layer 0, counted as curves, and
-  not the point it stands on. A stored gear writes its outline pieces (lines, arcs and flank
-  splines) and bore on layer 0 as curves, its four circles as construction (a sprocket's three), and not its centre.
+  the same curves, construction ones as construction. A sketch text writes its letters, every line
+  aligned as drawn (`caditor_document::placed_text`), as lines and Bézier splines on layer 0,
+  counted as curves, and not the point it stands on. A stored gear writes its outline pieces (lines,
+  arcs and flank splines) and bore on layer 0 as curves, its four circles as construction (a
+  sprocket's three), and not its centre.
 - A face (`export/outline.rs`) writes a flat face's outer loop on `Outline` and inner loops on
   `Holes`, seen from outside the body: the face's plane with its origin where the model origin
   projects onto it, up along Z for a face more upright than 45 degrees and along Y otherwise, so a
   top face keeps the model's X and Y and a bottom one is mirrored. Lines, circles and arcs stay
   exact, an ellipse becomes an elliptical arc, a spline edge the exact piece of its curve
-  (`BSpline::restricted`, weights kept), anything else (intersection curves) is sampled within
-  1 micrometre or a millionth of the body's diagonal and written as one cubic `SPLINE`
-  interpolating the samples (`outline::fitted`, kept only when its midpoints between samples stay
-  within that chord of the curve), else a polyline; either is counted in
-  `FaceExported::approximated`. A curved face is `ExportError::FaceNotFlat`; outlining runs under
-  `catch_unwind`.
+  (`BSpline::restricted`, weights kept), anything else (intersection curves) is sampled within 1
+  micrometre or a millionth of the body's diagonal and written as one cubic `SPLINE` interpolating
+  the samples (`outline::fitted`, kept only when its midpoints between samples stay within that
+  chord of the curve), else a polyline; either is counted in `FaceExported::approximated`. A curved
+  face is `ExportError::FaceNotFlat`; outlining runs under `catch_unwind`.
 - `SheetLayout::SideBySide` (default) leaves the first source in its own frame and shifts each next
-  right of what is placed by a gap of a tenth of the largest (at least 10 mm), bottoms level, so
-  one source is written exactly where it is. `SheetLayout::Nested(Nesting)` (`export/nest.rs`)
-  packs true shapes bottom-left from the origin, largest first: each source with its label band is
-  traced into polylines (`Shape::traced`) and rasterised conservatively (every cell a curve touches
-  plus the even-odd inside, so a ring's hollow stays free) into row runs on a grid of square cells,
-  grown by the spacing in cells, and goes to the lowest, then leftmost, spot where its runs miss
-  every placed run within the sheet width; with `Nesting::turns` it also tries quarter turns and
-  the 15 degree step boxing it smallest (`Motion::turn`). A source wider than the sheet every way
-  goes alone above the others and is counted in `too_wide`. `Nesting::new` refuses a non-positive
-  width or negative spacing. Deterministic; a label is placed below its source's turned bounds.
+  right of what is placed by a gap of a tenth of the largest (at least 10 mm), bottoms level, so one
+  source is written exactly where it is. `SheetLayout::Nested(Nesting)` (`export/nest.rs`) packs
+  true shapes bottom-left from the origin, largest first: each source with its label band is traced
+  into polylines (`Shape::traced`) and rasterised conservatively (every cell a curve touches plus
+  the even-odd inside, so a ring's hollow stays free) into row runs on a grid of square cells, grown
+  by the spacing in cells, and goes to the lowest, then leftmost, spot where its runs miss every
+  placed run within the sheet width; with `Nesting::turns` it also tries quarter turns and the 15
+  degree step boxing it smallest (`Motion::turn`). A source wider than the sheet every way goes
+  alone above the others and is counted in `too_wide`. `Nesting::new` refuses a non-positive width
+  or negative spacing. Deterministic; a label is placed below its source's turned bounds.
 - `Annotations::Included` adds, for a sketch, a dimension per dimensional constraint
-  (`export/annotation.rs`, measured from the solved geometry, active or not; one touching a
-  left-out construction curve is skipped) on layer `Dimensions`: distances as a dimension line
-  parallel to the gap with extension lines, horizontal and vertical ones along X or Y, radius and
-  diameter as a leader through the centre, an ellipse's radii as an `R` leader along that axis,
-  angles as an arc at the vertex, arc sweep and length as an arc beyond the arc; millimetres to
-  three decimals, degrees to two. A span too short for its arrows or value is laid out by
-  `annotation::SpanLayout` as on drawing sheets (`drawings.md`): a linear value outside goes
-  beyond the reading-right end, or the left one when the slide tried is negative (no slide moves it
-  further); an arc's beyond its counter-clockwise end; a radius or diameter too small for an arrow
-  inside points its arrows in from outside. Placement shares the canvas's `caditor_sketch::annotation`
-  (`sketch.md`) in drawing units scaled by the text height: overlapping distances on one side take
-  lanes (`annotation::lanes`, `LANE_SPACING` apart), and each label is kept clear of earlier ones in
+  (`export/annotation.rs`, measured from the solved geometry, active or not; one touching a left-out
+  construction curve is skipped) on layer `Dimensions`: distances as a dimension line parallel to
+  the gap with extension lines, horizontal and vertical ones along X or Y, radius and diameter as a
+  leader through the centre, an ellipse's radii as an `R` leader along that axis, angles as an arc
+  at the vertex, arc sweep and length as an arc beyond the arc; millimetres to three decimals,
+  degrees to two. A span too short for its arrows or value is laid out by `annotation::SpanLayout`
+  as on drawing sheets (`drawings.md`): a linear value outside goes beyond the reading-right end, or
+  the left one when the slide tried is negative (no slide moves it further); an arc's beyond its
+  counter-clockwise end; a radius or diameter too small for an arrow inside points its arrows in
+  from outside. Placement shares the canvas's `caditor_sketch::annotation` (`sketch.md`) in drawing
+  units scaled by the text height: overlapping distances on one side take lanes
+  (`annotation::lanes`, `LANE_SPACING` apart), and each label is kept clear of earlier ones in
   constraint order through `Obstacles` of `LABEL_CELL` cells (footprints grown by
   `LABEL_CLEARANCE`), trying `NEARBY_LANES` lanes outward by sliding along the dimension line
   (`SLIDES`) and turning a circle's or arc's leader (`LEADER_TURN`), then lanes further out up to
@@ -468,14 +469,14 @@ paths:
   entities), plus, only when the Construction layer is used, a TABLES section with `CONTINUOUS` and
   `DASHED` linetypes and that layer (grey, dashed), each construction entity also naming `DASHED`
   since `parse_dxf` takes a dashed linetype for construction. Entities: `LINE`, `CIRCLE`, `ARC` (a
-  full sweep is a circle), `ELLIPSE`, clamped planar `SPLINE` (weights when rational, flag 12),
-  open `LWPOLYLINE`, `POINT`, `TEXT`. A dimension is a `DIMENSION` entity with subclass markers
-  (rotated linear, 3-point angular, radial or diametric, style `STANDARD`, text as override) whose
-  lines, arcs and text are an anonymous `*D<n>` block in BLOCKS, so readers that redraw dimensions
-  and readers that show the block agree; `parse_dxf`, expanding blocks only through `INSERT`, reads
-  the file back as the same curves with dimensions and labels counted in notes. Text escapes `%` as
-  `%%%`, the diameter sign as `%%c`, the degree sign as `%%d`, other non-ASCII as `\U+XXXX`,
-  control characters as spaces.
+  full sweep is a circle), `ELLIPSE`, clamped planar `SPLINE` (weights when rational, flag 12), open
+  `LWPOLYLINE`, `POINT`, `TEXT`. A dimension is a `DIMENSION` entity with subclass markers (rotated
+  linear, 3-point angular, radial or diametric, style `STANDARD`, text as override) whose lines,
+  arcs and text are an anonymous `*D<n>` block in BLOCKS, so readers that redraw dimensions and
+  readers that show the block agree; `parse_dxf`, expanding blocks only through `INSERT`, reads the
+  file back as the same curves with dimensions and labels counted in notes. Text escapes `%` as
+  `%%%`, the diameter sign as `%%c`, the degree sign as `%%d`, other non-ASCII as `\U+XXXX`, control
+  characters as spaces.
 - SVG is in millimetres with y flipped (`-y`), a 1 mm margin in the viewBox, a 0.1 mm black
   hairline, `line`, `circle`, elliptical-arc `path`s (sweep flag 0 since the flip keeps the drawn
   direction), splines and polylines as `polyline`s, points as small filled circles, text as
@@ -486,12 +487,13 @@ paths:
 
 - Parameters export as CSV (RFC 4180, `PARAMETERS_EXTENSION`), CRLF line ends: a version row
   `caditor-parameter-file,1` (`PARAMETERS_VERSION`, whose every shipped version keeps an exported
-  file in the format corpus, `file-format.md`; a spreadsheet keeps it as an ordinary two-cell row), a header row
-  `name,expression,value,note`, then one row per parameter in list order. The expression is written
-  with parameter names (`Expression::to_text`) and carries its own units; `value` is the evaluated
-  value for people (`error` when it does not evaluate) and ignored on reading. Cells holding a
-  delimiter, quote, line break, surrounding spaces or a leading `=`, `+`, `-` or `@` are quoted so
-  a spreadsheet never reads one as a formula. Written with `write_atomically`.
+  file in the format corpus, `file-format.md`; a spreadsheet keeps it as an ordinary two-cell row),
+  a header row `name,expression,value,note`, then one row per parameter in list order. The
+  expression is written with parameter names (`Expression::to_text`) and carries its own units;
+  `value` is the evaluated value for people (`error` when it does not evaluate) and ignored on
+  reading. Cells holding a delimiter, quote, line break, surrounding spaces or a leading `=`, `+`,
+  `-` or `@` are quoted so a spreadsheet never reads one as a formula. Written with
+  `write_atomically`.
 - `parse_parameters` finds `name` and `expression` columns by header in any order and case, an
   optional `note` (or `description`) column, ignoring others; the delimiter is the one of comma,
   semicolon or tab the header row uses most. Expressions are typed text. A leading version row
@@ -500,15 +502,15 @@ paths:
   first row starting with `caditor-parameters`, the marker of development builds before version 1,
   is refused whole as `FromEarlierBuild`. A change to the typed grammar raises the version. A
   byte-order mark, multi-line quoted cells and blank rows are accepted. A file over
-  `MAX_PARAMETERS_FILE` (judged from its size before it is read), not UTF-8, without both columns, with an unclosed quote (named by line) or
-  over `MAX_PARAMETER_ROWS` rows is refused whole; anything wrong in a row is left to
-  `plan_parameter_import` (`document.md`).
+  `MAX_PARAMETERS_FILE` (judged from its size before it is read), not UTF-8, without both columns,
+  with an unclosed quote (named by line) or over `MAX_PARAMETER_ROWS` rows is refused whole;
+  anything wrong in a row is left to `plan_parameter_import` (`document.md`).
 
 ## Configuration files (`configuration_table.rs`, `csv.rs`)
 
-- The configurations table exports as CSV the way parameters do (`csv.rs` holds what both share:
-  RFC 4180 reading with quoted multi-line cells, delimiter detection among comma, semicolon and tab
-  by the header row, CRLF writing, cells quoted when they hold a delimiter, quote, line break,
+- The configurations table exports as CSV the way parameters do (`csv.rs` holds what both share: RFC
+  4180 reading with quoted multi-line cells, delimiter detection among comma, semicolon and tab by
+  the header row, CRLF writing, cells quoted when they hold a delimiter, quote, line break,
   surrounding spaces or a leading `=`, `+`, `-` or `@`), UTF-8 with an optional byte-order mark,
   written with `write_atomically`. It has no version row: the header format below is the contract
   and a spreadsheet resave keeps it, and it is a foreign format with no corpus file.
@@ -516,30 +518,30 @@ paths:
   (`ImportedColumn::header_of`): `Parameter: width` (the parameter's name; the cell is its
   expression written with parameter names, units included), `Suppressed: Fillet 2` (the feature's
   name; `yes` or `no`) and `Colour: Body 1` (the body's name, `Document::body_name`; `#rrggbb`, or
-  `default` for the body's own colour). A colour column is resolved among the features making a body,
-  the pieces already configured and, through `plan_configuration_import_in` (which the app uses), the
-  pieces the evaluation shows, so a piece is named as the app names it ("Blocks (Line 5)" or its own
-  name). One row per configuration in table order. A column whose
-  parameter or feature is gone is not written; a cell the row has no setting for is empty. The
-  grammar of the cells lives with the document (`Document::configuration_cell_text`,
-  `parse_cell`): the kind is read case-blind (`Color` too), `yes`/`no` also as `y`/`n`, `true`/`false`,
-  `1`/`0`, `on`/`off`, a colour as 3 or 6 hex digits with or without `#`, or `default`/`none`.
+  `default` for the body's own colour). A colour column is resolved among the features making a
+  body, the pieces already configured and, through `plan_configuration_import_in` (which the app
+  uses), the pieces the evaluation shows, so a piece is named as the app names it ("Blocks (Line 5)"
+  or its own name). One row per configuration in table order. A column whose parameter or feature is
+  gone is not written; a cell the row has no setting for is empty. The grammar of the cells lives
+  with the document (`Document::configuration_cell_text`, `parse_cell`): the kind is read case-blind
+  (`Color` too), `yes`/`no` also as `y`/`n`, `true`/`false`, `1`/`0`, `on`/`off`, a colour as 3 or 6
+  hex digits with or without `#`, or `default`/`none`.
 - `parse_configurations` finds the name column (`Configuration` or `Name`, any position and case)
   and takes every other column with a non-blank heading as a value column, so a trailing empty
-  column a spreadsheet adds is ignored; blank rows are skipped. A file over `MAX_CONFIGURATIONS_FILE`
-  (judged from its size before it is read), not UTF-8, without a name column, with an unclosed quote (named by line), over
-  `MAX_CONFIGURATION_ROWS` rows or `MAX_CONFIGURATION_COLUMNS` columns is refused whole
-  (`ConfigurationFileError`); anything wrong in a column or row is left to
-  `plan_configuration_import` (`document.md`).
+  column a spreadsheet adds is ignored; blank rows are skipped. A file over
+  `MAX_CONFIGURATIONS_FILE` (judged from its size before it is read), not UTF-8, without a name
+  column, with an unclosed quote (named by line), over `MAX_CONFIGURATION_ROWS` rows or
+  `MAX_CONFIGURATION_COLUMNS` columns is refused whole (`ConfigurationFileError`); anything wrong in
+  a column or row is left to `plan_configuration_import` (`document.md`).
 - Unknown names are reported and skipped, as parameters import skips rows it cannot read: the
   preview lists the column with its reason and the rest imports.
 
 ## Failures
 
 - Reading and writing fail as `ReadFailure` and `WriteFailure` (`reason.rs`), one variant per cause
-  an `io::Error` can name, written as a clause the UI completes ("... because it no longer
-  exists"); `LoadError::Unreadable`, `ImportError::Reading`, `ExportError::Writing` and
+  an `io::Error` can name, written as a clause the UI completes ("... because it no longer exists");
+  `LoadError::Unreadable`, `ImportError::Reading`, `ExportError::Writing` and
   `ImageExportError::Writing` carry them. A job that panicked is `LoadError::Crashed`,
-  `ImportError::Crashed` or `ExportError::Crashed`, not a message. A save fails as a `SaveError` of its own variants
-  (`Writing(WriteFailure)`, `ModelTooLarge`, `ChangedOnDisk`, ...) and the recovery journal as a
-  `JournalFailure`.
+  `ImportError::Crashed` or `ExportError::Crashed`, not a message. A save fails as a `SaveError` of
+  its own variants (`Writing(WriteFailure)`, `ModelTooLarge`, `ChangedOnDisk`, ...) and the recovery
+  journal as a `JournalFailure`.

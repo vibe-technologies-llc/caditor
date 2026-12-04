@@ -16,20 +16,27 @@ below is measured; keep the measurements in mind before undoing one.
   dependency (`[profile.dev.package."*"]`): backtraces still name our lines, while objects stay
   smaller and links faster and lighter.
 - The workspace crates whose tests compute (geometry, expression, kernel, sketch, document, file,
-  step, lettering) build at `opt-level = 3` in `dev`, and the numeric dependencies (`nalgebra`,
-  `spade`, font, PNG and deflate crates, egui's painting) too. Against `opt-level = 1` this cut the
-  test run's CPU time by a third (1,630 s to 1,100 s) and a pipe along a helix measured through the
-  MCP server from 70 s to 14 s, for about 26 s more on a clean rebuild of the workspace (110 s to
-  136 s) and about a second on an incremental one, with no more memory. Debug assertions and
-  overflow checks stay on. The app crate (`caditor`) stays at 0: its 285,000 lines would cost far
-  more to optimise than its interface tests spend running.
+  step, lettering) build at `opt-level = 3` in `dev` (`[profile.dev.package.*]`), and so do the
+  dependencies their tests spend their time in: `nalgebra`, `spade`, `robust`; `egui`, `emath`,
+  `epaint` and its glyph stack (`skrifa`, `read-fonts`, `font-types`, `harfrust`, `vello_cpu`,
+  `vello_common`, `fearless_simd`, the Unicode tables); the PNG encoder (`png`, `fdeflate`,
+  `miniz_oxide`, `flate2`, `crc32fast`, `simd-adler32`). Unoptimised, font rasterising dominated
+  every UI test; a crate topping a profile of the UI tests joins the list.
+- Measured: unoptimised, the kernel suite took 100 s and the whole workspace 209 s; at level 1, 10 s
+  and 54 s; level 3 cut the test run's CPU time by another third (1,630 s to 1,100 s) and a pipe
+  along a helix measured through the MCP server from 70 s to 14 s, for about 26 s more on a clean
+  rebuild of the workspace (110 s to 136 s) and about a second on an incremental one, with no more
+  memory. Line tables instead of full debug info shrink the app's test binary from 1.5 GB to
+  0.5 GB. Debug assertions and overflow checks stay on. The app crate (`caditor`) and the render
+  crate stay at 0: the app's 340,000 lines would cost far more to optimise than its interface tests
+  spend running, and their tests spend their time in egui and the GPU.
 
 ## What a test build compiles
 
 - The app crate is compiled once per test build, in test mode. Nothing else needs it outside test
   mode: its bin target has `test = false` (`main.rs` has no tests), every lib sets
   `doctest = false` (no item can carry a doc comment, `rust-style.md`, so rustdoc would only parse
-  285,000 lines for nothing), and the crash test that runs a child process lives in `caditor-file`
+  340,000 lines for nothing), and the crash test that runs a child process lives in `caditor-file`
   (`tests/crash_flush.rs`, `file-journal.md`) beside the code it tests. An integration test under
   `crates/caditor/tests/` would bring back a second full compile of the app crate; put such a test
   in the lowest crate holding what it tests.

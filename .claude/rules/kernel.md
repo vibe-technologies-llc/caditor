@@ -25,16 +25,16 @@ paths:
   C library `std` calls: glibc and the Windows UCRT round `sin`, `cos`, `atan2` and the rest
   differently in the last bit, and a near-tangent boolean can turn on it, so Linux and Windows
   would disagree on which solids combine. The geometry crate takes `glam`'s `libm` feature for the
-  same reason, so its rotations, `from_angle` and `angle_between` follow. `clippy.toml` in this
-  crate and in `caditor-kernel` lists every `f64` method of that kind under `disallowed-methods`
-  (the workspace denies `disallowed_methods`), so clippy refuses `x.sin()` and `f64::sin` there and
-  names the replacement. Those two crates carry their own `clippy.toml`, which replaces the
-  workspace one for their files, so a change to the root file's settings is made in all three. The
-  methods IEEE specifies exactly (`sqrt`, `abs`, `floor`, `round`, `trunc`, `rem_euclid`,
-  `to_radians`, `to_degrees`, `mul_add`) and `powi` (compiler-builtins' repeated multiplication,
-  the same on both platforms) stay `std`. Only `f64` is covered; other crates keep `std` maths.
-  Dependencies keep their own: `spade` takes a `sin` of its refinement angle limit and a `powf` in
-  its interpolation.
+  same reason, so its rotations, `from_angle` and `angle_between` follow. `clippy.toml` in
+  `caditor-geometry` and in `caditor-kernel` lists every `f64` method of that kind under
+  `disallowed-methods` (the workspace denies `disallowed_methods`), so clippy refuses `x.sin()` and
+  `f64::sin` there and names the replacement. Those two crates carry their own `clippy.toml`, which
+  replaces the workspace one for their files, so a change to the root file's settings is made in
+  all three. The methods IEEE specifies exactly (`sqrt`, `abs`, `floor`, `round`, `trunc`,
+  `rem_euclid`, `to_radians`, `to_degrees`, `mul_add`) and `powi` (compiler-builtins' repeated
+  multiplication, the same on both platforms) stay `std`. Only `f64` is covered; other crates keep
+  `std` maths. Dependencies keep their own: `spade` takes a `sin` of its refinement angle limit and
+  a `powf` in its interpolation.
 - Operations return a valid solid or an error naming what failed; iterations are bounded and
   constructors reject non-finite and degenerate input with a `GeometryError` each.
 - `LINEAR_RESOLUTION` is the one absolute length tolerance; `ANGULAR_RESOLUTION` moves a point at
@@ -59,7 +59,8 @@ paths:
   deterministic and count work from every thread, or by `tally` units for what has no poll: box
   tree nodes visited, intersection-curve segments handed to a closest-point search, half-edges of
   the cycles `Arrangement::contains` tests, and the boolean's faces meshed for validation, loops
-  meshed and fragments judged by sampling (`tally::measure_judged_fragments`). Never by time (`rust-style.md`).
+  meshed and fragments judged by sampling (`tally::measure_judged_fragments`). Never by time
+  (`rust-style.md`).
 
 ## Helper threads (`fan_out.rs`)
 
@@ -123,11 +124,12 @@ paths:
   rows share knots (the STEP reader's fitted offsets).
 - `BSpline::restricted` is the exact piece over a range, by knot insertion in homogeneous
   coordinates (drawing export uses it). `BSpline::restarted_at` traces a closed spline (ends within
-  the resolution) from a parameter round to it again, joining the two restricted pieces C0. `BSplineSurface::restricted` is the same over a uv box,
-  `side` gives a side as a curve, `extended_evaluate` continues the boundary spans' polynomials past
-  the domain for closest points that must not clamp, and `extended` makes that continuation a
-  surface: each open side not a pole, nor within a given distance of its opposite, grows by a
-  fraction of its boundary span, shrinking the reach while a weight would turn non-positive.
+  the resolution) from a parameter round to it again, joining the two restricted pieces C0.
+  `BSplineSurface::restricted` is the same over a uv box, `side` gives a side as a curve,
+  `extended_evaluate` continues the boundary spans' polynomials past the domain for closest points
+  that must not clamp, and `extended` makes that continuation a surface: each open side not a pole,
+  nor within a given distance of its opposite, grows by a fraction of its boundary span, shrinking
+  the reach while a weight would turn non-positive.
 - `BSplineSurface::bent_side` refits one side (`SideBend`): the side curve, with the requested
   knots (snapped to an existing one within `KNOT_SNAP`) and a C0 knot at each interior pin, is
   fitted by banded least squares to sampled `BendTarget`s, pins and held corners fixed and the
@@ -226,8 +228,8 @@ paths:
 
 - `RigidTransform` moves geometry and leaves every parameter alone (`transformed`, which refuses a
   non-finite vertex as `NonFinite` and one past `MAX_SIZE` as `BeyondMaximum`, as `mapped` does); a
-  `Similarity` goes through `Solid::mapped`, which keeps every face, edge and vertex name and returns a
-  validated solid or a `TransformError`.
+  `Similarity` goes through `Solid::mapped`, which keeps every face, edge and vertex name and
+  returns a validated solid or a `TransformError`.
 - Each curve and surface maps with an affine change of its parameters: lines and intersection
   curves run by length, so their parameters scale; a mirrored circle or ellipse flips its frame
   normal to keep its parameter; a mirrored plane negates v and a mirrored rotational surface turns u
@@ -294,10 +296,10 @@ paths:
     (`EdgeSenses`), so every normal points away from the material as that face's does, and a
     bounded solid of one shell has its material on the shell's bounded side, so the volume is
     positive. With two shells or more the sign tells a lump from a void and the lumps are placed,
-    so the mesh is made as before. The faces with a loop not carried (new faces and faces given a
+    so the mesh is made whole. The faces with a loop not carried (new faces and faces given a
     new loop) are still triangulated at the first validation tolerance of the whole solid
     (`keeping_loops`), a failure the same `Tessellation` error the volume mesh gave, so a body that
-    `display_mesh` could not show even at `COARSE` is refused as before; only faces whose every
+    `display_mesh` could not show even at `COARSE` is refused; only faces whose every
     loop is carried skip it.
   - a plane given a new loop beside carried ones is triangulated with only its outer loop, its new
     loops and the carried inner loops whose edge boxes come within `NEIGHBOUR_REACH` (a hundred
@@ -329,7 +331,7 @@ paths:
   other's spans meeting its own, each pair apart by more than the resolution in their boxes or in
   either one's slab, else both halved (de Casteljau, the larger patch along its longer side) down
   to `MAX_SPLITS` deep and within `MAX_APART_TESTS` tests in all, past which the faces are
-  intersected as before. Only a span net (`SpanIndex`) has patches, and a uv box reaching past
+  intersected. Only a span net (`SpanIndex`) has patches, and a uv box reaching past
   the domain (a seam) keeps every span. The VZ330's lead screw has its two helical flanks, 2516
   spans each, never more than half a millimetre apart: intersecting them took 30 s, proving
   them apart 14 ms.
@@ -338,8 +340,8 @@ paths:
 
 - `faceted_solids` turns a triangle mesh into one solid per closed shell. It welds vertices within
   a billionth of the diagonal or `LINEAR_RESOLUTION`, whichever is larger, looking in the
-  neighbouring cells too (a corner's copies a hair apart across a cell border once survived as an
-  edge too short to build), drops degenerate and repeated triangles, closes holes of up
+  neighbouring cells too (a corner's copies a hair apart across a cell border would otherwise
+  survive as an edge too short to build), drops degenerate and repeated triangles, closes holes of up
   to `MAX_FILLED_HOLE_EDGES` edges by a fan, orients triangles and shells consistently, and leaves
   out open, self-folding and empty shells and a shell inside out within a larger one (a sealed
   hollow), counting each in `MeshRepairs`. A corner past `MAX_SIZE` is `FacetedError::TooFar`,
@@ -352,7 +354,7 @@ paths:
   welded by distance. A shared mesh of a spline face near its pole, rows of points a fraction of
   the resolution apart, otherwise welds into edges three triangles use
   (`a_shared_mesh_whose_sliver_welding_would_pinch_is_welded_only_along_its_edges`). The first
-  weld stays first, so every mesh it closed builds as before.
+  weld stays first, so every mesh it closed builds unchanged.
 - Edge-joined triangles with agreeing normals and corners within coordinate-magnitude noise of the
   first one's plane become one planar face; each shared corner moves to the least-squares point on
   the fitted planes, so every edge lies within `LINEAR_RESOLUTION` of its faces. A face whose

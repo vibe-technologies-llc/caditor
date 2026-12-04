@@ -48,7 +48,6 @@ paths:
   - "crates/caditor/src/text_panel.rs"
 ---
 
-
 # Sketch editing in the app
 
 Default keys come from `Command::default_shortcuts`, not from here. A tool or command listed
@@ -178,7 +177,7 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   arcs joined end to end that Offset would take (`Sketch::offset_chain_through`).
 - Select what is still free (`Command::SelectFree`, `sketch_drag::select_free`) selects points and
   curves not `EntityState::FullyConstrained` in the settled solution (`Model::settled_solution`),
-  leaving out projected and reference geometry and points of taken curves; refused with `NOT_SOLVED`
+  leaving out projected and reference geometry and points of taken curves; refused with `SelectionError::NotSolved`
   or `NOTHING_FREE`. The degrees-of-freedom pill runs it. Select all and Select free check
   availability each frame with early exits (`can_select_all`, `can_select_free`).
 - Split (`Command::SplitCurve`, `sketch_tools::SplitChange`) takes one selected point and the line,
@@ -1029,7 +1028,7 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   document with the transaction applied is solved on its own thread, and the transaction applies once
   it solves, or is refused in a notice naming the constraints it conflicts with. A trial past
   `PATIENCE` (or any other failure) applies it as before, so a slow sketch is never held up; a second
-  geometric constraint while one is checked waits as a queued action (`queued::CONSTRAINT_CHECK`,
+  geometric constraint while one is checked waits as a queued action (`queued::Pending::ConstraintCheck`,
   `app-input.md`) and runs again from the selection once the verdict is in; `Queue::follow` carries
   it over the revision the verdict applied. The trial keeps the revision it started on
   (`Running`), and a verdict reaching a later revision is `Verdict::Outdated`: nothing applies and a
@@ -1149,7 +1148,7 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   checked items and applies the checked proposal as one undoable transaction settled first;
   dimensions go into the document's unit (`sketch_tools::in_unit`). A flaw's own button applies its
   fix alone; a fix set drops added constraints touching removed geometry. A sketch that does not
-  solve is refused in words (`tidying::UNSOLVED`).
+  solve is refused in words (`TidyError::Unsolved`).
 
 ## Status pills
 

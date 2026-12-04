@@ -55,28 +55,28 @@ paths:
 ## Structure
 
 - `app.rs` is the winit `ApplicationHandler`; `overlay.rs` the egui integration over the viewport,
-  keeping a CPU copy of every egui texture so a new renderer generation (lost device) rebuilds
-  egui and re-uploads them. `scene.rs` converts documents and results to a `Scene`.
-- Selectables are `Pickable`s built from stable IDs. A click that depends on the hover (anything
-  but a drawing tool's) keeps the cursor and view it was made at (`PendingClick`) and waits for the
-  pick made there, so it never acts on a stale hover. Picks run one at a time: once a pick for a
-  newer pointer spot has arrived, or the pointer left the view, the click's own never comes, so it
-  is resolved on the CPU (`ViewportState::seen_through`: the scene's `hits_through`, keeping what
-  lies no deeper than the nearest face allows, then `best_hit`) and performed with cursor, sketch
-  cursor and hover put back to that spot. A drag starting before the press's pick arrived takes what
-  lies under the press the same way (`caught_up`).
-- `Model` (`model.rs`) owns the `Editor`, the `Recomputer` and the length unit; the UI gets
-  `&Model` and returns `Action`s the app performs after its pass; view state is changed the same
-  way, `app::perform` routing `Action::Filter`, `Action::Select` (replaces the selection,
-  `ViewportState::select_exactly`) and the upload actions to the viewport. Features draw from the last good
-  result, tinted if failed or outdated; suppressed and rolled-back ones are neither drawn nor
-  picked (`Document::active_features`) and leave the selection. A sketch's curves and regions are
-  available only while it is active (`Document::is_active` in `Pickable::is_available`) or edited,
-  as faces and edges only while the evaluation has them.
+  keeping a CPU copy of every egui texture so a new renderer generation (lost device) rebuilds egui
+  and re-uploads them. `scene.rs` converts documents and results to a `Scene`.
+- Selectables are `Pickable`s built from stable IDs. A click that depends on the hover (anything but
+  a drawing tool's) keeps the cursor and view it was made at (`PendingClick`) and waits for the pick
+  made there, so it never acts on a stale hover. Picks run one at a time: once a pick for a newer
+  pointer spot has arrived, or the pointer left the view, the click's own never comes, so it is
+  resolved on the CPU (`ViewportState::seen_through`: the scene's `hits_through`, keeping what lies
+  no deeper than the nearest face allows, then `best_hit`) and performed with cursor, sketch cursor
+  and hover put back to that spot. A drag starting before the press's pick arrived takes what lies
+  under the press the same way (`caught_up`).
+- `Model` (`model.rs`) owns the `Editor`, the `Recomputer` and the length unit; the UI gets `&Model`
+  and returns `Action`s the app performs after its pass; view state is changed the same way,
+  `app::perform` routing `Action::Filter`, `Action::Select` (replaces the selection,
+  `ViewportState::select_exactly`) and the upload actions to the viewport. Features draw from the
+  last good result, tinted if failed or outdated; suppressed and rolled-back ones are neither drawn
+  nor picked (`Document::active_features`) and leave the selection. A sketch's curves and regions
+  are available only while it is active (`Document::is_active` in `Pickable::is_available`) or
+  edited, as faces and edges only while the evaluation has them.
 - `Model` also owns the file session: path, last saved document (unsaved exactly when the document
   differs from it, and always when unknown, e.g. after restoring a rebased journal), the journal's
-  base and entries since it, and the `Storage` worker every change is recorded to. While the
-  journal cannot be written the status bar shows Not protected.
+  base and entries since it, and the `Storage` worker every change is recorded to. While the journal
+  cannot be written the status bar shows Not protected.
 
 ## Scene
 
@@ -86,17 +86,18 @@ paths:
   revision, evaluation, the open feature's draft, displayed sketches, body meshes, display style,
   `Contrast`, editing `Context`, faceting level, the decoded reference pictures'
   `ImageTextures::generation`, handed in as `Sources::pictures`); anything new that affects the
-  drawing must feed that key. Image export draws the model's pictures, as do the window's 3MF thumbnail
-  (`ViewportState::thumbnail`, from `Model::pictures`) and the headless PNG and 3MF thumbnail,
-  which have no model and decode the document's pictures at once (`snapshot::take`,
-  `ImageTextures::decoded_for`; one that cannot be decoded, or whose decoder panics, is left out with a logged warning), and
-  the version preview, whose `preview` thread decodes the version's own pictures the same way and
-  hands them to `snapshot::take_unless`. The hovered `Pickable`s (with the faces and edges chosen modifying rows made and the geometry
-  chosen rows refer to, the rest of it drawn on a ghost of the body before the feature, `app-look.md`) and
-  chosen rows (with the bodies of rows that made no face, `viewport::LitRows`) in `Highlight` are
-  sorted and deduplicated, since items look themselves up by binary search.
-- Each shown body is a `BodyPart` the cache keeps (`scene::Parts`): mesh instances, silhouette,
-  its own batch for edges and vertices, and a `PickBlock` of pick ids from `PART_PICKS_FROM` up. A
+  drawing must feed that key. Image export draws the model's pictures, as do the window's 3MF
+  thumbnail (`ViewportState::thumbnail`, from `Model::pictures`) and the headless PNG and 3MF
+  thumbnail, which have no model and decode the document's pictures at once (`snapshot::take`,
+  `ImageTextures::decoded_for`; one that cannot be decoded, or whose decoder panics, is left out
+  with a logged warning), and the version preview, whose `preview` thread decodes the version's own
+  pictures the same way and hands them to `snapshot::take_unless`. The hovered `Pickable`s (with the
+  faces and edges chosen modifying rows made and the geometry chosen rows refer to, the rest of it
+  drawn on a ghost of the body before the feature, `app-look.md`) and chosen rows (with the bodies
+  of rows that made no face, `viewport::LitRows`) in `Highlight` are sorted and deduplicated, since
+  items look themselves up by binary search.
+- Each shown body is a `BodyPart` the cache keeps (`scene::Parts`): mesh instances, silhouette, its
+  own batch for edges and vertices, and a `PickBlock` of pick ids from `PART_PICKS_FROM` up. A
   rebuild reuses a part whose `BodyLook` (mesh, colour, face looks, opacity, dashes, placement,
   pickability, display style, palette, analysis, reflection) and `PartLit` (selected and hovered
   items, whether its tree row is chosen; worked out once per rebuild by `LitParts`, keyed by
@@ -139,16 +140,16 @@ paths:
   `scene.rs`. Body edges and outlines take the palette's `body_edge_width` times the Edges
   preference (`EdgeWeight::factor`, `Builder::edge_width`), and the Outlines preference leaves the
   silhouettes out; both ride in `ViewAids::edges` (`EdgeLook`), so they join the scene key and each
-  body part's `BodyLook`. Colours shared with canvas labels (hover, selection, snap, measure, problems) stay
-  `canvas` colours in both palettes.
+  body part's `BodyLook`. Colours shared with canvas labels (hover, selection, snap, measure,
+  problems) stay `canvas` colours in both palettes.
 
 ## Sketch faceting
 
 - Sketch curves, previews and trim pieces are faceted to a chord tolerance (`faceting.rs`): a
   fraction of a pixel at the view's target distance, rounded down to a power of two of millimetres
   (`FacetLevel`), kept while the wanted chord stays within a band above it (never coarser than
-  wanted), so zooming back and forth never refacets. `SketchShapes::drawn_faceting` coarsens the chord
-  while the curves would need more than `SKETCH_SEGMENT_BUDGET` segments; it keeps each drawn
+  wanted), so zooming back and forth never refacets. `SketchShapes::drawn_faceting` coarsens the
+  chord while the curves would need more than `SKETCH_SEGMENT_BUDGET` segments; it keeps each drawn
   sketch's segment count per faceting beside the kept shapes, valid while the sketch's source is the
   same, so a content change counts only the sketches that changed.
 - Picks, hover highlights and box selection (`sketch_drag::within`) use the drawn polylines;
@@ -161,8 +162,8 @@ paths:
   reaches app code through the `fuzzing` feature. `run` starts with an empty model.
 - Release builds unwind (`panic = "unwind"`), since containment relies on it; `recompute.rs` fails
   to compile otherwise.
-- The viewport fits once the first recompute of a newly opened model (new `Model::session`) is up
-  to date and its bodies are meshed (`Model::bodies_pending`). Fitting and the reference size count
+- The viewport fits once the first recompute of a newly opened model (new `Model::session`) is up to
+  date and its bodies are meshed (`Model::bodies_pending`). Fitting and the reference size count
   only what is drawn: sketches among `active_features` and not hidden, and shown bodies.
 - IDs restart per document, so a new session clears everything holding them: viewport selection,
   hover, highlight and drawing state (`Workspace::sync`), the tree's selection and rename, the
@@ -174,44 +175,43 @@ paths:
   and `Files::offer` logs "recovery offered for <journal> with N recoverable changes".
   `CADITOR_STARTUP_CHECK` (`Mode::parse`), acting on the first frame not blocked by a dialog or an
   opening: any other non-empty value applies one transaction (a parameter `startup_check`), flushes
-  the journal (`Model::flush_journal`) and logs "startup check: an edit is in the recovery
-  journal"; `save:<path>` replaces the model with the Plate sample, saves it and logs "startup
-  check: saved the model to <path>"; `restore` performs `FileCommand::Restore` once a recovery is
-  offered (`Files::first_recoverable`) and logs "startup check: restored N changes of <name>" if the
+  the journal (`Model::flush_journal`) and logs "startup check: an edit is in the recovery journal";
+  `save:<path>` replaces the model with the Plate sample, saves it and logs "startup check: saved
+  the model to <path>"; `restore` performs `FileCommand::Restore` once a recovery is offered
+  (`Files::first_recoverable`) and logs "startup check: restored N changes of <name>" if the
   restored document holds the `startup_check` parameter (an error line otherwise). It has no
   command-line form and is not documented to users.
 - A panic while handling a window or user event, or in `about_to_wait`'s session work
   (`Session::tend`), is caught in `App::contained` after the hook flushed the journal. The window
   gets a fresh egui context keeping the AccessKit adapter (if building it panics, the old one is
-  kept and logged), and
-  `after_failed_frame` drops transient state (selection, tools, sketch editing, palette, dialogs
-  except prompts guarding unsaved work, a 3MF thumbnail or exported image the frame was drawing:
-  `Files::after_failed_frame`) and a notice says so; the model and undo history stay. A
-  held sketch drag is cancelled (`Model::abandon_held_drag`); a constraint trial in flight is kept,
-  being a user's edit. `FrameFailures` counts frames, not caught panics: a redraw starts a frame
-  (`frame_started`), and further panics before the next one only reset the interface again
-  (`ResetAgain`). A second failed frame in a row suppresses every feature as one undoable change,
-  saying how to find the culprit; `GIVE_UP_AFTER_FAILED_FRAMES` in a row exits with the journal
-  kept. A panic in `exiting` while remembering the layout is caught and logged. The recovery card's
-  Restore suppressed is the same restore followed by suppressing every feature.
+  kept and logged), and `after_failed_frame` drops transient state (selection, tools, sketch
+  editing, palette, dialogs except prompts guarding unsaved work, a 3MF thumbnail or exported image
+  the frame was drawing: `Files::after_failed_frame`) and a notice says so; the model and undo
+  history stay. A held sketch drag is cancelled (`Model::abandon_held_drag`); a constraint trial in
+  flight is kept, being a user's edit. `FrameFailures` counts frames, not caught panics: a redraw
+  starts a frame (`frame_started`), and further panics before the next one only reset the interface
+  again (`ResetAgain`). A second failed frame in a row suppresses every feature as one undoable
+  change, saying how to find the culprit; `GIVE_UP_AFTER_FAILED_FRAMES` in a row exits with the
+  journal kept. A panic in `exiting` while remembering the layout is caught and logged. The recovery
+  card's Restore suppressed is the same restore followed by suppressing every feature.
 - `logging.rs`: each run logs to stderr and its own owner-only file under the state directory
   (`caditor_file::SessionLog`, `MAX_LOG_SIZE`, `LOGS_KEPT` newest kept), with an end line on a
   normal exit, reported failure or termination signal. At start a log whose process is gone and
   which has no end line is named in a notice, then marked reported.
 - A refused command line (`Invocation::Refused`) is logged and shown the same way (`refusal_text`,
-  "caditor was not started: …") and exits with a failure status; a failure `run` returns is logged and, when stderr is not a terminal, shown through `zenity`,
-  `kdialog` or `notify-send` (a message box on Windows); `failure_text` names the cause, the log,
-  and for a `RenderError` the `WGPU_BACKEND` workaround (`gl` on Linux, `vulkan` or `gl` on
-  Windows).
+  "caditor was not started: …") and exits with a failure status; a failure `run` returns is logged
+  and, when stderr is not a terminal, shown through `zenity`, `kdialog` or `notify-send` (a message
+  box on Windows); `failure_text` names the cause, the log, and for a `RenderError` the
+  `WGPU_BACKEND` workaround (`gl` on Linux, `vulkan` or `gl` on Windows).
 
 ## Redraws and frame pacing
 
-- caditor draws only when something asks (input, a worker's wake, egui's repaint request, or a
-  frame that must follow: an action, a camera animation). A pick in flight wakes the app when the
-  device answers and is also checked every `PICK_FALLBACK` from `about_to_wait`
-  (`Renderer::is_pick_answered`); an exported image's tiles advance on the wake its writer sends
-  per buffer. While the renderer uploads meshes (`Renderer::is_uploading`) a frame follows each
-  frame (`app-look.md`), and the frame that sees the uploads finish asks for a pick again
+- caditor draws only when something asks (input, a worker's wake, egui's repaint request, or a frame
+  that must follow: an action, a camera animation). A pick in flight wakes the app when the device
+  answers and is also checked every `PICK_FALLBACK` from `about_to_wait`
+  (`Renderer::is_pick_answered`); an exported image's tiles advance on the wake its writer sends per
+  buffer. While the renderer uploads meshes (`Renderer::is_uploading`) a frame follows each frame
+  (`app-look.md`), and the frame that sees the uploads finish asks for a pick again
   (`ViewportState::pick_again`). The status bar's Cancel of that upload and its Continue loading
   reach the renderer as an `UploadRequest` taken after `perform` (`Renderer::stop_uploading`,
   `resume_uploading`; `app-look.md`). Every request goes through `Session::request_redraw`, never
@@ -222,9 +222,8 @@ paths:
   slider, stored as the number and read clamped and rounded) or Match the display. A fixed rate
   applies with vsync on too (a rate under the refresh rate is a valid cap); Match the display's
   refresh rate only applies while vsync is off (`Fifo` already paces); none when unlimited or
-  unknown. An early request is scheduled for the next slot (`next_repaint`, which
-  `about_to_wait` turns into `ControlFlow::WaitUntil`). The first frame after an idle spell is never
-  delayed.
+  unknown. An early request is scheduled for the next slot (`next_repaint`, which `about_to_wait`
+  turns into `ControlFlow::WaitUntil`). The first frame after an idle spell is never delayed.
 
 ## Bodies
 
@@ -251,11 +250,11 @@ paths:
   bodies are pending the status bar says how many are shown (`Model::bodies_preparing`), with a
   Cancel (`Action::StopPreparingBodies`, `BodyMeshing::stop`): the queued conversions are dropped,
   the one in flight stops at the kernel interrupt its task runs under (the pool's `stops` counter
-  moved past the task's), what arrived is shown and the rest stay `stopped`, never requested
-  again and not pending, so fitting and offers go on. The status bar then shows "Showing N of M
-  bodies" as an info pill with Show the rest (`Model::bodies_stopped`,
-  `Action::PrepareStoppedBodies`, `BodyMeshing::resume`). A body stopped keeps its previous mesh
-  if it had one (`Converted::Pending`); a new result for it is converted as usual.
+  moved past the task's), what arrived is shown and the rest stay `stopped`, never requested again
+  and not pending, so fitting and offers go on. The status bar then shows "Showing N of M bodies" as
+  an info pill with Show the rest (`Model::bodies_stopped`, `Action::PrepareStoppedBodies`,
+  `BodyMeshing::resume`). A body stopped keeps its previous mesh if it had one
+  (`Converted::Pending`); a new result for it is converted as usual.
 - A face is `Pickable::Face` with a `FaceKey` (`FaceName` plus occurrence among same-named faces),
   an edge `Pickable::Edge` with its `EdgeName`, a vertex `Pickable::Vertex` with a `VertexKey`,
   found through the result's `NameIndex` and described in words from the `FaceOrigin`, never by
@@ -276,17 +275,16 @@ paths:
   (`BodyMesh::stop_mass`): a queued one is skipped, the one in flight returns at the next interrupt
   check and nothing is stored, so its card says it was stopped and an info callout counts them with
   Work them out (`BodyMesh::resume_mass`, which lets the next asking queue it again).
-- A body is drawn in its appearance colour, else the Body colour preference
-  (`Appearance::body_on` the canvas in use, `body_appearance::DEFAULT_COLOUR` by default or when
-  the canvas would hide the chosen one), published per frame (`canvas::set_body`,
-  `canvas::body_colour`) and handed to the viewport (`ViewportState::set_default_body`) as
-  `ViewAids::body`, so it joins the scene key; a face stored in `DEFAULT_COLOUR` on a body without
-  its own colour (`released`) takes it too (`face_looks`, keyed by it in `KeptLooks`). The
-  preference never enters the document: thumbnails, version previews and the headless PNG build
-  with `ViewAids::default()`, and exports write only a body's own colour (`OwnedLook`, falling
-  back to the constant). A failed or outdated feature on a body tints it. In high contrast every body and face colour passes through
-  `ScenePalette::body` (`app-look.md`). While a sketch is edited, bodies are dimmed and not
-  pickable.
+- A body is drawn in its appearance colour, else the Body colour preference (`Appearance::body_on`
+  the canvas in use, `body_appearance::DEFAULT_COLOUR` by default or when the canvas would hide the
+  chosen one), published per frame (`canvas::set_body`, `canvas::body_colour`) and handed to the
+  viewport (`ViewportState::set_default_body`) as `ViewAids::body`, so it joins the scene key; a
+  face stored in `DEFAULT_COLOUR` on a body without its own colour (`released`) takes it too
+  (`face_looks`, keyed by it in `KeptLooks`). The preference never enters the document: thumbnails,
+  version previews and the headless PNG build with `ViewAids::default()`, and exports write only a
+  body's own colour (`OwnedLook`, falling back to the constant). A failed or outdated feature on a
+  body tints it. In high contrast every body and face colour passes through `ScenePalette::body`
+  (`app-look.md`). While a sketch is edited, bodies are dimmed and not pickable.
 - Every failed feature whose error has a `place` gets a marker there in the error colour, in front
   of the model, with a "<feature> failed here" label that screen readers read.
 
@@ -315,42 +313,42 @@ paths:
 
 ## Measure
 
-- The Measure command toggles `MeasureTool` in the `Workspace`; while open, `measure_panel.rs`
-  draws a right-hand panel. Measuring never changes the document; only a reading's New parameter
-  from this value and Keep this measurement do, each as an ordinary change.
+- The Measure command toggles `MeasureTool` in the `Workspace`; while open, `measure_panel.rs` draws
+  a right-hand panel. Measuring never changes the document; only a reading's New parameter from this
+  value and Keep this measurement do, each as an ordinary change.
 - `Measurements` resolves the selection on the UI thread into points, edges and faces (with their
   result's `Arc`), sketch curves (`profile_curve` on the sketch's solved plane), principal and datum
   planes and axes, and a coordinate system's axes, planes and origin, then measures on its own
   worker (newest job wins, a panic becomes a failed reading) only when the selection, revision,
-  evaluation or the coordinate system read in changes. Until the current result arrives the
-  previous readout stays, dimmed (`Freshness::Stale`) under a Measuring header; the measured line
-  in the view comes only from the current readout.
+  evaluation or the coordinate system read in changes. Until the current result arrives the previous
+  readout stays, dimmed (`Freshness::Stale`) under a Measuring header; the measured line in the view
+  comes only from the current readout.
 - Selected sketch regions (`Pickable::SketchRegion`) gather into one item per sketch
   (`Subject::Regions`, one item for `item_count`) and read their summed section
   (`caditor_kernel::section_of`, `kernel-profile.md`): area, perimeter, centroid, Ix, Iy, Ixy, J,
-  principal moments and angle (`Value::SecondMoment`, `Units::measured_second_moment`); a
-  spline side marks every value ≈. A region is never one side of a "Between them" card.
+  principal moments and angle (`Value::SecondMoment`, `Units::measured_second_moment`); a spline
+  side marks every value ≈. A region is never one side of a "Between them" card.
 - A `Readout` is a card per item and, for two items, a "Between them" card; more than two asks for
   fewer without measuring any. Approximate values get a note callout under their card. Mass
   properties are read each frame from `BodyMass` for the selected items' bodies and the rows chosen
   in the tree, else every shown body, with material and mass from the density (No density set
   without one) and, with a density, inertia about the centroid along the model axes and the
-  principal moments (`MassProperties::second_moment`). Two or more bodies also get an "All N
-  bodies" card first: summed volume and area, centroid weighted by mass (by volume unless every
-  body has a density), total mass and inertia only when every body has a density.
+  principal moments (`MassProperties::second_moment`). Two or more bodies also get an "All N bodies"
+  card first: summed volume and area, centroid weighted by mass (by volume unless every body has a
+  density), total mass and inertia only when every body has a density.
 - Every row of the reading and mass cards (not Interference's, which share `show_card`) has a menu
   on its "⋯" button ("More for <label>") and a right-click of its value (`measure_panel::row_menu`):
   Copy value (as shown, unit and ≈ included); New parameter from this value, for a reading's
-  `Value::Length`, `Angle`, `Area` and a mass card's `Volume`, `Area`, `Mass` only, adds a
-  parameter through `parameter_table::add_with` in one transaction, named after the label
-  (`parameter_stem`, giving `along_x1`), holding the value in the model's unit
-  (`LengthUnit::measured`, `AngleUnit::measured`, `measured_area_expression`,
-  `measured_volume_expression`; a mass as grams), name field focused.
+  `Value::Length`, `Angle`, `Area` and a mass card's `Volume`, `Area`, `Mass` only, adds a parameter
+  through `parameter_table::add_with` in one transaction, named after the label (`parameter_stem`,
+  giving `along_x1`), holding the value in the model's unit (`LengthUnit::measured`,
+  `AngleUnit::measured`, `measured_area_expression`, `measured_volume_expression`; a mass as grams),
+  name field focused.
 - Relative to (shown once the model holds a coordinate system, `MeasureTool::relative_to`, World by
   default, forgotten when another model opens) reads every position, direction and Along offset in
-  the chosen system (`measure::Relative`, also `mass_cards`' centroids); distances, angles, the
-  line and inertia stay world geometry. A gone system, or one with no result, reads as the world
-  with a warning callout (`measure_panel::relative`).
+  the chosen system (`measure::Relative`, also `mass_cards`' centroids); distances, angles, the line
+  and inertia stay world geometry. A gone system, or one with no result, reads as the world with a
+  warning callout (`measure_panel::relative`).
 - Copy all in the panel's header joins the reading cards, the "All N bodies" card and the mass
   cards; it is disabled with `NOTHING_TO_COPY` on hover when there are none, and a copy raises a
   success notice counting the cards (`measure_panel::copied_cards`). Interference's Copy all is
@@ -359,13 +357,13 @@ paths:
   `Chrome::measure`.
 - Keep this measurement (`measurement_tools::KEEP`) is in the row menu of a Between them card's
   Distance, angle and Along rows (`Keepable::Along`), of one item's Length, Radius, Sweep, Area and
-  Perimeter (`Keepable::of_row`; `face_perimeter`), of a Position row as three entries along X, Y,
-  Z (`Keepable::Position`, `Reading::Position`, named like `position_z1`) and of a body's mass card
+  Perimeter (`Keepable::of_row`; `face_perimeter`), of a Position row as three entries along X, Y, Z
+  (`Keepable::Position`, `Reading::Position`, named like `position_z1`) and of a body's mass card
   (`Keepable::of_mass_row`: Volume, Surface area, Mass with a density, Centroid along X, Y, Z, each
   `MeasuredItem::Body`). It needs every selected item to have a stable reference
   (`measurement_tools::item_of`, carried as `Readout::kept`; regions have none, a centre of mass is
-  its body). One transaction adds a parameter named after the row, a `Measurement` feeding it at
-  the bar ("Measurement N") and the parameter's owner (`ParameterOwner::Feature` with
+  its body). One transaction adds a parameter named after the row, a `Measurement` feeding it at the
+  bar ("Measurement N") and the parameter's owner (`ParameterOwner::Feature` with
   `measurement_tools::READING`), checked first; a refusal (a reference made below the bar) is a
   warning notice.
 - Every shown, up-to-date measurement is drawn outside the panel too (`measurement_tools::shown`,
@@ -378,20 +376,20 @@ paths:
   (`Slot::MeasuredItem(MeasuredPart)`, `measurement_tools::item_change`), which takes the one
   selected item found where the measurement sits (`item_at`: made above it, resolving in the body's
   state there, an edge through `trace_edge` so one cut into pieces by a sketch edit is found as its
-  pieces and one only partly traced is refused in words; `body_at` for a body item), keeping the quantity while the new item allows it, else
-  the first it allows; an Along row is a combo of X, Y, Z over the same picker
-  (`datum_tools::axis_reference`); then its Reading (`reading_text`) and the parameter it is Named
-  by. Each change is one "Edit <name>" `SetFeatureKind`, checked first.
+  pieces and one only partly traced is refused in words; `body_at` for a body item), keeping the
+  quantity while the new item allows it, else the first it allows; an Along row is a combo of X, Y,
+  Z over the same picker (`datum_tools::axis_reference`); then its Reading (`reading_text`) and the
+  parameter it is Named by. Each change is one "Edit <name>" `SetFeatureKind`, checked first.
 - Every evaluation of the current revision that arrives (`Model::poll_recompute`) runs
   `Editor::follow_readings`, so measured parameters' stored values follow the readings outside the
   undo history (`document.md`). Following moves the revision on, and the evaluation then counts as
   the new revision's (`evaluated_revision`); unsaved state does not change for it.
 - Show or hide centres of mass (`Command::ToggleCentresOfMass`) is a view aid
   (`ViewAids::centres_of_mass`, session only, in `ViewportState::aids`; reaches the scene through
-  `Sources::aids` and `Revisions::aids`). Outside sketch editing it marks each shown body's
-  centroid with a ring on the front layer, a `Pickable::CentreOfMass(body)` on a dark outline
-  (`ScenePalette::hole`) holding the ring at 3:1. Measure reads it as a point (`Subject::CentreOfMass`).
-  Switching the aid off drops it from the selection.
+  `Sources::aids` and `Revisions::aids`). Outside sketch editing it marks each shown body's centroid
+  with a ring on the front layer, a `Pickable::CentreOfMass(body)` on a dark outline
+  (`ScenePalette::hole`) holding the ring at 3:1. Measure reads it as a point
+  (`Subject::CentreOfMass`). Switching the aid off drops it from the selection.
 
 ## Interference
 
@@ -408,10 +406,10 @@ paths:
 - `Interference::refresh` works out the pairs only when the selection's generation, the chosen tree
   bodies, revision or evaluation change, and returns a new `Report` only when the basis changed or a
   finding arrived. The panel lists and marks at most `MAX_LISTED` contacts, Measure at most
-  `MAX_MASS_CARDS` bodies' masses, each saying how many were left out.
-  The panel ranks and builds its cards, summary and marks once into a `Listing` kept on
-  `InterferenceTool`, rebuilt only when a new report arrives, the model's revision changes or the
-  units do; Copy all joins the cards' text on the click.
+  `MAX_MASS_CARDS` bodies' masses, each saying how many were left out. The panel ranks and builds
+  its cards, summary and marks once into a `Listing` kept on `InterferenceTool`, rebuilt only when a
+  new report arrives, the model's revision changes or the units do; Copy all joins the cards' text
+  on the click.
 - An overlap is meshed at the model's mesh quality (`BodyMass::of`) and its edges drawn on the front
   layer; every finding with a place gets a marker and label (error for overlaps, the measure colour
   for touches, warning for unchecked pairs) and a Show where button.
@@ -426,8 +424,8 @@ paths:
   `caditor_render::Reflection`), worked out each frame by `AnalysisTool::analysis`, handed over with
   `ViewportState::set_analysis` and reaching the scene through `Sources::aids` and
   `Revisions::aids`. A limit that cannot be read or a pull that is gone shows a warning callout
-  (`Problem`) and nothing is coloured. A limit typed, stepped or scrubbed colours the faces before it
-  is entered (`AnalysisTool::drafted_limit`, read in place of the kind's limit, dropped when the
+  (`Problem`) and nothing is coloured. A limit typed, stepped or scrubbed colours the faces before
+  it is entered (`AnalysisTool::drafted_limit`, read in place of the kind's limit, dropped when the
   field is left or the kind changes). With no body shown every kind says so in an info callout
   (`NO_BODIES`); Chrome has no settings grid. Legend swatches are bordered in `field_border`. While
   the display style hides faces the callout saying so has Show Shaded with edges, which the panel
@@ -441,11 +439,11 @@ paths:
   `AnalysisCommand::Reverse` flips it. The limit is an angle expression (3° at first, 0° to 90°).
 - Reach judges undercuts for a three-axis machine (`Kind::Reach` shares the pull, Use selected and
   Reverse with Draft). Per triangle, a face turned from the tool (`FACING_SLACK`) is
-  `Band::FacesAway`; otherwise its centroid, nudged off along the normal, is `Band::Blocked` when any
-  shown body's triangle lies over it along the direction, else `Band::Reachable`. `reach.rs`
+  `Band::FacesAway`; otherwise its centroid, nudged off along the normal, is `Band::Blocked` when
+  any shown body's triangle lies over it along the direction, else `Band::Reachable`. `reach.rs`
   projects every triangle into a 2D uniform `Grid` (at most `MOST_CELLS_ACROSS` cells a side;
-  edge-on triangles cast no shadow) with slacks of `SLACK_PER_SIZE` of the bodies' size. As the result
-  depends on every shown body, `Analyses::prepare` keeps one `Occluders` (direction plus weak
+  edge-on triangles cast no shadow) with slacks of `SLACK_PER_SIZE` of the bodies' size. As the
+  result depends on every shown body, `Analyses::prepare` keeps one `Occluders` (direction plus weak
   references to the shown meshes, `analysis::shown_meshes`) and stamps its generation into
   `FaceAnalysis::Reach`; the grid is built once on first use, on the analysis thread past
   `INLINE_TRIANGLES`. Any other analysis, or none, drops the occluders.
@@ -458,9 +456,9 @@ paths:
   `Scene::reflective_meshes` with its usual face styles and sets `Scene::reflection` (`render.md`).
   Stripes run along X, Y or Z with `MIN_STRIPES` to `MAX_STRIPES` per turn (12 at first).
 - Minimum radius colours `Band::TooTight` the concave triangles whose surface curves tighter than
-  the Smallest radius (2 mm at first), read along each triangle edge as `(n₂ − n₁)·d / d²`
-  (negative where the face curves away from its outward normal); a face is flagged when its radius
-  is more than 0.1% under the limit. Sharp inside corners are not flagged.
+  the Smallest radius (2 mm at first), read along each triangle edge as `(n₂ − n₁)·d / d²` (negative
+  where the face curves away from its outward normal); a face is flagged when its radius is more
+  than 0.1% under the limit. Sharp inside corners are not flagged.
 - `Analyses` (`analysis.rs`, owned by `ViewportState`, passed as `Sources::analyses`) caches one
   `Analysed` per body mesh and analysis: `ShadedMesh::divide` splits each face into a piece per band
   (`render.md`), carrying its source face and area, and the scene draws it with a `FaceStyle` per
@@ -468,25 +466,24 @@ paths:
   drafted and undercut, with `blocked` of its own) or the face's own colour for no band, the source
   face's pick id registered once so hover, selection and picking read as before. Up to
   `INLINE_TRIANGLES` the work is done in the frame; a larger mesh on a thread that wakes the app and
-  bumps `Analyses::finished` (watched by `Revisions::analysed`), the body drawn plain meanwhile.
-  The thread runs under a kernel interrupt checked per triangle by the classifier (a failing
-  `divide`); the panel's progress has a Cancel (`Analyses::stop`) that moves the `stops` counter
-  past every running entry's `run` and marks them `Stopped`, so those bodies stay plain and a late
-  result is dropped. An info callout says so with Analyse again (`Analyses::resume`, dropping the
-  stopped entries so the next frame starts them anew); a changed setting is a new analysis and
-  starts too.
+  bumps `Analyses::finished` (watched by `Revisions::analysed`), the body drawn plain meanwhile. The
+  thread runs under a kernel interrupt checked per triangle by the classifier (a failing `divide`);
+  the panel's progress has a Cancel (`Analyses::stop`) that moves the `stops` counter past every
+  running entry's `run` and marks them `Stopped`, so those bodies stay plain and a late result is
+  dropped. An info callout says so with Analyse again (`Analyses::resume`, dropping the stopped
+  entries so the next frame starts them anew); a changed setting is a new analysis and starts too.
   The cache is keyed by mesh address, one entry per mesh, so a lookup is O(log B); entries of gone
   meshes are dropped at each `prepare`, all of them when no analysis is shown (`prepare(None, ..)`).
-  The panel and the app share one `shown_meshes` a frame (`AnalysisContext::shown`).
-  Moved or see-through bodies, X-ray and wireframe are drawn as before.
-- The legend names each band with its area from the same cache (`Tally`, approximate), so no band
-  is told by colour alone.
+  The panel and the app share one `shown_meshes` a frame (`AnalysisContext::shown`). Moved or
+  see-through bodies, X-ray and wireframe are drawn as before.
+- The legend names each band with its area from the same cache (`Tally`, approximate), so no band is
+  told by colour alone.
 
 ## Curvature comb
 
 - Show or hide the curvature comb (`AnalysisCommand::Comb`, no default key) toggles `CombTool` in
-  the `Workspace`; while open, `comb_panel.rs` draws a right-hand panel. Session only; a new
-  session forgets its curves (`CombTool::forget`).
+  the `Workspace`; while open, `comb_panel.rs` draws a right-hand panel. Session only; a new session
+  forgets its curves (`CombTool::forget`).
 - The comb follows the selection: each time `Selection::generation` changes, the selected body edges
   and sketch curves (`comb::is_combable`) become the combed curves, at most `MOST_COMBED`. A
   selection holding none keeps the last ones, so selecting a point to drag it keeps its spline
@@ -496,13 +493,13 @@ paths:
   included, from a polyline of `STEPS_PER_TOOTH` steps per tooth, each carrying the kernel's
   curvature vector (`CurveDerivatives::curvature`). A tooth points away from the centre of
   curvature, its length the curvature times one reach for the whole comb: the longest tooth is
-  `LONGEST_TOOTH` of the combed curves' size times the Scale (`MIN_SCALE` to `MAX_SCALE`), so
-  curves combed together compare directly.
+  `LONGEST_TOOTH` of the combed curves' size times the Scale (`MIN_SCALE` to `MAX_SCALE`), so curves
+  combed together compare directly.
 - Ends of two combed curves within `JOINT_GAP` make a `Joint`, judged from the tangents and
   curvature vectors (`Continuity`: a corner, tangent with a curvature jump, or curvature continuing
-  within `CURVATURE_SLACK`); the envelope steps between their end tips. The panel lists each
-  curve's smallest radius and each joint's grade (G0, G1, G2) and radii in words. Hovering a
-  curve's line lights the curve in the view (`ViewportState::hover_from_tree`); Clear the comb
+  within `CURVATURE_SLACK`); the envelope steps between their end tips. The panel lists each curve's
+  smallest radius and each joint's grade (G0, G1, G2) and radii in words. Hovering a curve's line
+  lights the curve in the view (`ViewportState::hover_from_tree`); Clear the comb
   (`CombTool::clear`) drops the curves while keeping the selection it followed, so they are combed
   again only when the selection changes.
 - The drawing (`CombDrawing`, rebuilt only when the comb or scale changes) goes into the overlay
@@ -524,9 +521,9 @@ paths:
   (`Basis`); a newer basis cancels the older through the kernel interrupt, the last finished lines
   stay drawn meanwhile, and the finished result wakes the app. A face that no longer resolves, or a
   panic in the thread, is a warning callout. The panel lists each face with its smallest U and V
-  line radius in words; hovering a face's line lights it in the view. Cancelled work keeps its
-  basis as stopped until Draw again (`IsocurveTool::resume`); Clear the lines (`clear`) drops the
-  faces as the comb's Clear does.
+  line radius in words; hovering a face's line lights it in the view. Cancelled work keeps its basis
+  as stopped until Draw again (`IsocurveTool::resume`); Clear the lines (`clear`) drops the faces as
+  the comb's Clear does.
 - The drawing (`IsocurveDrawing`) goes into the overlay batch on the front layer like the comb: each
   line over a wider `ScenePalette::hole` halo in `CombLook::isocurve`, then the comb's teeth and
   envelope (`CombDrawing::add_to`); the palette test holds the isocurve colour to 3:1 over the halo
@@ -541,16 +538,15 @@ paths:
   for a non-edit). A new session forgets the planes (`SectionTool::forget`).
 - A plane (`Cut`) starts from a base: a principal plane, a datum plane, a coordinate system's plane,
   a flat face (outward normal, by `FaceKey`) or a sketch's plane, taken with Use selected
-  (`SectionCommand::UseSelected`, `section::base_from`) or chosen from the panel's Plane list of principal,
-  datum and coordinate system planes (`plane_selector::combo_showing`), and resolved again each frame
-  (`section::base_plane`), so it follows edits; a gone base shows a warning callout and that plane
-  cuts nothing. Offset moves it along the base normal into the side it keeps, Tilt and Turn turn it
-  about the base's own x then y axis (length and angle expressions; a value typed, stepped or
-  scrubbed moves the plane before it is entered, held as `Cut::draft` and dropped when the field is
-  left without entering it), Cut away the other side
-  (`SectionCommand::Flip`) flips the side, and Cut faces chooses hatched or filled
-  (`caditor_render::CutFace`). The cut side is the base normal's: above XY, in front of XZ, right of
-  YZ, outside a face.
+  (`SectionCommand::UseSelected`, `section::base_from`) or chosen from the panel's Plane list of
+  principal, datum and coordinate system planes (`plane_selector::combo_showing`), and resolved
+  again each frame (`section::base_plane`), so it follows edits; a gone base shows a warning callout
+  and that plane cuts nothing. Offset moves it along the base normal into the side it keeps, Tilt
+  and Turn turn it about the base's own x then y axis (length and angle expressions; a value typed,
+  stepped or scrubbed moves the plane before it is entered, held as `Cut::draft` and dropped when
+  the field is left without entering it), Cut away the other side (`SectionCommand::Flip`) flips the
+  side, and Cut faces chooses hatched or filled (`caditor_render::CutFace`). The cut side is the
+  base normal's: above XY, in front of XZ, right of YZ, outside a face.
 - Opening the view with no plane, and Add a plane (`SectionCommand::Add`), adds one through the
   centre of the model's bounds (offset rounded to 0.1 mm) on the first principal plane not in use
   (XZ, YZ, XY), up to `MAX_SECTION_PLANES`; `SectionCommand::Remove` drops one. Commands act on the
@@ -562,8 +558,8 @@ paths:
   `ViewportState::shown_section` adds the sketch slice (`app-sketching.md`) and hands them to
   `SceneCache::set_section`, which sets `Scene::section` without rebuilding the cached scene and
   bumps its generation, so a moved plane costs a uniform write (`render.md`) and the hover is picked
-  again. Picking, paint selection and box selection (the `seen` closure of `select_in_model` treats a
-  cut point as unseen) reach only what is shown, so Measure does too. An exported image keeps the
+  again. Picking, paint selection and box selection (the `seen` closure of `select_in_model` treats
+  a cut point as unseen) reach only what is shown, so Measure does too. An exported image keeps the
   section (`ViewportState::image`); thumbnails and the headless PNG have none.
 
 ## Rendered view
@@ -572,71 +568,70 @@ paths:
   without a face analysis or reflection (`scene::Finishes::of` gives `Rendered`,
   `BuiltScene::rendered`), every face not hovered or selected carries a finish whatever
   `ScenePalette::shows_finishes` says: its own, else the body's, else its material preset's
-  (`body_appearance::rendered_finish`, `material_named` matching `MATERIALS` by name ignoring
-  case), else `RENDERED_DEFAULT` (Satin). The finish mode joins `KeptLooks`. Hovered and selected
-  faces keep it too, drawn rendered in their highlight colour (`FaceLooks::lit_when_highlighted`),
-  except in high contrast (no `shows_finishes`), where they keep no finish so the renderer draws
-  them with the ordinary shading and their tested colours hold; failed and outdated bodies keep
-  their tint unfinished.
+  (`body_appearance::rendered_finish`, `material_named` matching `MATERIALS` by name ignoring case),
+  else `RENDERED_DEFAULT` (Satin). The finish mode joins `KeptLooks`. Hovered and selected faces
+  keep it too, drawn rendered in their highlight colour (`FaceLooks::lit_when_highlighted`), except
+  in high contrast (no `shows_finishes`), where they keep no finish so the renderer draws them with
+  the ordinary shading and their tested colours hold; failed and outdated bodies keep their tint
+  unfinished.
 - While rendered with no sketch edited, no feature open and no plane being chosen (`bare` in
   `scene::build_keeping`), the scene leaves out the grid, the principal planes, axes and origin,
   datums, sketch curves and regions, so only bodies show against the sky (`render.md`).
-- `Scene::lighting` (`render.md`) is not part of the scene key: `ViewportState::set_lighting`
-  hands `SceneCache::set_lighting` the Lighting preference every frame, which sets it on the built
-  scene in place when it is `rendered` (no rebuild, no new pick), so moving a slider costs a
-  uniform write. Image export sets it the same way, so an exported image matches the view;
-  thumbnails, version previews and the headless PNG keep the default style.
-- The light is a preference (`lighting::Lighting`, keys `rendering.*`, `app-files.md`), not
-  document content: frame (`LightFrame`, the model by default, so the sun and its shadows stay put
-  as the view turns, or the view), turn and height in degrees, sun
-  strength, colour temperature (a blackbody fit normalised to unit luminance, `light_colour`),
-  sky light, bounced light, ambient occlusion, exposure in stops and shadows, each read
-  clamped. Light the
-  rendered view (`Command::Lighting`, View › Display style) toggles `LightingTool` in the
-  `Workspace`; while open, `lighting_panel.rs` draws a right-hand panel of `lighting_panel::rows`
-  (the same rows Preferences › Appearance › Rendered view draws, each taking its `BackdropPlace`),
-  sliders previewing while dragged and changing on release, the three angles (turn, height, picture
-  turn) with a unit field beside the slider (`angle_field_id`; degrees by default, `0.5 rad` and
-  other angle expressions accepted, no parameters; a value outside the slider's range is refused in
-  words and nothing changes), an info callout with Show the Rendered style when another style is
-  shown, the sky picture below them and Reset lighting (`Command::ResetLighting`, which also
-  puts the plain sky back).
-- The sky picture is a Radiance `.hdr` of the surroundings, the optional environment of the
-  rendered view (`render.md`). Choose a sky picture (`Command::ChooseBackdrop`, the panel's
-  Choose picture…, `FileCommand::ChooseBackdrop`, `Purpose::Backdrop`) hands the picked path to
-  `Files::take_backdrop_chosen`, which `tip_commands` turns into `PreferenceChange::Backdrop`;
-  Use the plain sky (`Command::ClearBackdrop`) sets none. `backdrop::Backdrop`, in the
-  `Workspace`, follows `Preferences::backdrop` every frame: a changed path starts a thread
-  (`environment`) that reads it (`caditor_file::read_environment_file`) and prepares an
-  `Environment`, so neither file I/O nor the prefiltering touch the UI thread, and a result for a
-  path no longer wanted is dropped. `Status` is plain, loading, ready or failed; a failure keeps
-  the stored path, draws the plain sky, shows an error callout in the panel naming the file and
-  why (`BackdropFailure`: the file's `EnvironmentReadError`, the `EnvironmentError` of a picture
-  not twice as wide as high, a crashed thread) and raises one notice. Turn (about Z, degrees)
-  and brightness (stops) are `Lighting::backdrop_turn` and `backdrop_exposure`, shown only with a
-  picture ready. The picture rides `Scene::backdrop` like the lighting: `SceneCache::set_backdrop`
-  sets it in place, so it is not part of the scene key, and image export carries it the same way.
-- The surroundings are two more `Lighting` fields, so they are kept, previewed, reset and handed
-  to the renderer with the rest of the light (`Lighting::surroundings`, `render.md`):
-  `backdrop_colour` (`rendering.backdrop_colour`, `#rrggbb`, absent for the sky, an unreadable
-  value reads as absent) and `floor` (`rendering.floor`, off by default). A plain backdrop only
-  replaces what is seen behind the bodies; the sky or the sky picture still lights them. Behind the
-  model (`lighting_panel::backdrop_colour`, below the sky picture in the panel and after the rows in
-  Preferences › Appearance › Rendered view) is a row of swatches: Sky (none), the fixed
-  `BACKDROPS` and a custom colour opening `colour_selector.rs` (`BACKDROP_SELECTOR`); Visible floor
-  is a checkbox among the rows. Every colour goes through `scene_palette::seen_backdrop`: below
+- `Scene::lighting` (`render.md`) is not part of the scene key: `ViewportState::set_lighting` hands
+  `SceneCache::set_lighting` the Lighting preference every frame, which sets it on the built scene
+  in place when it is `rendered` (no rebuild, no new pick), so moving a slider costs a uniform
+  write. Image export sets it the same way, so an exported image matches the view; thumbnails,
+  version previews and the headless PNG keep the default style.
+- The light is a preference (`lighting::Lighting`, keys `rendering.*`, `app-files.md`), not document
+  content: frame (`LightFrame`, the model by default, so the sun and its shadows stay put as the
+  view turns, or the view), turn and height in degrees, sun strength, colour temperature (a
+  blackbody fit normalised to unit luminance, `light_colour`), sky light, bounced light, ambient
+  occlusion, exposure in stops and shadows, each read clamped. Light the rendered view
+  (`Command::Lighting`, View › Display style) toggles `LightingTool` in the `Workspace`; while open,
+  `lighting_panel.rs` draws a right-hand panel of `lighting_panel::rows` (the same rows Preferences
+  › Appearance › Rendered view draws, each taking its `BackdropPlace`), sliders previewing while
+  dragged and changing on release, the three angles (turn, height, picture turn) with a unit field
+  beside the slider (`angle_field_id`; degrees by default, `0.5 rad` and other angle expressions
+  accepted, no parameters; a value outside the slider's range is refused in words and nothing
+  changes), an info callout with Show the Rendered style when another style is shown, the sky
+  picture below them and Reset lighting (`Command::ResetLighting`, which also puts the plain sky
+  back).
+- The sky picture is a Radiance `.hdr` of the surroundings, the optional environment of the rendered
+  view (`render.md`). Choose a sky picture (`Command::ChooseBackdrop`, the panel's Choose picture…,
+  `FileCommand::ChooseBackdrop`, `Purpose::Backdrop`) hands the picked path to
+  `Files::take_backdrop_chosen`, which `tip_commands` turns into `PreferenceChange::Backdrop`; Use
+  the plain sky (`Command::ClearBackdrop`) sets none. `backdrop::Backdrop`, in the `Workspace`,
+  follows `Preferences::backdrop` every frame: a changed path starts a thread (`environment`) that
+  reads it (`caditor_file::read_environment_file`) and prepares an `Environment`, so neither file
+  I/O nor the prefiltering touch the UI thread, and a result for a path no longer wanted is dropped.
+  `Status` is plain, loading, ready or failed; a failure keeps the stored path, draws the plain sky,
+  shows an error callout in the panel naming the file and why (`BackdropFailure`: the file's
+  `EnvironmentReadError`, the `EnvironmentError` of a picture not twice as wide as high, a crashed
+  thread) and raises one notice. Turn (about Z, degrees) and brightness (stops) are
+  `Lighting::backdrop_turn` and `backdrop_exposure`, shown only with a picture ready. The picture
+  rides `Scene::backdrop` like the lighting: `SceneCache::set_backdrop` sets it in place, so it is
+  not part of the scene key, and image export carries it the same way.
+- The surroundings are two more `Lighting` fields, so they are kept, previewed, reset and handed to
+  the renderer with the rest of the light (`Lighting::surroundings`, `render.md`): `backdrop_colour`
+  (`rendering.backdrop_colour`, `#rrggbb`, absent for the sky, an unreadable value reads as absent)
+  and `floor` (`rendering.floor`, off by default). A plain backdrop only replaces what is seen
+  behind the bodies; the sky or the sky picture still lights them. Behind the model
+  (`lighting_panel::backdrop_colour`, below the sky picture in the panel and after the rows in
+  Preferences › Appearance › Rendered view) is a row of swatches: Sky (none), the fixed `BACKDROPS`
+  and a custom colour opening `colour_selector.rs` (`BACKDROP_SELECTOR`); Visible floor is a
+  checkbox among the rows. Every colour goes through `scene_palette::seen_backdrop`: below
   `BODY_SEEN` (1.5:1) against the colour bodies without one of their own take (the custom body
   colour, else `DEFAULT_COLOUR`) it is refused in words naming both colours and the ratio
   (`UnseenBackdrop::sentence`; a fixed swatch is disabled with that sentence as its hover), and a
   stored colour a later body colour now hides keeps drawing but raises a warning callout
-  (`UnseenBackdrop::warning`). Bodies with a colour of their own are not checked. Reset lighting
-  and restoring the Rendered view section put the sky back and the floor off.
+  (`UnseenBackdrop::warning`). Bodies with a colour of their own are not checked. Reset lighting and
+  restoring the Rendered view section put the sky back and the floor off.
 
 ## Samples
 
 - `samples.rs` builds parametric models through the document API (so always the current format),
-  fully constrained with dimensions naming parameters; a test recomputes each and checks its
-  volume. Open sample opens one untitled and unmodified.
+  fully constrained with dimensions naming parameters; a test recomputes each and checks its volume.
+  Open sample opens one untitled and unmodified.
 
 ## User guide
 
@@ -655,11 +650,11 @@ paths:
   failed frame): back, contents and close buttons, a search field (`guide::search`, title matches
   first), the contents by chapter, and a page with a Next link. Links are underlined `accent_text`
   labels, focusable and named as links.
-- Help › User guide (`Command::Guide`, F1) opens the page of the current context
-  (`guide::context`): the active sketch tool other than Select, else the open feature
-  (`Page::of_feature`), else the first open side panel, else the edited sketch or plane choice, else
-  the tree's selected row; with none, the contents with the search field focused. Run again on the
-  page it would open, it closes the guide.
+- Help › User guide (`Command::Guide`, F1) opens the page of the current context (`guide::context`):
+  the active sketch tool other than Select, else the open feature (`Page::of_feature`), else the
+  first open side panel, else the edited sketch or plane choice, else the tree's selected row; with
+  none, the contents with the search field focused. Run again on the page it would open, it closes
+  the guide.
 - Each side panel's header has a help button (`guide_panel::help_button`); feature cards have none
   (F1 opens their page). It asks through egui temp data (`guide::ask`, taken by
   `app::guide_commands` next frame). A new tool, feature kind or side panel gets a page (the
@@ -667,31 +662,32 @@ paths:
   to what a tool does updates its page in the same commit.
 - A dialog with a page has a help button too (`widgets::helped_dialog`, `app-look.md`). While a
   dialog blocks the shortcuts the frame still reads the User guide key (`commands::pressed`, left
-  alone while the palette is open, a shortcut is being recorded or the key would type into a
-  focused field) and flags it for that pass (`widgets::ask_dialog_help`); only the top modal with a
-  page takes the flag (`Memory::top_modal_layer`), so a dialog without one ignores the key. Help
-  asked in Keyboard shortcuts also closes Preferences under it (`guide::is_asked`).
+  alone while the palette is open, a shortcut is being recorded or the key would type into a focused
+  field) and flags it for that pass (`widgets::ask_dialog_help`); only the top modal with a page
+  takes the flag (`Memory::top_modal_layer`), so a dialog without one ignores the key. Help asked in
+  Keyboard shortcuts also closes Preferences under it (`guide::is_asked`).
 
 ## About, command line, accessibility, packaging
 
 - `cli.rs`: `caditor [FILE]`; a file with a drawing, STEP or mesh extension goes to import as if
   dropped (decided by extension, never read on the UI thread before the window exists), anything
-  else to Open. `caditor --export OUT [--resolution ...] [--size WxH]
-  [--configuration NAME | --all-configurations] MODEL` (`headless.rs`) opens no window: it loads a
-  caditor model or imports a STEP file, recomputes without display work, exports every body that
-  built to the format `OUT`'s extension names and prints a summary. A `.png` instead recomputes with
-  display work and draws the scene as image export does (`snapshot.rs`: fitted viewpoint, no grid or
-  highlights, 1920×1080 unless `--size`) on an `OffscreenRenderer`, so it needs a graphics adapter;
-  `--size` is refused for any other format. Load issues and left-out bodies are warnings, a failed
-  feature a warning that also makes the exit status 2 (`PARTIAL_EXIT_STATUS`); a model with no body,
-  a DXF or SVG drawing, an unreadable file or an unknown extension is an error that writes nothing.
-  The writing half is `headless::deliver`, which the MCP server's export shares. An output naming
-  the model's own file (canonical paths, `ExportRefused::WouldReplaceModel`) is refused before
-  anything is written.
-- `caditor mcp MODEL [--folder DIR]...` (`cli::Serving`, a first argument `mcp`; a file of that
-  name is opened as `./mcp` or after `--`) serves the model to an AI assistant without a window
-  (`mcp.md`). Its pictures come from `snapshot::looking_from`, the headless PNG's path with a
-  chosen starting viewpoint (`snapshot::home_viewpoint` otherwise).
+  else to Open.
+  `caditor --export OUT [--resolution ...] [--size WxH]
+  [--configuration NAME | --all-configurations] MODEL`
+  (`headless.rs`) opens no window: it loads a caditor model or imports a STEP file, recomputes
+  without display work, exports every body that built to the format `OUT`'s extension names and
+  prints a summary. A `.png` instead recomputes with display work and draws the scene as image
+  export does (`snapshot.rs`: fitted viewpoint, no grid or highlights, 1920×1080 unless `--size`) on
+  an `OffscreenRenderer`, so it needs a graphics adapter; `--size` is refused for any other format.
+  Load issues and left-out bodies are warnings, a failed feature a warning that also makes the exit
+  status 2 (`PARTIAL_EXIT_STATUS`); a model with no body, a DXF or SVG drawing, an unreadable file
+  or an unknown extension is an error that writes nothing. The writing half is `headless::deliver`,
+  which the MCP server's export shares. An output naming the model's own file (canonical paths,
+  `ExportRefused::WouldReplaceModel`) is refused before anything is written.
+- `caditor mcp MODEL [--folder DIR]...` (`cli::Serving`, a first argument `mcp`; a file of that name
+  is opened as `./mcp` or after `--`) serves the model to an AI assistant without a window
+  (`mcp.md`). Its pictures come from `snapshot::looking_from`, the headless PNG's path with a chosen
+  starting viewpoint (`snapshot::home_viewpoint` otherwise).
 - `--configuration NAME` (`ConfigurationChoice::Named`, case-insensitive) exports a copy switched to
   that configuration (`Document::activating`); an unknown name or a model without configurations is
   refused naming the ones it has. `--all-configurations` (`ConfigurationChoice::Every`) exports each
@@ -703,22 +699,22 @@ paths:
   attached, then shown. An adapter cannot attach to a window already shown, so the reset after a
   failed frame moves it into the fresh overlay (`Overlay::hand_over_to`), which turns the tree on
   again when a screen reader was listening (`ScreenReader`): the first tree has been requested
-  already and is not asked for twice. The status bar notice and the failed-features pill are live regions
-  (`widgets::announced`: assertive for an error, polite otherwise). The viewport is named "3D view"
-  and described in words (`scene_description.rs`, rebuilt only when the revision, evaluation, units
-  or edited sketch changes): bodies, sketches and datums by name and count, the first
-  `NAMED_AT_MOST` bodies with size and lowest corner, or while a sketch is edited its curves,
+  already and is not asked for twice. The status bar notice and the failed-features pill are live
+  regions (`widgets::announced`: assertive for an error, polite otherwise). The viewport is named
+  "3D view" and described in words (`scene_description.rs`, rebuilt only when the revision,
+  evaluation, units or edited sketch changes): bodies, sketches and datums by name and count, the
+  first `NAMED_AT_MOST` bodies with size and lowest corner, or while a sketch is edited its curves,
   points, constraints, how constrained it is and the span of its points. Its child is a list named
-  `SCENE_ITEMS_NAME` of one list item per item (`SceneDescription::items`,
-  `viewport::scene_items`, built only while AccessKit is on, at most `ITEMS_AT_MOST`; a body's faces
-  beneath it, at most `FACES_AT_MOST`, the last part saying how many more and to step through them
-  with Highlight next; while a sketch is edited each curve and point), zero-sized, so they take no
-  room or pointer and are no Tab stop. An item that names something selectable carries its
-  `Pickable`s (`Item::picks`: a body's faces, a datum, a sketch curve or point; a face's own) and
-  senses clicks, so an AccessKit Click from a screen reader replaces the selection with them
-  (`ViewportState::replace_selection`), as clicking the whole body does. Text painted over it (prompt, hover description, snap and measure labels) is also a
-  `Label` node (`canvas::announce`), the prompt and keyboard-highlight description polite live
-  regions.
+  `SCENE_ITEMS_NAME` of one list item per item (`SceneDescription::items`, `viewport::scene_items`,
+  built only while AccessKit is on, at most `ITEMS_AT_MOST`; a body's faces beneath it, at most
+  `FACES_AT_MOST`, the last part saying how many more and to step through them with Highlight next;
+  while a sketch is edited each curve and point), zero-sized, so they take no room or pointer and
+  are no Tab stop. An item that names something selectable carries its `Pickable`s (`Item::picks`: a
+  body's faces, a datum, a sketch curve or point; a face's own) and senses clicks, so an AccessKit
+  Click from a screen reader replaces the selection with them (`ViewportState::replace_selection`),
+  as clicking the whole body does. Text painted over it (prompt, hover description, snap and measure
+  labels) is also a `Label` node (`canvas::announce`), the prompt and keyboard-highlight description
+  polite live regions.
 - The about dialog names `THIRD-PARTY-NOTICES.txt`, the licences of the other fonts and of the
   linked libraries that every package installs beside `LICENSE` (`notices.md`); a test in `about.rs`
   holds the packaging scripts, the PKGBUILD, the MSI and their checks to naming it.

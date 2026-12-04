@@ -1,7 +1,5 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
 ## Project
 
 caditor is a parametric CAD application for Linux and Windows, written in Rust (edition 2024)
@@ -22,7 +20,8 @@ packaging/build-release.sh --snapshot
 `cargo xtask check` is the gate before a push: `rust-formatter --check`, clippy, `cargo deny` and
 the tests, each the line CI runs, one line of output per step with the rest kept under
 `target/xtask/` (`-v` streams it). `--changed` narrows lint and test to the packages changed since
-`origin/master` and those depending on them, plus the conventions tests (`xtask.md`).
+`origin/master` (`--since <rev>` picks another base) and those depending on them, plus the
+conventions tests (`xtask.md`). `--locked` and `--keep-going` pass through.
 
 `rust-formatter` formats `.rs` and `.toml` and replaces `cargo fmt`. `cargo xwin` lints the Windows
 build from Linux; its wine tests cannot rename over an open file (journals rely on it), so Windows
@@ -49,14 +48,14 @@ inside the workspace.
 | `caditor-windows` | Safe wrappers over the Win32 calls nothing else offers safely; a crate with `unsafe`, empty off Windows. | none |
 | `caditor-wayland` | Safe Wayland protocol work on winit's own connection (files dragged onto the window, the window's `xdg-foreign` export for portal dialogs); the third crate with `unsafe`, empty off Unix. | none |
 | `caditor-document` | The parametric model: parameters, feature tree, transactions, undo, recompute worker. | expression, geometry, kernel, lettering, sketch, zstd |
-| `caditor-file` | Persistence: binary container, version history, recovery journal, preferences, DXF/SVG/STEP and STL/OBJ/3MF mesh import, reference picture decoding, STL/3MF/OBJ/glTF/STEP/PNG and DXF/SVG drawing export. | document and everything it uses, step, zstd, windows |
+| `caditor-file` | Persistence: binary container, version history, recovery journal, preferences, DXF/SVG/STEP and STL/OBJ/3MF mesh import, reference picture decoding, STL/3MF/OBJ/glTF/STEP/PNG and DXF/SVG drawing export. | document and everything it uses, step, zstd (windows on Windows) |
 | `caditor-checks` | Generators and invariant checks shared by `cargo test` and the fuzz targets: random documents, sketches and profiles, soundness of solids, seeded property suites. | document, expression, file, geometry, kernel, sketch, step |
 | `caditor-cloud` | Cloud services behind one `Provider` abstraction (Fusion 360 first): OAuth with PKCE, a rustls transport, project listing and design conversion to STEP. | none |
 | `caditor-ai` | Pure-Rust streaming LLM client for Anthropic Claude, Google Gemini, OpenAI GPT and custom OpenAI-compatible endpoints on the workspace's rustls transport. | none |
 | `caditor-notices` | Release tool: writes `THIRD-PARTY-NOTICES.txt` from `cargo metadata` and the font licences. | none |
 | `caditor-xtask` | The check runner behind `cargo xtask`: CI's format, clippy, deny and test lines, narrowed to what changed. | none |
 | `caditor-render` | wgpu viewport, camera, GPU picking, reference pictures, image export; no winit or document dependency. | geometry (windows on Windows) |
-| `caditor` | The winit/egui application: UI, commands, sketch editing, file workflow, Home and the cloud manager; the headless MCP server. | all but step, zstd and notices (checks as a dev-dependency) (wayland on Unix, windows on Windows) |
+| `caditor` | The winit/egui application: UI, commands, sketch editing, file workflow, Home and the cloud manager; the headless MCP server. | ai, cloud, document, expression, file, geometry, kernel, lettering, render, sketch (wayland on Unix, windows on Windows; checks as a dev-dependency) |
 
 Platform code is a `cfg(unix)`/`cfg(windows)` pair behind one interface; Windows specifics are in
 `windows.md`.
@@ -88,6 +87,11 @@ release. `packaging/` (and `packaging/windows/` for WiX) holds the sources and s
 them before new work. They list only what remains: the change implementing an entry deletes it, a
 new finding goes into its kind's file, a resolved decision is removed once recorded in the rules
 file covering it.
+
+## Skills
+
+`.claude/skills/ui-screenshots`: render the interface headlessly or capture the running app, to see a
+UI change before and after.
 
 ## Rules
 

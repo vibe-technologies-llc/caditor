@@ -91,14 +91,14 @@ paths:
   bumping `Renderer::generation`. A `Frame` from an older generation, or drawn while the device is
   lost, is dropped by `submit`; a pick in flight polls `Failed`.
 - A pick readback is answered without the app polling: after `submit`, `Picking` maps the readback
-  buffer and hands the device and a settled flag to its helper thread (`pick-readback`, started
-  on the first pick), which polls the device with `PollType::Poll` every millisecond
+  buffer and hands the device and a settled flag to its helper thread (`pick-readback`, started on
+  the first pick), which polls the device with `PollType::Poll` every millisecond
   (`gpu::poll_until`, shared with image export; never wgpu's blocking wait, which on GL holds the
   context the UI thread draws with) until the map callback ran, then calls the renderer's `Wake`
   (the renderer knows nothing of winit). It gives up after `WAIT_LIMIT`, on a poll error, or when
-  `Picking` is dropped (its drop joins the thread), and wakes either way; `DeviceLoss` also wakes a lost device.
-  `Picking::is_answered` and `poll` still poll the device themselves, the app's slow fallback timer
-  (`app.md`).
+  `Picking` is dropped (its drop joins the thread), and wakes either way; `DeviceLoss` also wakes a
+  lost device. `Picking::is_answered` and `poll` still poll the device themselves, the app's slow
+  fallback timer (`app.md`).
 
 ## Precision
 
@@ -163,18 +163,18 @@ paths:
     frame or right after a refusal so a refused slab is never reused. Anything larger keeps its
     own buffers (split as before past `max_buffer_size`).
   - Tables (`mesh_table.rs`, `SilhouetteTable`): each mesh cache has one placement table and one
-    face-style texture, and the silhouette cache one style table. A placement is 80 bytes (`PLACEMENT_BYTES`) in a
-    uniform buffer read through windows of `WINDOW_SLOTS` (192, 15,360 bytes, under the 16 KiB
-    every device binds) at dynamic offsets: a mesh reads its slot in the window as
-    `@builtin(instance_index)` (the draw's first instance, which wgpu emulates on GL), a
+    face-style texture, and the silhouette cache one style table. A placement is 80 bytes
+    (`PLACEMENT_BYTES`) in a uniform buffer read through windows of `WINDOW_SLOTS` (192, 15,360
+    bytes, under the 16 KiB every device binds) at dynamic offsets: a mesh reads its slot in the
+    window as `@builtin(instance_index)` (the draw's first instance, which wgpu emulates on GL), a
     silhouette from its first vertex (six vertices a quad, drawn from six times its slot in the
-    window), so the bind group changes only when the window does. A mesh's placement carries its face count and the
-    first texel of its run in the style texture, whose width `vs_mesh` reads from the texture.
-    Slots and texels are held per mesh and given back on drop; a full table grows (twice, at least
-    to what is wanted, within the device) into new resources made inside `gpu::scoped`, installed
-    only when not refused, and every mesh or silhouette then writes its slot again
-    (`rewrite_all`), which redraws the kept view. A mesh or silhouette that cannot get room is
-    refused alone.
+    window), so the bind group changes only when the window does. A mesh's placement carries its
+    face count and the first texel of its run in the style texture, whose width `vs_mesh` reads from
+    the texture. Slots and texels are held per mesh and given back on drop; a full table grows
+    (twice, at least to what is wanted, within the device) into new resources made inside
+    `gpu::scoped`, installed only when not refused, and every mesh or silhouette then writes its
+    slot again (`rewrite_all`), which redraws the kept view. A mesh or silhouette that cannot get
+    room is refused alone.
   - A batch packed into a line slab writes its styles into the slab's style table and its points'
     style indices offset by its first style; all four line slots are bound once per slab at one
     point apart and each batch draws its instances from its first point.
@@ -193,10 +193,10 @@ paths:
   source whose faces do not each use their own contiguous run of vertices in face order covering
   every vertex; the caller then copies.
 - `ShadedMesh::divide` makes another mesh splitting every face into one face per class a caller's
-  classifier gives each triangle, with the source face and area of every piece (analysis
-  colouring, since styles are per face); the classifier may fail, which ends the division with
-  its error, so the app's analysis thread stops at its interrupt. `ShadedMesh::origin` and `face_triangles` let the app's
-  reach analysis and `through.rs` work on triangles without a copy.
+  classifier gives each triangle, with the source face and area of every piece (analysis colouring,
+  since styles are per face); the classifier may fail, which ends the division with its error, so
+  the app's analysis thread stops at its interrupt. `ShadedMesh::origin` and `face_triangles` let
+  the app's reach analysis and `through.rs` work on triangles without a copy.
 - Per-face styles live in the cache's `Rgba32Uint` texture (colour, pick id, packed finish, a spare
   word), each mesh a run of texels, read by face index in the vertex shader, so hover and selection
   cost nothing in geometry. A restyle writes only the texture rows whose styles changed, each as one
@@ -235,12 +235,13 @@ paths:
   finish; translucent meshes, drawn with `fs_mesh`, take it.
 - `Scene::lighting` (`lighting.rs`, `Lighting`: a `LightDirection` in the view's or the model's
   frame, colour, strength, environment, exposure in stops, shadows, bounce, occlusion, surroundings)
-  switches faces carrying a finish to `rendered` (uniform fields `sun`, `sun_colour`, `exposure_shadow`, `bounce`,
-  `shadow_matrix`, `relative_from_light`, `cross_matrix`, `relative_from_cross`, `cross_frame`,
-  after the section planes; `uses_rendered_shading` reads the exposure scale, zero without lighting, so every pixel of a scene without lighting is as
-  before). `rendered` is Cook-Torrance: GGX, height-correlated Smith visibility, Schlick Fresnel
-  with F0 mixed from 4% to the colour by metalness, Lambert diffuse weighted by one less Fresnel
-  and metalness, times the sun and its shadow; the procedural `sky` (blue above, a sunlit ground's
+  switches faces carrying a finish to `rendered` (uniform fields `sun`, `sun_colour`,
+  `exposure_shadow`, `bounce`, `shadow_matrix`, `relative_from_light`, `cross_matrix`,
+  `relative_from_cross`, `cross_frame`, after the section planes; `uses_rendered_shading` reads the
+  exposure scale, zero without lighting, so every pixel of a scene without lighting is as before).
+  `rendered` is Cook-Torrance: GGX, height-correlated Smith visibility, Schlick Fresnel with F0
+  mixed from 4% to the colour by metalness, Lambert diffuse weighted by one less Fresnel and
+  metalness, times the sun and its shadow; the procedural `sky` (blue above, a sunlit ground's
   neutral below) as split-sum ambient (`sky_irradiance(normal)`, `sky_reflection(reflected,
   roughness)` with Karis' analytic environment BRDF) times `environment`, or the environment
   picture's in its place (`ambient_irradiance`, `ambient_reflection`, below); one bounce of
@@ -252,10 +253,10 @@ paths:
   from the world horizon, never the camera's, so a view from above keeps the faces toward the
   viewer lit. `Model` is fixed with Z up.
 - With lighting, every frame of the 3D view (and image tiles on the viewport background, not
-  transparent ones) starts with the sky pass (`vs_sky`, `fs_sky`, layout `[view, -, light, occlusion]`, no
-  depth): a backdrop graded in screen space from `BACKDROP_TOP` to `BACKDROP_BOTTOM` (the
-  tile's place in the whole image from the inverse tile transform), tone mapped, darkened where an
-  unseen ground at the opaque meshes' lowest point (`Ground::under`, uniform `ground`: height and
+  transparent ones) starts with the sky pass (`vs_sky`, `fs_sky`, layout `[view, -, light,
+  occlusion]`, no depth): a backdrop graded in screen space from `BACKDROP_TOP` to `BACKDROP_BOTTOM`
+  (the tile's place in the whole image from the inverse tile transform), tone mapped, darkened where
+  an unseen ground at the opaque meshes' lowest point (`Ground::under`, uniform `ground`: height and
   centre relative to the eye, radius) lies in the sun's shadow (`GROUND_SHADOW`, fading from
   `GROUND_FADE_FROM` to `GROUND_FADE_TO` radii). The light frame is fitted over the casters and
   their shadows on that ground (`Ground::shadows_of`, at most `LONGEST_GROUND_SHADOW` radii long,
@@ -265,17 +266,17 @@ paths:
 - `Lighting::surroundings` (`Surroundings`: an optional plain `backdrop` colour and a `floor` flag,
   uniform fields `backdrop_colour` and `floor`) changes only what the sky pass draws and, for the
   visible floor, the bounce and occlusion the bodies receive from it (below): the picture or the
-  procedural sky keeps lighting them whichever backdrop is seen. A plain colour (sRGB, drawn exactly as given: no exposure, no tone mapping) replaces the
-  gradient or the picture behind the bodies and is flat, so the unseen ground's shadow does not
-  darken it. The visible floor is the shadow-catching ground (`Ground::under`) drawn: a neutral
-  grey (`FLOOR_ALBEDO`, times the exposure, tone mapped) at the bodies' lowest point, taking the
-  sun's shadow like the unseen ground does and fading into the backdrop from `FLOOR_FADE_FROM` to
-  `FLOOR_FADE_TO` radii, so it has no edge and no horizon seam. `ground_hit` finds where each
-  pixel's ray meets the ground plane: the perspective ray of the pixel, or, in an orthographic
-  view, the parallel ray from the pixel's place on the eye plane (the scales read from the
-  projection's rows), so the floor and its shadow sit where the bodies project them in both. A
-  floor needs bodies (no `Ground`, none drawn) and is not seen from below it. Both are inert
-  without `Scene::lighting`, like `Scene::backdrop`.
+  procedural sky keeps lighting them whichever backdrop is seen. A plain colour (sRGB, drawn exactly
+  as given: no exposure, no tone mapping) replaces the gradient or the picture behind the bodies and
+  is flat, so the unseen ground's shadow does not darken it. The visible floor is the
+  shadow-catching ground (`Ground::under`) drawn: a neutral grey (`FLOOR_ALBEDO`, times the
+  exposure, tone mapped) at the bodies' lowest point, taking the sun's shadow like the unseen ground
+  does and fading into the backdrop from `FLOOR_FADE_FROM` to `FLOOR_FADE_TO` radii, so it has no
+  edge and no horizon seam. `ground_hit` finds where each pixel's ray meets the ground plane: the
+  perspective ray of the pixel, or, in an orthographic view, the parallel ray from the pixel's place
+  on the eye plane (the scales read from the projection's rows), so the floor and its shadow sit
+  where the bodies project them in both. A floor needs bodies (no `Ground`, none drawn) and is not
+  seen from below it. Both are inert without `Scene::lighting`, like `Scene::backdrop`.
 - `Scene::backdrop` (`Backdrop`: an `Arc<Environment>`, a turn about Z in radians and a brightness
   in stops) replaces the procedural sky with a picture, only while `Scene::lighting` is set.
   `Environment::new` (`environment.rs`, off the render thread, CPU only) takes linear RGB of an
@@ -307,61 +308,60 @@ paths:
   away by a section cast nothing) into a `SHADOW_MAP_SIDE` depth map plus two `Rgba8Unorm` targets,
   the lit diffuse albedo with the sun's cosine and the normal, and an `R32Uint` target holding the
   fragment's depth as f32 bits (`lit_depth`, without the pipeline's depth bias): a reflective shadow
-  map. The depth map is read only through the comparison sampler; `bounced` reads `lit_depth`,
-  since GLSL has no `textureLoad` of a depth texture. It is
-  encoded before the scene pass whenever the kept view is drawn, and before each image tile.
-  `LightFrame::fitted` fits an orthographic light frame to the placed corners of the meshes
-  (`MeshCache::placed_corners`, f64, eye-relative), so it rides in the view uniform with its
-  inverse. The colour mesh pipelines running `fs_mesh` (meshes, sectioned, translucent, overlay)
-  bind the maps as group 2 (`LightPass::bind_group`, 1×1 stand-ins until made). Shadows are 3×3
-  PCF on a comparison sampler with a normal offset; bounced light (`bounced`) gathers
-  `BOUNCE_SAMPLES` texels on a spun golden-angle disc of `BOUNCE_REACH` of the frame around the
-  receiver, each a lit patch's radiance over distance squared with both cosines. A sample facing
-  the receiver is tested for visibility (`bounce_blocked`): the segment between the two, each end
-  lifted along its normal by the shadow normal offset, is marched in light space at
+  map. The depth map is read only through the comparison sampler; `bounced` reads `lit_depth`, since
+  GLSL has no `textureLoad` of a depth texture. It is encoded before the scene pass whenever the
+  kept view is drawn, and before each image tile. `LightFrame::fitted` fits an orthographic light
+  frame to the placed corners of the meshes (`MeshCache::placed_corners`, f64, eye-relative), so it
+  rides in the view uniform with its inverse. The colour mesh pipelines running `fs_mesh` (meshes,
+  sectioned, translucent, overlay) bind the maps as group 2 (`LightPass::bind_group`, 1×1 stand-ins
+  until made). Shadows are 3×3 PCF on a comparison sampler with a normal offset; bounced light
+  (`bounced`) gathers `BOUNCE_SAMPLES` texels on a spun golden-angle disc of `BOUNCE_REACH` of the
+  frame around the receiver, each a lit patch's radiance over distance squared with both cosines. A
+  sample facing the receiver is tested for visibility (`bounce_blocked`): the segment between the
+  two, each end lifted along its normal by the shadow normal offset, is marched in light space at
   `BOUNCE_BLOCK_STEPS` points against `BOUNCE_LAYERS` depth layers of the light (texels holding 0
   are empty), and a point behind a stored surface of any layer by more than `BOUNCE_BLOCK_LIFTS`
   lifts and less than the segment's length drops the sample. The first layer is `lit_depth`; with
   bounce on, `PEEL_LAYERS` more are peeled after the main pass (`peel_pipeline`, `fs_peel`, layout
   `[view, mesh, previous layer]`): each draws the same meshes again into an `R32Uint` target
-  (`LightPass::begin_peel_pass`) and discards a fragment no farther than the previous layer's
-  depth plus the normal offset's depth, so the next surface along each sun ray is kept, back faces
+  (`LightPass::begin_peel_pass`) and discards a fragment no farther than the previous layer's depth
+  plus the normal offset's depth, so the next surface along each sun ray is kept, back faces
   included (no culling). A wall the sun does not light because a caster stands over it is then the
-  second or third surface of its column and blocks like a lit one. The layers hold depth only,
-  never radiance, so sources still come from `lit_depth`; shadows alone draw no layers. The upper
-  bound tells a wall crossed from a shadow travelled through: a surface farther above than the
-  segment is long shades the path without standing in it. A wall edge-on to the sun covers no
-  texel of any layer, so with bounce on one more depth map is drawn along the cross direction
-  (`cross_direction`, `LightFrame::crossing`): the sun tilted `CROSS_TILT` toward the horizontal
-  square to it (a skewed horizontal for an overhead sun), which turns every vertical wall the sun
-  runs along to 45 degrees from the cross light; a wall whose normal points up the sun's slope is
-  edge-on to both, so a third map is drawn along the slope direction (`slope_direction`,
-  `LightFrame::sloping`): the sun tilted `SLOPE_TILT` toward that normal, in the vertical plane of
-  the sun. No wall is edge-on to the sun, the cross light and the slope light at once, since the
-  walls edge-on to the sun and the slope light are those whose normal points across the sun and
-  the cross light sees them. Each is fitted to the casters alone, `CROSS_MAP_SIDE` across, with
-  `LightUniform::crossing` and `sloping` giving the passes their own view uniforms
-  (`cross_view_uniform`, `slope_view_uniform`: the cross or slope matrices in place of the sun's
-  `shadow_matrix` and `relative_from_light`, and its own normal offset) and `fs_depth` drawing one
-  `R32Uint` target each (`crossed_depth` and `sloped_depth`, bindings 11 and 12), unpeeled, over one
-  shared depth buffer. Their test (`bounce_blocked_in_side`, one function for both) is not the sun's, whose one-sided "behind a surface" rule would
-  count any wall beside a segment once the light comes in low: the segment's lifted ends and
+  second or third surface of its column and blocks like a lit one. The layers hold depth only, never
+  radiance, so sources still come from `lit_depth`; shadows alone draw no layers. The upper bound
+  tells a wall crossed from a shadow travelled through: a surface farther above than the segment is
+  long shades the path without standing in it. A wall edge-on to the sun covers no texel of any
+  layer, so with bounce on one more depth map is drawn along the cross direction (`cross_direction`,
+  `LightFrame::crossing`): the sun tilted `CROSS_TILT` toward the horizontal square to it (a skewed
+  horizontal for an overhead sun), which turns every vertical wall the sun runs along to 45 degrees
+  from the cross light; a wall whose normal points up the sun's slope is edge-on to both, so a third
+  map is drawn along the slope direction (`slope_direction`, `LightFrame::sloping`): the sun tilted
+  `SLOPE_TILT` toward that normal, in the vertical plane of the sun. No wall is edge-on to the sun,
+  the cross light and the slope light at once, since the walls edge-on to the sun and the slope
+  light are those whose normal points across the sun and the cross light sees them. Each is fitted
+  to the casters alone, `CROSS_MAP_SIDE` across, with `LightUniform::crossing` and `sloping` giving
+  the passes their own view uniforms (`cross_view_uniform`, `slope_view_uniform`: the cross or slope
+  matrices in place of the sun's `shadow_matrix` and `relative_from_light`, and its own normal
+  offset) and `fs_depth` drawing one `R32Uint` target each (`crossed_depth` and `sloped_depth`,
+  bindings 11 and 12), unpeeled, over one shared depth buffer. Their test (`bounce_blocked_in_side`,
+  one function for both) is not the sun's, whose one-sided "behind a surface" rule would count any
+  wall beside a segment once the light comes in low: the segment's lifted ends and
   `BOUNCE_BLOCK_STEPS` points between are walked pair by pair, and a pair on opposite sides of the
-  stored surface, each within `BOUNCE_CROSS_SPACINGS` steps of it, has crossed a wall, thin or
-  not. A wall behind the side maps' one layer is still missed. The sun's test runs first and the
-  side tests only on what it lets through. The
-  targets are made lazily inside `gpu::scoped`; a refusal draws without shadows and bounce and
-  reports `RenderFault::LightRefused` once. Image siblings make their own.
+  stored surface, each within `BOUNCE_CROSS_SPACINGS` steps of it, has crossed a wall, thin or not.
+  A wall behind the side maps' one layer is still missed. The sun's test runs first and the side
+  tests only on what it lets through. The targets are made lazily inside `gpu::scoped`; a refusal
+  draws without shadows and bounce and reports `RenderFault::LightRefused` once. Image siblings make
+  their own.
 - The visible floor (`Surroundings::floor`, only while it is drawn, the eye above it) is also a
   source of bounced light and a surface of ambient occlusion, though it is no mesh. A texel of the
   light maps holding no depth is sun all the way down, so `floor_source` meets its sun ray with the
   ground plane (`relative_from_light`, the light frame holds the ground's shadows): an up-facing
   patch of `FLOOR_ALBEDO` times the sun's height and the floor's fade, gathered by `bounced` like a
-  body's texel and tested for visibility the same way. A texel a body covers shades the floor
-  under it, so shadows need no further work. Under occlusion, `fs_floor_surface` (`vs_sky`, a full
-  screen triangle, pipeline `floor_surfaces`) writes the ground hit of each pixel into the surface
-  target after the meshes, with its own depth (`FLOOR_DEPTH_BIAS` leaves a body's feet in front of
-  it), so the horizons of a body's lower parts find it, and the floor's own pixels get a value in the
+  body's texel and tested for visibility the same way. A texel a body covers shades the floor under
+  it, so shadows need no further work. Under occlusion, `fs_floor_surface` (`vs_sky`, a full screen
+  triangle, pipeline `floor_surfaces`) writes the ground hit of each pixel into the surface target
+  after the meshes, with its own depth (`FLOOR_DEPTH_BIAS` leaves a body's feet in front of it), so
+  the horizons of a body's lower parts find it, and the floor's own pixels get a value in the
   occlusion map like any surface. The floor is drawn by the sky pass, which binds group 3 for it:
   `fs_sky` reads the map through `occlusion_at` at the ground hit (the depth match leaves a pixel
   whose floor is not the stored surface at 1) and multiplies the floor's shade, shadow included, by
@@ -372,20 +372,20 @@ paths:
   shows. Before the scene pass, three single-sampled passes over targets the size of the scene
   targets (`Occlusion`, made lazily in `gpu::scoped`, a refusal reporting
   `RenderFault::OcclusionRefused` once): `fs_surface` writes each opaque mesh's eye-relative
-  position (three f32 bits) and normal (`packed_snorm`, WGSL's `pack4x8snorm` spelled out, which GLSL
-  ES 3.0 lacks) into an `Rgba32Uint` target with its own depth (no float target, for GL); `fs_occlusion` (a full-screen triangle, `vs_screen`) integrates
-  the cosine-weighted visible arc of `OCCLUSION_SLICES` slices of `OCCLUSION_STEPS` steps each way,
-  horizons taken from those positions within a world reach of `REACH_OF_SCENE` of the opaque
-  meshes' box (falloff over its last `OCCLUSION_FALLOFF`), at most `MOST_PIXELS` away on screen,
-  spun per pixel by interleaved gradient noise; `fs_occlusion_blur` averages 4×4 neighbours of
-  like depth and normal into an `R8Unorm` map. The uniform's `occlusion`, `occlusion_frame`
-  (texel offset into the map, the pixel cap), `camera_right` and `camera_up` carry it. `rendered`
-  reads the map at the fragment's pixel (group 3) only where the stored surface lies at the
-  fragment's depth (`OCCLUSION_DEPTH_MATCH`; translucent faces and caps get none) and multiplies
-  the sky diffuse and bounce by it and the sky reflection by Lagarde's specular occlusion;
-  the sun is shadowed, not occluded. An image tile draws its occlusion over the tile widened by
-  `MOST_PIXELS` each side (`margined_tile_transform`, a view uniform of its own) and reads it
-  offset by that margin, so tiles meet without seams.
+  position (three f32 bits) and normal (`packed_snorm`, WGSL's `pack4x8snorm` spelled out, which
+  GLSL ES 3.0 lacks) into an `Rgba32Uint` target with its own depth (no float target, for GL);
+  `fs_occlusion` (a full-screen triangle, `vs_screen`) integrates the cosine-weighted visible arc of
+  `OCCLUSION_SLICES` slices of `OCCLUSION_STEPS` steps each way, horizons taken from those positions
+  within a world reach of `REACH_OF_SCENE` of the opaque meshes' box (falloff over its last
+  `OCCLUSION_FALLOFF`), at most `MOST_PIXELS` away on screen, spun per pixel by interleaved gradient
+  noise; `fs_occlusion_blur` averages 4×4 neighbours of like depth and normal into an `R8Unorm` map.
+  The uniform's `occlusion`, `occlusion_frame` (texel offset into the map, the pixel cap),
+  `camera_right` and `camera_up` carry it. `rendered` reads the map at the fragment's pixel (group
+  3) only where the stored surface lies at the fragment's depth (`OCCLUSION_DEPTH_MATCH`;
+  translucent faces and caps get none) and multiplies the sky diffuse and bounce by it and the sky
+  reflection by Lagarde's specular occlusion; the sun is shadowed, not occluded. An image tile draws
+  its occlusion over the tile widened by `MOST_PIXELS` each side (`margined_tile_transform`, a view
+  uniform of its own) and reads it offset by that margin, so tiles meet without seams.
 - The multisample resolve averages in linear light where views allow it: a renderer told so
   (`set_linear_resolve`, from `gpu::resolves_linearly`, the adapter's `VIEW_FORMATS`) gives its
   multisampled colour target and the kept view an sRGB view each, stores the scene pass instead of
@@ -440,15 +440,16 @@ paths:
   texture per batch (`StyleTable`, `styles.rs`, laid out by `StyleLayout`, bound as group 1 for the
   line pipelines); a batch with more styles than fit draws only the lines before the first that
   does not.
-- A batch holds `Line`s (88 bytes a segment) and `PolylineRun`s (`runs.rs`): polylines read
-  through a shared `Arc<dyn PolylineSource>` (index lists over positions, as `MeshSource` is for
-  meshes), each with one `RunPolyline` style (polyline index, colour, width, pick, `StrokeKind`; 32
-  bytes, `a_styled_polyline_is_far_smaller_than_the_lines_it_draws`), a layer and an optional
-  placement. `Batch::all_lines` yields the lines, then each run's segments placed and with their
-  distance along their own polyline; the upload, `BatchBounds`, `Scene::lines` and `hits_through`
-  read that, so a run draws and picks exactly as its lines would
+- A batch holds `Line`s (88 bytes a segment) and `PolylineRun`s (`runs.rs`): polylines read through
+  a shared `Arc<dyn PolylineSource>` (index lists over positions, as `MeshSource` is for meshes),
+  each with one `RunPolyline` style (polyline index, colour, width, pick, `StrokeKind`; 32 bytes,
+  `a_styled_polyline_is_far_smaller_than_the_lines_it_draws`), a layer and an optional placement.
+  `Batch::all_lines` yields the lines, then each run's segments placed and with their distance along
+  their own polyline; the upload, `BatchBounds`, `Scene::lines` and `hits_through` read that, so a
+  run draws and picks exactly as its lines would
   (`a_run_over_shared_polylines_draws_and_picks_as_the_lines_it_stands_for`) and its segments exist
-  only while a batch uploads. Runs compare by their source's address, so a kept part keeps its batch.
+  only while a batch uploads. Runs compare by their source's address, so a kept part keeps its
+  batch.
 - A batch uploads its fills once, ordered pickable reference fills, then other pickable fills, then
   the rest, each group in batch order (`FillGroups`): the pick pass draws the first two groups as
   one range each of the colour pass's buffer, and the colour pass's spans keep batch order. Each
@@ -477,8 +478,8 @@ paths:
   behind faces on their plane by a larger bias (`BEHIND_FACES_DEPTH_BIAS`) and the grid by
   `GRID_DEPTH_BIAS`, so a face on the XY plane never speckles with the grid or a principal plane.
 - A line stroked `Stroke::DashedWhereHidden` (the hidden-edges style, threads) is drawn as usual,
-  solid or dashed by `seen_dashed` (a solid one carries `SOLID_WHERE_SEEN` in its flags), and its own
-  record is drawn again after every batch's lines with depth test `Less` and no depth write
+  solid or dashed by `seen_dashed` (a solid one carries `SOLID_WHERE_SEEN` in its flags), and its
+  own record is drawn again after every batch's lines with depth test `Less` and no depth write
   (`hidden_lines` pipeline, `vs_hidden_line`, always dashed), so the dashes show only where a nearer
   face covers it. The batch keeps the instance runs of its shown strips so stroked
   (`LineStrips::hidden_runs`), one draw each, so the scene holds no second copy of a line; the pick
@@ -561,19 +562,19 @@ paths:
   pipelines (and `fs_mesh_pick_sectioned`), which cap the cut: a back face (flat normal from
   derivatives, oriented by the interpolated normal, turned from the eye) seen where the eye's ray
   crossed a plane is the inside of a cut solid. It is drawn as the plane there: shaded with the
-  plane's normal in the face's colour darkened by `CAP_SHADE`, hatched (`HATCH_SHADE`) or filled from
-  the point where the ray entered the kept region. Its depth stays the back face's, pulled forward by
-  `CAP_DEPTH_BIAS` so the back faces' edges stay hidden behind it; moving it onto the plane would let
-  it win over front faces between the plane and the back face. The pick pass writes id 0 there with
-  the plane's depth, so a cap hides what lies behind it, picks nothing and gives the orbit pivot on
-  the cut. A face of no alpha is discarded before any cap in both passes, so a see-through face
-  leaves no hole in a cap that picks nothing; its own pick comes from the translucent instance.
-  These shaders write `frag_depth`, so they take no pipeline depth bias and add the face slope bias
-  themselves; plain pipelines draw when there is no section, keeping early depth testing. Only a
-  closed mesh is capped (`ShadedMesh::is_closed`, `with_closed` clears it, set by the app from the
-  solid's edges all having two uses; `vs_mesh` raises `CAPPABLE` in the instance flags), so the far
-  side of an open sheet is drawn and picked as an ordinary face; translucent and overlay meshes are
-  only cut, never capped.
+  plane's normal in the face's colour darkened by `CAP_SHADE`, hatched (`HATCH_SHADE`) or filled
+  from the point where the ray entered the kept region. Its depth stays the back face's, pulled
+  forward by `CAP_DEPTH_BIAS` so the back faces' edges stay hidden behind it; moving it onto the
+  plane would let it win over front faces between the plane and the back face. The pick pass writes
+  id 0 there with the plane's depth, so a cap hides what lies behind it, picks nothing and gives the
+  orbit pivot on the cut. A face of no alpha is discarded before any cap in both passes, so a
+  see-through face leaves no hole in a cap that picks nothing; its own pick comes from the
+  translucent instance. These shaders write `frag_depth`, so they take no pipeline depth bias and
+  add the face slope bias themselves; plain pipelines draw when there is no section, keeping early
+  depth testing. Only a closed mesh is capped (`ShadedMesh::is_closed`, `with_closed` clears it, set
+  by the app from the solid's edges all having two uses; `vs_mesh` raises `CAPPABLE` in the instance
+  flags), so the far side of an open sheet is drawn and picked as an ordinary face; translucent and
+  overlay meshes are only cut, never capped.
 - `Scene::hits_through` skips hits on sectioned geometry beyond a plane (`is_cut_away`), so the pick
   list, paint selection and Measure only reach what is shown. It also reproduces the cap: for the
   closed opaque, flat and reflective meshes (and faces with alpha), a back-facing triangle
@@ -693,10 +694,10 @@ paths:
   the `Renderer`) draws tiles in rows from the top into at most `READBACK_BUFFERS` readback buffers,
   and `ImageBands` (`Send`, for the writer's thread) waits for each tile by polling the device every
   millisecond (`gpu::poll_until`, never wgpu's blocking wait, which on GL holds the context the UI
-  thread draws with) for at most `MAPPING_DEADLINE`, so a hang that never reports the device lost ends in
-  `ReadbackTimedOut` instead of pinning the thread, copies it into the band, returns the buffer and
-  wakes the app, whose next frame's `advance_image` draws the next tiles. A finished band is
-  straightened and handed out whole rows at a time. Errors after the start reach the bands in
+  thread draws with) for at most `MAPPING_DEADLINE`, so a hang that never reports the device lost
+  ends in `ReadbackTimedOut` instead of pinning the thread, copies it into the band, returns the
+  buffer and wakes the app, whose next frame's `advance_image` draws the next tiles. A finished band
+  is straightened and handed out whole rows at a time. Errors after the start reach the bands in
   order; dropping the bands stops the tiles at the next frame.
 - The tiles draw with their own `ViewportRenderer` (`image_sibling`): the window's pipelines,
   layouts and uploaded mesh buffers shared, its own uniforms, batches and face styles, so the
@@ -740,10 +741,10 @@ paths:
   so the plane square to the view at that depth is what fills it; the current distance in
   orthographic, whose scale is the distance). A box of no size, a non-finite one or a depth not
   drawn gives nothing.
-- The vertical field of view is `DEFAULT_FIELD_OF_VIEW_DEGREES` (30°) unless `Camera::set_field_of_view`
-  sets another, clamped to 10° to 90°; `Camera::view_from` carries it into each `View`
-  (`View::with_field_of_view`), whose projection, rays, pixel sizes, plane projections, fitting and
-  the orthographic scale all read it.
+- The vertical field of view is `DEFAULT_FIELD_OF_VIEW_DEGREES` (30°) unless
+  `Camera::set_field_of_view` sets another, clamped to 10° to 90°; `Camera::view_from` carries it
+  into each `View` (`View::with_field_of_view`), whose projection, rays, pixel sizes, plane
+  projections, fitting and the orthographic scale all read it.
 - `Camera::destination_view` and `view_from` build a `View` for the destination or any viewpoint
   with the projection resolved against that viewpoint, so a fit started during a turn into a
   standard view is fitted in the projection it will end in.
@@ -752,13 +753,13 @@ paths:
   scroll into horizontal-only scrolling, so Alt keeps both axes), pinch and Ctrl+scroll zoom,
   Alt-drag orbits and Shift+Alt-drag pans, the Alt press never starting a selection. Alt pressed
   once a primary drag has begun leaves the drag to it: in the sketch Alt holds the snap
-  (`app-sketching.md`), in a model box, lasso or paint drag it reaches through (`app-input.md`). Fusion 360 (middle-drag pans, Shift+middle-drag orbits), FreeCAD (CAD style:
-  middle-drag pans, middle held with left or right orbits), Blender (middle-drag orbits,
-  Shift+middle-drag pans, Ctrl+middle-drag zooms) and SolidWorks (middle-drag orbits,
-  Ctrl+middle-drag pans, Shift+middle-drag zooms) follow those programs; every mode keeps
-  right-drag orbiting and Shift+right-drag panning, the wheel zooms, and a primary drag with the
-  middle button held never starts a selection (`viewport::drag_motion`). Invert zoom turns the wheel,
-  Ctrl+wheel and a pinch (`viewport::pinch_factor`) and the Blender and SolidWorks zoom drags round
-  alike (`viewport::zoom_factor`). A middle-button double-click
-  fits the view in every mode. The canvas hint at the bottom right is
-  `InputMode::navigation_hint`.
+  (`app-sketching.md`), in a model box, lasso or paint drag it reaches through (`app-input.md`).
+  Fusion 360 (middle-drag pans, Shift+middle-drag orbits), FreeCAD (CAD style: middle-drag pans,
+  middle held with left or right orbits), Blender (middle-drag orbits, Shift+middle-drag pans,
+  Ctrl+middle-drag zooms) and SolidWorks (middle-drag orbits, Ctrl+middle-drag pans,
+  Shift+middle-drag zooms) follow those programs; every mode keeps right-drag orbiting and
+  Shift+right-drag panning, the wheel zooms, and a primary drag with the middle button held never
+  starts a selection (`viewport::drag_motion`). Invert zoom turns the wheel, Ctrl+wheel and a pinch
+  (`viewport::pinch_factor`) and the Blender and SolidWorks zoom drags round alike
+  (`viewport::zoom_factor`). A middle-button double-click fits the view in every mode. The canvas
+  hint at the bottom right is `InputMode::navigation_hint`.

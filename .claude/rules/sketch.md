@@ -47,18 +47,19 @@ paths:
   span too short for it, `SpanEnd` picking the end, along a line or an arc) with `arrow_fits`, and
   the diameter, degree and radius signs, all in multiples of the text height.
 - Projected geometry (`Sketch::set_projected`, a set beside the entities, part of `same_geometry`)
-  is a curve and its points, or a lone point, whose position the document supplies. The solver
-  holds it fixed like the origin (`PointHandle::Fixed`, a circle's `RadiusHandle::Fixed`): no
-  freedom, reads as fully constrained, and a `SolveMemo` is recalled only under the fixed values it
-  was made with. A projected edge cut into pieces upstream stays this one curve while the pieces
-  join end to end (`document.md`); recompute never makes it several curves, so a constraint on it
-  is kept or the sketch fails in words, never losing one silently. Only the user's Project both
-  pieces (`ProjectedPieces`, `document.md`) adds a curve per piece, keeping this one on the first. A constraint on projected or reference
-  geometry alone is `OnlyReference` when added (`add_constraint`, `check_constraint`); one inserted
-  under its ID (`insert_constraint`: undo, journal replay, loading) is refused only on reference
-  geometry alone, since projecting a curve after constraining its points leaves a kept constraint on
-  projected geometry and undoing its removal must restore it. Trim, extend and the sketch fillet refuse it (`Projected`); it
-  still cuts, offsets, mirrors and takes constraints. It is profile geometry unless made construction.
+  is a curve and its points, or a lone point, whose position the document supplies. The solver holds
+  it fixed like the origin (`PointHandle::Fixed`, a circle's `RadiusHandle::Fixed`): no freedom,
+  reads as fully constrained, and a `SolveMemo` is recalled only under the fixed values it was made
+  with. A projected edge cut into pieces upstream stays this one curve while the pieces join end to
+  end (`document.md`); recompute never makes it several curves, so a constraint on it is kept or the
+  sketch fails in words, never losing one silently. Only the user's Project both pieces
+  (`ProjectedPieces`, `document.md`) adds a curve per piece, keeping this one on the first. A
+  constraint on projected or reference geometry alone is `OnlyReference` when added
+  (`add_constraint`, `check_constraint`); one inserted under its ID (`insert_constraint`: undo,
+  journal replay, loading) is refused only on reference geometry alone, since projecting a curve
+  after constraining its points leaves a kept constraint on projected geometry and undoing its
+  removal must restore it. Trim, extend and the sketch fillet refuse it (`Projected`); it still
+  cuts, offsets, mirrors and takes constraints. It is profile geometry unless made construction.
 - `Sketch::open_ends`: end points of profile curves joined to nothing (their class of points,
   shared or `Coincident`, holds no other curve end and lies on no other profile curve by
   `Coincident` or `Midpoint`). Recompute keeps them in `SketchResult::open_ends`, computed on the
@@ -70,12 +71,12 @@ paths:
   says so rather than bounding the solve.
 - `Sketch::free_points`: points no curve uses (a constraint using one does not count), in one pass.
 - `Sketch::layout_points`: the free points plus every point whose only users are layout rays ending
-  at it. A ray is a construction line, not projected, tied by an active `Equal` or `Angle` to another
-  construction line from the same start (`layout_rays`), which is how a circular pattern holds its
-  copies; the hub where rays start is used as a start, so it is never a layout point. Holes drill and
-  point patterns copy at these, so a circular pattern of points is a bolt circle. A generic
-  "points only construction curves use" rule was rejected: a hole's From an edge and Concentric
-  placements project construction lines and circles whose loose points must not drill.
+  at it. A ray is a construction line, not projected, tied by an active `Equal` or `Angle` to
+  another construction line from the same start (`layout_rays`), which is how a circular pattern
+  holds its copies; the hub where rays start is used as a start, so it is never a layout point.
+  Holes drill and point patterns copy at these, so a circular pattern of points is a bolt circle. A
+  generic "points only construction curves use" rule was rejected: a hole's From an edge and
+  Concentric placements project construction lines and circles whose loose points must not drill.
 - `Ellipse`: centre point, major-axis end point and a minor radius (finite, above zero,
   `InvalidMinorRadius`); `EllipticalArc` adds start and end points, counter-clockwise
   (`Role::Elliptic`). `Sketch::ellipse` gives the `EllipseGeometry`, parameter the angle of
@@ -94,19 +95,19 @@ paths:
     long (`curve::piece_knots`): what trim and extend leave of a control spline, so the curve keeps
     its shape exactly. At least `MIN_PIECE_POINTS` (`TooFewPiecePoints`), spans finite and above
     zero (`InvalidEndSpans`); `same_form` compares the spans, which nothing solves.
-  - Knotted (`SplineKind::Knotted { spans, closed }`) is a cubic control spline whose spans
-    between knots are the given widths (relative, summing to one when made by the sketch): what
-    knot insertion leaves, since no other kind holds a knot where the old ones are not uniform. The
-    spans are at least two, finite and above zero (`InvalidKnotSpans`). Open (named "Spline", saved
-    as `spline_knots`) it has three fewer spans than points (`KnotSpanCount`) and
-    `curve::span_knots` builds the knots; closed (named "Closed spline", saved as
-    `closed_spline_knots`) it is periodic like a closed control spline, one span per point
-    (`LoopedKnotSpanCount`), span `i` starting at control point `i`, at least three points, and
-    `curve::looped_knots` builds the periodic knots that `BSpline::looped`, the solver and trim
-    (`Knotted::periodic`) share. `same_form` compares the spans, nothing solves them. `SplineKind` is not
-    `Copy` because of it, so `Entity::spline_kind` returns a clone. Trim and extend read the result
-    as a `Piece` when its inner spans are all equal (always with up to six points), else as a
-    `Knotted` of the spans of the part's knots (`Part::kind`).
+  - Knotted (`SplineKind::Knotted { spans, closed }`) is a cubic control spline whose spans between
+    knots are the given widths (relative, summing to one when made by the sketch): what knot
+    insertion leaves, since no other kind holds a knot where the old ones are not uniform. The spans
+    are at least two, finite and above zero (`InvalidKnotSpans`). Open (named "Spline", saved as
+    `spline_knots`) it has three fewer spans than points (`KnotSpanCount`) and `curve::span_knots`
+    builds the knots; closed (named "Closed spline", saved as `closed_spline_knots`) it is periodic
+    like a closed control spline, one span per point (`LoopedKnotSpanCount`), span `i` starting at
+    control point `i`, at least three points, and `curve::looped_knots` builds the periodic knots
+    that `BSpline::looped`, the solver and trim (`Knotted::periodic`) share. `same_form` compares
+    the spans, nothing solves them. `SplineKind` is not `Copy` because of it, so
+    `Entity::spline_kind` returns a clone. Trim and extend read the result as a `Piece` when its
+    inner spans are all equal (always with up to six points), else as a `Knotted` of the spans of
+    the part's knots (`Part::kind`).
   - Graded (`SplineKind::Graded { degree, spans, closed }`, named "Spline" open and "Closed spline"
     closed, saved as `spline_degree` and `closed_spline_degree`) is a control spline of a chosen
     degree, `MIN_DEGREE` to `MAX_DEGREE` (25, the kernel's `MAX_SPLINE_DEGREE`, held equal by a
@@ -144,47 +145,47 @@ paths:
     non-uniform map (oblique projection, skewed DXF block) bends a centripetal spline between its
     mapped points.
   - Tangent handles (`handle.rs`): `Constraint::SplineHandle { spline, line }` ("Tangent handle")
-    gives a fit point of a fit spline, open or closed, a handle, a line with one end on that fit point (the
-    anchor) and the other free. The curve is no longer the kind applied to its points alone:
-    `Sketch::spline` reads the active handles (`spline_handles`, the lowest constraint id per fit
-    point, sorted by index) and interpolates with a derivative row per handle
-    (`HandledLayout`: the base `FitLayout` parameters, each handled one repeated, knots averaged
-    over that sequence, degree `min(3, rows - 1)`, solved densely with partial pivoting), so the
-    curve passes every fit point and `arm(i) * C'(u_i)` equals the handle's vector, `arm` a third
-    of the mean parameter gap beside the point (one gap at an end). A closed spline's layout is
-    periodic: the closed `FitLayout` parameters, cubic, each knot the mean of the three looped
-    sites around it (`looped_averaged_knots`, a knot within `SEAM_SNAP` of a whole turn put on
-    it, since a sliver span at the seam ruins the derivatives there), the knot window chosen so
-    one period covers [0, 1] with `rows + 3 + 1` wrapped control points (`width`, `wrapped`), the
-    weights folded round the loop into one control point per row; the curve is that periodic
-    spline clamped at 0 and 1 (`BSpline::periodic_clamped`, which inserts each end to multiplicity
-    3 wherever the knots fall), so it stays C2 all round, the seam and handled points included,
-    and gaps wrap past the seam in `arm`. Two fit points with both end
-    handles are the cubic Bézier whose inner control points are the start handle's end and the end
-    point minus the end handle. An inactive handle shapes nothing. Direction and pull are both the
-    line's, so it takes Horizontal, Angle, Parallel, a length and drags like any line.
-    `check_constraint` refuses a spline that is not a fit spline (`WrongKind`), a line
-    joined to none or both of its points (`NotJoined`), and a second handle at one point
-    (`AlreadyHandled`, add only; loading keeps it, shaping nothing). `add_spline_handle(spline,
-    point)` adds a construction line along the curve as it is (`spline_handle_reach`; `NotAFitPoint`,
-    `NoTangent`) and the constraint. Mirror and the patterns copy a handle whose spline and line
-    are both copied (`copy_handles`), exact since the interpolation is similarity-invariant; trim,
-    split and break turn a handle whose anchor lies on a kept piece clear of the cuts (which
-    become new end points) into a `Tangent` to that piece, the anchor held on it, and drop the
-    rest; opening a closed spline across its seam keeps a fit spline and so keeps those handles.
+    gives a fit point of a fit spline, open or closed, a handle, a line with one end on that fit
+    point (the anchor) and the other free. The curve is no longer the kind applied to its points
+    alone: `Sketch::spline` reads the active handles (`spline_handles`, the lowest constraint id per
+    fit point, sorted by index) and interpolates with a derivative row per handle (`HandledLayout`:
+    the base `FitLayout` parameters, each handled one repeated, knots averaged over that sequence,
+    degree `min(3, rows - 1)`, solved densely with partial pivoting), so the curve passes every fit
+    point and `arm(i) * C'(u_i)` equals the handle's vector, `arm` a third of the mean parameter gap
+    beside the point (one gap at an end). A closed spline's layout is periodic: the closed
+    `FitLayout` parameters, cubic, each knot the mean of the three looped sites around it
+    (`looped_averaged_knots`, a knot within `SEAM_SNAP` of a whole turn put on it, since a sliver
+    span at the seam ruins the derivatives there), the knot window chosen so one period covers [0,
+    1] with `rows + 3 + 1` wrapped control points (`width`, `wrapped`), the weights folded round the
+    loop into one control point per row; the curve is that periodic spline clamped at 0 and 1
+    (`BSpline::periodic_clamped`, which inserts each end to multiplicity 3 wherever the knots fall),
+    so it stays C2 all round, the seam and handled points included, and gaps wrap past the seam in
+    `arm`. Two fit points with both end handles are the cubic Bézier whose inner control points are
+    the start handle's end and the end point minus the end handle. An inactive handle shapes
+    nothing. Direction and pull are both the line's, so it takes Horizontal, Angle, Parallel, a
+    length and drags like any line. `check_constraint` refuses a spline that is not a fit spline
+    (`WrongKind`), a line joined to none or both of its points (`NotJoined`), and a second handle at
+    one point (`AlreadyHandled`, add only; loading keeps it, shaping nothing).
+    `add_spline_handle(spline, point)` adds a construction line along the curve as it is
+    (`spline_handle_reach`; `NotAFitPoint`, `NoTangent`) and the constraint. Mirror and the patterns
+    copy a handle whose spline and line are both copied (`copy_handles`), exact since the
+    interpolation is similarity-invariant; trim, split and break turn a handle whose anchor lies on
+    a kept piece clear of the cuts (which become new end points) into a `Tangent` to that piece, the
+    anchor held on it, and drop the rest; opening a closed spline across its seam keeps a fit spline
+    and so keeps those handles.
 - Text (`text.rs`, `Sketch::texts`): a map of `Text` beside the entities, keyed by `EntityId`s from
   the same counter (`check_new_id` refuses one an entity, text or constraint holds), part of
   `same_geometry` and `heap_size`. A `Text` is its anchor (a point entity: `NotAPoint`,
   `MissingEntity`), its content (lines separated by `LINE_BREAK`, not blank, at most
-  `MAX_TEXT_CHARS` counting the breaks, no other control characters: `InvalidText`), a height and
-  an angle as `Expression`s (length, and angle in degrees from the sketch's x axis), bold and
-  italic, and a `TextAlign` (`Left`, `Centre` or `Right`, left by default). The anchor is the
-  start, middle or end of the first line's baseline by that alignment, and each following line is
-  set below it, aligned about the same vertical through the anchor (`lettering.md`). The anchor
-  counts as a use, so it cannot be removed while the text stands (`InUse`), and it is neither a free point nor a layout point (holes never
-  drill at it). `add_text`, `insert_text` (explicit id), `remove_text` and `replace_text` (value
-  only; a changed anchor is `ChangesStructure`). The text holds no constraint and adds no freedom:
-  the anchor is an ordinary point, constrained and dimensioned like any other.
+  `MAX_TEXT_CHARS` counting the breaks, no other control characters: `InvalidText`), a height and an
+  angle as `Expression`s (length, and angle in degrees from the sketch's x axis), bold and italic,
+  and a `TextAlign` (`Left`, `Centre` or `Right`, left by default). The anchor is the start, middle
+  or end of the first line's baseline by that alignment, and each following line is set below it,
+  aligned about the same vertical through the anchor (`lettering.md`). The anchor counts as a use,
+  so it cannot be removed while the text stands (`InUse`), and it is neither a free point nor a
+  layout point (holes never drill at it). `add_text`, `insert_text` (explicit id), `remove_text` and
+  `replace_text` (value only; a changed anchor is `ChangesStructure`). The text holds no constraint
+  and adds no freedom: the anchor is an ordinary point, constrained and dimensioned like any other.
   - `Sketch::evaluate` works out each text's `TextSize` (`Text::size`: height above zero and at most
     `MAX_LENGTH`, angle finite; else `SketchError::Text` naming it), the solve writes them into the
     solved geometry (`set_text_sizes`, like a conic's rho), and `Sketch::text_size` gives them, or
@@ -225,11 +226,12 @@ paths:
     (`SameEntity`), and standing (`MissingEntity`); `remove_gear` refuses a driver with partners
     (`InUse`, `partners_of`), so the document removes partners first (`document.md`).
   - A sprocket is a `Gear` too (`Gear::sprocket`, `Gear::is_sprocket`: `chain` holds the
-    `ChainSize`, and `Gear::expressions` lists just teeth, bore and turn, the module, pressure angle,
-    profile shift and root fillet holding zeros nothing reads). The chain is a designation of the ISO
-    606 table, not an expression, so a parameter cannot change it. A sprocket never meshes and is
-    never a driver (`WrongKind`), `replace_gear` refuses turning a sprocket into a spur gear or back
-    (`ChangesStructure`) while the chain may change, and `entity_label` calls it "Sprocket 5".
+    `ChainSize`, and `Gear::expressions` lists just teeth, bore and turn, the module, pressure
+    angle, profile shift and root fillet holding zeros nothing reads). The chain is a designation of
+    the ISO 606 table, not an expression, so a parameter cannot change it. A sprocket never meshes
+    and is never a driver (`WrongKind`), `replace_gear` refuses turning a sprocket into a spur gear
+    or back (`ChangesStructure`) while the chain may change, and `entity_label` calls it "Sprocket
+    5".
   - Copy and paste leave a meshing gear out (a link to the driver cannot cross the clipboard); a
     driver is copied alone as a free gear, and a sprocket is copied with its chain.
   - `Sketch::evaluate` works out each gear's `GearValues` (`Gear::values`: a `GearShape`, a
@@ -357,29 +359,28 @@ paths:
 - Point targets (`target.rs`, `PointTarget`): a sketch point, the middle of a line, arc or
   elliptical arc, the crossing of two curves (lines, axes, circles, arcs, ellipses, splines), the
   centre of corners or sides (`Centroid`, the mean of its members, a point at itself and a line or
-  arc at its middle), a quadrant of a circle or of an arc's whole circle
-  (`Quadrant`) and an end of an ellipse's axes (`EllipseEnd`). `HorizontalPoints` and
-  `VerticalPoints` hold a point level or upright with one (a sketch point is the two-point form
-  every older use writes); `OnDirection { point, through, line, square }` holds it on the line
-  through one along a line or square to it (the perpendicular bisector when `through` is that
-  line's middle); `Centroid { point, corners }` holds it at that centre (`corners` lists points, lines and
-  arcs; an odd outline with an arc lists its pieces). `check_target` refuses a wrong kind, a
-  repeated entity or the held point itself (`SameEntity`) and fewer than two members
-  (`TooFewCorners`); `Constraint::entities` lists each entity once. `target_places`
-  gives where a target lies (both crossings of a line and a circle), `target_position` the one a
-  constraint means: the place it misses least, the nearest the held point among ties. A crossing
-  takes a line as its whole line and an arc as its whole circle, as the solver's forms do, with a
-  spline or ellipse too; two curves that only touch (a spline's tip resting on the other within
-  tolerance, `intersect::spline_touching`) give their closest approach, so a solved touch is found
-  again. Two lines on one line or two circles on one circle (`shared_carrier`, as a solve leaves
-  concentric circles a point is held level with the crossing of) cross everywhere along it, so
-  `target_position` takes the place on it the constraint misses least (`level_places`), the
-  solve's own result. The middle of an arc whose ends meet within rounding is opposite its start,
-  as for a full turn.
-  `describe_target` names it in words ("the crossing of Line 1 and Circle 2"), so `describe`
-  reads "Horizontal Point 5 and the midpoint of Line 1", "Perpendicular bisector of Line 1 at
-  Point 5", "Centre of Point 1, Point 2 and Point 3 at Point 7". `restating` compares targets with
-  a crossing's curves and the corners in order, and a target that is a sketch point keeps the
+  arc at its middle), a quadrant of a circle or of an arc's whole circle (`Quadrant`) and an end of
+  an ellipse's axes (`EllipseEnd`). `HorizontalPoints` and `VerticalPoints` hold a point level or
+  upright with one (a sketch point is the two-point form every older use writes);
+  `OnDirection { point, through, line, square }` holds it on the line through one along a line or
+  square to it (the perpendicular bisector when `through` is that line's middle);
+  `Centroid { point, corners }` holds it at that centre (`corners` lists points, lines and arcs; an
+  odd outline with an arc lists its pieces). `check_target` refuses a wrong kind, a repeated entity
+  or the held point itself (`SameEntity`) and fewer than two members (`TooFewCorners`);
+  `Constraint::entities` lists each entity once. `target_places` gives where a target lies (both
+  crossings of a line and a circle), `target_position` the one a constraint means: the place it
+  misses least, the nearest the held point among ties. A crossing takes a line as its whole line and
+  an arc as its whole circle, as the solver's forms do, with a spline or ellipse too; two curves
+  that only touch (a spline's tip resting on the other within tolerance,
+  `intersect::spline_touching`) give their closest approach, so a solved touch is found again. Two
+  lines on one line or two circles on one circle (`shared_carrier`, as a solve leaves concentric
+  circles a point is held level with the crossing of) cross everywhere along it, so
+  `target_position` takes the place on it the constraint misses least (`level_places`), the solve's
+  own result. The middle of an arc whose ends meet within rounding is opposite its start, as for a
+  full turn. `describe_target` names it in words ("the crossing of Line 1 and Circle 2"), so
+  `describe` reads "Horizontal Point 5 and the midpoint of Line 1", "Perpendicular bisector of Line
+  1 at Point 5", "Centre of Point 1, Point 2 and Point 3 at Point 7". `restating` compares targets
+  with a crossing's curves and the corners in order, and a target that is a sketch point keeps the
   two-point subject. Trim, extend, split and the sketch fillet drop a constraint tracking a middle
   of a curve they reshape (`follows_a_middle` in `keeps_length` and `keeps_sweep`); a `Midpoint` is
   relaxed instead (`Editing operations`).
@@ -396,44 +397,43 @@ the sketch only if every step succeeded. A changed curve is removed and inserted
 same ID (`restructure`), with every constraint still true of it. Joints are judged by a `TOLERANCE`
 relative to the extent.
 
-- Trim and extend (`trim.rs`): cutters are every other curve (construction and splines included,
-  the target's own tangent handle lines not: they end on its fit points, along it, and shape it
-  rather than cross it, `handle_lines`) and the two reference axes as infinite lines (`Cutter::Axis`; the origin and lone points are not
-  cutters); targets are every curve but those, axes never trimmed or extended (`Reference`). A
-  crossing at a curve's own end is a joint, not a cut.
+- Trim and extend (`trim.rs`): cutters are every other curve (construction and splines included, the
+  target's own tangent handle lines not: they end on its fit points, along it, and shape it rather
+  than cross it, `handle_lines`) and the two reference axes as infinite lines (`Cutter::Axis`; the
+  origin and lone points are not cutters); targets are every curve but those, axes never trimmed or
+  extended (`Reference`). A crossing at a curve's own end is a joint, not a cut.
   - Splines (`trim/spline.rs`) are cut where `Cutter::spline_cut_positions` finds crossings, by the
     parameter of the drawn `BSpline` (`Course::Spline`, period 1 when closed). A kept stretch is cut
     out exactly by blossoming (`Knotted::between`: the knots inside it, clamped at its ends, each
-    control point the blossom of the polynomial piece under it at its knot window); a control
-    point whose window and position are unchanged keeps its point and ID, every other is a new
-    point and the old ones no curve uses go with their constraints. An open control spline or piece
-    becomes a plain control spline when the stretch lies within one span or both its end spans
-    are whole, else a `Piece` (a `Knotted` when its inner spans are uneven); a closed
-    one is unrolled over two turns (`Knotted::periodic`, at its degree) and opens into one; a conic stays a conic
-    (normalised middle weight gives the new rho; its `Rho` dimension is dropped). A fit-point
-    spline's piece is cut out of its drawn curve the same way (`exact_fit_piece`: handles included,
-    since the drawn curve reads them) and becomes a control spline, its first or last fit point
-    kept as the end it still is and every fit point inside the stretch replaced by control points
-    (a closed spline's stretch must lie within one turn). A fit point inside the stretch and clear
-    of its cuts that carries a constraint or is used by another curve or a tangent handle stays, as
-    a point held on the piece by a `Coincident` (`fit_holds`, `Hold::On`), so its constraints and
-    the curves ending on it keep working; it is no longer one of the curve's points, so it slides
-    along the piece instead of shaping it. A handle whose anchor is such a point or a kept end
-    becomes a `Tangent` between its line and the piece (`Hold::Tangent`; the `SplineHandle` goes,
-    since a handle needs a fit spline): at a kept end it is the end's leg, inside the stretch the
-    line touching the piece at its anchor (`sketch-solver.md`). `place_spline` and
-    `add_spline_piece` add the holds after placing the piece and `drop_released` keeps their points.
-    A refit could not keep the shape: a fit spline's knots and parameters follow from its points,
-    so no choice of points on the piece reproduces its knots. Only where no exact piece exists (a
-    closed spline's stretch over its seam) is the piece a fit spline of the same spacing through
-    the cut and the fit points inside the stretch (a point within the tolerance of a cut gives way
-    to it), its shape near the cut shifting slightly. `NoPiece` refuses a stretch with no such
-    spline.
+    control point the blossom of the polynomial piece under it at its knot window); a control point
+    whose window and position are unchanged keeps its point and ID, every other is a new point and
+    the old ones no curve uses go with their constraints. An open control spline or piece becomes a
+    plain control spline when the stretch lies within one span or both its end spans are whole, else
+    a `Piece` (a `Knotted` when its inner spans are uneven); a closed one is unrolled over two turns
+    (`Knotted::periodic`, at its degree) and opens into one; a conic stays a conic (normalised
+    middle weight gives the new rho; its `Rho` dimension is dropped). A fit-point spline's piece is
+    cut out of its drawn curve the same way (`exact_fit_piece`: handles included, since the drawn
+    curve reads them) and becomes a control spline, its first or last fit point kept as the end it
+    still is and every fit point inside the stretch replaced by control points (a closed spline's
+    stretch must lie within one turn). A fit point inside the stretch and clear of its cuts that
+    carries a constraint or is used by another curve or a tangent handle stays, as a point held on
+    the piece by a `Coincident` (`fit_holds`, `Hold::On`), so its constraints and the curves ending
+    on it keep working; it is no longer one of the curve's points, so it slides along the piece
+    instead of shaping it. A handle whose anchor is such a point or a kept end becomes a `Tangent`
+    between its line and the piece (`Hold::Tangent`; the `SplineHandle` goes, since a handle needs a
+    fit spline): at a kept end it is the end's leg, inside the stretch the line touching the piece
+    at its anchor (`sketch-solver.md`). `place_spline` and `add_spline_piece` add the holds after
+    placing the piece and `drop_released` keeps their points. A refit could not keep the shape: a
+    fit spline's knots and parameters follow from its points, so no choice of points on the piece
+    reproduces its knots. Only where no exact piece exists (a closed spline's stretch over its seam)
+    is the piece a fit spline of the same spacing through the cut and the fit points inside the
+    stretch (a point within the tolerance of a cut gives way to it), its shape near the cut shifting
+    slightly. `NoPiece` refuses a stretch with no such spline.
   - On a trimmed spline `Equal` and `Rho` are dropped; a `Coincident` point or `Distance` (where it
-    measures on the spline) stays on the piece it lies on, moves to the far piece or is dropped
-    with a removed stretch; `Tangent`, `Curvature` and `Angle` joined at a removed end are dropped, joined
-    at the far end move to the far piece. The far piece of a split gets no constraint to the near
-    one (no constraint holds two splines on one curve).
+    measures on the spline) stays on the piece it lies on, moves to the far piece or is dropped with
+    a removed stretch; `Tangent`, `Curvature` and `Angle` joined at a removed end are dropped,
+    joined at the far end move to the far piece. The far piece of a split gets no constraint to the
+    near one (no constraint holds two splines on one curve).
   - Extend carries a spline's end along its own continuation (`reach_along_spline`): the last
     polynomial piece run on past the end (a conic's own conic), searched for crossings in windows
     doubling from the end span's width (`MAX_DOUBLINGS`), stopping where the continuation turns a
@@ -464,11 +464,11 @@ relative to the extent.
     shorter than two sample steps of one can be long on the other (a short copy of a piece is all
     run on itself): a run along the other spline cuts this one at its parted ends and, the other
     being open, at its own ends, unless a run along this spline already holds that place, and
-    the crossings it holds (by their parameter on the other) are dropped. Without this the
-    near-parallel polylines crossed once per sample interval, thousands of cuts each costing a
-    closest-point search: two equal offsets of a closed spline took 30 million `tally` units and
-    1.5 seconds to trim, now about 10.7 million (the chord pairs of the crossing search) and
-    40 ms (`a_closed_spline_lying_all_along_another_is_cut_by_the_axes_alone_in_bounded_work`).
+    the crossings it holds (by their parameter on the other) are dropped. Otherwise the
+    near-parallel polylines cross once per sample interval, thousands of cuts each costing a
+    closest-point search; with it two equal offsets of a closed spline cost about 10.7 million
+    `tally` units (the chord pairs of the crossing search) and 40 ms
+    (`a_closed_spline_lying_all_along_another_is_cut_by_the_axes_alone_in_bounded_work`).
   - Dropped: `Equal` on a shortened line (kept only by the fillet and chamfer, below); `ArcLength`
     and `Sweep` on a shortened or extended arc (`keeps_sweep`; the sketch fillet does the same); any
     distance dimension between the two old ends or points joined to them by `Coincident`.
@@ -559,12 +559,12 @@ relative to the extent.
   - `offset_both_sides` (`Chain::both_sides`, `Caps` of `Round` or `Flat`): a closed chain gets the
     two one-sided outlines; an open chain becomes one closed outline (`Chain::capped`): left
     outline, cap round the end point, right outline reversed, cap round the start point, the start
-    cap's joint closing the loop. A round cap is a half circle centred on the end point (`Made::Cap`)
-    joined by `Tangent` to both sides; a flat cap is a line through the end point (`Coincident`)
-    `Perpendicular` to the end curve (square to a line, through an arc's centre), joined sharp.
-    Either adds no freedom or redundancy. Caps crossing the outline are `CrossesItself`; an open
-    elliptical arc or open spline (offsets are free splines) is `CapsOnSpline`. The outline is profile geometry
-    even round a construction chain.
+    cap's joint closing the loop. A round cap is a half circle centred on the end point
+    (`Made::Cap`) joined by `Tangent` to both sides; a flat cap is a line through the end point
+    (`Coincident`) `Perpendicular` to the end curve (square to a line, through an arc's centre),
+    joined sharp. Either adds no freedom or redundancy. Caps crossing the outline are
+    `CrossesItself`; an open elliptical arc or open spline (offsets are free splines) is
+    `CapsOnSpline`. The outline is profile geometry even round a construction chain.
 - Mirror (`mirror.rs`): points on the mirror line are shared, others copied with `Symmetric` to the
   original; arcs and elliptical arcs swap ends to stay counter-clockwise; circles and ellipses add
   `Equal` (`Sketch::copy_needs_equal`: an ellipse's minor radius is a variable its points do not
@@ -573,58 +573,55 @@ relative to the extent.
   constraint is copied, since symmetry holds the copy. A point already `Symmetric` about the same
   line, or joined by `Coincident` to one that is (`symmetric_partner`), takes that image, so a
   curve mirrored after its neighbour joins the image already there.
-- Patterns (`pattern.rs`): `rectangular_pattern` repeats curves and lone points along any number
-  of directions (`RectangularPattern::directions`, each a `PatternRow`: count including the
-  original, a distance, a `Heading`, `reversed` and `Sides`; `RectangularPattern::distribution`),
-  every combination of steps a copy (`RectangularPattern::copies`). The distance is the step (`Distribution::Spacing`)
-  or the reach from the original to the last copy (`Extent`, the step `distance / (count - 1)`
-  as an expression). A heading is an angle from the x axis or `Along` a line or axis (`square`
-  for square to it), its direction read from the line as drawn (`Sketch::heading_direction`, the unit
-  vector the app's pattern arrows stand along); the app and the MCP server default the
-  second to square to the first. `Sides::Both` puts `count - 1` copies on each side of the original, each
-  tied toward it. `circular_pattern` turns about an existing point, the origin included
-  (`CircularPattern`: count including the original, over a full turn, a total angle, or
-  `Spread::Symmetric`, `count - 1` copies each way up to the angle, the side turning clockwise
-  tied by the negated step).
-  `RectangularPattern::left_out` (each copy its steps along every direction, `has_copy`) and
-  `CircularPattern::left_out` (turns from the original, negative the clockwise side of
-  `Symmetric`, `turns`, `has_turn`) name copies not made, a `PatternCopy` read "copy 2" or
-  "copy (2, 1)"; the original (`OriginalStays`), a copy the pattern does not have
-  (`NoSuchCopy`) and every copy (`EveryCopyLeftOut`) are refused, and overlap and reach are
-  checked over every copy, left out or not.
-  Copies get fresh IDs and the construction flag; circles and ellipses an `Equal` to the original
-  (`copy_needs_equal`), added after the ties so only the ellipse's already-held major radius is the
-  dependent row and no tie is reported redundant. Instances capped at `MAX_PATTERN_INSTANCES`,
-  within `MAX_LENGTH`.
+- Patterns (`pattern.rs`): `rectangular_pattern` repeats curves and lone points along any number of
+  directions (`RectangularPattern::directions`, each a `PatternRow`: count including the original, a
+  distance, a `Heading`, `reversed` and `Sides`; `RectangularPattern::distribution`), every
+  combination of steps a copy (`RectangularPattern::copies`). The distance is the step
+  (`Distribution::Spacing`) or the reach from the original to the last copy (`Extent`, the step
+  `distance / (count - 1)` as an expression). A heading is an angle from the x axis or `Along` a
+  line or axis (`square` for square to it), its direction read from the line as drawn
+  (`Sketch::heading_direction`, the unit vector the app's pattern arrows stand along); the app and
+  the MCP server default the second to square to the first. `Sides::Both` puts `count - 1` copies on
+  each side of the original, each tied toward it. `circular_pattern` turns about an existing point,
+  the origin included (`CircularPattern`: count including the original, over a full turn, a total
+  angle, or `Spread::Symmetric`, `count - 1` copies each way up to the angle, the side turning
+  clockwise tied by the negated step). `RectangularPattern::left_out` (each copy its steps along
+  every direction, `has_copy`) and `CircularPattern::left_out` (turns from the original, negative
+  the clockwise side of `Symmetric`, `turns`, `has_turn`) name copies not made, a `PatternCopy` read
+  "copy 2" or "copy (2, 1)"; the original (`OriginalStays`), a copy the pattern does not have
+  (`NoSuchCopy`) and every copy (`EveryCopyLeftOut`) are refused, and overlap and reach are checked
+  over every copy, left out or not. Copies get fresh IDs and the construction flag; circles and
+  ellipses an `Equal` to the original (`copy_needs_equal`), added after the ties so only the
+  ellipse's already-held major radius is the dependent row and no tie is reported redundant.
+  Instances capped at `MAX_PATTERN_INSTANCES`, within `MAX_LENGTH`.
   - Copies stay parametric, each tied to its predecessor (the first along each direction to the
     original), so editing the original or any spacing moves everything after it; a predecessor
-    several steps away holds that many times the spacing (`Course::times`). Rectangular: every point tied to
-    its predecessor by `HorizontalDistance` and `VerticalDistance` holding the typed spacing (a row
-    along an axis with a literal angle uses the spacing itself and `HorizontalPoints` or
+    several steps away holds that many times the spacing (`Course::times`). Rectangular: every point
+    tied to its predecessor by `HorizontalDistance` and `VerticalDistance` holding the typed spacing
+    (a row along an axis with a literal angle uses the spacing itself and `HorizontalPoints` or
     `VerticalPoints` for the other component; any other angle, a parameter included, uses
     `abs(spacing * cos(angle))` and `abs(spacing * sin(angle))`; a heading along a line uses
-    `Distance` holding the spacing and `OnDirection` through the predecessor along or square to
-    the line, so the copies turn with it, the line among the copied items included). A copy's
-    predecessor (`Tree`, copies taken fewest steps from the original first, round again until
-    none is left) is the nearest kept one nearer the original along its first direction with a
-    step, else along another direction, else the nearest already tied one along any one
-    direction beyond it (`tie_along_one`); with nothing left out that is the copy a step nearer
-    along the first direction, and the ties form a tree rooted at the original. A copy with no
-    tied copy in line with it (its row and column toward the original left out, none beyond
-    tied) is tied to the nearest tied copy by the combined steps (`Step::Across`,
-    `across_constraints`: `HorizontalDistance` and `VerticalDistance` holding `abs` of the sum
-    over the directions of steps, flip, spacing and the cosine or sine of the angle, a literal
-    axis direction adding nothing to the component it lacks, `VerticalPoints` or
-    `HorizontalPoints` when nothing does). Only angle headings sum that way, so a direction
-    along a line in such a step is refused (`CopyCutOff`, naming the copy): a helper point
-    between the steps would hold it, but a free point is a layout point a hole drills, and a
-    construction line to a copied point takes that point out of the layout. A kept turn's
-    predecessor is the nearest kept turn toward the original on its side, its `Angle` the step
-    times the turns between (`turned_by`). Circular: every point tied by two construction
-    lines from the centre (`Equal` and an `Angle` holding the step: total over count
-    minus one, or 360° over the count), created once per point and instance; the origin as centre
-    gets a point `Coincident` with it to start the lines from, since a line cannot end on a
-    reference.
+    `Distance` holding the spacing and `OnDirection` through the predecessor along or square to the
+    line, so the copies turn with it, the line among the copied items included). A copy's
+    predecessor (`Tree`, copies taken fewest steps from the original first, round again until none
+    is left) is the nearest kept one nearer the original along its first direction with a step, else
+    along another direction, else the nearest already tied one along any one direction beyond it
+    (`tie_along_one`); with nothing left out that is the copy a step nearer along the first
+    direction, and the ties form a tree rooted at the original. A copy with no tied copy in line
+    with it (its row and column toward the original left out, none beyond tied) is tied to the
+    nearest tied copy by the combined steps (`Step::Across`, `across_constraints`:
+    `HorizontalDistance` and `VerticalDistance` holding `abs` of the sum over the directions of
+    steps, flip, spacing and the cosine or sine of the angle, a literal axis direction adding
+    nothing to the component it lacks, `VerticalPoints` or `HorizontalPoints` when nothing does).
+    Only angle headings sum that way, so a direction along a line in such a step is refused
+    (`CopyCutOff`, naming the copy): a helper point between the steps would hold it, but a free
+    point is a layout point a hole drills, and a construction line to a copied point takes that
+    point out of the layout. A kept turn's predecessor is the nearest kept turn toward the original
+    on its side, its `Angle` the step times the turns between (`turned_by`). Circular: every point
+    tied by two construction lines from the centre (`Equal` and an `Angle` holding the step: total
+    over count minus one, or 360° over the count), created once per point and instance; the origin
+    as centre gets a point `Coincident` with it to start the lines from, since a line cannot end on
+    a reference.
   - A point a curve already holds on its own circle or ellipse (an arc's end; an elliptical arc's
     end not setting the minor radius, the one farther from the major axis, both when both lie on
     it) is tied by one row, not two, or none when two curves hold it (`implied_gradients`,
@@ -658,8 +655,8 @@ relative to the extent.
   crossing beyond it (`reach_around_ellipse`, `Reach::AroundEllipse`); a whole ellipse is `Closed`
   and cannot be split or broken.
 - An ellipse, elliptical arc or spline offsets as a fit-point spline (`offset/around.rs`, `Free`;
-  `Chain::follows` is false), its fit points the exact offset at even parameter steps (the
-  curve's parameter for an ellipse, the spline's parameter span for a spline), doubled from
+  `Chain::follows` is false), its fit points the exact offset at even parameter steps (the curve's
+  parameter for an ellipse, the spline's parameter span for a spline), doubled from
   `FIRST_FIT_POINTS` (a share for an arc; four per control point for a spline, at most
   `MAX_FIT_POINTS`) until the centripetal spline strays from the offset by at most `FIT_TOLERANCE`
   of the curve's reach (at most `MAX_FIT_POINTS`); closed for a whole ellipse or a closed spline,
@@ -669,25 +666,26 @@ relative to the extent.
   strays; the self-crossing check sweeps the sampled segments in order of their least x. So an
   offset's work grows with its fit points, not the curve's control points, and never with their
   product (`offset/tests.rs` pins the fuzz-found cases in `solve/tally.rs` units against
-  `FRAME_OF_WORK`, about 100,000 units or a 60 Hz frame at the 0.15 to 0.2 µs a unit measured). Inward past the tightest bend (sampled signed curvature times the
-  distance reaching one, `collapses_under`) is `Collapses`; a spline whose fitted offset crosses
-  itself (sampled segments properly crossing, `crosses_itself`) is `CrossesItself`, and one whose
-  control points all lie within `TOLERANCE` of the first (`has_length`) is `NoLength`, since its
-  offset never fits and would otherwise be `MAX_FIT_POINTS` coincident points. The spline has
-  no constraint to the original (none could hold along its length), so it adds its fit points'
-  degrees of freedom and the app says it will not follow; an open spline's free ends are not held.
-  A spline of any kind (fit or control point) is read as its curve. Such a curve chosen with a
-  chain it touches is `NotInChain`; beside chains it does not touch it is offset with them.
-  `Sketch::curve_crossings` gives where a spline or ellipse crosses another curve.
-- Fillet (`fillet.rs`): a `Corner` is where exactly two lines, arcs, elliptical arcs or open
-  splines end, kept by one of its points. `rounding` refuses a radius whose touching point would not lie on a curve
-  short of its far end (`TooLarge`). Between lines and arcs the centre is where their offset
+  `FRAME_OF_WORK`, about 100,000 units or a 60 Hz frame at the 0.15 to 0.2 µs a unit measured).
+  Inward past the tightest bend (sampled signed curvature times the distance reaching one,
+  `collapses_under`) is `Collapses`; a spline whose fitted offset crosses itself (sampled segments
+  properly crossing, `crosses_itself`) is `CrossesItself`, and one whose control points all lie
+  within `TOLERANCE` of the first (`has_length`) is `NoLength`, since its offset never fits and
+  would otherwise be `MAX_FIT_POINTS` coincident points. The spline has no constraint to the
+  original (none could hold along its length), so it adds its fit points' degrees of freedom and the
+  app says it will not follow; an open spline's free ends are not held. A spline of any kind (fit or
+  control point) is read as its curve. Such a curve chosen with a chain it touches is `NotInChain`;
+  beside chains it does not touch it is offset with them. `Sketch::curve_crossings` gives where a
+  spline or ellipse crosses another curve.
+- Fillet (`fillet.rs`): a `Corner` is where exactly two lines, arcs, elliptical arcs or open splines
+  end, kept by one of its points. `rounding` refuses a radius whose touching point would not lie on
+  a curve short of its far end (`TooLarge`). Between lines and arcs the centre is where their offset
   carriers cross; with an elliptical arc the centre rolls along the ellipse at the radius on the
   inside (`rolled_center`: first root from the corner along the arc of the other side's signed
   distance minus the radius, over `ELLIPSE_SAMPLES`, bisected; the other side's distance being the
-  line's, the circle's or the closest point's on its whole ellipse). `fillet` adds the arc
-  `Tangent` to both with a `Radius` dimension and keeps the corner point as a sharp held on both
-  carriers by `Coincident`, so dimensions, fixes and symmetry on the corner still hold.
+  line's, the circle's or the closest point's on its whole ellipse). `fillet` adds the arc `Tangent`
+  to both with a `Radius` dimension and keeps the corner point as a sharp held on both carriers by
+  `Coincident`, so dimensions, fixes and symmetry on the corner still hold.
   - A spline (`Leg::Spline`, any kind but closed) rolls the centre like an ellipse, its parameter
     from the corner end (`fillet/spline.rs`): the centre is the point offset from the curve by the
     radius on the corner's side, the first root along it of the other side's signed distance minus
@@ -702,35 +700,35 @@ relative to the extent.
     A chamfer at a spline's end cuts by chord distance like an ellipse's; its angle form holds
     an `Angle` between the cut and the spline's tangent leaving the new end (the cut spline keeps
     the original's tangent there), as for an arc.
-- Joining non-meeting curves first (`fillet/crossing.rs`): `join_at_crossing` takes a `Pick` on
-  each (curve and a point on it), the corner at the crossing of their carriers nearest the picks
+- Joining non-meeting curves first (`fillet/crossing.rs`): `join_at_crossing` takes a `Pick` on each
+  (curve and a point on it), the corner at the crossing of their carriers nearest the picks
   (`NeverMeet`, `SameCurve`), and replaces the end on the far side of the corner from the pick with
   one shared point there, as trim does (`keeps_length`/`keeps_sweep`, distance dimensions between
-  old ends dropped, unused old ends removed; midpoints relaxed likewise). An end that must move outward is checked as extend
-  checks it (`Held`); an arc or elliptical arc whose crossing lies off it extends its nearer free
-  end round its circle or ellipse (by angle or ellipse parameter, as extend's `reach_around_ellipse`
-  does), keeping its minor radius. An elliptical arc's carrier is its whole ellipse
-  (`fillet::whole`): crossings by `intersect::crossings` against a line or circle carrier and
-  `intersect::ellipse_ellipse` between two, none for two arcs of one ellipse (`same_ellipse`). A
-  circle becomes the arc from the corner to the next crossing round it on the picked side (up to
-  four against an ellipse; a pick past both neighbours takes the angularly nearer side), that end
-  held on the other curve by `Coincident`, so a later join on the same circle extends it round.
-  Curves already meeting are left alone. A spline joins too (`fillet/crossing/spliced.rs`, any
-  other curve but a whole circle, `CircleToSpline`; a closed spline is refused as not a curve it
-  can fillet): its carrier is the drawn curve with its two continuations (`SplineCarrier`,
-  `trim/spline/carrier.rs`: the end polynomial pieces run on past each end by the lengths
-  `reach_along_spline` would search, until the continuation turns back or leaves the bound), the
-  crossing is found with that carrier against the other's whole carrier (a spline's own continuation
-  against it for two splines) and the corner is the one nearest the picks. A corner inside the
-  spline cuts it there keeping the picked side (`cut_spline_end`, as a fillet does), one past an end
-  carries that end along its continuation to it (`extend_spline_to`: `SplineSource::extended`
-  with the shared point as the new end, the old end removed with its constraints as extend does,
-  `Held` when it is joined or fixed), and one at an end leaves it. The shared point is held on the
-  other curve (a line, arc or elliptical arc stretched to it as above) and lies on the spline's
-  drawn or extended curve, which no constraint holds beyond the old end, so the spline's freedom is
-  its control points' as ever. `crossing_picks` gives picks for two selected curves: the
-  crossing nearest both drawn curves, a line's, arc's or elliptical arc's longer part, a circle's
-  side making the blunter corner (two circles: each its side away from the other's centre).
+  old ends dropped, unused old ends removed; midpoints relaxed likewise). An end that must move
+  outward is checked as extend checks it (`Held`); an arc or elliptical arc whose crossing lies off
+  it extends its nearer free end round its circle or ellipse (by angle or ellipse parameter, as
+  extend's `reach_around_ellipse` does), keeping its minor radius. An elliptical arc's carrier is
+  its whole ellipse (`fillet::whole`): crossings by `intersect::crossings` against a line or circle
+  carrier and `intersect::ellipse_ellipse` between two, none for two arcs of one ellipse
+  (`same_ellipse`). A circle becomes the arc from the corner to the next crossing round it on the
+  picked side (up to four against an ellipse; a pick past both neighbours takes the angularly nearer
+  side), that end held on the other curve by `Coincident`, so a later join on the same circle
+  extends it round. Curves already meeting are left alone. A spline joins too
+  (`fillet/crossing/spliced.rs`, any other curve but a whole circle, `CircleToSpline`; a closed
+  spline is refused as not a curve it can fillet): its carrier is the drawn curve with its two
+  continuations (`SplineCarrier`, `trim/spline/carrier.rs`: the end polynomial pieces run on past
+  each end by the lengths `reach_along_spline` would search, until the continuation turns back or
+  leaves the bound), the crossing is found with that carrier against the other's whole carrier (a
+  spline's own continuation against it for two splines) and the corner is the one nearest the picks.
+  A corner inside the spline cuts it there keeping the picked side (`cut_spline_end`, as a fillet
+  does), one past an end carries that end along its continuation to it (`extend_spline_to`:
+  `SplineSource::extended` with the shared point as the new end, the old end removed with its
+  constraints as extend does, `Held` when it is joined or fixed), and one at an end leaves it. The
+  shared point is held on the other curve (a line, arc or elliptical arc stretched to it as above)
+  and lies on the spline's drawn or extended curve, which no constraint holds beyond the old end, so
+  the spline's freedom is its control points' as ever. `crossing_picks` gives picks for two selected
+  curves: the crossing nearest both drawn curves, a line's, arc's or elliptical arc's longer part, a
+  circle's side making the blunter corner (two circles: each its side away from the other's centre).
 - Chamfer (`fillet.rs`, same corners): a `ChamferSize` is one distance for both curves (`Equal`), a
   distance on each (`Distances`) or a distance on the first and the cut's angle
   (`DistanceAndAngle`), each a `Dimensioned` (typed expression and value). `bevel` finds the points
@@ -780,18 +778,18 @@ relative to the extent.
   to choose), a conic, a projected one, a degree out of range or past what the points carry, and a
   degree it already has. `spline_degree` gives a spline's degree (`SplineKind::degree_of`).
 - Split (`split.rs`): `split_at` cuts a line or arc at an existing point on it between its ends
-  (`check_split`), which becomes the end both pieces share, its `Coincident` on the curve dropped.
-  A line's pieces are `Collinear` or each keeps horizontal or vertical; a point that was the line's
+  (`check_split`), which becomes the end both pieces share, its `Coincident` on the curve dropped. A
+  line's pieces are `Collinear` or each keeps horizontal or vertical; a point that was the line's
   `Midpoint` makes the pieces `Equal`. An arc's pieces share the centre, so one radius with no
   constraint added. Tangent, parallel, perpendicular and angle constraints joined at the far end
   move to the far piece (`far_constraints`, as trim). A spline (`split_spline` in `trim/spline.rs`)
   is cut at the parameter of the drawn `BSpline` closest to the point, both pieces exact by the
-  blossoming trim uses (`spline_halves`): the point is the last control point of the near piece
-  and the first of the far one, the constraints fall as in a trim of the stretch (`spline_fates`),
-  and the pieces get no constraint to each other. Control splines, pieces, conics and fit-point
-  splines split (a fit spline's pieces are control splines, its held fit points held on the
-  piece they lie on and its handles there tangents, as in a trim); a closed one (`ClosedSpline`: one point only opens it) is refused
-  in words, as are circles, whole ellipses and projected curves.
+  blossoming trim uses (`spline_halves`): the point is the last control point of the near piece and
+  the first of the far one, the constraints fall as in a trim of the stretch (`spline_fates`), and
+  the pieces get no constraint to each other. Control splines, pieces, conics and fit-point splines
+  split (a fit spline's pieces are control splines, its held fit points held on the piece they lie
+  on and its handles there tangents, as in a trim); a closed one (`ClosedSpline`: one point only
+  opens it) is refused in words, as are circles, whole ellipses and projected curves.
 - Break (`breaking.rs`): `break_curve` splits a line, arc, elliptical arc or open spline at
   every crossing with the other curves and the two axes, found as trim finds cuts (`open_cuts`).
   Each cut goes through `split_at` from the curve's start toward its end, the next cut lying on the
@@ -898,17 +896,16 @@ relative to the extent.
   below it. The outline (`GearPiece`s in order, each starting where the last ended): tip arc, flank,
   line, fillet, root arc, then the next tooth.
 - A single gear is normally a stored `Gear` (above), not curves: the Spur gear panel and the MCP
-  `gear` operation add one (`Sketch::add_stored_gear`), and sketches written before it keep the
-  free geometry they were drawn as. `Sketch::add_gear` draws the free form, which only tests
-  use now; the rest of this section describes the shape both produce. A pair is two stored
-  gears the same way (`Sketch::add_stored_pair`, below) and a sprocket is a stored `Gear` with a
-  chain (`Gear::sprocket`, below); `Sketch::add_gear_pair` and `Sketch::add_sprocket` draw the free
-  forms, which only tests use now.
+  `gear` operation add one (`Sketch::add_stored_gear`), and older sketches keep the free geometry
+  they were drawn as. `Sketch::add_gear`, `Sketch::add_gear_pair` and `Sketch::add_sprocket` draw
+  the free forms, which only tests use now; the rest of this section describes the shape both
+  produce. A pair is two stored gears the same way (`Sketch::add_stored_pair`, below) and a
+  sprocket is a stored `Gear` with a chain (`Gear::sprocket`, below).
 - `Sketch::add_gear` draws it about a `GearCentre`: a free position gets a new point, an existing
   point is shared, the origin gets a point held on it by `Coincident`. Pieces share end points, tip
-  and root arcs share the centre, and the pitch, base, root and tip circles are construction
-  circles on it, so the outline is one closed profile and the bore a circle inside it. No other
-  constraint: a gear drawn this way does not follow later changes to its values. The drawing is shared
+  and root arcs share the centre, and the pitch, base, root and tip circles are construction circles
+  on it, so the outline is one closed profile and the bore a circle inside it. No other constraint:
+  a gear drawn this way does not follow later changes to its values. The drawing is shared
   (`Sketch::draw_toothed`: circles, then the closed outline, then the bore), as is the placing of
   the centre (`wheel_centre_position`, `wheel_centre_point`).
 - `SpurGear::outline_turned` turns the whole outline about its centre; the tooth centred on the +x
@@ -928,9 +925,9 @@ relative to the extent.
   new gear, on a new centre point put where the pair's numbers place it (the solve then keeps it
   there, `Sketch::evaluate`). The numbers of a `GearPair` only place the partner and test that
   both can be cut before anything is added; the stored expressions are what follow later changes.
-  `Sketch::add_gear_pair` draws the free form, which only tests use now: both outlines worked out
-  before drawing either, the partner on a new centre point joined to the driver's by no
-  constraint, and its own construction circles and bore.
+  `Sketch::add_gear_pair` works both outlines out before drawing either, puts the partner on a new
+  centre point joined to the driver's by no constraint, and gives it its own construction circles
+  and bore.
 - `Sprocket` (`sprocket.rs`): a `ChainSize` (designation, pitch, roller diameter; `ChainSize::ALL`
   holds the ISO 606 A and B series from 05B to 48B, `DEFAULT` is 08B), a tooth count
   (`MIN_SPROCKET_TEETH..=MAX_SPROCKET_TEETH`) and a bore. The pitch circle is `p / sin(180° / z)`
