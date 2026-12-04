@@ -8,7 +8,13 @@ use super::{
     CAMERA_SETTLE, Harness, Wheel, add_block, block_into, click_with, extruded_plate,
     feature_named, offer, rectangle, run_from_palette, top_edge_along_x,
 };
-use crate::{commands::Command, icons, model::Action, selection::Pickable};
+use crate::{
+    commands::Command,
+    icons,
+    model::Action,
+    preferences::{PreferenceChange, PreferencesCommand},
+    selection::Pickable,
+};
 
 fn chosen(harness: &Harness) -> Vec<FeatureId> {
     harness.workspace.panels.chosen()
@@ -742,4 +748,32 @@ fn hovering_a_sketch_that_projects_a_faces_edges_lights_those_edges_and_its_atta
     assert_eq!(lit_edges, 4);
     assert_eq!(face_colour(&mut harness), plain_face);
     assert_eq!(lit_body_edges(&mut harness), 0);
+}
+
+#[test]
+fn the_hide_others_offer_follows_the_principal_view() {
+    let mut harness = Harness::new();
+
+    let (extrude, _) = extruded_plate(&mut harness);
+
+    harness.select([]);
+
+    harness.workspace.panels.choose_only(extrude);
+    harness.frame();
+    harness.key(Key::H, Modifiers::ALT | Modifiers::SHIFT);
+    harness.settle();
+    harness.frame();
+
+    let isolated = offer(&harness, Command::HideOthers).availability.is_err();
+
+    harness.perform(Action::Preferences(PreferencesCommand::Change(
+        PreferenceChange::PrincipalWhenNeeded(false),
+    )));
+    harness.settle();
+    harness.frame();
+
+    let with_principal = offer(&harness, Command::HideOthers).availability.is_ok();
+
+    assert!(isolated);
+    assert!(with_principal);
 }

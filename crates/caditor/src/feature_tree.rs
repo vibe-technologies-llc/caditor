@@ -58,7 +58,7 @@ use crate::{
     tree_row::{self, GROUP_INDENT, Item, Look, NESTED_LEVEL, TOP_LEVEL},
     units::Units,
     viewport,
-    visibility::{self, VisibilityError},
+    visibility::{self, PrincipalView, VisibilityError},
     widgets::{self, DialogWidth, Tone},
 };
 
@@ -319,6 +319,7 @@ fn rows(
     }
 
     let bar = document.bar_index();
+    let rows_top = ui.cursor().top();
     let chosen: BTreeSet<FeatureId> = state.chosen().into_iter().collect();
     let mut placed = Vec::with_capacity(count + 1);
     let mut drawn = Vec::with_capacity(count);
@@ -410,7 +411,13 @@ fn rows(
             rollback_bar(ui, document, keymap, state, actions),
         ));
     }
-    drag_and_drop(ui, document, state, actions, &placed);
+
+    let rows_area = Rect::from_x_y_ranges(
+        ui.clip_rect().x_range(),
+        rows_top..=ui.cursor().top().max(rows_top),
+    );
+
+    drag_and_drop(ui, document, state, actions, &placed, rows_area);
 }
 
 fn show_links(ui: &Ui, model: &Model, state: &mut PanelState, placed: &[(TreeRow, Rect)]) {
@@ -837,6 +844,7 @@ fn drag_and_drop(
     state: &mut PanelState,
     actions: &mut Vec<Action>,
     placed: &[(TreeRow, Rect)],
+    rows_area: Rect,
 ) {
     let Some(dragged) = state.dragging else {
         return;
@@ -866,7 +874,7 @@ fn drag_and_drop(
         }
     }
 
-    if !visible.contains(pointer) {
+    if !visible.contains(pointer) || !rows_area.contains(pointer) {
         if !held {
             state.dragging = None;
         }
@@ -3027,6 +3035,7 @@ struct OfferBasis {
     evaluation: u64,
     draft: u64,
     units: Units,
+    principal_view: PrincipalView,
     selection: u64,
     current: Option<FeatureId>,
     open: Option<FeatureId>,
@@ -3049,6 +3058,7 @@ impl OfferBasis {
             evaluation: model.evaluation_generation(),
             draft: model.draft_generation(),
             units: model.units(),
+            principal_view: model.principal_view(),
             selection: selection.generation(),
             current: chosen.current.map(Feature::id),
             open: chosen.open.map(Feature::id),

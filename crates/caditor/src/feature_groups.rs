@@ -196,7 +196,10 @@ fn rename_field(
     let width = ui.available_width();
     field::commit_field(
         ui,
-        Id::unique(("rename-group", renaming.feature)),
+        Id::unique((
+            "rename-group",
+            run.first().copied().unwrap_or(renaming.feature),
+        )),
         name,
         width,
         renaming.focus_pending,

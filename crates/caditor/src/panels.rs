@@ -242,6 +242,11 @@ impl PanelState {
             return;
         }
 
+        let exists = |renaming: &Renaming| document.feature(renaming.feature).is_some();
+
+        self.renaming = self.renaming.take().filter(exists);
+        self.renaming_group = self.renaming_group.take().filter(exists);
+
         let chosen = self.chosen();
         let remaining: Vec<FeatureId> = chosen
             .iter()

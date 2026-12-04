@@ -13,9 +13,9 @@ use super::{
 use crate::{
     app::Workspace,
     editing::EditingCommand,
-    icons,
+    feature_groups, icons,
     model::Action,
-    panels::{Focus, REVEAL_FRAMES},
+    panels::{Focus, REVEAL_FRAMES, Renaming},
     selection::Pickable,
     solid_panel,
 };
@@ -1076,4 +1076,99 @@ fn rollback_bar_offers_inline_roll_to_end_when_rolled_back() {
 
     assert_eq!(harness.document().rollback_bar(), RollbackBar::default());
     assert!(harness.model.evaluation().body(extrude).is_some());
+}
+
+#[test]
+fn a_feature_dragged_and_released_over_the_parameters_section_stays_where_it_was() {
+    let mut harness = Harness::new();
+
+    extruded_plate(&mut harness);
+
+    let before = feature_names(&harness);
+    let from = harness.position_of("Side sketch");
+    let onto = harness.position_of("Parameters");
+
+    hold_drag(&mut harness, from, onto);
+
+    let refused = harness.shows_containing("cannot move");
+
+    release_drag(&mut harness, onto);
+
+    assert!(!refused);
+    assert_eq!(feature_names(&harness), before);
+    assert_eq!(harness.workspace.panels.dragging, None);
+    assert_ne!(harness.model.undo_label(), Some("Move Side sketch"));
+}
+
+#[test]
+fn a_rename_left_open_does_not_outlive_its_deleted_feature() {
+    let mut harness = Harness::new();
+
+    let (plate, _) = extruded_plate(&mut harness);
+    let side = feature_named(&harness, "Side sketch");
+
+    harness.workspace.panels.renaming = Some(Renaming {
+        feature: plate,
+        focus_pending: true,
+    });
+    harness.workspace.panels.renaming_group = Some(Renaming {
+        feature: plate,
+        focus_pending: true,
+    });
+    harness.frame();
+
+    let kept = harness.workspace.panels.renaming.is_some();
+
+    harness.perform(Action::Apply(Transaction::single(
+        "Delete Extrude 1",
+        Edit::RemoveFeature { id: plate },
+    )));
+    harness.settle();
+
+    assert!(kept);
+    assert_eq!(harness.workspace.panels.renaming, None);
+    assert_eq!(harness.workspace.panels.renaming_group, None);
+    assert!(harness.document().feature(side).is_some());
+}
+
+#[test]
+fn renaming_a_group_from_a_member_other_than_the_first_focuses_the_field() {
+    let mut harness = Harness::new();
+
+    let ids: Vec<FeatureId> = harness
+        .document()
+        .features()
+        .map(|feature| feature.id())
+        .collect();
+
+    harness.workspace.panels.choose_all(&ids);
+    harness.frame();
+    harness.key(Key::G, Modifiers::COMMAND);
+    harness.settle();
+    harness.replace_text("Profiles");
+    harness.key(Key::Enter, Modifiers::NONE);
+    harness.settle();
+    harness.frame();
+
+    let unfocused = harness.focused();
+
+    feature_groups::start_renaming(&mut harness.workspace.panels, ids[1]);
+    harness.frame();
+    harness.frame();
+    harness.frame();
+
+    let focused = harness.focused();
+
+    harness.replace_text("Outlines");
+    harness.key(Key::Enter, Modifiers::NONE);
+    harness.settle();
+
+    assert_eq!(unfocused, None);
+    assert!(focused.is_some());
+    assert!(
+        harness
+            .document()
+            .features()
+            .all(|feature| feature.group.as_deref() == Some("Outlines"))
+    );
 }
