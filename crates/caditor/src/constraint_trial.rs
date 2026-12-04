@@ -40,6 +40,14 @@ impl Intent {
             Self::Edited => "changed",
         }
     }
+
+    pub fn again(self) -> &'static str {
+        match self {
+            Self::Added => "add it again",
+            Self::Enabled => "turn it on again",
+            Self::Edited => "enter the value again",
+        }
+    }
 }
 
 pub fn editing_dimension(
@@ -95,6 +103,7 @@ pub enum Verdict {
     Refuse(Refusal),
     Outdated {
         label: String,
+        intent: Intent,
     },
 }
 
@@ -155,6 +164,7 @@ struct Running {
     checked: Checked,
     label: String,
     revision: u64,
+    intent: Intent,
     started: Instant,
     cancelled: Arc<AtomicBool>,
     outcome: Receiver<Outcome>,
@@ -179,6 +189,7 @@ impl Trials {
         revision: u64,
         wake: Waker,
     ) -> Option<Verdict> {
+        let intent = trial.intent;
         let job = Job {
             document: document.clone(),
             transaction: trial.transaction.clone(),
@@ -189,7 +200,7 @@ impl Trials {
 
         self.check(
             Checked::Trial(trial.transaction),
-            revision,
+            (revision, intent),
             wake,
             move |cancelled| job.run(cancelled),
         )
@@ -205,7 +216,7 @@ impl Trials {
 
         self.check(
             Checked::Dimension(measuring),
-            revision,
+            (revision, Intent::Added),
             wake,
             move |cancelled| Outcome::Measured(probe.determined(cancelled)),
         )
@@ -214,7 +225,7 @@ impl Trials {
     fn check(
         &mut self,
         checked: Checked,
-        revision: u64,
+        (revision, intent): (u64, Intent),
         wake: Waker,
         work: impl FnOnce(&dyn Fn() -> bool) -> Outcome + Send + 'static,
     ) -> Option<Verdict> {
@@ -254,6 +265,7 @@ impl Trials {
             checked,
             label,
             revision,
+            intent,
             started,
             cancelled,
             outcome,
@@ -303,6 +315,7 @@ impl Trials {
         if running.revision != revision {
             return Some(Verdict::Outdated {
                 label: running.label,
+                intent: running.intent,
             });
         }
         Some(running.checked.verdict(outcome))

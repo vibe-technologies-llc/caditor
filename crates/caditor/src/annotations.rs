@@ -1677,6 +1677,10 @@ impl Annotations {
         shown
     }
 
+    pub fn field_feature(&self) -> Option<FeatureId> {
+        self.field.map(|open| open.feature)
+    }
+
     pub fn request_field(&mut self, feature: FeatureId, constraint: ConstraintId) {
         self.request = Some(FieldRequest {
             feature,
@@ -2286,7 +2290,7 @@ impl Annotations {
                 constraint,
             } = pickable
         {
-            self.open(feature, constraint);
+            self.request_field(feature, constraint);
         }
     }
 

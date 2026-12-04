@@ -3,14 +3,15 @@ use caditor_document::{
 };
 use caditor_expression::{Expression, Unit};
 use caditor_geometry::{Plane, Point2};
-use caditor_sketch::Sketch;
+use caditor_sketch::{Constraint, Sketch};
 use egui::{Event, Key, Modifiers};
 
 use super::{
-    CAMERA_SETTLE, Harness, click_with, distance_of, extruded_plate, primitive_of, rectangle,
-    run_from_palette,
+    CAMERA_SETTLE, Harness, click_with, constraint_of_kind, distance_of, extruded_plate,
+    primitive_of, rectangle, run_from_palette,
 };
 use crate::{
+    annotations,
     feature_values::{PrimitiveSize, ValueSlot},
     model::Action,
     model_dimensions::{self, ShownShape},
@@ -489,5 +490,90 @@ fn labels_of_two_sketches_are_thinned_together_so_they_never_overlap() {
         of(base)
             .all(|first| of(twin)
                 .all(|second| first.intersect(second).area() * 2.0 <= second.area()))
+    );
+}
+
+#[test]
+fn a_sketch_dimension_field_opened_on_the_model_keeps_its_hidden_sketch_while_typed_in() {
+    let mut harness = Harness::new();
+    let mut sketch = Sketch::new(Plane::XY);
+
+    rectangle(&mut sketch, Point2::new(0.0, 0.0), Point2::new(40.0, 40.0));
+
+    let from = sketch.add_point(Point2::new(10.0, 20.0));
+    let to = sketch.add_point(Point2::new(30.0, 20.0));
+
+    sketch
+        .add_constraint(Constraint::Distance {
+            from,
+            to,
+            value: Expression::Measure(20.0, Unit::Millimetre),
+        })
+        .unwrap();
+
+    let drawn = harness.add_sketch(sketch);
+
+    harness.select([]);
+    harness.click_tool("Extrude");
+    harness.settle();
+    harness.key(Key::Escape, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+
+    let top = harness
+        .built()
+        .picks
+        .pickables()
+        .find(|pickable| {
+            pickable.describe(harness.document(), harness.model.evaluation())
+                == "Extrude 1 › Extrude 1 end face"
+        })
+        .expect("the top face is pickable");
+    let distance = constraint_of_kind(harness.sketch(drawn), "Distance");
+    let field = annotations::field_id(drawn, distance);
+
+    run_from_palette(&mut harness, "fit view");
+    show_dimensions(&mut harness);
+    harness.select([top]);
+    harness.frame();
+    harness.frame();
+
+    let label = harness
+        .workspace
+        .viewport
+        .model_dimensions()
+        .sketch_label_rects()
+        .into_iter()
+        .find_map(|(owner, rect)| (owner == drawn).then_some(rect.center()))
+        .expect("the hidden sketch's dimension is shown");
+
+    harness.click_screen(label);
+    harness.press(label);
+    harness.frame();
+    harness.frame();
+
+    assert_eq!(harness.focused(), Some(field));
+
+    harness.select([]);
+    harness.events.push(Event::Text("45".to_owned()));
+    harness.frame();
+    harness.frame();
+
+    assert_eq!(harness.focused(), Some(field));
+
+    harness.key(Key::Enter, Modifiers::NONE);
+    harness.frame();
+    harness.settle();
+
+    assert_eq!(
+        harness.document().expression_text(
+            harness
+                .sketch(drawn)
+                .constraint(distance)
+                .unwrap()
+                .dimension()
+                .unwrap()
+        ),
+        "45"
     );
 }

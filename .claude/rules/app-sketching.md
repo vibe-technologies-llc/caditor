@@ -1038,7 +1038,9 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   `app-input.md`) and runs again from the selection once the verdict is in; `Queue::follow` carries
   it over the revision the verdict applied. The trial keeps the revision it started on
   (`Running`), and a verdict reaching a later revision is `Verdict::Outdated`: nothing applies and a
-  notice says so, so an undo pressed meanwhile stands with its redo.
+  notice says so (worded by the `Intent`: add it again, turn it on again, enter the value again),
+  so an undo pressed meanwhile stands with its redo. A trial begun while one runs, a dimension value
+  entered in a field, waits as a queued `Rerun::Trial`.
   Enabling a disabled constraint and editing a dimension's value are tried the same way
   (`constraint_trial::Intent`: added, turned on, changed, which words the refusal; Disable never
   conflicts and applies at once), so a stale reference dimension or a constraint the geometry has
@@ -1325,7 +1327,8 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   highlight commands, never Tab.
 - Double-clicking a label opens an inline `commit_field` with the value selected, as does a new
   dimension or any `Focus::Dimension` of the edited sketch, which the app takes from the panels and
-  hands to the viewport, waiting until the dimension can be drawn.
+  hands to the viewport, waiting until the dimension can be drawn (`Annotations::request_field`, as
+  for a double-click on a collapsed mark, which is not laid out until requested).
 
 ## Dimensions on the model
 
@@ -1335,7 +1338,8 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   feature of the highlighted or hovered item (`viewport::feature_of`), the rows chosen or hovered in
   the tree, then the features of the first `SUBJECT_ITEMS_READ` selected items, at most `MAX_SUBJECTS`
   and never the open feature, whose handles already show its values. The feature of an open field and
-  of a hovered value label stay subjects (`ModelDimensions::held`).
+  of a hovered value label stay subjects (`ModelDimensions::held`), as does the sketch of an open
+  sketch-dimension field, so a hidden sketch shown through hover is not dropped with the field.
 - Sketch dimensions: every active sketch that is not hidden, plus the sketch a subject sweeps
   (`feature_values::sketch_of`) or a subject sketch itself even when hidden; a sketch several features
   sweep shows once. Each has its own `Annotations` laid out on its solved plane with

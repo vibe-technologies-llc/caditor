@@ -5,6 +5,7 @@ use egui::Ui;
 
 use crate::{
     commands::{Command, Reason},
+    constraint_trial::ConstraintTrial,
     editing::EditingCommand,
     model::{Action, Model, Notice, RecomputeStatus},
     selection::Pickable,
@@ -73,6 +74,7 @@ pub enum Rerun {
     Command(Command),
     Editing(EditingCommand),
     Typed(String),
+    Trial(Box<ConstraintTrial>),
     OwnThickness {
         feature: FeatureId,
         pickable: Pickable,

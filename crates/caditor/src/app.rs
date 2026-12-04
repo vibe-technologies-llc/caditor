@@ -2430,6 +2430,7 @@ fn run_due(model: &mut Model, workspace: &mut Workspace) -> bool {
         Rerun::Command(command) => workspace.deferred_commands.push(command),
         Rerun::Editing(command) => workspace.editing.perform(command, model),
         Rerun::Typed(entered) => workspace.viewport.resubmit_typed(entered),
+        Rerun::Trial(trial) => model.perform(Action::Trial(*trial)),
         Rerun::OwnThickness { feature, pickable } => {
             let picking = workspace.editing.picking();
             if picking.is_some_and(|picking| {

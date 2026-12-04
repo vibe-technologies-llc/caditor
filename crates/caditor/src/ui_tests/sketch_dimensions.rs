@@ -226,6 +226,8 @@ fn a_distance_too_short_for_its_arrows_shows_its_value_beyond_them_and_a_double_
         Some(annotations::field_id(feature, distance))
     );
 
+    harness.frame();
+
     let field = harness
         .context
         .memory(|memory| memory.area_rect(annotations::field_id(feature, distance).with("area")))
@@ -1297,5 +1299,93 @@ fn a_dimension_button_on_a_large_sketch_focuses_its_driving_value_once_judged() 
     assert_eq!(
         harness.focused(),
         Some(annotations::field_id(feature, added))
+    );
+}
+
+fn levelled_and_upright_with_a_distance() -> (Sketch, EntityId, caditor_sketch::ConstraintId) {
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let measured = sketch.add_line(Point2::ZERO, Point2::new(40.0, 0.0));
+    let upright = sketch.add_line(Point2::new(0.0, 20.0), Point2::new(10.0, 50.0));
+    let (start, end) = line_ends(&sketch, measured);
+
+    let distance = sketch
+        .add_constraint(Constraint::Distance {
+            from: start,
+            to: end,
+            value: Expression::Measure(40.0, Unit::Millimetre),
+        })
+        .unwrap();
+
+    (sketch, upright, distance)
+}
+
+#[test]
+fn a_dimension_entered_while_a_constraint_is_checked_waits_for_it_and_both_apply() {
+    let mut harness = Harness::new();
+    let (sketch, upright, distance) = levelled_and_upright_with_a_distance();
+
+    let feature = edit_free_sketch(&mut harness, sketch);
+
+    harness.settle();
+    harness.model.hold_sketch_results(true);
+    harness.select([sketch_entity(feature, upright)]);
+    harness.click_button("Vertical");
+
+    assert!(harness.model.is_checking_constraints());
+
+    harness.workspace.viewport.edit_dimension(feature, distance);
+    harness.frame();
+    harness.frame();
+    harness.type_into_field(annotations::field_id(feature, distance), "60");
+
+    assert!(harness.model.queued().is_some());
+    assert!(constraints_of_kind(harness.sketch(feature), "Vertical").is_empty());
+    assert!(!harness.shows("60 mm"));
+
+    harness.model.hold_sketch_results(false);
+    harness.settle();
+
+    let sketch = harness.sketch(feature);
+
+    assert_eq!(constraints_of_kind(sketch, "Vertical").len(), 1);
+    assert_eq!(
+        harness
+            .document()
+            .expression_text(sketch.constraint(distance).unwrap().dimension().unwrap()),
+        "60"
+    );
+    assert!(harness.model.queued().is_none());
+}
+
+#[test]
+fn an_outdated_dimension_edit_says_to_enter_the_value_again() {
+    let mut harness = Harness::new();
+    let (sketch, upright, distance) = levelled_and_upright_with_a_distance();
+
+    let feature = edit_free_sketch(&mut harness, sketch);
+
+    harness.settle();
+    harness.select([sketch_entity(feature, upright)]);
+    harness.click_button("Vertical");
+    harness.settle();
+    harness.model.hold_sketch_results(true);
+    harness.workspace.viewport.edit_dimension(feature, distance);
+    harness.frame();
+    harness.frame();
+    harness.type_into_field(annotations::field_id(feature, distance), "60");
+
+    assert!(harness.model.is_checking_constraints());
+
+    harness.key(Key::Z, Modifiers::COMMAND);
+    harness.frame();
+    harness.model.hold_sketch_results(false);
+    harness.settle();
+
+    assert!(
+        harness
+            .model
+            .notice()
+            .is_some_and(|notice| notice.text.contains("enter the value again"))
     );
 }

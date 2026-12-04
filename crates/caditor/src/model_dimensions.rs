@@ -298,9 +298,22 @@ impl ModelDimensions {
             _ => None,
         };
         let open = self.field.map(|open| open.feature);
-        open.into_iter()
+
+        let mut held: Vec<FeatureId> = open
+            .into_iter()
             .chain(value_feature(self.hovered).filter(|hovered| Some(*hovered) != open))
-            .collect()
+            .collect();
+
+        for sketch in self
+            .annotations
+            .values()
+            .filter_map(Annotations::field_feature)
+        {
+            if !held.contains(&sketch) {
+                held.push(sketch);
+            }
+        }
+        held
     }
 
     pub fn open(&mut self, pickable: Pickable) -> bool {

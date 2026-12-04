@@ -10192,6 +10192,88 @@ mod tests {
 
         assert!(state.annotations.laid_out().contains(&tiny));
     }
+
+    #[test]
+    fn a_double_click_on_a_collapsed_marker_opens_its_field() {
+        let mut sketch = Sketch::new(Plane::XY);
+
+        let mut distance = |from: Point2, to: Point2| {
+            let length = from.distance(to);
+            let from = sketch.add_point(from);
+            let to = sketch.add_point(to);
+            sketch
+                .add_constraint(caditor_sketch::Constraint::Distance {
+                    from,
+                    to,
+                    value: caditor_expression::Expression::Measure(
+                        length,
+                        caditor_expression::Unit::Millimetre,
+                    ),
+                })
+                .unwrap()
+        };
+
+        let tiny = distance(Point2::ZERO, Point2::new(0.1, 0.0));
+
+        distance(Point2::new(0.0, 10.0), Point2::new(20.0, 10.0));
+
+        let mut document = Document::default();
+
+        let mut transaction = document.transaction("Add sketch");
+
+        let feature = transaction.add_feature("Sketch", FeatureKind::from(sketch));
+
+        document.apply(transaction.finish()).unwrap();
+
+        let mut model = model_of(document);
+
+        settle(&mut model);
+
+        let context = egui::Context::default();
+        let mut state = state_with_cursor();
+
+        state.camera = Camera::new(Viewpoint::facing(
+            &Plane::XY,
+            Point3::new(10.0, 0.0, 0.0),
+            100.0,
+        ));
+        annotated(&mut state, &context, &model, feature);
+
+        let (collapsed, centre) = state.annotations.collapsed()[0];
+        let marker = state.rect.unwrap().min + vec2(centre.x as f32, centre.y as f32);
+        let button = |pressed| egui::Event::PointerButton {
+            pos: marker,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+
+        for _ in 0..3 {
+            annotated_with(
+                &mut state,
+                &context,
+                &model,
+                feature,
+                vec![egui::Event::PointerMoved(marker)],
+            );
+        }
+
+        assert_eq!(collapsed, tiny);
+        assert_eq!(state.annotations.field_feature(), None);
+
+        annotated_with(
+            &mut state,
+            &context,
+            &model,
+            feature,
+            vec![button(true), button(false), button(true), button(false)],
+        );
+        for _ in 0..2 {
+            annotated(&mut state, &context, &model, feature);
+        }
+
+        assert_eq!(state.annotations.field_feature(), Some(feature));
+    }
 }
 
 #[cfg(test)]

@@ -47,7 +47,7 @@ use crate::{
     },
     preferences::PreferencesCommand,
     projecting,
-    queued::{Awaited, Queue, Queued, Rerun},
+    queued::{Awaited, Pending, Queue, Queued, Rerun},
     save_preview::SavePreviews,
     scene,
     selection::{Pickable, SelectionFilter, SketchSelectionFilter},
@@ -1824,6 +1824,17 @@ impl Model {
             return;
         }
 
+        if self.trials.is_running() {
+            let title = trial.transaction.label().to_owned();
+
+            self.hold(Queued::new(
+                Rerun::Trial(Box::new(trial)),
+                title,
+                Pending::ConstraintCheck,
+            ));
+            return;
+        }
+
         let wake = (self.services.make_waker)();
         let revision = self.revision();
 
@@ -1885,10 +1896,13 @@ impl Model {
                     None => notice,
                 });
             }
-            Some(Verdict::Outdated { label }) => self.set_notice(Notice::warning(format!(
-                "“{label}” was not applied, because the model changed while it was being \
-                 checked; add it again."
-            ))),
+            Some(Verdict::Outdated { label, intent }) => {
+                self.set_notice(Notice::warning(format!(
+                    "“{label}” was not applied, because the model changed while it was being \
+                     checked; {}.",
+                    intent.again()
+                )));
+            }
             None => return false,
         }
         true
