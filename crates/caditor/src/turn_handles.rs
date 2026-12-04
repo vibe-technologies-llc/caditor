@@ -9,7 +9,7 @@ use caditor_sketch::Reference;
 
 use crate::{
     feature_fields::Rule,
-    handle_snap::Snap,
+    handle_snap::{self, Snap},
     manipulator::{self, Held},
     model::Model,
     move_manipulator::{
@@ -668,7 +668,7 @@ impl TurnDrag {
             Some((value, snap)) => (value, Some(snap)),
             None if free => (self.limited(wanted), None),
             None => (
-                self.limited((wanted / STEP_DEGREES).round() * STEP_DEGREES),
+                self.limited(handle_snap::stepped_from(self.from, wanted, STEP_DEGREES)),
                 None,
             ),
         };

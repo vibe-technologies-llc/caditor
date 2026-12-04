@@ -8,7 +8,7 @@ use caditor_sketch::Entity;
 
 use crate::{
     feature_fields::POSITION_CAPTIONS,
-    handle_snap::Snap,
+    handle_snap::{self, Snap},
     hole_on_curve, hole_placement, hole_tools,
     manipulator::{self, Held},
     model::Model,
@@ -420,11 +420,13 @@ impl Slide {
     fn rounded(&self, wanted: Point2) -> Point2 {
         match self.line {
             Some(line) => {
-                let value = line.value + (wanted - self.from).dot(line.direction);
-                let rounded = (value / self.step).round() * self.step;
-                self.from + line.direction * (rounded - line.value)
+                let pulled = (wanted - self.from).dot(line.direction);
+                self.from + line.direction * handle_snap::stepped_from(0.0, pulled, self.step)
             }
-            None => (wanted / self.step).round() * self.step,
+            None => Point2::new(
+                handle_snap::stepped_from(self.from.x, wanted.x, self.step),
+                handle_snap::stepped_from(self.from.y, wanted.y, self.step),
+            ),
         }
     }
 

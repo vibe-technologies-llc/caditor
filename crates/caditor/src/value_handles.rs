@@ -465,7 +465,7 @@ impl ValueDrag {
                 let rounded = if free {
                     wanted
                 } else {
-                    (wanted / self.step).round() * self.step
+                    handle_snap::stepped_from(self.from, wanted, self.step)
                 };
                 (rounded, None)
             }

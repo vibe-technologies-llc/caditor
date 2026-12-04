@@ -5,8 +5,8 @@ use caditor_sketch::Sketch;
 use egui::{Id, Key, Modifiers};
 
 use super::{
-    Harness, blend_of, drag_value_arrow, extruded_plate, length_value, run_from_palette,
-    top_edge_along_x,
+    Harness, blend_of, drag_value_arrow, extruded_plate, length_value, press_without_moving,
+    run_from_palette, top_edge_along_x,
 };
 use crate::{move_manipulator::Handle, selection::Pickable, value_gauges::Measured};
 
@@ -487,4 +487,35 @@ fn an_angled_chamfer_measured_on_a_round_face_turns_its_arrow_about_the_foot_on_
     assert!(off_the_round_face(first) < 1e-6, "{first:?}");
     assert!(on_an_edge(result_of(&harness, chamfer), first), "{first:?}");
     assert!(on_an_edge(result_of(&harness, chamfer), other), "{other:?}");
+}
+
+#[test]
+fn pressing_a_chamfer_s_size_arrow_without_moving_leaves_a_size_off_the_step_alone() {
+    let mut harness = Harness::new();
+
+    let (_, chamfer) = open_chamfer(&mut harness);
+
+    settled_view(&mut harness);
+
+    let step = harness.workspace.viewport.manipulator_step().unwrap();
+    let size = 2.5 * step;
+
+    harness.type_into_field(Id::unique(("blend-size", chamfer)), &format!("{size} mm"));
+    harness.settle();
+    settled_view(&mut harness);
+
+    assert_eq!(harness.workspace.viewport.manipulator_step(), Some(step));
+
+    let at = harness
+        .workspace
+        .viewport
+        .handle_position(Handle::Value(Measured::BlendSize), 0.0)
+        .expect("the size arrow is shown");
+
+    press_without_moving(&mut harness, at);
+
+    assert_eq!(
+        length_value(&harness, &blend_of(&harness, chamfer).size),
+        size
+    );
 }

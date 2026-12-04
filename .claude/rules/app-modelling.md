@@ -491,7 +491,9 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   pointing the way that side runs, in `ScenePalette::handle` at the move arrows' size, left out when
   pointing at the eye. A symmetric extrusion has one, on its forward side, whose drag grows the
   whole distance twice as fast. It drags like a move arrow (`manipulator.rs` holds both behind
-  `Manipulator` and `Manipulating`): in steps, snapping to geometry (Ctrl drags freely; Value
+  `Manipulator` and `Manipulating`): in steps counted from the grabbed value
+  (`handle_snap::stepped_from`, so pressing without moving changes nothing; the turn, value and place
+  handles round the same way), snapping to geometry (Ctrl drags freely; Value
   handles below), previewed with the distance beside the pointer, committed on release as one edit
   setting a measured distance of at least one step, dragging back through the start flips it
   (below). Arrows follow a typed distance's preview (`Model::draft_kind`,

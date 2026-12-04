@@ -335,6 +335,10 @@ fn meeting_curved(
         .min_by(|first, second| first.distance(near).total_cmp(&second.distance(near)))
 }
 
+pub fn stepped_from(from: f64, wanted: f64, step: f64) -> f64 {
+    from + ((wanted - from) / step).round() * step
+}
+
 pub fn off_line(ray: &Ray, base: Point3, direction: Vector3) -> Option<f64> {
     let along = ray.closest_along_line(base, direction)?;
     let nearest = base + direction.try_normalize()? * along;

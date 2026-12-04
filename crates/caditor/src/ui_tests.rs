@@ -264,6 +264,7 @@ const WINDOW_SETTLE_FRAMES: usize = 5;
 const FILE_TIMEOUT: Duration = Duration::from_secs(10);
 const WAKELESS_QUIET: Duration = Duration::from_secs(1);
 const TOOLTIP_FRAMES: usize = 20;
+const HELD_PRESS_FRAMES: usize = 24;
 const CAMERA_SETTLE: Duration = Duration::from_secs(5);
 const DRAWN: f64 = 1e-3;
 
@@ -2540,6 +2541,37 @@ fn drag_screen(harness: &mut Harness, from: Pos2, to: Pos2) {
     });
     harness.frame();
     harness.frame();
+}
+
+fn press_without_moving(harness: &mut Harness, at: Pos2) {
+    let revision = harness.model.revision();
+    let steps = harness.model.undo_steps().count();
+    let label = harness.model.undo_label().map(str::to_owned);
+
+    harness.events.push(Event::PointerMoved(at));
+    harness.frame();
+    harness.events.push(Event::PointerButton {
+        pos: at,
+        button: PointerButton::Primary,
+        pressed: true,
+        modifiers: Modifiers::NONE,
+    });
+    for _ in 0..HELD_PRESS_FRAMES {
+        harness.frame();
+    }
+    harness.events.push(Event::PointerButton {
+        pos: at,
+        button: PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    });
+    harness.frame();
+    harness.frame();
+    harness.settle();
+
+    assert_eq!(harness.model.revision(), revision);
+    assert_eq!(harness.model.undo_steps().count(), steps);
+    assert_eq!(harness.model.undo_label().map(str::to_owned), label);
 }
 
 fn open_solid(harness: &Harness) -> FeatureId {

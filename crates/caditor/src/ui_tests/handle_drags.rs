@@ -7,7 +7,8 @@ use egui::{Event, Id, Key, Modifiers, PointerButton, Pos2};
 use super::{
     CAMERA_SETTLE, Harness, body_centre, choose, drag_screen, drag_value_arrow, extruded_plate,
     extrusion_above_plate, length_value, move_of, offset_of, open_combo, open_hole, open_solid,
-    opened_move, primitive_of, rectangle, removed_about, start_of_solid, volume_about,
+    opened_move, press_without_moving, primitive_of, rectangle, removed_about, start_of_solid,
+    volume_about,
 };
 use crate::{model::Action, move_manipulator::Handle, selection::Pickable};
 
@@ -1145,4 +1146,162 @@ fn dragging_a_one_sided_revolve_s_arrow_back_past_its_sketch_reverses_it() {
     harness.settle();
 
     assert_eq!(read(&harness), (reversed, angle));
+}
+
+#[test]
+fn pressing_an_extrusion_arrow_without_moving_leaves_a_distance_off_the_step_alone() {
+    let mut harness = Harness::new();
+    let mut sketch = Sketch::new(Plane::XY);
+
+    rectangle(&mut sketch, Point2::new(0.0, 0.0), Point2::new(40.0, 40.0));
+    harness.add_sketch(sketch);
+    harness.select([]);
+    harness.click("Extrude");
+    harness.settle();
+    harness.workspace.viewport.advance(CAMERA_SETTLE);
+    harness.frame();
+
+    let extrude = open_solid(&harness);
+    let step = harness.workspace.viewport.manipulator_step().unwrap();
+    let distance = 2.5 * step;
+
+    harness.type_into_field(
+        Id::unique(("solid-field", "distance", extrude)),
+        &format!("{distance} mm"),
+    );
+    harness.settle();
+    harness.workspace.viewport.advance(CAMERA_SETTLE);
+    harness.frame();
+
+    assert_eq!(harness.workspace.viewport.manipulator_step(), Some(step));
+
+    let reach = Handle::Reach(crate::move_manipulator::Reach::Only);
+    let at = harness
+        .workspace
+        .viewport
+        .handle_position(reach, 0.0)
+        .expect("the distance arrow is shown");
+
+    press_without_moving(&mut harness, at);
+
+    let top = harness
+        .model
+        .evaluation()
+        .body(extrude)
+        .unwrap()
+        .bounding_box()
+        .unwrap()
+        .max()
+        .z;
+
+    assert!((top - distance).abs() < 1e-9, "{top} for {distance}");
+}
+
+#[test]
+fn pressing_a_revolve_s_angle_arrow_without_moving_leaves_an_angle_off_the_step_alone() {
+    let mut harness = Harness::new();
+    let mut section = Sketch::new(Plane::XZ);
+
+    rectangle(
+        &mut section,
+        Point2::new(10.0, 0.0),
+        Point2::new(20.0, 10.0),
+    );
+    harness.add_sketch(section);
+    harness.select([]);
+    harness.click("Revolve");
+    harness.settle();
+
+    let revolve = open_solid(&harness);
+
+    choose(&mut harness, "Full turn", "Two angles");
+    harness.type_into_field(
+        crate::solid_panel::field_id("forward-angle", revolve),
+        "32.5 deg",
+    );
+    harness.settle();
+    harness.workspace.viewport.advance(CAMERA_SETTLE);
+    harness.frame();
+
+    let handle = Handle::Revolve(crate::turn_handles::TurnEnd::Forward);
+    let at = harness
+        .workspace
+        .viewport
+        .handle_position(handle, 0.0)
+        .expect("the forward arrow is shown");
+
+    press_without_moving(&mut harness, at);
+
+    let SolidFeature::Revolve(turned) = harness.solid(revolve) else {
+        panic!("expected a revolve");
+    };
+    let caditor_document::RevolveExtent::TwoSides { forward, .. } = &turned.extent else {
+        panic!("expected two angles");
+    };
+
+    assert!((length_or_angle(&harness, forward) - 32.5).abs() < 1e-9);
+}
+
+#[test]
+fn pressing_a_hole_s_handles_without_moving_leaves_a_position_off_the_step_alone() {
+    let mut harness = Harness::new();
+
+    let (_, top) = extruded_plate(&mut harness);
+
+    harness.select([top]);
+    harness.click("Hole");
+    harness.settle();
+    harness.workspace.viewport.advance(CAMERA_SETTLE);
+    harness.frame();
+
+    let hole = open_solid(&harness);
+    let sketch = open_hole(&harness, hole).sketch;
+    let point = harness
+        .sketch(sketch)
+        .entities()
+        .find_map(|(id, entity)| matches!(entity, Entity::Point(_)).then_some(id))
+        .expect("the hole's sketch holds its point");
+    let step = harness.workspace.viewport.manipulator_step().unwrap();
+    let x = 7.5 * step;
+    let y = 3.5 * step;
+
+    harness.type_into_field(
+        Id::unique(("hole-position", hole, point, 0_usize)),
+        &format!("{x} mm"),
+    );
+    harness.settle();
+    harness.type_into_field(
+        Id::unique(("hole-position", hole, point, 1_usize)),
+        &format!("{y} mm"),
+    );
+    harness.settle();
+    harness.workspace.viewport.advance(CAMERA_SETTLE);
+    harness.frame();
+
+    assert_eq!(harness.workspace.viewport.manipulator_step(), Some(step));
+
+    for grip in [
+        crate::move_manipulator::PlaceGrip::OnPlane,
+        crate::move_manipulator::PlaceGrip::AlongX,
+        crate::move_manipulator::PlaceGrip::AlongY,
+    ] {
+        let at = harness
+            .workspace
+            .viewport
+            .handle_position(Handle::Place(grip), 0.0)
+            .expect("the hole's handle is shown");
+
+        press_without_moving(&mut harness, at);
+    }
+
+    let placed = harness
+        .sketch(sketch)
+        .entities()
+        .find_map(|(_, entity)| match entity {
+            Entity::Point(at) => Some(*at),
+            _ => None,
+        })
+        .unwrap();
+
+    assert_eq!(placed, Point2::new(x, y));
 }
