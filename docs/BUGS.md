@@ -171,17 +171,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   shown again. Let passing info notices yield to a standing failure (`show_passing`'s rule), or
   show `save_failure` again once they pass. Done when a UI test fails a save, copies the readout and
   still finds the failure on the bar (builder).
-- [medium · medium] A window whose graphics device cannot be reopened retries forever:
-  `begin_frame`'s `Err` (`app.rs:3332`) is only logged, `FrameFailures` counts panics alone, and
-  a failed recovery clears `recovery` (`caditor-render/src/lib.rs:790`) with the device still
-  lost, so each frame starts another recovery thread. Nothing is drawn, the unsaved-changes prompt
-  included, and the window cannot be closed. Count consecutive frame errors and give up as
-  `GiveUp` does, journal kept. Done when a renderer stub failing every `begin_frame` ends the
-  session after the limit (architect).
-- [low · easy] The give-up message always says "unsaved changes are kept and offered when it starts
-  again" (`app.rs:2677`), even when the status bar shows Not protected (`Model::unprotected`).
-  Word it from `unprotected`. Done when a test with no storage worker gets the other wording
-  (builder).
 - [low · easy] Replace from file and Reload import count a STEP text shared by copies once per copy
   (`import.rs:408`, summing `stored_text_len`), unlike the import check (`stored_len`, a shared text
   once) and the writer, so a model of many shared copies can be refused as over
@@ -203,12 +192,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   10 s handover wait), is written anyway. `OutputChecked` and `Replace(true)` (`files.rs:3958`,
   `:1610`) have the same gap. Drop the result once `closing` or `quit` is set. Done when a UI test
   holding the check, quitting with Don't save and releasing it writes nothing (builder).
-- [low · easy] A panic in an event handler never reaches Suppress features or Give up:
-  `FrameFailures::drawn` (`app.rs:2472`) zeroes the count after every redraw, so a handler that
-  panics on every pointer or accessibility event resets the interface each time and the window
-  never escalates as `app.md` describes. Zero the count only after a frame with no failure since,
-  or count handler failures apart. Done when a test panicking in a handler between good redraws
-  reaches `SuppressFeatures` (builder).
 
 ## Modelling
 
