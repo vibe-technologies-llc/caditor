@@ -158,12 +158,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   with `same_file_blocking` and refuse a file another window holds, as `check_save_target` does.
   Done when a test saving a template through a symlink to the open model refuses and leaves the
   file's versions (builder).
-- [medium · easy] Restoring an earlier version ignores what could not be read from it:
-  `version_loaded` (`files.rs:2147`) applies `loaded.document` and says "Restored the version
-  saved …" without reading `loaded.issues`, which Preview lists and Open reports, so a version
-  with an unreadable record silently drops features. Report the issues as `finish_open` does and
-  word the notice as a partial restore. Done when a restore of a `Loaded` with issues raises the
-  report (builder).
 - [medium · easy] A finished Fusion 360 download is handed on as a user drop
   (`cloud.rs:1520`, `FileCommand::Drop`) after the job is forgotten, so with any blocking dialog
   open or an import running `Files::dropped` (`files.rs:1869`) refuses it with "Finish with the
@@ -194,11 +188,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   `MAX_MODEL_RECORDS` when it would fit. Compute both sides with `stored_len`. Done when
   `replace_body` on imports sharing one `StepText` passes with a limit between the shared and the
   summed size (builder).
-- [low · easy] A restore finishing after Version history was closed, opened again and another
-  restore started takes the new one's index (`history.rs:184`, `finish_restoring`;
-  `Event::VersionLoaded` carries no index): a damaged first version marks the second "Damaged",
-  and the idle guard drops while the second still loads. Carry the index or a ticket in the event.
-  Done when the `history.rs` test of that sequence marks the first version (builder).
 - [low · easy] Naming a cloud send's file accepts Windows device names and a trailing dot
   (`files/cloud_send.rs:100`, `file_name`): `CON` aims the export at `CON.step`, which Windows
   maps to the console. Refuse them in words as the downloads do. Done when `file_name` refuses
