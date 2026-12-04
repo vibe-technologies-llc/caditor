@@ -290,7 +290,10 @@ paths:
     share) and scrolls beyond that, rather than egui's 200 points that cut a long list off.
   - Progress is one widget, `widgets::progress(label)`: a spinner, the label (a polite live region,
     the spinner hidden), an optional `count(shown, total)` in muted text, and a Cancel button only
-    when the caller passes `cancel(hover)`; `show` returns whether Cancel was clicked. `wrapping`
+    when the caller passes `cancel(hover)`; `show` returns whether Cancel was clicked. The button
+    reads "Cancel" but is named "Cancel: <hover>" for screen readers, so two rows differ. A
+    label carrying counts, percentages or sizes passes `phase(text)` without them: the label is
+    announced as the phase, so only a change of phase is spoken, never every tick. `wrapping`
     lets it wrap in a panel or dialog; the status bar keeps it on one line. Every wait in the
     interface uses it (recompute, files, export, paste, tidy, isocurves, interference, analysis,
     mass properties, bodies being prepared for display, measuring, previews), so a wait without
@@ -335,7 +338,12 @@ paths:
     Escape out of a widget, a click on bare dialog), so Enter runs it while a focused field or
     button keeps Enter. A dialog whose only action would be Close has no footer: its title bar's
     close button (named `CLOSE_DIALOG`) and Escape are enough (the load report, recent messages,
-    undo history, saved views, selection sets, version history).
+    undo history, saved views, selection sets, version history). A click on the dimmed backdrop
+    never closes a titled dialog (`dismissed_by_key` takes Escape and `ui.close()`, not egui's
+    backdrop click), so a stray click cannot drop what Import options
+    read or a draft being typed; only the search dialogs (the palette) still close on one. A
+    multi-line or one-line field in a dialog whose Escape would drop typed work calls
+    `widgets::leave_on_escape`: the first Escape leaves the field, the next closes.
   - A dialog with a page of the guide is a `widgets::helped_dialog` (Export, Export image, Export
     sketch, Preferences, Keyboard shortcuts, Version history, Configurations, Undo history, Recent
     messages): a help button left of Close, named `dialog_help_hover` ("Close this dialog and open
@@ -344,7 +352,8 @@ paths:
     (`DialogResponse::should_close`) and asks for the page (`guide::ask`, `app.md`). Import options
     has none: closing it would drop the drawing already read.
   - `tabs` moves by click, Left/Right (wrapping), Home and End, and with `switch_keys` Ctrl+Tab and
-    Ctrl+Page Up/Down; focus follows. `tab_id(row, index)` lets tests focus one.
+    Ctrl+Page Up/Down; focus follows, a switch by Ctrl+Tab included when a tab holds it, so the
+    next arrow steps from the new tab. `tab_id(row, index)` lets tests focus one.
   - Dialog widths and list heights clamp to the screen (`fitting_width`, `list_height`), so nothing
     clips at 200%. A list's height is a `ListHeight` step: `Short` 160 (import layers, export
     bodies, replaced files), `Medium` 240 (saved views, selection sets, delete dependents, the open

@@ -305,3 +305,30 @@ fn cancelling_the_model_properties_changes_nothing() {
     assert!(harness.document().properties().is_empty());
     assert_eq!(harness.model.revision(), revision);
 }
+
+#[test]
+fn escape_in_the_notes_leaves_the_field_and_keeps_the_dialog_until_the_next_escape() {
+    use caditor_document::ModelProperty;
+
+    use crate::model_properties::field_id;
+
+    let mut harness = Harness::new();
+
+    run_from_palette(&mut harness, "model properties");
+    harness.frame();
+    harness.type_into_field(field_id(ModelProperty::Notes), "Print it flat");
+    harness.key(Key::Escape, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+
+    let kept = harness.workspace.model_properties.is_some();
+    let left = harness.focused() != Some(field_id(ModelProperty::Notes));
+
+    harness.key(Key::Escape, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+
+    assert!(kept);
+    assert!(left);
+    assert!(harness.workspace.model_properties.is_none());
+}

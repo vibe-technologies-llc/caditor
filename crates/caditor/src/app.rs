@@ -1711,18 +1711,18 @@ pub fn show(
                 }
             }
         }
-        if let Some(draft) = configurations
-            && let Some(outcome) = configurations::dialog(ui.ctx(), model, draft)
-        {
-            match outcome {
-                configurations::Outcome::Close => {
-                    actions.push(Action::Preferences(PreferencesCommand::CloseConfigurations));
-                }
-                configurations::Outcome::Apply(transaction) => {
-                    actions.push(Action::Apply(transaction));
-                }
-                configurations::Outcome::File(command) => {
-                    actions.push(Action::File(command));
+        if let Some(draft) = configurations {
+            for outcome in configurations::dialog(ui.ctx(), model, draft) {
+                match outcome {
+                    configurations::Outcome::Close => {
+                        actions.push(Action::Preferences(PreferencesCommand::CloseConfigurations));
+                    }
+                    configurations::Outcome::Apply(transaction) => {
+                        actions.push(Action::Apply(transaction));
+                    }
+                    configurations::Outcome::File(command) => {
+                        actions.push(Action::File(command));
+                    }
                 }
             }
         }

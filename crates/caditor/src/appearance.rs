@@ -852,6 +852,8 @@ impl ContrastFailure {
     pub fn words(&self) -> String {
         let hex =
             |colour: Color32| format!("#{:02x}{:02x}{:02x}", colour.r(), colour.g(), colour.b());
+        let shown = (self.ratio * 10.0).floor() / 10.0;
+
         format!(
             "{} ({} {}) on {} ({} {}) is {:.1}:1, below the {}:1 it needs",
             self.foreground.words(),
@@ -860,7 +862,7 @@ impl ContrastFailure {
             self.background.words(),
             self.background.key(),
             hex(self.background_colour),
-            self.ratio,
+            shown,
             self.minimum
         )
     }
@@ -1127,6 +1129,26 @@ pub mod tests {
             failure.words()
         );
         assert!(failure.words().ends_with("below the 4.5:1 it needs"));
+    }
+
+    #[test]
+    fn a_ratio_just_under_the_minimum_reads_below_it() {
+        let failure = ContrastFailure {
+            foreground: Token::TextMuted,
+            background: Token::Panel,
+            foreground_colour: Color32::from_gray(100),
+            background_colour: Color32::from_gray(20),
+            ratio: 4.46,
+            minimum: READABLE,
+        };
+
+        assert!(
+            failure
+                .words()
+                .contains("is 4.4:1, below the 4.5:1 it needs"),
+            "{}",
+            failure.words()
+        );
     }
 
     #[test]

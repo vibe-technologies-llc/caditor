@@ -137,6 +137,46 @@ fn escape_in_a_configuration_s_rename_cell_keeps_the_name_and_the_dialog() {
 }
 
 #[test]
+fn clicking_close_while_a_cell_is_being_typed_commits_it_and_closes() {
+    let mut harness = Harness::new();
+
+    harness.context.enable_accesskit();
+    add_size(&mut harness);
+
+    let size = ConfiguredValue::Parameter(harness.parameter("size"));
+
+    run_from_palette(&mut harness, "configurations");
+    harness.frame();
+    harness.click_button(ADD_LABEL);
+    harness.frame();
+
+    let configure = harness.document().configuring(size).unwrap();
+
+    harness.perform(Action::Apply(configure));
+    harness.frame();
+    harness.click_button(ADD_LABEL);
+    harness.frame();
+
+    let row = harness.document().configurations().rows[1].id;
+
+    harness.focus_field(cell_id(row, size));
+    harness.replace_text("20 mm");
+    harness.click_lowest_button("Close");
+    harness.frame();
+    harness.frame();
+
+    let document = harness.document();
+    let stored = document
+        .configuration_setting(row, size)
+        .as_ref()
+        .and_then(Setting::expression)
+        .map(|expression| document.expression_text(expression));
+
+    assert!(harness.workspace.configurations.is_none());
+    assert_eq!(stored.as_deref(), Some("20 mm"));
+}
+
+#[test]
 fn exporting_every_configuration_writes_a_file_for_each_with_its_own_values() {
     let mut harness = Harness::new();
 

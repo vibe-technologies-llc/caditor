@@ -105,6 +105,7 @@ fn fields(ui: &mut Ui, draft: &mut PropertiesDraft) {
                 });
 
                 widgets::tie_to_caption(ui, &field);
+                widgets::leave_on_escape(ui, &field);
                 if focus && property == ModelProperty::Title {
                     field.request_focus();
                 }
@@ -128,4 +129,5 @@ fn fields(ui: &mut Ui, draft: &mut PropertiesDraft) {
     });
 
     widgets::tie_to_caption(ui, &field);
+    widgets::leave_on_escape(ui, &field);
 }

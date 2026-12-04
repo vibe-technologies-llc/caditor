@@ -5114,11 +5114,21 @@ fn import_activity(
         );
 
         cancel |= widgets::progress(import_text(path, stage))
+            .phase(import_phase(path, stage))
             .cancel(hover)
             .show(ui);
     }
     if cancel {
         actions.push(Action::File(FileCommand::CancelImport));
+    }
+}
+
+fn import_phase(path: &Path, stage: ReadingStage) -> String {
+    let file = display_name(Some(path));
+    match stage {
+        ReadingStage::Reading => format!("Importing “{file}”…"),
+        ReadingStage::Building { .. } => format!("Importing “{file}”: building solids…"),
+        ReadingStage::Storing { .. } => format!("Importing “{file}”: storing parts…"),
     }
 }
 

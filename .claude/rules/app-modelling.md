@@ -1594,7 +1594,8 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   change, until Done. Editing a cell of the active row edits the
   model itself. Add configuration copies the live values (the first becomes active); Configure a value
   is disabled with `NOTHING_TO_CONFIGURE` on hover when every value is configured. Every change is
-  one undoable transaction checked first; a refusal stays in the dialog as an error callout.
+  one undoable transaction checked first; a refusal stays in the dialog as an error callout. The dialog returns every outcome of a frame (a cell
+  committing as Close is clicked applies, then closes), never one of them.
 - A configured column and any expression in a row's cell count as uses of a parameter
   (`Document::used_parameters`, `parameter_users`, naming "<row> configuration" or "the
   configurations"), so Delete on it is `inline_parameter`: the other rows' cells get its value (the

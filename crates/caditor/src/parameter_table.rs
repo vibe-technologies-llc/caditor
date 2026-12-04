@@ -1266,6 +1266,7 @@ pub fn note_dialog(
         });
 
         widgets::named(field.clone(), &title);
+        widgets::leave_on_escape(ui, &field);
         if std::mem::take(&mut draft.focus_pending) {
             field.request_focus();
         }

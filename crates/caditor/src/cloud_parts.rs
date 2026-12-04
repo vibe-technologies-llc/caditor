@@ -339,11 +339,19 @@ pub fn import_status(ui: &mut Ui, service: Service, linked: &Linked) -> Option<C
             total: None,
         } => format!("Downloading “{name}”… {}", size_text(*received)),
     };
-    widgets::progress(words)
+    widgets::progress(words.as_str())
+        .phase(without_figures(&words))
         .cancel(CANCEL_IMPORT_HOVER)
         .wrapping()
         .show(ui)
         .then_some(CloudCommand::CancelImport(service))
+}
+
+fn without_figures(words: &str) -> String {
+    match words.split_once("… ") {
+        Some((phase, _)) => format!("{phase}…"),
+        None => words.to_owned(),
+    }
 }
 
 pub const COPY_LINK: &str = "Copy link";
@@ -420,7 +428,8 @@ pub fn send_status(ui: &mut Ui, service: Service, linked: &Linked) -> Option<Sen
         SendStage::Translating => CANCEL_TRANSLATING_HOVER,
         _ => CANCEL_SEND_HOVER,
     };
-    widgets::progress(words)
+    widgets::progress(words.as_str())
+        .phase(without_figures(&words))
         .cancel(hover)
         .wrapping()
         .show(ui)

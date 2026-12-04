@@ -609,7 +609,9 @@ paths:
 - Model properties… (File menu, the details under the title, palette) opens a modal
   (`model_properties.rs`, `Workspace::model_properties`, dropped with the session): a property grid
   of the one-line fields, focus on Title, and a multi-line Notes field. Save properties applies one
-  `SetModelProperties` only when something changed; Cancel and Escape drop the draft.
+  `SetModelProperties` only when something changed; Cancel drops the draft. Escape in a field only leaves it
+  (`widgets::leave_on_escape`) and a second Escape drops the draft; the parameter note dialog is
+  the same.
 
 ## Version history
 

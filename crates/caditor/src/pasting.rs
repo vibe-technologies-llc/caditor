@@ -311,6 +311,15 @@ pub fn planned(result: Result<FeaturePaste, PasteError>, notes: &[String]) -> Pl
     }
 }
 
+pub fn progress_phase(progress: PasteProgress) -> String {
+    let pasting = count(progress.features, "feature", "features");
+
+    if progress.total == 0 {
+        return format!("Pasting {pasting}…");
+    }
+    format!("Pasting {pasting}: finding picked faces and edges…")
+}
+
 pub fn progress_text(progress: PasteProgress) -> String {
     let pasting = count(progress.features, "feature", "features");
 

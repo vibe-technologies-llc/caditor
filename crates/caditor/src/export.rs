@@ -183,6 +183,13 @@ struct Running {
 }
 
 impl Running {
+    fn phase(&self) -> String {
+        match &self.progress {
+            Some(_) => "Exporting configurations…".to_owned(),
+            None => self.description(),
+        }
+    }
+
     fn description(&self) -> String {
         match &self.progress {
             Some(progress) => {
@@ -920,6 +927,7 @@ pub fn activity(
         );
 
         cancel |= widgets::progress(running.description())
+            .phase(running.phase())
             .cancel(hover)
             .show(ui);
     }

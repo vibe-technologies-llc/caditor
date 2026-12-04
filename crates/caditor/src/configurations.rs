@@ -225,11 +225,7 @@ pub fn switching(
     checked(document, document.activating(id))
 }
 
-pub fn dialog(
-    ctx: &egui::Context,
-    model: &Model,
-    draft: &mut ConfigurationsDraft,
-) -> Option<Outcome> {
+pub fn dialog(ctx: &egui::Context, model: &Model, draft: &mut ConfigurationsDraft) -> Vec<Outcome> {
     let response = widgets::helped_dialog(
         ctx,
         DIALOG_ID,
@@ -250,11 +246,17 @@ pub fn dialog(
                         .then_some(Outcome::Close)
                 },
             );
-            outcome.or(footer)
+            [outcome, footer]
         },
     );
     let closed = response.should_close().then_some(Outcome::Close);
-    response.inner.or(closed)
+
+    response
+        .inner
+        .into_iter()
+        .chain([closed])
+        .flatten()
+        .collect()
 }
 
 fn file_buttons(ui: &mut Ui, document: &Document) -> Option<Outcome> {

@@ -306,6 +306,25 @@ fn cancelling_the_import_options_adds_nothing_and_a_sketch_being_edited_has_no_p
 }
 
 #[test]
+fn a_click_on_the_backdrop_keeps_the_import_options_open() {
+    let dir = TempDir::new().unwrap();
+    let mut harness = Harness::with_directories(Some(dir.path()));
+    let square = dir.path().join("bracket.dxf");
+
+    square_drawing(&square);
+
+    harness.answer_dialog(Some(square));
+    harness.command(FileCommand::Import { into: None });
+    harness.wait_for_import_options("bracket.dxf");
+    harness.click_screen(egui::pos2(6.0, 300.0));
+    harness.frame();
+    harness.frame();
+
+    assert!(harness.shows("Import “bracket.dxf”"));
+    assert!(harness.files.is_blocking());
+}
+
+#[test]
 fn the_import_options_warn_when_the_chosen_layers_hold_more_than_a_sketch() {
     let dir = TempDir::new().unwrap();
     let mut harness = Harness::with_directories(Some(dir.path()));

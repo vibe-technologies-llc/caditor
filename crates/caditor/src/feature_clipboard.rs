@@ -164,6 +164,7 @@ pub fn activity(
         );
 
         cancel |= widgets::progress(pasting::progress_text(progress))
+            .phase(pasting::progress_phase(progress))
             .cancel(hover)
             .show(ui);
         ui.ctx().request_repaint_after(PROGRESS_REFRESH);

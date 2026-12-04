@@ -136,6 +136,7 @@ pub fn muted(text: impl Into<String>, ui: &Ui) -> RichText {
 pub struct Progress {
     label: String,
     count: Option<(usize, usize)>,
+    phase: Option<String>,
     cancel: Option<String>,
     wrapping: bool,
 }
@@ -144,6 +145,7 @@ pub fn progress(label: impl Into<String>) -> Progress {
     Progress {
         label: label.into(),
         count: None,
+        phase: None,
         cancel: None,
         wrapping: false,
     }
@@ -152,6 +154,11 @@ pub fn progress(label: impl Into<String>) -> Progress {
 impl Progress {
     pub fn count(mut self, shown: usize, total: usize) -> Self {
         self.count = Some((shown, total));
+        self
+    }
+
+    pub fn phase(mut self, phase: impl Into<String>) -> Self {
+        self.phase = Some(phase.into());
         self
     }
 
@@ -172,13 +179,21 @@ impl Progress {
             decorative(ui, &spinner);
 
             let label = ui.add(Label::new(self.label.as_str()).selectable(false));
+            let label = match &self.phase {
+                Some(phase) => spoken_as(label, phase),
+                None => label,
+            };
 
             announced(ui, &label, false);
             if let Some((shown, total)) = self.count {
                 ui.label(muted(format!("{shown} of {total}"), ui));
             }
-            self.cancel
-                .is_some_and(|hover| ui.add(button("Cancel")).on_hover_text(hover).clicked())
+            self.cancel.is_some_and(|hover| {
+                let name = format!("Cancel: {hover}");
+                let cancel = named(ui.add(button("Cancel")), &name);
+
+                cancel.on_hover_text(hover).clicked()
+            })
         };
         if self.wrapping {
             ui.horizontal_wrapped(add).inner
@@ -914,6 +929,12 @@ pub fn paint_focus_ring_in(painter: &Painter, rect: Rect, radius: f32, colour: C
 pub fn escape_cancels(ui: &Ui, field: &Response) -> bool {
     (field.has_focus() || field.lost_focus())
         && ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
+}
+
+pub fn leave_on_escape(ui: &Ui, field: &Response) {
+    if escape_cancels(ui, field) {
+        field.surrender_focus();
+    }
 }
 
 pub fn text_field<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
@@ -2457,11 +2478,13 @@ pub fn tabs(
     switch_keys: bool,
 ) -> Option<usize> {
     let count = tabs.len();
-    let mut chosen = switch_keys
+    let switched = switch_keys
         .then(|| switch_keys_step(ui))
         .flatten()
         .and_then(|step| stepped(selected, step, count));
+    let mut chosen = switched;
     let mut focus = None;
+    let mut tab_focused = false;
 
     let row = ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = TAB_GAP;
@@ -2475,14 +2498,20 @@ pub fn tabs(
             if response.clicked() {
                 chosen = Some(index);
             }
-            if response.has_focus()
-                && let Some(next) = arrow_step(ui, index, count)
-            {
-                chosen = Some(next);
-                focus = Some(next);
+            if response.has_focus() {
+                tab_focused = true;
+                if let Some(next) = arrow_step(ui, index, count) {
+                    chosen = Some(next);
+                    focus = Some(next);
+                }
             }
         }
     });
+
+    if tab_focused && focus.is_none() {
+        focus = switched;
+    }
+
     let border = appearance::tokens(ui).border;
 
     ui.painter().hline(
@@ -2619,11 +2648,20 @@ fn closable_dialog<T>(
         guide::ask(ctx, page);
     }
 
-    let close = closed || opened_help || response.should_close();
+    let close = closed || opened_help || dismissed_by_key(&response);
     DialogResponse {
         inner: response.inner,
         close,
     }
+}
+
+fn dismissed_by_key<T>(response: &egui::ModalResponse<T>) -> bool {
+    let ctx = &response.response.ctx;
+
+    response.response.should_close()
+        || (response.is_top_modal
+            && !response.any_popup_open
+            && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape)))
 }
 
 pub fn waiting_dialog<T>(
@@ -3122,6 +3160,127 @@ mod tests {
             .unwrap();
 
         assert!(delay > SPINNER_FRAME, "{delay:?}");
+    }
+
+    const THREE_TABS: [Tab<'static>; 3] = [
+        Tab {
+            glyph: icons::INFO,
+            label: "One",
+        },
+        Tab {
+            glyph: icons::INFO,
+            label: "Two",
+        },
+        Tab {
+            glyph: icons::INFO,
+            label: "Three",
+        },
+    ];
+
+    fn tab_frame(context: &Context, selected: usize, events: Vec<egui::Event>) -> Option<usize> {
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(600.0, 200.0))),
+            events,
+            ..RawInput::default()
+        };
+        let mut chosen = None;
+
+        context
+            .run_ui(input, |ui| {
+                chosen = tabs(ui, "test", &THREE_TABS, selected, true);
+            })
+            .textures_delta
+            .clear();
+        chosen
+    }
+
+    fn key_press(key: Key, modifiers: Modifiers) -> egui::Event {
+        egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        }
+    }
+
+    #[test]
+    fn switching_tabs_with_control_tab_moves_the_focus_so_the_next_arrow_steps_from_the_new_tab() {
+        let context = Context::default();
+
+        context.set_fonts(fonts::definitions_with(&[]));
+
+        for _ in 0..3 {
+            tab_frame(&context, 0, Vec::new());
+        }
+        context.memory_mut(|memory| memory.request_focus(tab_id("test", 0)));
+        for _ in 0..2 {
+            tab_frame(&context, 0, Vec::new());
+        }
+
+        let switched = tab_frame(&context, 0, vec![key_press(Key::Tab, Modifiers::COMMAND)]);
+
+        tab_frame(&context, 1, Vec::new());
+
+        let stepped = tab_frame(
+            &context,
+            1,
+            vec![key_press(Key::ArrowRight, Modifiers::NONE)],
+        );
+
+        assert_eq!(switched, Some(1));
+        assert_eq!(stepped, Some(2));
+    }
+
+    #[test]
+    fn a_progress_cancel_is_named_after_its_job_and_the_label_reads_as_its_phase() {
+        let context = Context::default();
+
+        context.set_fonts(fonts::definitions_with(&[]));
+        context.enable_accesskit();
+
+        let input = || RawInput {
+            screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(600.0, 200.0))),
+            ..RawInput::default()
+        };
+        let mut names = Vec::new();
+
+        for _ in 0..3 {
+            let mut output = context.run_ui(input(), |ui| {
+                progress("Exporting 3 of 9…")
+                    .phase("Exporting…")
+                    .cancel("Stop the export")
+                    .show(ui);
+                progress("Pasting…").cancel("Stop the paste").show(ui);
+            });
+
+            output.textures_delta.clear();
+            names = output
+                .platform_output
+                .accesskit_update
+                .map(|update| {
+                    update
+                        .nodes
+                        .into_iter()
+                        .filter_map(|(_, node)| node.label().map(str::to_owned))
+                        .collect()
+                })
+                .unwrap_or(names);
+        }
+
+        assert!(
+            names.contains(&"Cancel: Stop the export".to_owned()),
+            "{names:?}"
+        );
+        assert!(
+            names.contains(&"Cancel: Stop the paste".to_owned()),
+            "{names:?}"
+        );
+        assert!(names.contains(&"Exporting…".to_owned()), "{names:?}");
+        assert!(
+            !names.contains(&"Exporting 3 of 9…".to_owned()),
+            "{names:?}"
+        );
     }
 
     fn pills_in_a_wrapped_row(width: f32, texts: [&str; 2]) -> (Vec<Rect>, Vec<Rect>, Rect) {

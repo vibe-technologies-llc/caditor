@@ -360,6 +360,34 @@ fn parameters_are_reordered_and_noted_from_the_keyboard() {
 }
 
 #[test]
+fn escape_in_a_parameter_s_note_leaves_the_field_and_keeps_the_dialog_until_the_next_escape() {
+    let mut harness = Harness::new();
+
+    let height = harness.parameter("height");
+
+    harness.focus(Focus::ParameterName(height));
+    harness.key(Key::Escape, Modifiers::NONE);
+    harness.frame();
+    run_from_palette(&mut harness, "parameter's note");
+    harness.frame();
+    harness.type_text("Half the width");
+    harness.key(Key::Escape, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+
+    let kept = harness.workspace.panels.noting.is_some();
+    let left = harness.focused() != Some(Id::unique("parameter-note-field"));
+
+    harness.key(Key::Escape, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+
+    assert!(kept);
+    assert!(left);
+    assert!(harness.workspace.panels.noting.is_none());
+}
+
+#[test]
 fn values_named_in_their_fields_are_listed_as_model_parameters_and_used_by_name() {
     let mut harness = Harness::new();
 
