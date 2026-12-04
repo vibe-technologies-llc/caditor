@@ -184,23 +184,12 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   a heavy body the preview can say Add and the commit Remove, and each keystroke can hold the frame
   that long. Commit the transaction the draft was built from and take the check off the UI thread.
   Done when the commit reuses the draft's verdict (builder).
-- [low · easy] Section's Use selected counts every curve or region of one sketch as a plane
-  (`section.rs:248`), refusing two lines of one sketch with "2 of the selected items give a plane".
-  Count planes by their feature. Done when two lines of one sketch put the section on it (builder).
-- [low · easy] Flipping a section plane keeps the offset's sign (`section.rs:180`), so Offset moves
-  away from the side kept while `OFFSET_HOVER` says "into the side it keeps". Reword the hover and
-  rule, or negate the offset on flipping. Done when the hover and the motion agree flipped
-  (builder).
 - [low · easy] A blend's Choose in the view adds nothing, silently, when the selected edges do not
   resolve on the body before the feature (`blend_panel.rs:404`, `blend_tools.rs:648`). Say how
   many were left out and why. Done when selecting an edge of a later feature warns (builder).
 - [low · easy] A full revolve is remembered as the text `full` (`last_values.rs:290`), which parses
   as a parameter named `full`, so such a model starts the next revolve one-sided. Store the full
   turn apart from expressions. Done when `Starts::resolving` with a parameter `full` gives no angle
-  (builder).
-- [low · easy] Section fields are keyed by card position (`section_panel.rs:163`, `:219`), so
-  removing a plane gives the next plane's field the removed one's invalid draft with its error.
-  Key them by a stable id per plane. Done when removing plane 1 leaves plane 2's draft with it
   (builder).
 
 ## Technical drawings
