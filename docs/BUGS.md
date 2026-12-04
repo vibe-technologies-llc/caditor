@@ -195,18 +195,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   an entity at a reserved id is refused only when the document applies it (`ReservedId`). Making
   the entity adders fallible touches about 1,500 call sites.
 
-## Interface
-
-- [low · easy] The assistant's CLI discovery results carry no generation (`assistant.rs:530`,
-  `WorkerEvent::ClisDiscovered` at `:689`), so a discovery started by a reset and one started by its
-  Undo can land out of order and the older lookup overwrites the newer. Tag each discovery and keep
-  only the latest. Done when a test delaying the first discovery still shows the second's result
-  (builder).
-- [low · easy] Fit view on a picked face, edge or corner of a body being moved or drafted frames
-  its committed place (`pickable_points`, `scene.rs:3954`), while Fit view of the whole model now
-  follows the draft (`drawn_bounds`). Read the drafted mesh and the Move's placement there too.
-  Done when fitting a face of a body previewed 500 mm away frames the preview (builder).
-
 ## STEP import
 
 - [high · hard] A body whose faces meet only within the file's declared precision (CATIA and
