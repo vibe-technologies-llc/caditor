@@ -372,7 +372,6 @@ pub fn replace_body(
         return None;
     };
     let name = existing.name.clone();
-    let held_before = existing.kind.stored_text_len();
     let placement = existing
         .kind
         .import()
@@ -398,24 +397,8 @@ pub fn replace_body(
         }
     };
     let kept_in_place = FeatureKind::Import(body.import.clone().placed(placement));
-    let transaction = Transaction::single(
-        format!("Replace {name} from {file}"),
-        Edit::SetFeatureKind {
-            id: feature,
-            kind: kept_in_place,
-        },
-    );
-    let held: usize = model
-        .document()
-        .features()
-        .map(|feature| feature.kind.stored_text_len())
-        .sum();
 
-    let after = held
-        .saturating_sub(held_before)
-        .saturating_add(FeatureKind::Import(body.import.clone()).stored_text_len());
-
-    if after > MAX_MODEL_RECORDS {
+    if replacement_outgrows(model.document(), feature, &kept_in_place, MAX_MODEL_RECORDS) {
         model.set_notice(Notice::failure(format!(
             "{name} was not replaced from “{file}”: with it the model would hold more than the \
              {} GiB a model file can.",
@@ -424,6 +407,13 @@ pub fn replace_body(
         return None;
     }
 
+    let transaction = Transaction::single(
+        format!("Replace {name} from {file}"),
+        Edit::SetFeatureKind {
+            id: feature,
+            kind: kept_in_place,
+        },
+    );
     let revision = model.revision();
 
     model.perform(Action::Apply(transaction));
@@ -477,6 +467,21 @@ pub fn outgrows(document: &Document, transaction: &Transaction, limit: usize) ->
             .map(|feature| &feature.kind)
             .chain(added),
     ) > limit
+}
+
+fn replacement_outgrows(
+    document: &Document,
+    feature: FeatureId,
+    replacement: &FeatureKind,
+    limit: usize,
+) -> bool {
+    stored_len(document.features().map(|candidate| {
+        if candidate.id() == feature {
+            replacement
+        } else {
+            &candidate.kind
+        }
+    })) > limit
 }
 
 pub fn outnumbers(document: &Document, transaction: &Transaction, limit: usize) -> bool {
@@ -585,6 +590,28 @@ mod tests {
             &importing(&document, "Big", 1001),
             1000
         ));
+    }
+
+    #[test]
+    fn a_replacement_counts_the_text_its_copies_share_once() {
+        let mut document = Document::default();
+        let part = Import::new("part.step", Solid::default(), "x".repeat(600));
+        let mut transaction = document.transaction("Import");
+
+        let first = transaction.add_feature("Part", FeatureKind::Import(part.clone()));
+
+        for name in ["Part 2", "Part 3"] {
+            transaction.add_feature(name, FeatureKind::Import(part.clone()));
+        }
+
+        document.apply(transaction.finish()).unwrap();
+
+        let sharing = FeatureKind::Import(part.clone());
+        let own = FeatureKind::Import(Import::new("part.step", Solid::default(), "x".repeat(600)));
+
+        assert!(!replacement_outgrows(&document, first, &sharing, 1000));
+        assert!(replacement_outgrows(&document, first, &sharing, 500));
+        assert!(replacement_outgrows(&document, first, &own, 1000));
     }
 
     #[test]
