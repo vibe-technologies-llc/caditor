@@ -143,11 +143,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   `projecting.rs`, `body_reach.rs` and a restored selection set (`selection_sets.rs`). Pass them a
   `Drawn`. Done when a UI test isolating one of two bodies gets no snap on the other and Fillet with
   nothing selected offers only the isolated body (builder).
-- [medium · easy] Measure's mass card of a body without a mesh (body preparation cancelled, or
-  meshing failed) says "Working out this body's mass properties." forever and the totals card is
-  missing without a word (`measure_panel.rs:652`). Tell queued, stopped and failed apart and count
-  meshless bodies in the totals line. Done when a UI test stopping body meshing reads a stopped
-  card and the totals note (builder).
 - [medium · medium] New sketch on a flat face whose name another face of the body shares is refused
   as "The selected face is made after this point in the tree", with the rollback bar at the end: a
   face of a split, moved body named "Extrude 7 side from Line 2, part 1 of 2" was refused from the
@@ -189,9 +184,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   a heavy body the preview can say Add and the commit Remove, and each keystroke can hold the frame
   that long. Commit the transaction the draft was built from and take the check off the UI thread.
   Done when the commit reuses the draft's verdict (builder).
-- [low · easy] Measure's mass is `{:.2} g` or `{:.3} kg` (`measure_panel.rs:275`), outside `Units`
-  and the Numbers preference: a 4 mg clip reads "0.00 g" and 999.996 g "1000.00 g". Round by
-  significant digits through `Units`. Done when a 1 mm³ steel body reads its milligrams (builder).
 - [low · easy] Section's Use selected counts every curve or region of one sketch as a plane
   (`section.rs:248`), refusing two lines of one sketch with "2 of the selected items give a plane".
   Count planes by their feature. Done when two lines of one sketch put the section on it (builder).
@@ -199,17 +191,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   away from the side kept while `OFFSET_HOVER` says "into the side it keeps". Reword the hover and
   rule, or negate the offset on flipping. Done when the hover and the motion agree flipped
   (builder).
-- [low · easy] A dimmed (stale) Measure readout keeps live Copy, New parameter and Keep menus
-  (`measure_panel.rs:829`, `:1128`), acting on the previous selection. Disable them while stale.
-  Done when a stale card offers no menu (builder).
-- [low · easy] Measure says only points, edges and faces can be measured for an item that no longer
-  resolves or a centre of mass not yet worked out, and nothing when a region and another item make
-  no between reading (`measure.rs:603`, `:736`). Word each. Done when a region and an edge show why
-  no Between card appears (builder).
-- [low · easy] Measure shows its readings as current while the evaluation lags the revision
-  (`measure.rs:1138`), so after an edit on a slow model the old distances and mass show at full
-  strength. Treat a readout ahead of the evaluation as stale. Done when an edit held by
-  `hold_evaluations` dims the readout (builder).
 - [low · easy] A blend's Choose in the view adds nothing, silently, when the selected edges do not
   resolve on the body before the feature (`blend_panel.rs:404`, `blend_tools.rs:648`). Say how
   many were left out and why. Done when selecting an edge of a later feature warns (builder).
