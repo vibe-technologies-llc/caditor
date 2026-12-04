@@ -212,10 +212,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Interface
 
-- [medium · easy] A tree row dragged and released over Parameters or Principal reorders the feature:
-  `drag_and_drop` (`feature_tree.rs:856`) measures the drop against `ui.clip_rect()`, the whole
-  panel's scroll shared with those sections. Cancel a drop outside the feature rows. Done when a
-  drag released over Parameters leaves the order (builder).
 - [medium · easy] A queued command vanishes when the awaited recompute's followed readings move the
   revision: `poll_recomputer` (`model.rs:2089`) bumps it after the report, and `Queue::follow`
   (`queued.rs:166`) carries only a `ConstraintCheck`, so with a measured parameter a Move pressed
@@ -247,17 +243,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   so a body previewed 500 mm away stays out of the fitted view. Fit the placed and drafted meshes
   while they are drawn. Done when a UI test typing a large Move offset and fitting frames the moved
   body (builder).
-- [low · easy] A rename left in error outlives its feature (`panels.rs:112`, pruned nowhere), so
-  after deleting or undoing it the Features section is forced open every frame. Prune `renaming`
-  and `renaming_group` with the chosen rows. Done when deleting a feature mid-rename lets the
-  section close (builder).
-- [low · easy] Group features started from a member other than the first never focuses the rename
-  field: `start_renaming` stores the member, the header uses the group's first
-  (`feature_groups.rs:172`, `feature_tree.rs:2148`). Store the first. Done when the field takes
-  focus (builder).
-- [low · easy] The tree's cached Hide others offer ignores the principal view (`OfferBasis`,
-  `feature_tree.rs:3024`, while `visibility.rs:815` reads it). Add it to the basis. Done when
-  changing the principal view updates the offer (builder).
 - [low · easy] Cancelled and Stopped recomputes hide the failed and waiting pills and the bodies
   being prepared with their Cancel (`status_bar.rs:474`). Draw them beside those pills. Done when a
   cancelled recompute keeps "1 feature failed" (builder).
