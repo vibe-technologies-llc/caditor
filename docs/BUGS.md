@@ -143,18 +143,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   `projecting.rs`, `body_reach.rs` and a restored selection set (`selection_sets.rs`). Pass them a
   `Drawn`. Done when a UI test isolating one of two bodies gets no snap on the other and Fillet with
   nothing selected offers only the isolated body (builder).
-- [medium · medium] New sketch on a flat face whose name another face of the body shares is refused
-  as "The selected face is made after this point in the tree", with the rollback bar at the end: a
-  face of a split, moved body named "Extrude 7 side from Line 2, part 1 of 2" was refused from the
-  ribbon and again clicked while choosing a plane. `attachment_in` (`sketch_placement.rs:232`)
-  captures a `FaceReference` from the shown solid and resolves it in the body's state at the bar,
-  which is that same solid, so the only way to fail is `ReferenceError::Ambiguous`: the two parts
-  share their name and, here, their neighbours' names, and every error is mapped to `MadeAfter`
-  (also `surface_in`, `:302`, and the edge and corner words). Tell same-named fragments apart where
-  a sketch attaches (as `FaceKey`'s occurrence does for picking, or by the neighbours' edges) and
-  give an ambiguous face its own words naming the pieces. Done when a test splitting an extruded
-  ring into two halves, moving one and making a sketch on a split side face attaches it, and an
-  ambiguous reference is refused in its own words (architect).
 - [low · easy] A hole's middle search (`hole_tools.rs`, `deepest_point`) can count a grid point on
   the face's lowest row as inside when the sampled outline's vertices carry rounding noise, so a
   face too thin for any spot can still yield one at some turns (a 0.2 mm L tilted about 17 degrees
