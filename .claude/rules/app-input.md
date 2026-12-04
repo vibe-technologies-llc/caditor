@@ -361,10 +361,12 @@ paths:
   panel it was meant for. Up and Down move the highlight by a row, PageUp and PageDown by
   `palette::rows_in_a_page` (the rows the list shows at its height), clamped to the list; Ctrl+Home
   and Ctrl+End jump to the first and last entry, and so do Home and End while the field is empty
-  (otherwise they move the caret).
-- Matching ranks a start of the title, then starts of words, then text inside, then other names
-  (`Command::keywords`; a feature's kind words from `feature_tree::kind_words`), then scattered
-  letters (`palette::fit_with_keywords`), so a synonym never outranks a title it also matches.
+  (otherwise they move the caret). Whatever moves the highlight, an edited query included, scrolls the
+  list to it.
+- Matching ranks a start of the title, then a start of "category: title"
+  (`Fit::CategoryStart`, so "edit" lists Edit feature before Undo), then starts of words, then text
+  inside, then other names (`Command::keywords`; a feature's kind words from
+  `feature_tree::kind_words`), then scattered letters (`palette::fit_with_keywords`), so a synonym never outranks a title it also matches.
 - `toggles::ToggleStates`, read once from the viewport and section tool when menus and palette are
   drawn, says what each on/off command and each choice is now (`ToggleStates::shown`); menus draw
   checkmarks (`Menus::choice`), the palette an On or Off pill (Current for a choice), also in the

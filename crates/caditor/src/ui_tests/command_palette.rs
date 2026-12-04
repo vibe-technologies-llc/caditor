@@ -16,6 +16,8 @@ use crate::{
     toggles::ToggleStates,
 };
 
+const MOST_SCROLL_FRAMES: usize = 60;
+
 #[test]
 fn the_command_palette_runs_what_fits_the_context_and_explains_the_rest() {
     let mut harness = Harness::new();
@@ -413,6 +415,69 @@ fn home_and_end_jump_to_the_first_and_last_entry() {
     assert!(at_end > 10);
     assert_eq!(at_start, 0);
     assert!(searched_end > 0);
+}
+
+fn highlighted_title(harness: &Harness) -> String {
+    let entries = harness.workspace.palette.entries(
+        &harness.workspace.last_offers,
+        &harness.workspace.preferences.keymap,
+        crate::palette::Source::of(harness.model.document()),
+        &ToggleStates::of(&harness.workspace.viewport, false),
+    );
+
+    entries
+        .get(harness.workspace.palette.highlighted())
+        .map(|entry| entry.title.clone())
+        .unwrap()
+}
+
+fn highlighted_row_is_visible(harness: &Harness) -> bool {
+    let title = highlighted_title(harness);
+
+    harness
+        .texts
+        .iter()
+        .zip(&harness.text_clips)
+        .any(|((shown, rect), clip)| *shown == title && clip.expand(0.5).contains_rect(*rect))
+}
+
+fn scrolls_to_the_highlight(harness: &mut Harness) -> bool {
+    for _ in 0..MOST_SCROLL_FRAMES {
+        harness.frame();
+        if highlighted_row_is_visible(harness) {
+            return true;
+        }
+    }
+    false
+}
+
+#[test]
+fn the_palette_scrolls_to_the_highlight_after_end_home_and_an_edited_query() {
+    let mut harness = Harness::new();
+
+    harness.key(Key::P, Modifiers::COMMAND | Modifiers::SHIFT);
+    harness.show_new_windows();
+
+    assert!(scrolls_to_the_highlight(&mut harness));
+
+    harness.key(Key::End, Modifiers::NONE);
+
+    assert!(scrolls_to_the_highlight(&mut harness));
+    assert!(harness.workspace.palette.highlighted() > 10);
+
+    harness.key(Key::Home, Modifiers::NONE);
+
+    assert!(scrolls_to_the_highlight(&mut harness));
+    assert_eq!(harness.workspace.palette.highlighted(), 0);
+
+    harness.key(Key::End, Modifiers::NONE);
+
+    assert!(scrolls_to_the_highlight(&mut harness));
+
+    harness.type_text("e");
+
+    assert!(scrolls_to_the_highlight(&mut harness));
+    assert_eq!(harness.workspace.palette.highlighted(), 0);
 }
 
 #[test]

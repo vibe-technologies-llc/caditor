@@ -27,6 +27,7 @@ const SKETCH_ONLY: &str = "works only while a sketch is edited";
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Fit {
     Start,
+    CategoryStart,
     WordStart,
     Inside,
     Keyword,
@@ -611,6 +612,8 @@ impl Palette {
             }
             field.request_focus();
 
+            let moved =
+                field.changed() || first || last_entry || up || down || page_up || page_down;
             let entries = self.entries(offers, keymap, source, toggles);
             let last = entries.len().saturating_sub(1);
 
@@ -663,7 +666,7 @@ impl Palette {
                             let highlighted = index == self.highlighted;
                             let row = row(ui, entry, highlighted);
 
-                            if highlighted && (up || down || page_up || page_down) {
+                            if highlighted && moved {
                                 row.scroll_to_me(None);
                             }
                             if row.clicked() {
@@ -845,8 +848,11 @@ fn fit_with_keywords(query: &str, title: &str, text: &str, keywords: &[&str]) ->
 }
 
 fn fit(query: &str, title: &str, text: &str) -> Option<Fit> {
-    if title.starts_with(query) || text.starts_with(query) {
+    if title.starts_with(query) {
         return Some(Fit::Start);
+    }
+    if text.starts_with(query) {
+        return Some(Fit::CategoryStart);
     }
 
     let words_fit = query.split_whitespace().all(|term| {
@@ -958,6 +964,24 @@ mod tests {
         );
         assert_eq!(palette.take_chosen(), Some(Command::Save));
         assert_eq!(palette.take_chosen(), None);
+    }
+
+    #[test]
+    fn a_title_starting_with_the_query_outranks_commands_of_a_category_of_that_name() {
+        let offers = [
+            offer(Command::Undo, true),
+            offer(Command::EditFeature, true),
+            offer(Command::Save, true),
+        ];
+        let palette = Palette {
+            query: "edit".to_owned(),
+            ..Palette::default()
+        };
+
+        assert_eq!(
+            found(&palette, &offers),
+            [Command::EditFeature, Command::Undo].map(Choice::Command)
+        );
     }
 
     #[test]
