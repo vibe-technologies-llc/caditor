@@ -117,13 +117,14 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   corner, `Reach::unfolded` cuts the chord's overhang beyond it below `LEAST_OVERHANG`, and the
   lofted tool's sections would cross there. Rounding these needs a tool whose sections are not
   fanned about the rim's curvature axis, or the fillet surface trimmed where it folds.
-- [low · medium] Two edges alike in every other part of their names are told apart by
-  `occurrence` (`naming/mod.rs`), their midpoints rounded to a 1e-4 grid and ordered by x, then y,
-  then z: a midpoint within an ulp of a cell boundary can round either way after an upstream edit,
-  and turning the sketch plane changes which world axis orders them, so a fillet's reference can
-  resolve to the other edge without `Ambiguous` (`kernel-naming.md` calls the grid coarse enough
-  never to swap them). Unreproduced; an order from the feature itself (the profile entity, the
-  parameter along the generating curve) would not depend on placement.
+- [low · medium] Edge references now carry a placement-independent rank (`naming/rank.rs`), but
+  names still number same-named edges by world-axis grid order: one feature rounding two edges of
+  one group can swap its fillet faces' names when that order flips, the lit-edge highlighting
+  (`resolve_named`) goes by name alone, and blend-made planes built with `Plane::new` take their
+  frame's x axis from the world, so a turn can still reorder their edges unless they are pieces of
+  one split edge. Renaming cannot be migrated (the number is hashed into stored names and blend
+  faces are named from it, `kernel-naming.md`); a fix carries the rank further rather than
+  renumbering. Unreproduced in a real model.
 - [low · hard] A traced silhouette in `hidden_lines` still misses a closed loop the search between
   the grid's nodes passes by (`hidden_lines/small_loops.rs`): a second loop in one cell, one in or
   next to a cell a contour crosses, one on a spline face of more than `MAX_BOUNDED_SPANS` spans or
