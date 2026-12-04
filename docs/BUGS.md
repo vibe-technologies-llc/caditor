@@ -199,13 +199,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Sketching and expressions
 
-- [medium · easy] Deleting or cutting a curve takes its end points even when they are projected or
-  used elsewhere (`sketch_tools::with_their_points`, `sketch_tools.rs:1378`): drawing reuses the
-  snapped point (`drawing::point_target`), so a line drawn from a projected body corner ends on
-  the projection, and deleting the line unprojects it and drops its dimensions; a point a datum,
-  mate, helix start, loft end or another sketch's projection names goes too and they fail, with no
-  word that more than the line went. Keep projected points and points other features name. Done
-  when deleting a line from a projected point keeps the point and its dimension (builder).
 - [medium · medium] A grab snaps to points held coincident with what it moves: `Grab::moving_with`
   (`sketch_drag.rs:226`) leaves out only the grab's own points and their curves, so a point tied to
   the grabbed one by `Coincident` (from an earlier snap onto it) stays a target one solved frame
@@ -213,16 +206,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   time while labelling a snap to its own follower. Leave the points the grab drags along out of the
   targets. Done when a UI test grabbing such a point in 1 to 2 point steps follows the pointer
   (builder).
-- [medium · medium] A dimension added while its sketch is not settled is measured on the last good
-  geometry and applied driving without a trial: `settled_sketch_result` is `None` while any
-  recompute runs, and stays so after a recompute is cancelled or stopped
-  (`settled_feature_result`, `model.rs:1080`), so `add_constraints_placed`
-  (`sketch_tools.rs:1289`) makes every determination `Known(false)`. Changing a width to 30 and,
-  before the recompute ends, dimensioning the opposite side adds a driving 20 that conflicts; with
-  the recompute stopped every new dimension is driving whatever it measures. Queue the dimension as
-  a `Pending::SketchShown`, or measure it on the trial worker, and say in `app-sketching.md` that an
-  unsettled sketch waits. Done when a UI test holding the recompute adds the opposite side's
-  dimension as a reference after it settles (builder).
 - [low · easy] The waiting note "type to carry on" shows for the Move, Rotate, Scale, label and
   handle fields, where typing does not carry on. Word it per field. Done when those fields say what
   carries on (builder).
@@ -230,11 +213,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   again on the next transform (`resubmitted`, `viewport.rs:6478`, read at 6385, 6444 and 6574),
   in the frame between `DropQueued` and `run_due`. Tie the resubmitted text to its field. Done
   when a new transform after a dropped queue starts empty (builder).
-- [low · easy] Fix and the other batch constraints refuse the whole selection when one item is
-  reference, projected, a text or a gear (`sketch_tools.rs:245`, `:629`), with "it only uses
-  reference or projected geometry" or "select the points or curves to lock". Skip such items as
-  restated ones are, or name the one in the way. Done when Select all and Fix with a projected
-  edge locks the rest (builder).
 - [low · easy] Project every curve, Intersect body and Project the outline are not offered while
   Trim or a gathering modify tool is active (`viewport.rs:4992`), and their refusal says they work
   "only while a sketch is edited". Offer them, or say to leave the tool. Done when the palette
@@ -253,20 +231,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   `add_constraint`, `add_text` and `add_parametric_gear` refuse as `SketchError::IdsExhausted`, and
   an entity at a reserved id is refused only when the document applies it (`ReservedId`). Making
   the entity adders fallible touches about 1,500 call sites.
-- [low · easy] A geometric constraint added just after a conflict was removed skips its trial:
-  `try_constraints` (`model.rs:1797`) applies untried whenever the evaluation says `Failed`, and
-  the evaluation still says so until the recompute after the fix reports. Skip only when the
-  evaluation is of the current revision. Done when a constraint added under a held recompute after
-  Resolve is tried (builder).
-- [low · easy] Cut writes the clipboard and clears the selection before its removal is known to
-  apply (`viewport.rs:5690`): cutting a line a revolve uses as its axis is refused
-  (`EditError::EntityInUse`) but the selection is gone and the clipboard replaced. Check the
-  removal first. Done when the refused cut keeps both (builder).
-- [low · easy] Cut and Copy read the displayed sketch (`viewport.rs:5574`), which misses texts,
-  gears and constraints added since the last good solve, so cutting a line whose end anchors such a
-  text takes the anchor and the text, and the clip leaves out new constraints. Use the definition
-  for `with_their_points` and `Sketch::clip`. Done when cutting under a failing solve keeps a text's
-  anchor (builder).
 - [low · easy] After a drag whose last frame was blocked, the kept notice compares the last wanted
   pose with the last good solve (`drag_solver.rs:544`, `Active::posing` set by every `Move`), so
   scaling a text says a parameter kept its height when none sets it. Keep the posing of the solve
