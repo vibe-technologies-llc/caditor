@@ -134,17 +134,15 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Modelling
 
-- [medium · medium] Session isolation reaches only the drawing (`scene::body_shown`,
-  `scene.rs:381`): the 3D view's accessible description and items (`scene_description.rs:274`, its
-  `Key` without the isolation), Select all, inverse, similar and whole body
-  (`body_selection.rs:183`, `shown_bodies`; the tree's Select the whole body), selection pruning
-  (`Pickable::is_available`, `selection.rs:569`), the analyses and Reach occluders
-  (`analysis.rs:1138`), interference (`interference.rs:88`) and the Measure mass cards
-  (`measure_panel.rs:572`) all read the document's hide flags only, so with one body isolated a
-  screen reader lists the others, Select all takes them and Delete or Fillet act on them, Reach
-  shades faces behind undrawn bodies and Measure totals bodies not drawn. Give them one "drawn"
-  predicate taking `ViewportState::isolated`. Done when a UI test isolating one of two bodies finds
-  the other in no description, selection, analysis, interference or mass card (architect).
+- [medium · easy] Session isolation (`visibility::Drawn`, `ViewportState::drawn`) still does not
+  reach the tools that pick bodies by the hide flags alone (`visibility::is_shown`): sketch body
+  snaps (`body_snap.rs`, `Basis::of`) offer points on bodies isolation leaves out, the default
+  targets with nothing selected (`body_selection::standing_bodies`, `tree_or_standing`: Fillet,
+  Shell, Move) take them, and so do `combine_tools.rs`, `solid_tools.rs`, `hole_tools.rs`,
+  `rib_tools.rs`, `pattern_tools.rs`, `sketch_pattern_tools.rs`, `feature_fields.rs`,
+  `projecting.rs`, `body_reach.rs` and a restored selection set (`selection_sets.rs`). Pass them a
+  `Drawn`. Done when a UI test isolating one of two bodies gets no snap on the other and Fillet with
+  nothing selected offers only the isolated body (builder).
 - [medium · easy] A hole centred on a point counts as a lone free point
   (`hole_tools::lone_point`, `hole_tools.rs:589`, ignores the projection): the panel still offers
   Placed on, the place handles stand at the stored coordinates rather than the point, and dragging
