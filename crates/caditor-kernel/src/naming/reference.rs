@@ -2,7 +2,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use thiserror::Error;
 
-use super::{EdgeName, FaceName, FaceOrigin, VertexName};
+use super::{
+    EdgeName, FaceName, FaceOrigin, VertexName,
+    rank::{Group, ranks},
+};
 use crate::topology::{EdgeId, FaceId, Solid, VertexId};
 
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
@@ -156,6 +159,7 @@ pub struct EdgeReference {
     faces: [FaceName; 2],
     origins: [Option<FaceOrigin>; 2],
     ends: [VertexName; 2],
+    rank: Option<u32>,
 }
 
 impl EdgeReference {
@@ -165,11 +169,16 @@ impl EdgeReference {
             faces: sorted(faces),
             origins: [None, None],
             ends: sorted(ends),
+            rank: None,
         }
     }
 
     pub fn with_origins(self, origins: [Option<FaceOrigin>; 2]) -> Self {
         Self { origins, ..self }
+    }
+
+    pub fn with_rank(self, rank: Option<u32>) -> Self {
+        Self { rank, ..self }
     }
 
     pub fn capture(solid: &Solid, edge: EdgeId) -> Option<Self> {
@@ -187,9 +196,30 @@ impl EdgeReference {
             vertex_name(definition.start()),
             vertex_name(definition.end()),
         ];
+        let faces = sides.map(|side| side.name);
+        let between: Vec<EdgeId> = solid
+            .edges()
+            .filter(|(id, _)| {
+                edge_sides(solid, *id).is_some_and(|other| other.map(|side| side.name) == faces)
+            })
+            .map(|(id, _)| id)
+            .collect();
+
+        let members: Vec<EdgeId> = between
+            .iter()
+            .copied()
+            .filter(|id| {
+                solid.edge(*id).is_some_and(|other| {
+                    sorted([vertex_name(other.start()), vertex_name(other.end())]) == sorted(ends)
+                })
+            })
+            .collect();
+        let rank = rank_of(solid, &members, &between, faces, &vertex_name, edge);
+
         Some(
-            Self::new(definition.name(), sides.map(|side| side.name), ends)
-                .with_origins(sides.map(|side| side.origin)),
+            Self::new(definition.name(), faces, ends)
+                .with_origins(sides.map(|side| side.origin))
+                .with_rank(rank),
         )
     }
 
@@ -198,12 +228,17 @@ impl EdgeReference {
         let sides = entry.sides?;
         Some(
             Self::new(entry.name, sides.map(|side| side.name), entry.ends)
-                .with_origins(sides.map(|side| side.origin)),
+                .with_origins(sides.map(|side| side.origin))
+                .with_rank(entry.rank),
         )
     }
 
     pub fn name(&self) -> EdgeName {
         self.name
+    }
+
+    pub fn rank(&self) -> Option<u32> {
+        self.rank
     }
 
     pub fn faces(&self) -> [FaceName; 2] {
@@ -262,6 +297,10 @@ impl EdgeReference {
         naming: &EdgeNaming,
         fallback: Fallback,
     ) -> Result<EdgeId, ReferenceError<EdgeId>> {
+        if let Some(ranked) = self.resolve_by_rank(naming) {
+            return Ok(ranked);
+        }
+
         let named = naming.named(self.name);
 
         if let [only] = named {
@@ -290,6 +329,30 @@ impl EdgeReference {
             .filter(|(_, matching)| *matching > 0)
             .collect();
         best_of(scored)
+    }
+
+    fn resolve_by_rank(&self, naming: &EdgeNaming) -> Option<EdgeId> {
+        let rank = self.rank?;
+        let group: Vec<(EdgeId, Option<u32>)> = naming
+            .between(self.faces)
+            .iter()
+            .filter_map(|id| Some((*id, naming.edges.get(id)?)))
+            .filter(|(_, edge)| sorted(edge.ends) == self.ends)
+            .map(|(id, edge)| (id, edge.rank))
+            .collect();
+
+        if group.len() < 2 {
+            return None;
+        }
+        match group
+            .iter()
+            .filter(|(_, found)| *found == Some(rank))
+            .collect::<Vec<_>>()
+            .as_slice()
+        {
+            [(only, _)] => Some(*only),
+            _ => None,
+        }
     }
 
     fn resolve_by_origins(&self, naming: &EdgeNaming) -> Result<EdgeId, ReferenceError<EdgeId>> {
@@ -384,6 +447,7 @@ struct NamedEdge {
     name: EdgeName,
     sides: Option<[NamedSide; 2]>,
     ends: [VertexName; 2],
+    rank: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -419,6 +483,7 @@ impl EdgeNaming {
                     name: edge.name(),
                     sides,
                     ends: [vertex_name(edge.start()), vertex_name(edge.end())],
+                    rank: None,
                 },
             );
             naming.by_name.entry(edge.name()).or_default().push(id);
@@ -430,7 +495,43 @@ impl EdgeNaming {
                     .push(id);
             }
         }
+        naming.rank_alike(solid, &vertex_name);
         naming
+    }
+
+    fn rank_alike(&mut self, solid: &Solid, vertex_name: &dyn Fn(VertexId) -> VertexName) {
+        let mut ranked: Vec<(EdgeId, u32)> = Vec::new();
+
+        for (faces, between) in self
+            .by_faces
+            .iter()
+            .filter(|(_, between)| between.len() > 1)
+        {
+            let mut alike: BTreeMap<[VertexName; 2], Vec<EdgeId>> = BTreeMap::new();
+
+            for id in between {
+                if let Some(edge) = self.edges.get(id) {
+                    alike.entry(sorted(edge.ends)).or_default().push(*id);
+                }
+            }
+
+            let [framing_face, _] = *faces;
+
+            for members in alike.values().filter(|members| members.len() > 1) {
+                let group = Group {
+                    members,
+                    between,
+                    framing_face,
+                };
+
+                ranked.extend(ranks(solid, &group, vertex_name));
+            }
+        }
+        for (id, rank) in ranked {
+            if let Some(edge) = self.edges.get_mut(&id) {
+                edge.rank = Some(rank);
+            }
+        }
     }
 
     fn named(&self, name: EdgeName) -> &[EdgeId] {
@@ -440,6 +541,28 @@ impl EdgeNaming {
     fn between(&self, faces: [FaceName; 2]) -> &[EdgeId] {
         self.by_faces.get(&faces).map_or(&[], Vec::as_slice)
     }
+}
+
+fn rank_of(
+    solid: &Solid,
+    members: &[EdgeId],
+    between: &[EdgeId],
+    [framing_face, _]: [FaceName; 2],
+    vertex_name: &dyn Fn(VertexId) -> VertexName,
+    edge: EdgeId,
+) -> Option<u32> {
+    if members.len() < 2 {
+        return None;
+    }
+
+    let group = Group {
+        members,
+        between,
+        framing_face,
+    };
+    ranks(solid, &group, vertex_name)
+        .into_iter()
+        .find_map(|(id, rank)| (id == edge).then_some(rank))
 }
 
 fn sorted<T: Ord + Copy>([first, second]: [T; 2]) -> [T; 2] {

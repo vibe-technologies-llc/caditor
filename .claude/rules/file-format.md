@@ -17,8 +17,10 @@ paths:
     instead of silently ignoring it.
   - A feature kind older readers lack gets its own record kind, but a feature the older kind can
     express is still written as it.
-  - Optional derived data (`region_references`, `copies`, `origins`) is a field written only when
-    known; older readers drop it and lose only the fallback it gives.
+  - Optional derived data (`region_references`, `copies`, `origins`, an edge reference's `rank`)
+    is a field written only when known; older readers drop it and lose only the fallback it gives.
+    An `EdgeRecord` without `rank` (every file from before it) restores a reference resolving by
+    name exactly as before (`tests/edge_ranks.rs`).
   - Something that is no part of the model and only decorates the file (the `Preview` chunk) is a
     chunk kind of its own, not must-understand: an older reader skips it without a word.
   - Anything else that must not be lost needs a must-understand chunk.

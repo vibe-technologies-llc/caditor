@@ -24,8 +24,12 @@ paths:
   extent's end, `side_behind` the other, so adding a taper keeps the end side's names.
 - An edge is `between` an unordered face pair. Shared names are split by `between_at` (adds the end
   vertex names, faces oriented by the edge, fixed order when both ends match so reversing a closed
-  edge keeps the name), last by `occurrence` (position on a grid coarse enough that rounding cannot
-  swap them). `seam` names a full revolution's profile seam.
+  edge keeps the name), last by `occurrence`: the index in the order of their midpoints rounded to
+  a 1e-4 grid and compared by world x, then y, then z (`occurrence_order`). That order depends on
+  placement: turning the sketch plane changes the axis ordering them, and a midpoint within an ulp
+  of a cell boundary can round either way after an upstream edit, so two such names can swap. Names
+  keep this order, since they are stored and blend faces are named from them; references carry a
+  rank that wins over it (below). `seam` names a full revolution's profile seam.
 - A vertex is `VertexName::of_faces` the faces around it.
 - `FaceOrigin` says what a face came from. A patterned copy is `Copy`: a `FaceCopy` (pattern
   feature, copy index) with the original's feature and `Made` kind; `original()` gives the origin
@@ -76,6 +80,17 @@ paths:
   faces, told apart by matching ends (an edge sharing no end is never taken). With no edge between
   those faces (a cap renamed because a hole was added) it falls back to edges whose faces each keep
   the name, then the origin; `resolve_by_names_in` skips the fallback.
+- An `EdgeReference` to an edge sharing its faces and ends with others also carries a `rank`
+  among them (`naming/rank.rs`), and a rank telling one edge apart wins over the name's number.
+  The rank orders the group first by the edges' oriented `between_at` names, then within one name
+  by position along the chain of edges between the two faces, walked from the end whose vertex name
+  is smaller (the pieces of a split edge), or else by the midpoint in the frame of the first face's
+  surface (the surface's own frame for planes, cylinders, cones, spheres and tori, one taken from its
+  derivatives otherwise), coordinates within `LINEAR_RESOLUTION` being ties. Edges a rank cannot
+  tell apart share it and resolve by name as before; a reference without a rank (an older file,
+  `EdgeReference::new`) resolves by name exactly as before. A lone edge gets no rank. What remains:
+  a fillet face is named from its edge's name, so one feature rounding two edges of one group can
+  still swap its faces' names when their order flips; `resolve_named` (lighting) uses names only.
 - `EdgeNaming` indexes a solid's edges in one pass; code handling many references builds it once per
   solid and uses `capture_in` and `resolve_in`, or uses `EdgeReference::capture_with_vertices` with
   already-cached vertex names (such as `SolidResult::edge_reference`). When only an exact-name match

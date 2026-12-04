@@ -1659,7 +1659,7 @@ pub(crate) enum PlaneConstructionRecord {
         toward: PointReferenceRecord,
     },
     SquareToCurve(CurveStationRecord),
-    Lines([AxisReferenceRecord; 2]),
+    Lines(Box<[AxisReferenceRecord; 2]>),
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -1932,6 +1932,8 @@ pub(crate) struct EdgeRecord {
     pub origins: Option<[Option<FaceOriginRecord>; 2]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub copies: Option<[Option<CopyRecord>; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rank: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -3875,12 +3877,9 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
             PlaneThrough::SquareToCurve(station) => FeatureKindRecord::PlaneConstruction(Box::new(
                 PlaneConstructionRecord::SquareToCurve(station_record(station)),
             )),
-            PlaneThrough::Lines(first, second) => {
-                FeatureKindRecord::PlaneConstruction(Box::new(PlaneConstructionRecord::Lines([
-                    axis_record(first),
-                    axis_record(second),
-                ])))
-            }
+            PlaneThrough::Lines(first, second) => FeatureKindRecord::PlaneConstruction(Box::new(
+                PlaneConstructionRecord::Lines(Box::new([axis_record(first), axis_record(second)])),
+            )),
             PlaneThrough::TangentAt(tangent) => FeatureKindRecord::DatumConstruction(Box::new(
                 DatumConstructionRecord::TangentAt(face_tangent_record(tangent)),
             )),
@@ -5325,6 +5324,7 @@ pub(crate) fn edge_record(edge: &EdgeReference) -> EdgeRecord {
                 edge.origins()
                     .map(|origin| origin.as_ref().and_then(copy_record))
             }),
+        rank: edge.rank(),
     }
 }
 
@@ -9115,9 +9115,13 @@ fn restore_plane_construction(
             restore_station(station, feature, issues)
                 .map(|station| PlaneThrough::SquareToCurve(Box::new(station)))
         }
-        PlaneConstructionRecord::Lines([first, second]) => restore_axis(first)
-            .zip(restore_axis(second))
-            .map(|(first, second)| PlaneThrough::Lines(first, second)),
+        PlaneConstructionRecord::Lines(lines) => {
+            let [first, second] = lines.as_ref();
+
+            restore_axis(first)
+                .zip(restore_axis(second))
+                .map(|(first, second)| PlaneThrough::Lines(first, second))
+        }
     };
     restored.map_or_else(
         || {
@@ -10904,7 +10908,8 @@ pub(crate) fn restore_edge(record: &EdgeRecord) -> Option<EdgeReference> {
             sides.map(|(name, _)| name),
             [vertex(from)?, vertex(to)?],
         )
-        .with_origins(sides.map(|(_, origin)| origin)),
+        .with_origins(sides.map(|(_, origin)| origin))
+        .with_rank(record.rank),
     )
 }
 

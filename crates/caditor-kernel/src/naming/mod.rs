@@ -1,6 +1,9 @@
 use std::cmp::Ordering;
 
 mod digest;
+mod rank;
+#[cfg(test)]
+mod rank_tests;
 mod reference;
 #[cfg(test)]
 mod reference_tests;
