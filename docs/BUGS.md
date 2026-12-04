@@ -212,16 +212,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Interface
 
-- [medium · easy] Restore defaults on Graphics promises "vsync on, matching the display's frame
-  rate … standard shading" (`preferences.rs:239`); the defaults are No limit and Enhanced, and the
-  adapter going back to Auto is not said. Build the words from `Graphics::default()`. Done when a
-  test finds the default labels in the text (builder).
-- [medium · easy] Restore defaults resets what its words never name (`preferences.rs:212`,
-  `sections.rs:393`): the input mode and orbit inversion on Navigation; the whole assistant section,
-  the slicer program and the start card and Home on General; the inference kinds and size rounding
-  on Sketching; the grid colour and refusal notes on Appearance, whose "normal contrast" is Follow
-  the system. Make each tab's words from its sections, and consider keeping the assistant out.
-  Done when every reset section is named (builder).
 - [medium · easy] Following the desktop's contrast and reduced motion waits for input:
   `system_settings::store` (`system_settings.rs:53`) writes atomics and wakes nothing, so a change
   in the desktop, or its first answer at startup, shows only at the next mouse or key event. Wake
@@ -245,18 +235,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 - [low · easy] `switch_to` leaves `drag_blocking` set (`model.rs:2358`), so a model opened during a
   blocked drag shows `DRAG_BLOCKED` beside the pointer. Clear it there. Done when the cue is gone
   after the switch (builder).
-- [low · easy] Undo of Restore defaults leaves the assistant's CLI discovery stale
-  (`app.rs:532`). Refresh it as the reset does. Done when Undo shows the custom path found
-  (builder).
-- [low · easy] MCP allowed folders split on commas (`preferences/dialog.rs:918`), turning
-  `/data/Models, v2` into a parent folder and a relative one. One folder per line. Done when that
-  folder round-trips (builder).
-- [low · easy] A typed API key is left unsaved without a word when Preferences closes
-  (`preferences/dialog.rs:820`), while every other field applies. Save it on close or mark it not
-  saved. Done when closing after typing a key keeps it or says so (builder).
-- [low · easy] With a search open, Restore defaults acts on the selected tab, not what the results
-  show (`preferences/dialog.rs:107`). Hide it or name the tab. Done when the search view explains
-  it (builder).
 - [low · easy] The default number format prints "-0.00 mm" and "-0.0°" (`units.rs:219`, the
   automatic branch skipping the minus-zero guard). Normalise the sign. Done when
   `readout_text(-0.003)` reads "0.00 mm" (builder).
@@ -284,6 +262,11 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 - [low · easy] Undo and Redo failures read "..": `"Could not undo: {error}. {HISTORY_KEPT}"`
   (`model.rs:1425`) after errors that end in a period. Trim it. Done when `ParameterInUse` reads one
   period (builder).
+- [low · easy] The assistant's CLI discovery results carry no generation (`assistant.rs:530`,
+  `WorkerEvent::ClisDiscovered` at `:689`), so a discovery started by a reset and one started by its
+  Undo can land out of order and the older lookup overwrites the newer. Tag each discovery and keep
+  only the latest. Done when a test delaying the first discovery still shows the second's result
+  (builder).
 
 ## STEP import
 
