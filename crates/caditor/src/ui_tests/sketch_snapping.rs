@@ -6,7 +6,7 @@ use super::{
     Harness, constraints_of_kind, drag_in_sketch, edit_free_sketch, entities_of_kind,
     laptop_harness, line_ends, near, run_from_palette, scroll_in_view, viewport_centre,
 };
-use crate::{editing::Tool, model::Action, selection::Pickable};
+use crate::{drawing::LINE_CHAIN_PROMPT, editing::Tool, model::Action, selection::Pickable};
 
 #[test]
 fn snapping_to_the_grid_places_free_points_on_its_crossings() {
@@ -594,6 +594,39 @@ fn a_point_placed_where_two_lines_cross_is_held_on_both() {
         .collect();
 
     assert_eq!(held, vec![first, second]);
+}
+
+#[test]
+fn undoing_the_second_curve_of_a_crossing_a_shape_started_at_steps_the_shape_back() {
+    let mut harness = Harness::new();
+
+    let feature = harness.draw_on_new_sketch();
+
+    harness.use_tool(Key::L);
+    harness.click_at(Point2::new(10.0, 10.0));
+    harness.click_at(Point2::new(70.0, 50.0));
+    harness.key(Key::Escape, Modifiers::NONE);
+    harness.click_at(Point2::new(10.0, 40.0));
+    harness.click_at(Point2::new(50.0, 20.0));
+    harness.key(Key::Escape, Modifiers::NONE);
+    harness.key(Key::Escape, Modifiers::NONE);
+    harness.settle();
+
+    let along = 30.0 / (2.0 / 3.0 + 0.5);
+    let crossing = Point2::new(10.0 + along, 40.0 - 0.5 * along);
+
+    harness.point_at(crossing);
+    harness.click_at(crossing);
+    harness.settle();
+
+    assert!(harness.shows(LINE_CHAIN_PROMPT));
+
+    harness.key(Key::Z, Modifiers::COMMAND);
+    harness.settle();
+
+    assert_eq!(entities_of_kind(harness.sketch(feature), "Line").len(), 1);
+    assert!(harness.shows("Click the start of the line"));
+    assert!(!harness.shows(LINE_CHAIN_PROMPT));
 }
 
 #[test]

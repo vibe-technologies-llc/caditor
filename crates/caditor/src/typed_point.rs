@@ -321,7 +321,9 @@ pub fn rho(model: &Model, text: &str) -> Option<Result<(f64, Expression), TypedV
 
     let (value, word) = (trimmed.get(..split)?, trimmed.get(split..)?);
 
-    if !word.eq_ignore_ascii_case(RHO_WORD) {
+    let separate = value.ends_with(|last: char| last.is_whitespace() || last == ')');
+
+    if !word.eq_ignore_ascii_case(RHO_WORD) || !separate {
         return None;
     }
     Some(
@@ -1315,5 +1317,17 @@ mod tests {
         assert_eq!(polar("if(a < b, 1, 2) < 45"), ["if(a < b, 1, 2) ", " 45"]);
         assert_eq!(polar("a <= b"), ["a <= b"]);
         assert_eq!(polar("10, 20"), ["10, 20"]);
+    }
+
+    #[test]
+    fn rho_is_a_separate_word_after_its_value() {
+        let model = empty_model();
+
+        for text in ["0.3 rho", "(0.3)rho", " 0.3  RHO "] {
+            assert!(rho(&model, text).is_some(), "{text}");
+        }
+        for text in ["Brho", "0.3rho", "rho", "b rhorho", "0.3 rhos"] {
+            assert!(rho(&model, text).is_none(), "{text}");
+        }
     }
 }

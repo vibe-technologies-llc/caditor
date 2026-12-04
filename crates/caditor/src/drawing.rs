@@ -304,10 +304,10 @@ impl Refusal {
                  ends meet"
             }
             Self::SplinePoints => {
-                "A spline needs at least two points: place another before pressing Enter"
+                "A spline needs at least two points: place another before finishing it"
             }
             Self::ClosedSplinePoints => {
-                "A closed spline needs at least three points: place more before pressing Enter"
+                "A closed spline needs at least three points: place more before finishing it"
             }
         }
     }
@@ -768,8 +768,8 @@ impl Snap {
         matches!(self, Self::Grid(_)) || self.target().is_some()
     }
 
-    fn entity(self) -> Option<EntityId> {
-        self.target()?.entity()
+    fn involved(self) -> impl Iterator<Item = EntityId> {
+        self.target().into_iter().flat_map(Target::involved)
     }
 }
 
@@ -1223,8 +1223,8 @@ impl Drawing {
             let lost_point = self.placed.iter().any(|placement| {
                 placement
                     .snap
-                    .entity()
-                    .is_some_and(|entity| !sketch.contains(entity))
+                    .involved()
+                    .any(|entity| !sketch.contains(entity))
             });
             let lost_curve = !self.placed.is_empty()
                 && self
@@ -1350,7 +1350,7 @@ impl Drawing {
                     .and_then(|(sketch, point)| continuing(sketch, point)),
                 tangent => tangent,
             };
-            let alive = step.start.snap.entity().is_none_or(present)
+            let alive = step.start.snap.involved().all(present)
                 && tangent.is_none_or(|tangent| present(tangent.curve))
                 && (tangent.is_some() || !arcing);
             if alive {
@@ -2349,7 +2349,7 @@ impl Drawing {
         }
         if let Snap::Target(Target::Pending(index)) = placement.snap {
             return Ok(match shape {
-                Shape::Spline(_) => self.finish_spline(model, self.closes_at(index)),
+                Shape::Spline(_) => self.finish_spline(model, self.closes_at(index))?,
                 Shape::Point
                 | Shape::Line(_)
                 | Shape::Rectangle(_)
@@ -2809,19 +2809,10 @@ impl Drawing {
                 self.cancel();
                 Some(Ended::Stopped)
             }
-            Shape::Spline(mode) => {
-                let kind = self.spline_kind(mode, false, self.placed.len());
-
-                if self.placed.len() < kind.fewest_points() {
-                    return Some(Ended::Refused(if kind.is_closed() {
-                        Refusal::ClosedSplinePoints
-                    } else {
-                        Refusal::SplinePoints
-                    }));
-                }
-                self.finish_spline(model, false)
-                    .map(|drawn| Ended::Drawn(self.symmetric(model, feature, drawn)))
-            }
+            Shape::Spline(_) => match self.finish_spline(model, false) {
+                Ok(drawn) => drawn.map(|drawn| Ended::Drawn(self.symmetric(model, feature, drawn))),
+                Err(refusal) => Some(Ended::Refused(refusal)),
+            },
             Shape::Point
             | Shape::Line(LineMode::Middle)
             | Shape::Rectangle(_)
@@ -2840,31 +2831,37 @@ impl Drawing {
         pending == 0 && self.placed.len() >= MIN_CLOSED_SPLINE_POINTS
     }
 
-    fn finish_spline(&mut self, model: &Model, closing: bool) -> Option<Transaction> {
-        let (feature, shape) = self.context?;
-        let Shape::Spline(mode) = shape else {
-            return None;
+    fn finish_spline(
+        &mut self,
+        model: &Model,
+        closing: bool,
+    ) -> Result<Option<Transaction>, Refusal> {
+        let Some((feature, shape @ Shape::Spline(mode))) = self.context else {
+            return Ok(None);
         };
         let kind = self.spline_kind(mode, closing, self.placed.len());
 
         if self.placed.len() < kind.fewest_points() {
-            if !kind.is_closed() {
-                self.placed.clear();
-            }
-            return None;
+            return Err(if kind.is_closed() {
+                Refusal::ClosedSplinePoints
+            } else {
+                Refusal::SplinePoints
+            });
         }
 
         let placed = std::mem::take(&mut self.placed);
-        let mut draft = Draft::new(
+        let Some(mut draft) = Draft::new(
             model,
             feature,
             shape.name(),
             self.construction,
             Arc::clone(&self.bodies),
-        )?;
+        ) else {
+            return Ok(None);
+        };
 
         draft.spline(&placed, kind);
-        Some(draft.finish(&std::mem::take(&mut self.typed)))
+        Ok(Some(draft.finish(&std::mem::take(&mut self.typed))))
     }
 
     pub fn preview(&self, faceting: Faceting) -> Preview {

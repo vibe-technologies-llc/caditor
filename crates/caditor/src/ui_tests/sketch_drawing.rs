@@ -34,6 +34,22 @@ fn a_press_dragged_or_held_with_a_drawing_tool_still_places_the_point_where_it_i
 }
 
 #[test]
+fn a_press_dragged_with_the_point_tool_places_one_point() {
+    let mut harness = Harness::new();
+
+    let feature = harness.draw_on_new_sketch();
+
+    harness.use_tool(Key::P);
+
+    let from = harness.on_screen(Point2::new(20.0, 20.0));
+
+    drag_in_sketch(&mut harness, from, Point2::new(34.0, 42.0));
+    harness.frame();
+
+    assert_eq!(entities_of_kind(harness.sketch(feature), "Point").len(), 1);
+}
+
+#[test]
 fn a_point_hovered_while_drawing_guides_later_points_into_line_with_it() {
     let mut harness = Harness::new();
 

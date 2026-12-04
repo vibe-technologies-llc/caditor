@@ -151,6 +151,34 @@ fn enter_on_a_spline_with_too_few_points_says_so_and_keeps_them() {
 }
 
 #[test]
+fn clicking_the_last_point_of_a_spline_with_too_few_points_says_so_and_keeps_them() {
+    let mut harness = Harness::new();
+
+    let feature = harness.draw_on_new_sketch();
+
+    harness.use_tool(Key::S);
+    harness.use_tool(Key::S);
+    harness.click_at(Point2::new(10.0, 10.0));
+    harness.click_at(Point2::new(10.0, 10.0));
+    harness.frame();
+    harness.frame();
+
+    assert_eq!(
+        notice_text(&harness),
+        Some(format!("{}.", Refusal::SplinePoints.reason()))
+    );
+    assert!(harness.shows("Click the next control point"));
+    assert!(entities_of_kind(harness.sketch(feature), "Spline").is_empty());
+
+    harness.click_at(Point2::new(40.0, 20.0));
+    harness.key(Key::Enter, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+
+    assert_eq!(entities_of_kind(harness.sketch(feature), "Spline").len(), 1);
+}
+
+#[test]
 fn delete_takes_back_the_last_point_and_one_hint_says_so() {
     let mut harness = Harness::new();
 

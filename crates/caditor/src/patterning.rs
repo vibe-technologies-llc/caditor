@@ -1251,10 +1251,10 @@ impl Patterning {
     }
 
     pub fn finish(&mut self, model: &Model, feature: FeatureId) -> Outcome {
-        if self.picking.is_some()
-            && let Some(line) = self.highlight
-        {
-            self.choose_line(line);
+        if self.picking.is_some() {
+            if let Some(line) = self.highlight {
+                self.choose_line(line);
+            }
             return Outcome::Nothing;
         }
         if self.selected.is_empty() {

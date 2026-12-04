@@ -489,7 +489,7 @@ impl Modifying {
             }
             State::Fillet(filleting) => filleting.hover(sketch, version, screen, pointer),
             State::Tangent(tangent) => tangent.hover(sketch, screen, pointer),
-            State::Blend(blend) => blend.hover(sketch, screen, pointer),
+            State::Blend(blend) => blend.hover(sketch, version, screen, pointer),
             State::Gear(gearing) => gearing.hover(sketch, screen, pointer, self.gear.part()),
             State::Text(texting) => texting.hover(sketch, screen, pointer, self.text.lettering()),
             State::Idle => {}

@@ -517,6 +517,32 @@ fn a_direction_is_chosen_from_the_keyboard_and_escape_stops_choosing() {
 }
 
 #[test]
+fn enter_while_choosing_a_direction_with_nothing_highlighted_makes_no_pattern() {
+    let mut harness = Harness::new();
+
+    let (feature, circle, _) = slanted_fixture(&mut harness);
+
+    harness.select(entity_pickables(feature, &[circle]));
+    run_from_palette(&mut harness, RECTANGULAR);
+
+    let circles = entities_of_kind(harness.sketch(feature), "Circle").len();
+
+    harness.click(&Direction::FIRST.choose_label());
+    harness.frame();
+
+    assert!(harness.shows(sketch_pattern_panel::CHOOSING));
+
+    enter(&mut harness);
+
+    assert!(harness.shows(sketch_pattern_panel::CHOOSING));
+    assert_eq!(
+        entities_of_kind(harness.sketch(feature), "Circle").len(),
+        circles
+    );
+    assert_ne!(harness.model.undo_label(), Some(patterning::TRANSACTION));
+}
+
+#[test]
 fn both_sides_and_an_extent_spread_the_copies_either_way_of_the_original() {
     let mut harness = Harness::new();
 

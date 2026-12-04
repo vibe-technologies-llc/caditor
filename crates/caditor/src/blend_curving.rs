@@ -8,7 +8,7 @@ use crate::{
     drawing::Preview,
     editing::Tool,
     model::Model,
-    modifying::{HighlightNeeded, Hint, Outcome, Prompt, StepError},
+    modifying::{HighlightNeeded, Hint, Outcome, Prompt, SketchVersion, StepError},
     snap::{self, Pointer, Screen},
     trimming::{self, SketchGone, capitalized},
 };
@@ -33,6 +33,8 @@ pub struct BlendCurving {
     hover: Option<BlendEnd>,
     highlight: Option<BlendEnd>,
     blend: Option<(BlendEnd, BlendEnd, Result<BlendCurve, BlendError>)>,
+    version: Option<SketchVersion>,
+    blended_at: Option<SketchVersion>,
 }
 
 impl BlendCurving {
@@ -56,7 +58,14 @@ impl BlendCurving {
         self.refresh(sketch);
     }
 
-    pub fn hover(&mut self, sketch: &Sketch, screen: &impl Screen, pointer: Option<Pointer>) {
+    pub fn hover(
+        &mut self,
+        sketch: &Sketch,
+        version: Option<SketchVersion>,
+        screen: &impl Screen,
+        pointer: Option<Pointer>,
+    ) {
+        self.version = version;
         self.hover = pointer.and_then(|pointer| end_under(sketch, screen, pointer));
         self.refresh(sketch);
     }
@@ -76,10 +85,13 @@ impl BlendCurving {
 
     fn refresh(&mut self, sketch: &Sketch) {
         let pair = self.first.zip(self.aim());
-        let fresh = matches!(
-            (&self.blend, pair),
-            (Some((first, second, _)), Some((from, to))) if *first == from && *second == to
-        );
+        let current = self.version.is_some() && self.blended_at == self.version;
+
+        let fresh = current
+            && matches!(
+                (&self.blend, pair),
+                (Some((first, second, _)), Some((from, to))) if *first == from && *second == to
+            );
 
         if fresh {
             return;
@@ -88,6 +100,7 @@ impl BlendCurving {
             let found = sketch.blend_curve(first, second, self.continuity);
             (first, second, found)
         });
+        self.blended_at = self.version;
     }
 
     pub fn preview(&self, faceting: Faceting) -> Preview {
@@ -339,6 +352,15 @@ mod tests {
         }
     }
 
+    fn version(revision: u64) -> Option<SketchVersion> {
+        Some(SketchVersion {
+            feature: FeatureId::from_raw(1),
+            revision,
+            evaluation: 0,
+            sketches: 0,
+        })
+    }
+
     fn pointer(x: f64, y: f64) -> Option<Pointer> {
         Some(Pointer {
             screen: Vector2::new(x, y),
@@ -356,7 +378,7 @@ mod tests {
 
         let mut curving = BlendCurving::default();
 
-        curving.hover(&sketch, &Flat, pointer(-30.0, 1.0));
+        curving.hover(&sketch, version(1), &Flat, pointer(-30.0, 1.0));
 
         let [_, left_end] = sketch.ends_of_curve(left).unwrap();
 
@@ -373,7 +395,7 @@ mod tests {
         );
 
         curving.first = curving.hover;
-        curving.hover(&sketch, &Flat, pointer(21.0, 50.0));
+        curving.hover(&sketch, version(1), &Flat, pointer(21.0, 50.0));
 
         let preview = curving.preview(Faceting::within(0.1));
 
@@ -428,5 +450,38 @@ mod tests {
                 .steppable(&Sketch::new(Plane::XY))
                 .is_err()
         );
+    }
+
+    fn two_lines(second_x: f64) -> Sketch {
+        let mut sketch = Sketch::new(Plane::XY);
+
+        sketch.add_line(Point2::new(-100.0, 0.0), Point2::new(-20.0, 0.0));
+        sketch.add_line(Point2::new(second_x, 40.0), Point2::new(second_x, 120.0));
+        sketch
+    }
+
+    #[test]
+    fn a_sketch_that_moved_previews_the_curve_between_the_same_ends_anew() {
+        let before = two_lines(20.0);
+        let after = two_lines(60.0);
+
+        let mut curving = BlendCurving::default();
+
+        curving.hover(&before, version(1), &Flat, pointer(-30.0, 1.0));
+        curving.first = curving.hover;
+        curving.hover(&before, version(1), &Flat, pointer(21.0, 50.0));
+
+        let drawn = curving.preview(Faceting::within(0.1));
+
+        curving.hover(&before, version(1), &Flat, pointer(21.0, 50.0));
+
+        assert_eq!(curving.preview(Faceting::within(0.1)), drawn);
+
+        curving.hover(&after, version(2), &Flat, pointer(61.0, 50.0));
+
+        let moved = curving.preview(Faceting::within(0.1));
+
+        assert!(!moved.curves.is_empty());
+        assert_ne!(moved.points, drawn.points);
     }
 }

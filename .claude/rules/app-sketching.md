@@ -274,7 +274,8 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
 - A press that drags or is held too long to be a click still places a point at its release (egui
   reports a drag, `ViewportState::click`). With nothing placed and the release at least
   `DRAG_DRAWS_FROM_PRESS` from the press, the press position is placed first (`place_press_point`),
-  so one press-drag-release draws a line, rectangle or circle; in a line chain a drag from its last
+  so one press-drag-release draws a line, rectangle or circle (with Point the press places the one
+  point and the release places no second); in a line chain a drag from its last
   point draws a tangent arc. `Drawing::readout` shows the size so far below the snap label.
 - Ctrl places the point exactly under the pointer: no snapping, no guides (`Drawing::place_freely`),
   and no tangent arc start. Snapping off (`Command::ToggleSnapping`, session-only in
@@ -315,14 +316,17 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
 - Lines and tangent arcs chain, each joined to the last end by `Coincident`, until Enter, Escape, a
   click on the last point, or a line closing on the chain's first point (`Drawing::finish` gives
   `Ended::Stopped`). Splines finish on Enter or a click on the last point and close (periodic,
-  `SplineKind`) on a click on the first once three are placed (a typed point there too); Enter with
-  too few points keeps them and is refused (`Refusal::SplinePoints`, `ClosedSplinePoints`). Backspace
+  `SplineKind`) on a click on the first once three are placed (a typed point there too); Enter or a
+  click on the last point with too few points keeps them and is refused (`Refusal::SplinePoints`,
+  `ClosedSplinePoints`). Backspace
   or Delete (`KEPT_WHILE_DRAWING`) takes back the last point; `Command::TakeBackPoint`, `FinishShape`
   (chains and splines only, `Drawing::finishable`) and `CancelShape` do the same without keys. Each
   continuing segment records its anchor (`ChainStep`); taking back undoes the last segment
   (`EditingCommand::TakeBackSegment`, an undo without the message a plain Undo posts,
   `app-look.md`) when it is the newest undo step, and when the anchor's point is gone the chain
-  steps back to the newest anchor still there rather than ending.
+  steps back to the newest anchor still there rather than ending; an anchor is gone when any
+  entity its snap involves is (`Snap::involved`: both curves of a crossing), as it is for a shape
+  in progress (`Drawing::sync`).
 - A tool change drops the shape in progress but a line chain whose last segment is the newest undo
   step is kept at rest (`Drawing::resting`, `Resting`: the end, the steps and the `UndoMark`). Back
   in the Line or Tangent arc tool with nothing placed, Backspace (`Drawing::resume_chain`, from
@@ -343,7 +347,7 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
 - A conic (`Tool::Conic`, Curve group) is its start, end and apex, where the end tangents meet
   (`Draft::conic`, a `SplineKind::Conic`); an end on its start (`Refusal::ConicEnds`) or an apex on
   the line through the ends (`ConicApex`) is refused. Its rho (0.5 until set, kept while caditor
-  runs) is typed as `0.3 rho` (`typed_point::rho`, dimensionless, 0.01 to 0.99); an expression using
+  runs) is typed as `0.3 rho`, the word apart from the value (`typed_point::rho`, dimensionless, 0.01 to 0.99); an expression using
   parameters also gives the conic a `Rho` dimension holding it.
 - A tangent arc starts on a point ending a line, arc or spline (the newest if several) and leaves
   along that curve's direction with a `Tangent`. Switching between Line and Tangent arc with a
@@ -599,7 +603,8 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   angle from the original to the last copy, 360° still a full turn; Symmetric, an Angle each way
   as `Spread::Symmetric`) and Count, with an info callout giving the spread's `about`. Make the
   copies, or Enter in the view (`Patterning::finish`, which first takes a highlighted point as the
-  centre or a highlighted line as the direction), makes one "Pattern geometry" transaction
+  centre or a highlighted line as the direction, and while a direction is being chosen does nothing
+  more), makes one "Pattern geometry" transaction
   (`Patterning::make`); a sketch error shows in the panel's callout and the button stays disabled.
   There is no typed field. Circular first needs its centre: the one selected point no selected
   curve uses, else a point clicked or highlighted (origin included), shown highlighted until
@@ -732,8 +737,9 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   (projected included) nearest the pointer on the curve under it, or a selected point ending exactly
   one curve; the highlight commands step through every such end and Space or Enter chooses. Clicking
   the chosen end again lets it go, Escape lets go of the highlight and then the end. With one end
-  chosen, the second previews the spline live; a click or Activate draws it in one "Draw blend curve"
-  transaction.
+  chosen, the second previews the spline live, kept by its pair of ends and the `SketchVersion` of
+  the displayed sketch so a moved point previews anew; a click or Activate draws it in one
+  "Draw blend curve" transaction.
 - Sketch fillet is named so to keep it apart from the model's Fillet. It first takes its corners:
   started with a selection, every selected point that is a corner (`Sketch::corner_at`) and every
   corner where two selected lines, arcs, elliptical arcs or open splines meet (`Sketch::fillet_corners`),

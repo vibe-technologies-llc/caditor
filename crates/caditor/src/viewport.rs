@@ -4175,16 +4175,20 @@ impl ViewportState {
             && !self.navigated_drag
             && response.drag_stopped_by(PointerButton::Primary);
 
-        if placed_by_dragging {
-            self.place_press_point(model, editing, drawing, actions);
-        }
+        let placed_at_press = placed_by_dragging
+            && self.place_press_point(model, editing, drawing, actions)
+            && editing
+                .active()
+                .is_some_and(|active| active.tool == Tool::Point);
+
         if !response.dragged() {
             self.draw_press = None;
         }
 
         let click = Click {
             double: response.double_clicked(),
-            primary: response.clicked_by(PointerButton::Primary) || placed_by_dragging,
+            primary: response.clicked_by(PointerButton::Primary)
+                || (placed_by_dragging && !placed_at_press),
             toggle: ui.input(|input| input.modifiers.shift || input.modifiers.command),
         };
 
@@ -4332,17 +4336,17 @@ impl ViewportState {
         editing: &SketchEditing,
         drawing: bool,
         actions: &mut Vec<Action>,
-    ) {
+    ) -> bool {
         let (Some(from), Some(to), Some(feature)) =
             (self.draw_press.take(), self.cursor, editing.feature())
         else {
-            return;
+            return false;
         };
 
         let apart = (to - from).length() / f64::from(self.pixels_per_point);
 
         if apart < DRAG_DRAWS_FROM_PRESS || self.drawing.in_progress() {
-            return;
+            return false;
         }
 
         let (cursor, sketch_cursor) = (self.cursor, self.sketch_cursor);
@@ -4350,7 +4354,10 @@ impl ViewportState {
         self.cursor = Some(from);
         self.sketch_cursor = self.on_sketch(model, feature, from);
         self.track_drawing(model, editing);
-        if self.sketch_cursor.is_some() {
+
+        let placed = self.sketch_cursor.is_some();
+
+        if placed {
             let click = Click {
                 double: false,
                 primary: true,
@@ -4362,6 +4369,7 @@ impl ViewportState {
         self.cursor = cursor;
         self.sketch_cursor = sketch_cursor;
         self.track_drawing(model, editing);
+        placed
     }
 
     fn arc_from_press(&mut self, model: &Model, editing: &SketchEditing, press: Press) -> bool {
