@@ -134,13 +134,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Modelling
 
-- [medium · easy] A drawing import landing in the background closes what is open:
-  `import::place_drawing` (`import.rs:138`) runs `EditingCommand::Enter`, which drops the open
-  feature panel, its pick and a typed draft (`editing.rs:1064`), and the switch notice "Finished
-  Extrude 1 to edit Sketch 3" replaces the import's own. Land it without closing an open feature
-  or pick (say where the sketch is), or as an `Action::Editing` whose switch carries a
-  `SwitchBack`. Done when a UI test importing a DXF with Extrude open keeps the panel and shows the
-  import notice (builder).
 - [medium · medium] Session isolation reaches only the drawing (`scene::body_shown`,
   `scene.rs:381`): the 3D view's accessible description and items (`scene_description.rs:274`, its
   `Key` without the isolation), Select all, inverse, similar and whole body
