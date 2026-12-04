@@ -220,12 +220,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 - [low · easy] Every progress Cancel is named "Cancel" and the label, a polite live region, changes
   every second (`widgets.rs:174`). Name each after its job and announce phase changes only. Done
   when two progress rows give distinct names (builder).
-- [low · easy] The default number format prints "-0.00 mm" and "-0.0°" (`units.rs:219`, the
-  automatic branch skipping the minus-zero guard). Normalise the sign. Done when
-  `readout_text(-0.003)` reads "0.00 mm" (builder).
-- [low · easy] A computed plain value previews without a unit in millimetres and degrees, with one
-  in other units (`attach_plain`, `units.rs:439`; `value_preview`): `2 * 3` reads "= 6". Show the
-  field's dimension. Done when it reads "= 6 mm" (builder).
 - [low · easy] Escape in a text field of Model properties or a parameter's Note closes the dialog
   and drops everything typed (`model_properties.rs:100`, `parameter_table.rs:1252`), which
   `app-files.md` documents. Let the first Escape leave the field (`widgets::escape_cancels`) and a
