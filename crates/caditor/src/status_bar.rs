@@ -36,6 +36,8 @@ const MIN_SELECTION_WIDTH: f32 = 120.0;
 const DIVIDER_WIDTH: f32 = SPACE_S;
 const NO_NOTICE: &str = "There is no notice to dismiss";
 const NOT_RECOMPUTING: &str = "Nothing is being recomputed";
+const RECOMPUTING_PHASE: &str = "Recomputing…";
+const PREPARING_BODIES_PHASE: &str = "Preparing bodies…";
 const NOT_PREPARING: &str = "No bodies are being prepared for display";
 const NOT_STOPPED_PREPARING: &str = "Preparing bodies for display was not stopped";
 const NOT_UPLOADING: &str = "Nothing is being loaded to the graphics card";
@@ -457,10 +459,14 @@ fn recompute_status(
         RecomputeStatus::Running { since } if since.elapsed() >= SHOW_PROGRESS_AFTER => {
             let text = match model.progress() {
                 Some(progress) if progress.total > 0 => recomputing_text(&progress),
-                Some(_) | None => "Recomputing…".to_owned(),
+                Some(_) | None => RECOMPUTING_PHASE.to_owned(),
             };
 
-            if widgets::progress(text).cancel(&hovers.cancel).show(ui) {
+            if widgets::progress(text)
+                .phase(RECOMPUTING_PHASE)
+                .cancel(&hovers.cancel)
+                .show(ui)
+            {
                 actions.push(Action::CancelRecompute);
             }
             ui.ctx().request_repaint_after(PROGRESS_REFRESH);
@@ -528,6 +534,7 @@ fn summary(
 fn bodies_note(ui: &mut Ui, model: &Model, actions: &mut Vec<Action>) -> bool {
     if let Some((shown, bodies)) = model.bodies_preparing() {
         if widgets::progress(format!("{}…", showing_bodies_text(shown, bodies)))
+            .phase(PREPARING_BODIES_PHASE)
             .cancel(STOP_PREPARING_HOVER)
             .show(ui)
         {

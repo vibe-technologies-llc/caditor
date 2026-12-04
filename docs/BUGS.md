@@ -197,25 +197,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Interface
 
-- [low · easy] Clicking a dialog's dimmed backdrop cancels it (egui's `should_close`, forwarded by
-  `widgets.rs:2622`), so Import options drops the read drawing. Ignore backdrop clicks. Done when
-  a click outside Import options keeps it open (builder).
-- [low · easy] Contrast refusals round the ratio: "is 4.5:1, below the 4.5:1 it needs"
-  (`appearance.rs:856`). Round down or print two decimals. Done when 4.46 reads below 4.5 (builder).
-- [low · easy] Every progress Cancel is named "Cancel" and the label, a polite live region, changes
-  every second (`widgets.rs:174`). Name each after its job and announce phase changes only. Done
-  when two progress rows give distinct names (builder).
-- [low · easy] Escape in a text field of Model properties or a parameter's Note closes the dialog
-  and drops everything typed (`model_properties.rs:100`, `parameter_table.rs:1252`), which
-  `app-files.md` documents. Let the first Escape leave the field (`widgets::escape_cancels`) and a
-  second close, or ask before dropping typed notes, and update the rule. Done when Escape in Notes
-  keeps the dialog (builder).
-- [low · easy] Ctrl+Tab and Ctrl+Page Up/Down in `widgets::tabs` change the tab without moving
-  focus (`widgets.rs:2475`), so the next arrow steps from the old tab, against `app-look.md`. Move
-  the focus with the selection. Done when Ctrl+Tab then Right goes to the third tab (builder).
-- [low · easy] A Close click in Configurations is lost when a cell commits in the same frame
-  (`configurations.rs:253`, `outcome.or(footer)`), so the dialog needs a second click. Act on both.
-  Done when typing in a cell and clicking Close closes (builder).
 - [low · easy] The assistant's CLI discovery results carry no generation (`assistant.rs:530`,
   `WorkerEvent::ClisDiscovered` at `:689`), so a discovery started by a reset and one started by its
   Undo can land out of order and the older lookup overwrites the newer. Tag each discovery and keep
