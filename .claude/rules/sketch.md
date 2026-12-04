@@ -469,6 +469,24 @@ relative to the extent.
     closest-point search; with it two equal offsets of a closed spline cost about 10.7 million
     `tally` units (the chord pairs of the crossing search) and 40 ms
     (`a_closed_spline_lying_all_along_another_is_cut_by_the_axes_alone_in_bounded_work`).
+  - A stretch shorter than two sample steps of both splines (a short span two cubics share with
+    equal knots, or a short piece of one that is a span of the other) holds no such run, so it is
+    found from the splines' polynomial pieces (`intersect::shared_pieces`). Two piecewise
+    polynomial curves coinciding along a stretch can part only at a knot of one of them, so each
+    spline is split at its own knots and at the other's knots that lie on it (`piece_breaks`, each
+    met by Newton from the chord pass's seed), and a run of consecutive pieces outside every
+    sample run whose probes (`PROBES_PER_DEGREE` per degree plus one, ends included) all lie
+    within the tolerance of the other is a stretch from its first break to its last: cut exactly
+    where the two part, not where they leave the tolerance, and no cut at the spline's own end or
+    seam. One no longer than the tolerance is a touch, left to the crossing search. Its brackets
+    are the nearest samples beyond it outside the tolerance, swallowing crossings as a run's do,
+    and since curves parting smoothly stay within the tolerance a little way past the break, where
+    their polylines cross several times, a refined crossing landing there (`Overlap::reaches`,
+    bisected to the tolerance's edge) is dropped. It costs a closest-point search per knot and a
+    few per piece near the other spline, small beside the chord pass
+    (`two_splines_sharing_one_short_span_meet_at_its_ends`,
+    `splines_with_other_knots_sharing_a_short_piece_meet_at_its_ends`,
+    `splines_sharing_one_short_span_trim_and_break_each_other_at_its_ends`).
   - Dropped: `Equal` on a shortened line (kept only by the fillet and chamfer, below); `ArcLength`
     and `Sweep` on a shortened or extended arc (`keeps_sweep`; the sketch fillet does the same); any
     distance dimension between the two old ends or points joined to them by `Coincident`.

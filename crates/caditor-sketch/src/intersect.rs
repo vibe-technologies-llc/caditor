@@ -17,6 +17,7 @@ const CLOSEST_REFINEMENTS: usize = 16;
 const TOUCH_REFINEMENTS: usize = 32;
 const ELLIPSE_SAMPLES: usize = 256;
 const MIN_OVERLAP_INTERVALS: usize = 2;
+const PROBES_PER_DEGREE: usize = 2;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Shape {
@@ -494,11 +495,17 @@ struct Overlap {
     to: f64,
     bracket_from: f64,
     bracket_to: f64,
+    reach_from: f64,
+    reach_to: f64,
 }
 
 impl Overlap {
     fn swallows(&self, parameter: f64) -> bool {
         (self.bracket_from..=self.bracket_to).contains(&parameter)
+    }
+
+    fn reaches(&self, parameter: f64) -> bool {
+        (self.reach_from..=self.reach_to).contains(&parameter)
     }
 
     fn parted_ends(&self) -> impl Iterator<Item = f64> {
@@ -629,6 +636,8 @@ fn overlap_between(
         to,
         bracket_from: before.map_or(inside_first, |&(parameter, _)| parameter),
         bracket_to: after.map_or(inside_last, |&(parameter, _)| parameter),
+        reach_from: from,
+        reach_to: to,
     })
 }
 
@@ -823,30 +832,147 @@ fn chord_meetings(
     }
 }
 
-fn spline_overlaps(
-    (first, along_first): (&BSpline, &[(f64, Point2)]),
-    second: &BSpline,
-    seeds: &[Option<f64>],
-    tolerance: f64,
-) -> Vec<Overlap> {
+#[derive(Clone, Copy)]
+struct Sampled<'a> {
+    spline: &'a BSpline,
+    samples: &'a [(f64, Point2)],
+    feet: &'a [Option<f64>],
+}
+
+fn spline_overlaps(along: Sampled, other: Sampled, tolerance: f64) -> Vec<Overlap> {
     let gap = |parameter: f64, seed: Option<f64>| {
         seed.map_or(f64::INFINITY, |seed| {
-            let point = first.point_at(parameter);
+            let point = along.spline.point_at(parameter);
 
             tally::add(CLOSEST_REFINEMENTS);
-            second
-                .point_at(settled_closest(second, point, seed))
+            other
+                .spline
+                .point_at(settled_closest(other.spline, point, seed))
                 .distance(point)
         })
     };
-    let value = |parameter: f64| gap(parameter, seed_near(along_first, seeds, parameter));
-    let sampled: Vec<(f64, f64)> = along_first
+    let value = |parameter: f64| gap(parameter, seed_near(along.samples, along.feet, parameter));
+    let sampled: Vec<(f64, f64)> = along
+        .samples
         .iter()
-        .zip(seeds)
+        .zip(along.feet)
         .map(|(&(parameter, _), &seed)| (parameter, gap(parameter, seed)))
         .collect();
 
-    overlaps_in(&sampled, &value, tolerance)
+    let mut overlaps = overlaps_in(&sampled, &value, tolerance);
+
+    let shared = shared_pieces(along, other, (&sampled, &value), &overlaps, tolerance);
+
+    overlaps.extend(shared);
+    overlaps
+}
+
+fn shared_pieces(
+    along: Sampled,
+    other: Sampled,
+    (sampled, value): (&[(f64, f64)], &impl Fn(f64) -> f64),
+    runs: &[Overlap],
+    tolerance: f64,
+) -> Vec<Overlap> {
+    let probes = (along.spline.degree().max(other.spline.degree()) + 1) * PROBES_PER_DEGREE;
+    let lies_on_other = |&(from, to): &(f64, f64)| {
+        let in_a_run = runs
+            .iter()
+            .any(|run| run.bracket_from <= to && from <= run.bracket_to);
+        !in_a_run
+            && (0..=probes)
+                .all(|probe| value(from + (to - from) * probe as f64 / probes as f64) <= tolerance)
+    };
+    let breaks = piece_breaks(along, other, tolerance);
+    let mut stretches: Vec<(f64, f64)> = Vec::new();
+
+    for (from, to) in breaks
+        .windows(2)
+        .filter_map(|pair| match *pair {
+            [from, to] => Some((from, to)),
+            _ => None,
+        })
+        .filter(lies_on_other)
+    {
+        match stretches.last_mut() {
+            Some(stretch) if stretch.1 == from => stretch.1 = to,
+            _ => stretches.push((from, to)),
+        }
+    }
+
+    let parted_before = |from: f64| {
+        let below = sampled.partition_point(|(parameter, _)| *parameter < from);
+        sampled
+            .get(..below)
+            .unwrap_or_default()
+            .iter()
+            .rev()
+            .find(|(_, gap)| *gap > tolerance)
+            .map_or(from, |(parameter, _)| *parameter)
+    };
+    let parted_after = |to: f64| {
+        let above = sampled.partition_point(|(parameter, _)| *parameter <= to);
+        sampled
+            .get(above..)
+            .unwrap_or_default()
+            .iter()
+            .find(|(_, gap)| *gap > tolerance)
+            .map_or(to, |(parameter, _)| *parameter)
+    };
+    stretches
+        .into_iter()
+        .filter(|(from, to)| {
+            along
+                .spline
+                .point_at(*from)
+                .distance(along.spline.point_at(*to))
+                > tolerance
+        })
+        .map(|(from, to)| {
+            let (bracket_from, bracket_to) = (parted_before(from), parted_after(to));
+            Overlap {
+                from,
+                to,
+                bracket_from,
+                bracket_to,
+                reach_from: overlap_edge(value, from, bracket_from, tolerance),
+                reach_to: overlap_edge(value, to, bracket_to, tolerance),
+            }
+        })
+        .collect()
+}
+
+fn piece_breaks(along: Sampled, other: Sampled, tolerance: f64) -> Vec<f64> {
+    let inner_knots = |spline: &BSpline| {
+        let mut knots: Vec<f64> = spline
+            .knots()
+            .iter()
+            .copied()
+            .filter(|knot| (0.0..=1.0).contains(knot))
+            .collect();
+
+        knots.dedup();
+        knots
+    };
+    let on_along = |knot: f64| {
+        let seed = seed_near(other.samples, other.feet, knot)?;
+        let point = other.spline.point_at(knot);
+
+        tally::add(CLOSEST_REFINEMENTS);
+
+        let parameter = settled_closest(along.spline, point, seed);
+        (along.spline.point_at(parameter).distance(point) <= tolerance).then_some(parameter)
+    };
+
+    let mut breaks: Vec<f64> = [0.0, 1.0]
+        .into_iter()
+        .chain(inner_knots(along.spline))
+        .chain(inner_knots(other.spline).into_iter().filter_map(on_along))
+        .collect();
+
+    breaks.sort_by(f64::total_cmp);
+    breaks.dedup();
+    breaks
 }
 
 fn seed_near(along: &[(f64, Point2)], seeds: &[Option<f64>], parameter: f64) -> Option<f64> {
@@ -861,18 +987,19 @@ pub(crate) fn spline_spline(first: &BSpline, second: &BSpline, tolerance: f64) -
     let (along_first, along_second) = (sampled_spline(first), sampled_spline(second));
 
     let meetings = chord_meetings(&along_first, &along_second, tolerance);
-    let overlaps = spline_overlaps(
-        (first, &along_first),
-        second,
-        &meetings.seeds_on_second,
-        tolerance,
-    );
-    let cutter_overlaps = spline_overlaps(
-        (second, &along_second),
-        first,
-        &meetings.seeds_on_first,
-        tolerance,
-    );
+    let sampled_first = Sampled {
+        spline: first,
+        samples: &along_first,
+        feet: &meetings.seeds_on_second,
+    };
+    let sampled_second = Sampled {
+        spline: second,
+        samples: &along_second,
+        feet: &meetings.seeds_on_first,
+    };
+
+    let overlaps = spline_overlaps(sampled_first, sampled_second, tolerance);
+    let cutter_overlaps = spline_overlaps(sampled_second, sampled_first, tolerance);
 
     let cutter_ends = [second.point_at(0.0), second.point_at(1.0)];
     let at_a_cutter_end = |point: Point2| {
@@ -924,9 +1051,20 @@ pub(crate) fn spline_spline(first: &BSpline, second: &BSpline, tolerance: f64) -
             continue;
         }
 
-        let Some(point) = refined_crossing(first, second, start, tolerance) else {
+        let Some(((at_first, at_second), point)) =
+            refined_crossing(first, second, start, tolerance)
+        else {
             continue;
         };
+
+        let within_a_parting = overlaps.iter().any(|overlap| overlap.reaches(at_first))
+            || cutter_overlaps
+                .iter()
+                .any(|overlap| overlap.reaches(at_second));
+
+        if within_a_parting {
+            continue;
+        }
 
         tally::add(found.len());
         if found.iter().all(|known| known.distance(point) > tolerance) {
@@ -957,7 +1095,7 @@ fn refined_crossing(
     second: &BSpline,
     (mut s, mut t): (f64, f64),
     tolerance: f64,
-) -> Option<Point2> {
+) -> Option<((f64, f64), Point2)> {
     for _ in 0..NEWTON_STEPS {
         let gap = first.point_at(s) - second.point_at(t);
 
@@ -982,7 +1120,7 @@ fn refined_crossing(
     }
 
     let (on_first, on_second) = (first.point_at(s), second.point_at(t));
-    (on_first.distance(on_second) <= tolerance).then(|| on_first.midpoint(on_second))
+    (on_first.distance(on_second) <= tolerance).then(|| ((s, t), on_first.midpoint(on_second)))
 }
 
 fn bisect(value: &impl Fn(f64) -> f64, low: f64, high: f64, at_low: f64) -> f64 {
@@ -1206,6 +1344,119 @@ mod tests {
         let crossed = crossings(horizontal_through(1.0), &Shape::Spline(straight), TOLERANCE);
 
         assert_eq!(crossed, vec![Point2::new(2.0, 1.0), Point2::new(9.0, 1.0)]);
+    }
+
+    const SHORT_SPANS: [f64; 5] = [1.0, 1.0, 0.02, 1.0, 1.0];
+    const SHORT_SPAN_REACH: f64 = 70.0;
+
+    fn parting(side: f64) -> BSpline {
+        let Some(spline) = BSpline::knotted(
+            vec![
+                Point2::new(0.0, 10.0 * side),
+                Point2::new(10.0, 8.0 * side),
+                Point2::new(20.0, 0.0),
+                Point2::new(30.0, -2.0),
+                Point2::new(40.0, -2.0),
+                Point2::new(50.0, 0.0),
+                Point2::new(60.0, 8.0 * side),
+                Point2::new(70.0, 10.0 * side),
+            ],
+            &SHORT_SPANS,
+        ) else {
+            panic!("a spline");
+        };
+        spline
+    }
+
+    fn short_span(spline: &BSpline) -> (f64, f64) {
+        (spline.knots()[5], spline.knots()[6])
+    }
+
+    fn bezier_of(spline: &BSpline, (from, to): (f64, f64)) -> [Point2; 4] {
+        let at = |fraction: f64| spline.point_at(from + (to - from) * fraction);
+        let (start, end) = (at(0.0), at(1.0));
+
+        let first = at(1.0 / 3.0) * 27.0 - start * 8.0 - end;
+        let second = at(2.0 / 3.0) * 27.0 - start - end * 8.0;
+        [
+            start,
+            (first * 2.0 - second) / 18.0,
+            (second * 2.0 - first) / 18.0,
+            end,
+        ]
+    }
+
+    fn blossom(bezier: [Point2; 4], arguments: [f64; 3]) -> Point2 {
+        arguments
+            .into_iter()
+            .fold(bezier.to_vec(), |level, argument| {
+                level
+                    .windows(2)
+                    .map(|pair| pair[0].lerp(pair[1], argument))
+                    .collect()
+            })[0]
+    }
+
+    fn assert_met_at_ends_of(met: &[Point2], ends: [Point2; 2]) {
+        assert_eq!(met.len(), 2, "{met:?}");
+
+        for end in ends {
+            assert!(
+                met.iter().any(|point| point.distance(end) < 1e-9),
+                "{end} not in {met:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn two_splines_sharing_one_short_span_meet_at_its_ends() {
+        let (above, below) = (parting(1.0), parting(-1.0));
+        let (from, to) = short_span(&above);
+
+        let ends = [above.point_at(from), above.point_at(to)];
+        let tolerance = TOLERANCE * SHORT_SPAN_REACH;
+
+        assert!(to - from < 2.0 / spline_samples(&above) as f64);
+        assert_eq!(short_span(&below), (from, to));
+
+        assert_met_at_ends_of(&spline_spline(&above, &below, tolerance), ends);
+        assert_met_at_ends_of(&spline_spline(&below, &above, tolerance), ends);
+    }
+
+    #[test]
+    fn splines_with_other_knots_sharing_a_short_piece_meet_at_its_ends() {
+        let above = parting(1.0);
+        let piece = bezier_of(&above, short_span(&above));
+        let spans = [1.0, 0.01, 0.5];
+
+        let total: f64 = spans.iter().sum();
+        let (start, end) = (spans[0] / total, (spans[0] + spans[1]) / total);
+
+        let local = |parameter: f64| (parameter - start) / (end - start);
+        let (before, after) = (local(0.0), local(1.0));
+
+        let Some(below) = BSpline::knotted(
+            vec![
+                blossom(piece, [before; 3]) - Vector2::Y * 10.0,
+                blossom(piece, [before, before, 0.0]),
+                blossom(piece, [before, 0.0, 1.0]),
+                blossom(piece, [0.0, 1.0, after]),
+                blossom(piece, [1.0, after, after]),
+                blossom(piece, [after; 3]) - Vector2::Y * 10.0,
+            ],
+            &spans,
+        ) else {
+            panic!("a spline");
+        };
+        let ends = [piece[0], piece[3]];
+        let tolerance = TOLERANCE * SHORT_SPAN_REACH;
+
+        assert!(end - start < 2.0 / spline_samples(&below) as f64);
+        assert!(below.point_at(start).distance(piece[0]) < 1e-9);
+        assert!(below.point_at(end).distance(piece[3]) < 1e-9);
+
+        assert_met_at_ends_of(&spline_spline(&above, &below, tolerance), ends);
+        assert_met_at_ends_of(&spline_spline(&below, &above, tolerance), ends);
     }
 
     #[test]

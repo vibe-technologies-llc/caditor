@@ -909,6 +909,65 @@ fn a_short_copy_of_a_piece_of_a_spline_trims_and_breaks_it_only_at_the_ends_of_t
     assert!(last_end.distance(bump()[3]) < EXACT);
 }
 
+const SHORT_SPANS: [f64; 5] = [1.0, 1.0, 0.01, 1.0, 1.0];
+
+fn parting_from_a_short_span(sketch: &mut Sketch, side: f64) -> EntityId {
+    sketch.add_spline_of(
+        &[
+            at(0.0, 40.0 * side),
+            at(10.0, 30.0 * side),
+            at(20.0, 0.0),
+            at(30.0, -2.0),
+            at(40.0, -2.0),
+            at(50.0, 0.0),
+            at(60.0, 30.0 * side),
+            at(70.0, 40.0 * side),
+        ],
+        SplineKind::Knotted {
+            spans: SHORT_SPANS.to_vec(),
+            closed: false,
+        },
+    )
+}
+
+#[test]
+fn splines_sharing_one_short_span_trim_and_break_each_other_at_its_ends() {
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let above = parting_from_a_short_span(&mut sketch, 1.0);
+    let below = parting_from_a_short_span(&mut sketch, -1.0);
+    let curve = sketch.spline(above).unwrap();
+    let [start, end] = [curve.knots()[5], curve.knots()[6]].map(|knot| curve.point_at(knot));
+
+    for (spline, other) in [(above, below), (below, above)] {
+        let pieces = sketch.trim_pieces(spline).unwrap();
+
+        assert_eq!(pieces.len(), 3, "{pieces:?}");
+        assert_eq!(pieces[1].cutters(), vec![other]);
+        assert!(pieces[1].start.unwrap().position.distance(start) < 1e-6);
+        assert!(pieces[1].end.unwrap().position.distance(end) < 1e-6);
+    }
+
+    let broken = sketch.break_curve(above).unwrap();
+
+    assert_eq!(broken.len(), 2, "{broken:?}");
+
+    let ends_of = |spline: EntityId| {
+        let curve = sketch.spline(spline).unwrap();
+        (curve.point_at(0.0), curve.point_at(1.0))
+    };
+    let (first_start, first_end) = ends_of(above);
+    let (middle_start, middle_end) = ends_of(broken[0]);
+    let (last_start, last_end) = ends_of(broken[1]);
+
+    assert!(first_start.distance(at(0.0, 40.0)) < EXACT);
+    assert!(first_end.distance(start) < 1e-6);
+    assert!(middle_start.distance(start) < 1e-6);
+    assert!(middle_end.distance(end) < 1e-6);
+    assert!(last_start.distance(end) < 1e-6);
+    assert!(last_end.distance(at(70.0, 40.0)) < EXACT);
+}
+
 #[derive(Clone, Copy, Debug)]
 enum Cutting {
     Trim,
