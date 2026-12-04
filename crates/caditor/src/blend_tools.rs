@@ -645,10 +645,47 @@ pub fn toggle_edge(model: &Model, feature: FeatureId, edge: EdgeName) -> Option<
     ))
 }
 
+pub struct SelectedEdges {
+    pub transaction: Option<Transaction>,
+    pub left_out: Vec<Pickable>,
+}
+
+impl SelectedEdges {
+    pub fn notice(&self, feature: &str) -> Option<Notice> {
+        let words = body_selection::left_out_words(&self.left_out)?;
+        let subject = if self.left_out.len() == 1 {
+            "it is not on the body"
+        } else {
+            "they are not on the body"
+        };
+
+        Some(Notice::warning(format!(
+            "{words} because {subject} as it was before {feature}, for example because a later \
+             feature made it. Choose from the edges shown in the view."
+        )))
+    }
+}
+
 pub fn with_selected_edges(
     model: &Model,
     feature: FeatureId,
     selection: &Selection,
+) -> SelectedEdges {
+    let mut left_out = Vec::new();
+
+    let transaction = selected_additions(model, feature, selection, &mut left_out);
+
+    SelectedEdges {
+        transaction,
+        left_out,
+    }
+}
+
+fn selected_additions(
+    model: &Model,
+    feature: FeatureId,
+    selection: &Selection,
+    left_out: &mut Vec<Pickable>,
 ) -> Option<Transaction> {
     let owner = model.document().feature(feature)?;
     let blend = owner.kind.blend()?;
@@ -678,9 +715,13 @@ pub fn with_selected_edges(
             continue;
         }
         match pickable {
-            Pickable::Edge { edge, .. } => picked.extend(bodies::find_edge(input, edge)),
+            Pickable::Edge { edge, .. } => match bodies::find_edge(input, edge) {
+                Some(found) => picked.push(found),
+                None => left_out.push(pickable),
+            },
             Pickable::Face { face, .. } => {
                 let Some(found) = bodies::find_face(input, face) else {
+                    left_out.push(pickable);
                     continue;
                 };
 

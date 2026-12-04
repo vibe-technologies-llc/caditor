@@ -212,10 +212,12 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   which keeps slots a `SetFeatureKind` changed (a tool's insert changes nothing, so open-and-cancel
   never overwrites, and a spacing worked out from the body stays the start until the user edits
   one), and `PreferencesCommand::RememberLast` stores their text with the document's parameter names
-  then (a feature's own named parameter stores its expression). A revolve set back to a full turn
-  stores `FULL_TURN`, which reads as no angle, so the next starts full again
-  (`solid_tools::starting_turn`). The creators (`blend_tools::create`, `shell_tools::create`,
-  `solid_tools::create` and `create_on_faces`, `solid_tools::default_wall` for the Fill switch too,
+  then (a feature's own named parameter stores its expression). A revolve remembers its
+  turn apart from its angle, in the form slot `RevolveTurn` (`FORM_FULL_TURN` or
+  `FORM_PARTIAL_TURN`), so a parameter named `full` is never read as a full turn; a full turn hides
+  the older angle and the next starts full again (`solid_tools::starting_turn`), and an old stored
+  `modelling.last.revolve_angle` of `full` loads as a full turn (`LastValues::from_settings`). The creators
+  (`blend_tools::create`, `shell_tools::create`, `solid_tools::create` and `create_on_faces`, `solid_tools::default_wall` for the Fill switch too,
   `hole_tools::new_hole`, `pattern_tools::kind_for` and `direction`, `pipe_tools::create`,
   `rib_tools::create`, `offset_face_tools::create`, `draft_tools::create`,
   `move_face_tools::create`) take a `last_values::Starts` from `Model::last_values` against the
@@ -814,7 +816,8 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
 - Choose in the view on a fillet or chamfer first adds the edges selected in the view of its body
   and its selected faces as `EdgeGroup`s (`blend_tools::with_selected_edges`, one undoable change,
   edges already in a chosen chain and faces whose edges are all chosen skipped), then opens it. A
-  shell's, an offset face's, a move face's, a delete face's and an emboss's do the same with the
+  selected edge or face that does not resolve on the body before the feature (one a later feature
+  made) is left out and `SelectedEdges::notice` warns how many and why. A shell's, an offset face's, a move face's, a delete face's and an emboss's do the same with the
   selected faces of their body (`shell_tools::with_selected_faces`, openable faces only;
   `offset_face_tools::with_selected_faces`, `move_face_tools::with_selected_faces`,
   `delete_face_tools::with_selected_faces`, `emboss_tools::with_selected_faces`; already chosen

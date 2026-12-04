@@ -30,6 +30,7 @@ pub enum Remembered {
     LinearCount,
     CircularCount,
     RevolveAngle,
+    RevolveTurn,
     WallThickness,
     PipeSize,
     PipeBend,
@@ -60,7 +61,7 @@ impl Sign {
 }
 
 impl Remembered {
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::FilletSize,
         Self::ChamferSize,
         Self::ChamferForm,
@@ -73,6 +74,7 @@ impl Remembered {
         Self::LinearCount,
         Self::CircularCount,
         Self::RevolveAngle,
+        Self::RevolveTurn,
         Self::WallThickness,
         Self::PipeSize,
         Self::PipeBend,
@@ -99,6 +101,7 @@ impl Remembered {
             Self::LinearCount => "linear_count",
             Self::CircularCount => "circular_count",
             Self::RevolveAngle => "revolve_angle",
+            Self::RevolveTurn => "revolve_turn",
             Self::WallThickness => "wall_thickness",
             Self::PipeSize => "pipe_size",
             Self::PipeBend => "pipe_bend",
@@ -118,7 +121,7 @@ impl Remembered {
 
     fn dimension(self) -> Option<Dimension> {
         match self {
-            Self::ChamferForm => None,
+            Self::ChamferForm | Self::RevolveTurn => None,
             Self::ChamferAngle | Self::RevolveAngle | Self::DraftAngle | Self::CircularAngle => {
                 Some(Dimension::ANGLE)
             }
@@ -164,7 +167,21 @@ impl LastValues {
                 (!text.is_empty()).then(|| (slot, text.to_owned()))
             })
             .collect();
-        Self { texts }
+        Self { texts }.migrated()
+    }
+
+    fn migrated(mut self) -> Self {
+        let legacy_full = self
+            .texts
+            .get(&Remembered::RevolveAngle)
+            .is_some_and(|text| text == LEGACY_FULL_TURN);
+
+        if legacy_full {
+            self.texts.remove(&Remembered::RevolveAngle);
+            self.texts
+                .insert(Remembered::RevolveTurn, FORM_FULL_TURN.to_owned());
+        }
+        self
     }
 
     pub fn write(&self, settings: &mut Settings) {
@@ -246,6 +263,9 @@ impl Starts {
                 starts.expressions.insert(*slot, expression);
             }
         }
+        if starts.form(Remembered::RevolveTurn) == Some(FORM_FULL_TURN) {
+            starts.expressions.remove(&Remembered::RevolveAngle);
+        }
         starts
     }
 
@@ -287,7 +307,9 @@ enum Held {
 pub const FORM_EQUAL: &str = "equal";
 pub const FORM_TWO_DISTANCES: &str = "two_distances";
 pub const FORM_DISTANCE_ANGLE: &str = "distance_angle";
-pub const FULL_TURN: &str = "full";
+pub const FORM_FULL_TURN: &str = "full";
+pub const FORM_PARTIAL_TURN: &str = "partial";
+const LEGACY_FULL_TURN: &str = "full";
 
 fn held(kind: &FeatureKind) -> Vec<(Remembered, Held)> {
     let mut held = Vec::new();
@@ -338,9 +360,12 @@ fn held(kind: &FeatureKind) -> Vec<(Remembered, Held)> {
                 }
             }
             SolidFeature::Revolve(revolve) => match &revolve.extent {
-                RevolveExtent::OneSide { angle, .. } => value(Remembered::RevolveAngle, angle),
+                RevolveExtent::OneSide { angle, .. } => {
+                    value(Remembered::RevolveAngle, angle);
+                    held.push((Remembered::RevolveTurn, Held::Form(FORM_PARTIAL_TURN)));
+                }
                 RevolveExtent::Full => {
-                    held.push((Remembered::RevolveAngle, Held::Form(FULL_TURN)));
+                    held.push((Remembered::RevolveTurn, Held::Form(FORM_FULL_TURN)));
                 }
                 RevolveExtent::Symmetric { .. }
                 | RevolveExtent::TwoSides { .. }
@@ -621,7 +646,7 @@ mod tests {
         last.keep(Remembered::OffsetDistance, "0 mm".to_owned());
         last.keep(Remembered::PipeBend, "-1 mm".to_owned());
         last.keep(Remembered::RibThickness, "0 mm".to_owned());
-        last.keep(Remembered::RevolveAngle, FULL_TURN.to_owned());
+        last.keep(Remembered::RevolveTurn, FORM_FULL_TURN.to_owned());
 
         let starts = Starts::resolving(&last, &document, &parameters, units);
 
@@ -676,5 +701,85 @@ mod tests {
             starts.length(Remembered::HoleDiameter, 6.0),
             units.length.default_length(6.0)
         );
+    }
+
+    #[test]
+    fn a_full_turn_is_remembered_apart_from_a_parameter_named_full() {
+        let mut document = Document::default();
+
+        let mut transaction = document.transaction("Parameters");
+
+        transaction.add_parameter("full", Expression::Measure(45.0, Unit::Degree));
+        document.apply(transaction.finish()).unwrap();
+
+        let parameters = ParameterValues::evaluate(&document);
+        let units = Units::default();
+        let mut last = LastValues::default();
+
+        last.keep(Remembered::RevolveTurn, FORM_FULL_TURN.to_owned());
+
+        let turning = Starts::resolving(&last, &document, &parameters, units);
+
+        last.keep(Remembered::RevolveAngle, "full".to_owned());
+        last.keep(Remembered::RevolveTurn, FORM_PARTIAL_TURN.to_owned());
+
+        let named = Starts::resolving(&last, &document, &parameters, units);
+
+        assert_eq!(turning.remembered(Remembered::RevolveAngle), None);
+        assert!(named.remembered(Remembered::RevolveAngle).is_some());
+    }
+
+    #[test]
+    fn an_old_stored_full_turn_still_loads_as_one() {
+        let mut settings = Settings::default();
+
+        settings.set_text(&Remembered::RevolveAngle.key(), LEGACY_FULL_TURN);
+
+        let last = LastValues::from_settings(&settings);
+
+        let mut written = Settings::default();
+
+        last.write(&mut written);
+
+        assert_eq!(last.texts.get(&Remembered::RevolveAngle), None);
+        assert_eq!(
+            last.texts.get(&Remembered::RevolveTurn).map(String::as_str),
+            Some(FORM_FULL_TURN)
+        );
+        assert_eq!(written.text(&Remembered::RevolveAngle.key()), None);
+        assert_eq!(
+            written.text(&Remembered::RevolveTurn.key()),
+            Some(FORM_FULL_TURN)
+        );
+    }
+
+    #[test]
+    fn a_revolve_remembers_its_turn_and_a_full_one_hides_the_older_angle() {
+        let quarter = Expression::measure(90.0, Unit::Degree);
+        let one_sided = revolve(
+            RevolveExtent::OneSide {
+                angle: quarter.clone(),
+                reversed: false,
+            },
+            None,
+        );
+        let document = Document::default();
+        let parameters = ParameterValues::evaluate(&document);
+        let mut last = LastValues::default();
+
+        for kind in [&one_sided, &revolve(RevolveExtent::Full, None)] {
+            let changes = held(kind)
+                .into_iter()
+                .map(|(slot, held)| Change { slot, held })
+                .collect();
+
+            for (slot, text) in texts(&document, changes) {
+                last.keep(slot, text);
+            }
+        }
+
+        let starts = Starts::resolving(&last, &document, &parameters, Units::default());
+
+        assert_eq!(starts.remembered(Remembered::RevolveAngle), None);
     }
 }

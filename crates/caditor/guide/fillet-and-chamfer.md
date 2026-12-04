@@ -26,8 +26,10 @@ While it is open, the edges of the body before it can be clicked in the view to 
 out; the panel lists the chosen ones in words, each with a button to leave it out, and hovering
 one lights it in the view. Leaving out one edge of a face or body taken whole turns that entry into
 its edges as they are now, less the one left out. Edges that continue smoothly are taken together
-as a chain. When the fillet or chamfer fails over one chosen edge (too large for the faces beside
-it, say), the failure in its row has **Leave this edge out**, which takes that edge off the list
+as a chain. **Choose in the view** adds the edges and faces selected in the view; any selected edge
+or face the body did not have before this feature (one a later feature made) is left out, and a
+warning says how many. When the fillet or chamfer fails over one chosen edge (too large for the
+faces beside it, say), the failure in its row has **Leave this edge out**, which takes that edge off the list
 (expanding a face, body or rule entry into its explicit edges less the failing one); an edge only
 reached by following a chain has no such button.
 

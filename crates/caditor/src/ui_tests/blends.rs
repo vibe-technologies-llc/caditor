@@ -455,6 +455,73 @@ fn enter_confirms_a_fillet_whose_row_then_closes_and_choosing_in_the_view_keeps_
 }
 
 #[test]
+fn choosing_in_the_view_says_how_many_selected_edges_a_later_feature_made_and_left_out() {
+    let mut harness = Harness::new();
+
+    let (plate, _) = extruded_plate(&mut harness);
+    let front = top_edge_along_x(&harness, plate, 0.0);
+    let back = top_edge_along_x(&harness, plate, 40.0);
+
+    harness.select([Pickable::Edge {
+        body: plate,
+        edge: front,
+    }]);
+    harness.click("Fillet");
+    harness.settle();
+
+    let first = harness
+        .workspace
+        .editing
+        .solid()
+        .expect("the fillet is open");
+
+    harness.key(Key::Enter, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+    harness.settle();
+    harness.select([Pickable::Edge {
+        body: plate,
+        edge: back,
+    }]);
+    harness.click("Fillet");
+    harness.settle();
+    harness.key(Key::Enter, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+    harness.settle();
+
+    let input = crate::bodies::input(harness.model.evaluation(), first).unwrap();
+    let later = harness
+        .model
+        .evaluation()
+        .body(plate)
+        .unwrap()
+        .edges()
+        .map(|(_, edge)| edge.name())
+        .find(|name| crate::bodies::find_edge(input, *name).is_none())
+        .expect("the second fillet made edges the first never saw");
+
+    harness.select([Pickable::Edge {
+        body: plate,
+        edge: later,
+    }]);
+    harness.click_button("Show details of Fillet 1");
+    harness.frame();
+    harness.click("Choose in the view");
+    harness.settle();
+
+    let notice = harness.model.notice().map(|notice| notice.text.clone());
+
+    assert_eq!(blend_of(&harness, first).edges.len(), 1);
+    assert!(
+        notice.as_deref().is_some_and(|text| text.starts_with(
+            "1 edge selected was left out because it is not on the body as it was before Fillet 1"
+        )),
+        "{notice:?}"
+    );
+}
+
+#[test]
 fn a_fillet_lists_an_edge_split_by_an_earlier_cut_as_its_pieces() {
     let mut harness = Harness::new();
 

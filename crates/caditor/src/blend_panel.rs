@@ -402,9 +402,11 @@ fn edges_row(ui: &mut Ui, row: &EdgesRow<'_>, cache: &mut RowCache, actions: &mu
         );
         match chosen {
             Some(ListChoosing::Start) => {
-                if let Some(transaction) = blend_tools::with_selected_edges(model, id, selection) {
-                    actions.push(Action::Apply(transaction));
-                }
+                let selected = blend_tools::with_selected_edges(model, id, selection);
+                let warning = selected.notice(&feature.name);
+
+                actions.extend(selected.transaction.map(Action::Apply));
+                actions.extend(warning.map(Action::Inform));
                 actions.push(Action::Editing(EditingCommand::OpenSolid(id)));
             }
             Some(ListChoosing::Stop) => actions.push(Action::Editing(EditingCommand::CloseSolid)),
