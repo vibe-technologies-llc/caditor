@@ -1029,16 +1029,20 @@ fn the_open_panels_edit_sketch_button_is_disabled_with_the_trees_reason_for_a_su
 
     let told = harness.shows("Plate is suppressed; unsuppress it to edit it");
     let pointed = harness.button_rect(hole_panel::EDIT_SKETCH);
+    let layer = harness.context.layer_id_at(pointed.center());
+    let hovered = harness.context.is_pointer_over_egui();
     let shown = harness
         .texts
         .iter()
-        .filter(|(text, rect)| text.contains("uppress") || rect.intersects(pointed.expand(200.0)))
-        .map(|(text, _)| text.clone())
+        .map(|(text, rect)| format!("{text:?}@{rect:?}"))
         .collect::<Vec<_>>();
 
     assert_eq!(enabled_at_first, Some(true));
     assert_eq!(enabled_when_suppressed, Some(false));
-    assert!(told, "the hover over {pointed:?} showed {shown:?}");
+    assert!(
+        told,
+        "the hover over {pointed:?} (layer {layer:?}, over an area {hovered}) showed {shown:?}"
+    );
     assert_ne!(harness.editing(), Some(sketch));
 }
 

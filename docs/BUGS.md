@@ -180,6 +180,16 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   an entity at a reserved id is refused only when the document applies it (`ReservedId`). Making
   the entity adders fallible touches about 1,500 call sites.
 
+## Interface
+
+- [low · easy] A dialog whose part after the body grows (Preferences' Restore defaults
+  confirmation with its long wording) draws a frame or two with its title off the top of the
+  screen: `arrange_dialog` sizes the body from what came after it the frame before, so until the
+  next pass the whole dialog is taller than the window. Measure the new part before placing the
+  dialog, or discard the pass when it outgrows the room. Done when
+  `enter_acts_on_the_widget_holding_focus_in_a_dialog_not_on_its_primary_action` sees the
+  Preferences title on every frame after Enter (builder).
+
 ## STEP import
 
 - [high · hard] A body whose faces meet only within the file's declared precision (CATIA and

@@ -147,7 +147,7 @@ fn enter_acts_on_the_widget_holding_focus_in_a_dialog_not_on_its_primary_action(
     harness.frame();
     harness.frame();
 
-    assert!(harness.shows("Preferences"));
+    assert!(harness.shows("Restore the defaults of the General tab?"));
 }
 
 #[test]
