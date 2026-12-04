@@ -754,7 +754,8 @@ paths:
 - The input mode (`preferences::InputMode`, Preferences › Navigation) is caditor (the mouse scheme
   above) or Laptop (touchpad): two-finger scroll orbits, Alt and scroll pans (egui turns Shift and
   scroll into horizontal-only scrolling, so Alt keeps both axes), pinch and Ctrl+scroll zoom,
-  Alt-drag orbits and Shift+Alt-drag pans, the Alt press never starting a selection. Alt pressed
+  Alt-drag orbits and Shift+Alt-drag pans, the Alt press never starting a selection or, with a
+  drawing tool, placing a point on release (`ViewportState::navigated_drag`). Alt pressed
   once a primary drag has begun leaves the drag to it: in the sketch Alt holds the snap
   (`app-sketching.md`), in a model box, lasso or paint drag it reaches through (`app-input.md`).
   Fusion 360 (middle-drag pans, Shift+middle-drag orbits), FreeCAD (CAD style: middle-drag pans,

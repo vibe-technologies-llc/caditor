@@ -1,7 +1,7 @@
 use egui::{Key, Modifiers, vec2};
 
 use super::{Harness, constraint_of_kind, edit_base_sketch, hold_drag, release_drag, type_point};
-use crate::annotations;
+use crate::{annotations, typed_point};
 
 const WIDTH_LABEL: &str = "width = 40 mm";
 
@@ -57,4 +57,32 @@ fn the_move_command_types_a_selected_dimensions_label_to_a_new_place() {
     assert!(offset.length() > 0.0);
     assert!((moved.x - from.x).abs() < 2.0);
     assert!(moved.y < from.y - 5.0);
+}
+
+#[test]
+fn a_click_in_the_view_closes_the_label_move_field() {
+    let mut harness = Harness::new();
+
+    let base = edit_base_sketch(&mut harness);
+    let distance = constraint_of_kind(harness.sketch(base), "Distance");
+
+    harness.click(WIDTH_LABEL);
+    harness.key(Key::M, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+
+    assert!(harness.shows(typed_point::MOVE_LABEL));
+
+    let empty = harness.position_of(WIDTH_LABEL) + vec2(0.0, 150.0);
+
+    harness.click_screen(empty);
+    harness.frame();
+    harness.frame();
+
+    assert!(!harness.shows(typed_point::MOVE_LABEL));
+
+    harness.key(Key::Enter, Modifiers::NONE);
+    harness.settle();
+
+    assert_eq!(harness.sketch(base).label_offset(distance), None);
 }

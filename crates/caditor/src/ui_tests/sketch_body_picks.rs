@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use caditor_document::FeatureId;
 use caditor_expression::{Expression, Unit};
 use caditor_geometry::{Plane, Point2};
+use caditor_kernel::VertexName;
 use caditor_sketch::{Constraint, Entity, EntityId, Sketch};
 use egui::{Event, Key, Modifiers, PointerButton};
 
@@ -11,8 +12,11 @@ use super::{
     sketch_entity,
 };
 use crate::{
-    body_snap::BodyItem, canvas_guidance::HOVER_DELAY, editing::Tool, model::Action,
-    selection::Pickable,
+    body_snap::BodyItem,
+    canvas_guidance::HOVER_DELAY,
+    editing::Tool,
+    model::Action,
+    selection::{Pickable, SketchSelectionFilter},
 };
 
 const MOST_HIGHLIGHT_STEPS: usize = 80;
@@ -334,4 +338,102 @@ fn a_point_dragged_onto_a_body_corner_lands_on_it_and_joins_its_projection() {
     harness.settle();
 
     assert_eq!(harness.sketch(feature).projected().count(), 0);
+}
+
+#[test]
+fn a_body_corner_inside_a_sketch_region_is_hovered_under_select() {
+    let mut harness = Harness::new();
+
+    extruded_plate(&mut harness);
+
+    let corners = [(30.0, -10.0), (60.0, -10.0), (60.0, 10.0), (30.0, 10.0)];
+    let mut sketch = Sketch::new(Plane::XY);
+
+    for (index, (x, y)) in corners.iter().enumerate() {
+        let (next_x, next_y) = corners[(index + 1) % corners.len()];
+
+        sketch.add_line(Point2::new(*x, *y), Point2::new(next_x, next_y));
+    }
+
+    let feature = edit_free_sketch(&mut harness, sketch);
+    let region = crate::selection::sketch_regions(harness.model.evaluation(), feature)
+        .expect("the sketch has regions")
+        .iter()
+        .find(|region| region.region.contains(Point2::new(40.05, 0.05)))
+        .map(|region| Pickable::SketchRegion {
+            feature,
+            region: region.region.key(),
+        })
+        .expect("a region holds the corner");
+
+    harness.settle();
+    harness.hover_pickable(Plane::XY, Point2::new(40.05, 0.05), region);
+    rest_pointer(&mut harness);
+
+    assert!(matches!(
+        harness.workspace.viewport.pointed_at(),
+        Some(Pickable::BodyItem {
+            item: BodyItem::Corner(_),
+            ..
+        })
+    ));
+}
+
+#[test]
+fn smart_dimension_says_so_when_a_staged_body_corner_is_gone() {
+    let mut harness = Harness::new();
+
+    let (body, _) = extruded_plate(&mut harness);
+
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let point = sketch.add_point(Point2::new(60.0, 10.0));
+    let feature = edit_free_sketch(&mut harness, sketch);
+
+    harness.use_tool(Key::D);
+
+    let gone = Pickable::BodyItem {
+        sketch: feature,
+        body,
+        item: BodyItem::Corner(VertexName::from_digest(0xdead_beef)),
+    };
+
+    harness.workspace.viewport.selection_mut().extend([gone]);
+    harness.frame();
+    harness.click_at(Point2::new(60.0, 10.0));
+    harness.settle();
+
+    assert!(harness.model.notice().is_some_and(|notice| {
+        notice.text == "That corner or edge of Extrude 1 is no longer there; pick it again."
+    }));
+    assert!(harness.sketch(feature).point(point).is_some());
+}
+
+#[test]
+fn leaving_the_view_clears_the_hover_under_a_sketch_filter() {
+    let mut harness = Harness::new();
+
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let line = sketch.add_line(Point2::new(0.0, 0.0), Point2::new(40.0, 0.0));
+    let feature = edit_free_sketch(&mut harness, sketch);
+
+    harness
+        .workspace
+        .viewport
+        .set_sketch_filter(SketchSelectionFilter::Curves);
+    harness.frame();
+
+    let hovered = sketch_entity(feature, line);
+
+    harness.hover_pickable(Plane::XY, Point2::new(20.0, 0.0), hovered);
+    harness.frame();
+
+    assert_eq!(harness.workspace.viewport.pointed_at(), Some(hovered));
+
+    harness.events.push(Event::PointerGone);
+    harness.frame();
+    harness.frame();
+
+    assert_eq!(harness.workspace.viewport.pointed_at(), None);
 }

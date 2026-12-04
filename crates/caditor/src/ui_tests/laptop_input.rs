@@ -3,6 +3,7 @@ use tempfile::TempDir;
 
 use super::{Harness, drag_screen, laptop_harness, scroll_in_view, viewport_centre};
 use crate::{
+    drawing::LINE_CHAIN_PROMPT,
     onboarding::Hint,
     preferences::{InputMode, Preferences},
 };
@@ -75,6 +76,24 @@ fn alt_drag_orbits_in_laptop_mode_without_selecting_anything() {
 
     assert!(orbited.forward().dot(before.forward()) < 0.9999);
     assert!(harness.workspace.viewport.selection().is_empty());
+}
+
+#[test]
+fn alt_drag_orbits_in_laptop_mode_without_placing_a_point_with_a_drawing_tool() {
+    let mut harness = laptop_harness();
+
+    harness.draw_on_new_sketch();
+    harness.use_tool(Key::L);
+
+    let centre = viewport_centre(&harness);
+
+    harness.hold(Modifiers::ALT);
+    drag_screen(&mut harness, centre, centre + egui::vec2(60.0, 10.0));
+    harness.hold(Modifiers::NONE);
+    harness.settle();
+
+    assert!(harness.shows("Click the start of the line"));
+    assert!(!harness.shows(LINE_CHAIN_PROMPT));
 }
 
 #[test]

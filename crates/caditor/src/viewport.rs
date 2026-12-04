@@ -471,6 +471,7 @@ pub struct ViewportState {
     moving_label: Option<LabelMoving>,
     press: Option<Press>,
     draw_press: Option<Vector2>,
+    navigated_drag: bool,
     placing_freely: bool,
     snap_held: bool,
     scrubbing: bool,
@@ -966,6 +967,7 @@ impl ViewportState {
             moving_label: None,
             press: None,
             draw_press: None,
+            navigated_drag: false,
             placing_freely: false,
             snap_held: false,
             scrubbing: false,
@@ -1719,6 +1721,11 @@ impl ViewportState {
 
     pub fn replace_selection(&mut self, pickables: Vec<Pickable>) {
         self.selection.replace_with_all(pickables);
+    }
+
+    #[cfg(test)]
+    pub fn pointed_at(&self) -> Option<Pickable> {
+        self.pointed()
     }
 
     #[cfg(test)]
@@ -2665,7 +2672,7 @@ impl ViewportState {
             Some(Pickable::SketchEntity { feature, entity }) if feature == active.feature => {
                 Some(entity)
             }
-            Some(Pickable::SketchEntity { .. }) | None => None,
+            Some(Pickable::SketchEntity { .. } | Pickable::SketchRegion { .. }) | None => None,
             Some(_) => return None,
         };
         let point_like = |entity: EntityId| {
@@ -2735,6 +2742,7 @@ impl ViewportState {
             self.hover_source = None;
             self.pointer_hit = None;
             self.last_pick = None;
+            self.last_pick_listed.clear();
         }
     }
 
@@ -3006,6 +3014,9 @@ impl ViewportState {
                 .take()
                 .filter(|_| !navigating)
                 .map(|press| self.caught_up(press));
+
+            self.navigated_drag = navigating;
+
             let zooming = self.box_zoom == BoxZoom::Armed;
             let arcing =
                 !zooming && press.is_some_and(|press| self.arc_from_press(model, editing, press));
@@ -4161,6 +4172,7 @@ impl ViewportState {
         }
 
         let placed_by_dragging = editing.active().is_some_and(|active| active.tool.draws())
+            && !self.navigated_drag
             && response.drag_stopped_by(PointerButton::Primary);
 
         if placed_by_dragging {
@@ -4199,8 +4211,9 @@ impl ViewportState {
             }
             return;
         }
-        if self.moving.is_some() || self.transforming.is_some() {
+        if self.moving.is_some() || self.moving_label.is_some() || self.transforming.is_some() {
             self.moving = None;
+            self.moving_label = None;
             self.transforming = None;
             self.typed_sketch_grip = None;
             self.typed_point.close();
@@ -4499,8 +4512,12 @@ impl ViewportState {
         hovered: Option<Pickable>,
         actions: &mut Vec<Action>,
     ) {
-        let Ok(staged) = self.staged_picks(model, feature, None) else {
-            return;
+        let staged = match self.staged_picks(model, feature, None) {
+            Ok(staged) => staged,
+            Err(unstaged) => {
+                actions.push(Action::Inform(Notice::warning(format!("{unstaged}."))));
+                return;
+            }
         };
         let pickable = hovered.filter(|hovered| match hovered {
             Pickable::SketchEntity { feature: owner, .. } => *owner == feature,
