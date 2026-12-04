@@ -207,6 +207,19 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   folder" (`files/templates.rs:63`, `path_of` returns `None` for both). Word the bad name apart and
   point to Preferences. Done when New model with `files.default_template = ../a.caditor` names the
   setting (builder).
+- [low · easy] A Save As target check landing after the user chose Don't save still writes the
+  file: `save_target_checked` (`files.rs:3938`) checks only the session, and `save_to` on a closing
+  model starts a fresh storage worker (`model.rs:2121`), so an untitled model saved through the
+  guard, then closed again with Don't save while its target was still being checked (up to the
+  10 s handover wait), is written anyway. `OutputChecked` and `Replace(true)` (`files.rs:3958`,
+  `:1610`) have the same gap. Drop the result once `closing` or `quit` is set. Done when a UI test
+  holding the check, quitting with Don't save and releasing it writes nothing (builder).
+- [low · easy] A panic in an event handler never reaches Suppress features or Give up:
+  `FrameFailures::drawn` (`app.rs:2472`) zeroes the count after every redraw, so a handler that
+  panics on every pointer or accessibility event resets the interface each time and the window
+  never escalates as `app.md` describes. Zero the count only after a frame with no failure since,
+  or count handler failures apart. Done when a test panicking in a handler between good redraws
+  reaches `SuppressFeatures` (builder).
 
 ## Modelling
 
@@ -263,6 +276,18 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   missing without a word (`measure_panel.rs:652`). Tell queued, stopped and failed apart and count
   meshless bodies in the totals line. Done when a UI test stopping body meshing reads a stopped
   card and the totals note (builder).
+- [medium · medium] New sketch on a flat face whose name another face of the body shares is refused
+  as "The selected face is made after this point in the tree", with the rollback bar at the end: a
+  face of a split, moved body named "Extrude 7 side from Line 2, part 1 of 2" was refused from the
+  ribbon and again clicked while choosing a plane. `attachment_in` (`sketch_placement.rs:232`)
+  captures a `FaceReference` from the shown solid and resolves it in the body's state at the bar,
+  which is that same solid, so the only way to fail is `ReferenceError::Ambiguous`: the two parts
+  share their name and, here, their neighbours' names, and every error is mapped to `MadeAfter`
+  (also `surface_in`, `:302`, and the edge and corner words). Tell same-named fragments apart where
+  a sketch attaches (as `FaceKey`'s occurrence does for picking, or by the neighbours' edges) and
+  give an ambiguous face its own words naming the pieces. Done when a test splitting an extruded
+  ring into two halves, moving one and making a sketch on a split side face attaches it, and an
+  ambiguous reference is refused in its own words (architect).
 - [low · easy] The open solid panel's "Edit the sketch" does nothing for a suppressed or rolled-back
   sketch (`solid_panel.rs:434`; `enter` returns silently). Disable it with the tree's reason. Done
   when the click on a suppressed sketch gives that reason (builder).
@@ -313,6 +338,16 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 - [low · easy] A full revolve is remembered as the text `full` (`last_values.rs:290`), which parses
   as a parameter named `full`, so such a model starts the next revolve one-sided. Store the full
   turn apart from expressions. Done when `Starts::resolving` with a parameter `full` gives no angle
+  (builder).
+- [low · easy] Move's Axis segment turns a selection refusal into the Z axis silently
+  (`move_tools::first_axis`, `move_tools.rs:401`: two axes or a later one selected give "about Z"),
+  and switching Centre to Axis keeps the X, Y and Z turns, which `placed` then applies about the
+  axis's origin while the manipulator stands at the foot of the unturned centre
+  (`move_manipulator.rs:253`), off the body. Show the refusal as `axis_change` does and place the
+  manipulator from the whole placement. Done when two axes selected refuse in words (builder).
+- [low · easy] Section fields are keyed by card position (`section_panel.rs:163`, `:219`), so
+  removing a plane gives the next plane's field the removed one's invalid draft with its error.
+  Key them by a stable id per plane. Done when removing plane 1 leaves plane 2's draft with it
   (builder).
 
 ## Technical drawings
@@ -394,6 +429,16 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   same frame, the dimension not being laid out yet (`annotations.rs:2379`). Use `request_field`,
   as the keyboard does. Done when a UI test double-clicking a collapsed mark opens the field
   (builder).
+- [medium · medium] A dimension added while its sketch is not settled is measured on the last good
+  geometry and applied driving without a trial: `settled_sketch_result` is `None` while any
+  recompute runs, and stays so after a recompute is cancelled or stopped
+  (`settled_feature_result`, `model.rs:1080`), so `add_constraints_placed`
+  (`sketch_tools.rs:1289`) makes every determination `Known(false)`. Changing a width to 30 and,
+  before the recompute ends, dimensioning the opposite side adds a driving 20 that conflicts; with
+  the recompute stopped every new dimension is driving whatever it measures. Queue the dimension as
+  a `Pending::SketchShown`, or measure it on the trial worker, and say in `app-sketching.md` that an
+  unsettled sketch waits. Done when a UI test holding the recompute adds the opposite side's
+  dimension as a reference after it settles (builder).
 - [low · easy] Hover lingers off the view under a sketch filter: `track_cursor` (`viewport.rs:2723`)
   leaves `last_pick_listed`, which the filter fallback (`viewport.rs:1986`) reads, so an item stays
   hovered after the pointer left. Clear it with the cursor. Done when leaving the view clears the
@@ -464,6 +509,33 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   `add_constraint`, `add_text` and `add_parametric_gear` refuse as `SketchError::IdsExhausted`, and
   an entity at a reserved id is refused only when the document applies it (`ReservedId`). Making
   the entity adders fallible touches about 1,500 call sites.
+- [low · easy] A geometric constraint added just after a conflict was removed skips its trial:
+  `try_constraints` (`model.rs:1797`) applies untried whenever the evaluation says `Failed`, and
+  the evaluation still says so until the recompute after the fix reports. Skip only when the
+  evaluation is of the current revision. Done when a constraint added under a held recompute after
+  Resolve is tried (builder).
+- [low · easy] A point snapped to a crossing keeps the crossing when its second curve is undone
+  mid-shape: `lost_anchor` (`drawing.rs:1222`) checks only `Target::entity`, the first curve, and
+  `Draft::constrain` drops the second `Coincident` with a debug log, so the point sits at the old
+  crossing held to one curve. Check every entity of `Target::involved`. Done when undoing the
+  second curve steps the shape back (builder).
+- [low · easy] Cut writes the clipboard and clears the selection before its removal is known to
+  apply (`viewport.rs:5690`): cutting a line a revolve uses as its axis is refused
+  (`EditError::EntityInUse`) but the selection is gone and the clipboard replaced. Check the
+  removal first. Done when the refused cut keeps both (builder).
+- [low · easy] Cut and Copy read the displayed sketch (`viewport.rs:5574`), which misses texts,
+  gears and constraints added since the last good solve, so cutting a line whose end anchors such a
+  text takes the anchor and the text, and the clip leaves out new constraints. Use the definition
+  for `with_their_points` and `Sketch::clip`. Done when cutting under a failing solve keeps a text's
+  anchor (builder).
+- [low · easy] After a drag whose last frame was blocked, the kept notice compares the last wanted
+  pose with the last good solve (`drag_solver.rs:544`, `Active::posing` set by every `Move`), so
+  scaling a text says a parameter kept its height when none sets it. Keep the posing of the solve
+  that produced `latest`. Done when a blocked last frame posts no kept notice (builder).
+- [low · easy] With glyphs hidden (Alt+G) the keyboard highlight still steps through every
+  constraint (`step_highlight`, `viewport.rs:5826`), so Space selects an undrawn constraint and
+  Delete removes it. Leave non-dimension constraints out, or force the highlighted glyph shown. Done
+  when stepping with glyphs hidden reaches dimensions only (builder).
 
 ## Interface
 
@@ -500,6 +572,18 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   `system_settings::store` (`system_settings.rs:53`) writes atomics and wakes nothing, so a change
   in the desktop, or its first answer at startup, shows only at the next mouse or key event. Wake
   the event loop on a change. Done when a stored change requests a redraw (builder).
+- [medium · easy] Clicking Undo or Redo while a feature value field holds typed text redoes the
+  undone step: the field commits as it loses focus in the same frame, the toolbar's `Undo` is pushed
+  first (`app.rs:867`, panels at `:1053`) and the field's whole-kind `SetFeatureKind`, built from
+  the document before the undo, applies after it, putting the undone value back and clearing redo
+  while the notice says "Undid …". Let the commit run first or drop it, or refuse an `Apply` built
+  on an older revision. Done when a UI test typing in a field and clicking Undo undoes the step
+  and keeps or drops the typed value visibly (builder).
+- [medium · easy] Fit view and the spoken position read the committed bodies while a move or
+  feature draft is drawn elsewhere (`model_bounds`, `scene.rs:4082`; `scene_description.rs:296`),
+  so a body previewed 500 mm away stays out of the fitted view. Fit the placed and drafted meshes
+  while they are drawn. Done when a UI test typing a large Move offset and fitting frames the moved
+  body (builder).
 - [low · easy] A rename left in error outlives its feature (`panels.rs:112`, pruned nowhere), so
   after deleting or undoing it the Features section is forced open every frame. Prune `renaming`
   and `renaming_group` with the chosen rows. Done when deleting a feature mid-rename lets the
@@ -553,6 +637,34 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 - [low · easy] The accessible item list stops at 400 without saying so
   (`scene_description.rs:22`). Add an item counting the rest. Done when a 500-entity sketch's list
   says 100 more (builder).
+- [low · easy] Escape in a text field of Model properties or a parameter's Note closes the dialog
+  and drops everything typed (`model_properties.rs:100`, `parameter_table.rs:1252`), which
+  `app-files.md` documents. Let the first Escape leave the field (`widgets::escape_cancels`) and a
+  second close, or ask before dropping typed notes, and update the rule. Done when Escape in Notes
+  keeps the dialog (builder).
+- [low · easy] Ctrl+Tab and Ctrl+Page Up/Down in `widgets::tabs` change the tab without moving
+  focus (`widgets.rs:2475`), so the next arrow steps from the old tab, against `app-look.md`. Move
+  the focus with the selection. Done when Ctrl+Tab then Right goes to the third tab (builder).
+- [low · easy] A Close click in Configurations is lost when a cell commits in the same frame
+  (`configurations.rs:253`, `outcome.or(footer)`), so the dialog needs a second click. Act on both.
+  Done when typing in a cell and clicking Close closes (builder).
+- [low · easy] Alt+N while choosing a plane does nothing and says nothing (`toolbar.rs:470` returns
+  before `invoke`). Run it as Cancel new sketch, or refuse it in words. Done when Alt+N stops
+  choosing (builder).
+- [low · easy] An armed Zoom to box survives opening another model (`forget_document` keeps
+  `box_zoom`), so the first click there selects nothing. Clear it. Done when a new model starts
+  unarmed (builder).
+- [low · easy] Delete and Backspace on a picked sheet annotation (`sheet_canvas.rs:281`, before
+  `dispatch`) and while drawing are read raw, past the keymap, so Delete rebound to another command
+  still deletes there. Read them through `DeleteSelection`'s bindings, or warn when Delete or
+  Backspace is rebound. Done when a rebound Delete runs its new command on the sheet (builder).
+- [low · easy] User themes beyond the 64th file are dropped without a word
+  (`caditor-file/src/themes.rs:84`), and choosing one then says the file does not exist
+  (`themes.rs:814`). Count what was left out and say so. Done when the 65th theme gets a callout
+  (builder).
+- [low · easy] Undo and Redo failures read "..": `"Could not undo: {error}. {HISTORY_KEPT}"`
+  (`model.rs:1425`) after errors that end in a period. Trim it. Done when `ParameterInUse` reads one
+  period (builder).
 
 ## STEP import
 
