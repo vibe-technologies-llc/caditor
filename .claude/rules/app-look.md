@@ -616,7 +616,10 @@ paths:
   “Create Fillet 2”.", "Redid …", or one line for several ("Undid 3 steps, back to before “…”.", a
   jump in Undo history). It is a passing notice (`Model::show_passing`): shown only when no notice
   stands or the one standing is itself passing, so a failed save is never replaced, and never
-  recorded in Recent messages. Any other model action later in the batch drops it. A failed save's
+  recorded in Recent messages. Any other model action later in the batch drops it. An `Action::Apply`
+  the interface built in the same frame, after an undo or redo that moved the revision, is dropped:
+  it was built on the document from before the step (a feature field committing as the click on Undo
+  takes its focus), and applying it would put the undone value back and clear redo. A failed save's
   notice likewise stays on the bar while it stands: an info notice sent through `Model::set_notice`
   (the size readout's "Copied …", a quiet toggle) is recorded in Recent messages but does not
   replace it. A drawing tool's

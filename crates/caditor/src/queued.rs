@@ -179,6 +179,14 @@ impl Queue {
         }
     }
 
+    pub fn follow_readings(&mut self, from: u64, to: u64) {
+        if let Some((_, basis)) = &mut self.held
+            && basis.revision == from
+        {
+            basis.revision = to;
+        }
+    }
+
     pub fn take_due(
         &mut self,
         session: u64,
@@ -267,6 +275,20 @@ mod tests {
 
         queue.hold(moving(), 1, 5);
         queue.follow(5, 6);
+
+        assert!(queue.current(1, 6).is_none());
+    }
+
+    #[test]
+    fn any_queued_action_follows_the_readings_the_awaited_recompute_brought() {
+        let mut queue = Queue::default();
+
+        queue.hold(moving(), 1, 4);
+        queue.follow_readings(4, 5);
+
+        assert!(queue.current(1, 5).is_some());
+
+        queue.follow_readings(4, 6);
 
         assert!(queue.current(1, 6).is_none());
     }

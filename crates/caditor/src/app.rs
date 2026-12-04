@@ -2232,6 +2232,8 @@ pub fn perform(
 ) -> bool {
     let since = model.undo_mark();
     let notice_before = model.notice().cloned();
+    let mut from_view = actions.len();
+    let mut history_moved = false;
     let mut queue = VecDeque::from(actions);
     let mut stepped = Stepped::default();
 
@@ -2240,7 +2242,11 @@ pub fn perform(
         queue.push_back(Action::Cloud(CloudCommand::Send(shipment)));
     }
     while let Some(action) = queue.pop_front() {
+        let built_on_the_view = from_view > 0;
+
+        from_view = from_view.saturating_sub(1);
         match action {
+            Action::Apply(_) if built_on_the_view && history_moved => {}
             Action::Cloud(command) => queue.extend(workspace.cloud.run(command)),
             Action::Assistant(command) => {
                 let mut follow = Vec::new();
@@ -2302,6 +2308,7 @@ pub fn perform(
                 let before = model.revision();
 
                 model.perform(Action::Undo);
+                history_moved |= model.revision() != before;
                 stepped.note(Way::Undone, label.filter(|_| model.revision() != before));
             }
             Action::UndoStep(back) => {
@@ -2309,6 +2316,7 @@ pub fn perform(
                 let before = model.revision();
 
                 model.perform(Action::UndoStep(back));
+                history_moved |= model.revision() != before;
                 stepped.note(Way::Undone, label.filter(|_| model.revision() != before));
             }
             Action::Redo => {
@@ -2316,6 +2324,7 @@ pub fn perform(
                 let before = model.revision();
 
                 model.perform(Action::Redo);
+                history_moved |= model.revision() != before;
                 stepped.note(Way::Redone, label.filter(|_| model.revision() != before));
             }
             other => {

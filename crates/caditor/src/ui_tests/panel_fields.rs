@@ -878,3 +878,40 @@ fn a_caption_whose_value_is_an_expression_says_why_it_does_not_drag() {
     assert_eq!(end_distance(&harness, extrude), held);
     assert_eq!(harness.model.undo_steps().count(), steps);
 }
+
+#[test]
+fn clicking_undo_while_a_value_is_typed_undoes_the_step_and_leaves_it_to_redo() {
+    let mut harness = Harness::new();
+
+    let extrude = open_extrusion(&mut harness);
+
+    harness.type_into_field(distance_field(extrude), "20 mm");
+    harness.settle();
+
+    let committed = end_distance(&harness, extrude);
+
+    harness.type_into_field(distance_field(extrude), "30 mm");
+    harness.settle();
+
+    let undone_label = harness.model.undo_label().map(str::to_owned);
+    let typed = end_distance(&harness, extrude);
+
+    harness.focus_field(distance_field(extrude));
+    harness.key(Key::A, Modifiers::COMMAND);
+    harness.events.push(Event::Text("40 mm".to_owned()));
+    harness.frame();
+    harness.click_lowest("Undo");
+    harness.settle();
+
+    let after = end_distance(&harness, extrude);
+
+    assert_ne!(committed, typed);
+    assert_eq!(after, committed);
+    assert!(harness.model.redo_label().is_some());
+    assert_eq!(harness.model.redo_label().map(str::to_owned), undone_label);
+
+    harness.click_lowest("Redo");
+    harness.settle();
+
+    assert_eq!(end_distance(&harness, extrude), typed);
+}

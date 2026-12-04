@@ -2140,11 +2140,14 @@ impl Model {
                 self.evaluation = update.evaluation;
                 self.evaluation_generation += 1;
                 self.evaluated_revision = Some(update.revision);
-                if update.revision == self.revision()
-                    && self.editor.follow_readings(&self.evaluation)
-                {
-                    self.dirty = self.dirty && self.differs_from_saved();
-                    self.evaluated_revision = Some(self.revision());
+                if update.revision == self.revision() {
+                    let before = self.revision();
+
+                    if self.editor.follow_readings(&self.evaluation) {
+                        self.dirty = self.dirty && self.differs_from_saved();
+                        self.evaluated_revision = Some(self.revision());
+                        self.queued.follow_readings(before, self.revision());
+                    }
                 }
                 self.parameters.take_readings(&self.evaluation.parameters);
                 self.display.sketches.forget();

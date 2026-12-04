@@ -287,8 +287,9 @@ paths:
 - `Model` keeps one `queued::Queue`: a newer queued action replaces it. It is held only while what
   it waits for runs (`Model::awaits`: a recompute, or a constraint trial); otherwise the refusal is
   a warning notice saying what to do first (`Queued::refusal`). It carries the session and
-  revision it was queued on and is dropped, never run, once either changes; the one change it
-  survives is the verdict of the trial it waited for (`Queue::follow`). `app::perform` takes it
+  revision it was queued on and is dropped, never run, once either changes; the changes it
+  survives are the verdict of the trial it waited for (`Queue::follow`) and the readings the awaited
+  recompute's evaluation brings (`Queue::follow_readings`, any kind). `app::perform` takes it
   once nothing it waits for runs (`Model::take_due`) and reruns it: a command through
   `Workspace::deferred_commands` (so its own `invoke` reads the selection and model afresh), an
   `EditingCommand`, or the typed text; `perform` then asks for a frame.

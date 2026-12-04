@@ -1,14 +1,24 @@
 use caditor_document::{Blend, BlendKind, ChamferForm, FeatureId, FeatureKind, FilletSizing};
-use caditor_geometry::{Plane, Point2};
+use caditor_geometry::{Plane, Point2, Point3};
 use caditor_sketch::Sketch;
-use egui::{Key, Modifiers};
+use egui::{Id, Key, Modifiers};
 
-use super::{Harness, extruded_plate, rectangle, run_from_palette};
-use crate::files::{FileCommand, GuardChoice};
+use super::{Harness, extruded_plate, rectangle, run_from_palette, vertex_at};
+use crate::{
+    editing::EditingCommand,
+    files::{FileCommand, GuardChoice},
+    measurement_tools,
+    model::Action,
+    units::Units,
+};
 
 fn side_body_without_a_shape(harness: &mut Harness) -> FeatureId {
     extruded_plate(harness);
 
+    side_body_while_evaluations_are_held(harness)
+}
+
+fn side_body_while_evaluations_are_held(harness: &mut Harness) -> FeatureId {
     let mut sketch = Sketch::new(Plane::XY);
 
     rectangle(&mut sketch, Point2::new(60.0, 0.0), Point2::new(80.0, 20.0));
@@ -195,4 +205,53 @@ fn quitting_drops_a_queued_command_so_the_recompute_landing_while_closing_change
     assert!(dropped);
     assert_eq!(moves(&harness), 0);
     assert_eq!(harness.model.revision(), revision);
+}
+
+#[test]
+fn a_queued_command_starts_when_the_recompute_it_awaits_moves_a_measured_parameter() {
+    let mut harness = Harness::new();
+
+    let (plate, _) = extruded_plate(&mut harness);
+    let far_point = Point3::new(40.0, 40.0, 10.0);
+    let corner = vertex_at(&harness, plate, Point3::ZERO);
+
+    let far = vertex_at(&harness, plate, far_point);
+
+    harness.key(Key::I, Modifiers::NONE);
+    harness.frame();
+    harness.select([corner, far]);
+
+    let expected = Units::default().measured_length(Point3::ZERO.distance(far_point));
+
+    harness.wait_until("the distance is measured", |harness| {
+        harness.shows(&expected)
+    });
+    harness.click_button("More for Distance");
+    harness.show_new_windows();
+    harness.click(measurement_tools::KEEP);
+    harness.settle();
+    harness.frame();
+
+    let side = side_body_while_evaluations_are_held(&mut harness);
+
+    harness.perform(Action::Editing(EditingCommand::OpenSolid(plate)));
+    harness.type_into_field(Id::unique(("solid-field", "distance", plate)), "20 mm");
+    harness.frame();
+    harness.key(Key::Escape, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+
+    ask_to_move(&mut harness, side);
+
+    let waiting = harness.model.queued().is_some();
+    let meanwhile = moves(&harness);
+
+    harness.model.hold_evaluations(false);
+    harness.settle();
+
+    assert!(waiting);
+    assert_eq!(meanwhile, 0);
+    assert!(harness.model.queued().is_none());
+    assert_eq!(moves(&harness), 1);
+    assert!(harness.workspace.editing.solid().is_some());
 }
