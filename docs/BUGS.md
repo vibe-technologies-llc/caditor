@@ -206,17 +206,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   time while labelling a snap to its own follower. Leave the points the grab drags along out of the
   targets. Done when a UI test grabbing such a point in 1 to 2 point steps follows the pointer
   (builder).
-- [low · easy] The waiting note "type to carry on" shows for the Move, Rotate, Scale, label and
-  handle fields, where typing does not carry on. Word it per field. Done when those fields say what
-  carries on (builder).
-- [low · medium] A typed Move, Rotate or Scale queued while the sketch recomputes can be entered
-  again on the next transform (`resubmitted`, `viewport.rs:6478`, read at 6385, 6444 and 6574),
-  in the frame between `DropQueued` and `run_due`. Tie the resubmitted text to its field. Done
-  when a new transform after a dropped queue starts empty (builder).
-- [low · easy] Project every curve, Intersect body and Project the outline are not offered while
-  Trim or a gathering modify tool is active (`viewport.rs:4992`), and their refusal says they work
-  "only while a sketch is edited". Offer them, or say to leave the tool. Done when the palette
-  under Trim gives the right reason (builder).
 - [low · easy] Rotate and Scale's pivot (`sketch_drag::extent_centre`, `sketch_drag.rs:1115`)
   counts a text or gear by its anchor or centre, though `app-sketching.md` says their extent
   counts. Fold their half extents in, or correct the rule. Done when the pivot of a text and a point
@@ -235,19 +224,9 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   pose with the last good solve (`drag_solver.rs:544`, `Active::posing` set by every `Move`), so
   scaling a text says a parameter kept its height when none sets it. Keep the posing of the solve
   that produced `latest`. Done when a blocked last frame posts no kept notice (builder).
-- [low · easy] With glyphs hidden (Alt+G) the keyboard highlight still steps through every
-  constraint (`step_highlight`, `viewport.rs:5826`), so Space selects an undrawn constraint and
-  Delete removes it. Leave non-dimension constraints out, or force the highlighted glyph shown. Done
-  when stepping with glyphs hidden reaches dimensions only (builder).
 
 ## Interface
 
-- [medium · easy] Alt+digit view shortcuts also type their digit: `dispatch` (`commands.rs:3418`)
-  drops a taken key's `Event::Text` only without Alt, and egui-winit suppresses text only for Ctrl
-  and Command, so Alt+1 for the front view also opens the typed-point field with "1"
-  (`typed_point::open_from_typing`) while drawing, or overwrites an open feature's value. Drop the
-  text of every taken chord. Done when Alt+Num1 with the Line tool leaves the field closed
-  (builder).
 - [medium · easy] A tree row dragged and released over Parameters or Principal reorders the feature:
   `drag_and_drop` (`feature_tree.rs:856`) measures the drop against `ui.clip_rect()`, the whole
   panel's scroll shared with those sections. Cancel a drop outside the feature rows. Done when a
@@ -294,10 +273,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 - [low · easy] The tree's cached Hide others offer ignores the principal view (`OfferBasis`,
   `feature_tree.rs:3024`, while `visibility.rs:815` reads it). Add it to the basis. Done when
   changing the principal view updates the offer (builder).
-- [low · easy] A loaded keymap keeps colliding bindings (`Keymap::from_settings`,
-  `commands.rs:3126`), the earlier command in `Command::all` winning, so a user's binding can lose
-  to a later default. Prefer overrides, or settle collisions at load with a notice. Done when
-  `keys.model.loft = ["Alt+E"]` makes Alt+E Loft (builder).
 - [low · easy] Cancelled and Stopped recomputes hide the failed and waiting pills and the bodies
   being prepared with their Cancel (`status_bar.rs:474`). Draw them beside those pills. Done when a
   cancelled recompute keeps "1 feature failed" (builder).
@@ -344,16 +319,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 - [low · easy] A Close click in Configurations is lost when a cell commits in the same frame
   (`configurations.rs:253`, `outcome.or(footer)`), so the dialog needs a second click. Act on both.
   Done when typing in a cell and clicking Close closes (builder).
-- [low · easy] Alt+N while choosing a plane does nothing and says nothing (`toolbar.rs:470` returns
-  before `invoke`). Run it as Cancel new sketch, or refuse it in words. Done when Alt+N stops
-  choosing (builder).
-- [low · easy] An armed Zoom to box survives opening another model (`forget_document` keeps
-  `box_zoom`), so the first click there selects nothing. Clear it. Done when a new model starts
-  unarmed (builder).
-- [low · easy] Delete and Backspace on a picked sheet annotation (`sheet_canvas.rs:281`, before
-  `dispatch`) and while drawing are read raw, past the keymap, so Delete rebound to another command
-  still deletes there. Read them through `DeleteSelection`'s bindings, or warn when Delete or
-  Backspace is rebound. Done when a rebound Delete runs its new command on the sheet (builder).
 - [low · easy] User themes beyond the 64th file are dropped without a word
   (`caditor-file/src/themes.rs:84`), and choosing one then says the file does not exist
   (`themes.rs:814`). Count what was left out and say so. Done when the 65th theme gets a callout
