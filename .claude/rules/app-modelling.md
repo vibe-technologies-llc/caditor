@@ -1016,7 +1016,8 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   creates in one transaction a hidden sketch on that face holding one point and the hole: the point
   inside the face farthest from its edges and holes (`deepest_point`, a refined grid search over the
   sampled loops, ties to the middle of its bounds), with a notice saying how to move it
-  (`hole_tools::create_on_face`).
+  (`hole_tools::create_on_face`). A face whose bounds' middle and 17 by 17 grid all miss it (a thin
+  slanted L) is refused as `HoleToolError::TooThin`, in words of its own rather than as curved.
 - With one curved face selected (`HoleStart::CurvedFace`, `hole_on_curve.rs`) the transaction also makes
   a hidden datum point at a spot on the face (its boundary's mean projected onto it) and a hidden datum
   plane touching the face nearest that point (`PlaneThrough::TangentAt`); the hidden sketch lies on that
@@ -1057,8 +1058,8 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   used by exactly one of those constraints. The placement lives wholly in the hidden sketch (no
   record added, the file format is the sketch's) and the hole follows its sources as any projection
   does. A sketch drawn otherwise is placed by editing it, Placed on then only naming its face.
-- Placed on names the face the sketch lies on; while the sketch holds one point and no constraint
-  (`hole_tools::lone_point`) it also has Use selected or Choose in the view (`Slot::HolePlace`): a click
+- Placed on names the face the sketch lies on; while the sketch holds one point that is not projected
+  and no constraint (`hole_tools::lone_point`) it also has Use selected or Choose in the view (`Slot::HolePlace`): a click
   on a flat face while choosing (`hole_tools::place_click`, routed by `pick_action` with the pointer's
   ray) puts the point where the ray meets the face's plane, the keyboard highlight or Use selected at
   the face's middle; a face other than the sketch's re-attaches the sketch there (`SetSketchPlacement`)
@@ -1075,7 +1076,11 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   value using parameters is also held by a `HorizontalDistance` or `VerticalDistance` from the sketch
   origin holding the expression as a magnitude (negated on the negative side,
   `hole_placement::signed`, which also gives the field the expression back); a plain value typed over
-  it drops that dimension. The square's typed "x, y" goes the same way.
+  it drops that dimension. A value typed as `name = expression` is held through that dimension too,
+  whether it kept one or adds one, since `positioned` treats the naming marker (`field::naming_marker`)
+  as a parameter-using value and `substituting` reaches the added dimension; a negative named value
+  refuses (`HolePlacementError::NegativeNamed`), as the marker cannot carry the minus sign. The
+  square's typed "x, y" goes the same way.
 - A hole held by edges or Concentric has no Use selected under Placed on (that takes only
   `hole_tools::lone_point` sketches) and no place arrows along x and y (see the last bullet of this
   section for its handles). One measured from edges has a Measured from row

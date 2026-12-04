@@ -285,6 +285,11 @@ impl Transaction {
                     }
                 }
                 Edit::SetDimension { value, .. } => replace(value),
+                Edit::AddSketchConstraint { constraint, .. } => {
+                    if let Some(value) = constraint.dimension_mut() {
+                        replace(value);
+                    }
+                }
                 Edit::SetParameterExpression { expression, .. } => replace(expression),
                 _ => {}
             }

@@ -324,6 +324,14 @@ impl<T> FieldResponse<T> {
     }
 }
 
+pub fn naming_marker(expression: Expression) -> Expression {
+    Expression::Negate(Box::new(Expression::Negate(Box::new(expression))))
+}
+
+pub fn is_naming_marker(expression: &Expression) -> bool {
+    matches!(expression, Expression::Negate(inner) if matches!(**inner, Expression::Negate(_)))
+}
+
 pub fn naming_expression(text: &str) -> &str {
     Naming::split(text).map_or(text, |naming| naming.expression)
 }
@@ -1240,8 +1248,7 @@ impl NamedField<'_> {
             (Some(naming), Some(parameter)) => self.edit_parameter(parameter, &naming, parse),
             (Some(naming), None) => {
                 let expression = self.with_unit(parsed(naming.expression)?);
-                let marker =
-                    Expression::Negate(Box::new(Expression::Negate(Box::new(expression.clone()))));
+                let marker = naming_marker(expression.clone());
                 let holding = hold(marker.clone()).map_err(NamedEditError::Unheld)?;
                 let mut transaction = document.transaction(format!("Name {}", naming.name));
 

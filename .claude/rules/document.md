@@ -143,8 +143,8 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   change of kind: an owned parameter in a field of another caption and none of its own takes that
   caption; one the new kind no longer uses is released.
 - `TransactionBuilder::add_owned_parameter` inserts one. `Transaction::substituting` replaces an
-  exact expression wherever a `SetFeatureKind` (via `inlining::expressions_mut`), `SetDimension` or
-  `SetParameterExpression` holds it.
+  exact expression wherever a `SetFeatureKind` (via `inlining::expressions_mut`), `SetDimension`,
+  `SetParameterExpression` or an added sketch dimension (`AddSketchConstraint`) holds it.
 - `releasing(transaction, ids)` appends what named values become once applied: one nothing uses
   (`parameter_user_ids`, counting configurations as `parameter_users` does) is removed, users
   before what they use; any other loses its owner. A removal `RemoveParameter` refuses leaves the

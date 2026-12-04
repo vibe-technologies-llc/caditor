@@ -8,7 +8,8 @@ makes the hole just as selecting that face first would. Escape or **Cancel** sto
 making anything.
 
 - With one flat face selected, it puts a hole on the face, on solid material away from its edges,
-  in a hidden sketch. While it is open, drag the square at its centre to move it on the face, or
+  in a hidden sketch. A face too thin or narrow for that to be found says so; sketch the hole's
+  point on it instead. While it is open, drag the square at its centre to move it on the face, or
   an arrow to move it along one direction; the arrow at the bottom of a blind hole drags its
   depth (dragged up past the top, the hole drills the other way) and the one at its rim, between the two moving arrows, its diameter (making the size
   Custom); a counterbore has arrows for its diameter at the mouth and its depth on the wall, a
@@ -25,7 +26,7 @@ making anything.
   With the pointer on a handle, type a value (or x, y for the square) and press Enter. Its panel's
   **Placed on** row moves it too: **Choose in the view** and click where the hole goes on any flat
   face, or type its **Position X** and **Position Y** on the face. A position typed with
-  [parameters](parameters), such as `width / 2`, keeps following them, and a plain number typed there lets go of the expression. Dragging the
+  [parameters](parameters), such as `width / 2`, keeps following them, and a plain number typed there lets go of the expression. Typing `w = 20 mm` there names the position as a new parameter `w`; give a negative position as `-w` once `w` exists. Dragging the
   handle of a hole whose position is just one [parameter](parameters) on each axis (`spot`, not
   `spot * 2`) changes that parameter, and the hover names it; a position built from several
   parameters is moved from its fields only.

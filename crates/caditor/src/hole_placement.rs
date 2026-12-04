@@ -57,6 +57,11 @@ pub enum HolePlacementError {
     EndOn,
     #[error("The hole is centred on an edge or point; stop that before measuring it from edges")]
     Concentric,
+    #[error(
+        "A negative position cannot be named as typed; name its distance as a positive value, \
+         then type a minus sign before the name"
+    )]
+    NegativeNamed,
     #[error("The hole is already measured from two edges; remove one first")]
     TwoEdges,
     #[error("The hole is already measured from that")]
@@ -953,8 +958,14 @@ pub fn positioned(
             at.y = millimetres;
         }
 
+        let naming = field::is_naming_marker(value);
+
+        if naming && millimetres < 0.0 {
+            return Err(HolePlacementError::NegativeNamed);
+        }
+
         let magnitude = signed(value, millimetres < 0.0);
-        match (value.parameters().is_empty(), held) {
+        match (value.parameters().is_empty() && !naming, held) {
             (true, None) => {}
             (true, Some(held)) => freed.push(held.constraint),
             (false, Some(held)) => dimensions.push(Dimensioned::Kept(held.constraint, magnitude)),

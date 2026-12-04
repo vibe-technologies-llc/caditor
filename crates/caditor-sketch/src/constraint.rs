@@ -297,7 +297,7 @@ impl Constraint {
         }
     }
 
-    pub(crate) fn dimension_mut(&mut self) -> Option<&mut Expression> {
+    pub fn dimension_mut(&mut self) -> Option<&mut Expression> {
         match self {
             Self::Distance { value, .. }
             | Self::HorizontalDistance { value, .. }

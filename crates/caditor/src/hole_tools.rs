@@ -88,6 +88,11 @@ pub enum HoleToolError {
     Attachment(crate::sketch_placement::AttachmentError),
     #[error("{}", sketch_placement::NOT_FLAT)]
     NotFlat,
+    #[error(
+        "That face is too thin or too narrow to find a spot for the hole in its middle; \
+         choose a wider face, or drill the hole from a sketch with a point on this one"
+    )]
+    TooThin,
     #[error("The hole no longer exists")]
     Gone,
     #[error("The hole's sketch holds more than one free point; edit the sketch to move its points")]
@@ -382,7 +387,7 @@ pub fn create_on_face(
     let document = model.document();
     let (attachment, plane) = sketch_placement::sketch_face_at(model, face, document.bar_index())
         .map_err(HoleToolError::Attachment)?;
-    let middle = face_middle(model, face, &plane).ok_or(HoleToolError::NotFlat)?;
+    let middle = middle_in_face(model, face, &plane)?;
     let sketch_name = editing::next_sketch_name(document);
     let name = editing::next_feature_name(document, TITLE);
     let mut sketch = Sketch::new(plane);
@@ -414,9 +419,14 @@ pub fn create_on_face(
 }
 
 pub fn face_middle(model: &Model, face: FaceChoice, plane: &Plane) -> Option<Point2> {
-    let body = bodies::shown(model.evaluation(), face.body)?;
-    let id = bodies::find_face(body, face.face)?;
-    middle_of(&body.solid, id, plane)
+    middle_in_face(model, face, plane).ok()
+}
+
+fn middle_in_face(model: &Model, face: FaceChoice, plane: &Plane) -> Result<Point2, HoleToolError> {
+    let body = bodies::shown(model.evaluation(), face.body).ok_or(HoleToolError::NotFlat)?;
+    let id = bodies::find_face(body, face.face).ok_or(HoleToolError::NotFlat)?;
+
+    middle_of(&body.solid, id, plane).ok_or(HoleToolError::TooThin)
 }
 
 pub fn middle_of(solid: &Solid, id: FaceId, plane: &Plane) -> Option<Point2> {
@@ -595,7 +605,9 @@ pub fn lone_point(document: &Document, hole: &Hole) -> Option<LonePoint> {
 
     let mut entities = sketch.entities();
     match (entities.next(), entities.next()) {
-        (Some((entity, Entity::Point(at))), None) => Some(LonePoint { entity, at: *at }),
+        (Some((entity, Entity::Point(at))), None) if !sketch.is_projected(entity) => {
+            Some(LonePoint { entity, at: *at })
+        }
         _ => None,
     }
 }
@@ -653,7 +665,7 @@ fn placed(
         Some(ray) => {
             frame.to_local(ray.at(ray.intersect_plane(&frame).ok_or(HoleToolError::Missed)?))
         }
-        None => face_middle(model, face, &frame).ok_or(HoleToolError::NotFlat)?,
+        None => middle_in_face(model, face, &frame)?,
     };
     let mut transaction = document.transaction(format!("Move {name}"));
 
@@ -740,6 +752,15 @@ mod tests {
 
     use super::deepest_point;
 
+    const THIN_SLANTED_L: [(f64, f64); 6] = [
+        (0.0, 0.0),
+        (37.59, 32.969),
+        (37.458, 33.12),
+        (0.018, 0.282),
+        (-32.819, 37.722),
+        (-32.969, 37.590),
+    ];
+
     fn outline(corners: &[(f64, f64)]) -> Vec<[Point2; 2]> {
         let points: Vec<Point2> = corners.iter().map(|(x, y)| Point2::new(*x, *y)).collect();
         points
@@ -815,5 +836,12 @@ mod tests {
         let in_the_gap = (20.0..=40.0).contains(&point.x) && point.y > 20.0;
 
         assert!(!in_the_gap, "{point:?}");
+    }
+
+    #[test]
+    fn a_thin_slanted_l_leaves_no_spot_for_the_search_to_find() {
+        let l_shape = outline(&THIN_SLANTED_L);
+
+        assert_eq!(deepest_point(&l_shape), None);
     }
 }

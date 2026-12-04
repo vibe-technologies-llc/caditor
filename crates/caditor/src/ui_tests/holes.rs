@@ -1522,3 +1522,157 @@ fn an_open_hole_on_the_edge_of_a_face_previews_only_what_it_cuts_from_the_body()
     assert!(previewed.max().z < 10.0 + 1e-6, "{previewed:?}");
     assert!(previewed.max().x > 2.9, "{previewed:?}");
 }
+
+#[test]
+fn a_hole_centred_on_a_projected_point_is_no_lone_free_point_and_offers_no_place_handles() {
+    let mut harness = Harness::new();
+
+    let (_, top) = extruded_plate(&mut harness);
+    let mut transaction = harness.document().transaction("References");
+
+    let spot = transaction.add_feature("Spot", datum_spot(&harness, ["30 mm", "15 mm", "10 mm"]));
+
+    harness.perform(Action::Apply(transaction.finish()));
+    harness.settle();
+
+    let hole = open_hole_on(&mut harness, top);
+    let place = Handle::Place(crate::move_manipulator::PlaceGrip::OnPlane);
+
+    assert!(
+        crate::hole_tools::lone_point(harness.document(), &open_hole(&harness, hole)).is_some()
+    );
+    assert!(
+        harness
+            .workspace
+            .viewport
+            .handle_position(place, 0.0)
+            .is_some()
+    );
+
+    harness.select([Pickable::Datum(spot)]);
+    harness.click(crate::hole_panel::CENTRE_SELECTED);
+    harness.settle();
+    harness.select([]);
+    harness.workspace.viewport.advance(CAMERA_SETTLE);
+    harness.frame();
+
+    assert_eq!(
+        harness.model.undo_label(),
+        Some("Make Hole 1 centred on a point")
+    );
+    assert!(
+        crate::hole_tools::lone_point(harness.document(), &open_hole(&harness, hole)).is_none()
+    );
+    assert!(
+        harness
+            .workspace
+            .viewport
+            .handle_position(place, 0.0)
+            .is_none()
+    );
+}
+
+#[test]
+fn a_hole_s_position_takes_a_name_and_an_expression_and_adds_the_parameter() {
+    let mut harness = Harness::new();
+
+    let (_, top) = extruded_plate(&mut harness);
+    let hole = open_hole_on(&mut harness, top);
+    let sketch = open_hole(&harness, hole).sketch;
+    let point = harness
+        .sketch(sketch)
+        .entities()
+        .find_map(|(id, entity)| matches!(entity, Entity::Point(_)).then_some(id))
+        .expect("the hole's sketch holds its point");
+
+    let field = |axis: usize| Id::unique(("hole-position", hole, point, axis));
+
+    harness.type_into_field(field(0), "w = 12 mm");
+    harness.settle();
+
+    assert_eq!(harness.expression_text("w"), "12 mm");
+    assert!(
+        placed_holes(&harness, hole)[0]
+            .1
+            .distance(Point3::new(12.0, 20.0, 10.0))
+            < 1e-6
+    );
+
+    harness.type_into_field(field(0), "w = 15 mm");
+    harness.settle();
+
+    assert_eq!(harness.expression_text("w"), "15 mm");
+    assert!(
+        placed_holes(&harness, hole)[0]
+            .1
+            .distance(Point3::new(15.0, 20.0, 10.0))
+            < 1e-6
+    );
+
+    harness.type_into_field(field(1), "d = 8 mm");
+    harness.settle();
+
+    assert_eq!(harness.expression_text("d"), "8 mm");
+    assert!(
+        placed_holes(&harness, hole)[0]
+            .1
+            .distance(Point3::new(15.0, 8.0, 10.0))
+            < 1e-6
+    );
+    assert_eq!(harness.model.evaluation().failed_count(), 0);
+}
+
+#[test]
+fn a_thin_flat_face_the_middle_search_misses_is_refused_as_too_thin_not_as_curved() {
+    let mut harness = Harness::new();
+    let mut sketch = Sketch::new(Plane::XY);
+    let corners = [
+        Point2::new(0.0, 0.0),
+        Point2::new(37.59, 32.969),
+        Point2::new(37.458, 33.12),
+        Point2::new(0.018, 0.282),
+        Point2::new(-32.819, 37.722),
+        Point2::new(-32.969, 37.590),
+    ];
+
+    for (index, corner) in corners.iter().enumerate() {
+        sketch.add_line(*corner, corners[(index + 1) % corners.len()]);
+    }
+    harness.add_sketch(sketch);
+    harness.select([]);
+    harness.click_tool("Extrude");
+    harness.settle();
+    harness.key(Key::Escape, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+
+    let top = harness
+        .built()
+        .picks
+        .pickables()
+        .find(|pickable| {
+            pickable.describe(harness.document(), harness.model.evaluation())
+                == "Extrude 1 › Extrude 1 end face"
+        })
+        .expect("the top face is pickable");
+
+    harness.select([top]);
+
+    let start = crate::hole_tools::start(
+        &harness.model,
+        harness.workspace.viewport.selection(),
+        &harness.workspace.editing,
+    )
+    .unwrap();
+    let notices: Vec<String> = crate::hole_tools::create_actions(&harness.model, start)
+        .into_iter()
+        .filter_map(|action| match action {
+            Action::Inform(notice) => Some(format!("{notice:?}")),
+            _ => None,
+        })
+        .collect();
+
+    assert_eq!(notices.len(), 1);
+    assert!(notices[0].contains("too thin"), "{notices:?}");
+    assert!(!notices[0].contains("is curved"), "{notices:?}");
+}

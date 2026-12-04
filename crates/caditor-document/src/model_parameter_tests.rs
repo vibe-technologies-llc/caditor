@@ -401,3 +401,42 @@ fn a_value_description_is_kept_on_one_line_and_bounded() {
         Err(EditError::ValueLabelTooLong(MAX_VALUE_LABEL_CHARS + 1))
     );
 }
+
+#[test]
+fn substituting_reaches_the_value_of_a_dimension_a_transaction_adds() {
+    let (document, extrusion) = block();
+
+    let sketch = extrusion_sketch(&document, extrusion);
+    let marker = Expression::Negate(Box::new(Expression::Negate(Box::new(
+        document.parse("12 mm").unwrap(),
+    ))));
+    let mut transaction = document.transaction("Hold");
+
+    transaction.add_sketch_constraint(
+        sketch,
+        caditor_sketch::Constraint::HorizontalDistance {
+            from: caditor_sketch::EntityId::ORIGIN,
+            to: caditor_sketch::EntityId::from_raw(1),
+            value: marker.clone(),
+        },
+    );
+
+    let replacement = Expression::Parameter(ParameterId::from_raw(7));
+    let (replaced, count) = transaction.finish().substituting(&marker, &replacement);
+
+    assert_eq!(count, 1);
+    assert!(matches!(
+        replaced.edits(),
+        [Edit::AddSketchConstraint { constraint, .. }] if constraint.dimension() == Some(&replacement)
+    ));
+}
+
+fn extrusion_sketch(document: &Document, extrusion: FeatureId) -> FeatureId {
+    let Some(FeatureKind::Solid(SolidFeature::Extrude(extrude))) =
+        document.feature(extrusion).map(|feature| &feature.kind)
+    else {
+        panic!("expected an extrusion");
+    };
+
+    extrude.sketch
+}
