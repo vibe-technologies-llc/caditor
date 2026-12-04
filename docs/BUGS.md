@@ -149,21 +149,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   did; `a_thin_slanted_l_leaves_no_spot_for_the_search_to_find` uses 41 degrees). Test points
   against the outline with the kernel's tolerance. Done when that test holds at 17 degrees too
   (builder).
-- [low · easy] Pressing a feature handle without moving can still change its value in two ways the
-  step rounding (`handle_snap::stepped_from`) does not cover: on the press frame `follow` snaps to
-  geometry within `Snap::holds`' magnet distance, so a value near an edge or face jumps onto it, and
-  the `limited` and `accepts` clamps run on a value already outside them, so one below a handle's
-  least step is raised. Unreproduced in a test. Leave the value as it was until the pointer moves.
-  Done when `ui_tests.rs`'s `press_without_moving` on a reach arrow beside a face and on a value
-  below the least step leaves the document unchanged (builder).
-
-## Technical drawings
-
-- [low · easy] A detail letter freed by deleting a detail on its own (`drawings_panel.rs`, the
-  detail's delete) is given to the next detail with the deleted one's dimensions, centre marks and
-  callouts, as sections were. Remove them in the same transaction through `forget_marks_on`, as a
-  section's deletion now does. Done when a new detail after deleting one has no annotations
-  (builder).
 
 ## Sketch solver
 
