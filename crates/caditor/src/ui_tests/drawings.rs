@@ -1358,6 +1358,81 @@ fn a_section_letter_freed_by_deleting_a_section_brings_no_marks_to_the_next() {
 }
 
 #[test]
+fn a_detail_letter_freed_by_deleting_a_detail_brings_no_marks_to_the_next() {
+    let mut harness = Harness::new();
+
+    extruded_plate(&mut harness);
+    run_from_palette(&mut harness, "New drawing");
+    harness.frame();
+    wait_for_views(&mut harness);
+
+    harness.click(ADD_DETAIL);
+    harness.frame();
+    wait_for_views(&mut harness);
+
+    let id = drawn(&harness).id;
+    let lost = EdgeName::from_digest(0xdead_beef);
+
+    let change = harness
+        .document()
+        .changing_drawing(id, "Add marks", |drawing| {
+            let dimension = drawing.new_annotation_id();
+            let note = drawing.new_annotation_id();
+
+            drawing.dimensions.push(DrawingDimension {
+                id: dimension,
+                view: DrawnView::Detail('A'),
+                measure: DimensionMeasure::Diameter(lost),
+                place: Point2::new(5.0, 5.0),
+                decimals: 2,
+                text_offset: 0.0,
+                tolerance: None,
+            });
+            drawing.notes.push(DrawingNote {
+                id: note,
+                text: "Keep me".to_owned(),
+                at: Point2::new(5.0, 5.0),
+                leader: Some(NoteLeader {
+                    view: DrawnView::Detail('A'),
+                    edge: lost,
+                }),
+            });
+        })
+        .unwrap();
+
+    harness.perform(Action::Apply(change));
+    harness.frame();
+
+    harness.click_button("Delete detail A");
+    harness.frame();
+
+    assert!(drawn(&harness).details.is_empty());
+    assert!(drawn(&harness).dimensions.is_empty());
+
+    harness.click(ADD_DETAIL);
+    harness.frame();
+
+    let drawing = drawn(&harness);
+
+    assert_eq!(drawing.details[0].letter, 'A');
+    assert!(drawing.dimensions.is_empty());
+    assert_eq!(drawing.notes.len(), 1);
+    assert_eq!(drawing.notes[0].text, "Keep me");
+    assert!(drawing.notes[0].leader.is_none());
+
+    harness.key(Key::Z, Modifiers::COMMAND);
+    harness.frame();
+    harness.key(Key::Z, Modifiers::COMMAND);
+    harness.frame();
+
+    let restored = drawn(&harness);
+
+    assert_eq!(restored.details.len(), 1);
+    assert_eq!(restored.dimensions.len(), 1);
+    assert!(restored.notes[0].leader.is_some());
+}
+
+#[test]
 fn a_rebound_delete_runs_its_new_command_and_no_longer_deletes_a_picked_annotation() {
     let mut harness = drawn_plate_in_view();
 

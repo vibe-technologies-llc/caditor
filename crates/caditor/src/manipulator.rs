@@ -523,6 +523,8 @@ pub struct Manipulating {
     pub feature: FeatureId,
     pub handle: Handle,
     drag: Drag,
+    grabbed: Ray,
+    pulled: bool,
 }
 
 impl Manipulating {
@@ -566,6 +568,8 @@ impl Manipulating {
             feature: manipulator.feature(),
             handle,
             drag,
+            grabbed: ray,
+            pulled: false,
         })
     }
 
@@ -579,6 +583,11 @@ impl Manipulating {
     }
 
     pub fn follow(&mut self, ray: Ray, free: bool, snap: Option<Snap>) -> bool {
+        self.pulled = self.pulled || ray != self.grabbed;
+        if !self.pulled {
+            return false;
+        }
+
         match &mut self.drag {
             Drag::Move(drag) => drag.follow(ray, free, snap),
             Drag::Reach(drag) => drag.follow(ray, free, snap),

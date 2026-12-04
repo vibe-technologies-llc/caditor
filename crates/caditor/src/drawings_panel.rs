@@ -1235,7 +1235,10 @@ fn details_rows(
                     model,
                     drawing.id,
                     "Delete detail view",
-                    |drawing| drawing.details.retain(|kept| kept.letter != letter),
+                    |drawing| {
+                        drawing.details.retain(|kept| kept.letter != letter);
+                        forget_marks_on(drawing, &[DrawnView::Detail(letter)]);
+                    },
                     actions,
                 );
             }

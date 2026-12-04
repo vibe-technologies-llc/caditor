@@ -1,4 +1,4 @@
-use caditor_document::{FeatureKind, MoveAxis, SolidFeature};
+use caditor_document::{FeatureId, FeatureKind, MoveAxis, SolidFeature};
 use caditor_expression::Expression;
 use caditor_geometry::{Plane, Point2};
 use caditor_sketch::{Entity, Sketch};
@@ -1270,6 +1270,107 @@ fn pressing_an_extrusion_arrow_without_moving_leaves_a_distance_off_the_step_alo
         .z;
 
     assert!((top - distance).abs() < 1e-9, "{top} for {distance}");
+}
+
+fn distance_text(harness: &Harness, extrude: FeatureId) -> String {
+    match harness.solid(extrude) {
+        SolidFeature::Extrude(caditor_document::Extrude {
+            extent:
+                caditor_document::ExtrudeExtent::OneSide {
+                    end: caditor_document::ExtrudeEnd::Distance(distance),
+                    ..
+                },
+            ..
+        }) => harness.document().expression_text(distance),
+        other => panic!("expected an extrusion by a distance, found {other:?}"),
+    }
+}
+
+fn top_of(harness: &Harness, feature: FeatureId) -> f64 {
+    harness
+        .model
+        .evaluation()
+        .body(feature)
+        .unwrap()
+        .bounding_box()
+        .unwrap()
+        .max()
+        .z
+}
+
+#[test]
+fn pressing_an_extrusion_arrow_without_moving_leaves_a_distance_below_the_least_step_alone() {
+    let mut harness = Harness::new();
+    let mut sketch = Sketch::new(Plane::XY);
+
+    rectangle(&mut sketch, Point2::new(0.0, 0.0), Point2::new(40.0, 40.0));
+    harness.add_sketch(sketch);
+    harness.select([]);
+    harness.click("Extrude");
+    harness.settle();
+    harness.workspace.viewport.advance(CAMERA_SETTLE);
+    harness.frame();
+
+    let extrude = open_solid(&harness);
+    let step = harness.workspace.viewport.manipulator_step().unwrap();
+    let distance = 0.4 * step;
+
+    harness.type_into_field(
+        Id::unique(("solid-field", "distance", extrude)),
+        &format!("{distance} mm"),
+    );
+    harness.settle();
+    harness.workspace.viewport.advance(CAMERA_SETTLE);
+    harness.frame();
+
+    let reach = Handle::Reach(crate::move_manipulator::Reach::Only);
+    let at = harness
+        .workspace
+        .viewport
+        .handle_position(reach, 0.0)
+        .expect("the distance arrow is shown");
+
+    press_without_moving(&mut harness, at);
+
+    assert!((top_of(&harness, extrude) - distance).abs() < 1e-9);
+}
+
+#[test]
+fn pressing_an_extrusion_arrow_beside_a_face_without_moving_leaves_the_distance_alone() {
+    let mut harness = Harness::new();
+
+    extruded_plate(&mut harness);
+
+    let tower = extrusion_above_plate(&mut harness, 10.0);
+
+    harness.workspace.viewport.advance(CAMERA_SETTLE);
+    harness.frame();
+
+    let step = harness.workspace.viewport.manipulator_step().unwrap();
+    let distance = 1.5 * step;
+
+    harness.type_into_field(
+        Id::unique(("solid-field", "distance", tower)),
+        &format!("{distance} mm"),
+    );
+    harness.settle();
+    harness.workspace.viewport.advance(CAMERA_SETTLE);
+    harness.frame();
+
+    assert_eq!(harness.workspace.viewport.manipulator_step(), Some(step));
+
+    let reach = Handle::Reach(crate::move_manipulator::Reach::Only);
+    let at = harness
+        .workspace
+        .viewport
+        .handle_position(reach, 0.0)
+        .expect("the distance arrow is shown");
+
+    let typed = distance_text(&harness, tower);
+
+    press_without_moving(&mut harness, at);
+
+    assert_eq!(distance_text(&harness, tower), typed);
 }
 
 #[test]

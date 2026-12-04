@@ -500,8 +500,9 @@ SVG or DXF. It is model content, worked out from the kernel's hidden lines, neve
   detail view puts a circle of a quarter of the parent's smaller side on the lower left corner of
   its box (where lines meet), on the first drawn view. Deleting a section deletes the details
   enlarging it in the same transaction, and with them the dimensions, centre marks and callouts
-  on the section and those details and the leaders of notes pointing into them, so the letter the
-  next section takes brings none of them back. A note being edited belongs to the drawing it was
+  on the section and those details and the leaders of notes pointing into them, and deleting a
+  detail removes the same marks on it in its own transaction, so the letter the next section or
+  detail takes brings none of them back. A note being edited belongs to the drawing it was
   opened on and closes when another is shown.
 - `sheet_canvas.rs` paints the plan in theme tokens (paper `raised`, lines `text`, hidden lines
   and hatching `text_muted`, hidden dashed, cutting lines chained with thick ends), fitted to the

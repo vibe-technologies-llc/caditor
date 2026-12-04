@@ -498,9 +498,10 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   pointing at the eye. A symmetric extrusion has one, on its forward side, whose drag grows the
   whole distance twice as fast. It drags like a move arrow (`manipulator.rs` holds both behind
   `Manipulator` and `Manipulating`): in steps counted from the grabbed value
-  (`handle_snap::stepped_from`, so pressing without moving changes nothing; the turn, value and place
-  handles round the same way), snapping to geometry (Ctrl drags freely; Value
-  handles below), previewed with the distance beside the pointer, committed on release as one edit
+  (`handle_snap::stepped_from`; the turn, value and place handles round the same way). Until the
+  pointer's ray differs from the one that grabbed the handle, `Manipulating::follow` does nothing,
+  so pressing without moving changes nothing: no snap and no clamp. Dragging snaps to geometry
+  (Ctrl drags freely; Value handles below), previewed with the distance beside the pointer, committed on release as one edit
   setting a measured distance of at least one step, dragging back through the start flips it
   (below). Arrows follow a typed distance's preview (`Model::draft_kind`,
   `Model::shown_parameters`).
