@@ -175,11 +175,13 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Sketching and expressions
 
-- [low · medium] Two splines sharing a stretch shorter than two sample steps of both (about 1/128
-  of each) are still searched as crossings by trim and break (`intersect::spline_spline`), so they
-  are cut where their polylines cross: two cubics with equal knots sharing the four control points
-  of one short span, and parting from it without crossing, are not cut there at all. A stretch
-  long on either spline, such as a short copy of a piece of a long one, is met at its ends.
+- [low · medium] A long stretch two splines share is cut where the curves leave the sketch's
+  tolerance, not at the knot where they part (`intersect::spline_overlaps`), so cubics parting
+  slowly from a shared span are trimmed and broken up to about 0.2 mm past its true end; short
+  stretches are now cut at their exact knots (`shared_pieces`). Snapping long runs to the knot is
+  not a plain snap: for near-coincident curves such as offsets it could move the cut by a whole
+  span. Done when a slowly parting shared span is cut at its knots and an offset pair keeps its
+  cuts.
 - [low · medium] A sketch's entity adders (`add_point` and the other infallible ones) still count
   into the unstorable range once the id counter reaches `FIRST_UNSTORABLE_ID`: only
   `add_constraint`, `add_text` and `add_parametric_gear` refuse as `SketchError::IdsExhausted`, and
