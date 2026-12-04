@@ -248,10 +248,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   (`typed_point::open_from_typing`) while drawing, or overwrites an open feature's value. Drop the
   text of every taken chord. Done when Alt+Num1 with the Line tool leaves the field closed
   (builder).
-- [medium · easy] The palette moves its highlight without scrolling to it (`palette.rs:667`
-  scrolls only for the arrows and page keys): Home, End and an edited query put it on a row out of
-  sight, whose name the detail line does not give, and Enter runs it. Scroll whenever the
-  highlight changes. Done when End then Enter runs a visible row (builder).
 - [medium · easy] A tree row dragged and released over Parameters or Principal reorders the feature:
   `drag_and_drop` (`feature_tree.rs:856`) measures the drop against `ui.clip_rect()`, the whole
   panel's scroll shared with those sections. Cancel a drop outside the feature rows. Done when a
@@ -302,9 +298,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   `commands.rs:3126`), the earlier command in `Command::all` winning, so a user's binding can lose
   to a later default. Prefer overrides, or settle collisions at load with a notice. Done when
   `keys.model.loft = ["Alt+E"]` makes Alt+E Loft (builder).
-- [low · easy] The palette ranks every command of a category first for a query naming it
-  (`palette.rs:847`, `fit` reads "Edit: Undo" as a start), shortest titles first. Rank category
-  prefixes below title starts. Done when "edit" lists Edit feature before Undo (builder).
 - [low · easy] Cancelled and Stopped recomputes hide the failed and waiting pills and the bodies
   being prepared with their Cancel (`status_bar.rs:474`). Draw them beside those pills. Done when a
   cancelled recompute keeps "1 feature failed" (builder).
