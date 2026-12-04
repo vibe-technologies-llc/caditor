@@ -134,11 +134,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Modelling
 
-- [medium · easy] Switching a pattern's Shape keeps its left-out instances (`pattern_panel.rs:446`
-  applies only `reshaped.kind`, `Panel::change` keeps `skipped`), against `app-modelling.md`, so
-  `[col,row]` keys of a linear grid leave out other copies of a circular, curve or points pattern
-  and the row counts them. Apply the whole reshaped pattern. Done when a UI test leaving a copy
-  out and switching Shape finds `skipped` empty (builder).
 - [medium · easy] A drawing import landing in the background closes what is open:
   `import::place_drawing` (`import.rs:138`) runs `EditingCommand::Enter`, which drops the open
   feature panel, its pick and a typed draft (`editing.rs:1064`), and the switch notice "Finished
@@ -238,10 +233,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 - [low · easy] A blend's Choose in the view adds nothing, silently, when the selected edges do not
   resolve on the body before the feature (`blend_panel.rs:404`, `blend_tools.rs:648`). Say how
   many were left out and why. Done when selecting an edge of a later feature warns (builder).
-- [low · easy] A pattern spacing switched between Each and Overall grows (`pattern_panel.rs:126`,
-  `respaced`): `10 mm` over four copies becomes `10 mm / 3` and back `10 mm / 3 * 3`. Undo a
-  `x * steps` or `x / steps` of the same steps. Done when the round trip returns `10 mm`
-  (builder).
 - [low · easy] A face whose middle and 17×17 grid miss it is refused as curved
   (`hole_tools.rs:385`, `deepest_point` mapped to `NotFlat`). Give it its own words. Done when a
   thin L-shaped flat face gets them (builder).
