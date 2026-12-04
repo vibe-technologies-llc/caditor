@@ -14,7 +14,7 @@ use crate::{
     },
     patterning::{Direction, PatternField, PatternSettings, PatternTextError, Patterning, Spec},
     scene_palette::ScenePalette,
-    sketch_drag::{circles_of, extent_centre, points_of},
+    sketch_drag::{extent_centre, points_of},
     sketch_handles::{degrees_of, plane_hit, step_value, wrapped},
     turn_handles::STEP_DEGREES,
     units::Units,
@@ -194,7 +194,7 @@ impl PatternArrows {
             return None;
         }
 
-        let anchor = extent_centre(sketch, &points, &circles_of(sketch, &repeated));
+        let anchor = extent_centre(sketch, &repeated);
         let plane = sketch.plane();
         let found: Vec<Shown> = match spec {
             Spec::Rectangular(pattern) => pattern

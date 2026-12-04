@@ -114,11 +114,13 @@ struct Job {
     start: Arc<Sketch>,
     parameters: Arc<ParameterValues>,
     drags: Vec<Drag>,
+    posing: Vec<Drag>,
 }
 
 struct Solution {
     drag: u64,
     sequence: u64,
+    posing: Vec<Drag>,
     solved: Result<Arc<Sketch>, Vec<ConstraintId>>,
 }
 
@@ -216,6 +218,7 @@ fn serve(shared: &Shared, sender: &Sender<Solution>, wake: &Waker) {
         let sent = sender.send(Solution {
             drag: job.drag,
             sequence: job.sequence,
+            posing: job.posing,
             solved: solution.map(|(sketch, _)| sketch),
         });
 
@@ -250,6 +253,14 @@ fn solve(
             Err(Vec::new())
         }
     }
+}
+
+fn posing_of(drags: &[Drag]) -> Vec<Drag> {
+    drags
+        .iter()
+        .filter(|drag| matches!(drag, Drag::Text { .. } | Drag::Gear { .. }))
+        .copied()
+        .collect()
 }
 
 fn limiting(error: &SketchError) -> Vec<ConstraintId> {
@@ -447,6 +458,7 @@ impl SketchDragging {
                 Ok(solved) => {
                     polled.blocked = Some(Blocking::Clear);
                     active.latest = Some(Arc::clone(&solved));
+                    active.posing = solution.posing;
                     polled.shown = Some((active.feature, solved));
                 }
                 Err(limits) => polled.blocked = Some(Blocking::By(limits)),
@@ -541,17 +553,13 @@ impl SketchDragging {
         };
 
         active.sent = active.sent.saturating_add(1);
-        active.posing = drags
-            .iter()
-            .filter(|drag| matches!(drag, Drag::Text { .. } | Drag::Gear { .. }))
-            .copied()
-            .collect();
 
         let job = Job {
             drag: active.drag,
             sequence: active.sent,
             start: Arc::clone(&active.start),
             parameters: Arc::clone(&active.parameters),
+            posing: posing_of(&drags),
             drags,
         };
         match &self.worker {
@@ -567,6 +575,7 @@ impl SketchDragging {
                 active.previous = match solution {
                     Ok((sketch, memo)) => {
                         active.latest = Some(Arc::clone(&sketch));
+                        active.posing = job.posing;
                         Some(Previous {
                             drag: job.drag,
                             sketch,
@@ -608,8 +617,9 @@ mod tests {
     };
 
     use caditor_document::Document;
+    use caditor_expression::{Expression, Unit};
     use caditor_geometry::{Plane, Point2};
-    use caditor_sketch::{Constraint, EntityId};
+    use caditor_sketch::{Constraint, EntityId, Text, TextAlign, TextSize};
 
     use super::*;
 
@@ -846,6 +856,73 @@ mod tests {
         assert!(first.sketch.unwrap().point(end).unwrap().distance(first_to) < 1e-9);
         assert!(dragging.resume(&start).finished.is_none());
         assert!(!dragging.is_dragging());
+    }
+
+    #[test]
+    fn a_blocked_last_frame_keeps_the_posing_of_the_solve_shown() {
+        let mut sketch = Sketch::new(Plane::XY);
+
+        let anchor = sketch.add_point(Point2::new(5.0, 5.0));
+        let text = sketch
+            .add_text(Text {
+                anchor,
+                content: "Vent".to_owned(),
+                height: Expression::measure(5.0, Unit::Millimetre),
+                angle: Expression::measure(0.0, Unit::Degree),
+                bold: false,
+                italic: false,
+                align: TextAlign::Left,
+            })
+            .unwrap();
+        let feature = feature();
+        let parameters = ParameterValues::default();
+        let sketch = Arc::new(sketch);
+        let shown = move |_| Some(Arc::clone(&sketch));
+
+        let start = start(1, &parameters, &shown);
+        let mut dragging = SketchDragging::default();
+
+        let posed = |height: f64| DragCommand::Move {
+            feature,
+            label: "Scale Text".to_owned(),
+            drags: vec![Drag::Text {
+                text,
+                to: TextSize { height, angle: 0.0 },
+            }],
+        };
+
+        dragging.perform(posed(10.0), &start);
+
+        let deadline = Instant::now() + TIMEOUT;
+
+        while dragging.poll().blocked != Some(Blocking::Clear) {
+            assert!(Instant::now() < deadline, "the first frame never solved");
+
+            thread::sleep(Duration::from_millis(1));
+        }
+
+        dragging.perform(posed(-1.0), &start);
+
+        let deadline = Instant::now() + TIMEOUT;
+
+        while !dragging
+            .poll()
+            .blocked
+            .is_some_and(|blocked| blocked.is_blocked())
+        {
+            assert!(Instant::now() < deadline, "the second frame never blocked");
+
+            thread::sleep(Duration::from_millis(1));
+        }
+
+        let immediately = dragging
+            .perform(DragCommand::Finish { join: None }, &start)
+            .finished;
+        let finished = immediately.unwrap_or_else(|| until_finished(&mut dragging));
+        let solved = finished.sketch.unwrap();
+
+        assert_eq!(solved.text_size(text).map(|size| size.height), Some(10.0));
+        assert!(crate::sketch_drag::kept(&solved, &finished.posing).is_empty());
     }
 
     #[test]

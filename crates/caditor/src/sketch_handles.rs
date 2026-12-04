@@ -604,10 +604,9 @@ pub fn pivot_and_transformable(
         return None;
     }
 
-    let circles = circles_of(sketch, &entities);
     let pivot = Transforming::of(sketch, FeatureId::from_raw(0), selected, Transform::Rotate)
         .map(|transforming| transforming.pivot)
-        .unwrap_or_else(|_| extent_centre(sketch, &points, &circles));
+        .unwrap_or_else(|_| extent_centre(sketch, &entities));
     Some((pivot, can_transform))
 }
 

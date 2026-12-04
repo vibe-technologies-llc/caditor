@@ -24,6 +24,7 @@ use crate::{
 const SMALLEST_DRAGGED_RADIUS: f64 = 1e-3;
 const SMALLEST_SNAPPED_RADIUS: f64 = 1e-3;
 const KEPT_TOLERANCE: f64 = 1e-6;
+const DRAWN_EXTENT_CHORD: f64 = 1e-3;
 pub const NOTHING_FREE: &str = "Everything in the sketch is fully constrained";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
@@ -225,12 +226,15 @@ impl Grab {
 
     pub fn moving_with(&self, sketch: &Sketch) -> Vec<EntityId> {
         let points = self.moving_points();
+        let followers = held_coincident(sketch, &points);
+
+        let dragged: Vec<EntityId> = points.into_iter().chain(followers).collect();
         let curves: Vec<EntityId> = sketch
             .entities()
-            .filter(|(_, entity)| entity.points().iter().any(|point| points.contains(point)))
+            .filter(|(_, entity)| entity.points().iter().any(|point| dragged.contains(point)))
             .map(|(id, _)| id)
             .collect();
-        points.into_iter().chain(curves).collect()
+        dragged.into_iter().chain(curves).collect()
     }
 
     pub fn landing(&self) -> Option<Landing> {
@@ -774,7 +778,10 @@ impl Transforming {
             None if points.len() == 1 && circles.is_empty() && poses.is_empty() => {
                 return Err(TransformError::NeedsPivot { transform });
             }
-            None => extent_centre(sketch, &points, &circles),
+            None => match points.as_slice() {
+                [(_, only)] if circles.is_empty() => *only,
+                _ => extent_centre(sketch, &moved),
+            },
         };
         Ok(Self {
             feature,
@@ -1092,6 +1099,39 @@ fn differs(held: f64, wanted: f64) -> bool {
     (wanted - held).abs() > KEPT_TOLERANCE * held.abs().max(1.0)
 }
 
+fn held_coincident(sketch: &Sketch, points: &[EntityId]) -> Vec<EntityId> {
+    let ties: Vec<(EntityId, EntityId)> = sketch
+        .constraints()
+        .filter_map(|(_, constraint)| match constraint {
+            Constraint::Coincident(first, second)
+                if [first, second]
+                    .iter()
+                    .all(|id| matches!(sketch.entity(**id), Some(Entity::Point(_)))) =>
+            {
+                Some((*first, *second))
+            }
+            _ => None,
+        })
+        .collect();
+    let mut reached: Vec<EntityId> = points.to_vec();
+
+    loop {
+        let before = reached.len();
+
+        for (first, second) in &ties {
+            match (reached.contains(first), reached.contains(second)) {
+                (true, false) => reached.push(*second),
+                (false, true) => reached.push(*first),
+                _ => {}
+            }
+        }
+        if reached.len() == before {
+            break;
+        }
+    }
+    reached.split_off(points.len())
+}
+
 pub(crate) fn circles_of(sketch: &Sketch, entities: &[EntityId]) -> Vec<(EntityId, f64)> {
     entities
         .iter()
@@ -1112,35 +1152,69 @@ pub(crate) fn circles_of(sketch: &Sketch, entities: &[EntityId]) -> Vec<(EntityI
         .collect()
 }
 
-pub(crate) fn extent_centre(
-    sketch: &Sketch,
-    points: &[(EntityId, Point2)],
-    circles: &[(EntityId, f64)],
-) -> Point2 {
-    let rims = circles.iter().filter_map(|(circle, radius)| {
-        let (centre, half) = match sketch.entity(*circle) {
-            Some(Entity::Circle { center, .. }) => {
-                (sketch.point(*center)?, Vector2::splat(*radius))
-            }
-            Some(
-                Entity::Ellipse { center, major, .. } | Entity::EllipticalArc { center, major, .. },
-            ) => {
-                let centre = sketch.point(*center)?;
-                let reach = sketch.point(*major)? - centre;
-                (centre, ellipse_half_extent(reach, *radius))
-            }
-            _ => return None,
-        };
-        Some([centre - half, centre + half])
-    });
-    let (low, high) = points.iter().map(|(_, at)| [*at, *at]).chain(rims).fold(
-        (
-            Point2::splat(f64::INFINITY),
-            Point2::splat(f64::NEG_INFINITY),
-        ),
-        |(low, high), [from, to]| (low.min(from), high.max(to)),
-    );
+pub(crate) fn extent_centre(sketch: &Sketch, entities: &[EntityId]) -> Point2 {
+    let drawn: Vec<(EntityId, [Point2; 2])> = entities
+        .iter()
+        .filter_map(|entity| Some((*entity, drawn_extent(sketch, *entity)?)))
+        .collect();
+    let drawn_entities: Vec<EntityId> = drawn.iter().map(|(entity, _)| *entity).collect();
+    let others: Vec<EntityId> = entities
+        .iter()
+        .copied()
+        .filter(|entity| !drawn_entities.contains(entity))
+        .collect();
+    let rims = circles_of(sketch, &others)
+        .into_iter()
+        .filter_map(|(circle, radius)| {
+            let (centre, half) = match sketch.entity(circle) {
+                Some(Entity::Circle { center, .. }) => {
+                    (sketch.point(*center)?, Vector2::splat(radius))
+                }
+                Some(
+                    Entity::Ellipse { center, major, .. }
+                    | Entity::EllipticalArc { center, major, .. },
+                ) => {
+                    let centre = sketch.point(*center)?;
+                    let reach = sketch.point(*major)? - centre;
+                    (centre, ellipse_half_extent(reach, radius))
+                }
+                _ => return None,
+            };
+            Some([centre - half, centre + half])
+        });
+
+    let (low, high) = points_of(sketch, &others)
+        .iter()
+        .map(|(_, at)| [*at, *at])
+        .chain(rims)
+        .chain(drawn.into_iter().map(|(_, extent)| extent))
+        .fold(
+            (
+                Point2::splat(f64::INFINITY),
+                Point2::splat(f64::NEG_INFINITY),
+            ),
+            |(low, high), [from, to]| (low.min(from), high.max(to)),
+        );
     (low + high) * 0.5
+}
+
+fn drawn_extent(sketch: &Sketch, entity: EntityId) -> Option<[Point2; 2]> {
+    let faceting = Faceting::within(DRAWN_EXTENT_CHORD);
+    let outlines = if let Some(placed) = caditor_document::placed_text(sketch, entity) {
+        placed.polylines(faceting)
+    } else {
+        sketch.toothed_outline(entity)?.faceted(faceting)
+    };
+
+    outlines
+        .iter()
+        .flatten()
+        .fold(None, |extent: Option<[Point2; 2]>, point| {
+            Some(match extent {
+                Some([low, high]) => [low.min(*point), high.max(*point)],
+                None => [*point, *point],
+            })
+        })
 }
 
 fn ellipse_half_extent(major: Vector2, minor_radius: f64) -> Vector2 {
@@ -2520,6 +2594,139 @@ mod tests {
                 .as_str()
             )
         );
+    }
+
+    #[test]
+    fn a_grab_moves_the_points_held_coincident_with_its_own_and_their_curves() {
+        let mut sketch = Sketch::new(Plane::XY);
+
+        let line = sketch.add_line(Point2::ZERO, Point2::new(4.0, 0.0));
+        let (_, end) = ends(&sketch, line);
+        let first = sketch.add_point(Point2::new(4.0, 0.0));
+        let second = sketch.add_point(Point2::new(4.0, 0.0));
+        let beside = sketch.add_line(Point2::new(4.0, 0.0), Point2::new(4.0, 6.0));
+        let (beside_start, _) = ends(&sketch, beside);
+        let stranger = sketch.add_point(Point2::new(9.0, 9.0));
+
+        sketch
+            .add_constraint(Constraint::Coincident(first, end))
+            .unwrap();
+        sketch
+            .add_constraint(Constraint::Coincident(second, first))
+            .unwrap();
+        sketch
+            .add_constraint(Constraint::Coincident(beside_start, second))
+            .unwrap();
+
+        let grab = Grab::of(&sketch, feature(), end, &[], Point2::new(4.0, 0.0)).unwrap();
+        let moving = grab.moving_with(&sketch);
+
+        for each in [end, first, second, beside_start, line, beside] {
+            assert!(moving.contains(&each), "{each:?}");
+        }
+
+        assert!(!moving.contains(&stranger));
+    }
+
+    #[test]
+    fn a_grab_does_not_snap_to_a_point_held_coincident_with_the_grabbed_one() {
+        let mut sketch = Sketch::new(Plane::XY);
+
+        let line = sketch.add_line(Point2::new(0.0, 3.0), Point2::new(4.0, 3.0));
+        let (_, end) = ends(&sketch, line);
+        let follower = sketch.add_point(Point2::new(4.0, 3.0));
+
+        sketch
+            .add_constraint(Constraint::Coincident(end, follower))
+            .unwrap();
+
+        let mut grab = Grab::of(&sketch, feature(), end, &[], Point2::new(4.0, 3.0)).unwrap();
+
+        for step in 1..=10 {
+            let cursor = Point2::new(4.0 + 0.15 * f64::from(step), 3.0);
+            let command = grab.follow(cursor, Some((&sketch, &Scaled(10.0))), None, None);
+
+            assert_eq!(
+                command,
+                Some(DragCommand::Move {
+                    feature: feature(),
+                    label: format!("Drag {}", sketch.entity_label(end)),
+                    drags: vec![Drag::Point {
+                        point: end,
+                        to: cursor,
+                    }],
+                })
+            );
+            assert!(
+                grab.landing()
+                    .is_none_or(|landing| landing.target.is_none()),
+                "{step} {:?}",
+                grab.landing()
+            );
+        }
+    }
+
+    #[test]
+    fn rotate_and_scale_turn_about_the_middle_of_what_a_text_and_a_line_draw() {
+        let mut sketch = Sketch::new(Plane::XY);
+
+        let line = sketch.add_line(Point2::new(-30.0, 0.0), Point2::new(-20.0, 0.0));
+        let (text, _) = text_at(&mut sketch, Point2::new(0.0, 20.0));
+        let (gear, _) = gear_at(&mut sketch, Point2::new(50.0, -50.0));
+        let feature = feature();
+
+        let drawn = |entity: EntityId| {
+            let outlines = match caditor_document::placed_text(&sketch, entity) {
+                Some(placed) => placed.polylines(Faceting::within(1e-3)),
+                None => sketch
+                    .toothed_outline(entity)
+                    .unwrap()
+                    .faceted(Faceting::within(1e-3)),
+            };
+            let points: Vec<Point2> = outlines.into_iter().flatten().collect();
+            let low = points
+                .iter()
+                .fold(Point2::splat(f64::INFINITY), |a, b| a.min(*b));
+            let high = points
+                .iter()
+                .fold(Point2::splat(f64::NEG_INFINITY), |a, b| a.max(*b));
+            [low, high]
+        };
+        let [text_low, text_high] = drawn(text);
+        let [gear_low, gear_high] = drawn(gear);
+
+        let with_text =
+            Transforming::of(&sketch, feature, &[line, text], Transform::Rotate).unwrap();
+        let with_gear =
+            Transforming::of(&sketch, feature, &[line, text, gear], Transform::Scale).unwrap();
+
+        let low = Point2::new(-30.0, 0.0).min(text_low);
+        let high = Point2::new(-20.0, 0.0).max(text_high);
+
+        assert!(with_text.pivot.distance((low + high) * 0.5) < 1e-9);
+
+        let low = low.min(gear_low);
+        let high = high.max(gear_high);
+
+        assert!(with_gear.pivot.distance((low + high) * 0.5) < 1e-9);
+        assert!(text_high.x - text_low.x > 5.0);
+        assert!(with_text.pivot.distance(Point2::new(-15.0, 10.0)) > 1.0);
+    }
+
+    #[test]
+    fn a_lone_text_or_gear_still_turns_about_its_anchor_or_centre() {
+        let mut sketch = Sketch::new(Plane::XY);
+
+        let (text, anchor) = text_at(&mut sketch, Point2::new(3.0, 20.0));
+        let (gear, centre) = gear_at(&mut sketch, Point2::new(50.0, -50.0));
+        let feature = feature();
+
+        for (entity, point) in [(text, anchor), (gear, centre)] {
+            let transforming =
+                Transforming::of(&sketch, feature, &[entity], Transform::Rotate).unwrap();
+
+            assert_eq!(Some(transforming.pivot), sketch.point(point));
+        }
     }
 
     #[test]

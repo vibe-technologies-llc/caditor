@@ -626,3 +626,69 @@ fn escape_during_a_drag_puts_the_geometry_back_and_changes_nothing() {
     assert_eq!(harness.sketch(feature).circle(circle).unwrap().1, 10.0);
     assert_eq!(harness.editing(), Some(feature));
 }
+
+#[test]
+fn a_point_dragged_in_small_steps_is_not_held_by_the_point_tied_to_it() {
+    let mut harness = Harness::new();
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let line = sketch.add_line(Point2::ZERO, Point2::new(40.0, 0.0));
+    let (start, end) = line_ends(&sketch, line);
+
+    sketch
+        .add_constraint(Constraint::Coincident(start, EntityId::ORIGIN))
+        .unwrap();
+
+    let follower = sketch.add_point(Point2::new(40.0, 0.0));
+
+    sketch
+        .add_constraint(Constraint::Coincident(end, follower))
+        .unwrap();
+
+    let feature = edit_free_sketch(&mut harness, sketch);
+
+    let grabbed = harness.hover_pickable(
+        Plane::XY,
+        Point2::new(40.0, 0.0),
+        Pickable::SketchEntity {
+            feature,
+            entity: end,
+        },
+    );
+    let per_millimetre = f64::from(harness.on_screen(Point2::new(41.0, 0.0)).x - grabbed.x);
+
+    harness.events.push(Event::PointerButton {
+        pos: grabbed,
+        button: PointerButton::Primary,
+        pressed: true,
+        modifiers: Modifiers::NONE,
+    });
+    harness.frame();
+    harness
+        .events
+        .push(Event::PointerMoved(grabbed + egui::vec2(12.0, 0.0)));
+    harness.frame();
+
+    for step in 1..=12 {
+        let reach = 12.0 + 1.5 * step as f32;
+        let position = grabbed + egui::vec2(reach, 0.0);
+        let wanted = 40.0 + f64::from(reach) / per_millimetre;
+
+        harness.events.push(Event::PointerMoved(position));
+        harness.frame();
+        harness.wait_until("the dragged point follows the pointer", |harness| {
+            harness
+                .shown(feature)
+                .point(end)
+                .is_some_and(|shown| (shown.x - wanted).abs() < 0.5 / per_millimetre)
+        });
+    }
+    release_drag(&mut harness, grabbed + egui::vec2(30.0, 0.0));
+
+    let dragged = harness.sketch(feature).point(end).unwrap();
+
+    assert!(
+        dragged.x > 40.0 + 25.0 / per_millimetre,
+        "{dragged:?} per_millimetre {per_millimetre}"
+    );
+}

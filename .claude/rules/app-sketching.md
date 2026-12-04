@@ -118,7 +118,8 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
 - A grab snaps while snapping is on or Alt is held, and Ctrl is not (`ViewportState::grab_snapping`,
   `Grab::follow`). Its handle (the grabbed point or, for a curve or selection, the moving point
   nearest the press) goes through `tracking::land` on the displayed sketch, ignoring every moving
-  point and curve using one; Alt lands as a held snap does (`Hold`). Any other moving point may
+  point, every point held coincident with one (`held_coincident`, through any chain of `Coincident`
+  constraints, since it is solved one frame behind the pointer) and every curve using any of them; Alt lands as a held snap does (`Hold`). Any other moving point may
   land instead (`Grab::snapper_landing`): `snap::nearest_moved` buckets the moved points by screen
   cells of the snap radius and walks the sketch's point, middle, centre, quadrant and axis end
   targets once (not crossings, tracks or body items), dropping a target outside the moved points'
@@ -240,7 +241,8 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   `ScaleGeometry`; `sketch_drag::Transforming`) open the same field as "Rotate by" (degrees unless a
   unit is named, counter-clockwise) or "Scale by" (a factor above zero), acting about the one selected
   point no selected curve uses (a lone point or the origin), else the centre of the selection's
-  extent (circle rims, whole ellipses, texts and gears included, `ellipse_half_extent`); a scale
+  extent (circle rims, whole ellipses, and the lettered outline of a text or the toothed outline of a
+  gear, `ellipse_half_extent`, `drawn_extent`); a scale
   also scales selected circles' radii. A lone point with nothing to turn about is refused in words;
   a lone text or gear turns and scales about its anchor or centre. One `sketch_drag::Placement` (shift, turn or scale about the pivot) maps every point, radius and
   pose for the typed field, the handles and the MCP tools alike (`Placement::drags`, from the
@@ -253,7 +255,9 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   dimension holds a curve, and so are a sprocket's size and a meshing gear's size and turn when its
   driver does not turn or scale with it; the commit then says what was kept in an info notice
   (`sketch_drag::kept`, `kept_notice`: "Scale 2 items kept the height of Text 3, which a parameter
-  sets."), and the MCP answer reports it as not `reached`.
+  sets."), and the MCP answer reports it as not `reached`. The notice compares the poses of the
+  solve that produced the sketch committed, not the last one asked for, so a last frame the solver
+  blocked posts none (`Solution::posing`).
 - Copy, Cut and Paste (`Command::CopyGeometry`, `CutGeometry`, `PasteGeometry`) work through a
   `SketchClip` (`Sketch::clip`): selected curves with their points, lone points, construction flags
   and every constraint among them (inactive staying inactive), never reference geometry or a
