@@ -556,11 +556,13 @@ paths:
   for a non-edit). A new session forgets the planes (`SectionTool::forget`).
 - A plane (`Cut`) starts from a base: a principal plane, a datum plane, a coordinate system's plane,
   a flat face (outward normal, by `FaceKey`) or a sketch's plane, taken with Use selected
-  (`SectionCommand::UseSelected`, `section::base_from`) or chosen from the panel's Plane list of
+  (`SectionCommand::UseSelected`, `section::base_from`, which counts planes by feature: any number
+  of curves or regions of one sketch give one plane) or chosen from the panel's Plane list of
   principal, datum and coordinate system planes (`plane_selector::combo_showing`), and resolved
   again each frame (`section::base_plane`), so it follows edits; a gone base shows a warning callout
-  and that plane cuts nothing. Offset moves it along the base normal into the side it keeps, Tilt
-  and Turn turn it about the base's own x then y axis (length and angle expressions; a value typed,
+  and that plane cuts nothing. Offset moves it along the base normal into the side it keeps (`Cut::flip` negates the
+  stored offset, so a flipped plane stays put and a positive Offset still moves into the side it
+  keeps), Tilt and Turn turn it about the base's own x then y axis (length and angle expressions; a value typed,
   stepped or scrubbed moves the plane before it is entered, held as `Cut::draft` and dropped when
   the field is left without entering it), Cut away the other side (`SectionCommand::Flip`) flips the
   side, and Cut faces chooses hatched or filled (`caditor_render::CutFace`). The cut side is the
@@ -571,7 +573,9 @@ paths:
   current plane (added or edited last, or whose card was clicked: the card is a click-sensing scope
   under its widgets); removing a plane above it moves `current` down with it
   (`SectionTool::remove`), removing the current one makes the next current. Each card's Reset this
-  plane puts it back to `Cut::through` its base.
+  plane puts it back to `Cut::through` its base (`Cut::reset`, keeping its `CutId`). Each plane has
+  a `CutId` from `SectionTool`'s counter, never reused, and the panel keys its fields and drafts by
+  it, not by the card's position, so removing a plane leaves the next one its own drafts.
 - `SectionTool::planes` resolves the planes each frame into `ViewportState::set_section`;
   `ViewportState::shown_section` adds the sketch slice (`app-sketching.md`) and hands them to
   `SceneCache::set_section`, which sets `Scene::section` without rebuilding the cached scene and

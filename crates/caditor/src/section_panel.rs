@@ -134,7 +134,7 @@ fn value_row(ui: &mut Ui, model: &Model, value: &Value<'_>, expression: &Express
     edited
 }
 
-fn base_rows(ui: &mut Ui, context: &SectionContext<'_>, index: usize, cut: &mut Cut) -> bool {
+fn base_rows(ui: &mut Ui, context: &SectionContext<'_>, cut: &mut Cut) -> bool {
     let mut changed = false;
 
     widgets::caption(ui, THROUGH);
@@ -160,7 +160,7 @@ fn base_rows(ui: &mut Ui, context: &SectionContext<'_>, index: usize, cut: &mut 
     let document = context.model.document();
     let chosen = plane_selector::combo_showing(
         ui,
-        Id::unique(("section-plane-base", index)),
+        Id::unique(("section-plane-base", cut.id)),
         document,
         (cut.base_name(context.model).into(), |plane| {
             datum_tools::plane_pickable(plane) == Some(cut.base)
@@ -198,9 +198,9 @@ fn base_rows(ui: &mut Ui, context: &SectionContext<'_>, index: usize, cut: &mut 
     changed
 }
 
-fn cut_rows(ui: &mut Ui, context: &SectionContext<'_>, index: usize, cut: &mut Cut) -> bool {
+fn cut_rows(ui: &mut Ui, context: &SectionContext<'_>, cut: &mut Cut) -> bool {
     let model = context.model;
-    let mut changed = base_rows(ui, context, index, cut);
+    let mut changed = base_rows(ui, context, cut);
 
     for (caption, hover, slot, dimension, which) in [
         (
@@ -216,7 +216,7 @@ fn cut_rows(ui: &mut Ui, context: &SectionContext<'_>, index: usize, cut: &mut C
         let value = Value {
             caption,
             hover,
-            id: Id::unique(("section", index, slot)),
+            id: Id::unique(("section", cut.id, slot)),
             dimension,
         };
         let stored = match which {
@@ -250,7 +250,9 @@ fn cut_rows(ui: &mut Ui, context: &SectionContext<'_>, index: usize, cut: &mut C
         }
     }
     if let Some(flipped) = feature_fields::reverse_row(ui, FLIP, cut.flipped) {
-        cut.flipped = flipped;
+        if flipped != cut.flipped {
+            cut.flip();
+        }
         changed = true;
     }
     widgets::caption(ui, CUT_FACES);
@@ -322,12 +324,12 @@ fn cut_card(
             return CardAction::Remove;
         }
         if reset {
-            *cut = Cut::through(cut.base);
+            cut.reset();
             return CardAction::Changed;
         }
 
-        let changed = widgets::properties(ui, ("section-plane", index), |ui| {
-            cut_rows(ui, context, index, cut)
+        let changed = widgets::properties(ui, ("section-plane", cut.id), |ui| {
+            cut_rows(ui, context, cut)
         });
 
         if let Err(problem) = cut.plane(context.model) {

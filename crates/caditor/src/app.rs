@@ -3490,7 +3490,7 @@ fn section_commands(
     if commands.invoke(Command::Section(SectionCommand::Flip), &current)
         && let Some(cut) = section.current_mut()
     {
-        cut.flipped = !cut.flipped;
+        cut.flip();
     }
     if commands.invoke(Command::Section(SectionCommand::Remove), &current)
         && let Ok(index) = current

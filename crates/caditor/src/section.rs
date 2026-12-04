@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use caditor_document::{DatumResult, displayed_frame, face_plane};
+use caditor_document::{DatumResult, FeatureId, displayed_frame, face_plane};
 use caditor_expression::{Dimension, Expression, Unit};
 use caditor_geometry::{Plane, Point3, Rotation3};
 use caditor_render::{CutFace, MAX_SECTION_PLANES, SectionPlane};
@@ -10,7 +10,7 @@ use crate::{
     commands::Reason,
     datum_tools,
     model::Model,
-    scene,
+    reversing, scene,
     selection::{Pickable, PrincipalPlane, Selection},
     variants::all_variants,
 };
@@ -106,8 +106,12 @@ impl Reason for Refusal {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
+pub struct CutId(u64);
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cut {
+    pub id: CutId,
     pub base: Pickable,
     pub offset: Expression,
     pub tilt: Expression,
@@ -127,6 +131,7 @@ pub enum CutValue {
 impl Cut {
     pub fn through(base: Pickable) -> Self {
         Self {
+            id: CutId::default(),
             base,
             offset: Expression::measure(0.0, Unit::Millimetre),
             tilt: Expression::measure(0.0, Unit::Degree),
@@ -134,6 +139,21 @@ impl Cut {
             flipped: false,
             cut_face: CutFace::Hatched,
             draft: None,
+        }
+    }
+
+    pub fn reset(&mut self) {
+        *self = Self {
+            id: self.id,
+            ..Self::through(self.base)
+        };
+    }
+
+    pub fn flip(&mut self) {
+        self.flipped = !self.flipped;
+        self.offset = reversing::negated(self.offset.clone());
+        if let Some((CutValue::Offset, drafted)) = self.draft.take() {
+            self.draft = Some((CutValue::Offset, reversing::negated(drafted)));
         }
     }
 
@@ -177,8 +197,8 @@ impl Cut {
         let turned = Rotation3::from_axis_angle(y_axis, turn.to_radians());
 
         let normal = turned * (tilted * base.normal());
-        let origin = base.origin() - normal * offset;
         let facing = if self.flipped { -normal } else { normal };
+        let origin = base.origin() - facing * offset;
 
         let plane = Plane::with_x_axis(origin, facing, turned * x_axis)
             .or_else(|| Plane::new(origin, facing))
@@ -245,15 +265,35 @@ pub fn base_from(model: &Model, selection: &Selection) -> Result<Pickable, Refus
         return Err(Refusal::TooManySelected(selection.len()));
     }
 
-    let mut giving: Vec<Pickable> = selection
-        .in_pick_order()
-        .into_iter()
-        .filter(|pickable| base_plane(model, *pickable).is_some())
-        .collect();
+    let mut giving: Vec<Pickable> = Vec::new();
+    let mut sketches: Vec<FeatureId> = Vec::new();
+
+    for pickable in selection.in_pick_order() {
+        if base_plane(model, pickable).is_none() {
+            continue;
+        }
+        if let Some(sketch) = sketch_of(pickable) {
+            if sketches.contains(&sketch) {
+                continue;
+            }
+            sketches.push(sketch);
+        }
+        giving.push(pickable);
+    }
     match giving.len() {
         0 => Err(Refusal::NothingGivesAPlane),
         1 => giving.pop().ok_or(Refusal::NothingGivesAPlane),
         several => Err(Refusal::SeveralGiveAPlane(several)),
+    }
+}
+
+fn sketch_of(pickable: Pickable) -> Option<FeatureId> {
+    if let Pickable::SketchEntity { feature, .. } | Pickable::SketchRegion { feature, .. } =
+        pickable
+    {
+        Some(feature)
+    } else {
+        None
     }
 }
 
@@ -262,6 +302,7 @@ pub struct SectionTool {
     pub open: bool,
     pub cuts: Vec<Cut>,
     pub current: usize,
+    next_id: u64,
 }
 
 impl SectionTool {
@@ -291,7 +332,13 @@ impl SectionTool {
             .find(|base| self.cuts.iter().all(|cut| cut.base != *base))
             .unwrap_or(Pickable::Plane(PrincipalPlane::Xz));
 
-        self.cuts.push(Cut::centred(model, unused, centre));
+        let id = CutId(self.next_id);
+
+        self.next_id += 1;
+        self.cuts.push(Cut {
+            id,
+            ..Cut::centred(model, unused, centre)
+        });
         self.current = self.cuts.len() - 1;
         self.open = true;
     }
@@ -386,11 +433,11 @@ mod tests {
 
         let lowered = cut.plane(&model).unwrap().plane;
 
-        cut.flipped = true;
+        cut.flip();
 
         let flipped = cut.plane(&model).unwrap().plane;
 
-        cut.flipped = false;
+        cut.flip();
         cut.offset = Expression::measure(0.0, Unit::Millimetre);
         cut.tilt = Expression::measure(90.0, Unit::Degree);
 
@@ -408,6 +455,20 @@ mod tests {
         assert!(close(flipped.origin(), lowered.origin()));
         assert!(close(tilted.normal(), Vector3::NEG_Y));
         assert!(close(turned.normal(), Vector3::X));
+    }
+
+    #[test]
+    fn a_flipped_cut_still_moves_into_the_side_it_keeps_with_a_positive_offset() {
+        let model = empty_model();
+        let mut cut = Cut::through(Pickable::Plane(PrincipalPlane::Xy));
+
+        cut.flip();
+        cut.offset = Expression::measure(5.0, Unit::Millimetre);
+
+        let flipped = cut.plane(&model).unwrap().plane;
+
+        assert!(close(flipped.normal(), Vector3::NEG_Z));
+        assert!(close(flipped.origin(), Point3::new(0.0, 0.0, 5.0)));
     }
 
     #[test]
@@ -445,6 +506,28 @@ mod tests {
         tool.open = false;
 
         assert_eq!(tool.current_cut(), Err(Refusal::Closed));
+    }
+
+    #[test]
+    fn every_plane_keeps_its_own_id_through_removals_and_resets() {
+        let model = empty_model();
+        let mut tool = SectionTool::default();
+
+        for _ in 0..3 {
+            tool.add(&model, None);
+        }
+
+        let ids: Vec<CutId> = tool.cuts.iter().map(|cut| cut.id).collect();
+
+        tool.remove(0);
+        tool.add(&model, None);
+        tool.cuts[0].reset();
+
+        let after: Vec<CutId> = tool.cuts.iter().map(|cut| cut.id).collect();
+
+        assert_eq!(ids.len(), 3);
+        assert_eq!(after[..2], ids[1..]);
+        assert!(!ids.contains(&after[2]));
     }
 
     #[test]
