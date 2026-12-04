@@ -133,6 +133,10 @@ pub fn respaced(direction: &LinearDirection, measured: LinearSpacing) -> Express
         return direction.spacing.clone();
     }
 
+    if let Some(original) = undone_scaling(&direction.spacing, measured, steps) {
+        return original;
+    }
+
     let divided = match &direction.spacing {
         Expression::Measure(value, unit) => {
             exact_quotient(*value, steps).map(|each| Expression::measure(each, *unit))
@@ -154,6 +158,23 @@ pub fn respaced(direction: &LinearDirection, measured: LinearSpacing) -> Express
             spacing.clone(),
             Expression::number(steps),
         ),
+    }
+}
+
+fn undone_scaling(spacing: &Expression, measured: LinearSpacing, steps: f64) -> Option<Expression> {
+    let Expression::Binary(operator, left, right) = spacing else {
+        return None;
+    };
+    let scaled_by_steps = matches!(**right, Expression::Number(factor) if factor == steps);
+
+    match (measured, operator) {
+        (LinearSpacing::BetweenCopies, BinaryOperator::Multiply)
+        | (LinearSpacing::Total, BinaryOperator::Divide)
+            if scaled_by_steps =>
+        {
+            Some((**left).clone())
+        }
+        _ => None,
     }
 }
 
@@ -445,7 +466,7 @@ impl Panel<'_> {
                 hover: shape.description(),
                 change: (shape != current).then(|| {
                     pattern_tools::reshaped(self.model, self.id(), self.pattern, shape)
-                        .and_then(|reshaped| self.change(reshaped.kind))
+                        .and_then(|reshaped| pattern_tools::change(self.model, self.id(), reshaped))
                 }),
             })
             .collect();
@@ -1097,5 +1118,31 @@ mod tests {
         let total = respaced(&direction(3.0, millimetres(2.5)), LinearSpacing::Total);
 
         assert_eq!(total, millimetres(5.0));
+    }
+
+    #[test]
+    fn switching_between_each_and_overall_returns_the_original_spacing() {
+        let each = direction(4.0, millimetres(10.0));
+        let overall = respaced(&each, LinearSpacing::BetweenCopies);
+
+        let back = respaced(
+            &LinearDirection {
+                spacing: overall,
+                measured: LinearSpacing::BetweenCopies,
+                ..each
+            },
+            LinearSpacing::Total,
+        );
+
+        assert_eq!(back, millimetres(10.0));
+
+        let total = Expression::binary(
+            BinaryOperator::Multiply,
+            millimetres(10.0),
+            Expression::number(3.0),
+        );
+        let undone = respaced(&direction(4.0, total), LinearSpacing::BetweenCopies);
+
+        assert_eq!(undone, millimetres(10.0));
     }
 }

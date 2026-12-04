@@ -1605,8 +1605,9 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
 - Each linear direction has a Measured switch (Each, Overall), captioned Spacing or Total length.
   Switching keeps the copies in place when the count is a plain number (`pattern_panel::respaced`: a
   literal multiplied, or divided where the quotient is exact in decimal (`5 mm` over 2 is `2.5 mm`,
-  `10 mm` over 3 stays `10 mm / 3`), else the expression times or over the steps), otherwise it
-  keeps the expression.
+  `10 mm` over 3 stays `10 mm / 3`), else the expression times or over the steps, and switching back
+  undoes a times or over of the same steps, so `10 mm` returns as `10 mm`), otherwise it keeps the
+  expression.
 - Instances is a grid of `widgets::instance_toggle`s, one per instance at its step along each
   direction, checked when made; clicking one leaves it out or brings it back as one undoable change, the
   original disabled. The grid is laid out like the copies in a view along the pattern's directions
@@ -1630,7 +1631,8 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   a point pattern moves its copies from the origin.
 - The Shape switch has all four kinds (Linear, Circular, Curve, Points). Switching to Curve or
   Points keeps the pattern's sketch when it fits, else guesses one, else is refused saying what to
-  draw (`pattern_tools::reshaped`); a count carries over between Linear, Circular and Curve. A curve
+  draw (`pattern_tools::reshaped`); a count carries over between Linear, Circular and Curve, and the
+  whole reshaped pattern is applied, so left-out copies of the old shape are dropped. A curve
   pattern's Curve row lists fitting sketches above it (`sketch_pattern_tools::listed`,
   `Slot::PatternPath`), reading "None, it follows edges" while it follows edges, and its Edges row
   (`pattern_panel::edges_row`, `edges_words`) counts the edges and their body and takes edges by

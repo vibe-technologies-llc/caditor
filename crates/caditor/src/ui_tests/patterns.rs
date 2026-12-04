@@ -342,6 +342,37 @@ fn a_pattern_measures_first_to_last_and_leaves_out_the_copies_clicked_in_its_pan
 }
 
 #[test]
+fn switching_a_patterns_shape_drops_the_copies_left_out_of_the_old_one() {
+    let mut harness = Harness::new();
+
+    extruded_plate(&mut harness);
+    harness.select([]);
+    harness.click("Linear pattern");
+    harness.settle();
+
+    let pattern = harness
+        .workspace
+        .editing
+        .solid()
+        .expect("the pattern is open");
+
+    harness.click_button("Copy 2");
+    harness.settle();
+
+    assert!(pattern_of(&harness, pattern).is_skipped([2, 0]));
+
+    open_combo(&mut harness, "Shape");
+    harness.click_lowest("Circular");
+    harness.settle();
+
+    assert!(matches!(
+        pattern_of(&harness, pattern).kind,
+        caditor_document::PatternKind::Circular(_)
+    ));
+    assert!(pattern_of(&harness, pattern).skipped.is_empty());
+}
+
+#[test]
 fn a_copy_clicked_in_the_view_while_its_pattern_is_open_is_left_out() {
     let mut harness = Harness::new();
 
