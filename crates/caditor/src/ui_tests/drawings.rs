@@ -1356,3 +1356,48 @@ fn a_section_letter_freed_by_deleting_a_section_brings_no_marks_to_the_next() {
     assert_eq!(restored.dimensions.len(), 1);
     assert!(restored.notes[0].leader.is_some());
 }
+
+#[test]
+fn a_rebound_delete_runs_its_new_command_and_no_longer_deletes_a_picked_annotation() {
+    let mut harness = drawn_plate_in_view();
+
+    run_from_palette(&mut harness, Command::DrawingDimension.title().as_str());
+    harness.frame();
+
+    let edge = top_edge_middle(&harness);
+
+    click_sheet(&mut harness, edge);
+    click_sheet(&mut harness, edge + Vector2::new(2.0, 0.0));
+    click_sheet(&mut harness, edge + Vector2::new(0.0, 12.0));
+    harness.frame();
+    harness.frame();
+
+    harness.key(Key::Escape, Modifiers::NONE);
+    harness.frame();
+
+    let id = AnnotationId::from_raw(0);
+    let laid = plan(&harness)
+        .annotation(Annotation::Dimension(id))
+        .cloned()
+        .unwrap();
+    let at = on_screen(&harness, laid.texts[0].at);
+
+    press_with(&mut harness, at, PointerButton::Primary);
+
+    harness.workspace.preferences.keymap.bind(
+        Command::FitView,
+        egui::KeyboardShortcut::new(Modifiers::NONE, Key::Delete),
+    );
+
+    harness.key(Key::Delete, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+
+    assert_eq!(drawn(&harness).dimensions.len(), 1);
+
+    harness.key(Key::Backspace, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+
+    assert!(drawn(&harness).dimensions.is_empty());
+}

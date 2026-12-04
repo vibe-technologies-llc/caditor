@@ -8,6 +8,7 @@ use super::{
     release_drag, run_from_palette,
 };
 use crate::{
+    files::{FileCommand, GuardChoice},
     model::Action,
     preferences::{PreferenceChange, PreferencesCommand, Transitions},
     viewport::{ZOOM_BOX_PROMPT, ZOOM_BOX_RELEASE_PROMPT},
@@ -245,4 +246,19 @@ fn a_box_dragged_over_an_edited_sketch_fills_the_view_with_that_part_of_it() {
 
     assert!(harness.workspace.viewport.selection().is_empty());
     assert!(harness.editing().is_some(), "the sketch stays open");
+}
+
+#[test]
+fn opening_another_model_starts_unarmed() {
+    let mut harness = plate_harness(false);
+
+    arm(&mut harness);
+
+    assert!(harness.shows(ZOOM_BOX_PROMPT));
+
+    harness.command(FileCommand::New);
+    harness.command(FileCommand::Guard(GuardChoice::DontSave));
+    harness.settle();
+
+    assert!(!harness.shows(ZOOM_BOX_PROMPT));
 }

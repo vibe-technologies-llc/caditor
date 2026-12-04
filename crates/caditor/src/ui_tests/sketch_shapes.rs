@@ -2205,3 +2205,32 @@ fn keep_typed_values_free(harness: &mut Harness) {
 
     assert!(!harness.workspace.viewport.typed_dimensions());
 }
+
+#[test]
+fn a_rebound_delete_no_longer_takes_back_a_point_while_drawing() {
+    let mut harness = Harness::new();
+
+    let feature = harness.draw_on_new_sketch();
+
+    harness.use_tool(Key::L);
+    harness.click_at(Point2::new(10.0, 10.0));
+    harness.click_at(Point2::new(40.0, 25.0));
+    harness.click_at(Point2::new(20.0, 40.0));
+
+    harness.workspace.preferences.keymap.bind(
+        Command::FitView,
+        egui::KeyboardShortcut::new(Modifiers::NONE, Key::Delete),
+    );
+
+    harness.key(Key::Delete, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+
+    assert_eq!(entities_of_kind(harness.sketch(feature), "Line").len(), 2);
+
+    harness.key(Key::Backspace, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+
+    assert_eq!(entities_of_kind(harness.sketch(feature), "Line").len(), 1);
+}

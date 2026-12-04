@@ -16,7 +16,7 @@ use thiserror::Error;
 
 use crate::{
     appearance::{self, SPACE_M, SPACE_S},
-    commands::{Command, CommandFrame, Reason},
+    commands::{Command, CommandFrame, Keymap, Reason},
     feature_tree::count,
     field::{self, ExpressionError},
     files::FileCommand,
@@ -192,9 +192,9 @@ impl DrawingsTool {
         &self.canvas
     }
 
-    pub fn claim_delete(&mut self, ctx: &egui::Context) {
+    pub fn claim_delete(&mut self, ctx: &egui::Context, keymap: &Keymap) {
         if self.open {
-            self.canvas.claim_delete(ctx);
+            self.canvas.claim_delete(ctx, keymap);
         }
     }
 

@@ -231,8 +231,13 @@ paths:
   offered here, it is refused at once (`repeating::NOTHING_TO_REPEAT`).
 - `app::show` runs `commands::dispatch` each frame and hands a `CommandFrame` to toolbars and
   viewport. Exact modifiers win (extra Shift or Alt ignored only for punctuation keys); sketch-scope
-  bindings win while a sketch is edited; Backspace and Delete are left to drawing mid-shape; only
-  keys in `Command::repeats` repeat.
+  bindings win while a sketch is edited; Backspace and Delete are left to drawing mid-shape, and
+  the viewport (taking back a point) and the sheet canvas (deleting a picked annotation) read them
+  through `DeleteSelection`'s bindings, so a rebound Delete runs its new command; only keys in
+  `Command::repeats` repeat. A taken chord drops the text event of its key unless it holds Ctrl
+  (egui-winit already does), so Alt+1 types no digit into a point or feature field.
+  `Keymap::from_settings` unbinds a loaded override's keys from the defaults of other commands, so
+  a user's binding never loses to a later default. Alt+N while choosing a plane stops choosing.
 - A command's button calls `CommandFrame::invoke` with its availability, which records an `Offer`
   and says whether it triggered; a triggered unavailable command becomes a notice with the reason.
   Hover texts and menu items show the current binding (`commands::display`).

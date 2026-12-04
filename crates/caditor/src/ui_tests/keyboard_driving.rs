@@ -473,3 +473,41 @@ fn stepping_the_highlight_with_glyphs_hidden_reaches_dimensions_only() {
     assert!(!hidden.contains(&glyph), "{hidden:?}");
     assert!(hidden.contains(&dimension), "{hidden:?}");
 }
+
+#[test]
+fn an_alt_chord_that_runs_a_command_types_nothing_into_the_point_field() {
+    let mut harness = Harness::new();
+
+    let feature = harness.add_sketch(Sketch::new(Plane::XY));
+
+    harness.edit(feature);
+    harness.use_tool(Key::L);
+
+    harness.key(Key::Num1, Modifiers::ALT);
+    harness.events.push(Event::Text("1".to_owned()));
+    harness.frame();
+    harness.frame();
+
+    assert!(!harness.shows(typed_point::FIELD_LABEL));
+
+    harness.events.push(Event::Text("1".to_owned()));
+    harness.frame();
+    harness.frame();
+
+    assert!(harness.shows(typed_point::FIELD_LABEL));
+}
+
+#[test]
+fn alt_n_while_choosing_a_plane_stops_choosing() {
+    let mut harness = Harness::new();
+
+    run_from_palette(&mut harness, "new sketch");
+
+    assert!(harness.workspace.editing.is_choosing_plane());
+
+    harness.key(Key::N, Modifiers::ALT);
+    harness.frame();
+    harness.frame();
+
+    assert!(!harness.workspace.editing.is_choosing_plane());
+}

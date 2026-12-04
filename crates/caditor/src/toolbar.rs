@@ -475,7 +475,9 @@ fn sketch_buttons(
             "{CHOOSE_PLANE_PROMPT}, or click here to stop choosing (Esc)"
         ));
 
-        if ribbon::explained(ui.add(button), NEW_SKETCH_LABEL, &help).clicked() {
+        let stopped = ribbon::explained(ui.add(button), NEW_SKETCH_LABEL, &help).clicked();
+
+        if commands.take(Command::NewSketch) || stopped {
             actions.push(Action::Editing(EditingCommand::CancelNewSketch));
         }
         return;

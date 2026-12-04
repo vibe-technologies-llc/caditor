@@ -3141,7 +3141,22 @@ impl Keymap {
             }
             keymap.set(command, shortcuts);
         }
+        keymap.prefer_overrides();
         keymap
+    }
+
+    fn prefer_overrides(&mut self) {
+        let overridden: Vec<Command> = self.overrides.keys().copied().collect();
+
+        for command in &overridden {
+            for shortcut in self.shortcuts(*command) {
+                for other in self.conflicts(*command, &shortcut) {
+                    if !overridden.contains(&other) {
+                        self.unbind(other, shortcut);
+                    }
+                }
+            }
+        }
     }
 
     pub fn write(&self, loaded: &Self, settings: &mut Settings) {
@@ -3351,6 +3366,16 @@ pub fn pressed_shortcut(event: &Event) -> Option<KeyboardShortcut> {
     }
 }
 
+pub fn is_pressed(input: &egui::InputState, keymap: &Keymap, command: Command) -> bool {
+    let shortcuts = keymap.shortcuts(command);
+
+    input
+        .events
+        .iter()
+        .filter_map(pressed_shortcut)
+        .any(|pressed| shortcuts.iter().any(|shortcut| same(shortcut, &pressed)))
+}
+
 pub fn pressed(ctx: &egui::Context, keymap: &Keymap, command: Command, typing: bool) -> bool {
     let shortcuts = keymap.shortcuts(command);
     let mut found = false;
@@ -3399,7 +3424,7 @@ fn is_function_key(key: Key) -> bool {
 
 pub fn dispatch(ctx: &egui::Context, keymap: &Keymap, situation: &Situation) -> Vec<Command> {
     let mut triggered = Vec::new();
-    let mut taken_plain = Vec::new();
+    let mut taken_keys = Vec::new();
 
     ctx.input_mut(|input| {
         input.events.retain(|event| {
@@ -3415,8 +3440,8 @@ pub fn dispatch(ctx: &egui::Context, keymap: &Keymap, situation: &Situation) -> 
                     if !repeated || command.repeats() {
                         triggered.push(command);
                     }
-                    if !pressed.modifiers.command && !pressed.modifiers.alt {
-                        taken_plain.push(pressed.logical_key);
+                    if !pressed.modifiers.command {
+                        taken_keys.push(pressed.logical_key);
                     }
                     false
                 }
@@ -3425,7 +3450,7 @@ pub fn dispatch(ctx: &egui::Context, keymap: &Keymap, situation: &Situation) -> 
         });
         input
             .events
-            .retain(|event| !types_a_taken_key(event, &taken_plain));
+            .retain(|event| !types_a_taken_key(event, &taken_keys));
     });
     triggered
 }
@@ -3868,6 +3893,33 @@ mod tests {
             keymap
                 .conflicts(tool, &press(Key::P, Modifiers::COMMAND))
                 .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_loaded_override_wins_over_a_default_it_collides_with() {
+        let mut settings = Settings::default();
+
+        settings.set_texts("keys.model.loft", &["Alt+E".to_owned()]);
+
+        let keymap = Keymap::from_settings(&settings);
+        let pressed = press(Key::E, Modifiers::ALT);
+        let situation = Situation {
+            keys_free: true,
+            ..Situation::default()
+        };
+
+        assert_eq!(
+            keymap
+                .command_for(&pressed, &situation)
+                .map(|(command, _)| command),
+            Some(Command::Loft)
+        );
+        assert!(
+            !keymap
+                .shortcuts(Command::Extrude)
+                .iter()
+                .any(|shortcut| same(shortcut, &pressed))
         );
     }
 

@@ -769,7 +769,7 @@ pub fn show(
         .is_some_and(ShortcutEditor::is_recording);
 
     if !blocked {
-        drawings.claim_delete(ui.ctx());
+        drawings.claim_delete(ui.ctx(), &preferences.keymap);
     }
 
     let mut triggered = if blocked {

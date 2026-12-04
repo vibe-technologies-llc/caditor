@@ -14,6 +14,7 @@ use egui::{
 
 use crate::{
     appearance::{self, Tokens},
+    commands::{self, Command, Keymap},
     drawings_panel::plan_holding,
     icons,
     model::{Action, Model, Notice},
@@ -278,7 +279,7 @@ impl SheetCanvas {
         self.picked_annotation.take().is_some() || self.picked.take().is_some()
     }
 
-    pub fn claim_delete(&mut self, ctx: &egui::Context) {
+    pub fn claim_delete(&mut self, ctx: &egui::Context, keymap: &Keymap) {
         let focused = self
             .id
             .is_some_and(|id| ctx.memory(|memory| memory.has_focus(id)));
@@ -286,10 +287,7 @@ impl SheetCanvas {
         if !focused || self.picked_annotation.is_none() || self.tool.is_some() {
             return;
         }
-        self.delete_pending |= ctx.input_mut(|input| {
-            input.consume_key(Modifiers::NONE, Key::Delete)
-                || input.consume_key(Modifiers::NONE, Key::Backspace)
-        });
+        self.delete_pending |= commands::pressed(ctx, keymap, Command::DeleteSelection, false);
     }
 
     fn holds_escape(&self) -> bool {

@@ -35,7 +35,7 @@ use crate::{
     clipboard,
     comb::CombDrawing,
     combine_tools,
-    commands::{CameraMove, Command, CommandFrame, Pasted, Reason, StandardView},
+    commands::{self, CameraMove, Command, CommandFrame, Keymap, Pasted, Reason, StandardView},
     delete_face_tools, dimensioning,
     display::Displayed,
     display_picker,
@@ -1603,6 +1603,7 @@ impl ViewportState {
         self.pattern_arrow_hover = None;
         self.press = None;
         self.primary = None;
+        self.box_zoom = BoxZoom::Off;
     }
 
     pub fn set_navigation(&mut self, navigation: Navigation) {
@@ -1900,7 +1901,7 @@ impl ViewportState {
                 self.context_menu = None;
             }
             if keys_free {
-                self.handle_keys(ui, model, editing, actions);
+                self.handle_keys(ui, model, editing, commands.keymap(), actions);
             }
             self.annotate(ui, rect, model, editing, actions);
             self.pattern_fields(ui, rect, model);
@@ -6746,13 +6747,14 @@ impl ViewportState {
         ui: &egui::Ui,
         model: &Model,
         editing: &SketchEditing,
+        keymap: &Keymap,
         actions: &mut Vec<Action>,
     ) {
         let (escape, finish, back) = ui.input(|input| {
             (
                 pressed_without_repeat(input, Key::Escape),
                 input.key_pressed(Key::Enter),
-                input.key_pressed(Key::Backspace) || input.key_pressed(Key::Delete),
+                commands::is_pressed(input, keymap, Command::DeleteSelection),
             )
         });
 
