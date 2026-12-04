@@ -267,6 +267,22 @@ pub fn expression_row_drafting<E: Display>(
     quantity: Quantity<'_>,
     change: impl Fn(Expression) -> Result<Transaction, E>,
 ) -> Drafting {
+    expression_row_staged(ui, model, caption, quantity, |value, _| change(value))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stage {
+    Draft,
+    Commit,
+}
+
+pub fn expression_row_staged<E: Display>(
+    ui: &mut Ui,
+    model: &Model,
+    caption: &str,
+    quantity: Quantity<'_>,
+    change: impl Fn(Expression, Stage) -> Result<Transaction, E>,
+) -> Drafting {
     let row = expression_row_with(ui, model, (caption, caption), quantity, change, |_| false);
     row.drafting
 }
@@ -285,6 +301,8 @@ pub fn expression_row_removable<E: Display>(
     change: impl Fn(Expression) -> Result<Transaction, E>,
     remove_hover: &str,
 ) -> RemovableValue {
+    let change = |value, _| change(value);
+
     expression_row_with(ui, model, (caption, owned_as), quantity, change, |ui| {
         widgets::icon_button(ui, icons::REMOVE, remove_hover).clicked()
     })
@@ -295,7 +313,7 @@ fn expression_row_with<E: Display>(
     model: &Model,
     (caption, owned_as): (&str, &str),
     quantity: Quantity<'_>,
-    change: impl Fn(Expression) -> Result<Transaction, E>,
+    change: impl Fn(Expression, Stage) -> Result<Transaction, E>,
     trailing: impl FnOnce(&mut Ui) -> bool,
 ) -> RemovableValue {
     widgets::caption(ui, caption);
@@ -317,7 +335,11 @@ fn expression_row_with<E: Display>(
         owner: owner.clone(),
         current: quantity.expression,
     };
-    let validate = |text: &str| named.transaction(text, parse, &change);
+    let validate =
+        |text: &str| named.transaction(text, parse, |value| change(value, Stage::Commit));
+    let validate_draft =
+        |text: &str| named.transaction(text, parse, |value| change(value, Stage::Draft));
+    let redraft = field::take_redraft(ui.ctx(), quantity.id);
 
     if let Some(held) = document.owned_parameter(&owner, quantity.expression) {
         completion::editing_parameter(ui, quantity.id, held.id());
@@ -346,9 +368,15 @@ fn expression_row_with<E: Display>(
         }
 
         let draft = match (field.committed.is_some(), field.left, field.edited) {
-            (true, _, _) | (false, false, None) => None,
+            (true, _, _) => None,
+            (false, false, None) => field
+                .typing
+                .as_deref()
+                .filter(|_| redraft)
+                .and_then(|text| validate_draft(text).ok())
+                .map(Some),
             (false, true, _) => Some(None),
-            (false, false, Some(text)) => validate(&text).ok().map(Some),
+            (false, false, Some(text)) => validate_draft(&text).ok().map(Some),
         };
         let removed = trailing(ui);
         (field.committed, field.error, problem, draft, removed)

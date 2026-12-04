@@ -2447,7 +2447,7 @@ impl Direction {
     }
 }
 
-fn editable(document: &Document, feature: &Feature) -> Result<(), TreeError> {
+pub fn editable(document: &Document, feature: &Feature) -> Result<(), TreeError> {
     let name = &feature.name;
 
     if feature.suppressed {

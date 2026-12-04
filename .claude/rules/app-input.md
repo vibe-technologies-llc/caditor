@@ -401,7 +401,8 @@ paths:
   `feature_tree::sketch_change`) takes the same target and enters its sketch (the feature's own, an
   extrusion's, revolve's or hole's, so a selected face opens the sketch whose profile made it); any
   other feature refuses in words, and the context menu offers it only when it applies. The extrusion
-  and revolve panels' Sketch row has the button too (`solid_panel::sketch_row`).
+  and revolve panels' Sketch row has the button too (`solid_panel::sketch_row`), disabled with the
+  same reason (`feature_tree::editable`) while the sketch is suppressed or rolled back.
 - Window commands are egui viewport commands (`window_frame::commands`); closing the window is Quit.
 - The model panel's width has commands for those who cannot drag its edge (`WiderPanel`,
   `NarrowerPanel`, `NormalPanel`: `layout::SIDE_WIDTH_STEP` more or less, or `DEFAULT_SIDE_WIDTH`),

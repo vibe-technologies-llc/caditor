@@ -427,3 +427,38 @@ fn a_mate_rests_on_a_plane_chosen_from_a_list() {
     );
     assert_eq!(harness.model.undo_label(), Some("Edit Mate 1"));
 }
+
+#[test]
+fn up_to_face_with_a_plane_made_later_selected_refuses_in_words_instead_of_picking() {
+    let mut harness = Harness::new();
+
+    extruded_plate(&mut harness);
+
+    let tower = extrusion_above_plate(&mut harness, 30.0);
+
+    choose(&mut harness, "New body", "Add to body");
+    harness.key(Key::Escape, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+
+    let plane = datum_plane_made(&mut harness);
+
+    harness.perform(Action::Editing(crate::editing::EditingCommand::OpenSolid(
+        tower,
+    )));
+    harness.settle();
+    harness.select([Pickable::Datum(plane)]);
+    harness.frame();
+
+    open_combo(&mut harness, "End");
+    harness.hover("Up to face");
+
+    let told = harness.shows("The selected plane comes after this feature in the tree");
+
+    harness.click_lowest("Up to face");
+    harness.settle();
+
+    assert!(told);
+    assert!(harness.workspace.editing.picking().is_none());
+    assert_eq!(end_target(&harness, tower), None);
+}

@@ -48,7 +48,8 @@ a face is not cut by its edges; place it on the face itself.
   each side its own end.
 - Each end is a **Distance**, **Through all**, **Up to next** (the next face of the body it
   changes) or **Up to face** (a face or plane you select, or a plane picked from the list that
-  appears under the end).
+  appears under the end). With nothing selected, Up to face asks you to click one; with a selection
+  that cannot serve, such as a plane made later in the tree, it is disabled and says why.
 - A cut whose distance reaches more than ten times the size of the bodies it cuts offers **Cut
   through all instead**, which keeps cutting through however the bodies grow.
 - **Past the face** moves an Up to next or Up to face end beyond the face it reaches, or short of
@@ -82,7 +83,8 @@ a face is not cut by its edges; place it on the face itself.
   value and the extrusion is reversed in the same change. An **Add** or **Remove** then follows where
   it now goes: into its body it removes, out of it it adds. So a sketch on a top face that grew up
   cuts down into the body, a cut turned back out of it adds, and an addition lying inside its body
-  turned out of it keeps adding. A notice says what changed. A new body or an intersection only reverses. An expression that comes out
+  turned out of it keeps adding. The panel works this out while you type, so the preview appears a
+  moment after the minus sign, and Enter enters what was previewed. A notice says what changed. A new body or an intersection only reverses. An expression that comes out
   negative, such as `-depth` or `width - 30`, keeps its parameters (`depth`, `-(width - 30)`). It is one
   undo, and dragging the arrow back through its start does the same. Symmetric and two-sided
   distances, and zero, are refused. The flip happens when the value is typed: if a parameter later
@@ -143,8 +145,8 @@ along the lean slopes by the taper from the direction and one facing the lean a 
 - **Fill**: Solid fills the regions; **Thin wall** makes a wall of the sketch's curves with a
   thickness, inside, outside or centred. A sketch of open curves starts as a thin wall.
 
-The **Sketch** row names the sketch swept, with a button beside it to edit that sketch; so does
-{command:model.edit_sketch} on a face the extrusion made.
+The **Sketch** row names the sketch swept, with a button beside it to edit that sketch (disabled, saying why, while the sketch is suppressed or
+below the rollback bar); so does {command:model.edit_sketch} on a face the extrusion made.
 
 A new extrusion starts from the distance last set on one, and every other tool that starts from a
 value likewise from the last one used, kept between sessions: fillet, chamfer, shell, hole, a

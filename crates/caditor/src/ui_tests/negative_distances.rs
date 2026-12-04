@@ -8,7 +8,9 @@ use egui::{Id, Key, Modifiers};
 
 use super::{CAMERA_SETTLE, Harness, draft_volume, extruded_plate, length_value};
 use crate::{
+    bodies::Hold,
     feature_fields::{ABOVE_ZERO, NOT_ZERO_OR_REVERSE},
+    flip_verdicts,
     model::{Action, NoticeKind},
     solid_tools,
 };
@@ -452,4 +454,46 @@ fn a_negative_distance_being_typed_is_previewed_flipped_before_it_is_entered() {
         BodyOperation::Add(plate)
     );
     assert!(!reversed(extrusion(&harness, extrude)));
+}
+
+#[test]
+fn a_negative_distance_is_judged_once_off_the_frame_and_entered_as_previewed() {
+    let mut harness = Harness::new();
+
+    let (plate, extrude) = growing_from_the_top(&mut harness);
+    let hold = Hold::holding();
+
+    flip_verdicts::hold_judging(&harness.context, hold.clone());
+    harness.draft_into_field(distance_field(extrude), "-5 mm");
+    harness.frame();
+
+    let started_while_held = flip_verdicts::judgings_started(&harness.context, extrude);
+    let previewed_while_held = harness.model.draft_kind(extrude).is_some();
+
+    hold.release();
+    harness.wait_until("the typed distance is previewed", |harness| {
+        draft_volume(harness, plate).is_some_and(|volume| volume < PLATE_VOLUME)
+    });
+
+    let Some(FeatureKind::Solid(SolidFeature::Extrude(drafted))) =
+        harness.model.draft_kind(extrude).cloned()
+    else {
+        panic!("typing previews the extrusion");
+    };
+
+    harness.key(Key::Enter, Modifiers::NONE);
+    harness.frame();
+    harness.settle();
+
+    let committed = extrusion(&harness, extrude);
+
+    assert_eq!(started_while_held, 1);
+    assert!(!previewed_while_held);
+    assert_eq!(drafted.operation, BodyOperation::Remove(plate));
+    assert_eq!(committed.operation, drafted.operation);
+    assert_eq!(committed.extent, drafted.extent);
+    assert_eq!(
+        flip_verdicts::judgings_started(&harness.context, extrude),
+        1
+    );
 }

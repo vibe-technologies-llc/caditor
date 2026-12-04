@@ -17,11 +17,11 @@ use crate::{
     editing::EditingCommand,
     feature_fields::{
         self, AxisRow, Choice, ChoiceRefusal, ListChoosing, MISSING_BODY, MISSING_SKETCH, Picker,
-        Quantity, REVERSE_DIRECTION, Rule, Segment, Shown,
+        Quantity, REVERSE_DIRECTION, Rule, Segment, Shown, Stage,
     },
-    feature_tree::count,
+    feature_tree::{self, count},
     field::{self, CheckError},
-    hole_panel, icons,
+    flip_verdicts, hole_panel, icons,
     last_values::Starts,
     model::{Action, Model},
     move_manipulator::Reach,
@@ -179,6 +179,8 @@ pub enum SolidChangeError {
     AxisOffSketchPlane { axis: String, sketch: String },
     #[error(transparent)]
     SelectedAxis(datum_tools::OneChoiceError),
+    #[error("Still working out which way this distance goes; try again in a moment")]
+    FlipNotJudged,
     #[error(transparent)]
     Target(#[from] TargetError),
     #[error(transparent)]
@@ -187,6 +189,15 @@ pub enum SolidChangeError {
     Refused(#[from] ChoiceRefusal),
     #[error(transparent)]
     Checked(#[from] CheckError),
+}
+
+impl SolidChangeError {
+    fn selects_nothing(&self) -> bool {
+        matches!(
+            self,
+            Self::Target(TargetError::NoneSelected) | Self::NoDirectionSelected
+        )
+    }
 }
 
 pub const FAR_PAST_THE_BODY: &str = "This distance reaches far past the body. Through all cuts through \
@@ -381,6 +392,25 @@ impl Panel<'_> {
         (dimension, rule): (Dimension, Rule),
         rebuild: impl Fn(Expression) -> SolidFeature,
     ) {
+        self.expression_staged(
+            ui,
+            caption,
+            salt,
+            expression,
+            (dimension, rule),
+            |value, _| Ok(rebuild(value)),
+        );
+    }
+
+    fn expression_staged(
+        &mut self,
+        ui: &mut Ui,
+        caption: &str,
+        salt: &str,
+        expression: &Expression,
+        (dimension, rule): (Dimension, Rule),
+        rebuild: impl Fn(Expression, Stage) -> Result<SolidFeature, SolidChangeError>,
+    ) {
         let model = self.model;
         let id = self.id();
         let quantity = Quantity {
@@ -392,8 +422,8 @@ impl Panel<'_> {
         };
 
         let drafting =
-            feature_fields::expression_row_drafting(ui, model, caption, quantity, |parsed| {
-                change(model, id, rebuild(parsed))
+            feature_fields::expression_row_staged(ui, model, caption, quantity, |parsed, stage| {
+                change(model, id, rebuild(parsed, stage)?)
             });
         let announced = drafting
             .committed
@@ -432,8 +462,24 @@ impl Panel<'_> {
                     .collect()
             });
             if name_exists {
-                let button = widgets::icon_button(ui, icons::EDIT, hole_panel::EDIT_SKETCH);
-                if button.on_hover_text(EDIT_SKETCH_HOVER).clicked() {
+                let refusal = model
+                    .document()
+                    .feature(current)
+                    .and_then(|sketch| feature_tree::editable(model.document(), sketch).err());
+                let hover = refusal
+                    .as_ref()
+                    .map_or_else(|| EDIT_SKETCH_HOVER.to_owned(), ToString::to_string);
+
+                let button = ui
+                    .add_enabled_ui(refusal.is_none(), |ui| {
+                        widgets::icon_button(ui, icons::EDIT, hole_panel::EDIT_SKETCH)
+                    })
+                    .inner;
+                if button
+                    .on_hover_text(&hover)
+                    .on_disabled_hover_text(&hover)
+                    .clicked()
+                {
                     self.actions
                         .push(Action::Editing(EditingCommand::Enter(current)));
                 }
@@ -580,9 +626,12 @@ impl Panel<'_> {
                     Ok(candidate) => self
                         .change(with_extent_of(extrude, rebuild(candidate)))
                         .map(Action::Apply),
-                    Err(_) if kind == EndKind::UpToFace => Ok(Action::Editing(
-                        EditingCommand::Pick(Picking::new(self.id(), Slot::ExtrudeTarget(side))),
-                    )),
+                    Err(reason) if kind == EndKind::UpToFace && reason.selects_nothing() => {
+                        Ok(Action::Editing(EditingCommand::Pick(Picking::new(
+                            self.id(),
+                            Slot::ExtrudeTarget(side),
+                        ))))
+                    }
                     Err(reason) => Err(reason),
                 };
                 Choice {
@@ -635,18 +684,38 @@ impl Panel<'_> {
                 let model = self.model;
                 let feature = self.id();
 
-                self.expression(
+                let ctx = ui.ctx().clone();
+                let field = field_id(rows.salt, feature);
+
+                self.expression_staged(
                     ui,
                     rows.distance,
                     rows.salt,
                     distance,
                     (Dimension::LENGTH, rows.rule),
-                    |distance| {
+                    |distance, stage| {
                         let (distance, negative) =
                             reversing::unsigned(model.parameters(), distance);
                         let solid =
                             with_extent_of(extrude, rebuild(ExtrudeEnd::Distance(distance)));
-                        reversing::flipping_solid(model, feature, solid, negative)
+
+                        match solid {
+                            SolidFeature::Extrude(extrude) if negative => {
+                                let judging = flip_verdicts::Judging {
+                                    ctx: &ctx,
+                                    model,
+                                    feature,
+                                    field,
+                                    stage,
+                                };
+
+                                judging
+                                    .judged(&extrude)
+                                    .map(SolidFeature::Extrude)
+                                    .ok_or(SolidChangeError::FlipNotJudged)
+                            }
+                            other => Ok(other),
+                        }
                     },
                 );
                 if self.reaches_far_past_the_body(extrude, distance) {
@@ -914,10 +983,10 @@ impl Panel<'_> {
                     selected: along.is_some(),
                     change: match direction_change(panel.model, panel.selection, id, extrude) {
                         Ok(transaction) => Ok(Action::Apply(transaction)),
-                        Err(_) => Ok(Action::Editing(EditingCommand::Pick(Picking::new(
-                            id,
-                            Slot::ExtrudeDirection,
-                        )))),
+                        Err(reason) if reason.selects_nothing() => Ok(Action::Editing(
+                            EditingCommand::Pick(Picking::new(id, Slot::ExtrudeDirection)),
+                        )),
+                        Err(reason) => Err(reason),
                     },
                 };
                 vec![square, chosen]
@@ -1138,10 +1207,10 @@ impl Panel<'_> {
             let up_to =
                 match revolve_target_change(panel.model, panel.selection, panel.id(), revolve) {
                     Ok(transaction) => Ok(Action::Apply(transaction)),
-                    Err(_) => Ok(Action::Editing(EditingCommand::Pick(Picking::new(
-                        panel.id(),
-                        Slot::RevolveTarget,
-                    )))),
+                    Err(reason) if reason.selects_nothing() => Ok(Action::Editing(
+                        EditingCommand::Pick(Picking::new(panel.id(), Slot::RevolveTarget)),
+                    )),
+                    Err(reason) => Err(reason),
                 };
             let next = match revolve.operation.target() {
                 Some(_) => panel
@@ -1206,10 +1275,10 @@ impl Panel<'_> {
                     selected: on_face.is_some(),
                     change: match start_change(panel.model, panel.selection, panel.id(), solid) {
                         Ok(transaction) => Ok(Action::Apply(transaction)),
-                        Err(_) => Ok(Action::Editing(EditingCommand::Pick(Picking::new(
-                            panel.id(),
-                            Slot::StartPlane,
-                        )))),
+                        Err(reason) if reason.selects_nothing() => Ok(Action::Editing(
+                            EditingCommand::Pick(Picking::new(panel.id(), Slot::StartPlane)),
+                        )),
+                        Err(reason) => Err(reason),
                     },
                 };
                 vec![offset, face]
@@ -1594,6 +1663,9 @@ impl Panel<'_> {
             .bodies_before_in(self.id(), self.model.evaluation());
 
         widgets::caption(ui, "Result");
+
+        let before = self.actions.len();
+
         self.combo(ui, "operation", operation_name(operation), |panel| {
             let target = operation.target().or_else(|| {
                 solid_tools::default_target(
@@ -1621,6 +1693,11 @@ impl Panel<'_> {
                 })
                 .collect()
         });
+        if self.actions.len() > before && matches!(self.actions.last(), Some(Action::Apply(_))) {
+            for slot in [Slot::OperationBody, Slot::AlsoCutBody] {
+                feature_fields::stop_picking_if_for(ui.ctx(), (self.id(), slot), self.actions);
+            }
+        }
         ui.end_row();
 
         let Some(target) = operation.target() else {

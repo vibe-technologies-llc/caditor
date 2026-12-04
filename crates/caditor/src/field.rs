@@ -44,6 +44,7 @@ const FINE_TENTHS_PER_POINT: f32 = 1.0;
 const COARSE_TENTHS_PER_POINT: f32 = 100.0;
 const ASKED_FOCUS_KEY: &str = "asked-field-focus";
 const ASKED_FOCUS_PASSES: u64 = 30;
+const REDRAFT: &str = "redraft";
 
 #[derive(Clone, Copy, Debug)]
 struct AskedFocus {
@@ -61,6 +62,24 @@ fn asked_focus(ctx: &egui::Context, field: Id) -> bool {
     let pass = ctx.cumulative_pass_nr();
     ctx.data(|data| data.get_temp::<AskedFocus>(Id::unique(ASKED_FOCUS_KEY)))
         .is_some_and(|asked| asked.field == field && asked.pass + ASKED_FOCUS_PASSES > pass)
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Redraft;
+
+pub fn ask_redraft(ctx: &egui::Context, field: Id) {
+    ctx.data_mut(|data| data.insert_temp(field.with(REDRAFT), Redraft));
+    ctx.request_repaint();
+}
+
+pub fn take_redraft(ctx: &egui::Context, field: Id) -> bool {
+    let key = field.with(REDRAFT);
+    let asked = ctx.data(|data| data.get_temp::<Redraft>(key).is_some());
+
+    if asked {
+        ctx.data_mut(|data| data.remove::<Redraft>(key));
+    }
+    asked
 }
 
 fn focus_arrived(ctx: &egui::Context, field: Id) {

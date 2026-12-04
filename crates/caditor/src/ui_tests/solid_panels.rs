@@ -1,6 +1,6 @@
 use std::f64::consts::PI;
 
-use caditor_document::{BodyOperation, ExtrudeExtent, FeatureId, SolidFeature};
+use caditor_document::{BodyOperation, Edit, ExtrudeExtent, FeatureId, SolidFeature, Transaction};
 use caditor_expression::{Expression, Unit};
 use caditor_geometry::{Plane, Point2};
 use caditor_sketch::Sketch;
@@ -10,7 +10,14 @@ use super::{
     CAMERA_SETTLE, Harness, choose, extruded_plate, extrusion_above_plate, feature_named,
     open_combo, open_solid, rectangle, run_from_palette, start_of_solid,
 };
-use crate::{editing::EditingCommand, model::Action, selection::Pickable};
+use crate::{
+    editing::EditingCommand,
+    feature_fields::operation_name,
+    hole_panel,
+    model::Action,
+    reference_picking::{Picking, Slot},
+    selection::Pickable,
+};
 
 #[test]
 fn an_extrusion_takes_a_start_offset_from_its_panel_and_zero_clears_it() {
@@ -991,4 +998,91 @@ fn axis_of(solid: &SolidFeature) -> Option<caditor_document::RevolveAxis> {
         SolidFeature::Revolve(revolve) => Some(revolve.axis.clone()),
         SolidFeature::Extrude(_) | SolidFeature::Sweep(_) => None,
     }
+}
+
+#[test]
+fn the_open_panels_edit_sketch_button_is_disabled_with_the_trees_reason_for_a_suppressed_sketch() {
+    let mut harness = Harness::new();
+
+    let (extrude, _) = extruded_plate(&mut harness);
+    let sketch = harness.solid(extrude).sketch();
+
+    harness.perform(Action::Editing(EditingCommand::OpenSolid(extrude)));
+    harness.settle();
+    harness.read_screen();
+
+    let enabled_at_first = harness.button_enabled(hole_panel::EDIT_SKETCH);
+
+    harness.perform(Action::Apply(Transaction::single(
+        "Suppress the sketch",
+        Edit::SetFeatureSuppressed {
+            id: sketch,
+            suppressed: true,
+        },
+    )));
+    harness.settle();
+    harness.read_screen();
+
+    let enabled_when_suppressed = harness.button_enabled(hole_panel::EDIT_SKETCH);
+
+    harness.hover_button(hole_panel::EDIT_SKETCH);
+
+    let told = harness.shows("Plate is suppressed; unsuppress it to edit it");
+
+    assert_eq!(enabled_at_first, Some(true));
+    assert_eq!(enabled_when_suppressed, Some(false));
+    assert!(told);
+    assert_ne!(harness.editing(), Some(sketch));
+}
+
+#[test]
+fn switching_the_result_away_from_a_removal_stops_picking_the_body_or_the_bodies_it_also_cuts() {
+    let mut harness = Harness::new();
+
+    let (_, _) = extruded_plate(&mut harness);
+
+    super::add_peg(&mut harness);
+
+    let tower = extrusion_above_plate(&mut harness, 30.0);
+
+    choose(
+        &mut harness,
+        "New body",
+        operation_name(BodyOperation::Remove(tower)),
+    );
+
+    let mut picking_after = Vec::new();
+
+    for slot in [Slot::OperationBody, Slot::AlsoCutBody] {
+        harness.perform(Action::Editing(EditingCommand::Pick(Picking::new(
+            tower, slot,
+        ))));
+        harness.settle();
+
+        let picking_before = harness
+            .workspace
+            .editing
+            .picking()
+            .map(|picking| picking.slot);
+
+        choose(
+            &mut harness,
+            operation_name(BodyOperation::Remove(tower)),
+            "New body",
+        );
+        picking_after.push((picking_before, harness.workspace.editing.picking()));
+        choose(
+            &mut harness,
+            "New body",
+            operation_name(BodyOperation::Remove(tower)),
+        );
+    }
+
+    assert_eq!(
+        picking_after,
+        vec![
+            (Some(Slot::OperationBody), None),
+            (Some(Slot::AlsoCutBody), None)
+        ]
+    );
 }

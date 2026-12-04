@@ -70,6 +70,7 @@ paths:
   - "crates/caditor/src/principal_tree.rs"
   - "crates/caditor/src/feature_tree.rs"
   - "crates/caditor/src/reversing.rs"
+  - "crates/caditor/src/flip_verdicts.rs"
   - "crates/caditor/src/body_selection.rs"
   - "crates/caditor/src/handle_snap.rs"
   - "crates/caditor/src/hole_handles.rs"
@@ -288,8 +289,9 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   is tried as the selection for that slot: it applies and stops, or leaves a warning notice with the
   reason. A datum axis keeps a first plane pending until a second crosses it. Escape stops choosing
   before anything else; opening another feature, closing this one, or choosing a value from a panel
-  dropdown or quick button that satisfies the active slot (`feature_fields::stop_picking_if_for`)
-  stops it too; pressing Enter while a multi-pick (`Slot::keeps_choosing`) slot is active stops
+  dropdown or quick button that satisfies the active slot (`feature_fields::stop_picking_if_for`;
+  the solid's Result dropdown stops both the body and Also cuts slots, since a new body has neither
+  row) stops it too; pressing Enter while a multi-pick (`Slot::keeps_choosing`) slot is active stops
   choosing and closes the open feature keeping its changes. While a slot is being chosen its row
   shows the prompt and Stop choosing (`feature_fields::choosing_prompt`, shared by every reference
   row, the shell's Own thickness and the hole's anchors and Add another hole). Lists of regions,
@@ -459,8 +461,10 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
 - Each extrusion side has an end kind; one that cannot apply is offered disabled with the reason on
   hover. Up to face takes the selected face or plane captured where the extrusion sits in the tree
   (`solid_panel::selected_target`, through `datum_tools::plane_reference`), or one selected curved face
-  as an `UpToSurface` end (`sketch_placement::surface_at`), each refusal saying why; with none usable
-  it starts choosing in the view.
+  as an `UpToSurface` end (`sketch_placement::surface_at`), each refusal saying why; with nothing
+  selected (`SolidChangeError::selects_nothing`) it starts choosing in the view, and so do Along,
+  Turn up to and Start on face, while any other refusal (a plane made later, a curved face where
+  only a flat one fits) is the disabled option's reason.
   - A removing or intersecting extrusion whose end distance reaches past `FAR_PAST_THE_BODY_TIMES` the
     box diagonal of the bodies it cuts, as seen at the extrusion, gets an info callout
     (`solid_panel::FAR_PAST_THE_BODY`) whose Cut through all (`CUT_THROUGH_ALL`) switches that end to
@@ -531,7 +535,12 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   (`ReachDrag::flipped`). It is one "Edit <feature>" change with an info notice naming what happened
   (`reversing::announcement`, "<feature>: reversed and switched to Remove; a negative distance cuts
   the other way"), and the typed preview shows the same before Enter since the draft is that
-  transaction. Three places commit a typed distance and all flip: the panel's Distance field
+  transaction. The panel's field judges the reversed sweep once per typed value on a thread
+  (`flip_verdicts::Judging`, a `reversing::ReversalQuestion` answered with `body_reach::reaches`
+  under `REACH_BUDGET`, kept in egui data per feature and keyed by the revision, the evaluation and
+  the reversed extrusion): the draft stage never waits, so the preview shows nothing new until the
+  verdict arrives and the field then redrafts (`field::ask_redraft`), and the commit stage reuses
+  that verdict, waiting for it only when Enter came first. Three places commit a typed distance and all flip: the panel's Distance field
   (`solid_panel::end_rows`), the value label on the model (`feature_values::change`) and a value
   typed over the reach arrow (`reach_handles::typed`), the last also writing the magnitude into a
   named distance's parameter. The flip happens once, when the value is typed; a parameter later
