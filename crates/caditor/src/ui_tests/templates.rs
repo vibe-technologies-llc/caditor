@@ -6,11 +6,9 @@ use tempfile::TempDir;
 
 use super::{FILE_TIMEOUT, Harness, run_from_palette, sample_document};
 use crate::{
-    app::Workspace,
     files::FileCommand,
     model::Action,
     preferences::{PreferenceChange, PreferencesCommand},
-    samples::Sample,
 };
 
 fn has_width(harness: &Harness) -> bool {
@@ -176,9 +174,9 @@ fn a_model_edited_while_the_templates_were_listed_is_not_replaced_without_asking
 #[test]
 fn save_as_template_through_a_link_to_the_open_model_refuses_and_keeps_its_versions() {
     let dir = TempDir::new().unwrap();
-    let plate = Sample::Plate.document().unwrap();
+    let plate = crate::samples::Sample::Plate.document().unwrap();
 
-    let mut harness = Harness::starting(Some(dir.path()), plate, Workspace::new());
+    let mut harness = Harness::starting(Some(dir.path()), plate, crate::app::Workspace::new());
     let path = dir.path().join("plate.caditor");
     let link = dir.path().join("template-link.caditor");
 
