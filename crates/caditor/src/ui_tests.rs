@@ -203,6 +203,7 @@ mod sketch_patterns;
 mod sketch_planes;
 mod sketch_projection;
 mod sketch_regions;
+mod sketch_removal;
 mod sketch_rim_snaps;
 mod sketch_sessions;
 mod sketch_shapes;

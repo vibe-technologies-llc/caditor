@@ -49,7 +49,9 @@ takes it back and returns to the sketch.
   does, and the geometry it would land on is highlighted; a dragged curve or selection snaps
   whichever of its points comes nearest something to land on.
 - Delete removes the selected geometry and constraints. A deleted curve takes its points with it,
-  unless a curve that stays still uses them, so a box around a shape and Delete leave nothing behind.
+  unless a curve, text or gear that stays still uses them, they are projected, or another feature
+  such as a datum or a mate refers to them, so a box around a shape and Delete leave nothing behind
+  and a line drawn from a projected corner leaves the corner.
 - The prompt at the top of the view says what to click next, with the three or four keys that
   matter most; **More keys** beside them (a button Tab reaches) shows the rest, and **Fewer keys**
   folds them again.

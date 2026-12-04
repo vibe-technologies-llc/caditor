@@ -73,5 +73,10 @@ geometry instead, or turns a driving dimension into a reference.
 On a very large sketch caditor works this out in the background, so the new dimension appears, and
 its value opens for typing, a moment after you add it while everything else keeps responding.
 
+A dimension added while the model is still recomputing waits for it ("waiting for the model to
+recompute") and is measured on the new geometry, so a size you changed a moment ago is never
+dimensioned from the old one. If the recompute was cancelled or stopped, the dimension is refused
+and says to recompute first.
+
 {command:sketch.toggle_first_dimension_scales} makes the first dimension of an unconstrained
 drawing scale the whole sketch, which sizes a traced or imported outline in one step.

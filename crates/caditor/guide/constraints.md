@@ -30,7 +30,10 @@ A disabled button says on hover what to select.
   radii.
 - **Symmetric** mirrors two points, lines, circles or arcs about a line or a point.
 
-With more than two items, chaining constraints relate every item to the first one selected.
+With more than two items, chaining constraints relate every item to the first one selected. A
+constraint offered to several items skips the ones it cannot hold: reference and projected
+geometry, which never moves, and for Fix, Horizontal, Vertical, Radius and Diameter texts and gears;
+it is refused only when nothing is left. Select all and Fix locks everything that can move.
 
 A corner, the centre of a round edge or an edge of a body made before the sketch can be selected
 with them, where it falls on the sketch plane: clicking it with Select picks it, Shift adds it,

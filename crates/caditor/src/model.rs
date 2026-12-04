@@ -1812,12 +1812,14 @@ impl Model {
     }
 
     fn try_constraints(&mut self, trial: ConstraintTrial) {
-        let solved_before = !matches!(
-            self.evaluation
-                .feature(trial.feature)
-                .map(|status| &status.state),
-            Some(FeatureState::Failed(_))
-        );
+        let failed_now = self.evaluation_is_current()
+            && matches!(
+                self.evaluation
+                    .feature(trial.feature)
+                    .map(|status| &status.state),
+                Some(FeatureState::Failed(_))
+            );
+        let solved_before = !failed_now;
 
         if !solved_before || trial.touched.is_empty() {
             self.perform(Action::Apply(trial.transaction));
@@ -1846,12 +1848,32 @@ impl Model {
     }
 
     fn measure_dimension(&mut self, measuring: Box<Measuring>) {
+        if measuring.awaits_settling() {
+            let title = measuring.label();
+            let queued = Queued::new(Rerun::Dimension(measuring), title, Pending::SketchShown);
+
+            self.hold(queued);
+            return;
+        }
+
         let wake = (self.services.make_waker)();
         let revision = self.revision();
 
         let verdict = self.trials.measure(measuring, revision, wake);
 
         self.judged(verdict);
+    }
+
+    pub fn measure_settled_dimension(&mut self, measuring: Box<Measuring>) {
+        match measuring.refreshed(self) {
+            Some(refreshed) => self.measure_dimension(Box::new(refreshed)),
+            None => {
+                let title = measuring.label();
+                let queued = Queued::new(Rerun::Dimension(measuring), title, Pending::SketchShown);
+
+                self.set_notice(Notice::warning(queued.refusal(self.status)));
+            }
+        }
     }
 
     pub fn take_entered_dimension(&mut self) -> Option<EnteredDimension> {

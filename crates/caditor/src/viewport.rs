@@ -5721,14 +5721,13 @@ impl ViewportState {
                     }
                 }));
         }
-        self.clipboard_commands(model, feature, &sketch, &selected, commands, actions);
+        self.clipboard_commands(model, feature, &selected, commands, actions);
     }
 
     fn clipboard_commands(
         &mut self,
         model: &Model,
         feature: FeatureId,
-        sketch: &Sketch,
         selected: &[EntityId],
         commands: &mut CommandFrame<'_>,
         actions: &mut Vec<Action>,
@@ -5742,32 +5741,42 @@ impl ViewportState {
         let cutting = commands.invoke(Command::CutGeometry, &copyable);
 
         if (copying || cutting) && copyable.is_ok() {
-            match copied_text(model, feature, sketch, selected) {
+            let Some(definition) = sketch_tools::edited_sketch(model, feature) else {
+                return;
+            };
+
+            match copied_text(model, feature, definition, selected) {
+                Ok((text, what)) if cutting => {
+                    let label = format!("Cut {what}");
+                    let cut = selected
+                        .iter()
+                        .copied()
+                        .filter(|entity| !entity.is_reference())
+                        .collect();
+                    let mut transaction =
+                        sketch_tools::settled_transaction(model, feature, label.clone());
+
+                    transaction.remove_sketch_items(
+                        feature,
+                        sketch_tools::with_their_points(model.document(), feature, cut),
+                        [],
+                    );
+
+                    let transaction = transaction.finish();
+
+                    match model.document().check(&transaction) {
+                        Ok(()) => {
+                            commands.copy(text);
+                            self.selection.clear();
+                            actions.push(Action::Apply(transaction));
+                        }
+                        Err(error) => actions
+                            .push(Action::Inform(Notice::warning(format!("{label}: {error}")))),
+                    }
+                }
                 Ok((text, what)) => {
                     commands.copy(text);
-                    if cutting {
-                        let mut transaction = sketch_tools::settled_transaction(
-                            model,
-                            feature,
-                            format!("Cut {what}"),
-                        );
-
-                        let cut = selected
-                            .iter()
-                            .copied()
-                            .filter(|entity| !entity.is_reference())
-                            .collect();
-
-                        transaction.remove_sketch_items(
-                            feature,
-                            sketch_tools::with_their_points(sketch, cut),
-                            [],
-                        );
-                        self.selection.clear();
-                        actions.push(Action::Apply(transaction.finish()));
-                    } else {
-                        actions.push(Action::Inform(Notice::success(format!("Copied {what}."))));
-                    }
+                    actions.push(Action::Inform(Notice::success(format!("Copied {what}."))));
                 }
                 Err(error) => actions.push(Action::Inform(Notice::warning(error.to_string()))),
             }

@@ -16,7 +16,7 @@ use crate::{
     body_picks::Projections,
     feature_tree::count,
     field::{self, DimensionEditError, DimensionTarget, sentence},
-    model::Model,
+    model::{Model, RecomputeStatus},
     selection::{Pickable, Selection},
     trimming::{self, SketchGone},
     units::Units,
@@ -244,18 +244,34 @@ impl ConstraintTool {
     ) -> Result<Vec<Constraint>, ConstraintOfferError> {
         let items: Option<Vec<Item>> = selected
             .iter()
+            .filter(|id| !(self.passes_over_text_and_gears() && is_text_or_gear(definition, **id)))
             .map(|id| shape_of(definition, *id).map(|shape| (*id, shape)))
             .collect();
         let constraints = items
             .and_then(|items| self.propose(definition, shown, &items))
             .ok_or(ConstraintOfferError::WrongSelection { tool: self })?;
 
-        for constraint in &constraints {
-            definition
-                .check_constraint(constraint)
-                .map_err(ConstraintOfferError::Unfit)?;
+        let mut fitting = Vec::with_capacity(constraints.len());
+        let mut immovable = false;
+
+        for constraint in constraints {
+            match definition.check_constraint(&constraint) {
+                Ok(()) => fitting.push(constraint),
+                Err(SketchError::OnlyReference) => immovable = true,
+                Err(error) => return Err(ConstraintOfferError::Unfit(error)),
+            }
         }
-        new_relations(definition, relations, constraints)
+        if fitting.is_empty() && immovable {
+            return Err(ConstraintOfferError::Unfit(SketchError::OnlyReference));
+        }
+        new_relations(definition, relations, fitting)
+    }
+
+    fn passes_over_text_and_gears(self) -> bool {
+        matches!(
+            self,
+            Self::Fix | Self::Horizontal | Self::Vertical | Self::Radius | Self::Diameter
+        )
     }
 
     fn propose(
@@ -450,6 +466,10 @@ fn new_relations(
         (true, Some(_)) => Err(ConstraintOfferError::AllAlreadyThere),
         _ => Ok(fresh),
     }
+}
+
+fn is_text_or_gear(sketch: &Sketch, id: EntityId) -> bool {
+    sketch.text(id).is_some() || sketch.gear(id).is_some()
 }
 
 fn shape_of(sketch: &Sketch, id: EntityId) -> Option<Shape> {
@@ -1155,9 +1175,39 @@ pub struct Measuring {
     projections: Projections,
     settled: Option<Arc<FeatureResult>>,
     parameters: ParameterValues,
+    awaits_settling: bool,
 }
 
 impl Measuring {
+    pub fn awaits_settling(&self) -> bool {
+        self.awaits_settling
+    }
+
+    pub fn refreshed(&self, model: &Model) -> Option<Self> {
+        let settled = model.settled_sketch_result(self.feature)?;
+        let result = settled.sketch()?;
+        let units = model.units();
+
+        let constraints: Vec<Constraint> = self
+            .constraints
+            .iter()
+            .map(|constraint| remeasured(&result.geometry, constraint, units))
+            .collect();
+        let determinations = constraints
+            .iter()
+            .map(|constraint| determination(&result.solution, constraint, &self.projections))
+            .collect();
+
+        Some(Self {
+            constraints,
+            determinations,
+            settled: Some(settled.clone()),
+            parameters: model.parameters().clone(),
+            awaits_settling: false,
+            ..self.clone()
+        })
+    }
+
     pub fn feature(&self) -> FeatureId {
         self.feature
     }
@@ -1287,6 +1337,8 @@ pub fn add_constraints_placed(
     entry: ValueEntry,
 ) -> Adding {
     let settled = model.settled_sketch_result(feature);
+    let awaits_settling =
+        tool.is_dimension() && settled.is_none() && model.status() != RecomputeStatus::UpToDate;
     let solution = settled
         .as_deref()
         .and_then(FeatureResult::sketch)
@@ -1320,15 +1372,35 @@ pub fn add_constraints_placed(
         projections: projections.clone(),
         settled,
         parameters: model.parameters().clone(),
+        awaits_settling,
     };
 
-    if measuring.measures_in_place() {
+    if !measuring.awaits_settling && measuring.measures_in_place() {
         let determined = measuring.determined(&|| false);
 
         Adding::Added(measuring.added(model, &determined))
     } else {
         Adding::Measuring(Box::new(measuring))
     }
+}
+
+fn remeasured(sketch: &Sketch, constraint: &Constraint, units: Units) -> Constraint {
+    let Some(value) = sketch.measured(constraint) else {
+        return constraint.clone();
+    };
+    let mut fresh = constraint.clone();
+
+    if let Some(slot) = fresh.dimension_mut() {
+        *slot = if constraint.dimension_kind() == Some(Dimension::ANGLE) {
+            Expression::Measure(rounded_for_display(value.abs()), Unit::Degree)
+        } else {
+            millimetres(value)
+        };
+    }
+    in_unit(vec![fresh], units)
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| constraint.clone())
 }
 
 fn determination(
@@ -1362,10 +1434,7 @@ pub fn remove_items(
     constraints: Vec<ConstraintId>,
 ) -> Transaction {
     let mut transaction = settled_transaction(model, feature, label);
-    let entities = match edited_sketch(model, feature) {
-        Some(sketch) => with_their_points(sketch, entities),
-        None => entities,
-    };
+    let entities = with_their_points(model.document(), feature, entities);
 
     transaction.remove_sketch_items(feature, entities, constraints);
     transaction.finish()
@@ -1375,14 +1444,41 @@ pub fn edited_sketch(model: &Model, feature: FeatureId) -> Option<&Sketch> {
     model.document().feature(feature)?.kind.sketch()
 }
 
-pub fn with_their_points(sketch: &Sketch, entities: Vec<EntityId>) -> Vec<EntityId> {
+pub fn with_their_points(
+    document: &Document,
+    feature: FeatureId,
+    entities: Vec<EntityId>,
+) -> Vec<EntityId> {
+    match document
+        .feature(feature)
+        .and_then(|owner| owner.kind.sketch())
+    {
+        Some(sketch) => {
+            let named = document.entities_named_in(feature);
+
+            with_their_unused_points(sketch, &named, entities)
+        }
+        None => entities,
+    }
+}
+
+fn with_their_unused_points(
+    sketch: &Sketch,
+    named_elsewhere: &BTreeSet<EntityId>,
+    entities: Vec<EntityId>,
+) -> Vec<EntityId> {
     let doomed: BTreeSet<EntityId> = entities.iter().copied().collect();
 
     let their_points: BTreeSet<EntityId> = entities
         .iter()
         .filter_map(|id| sketch.entity(*id))
         .flat_map(Entity::points)
-        .filter(|point| !point.is_reference() && !doomed.contains(point))
+        .filter(|point| {
+            !point.is_reference()
+                && !doomed.contains(point)
+                && !sketch.is_projected(*point)
+                && !named_elsewhere.contains(point)
+        })
         .collect();
 
     if their_points.is_empty() {
@@ -1652,6 +1748,7 @@ pub fn settled_transaction(
 mod tests {
     use caditor_expression::Quantity;
     use caditor_geometry::Plane;
+    use caditor_sketch::{Text, TextAlign};
 
     use super::*;
     use crate::units::LengthUnit;
@@ -1725,7 +1822,11 @@ mod tests {
             )
             .unwrap();
 
-        let deleted = with_their_points(&f.sketch, vec![f.slanted, f.circle, EntityId::ORIGIN]);
+        let deleted = with_their_unused_points(
+            &f.sketch,
+            &BTreeSet::new(),
+            vec![f.slanted, f.circle, EntityId::ORIGIN],
+        );
 
         assert!(deleted.contains(&f.slanted_start));
         assert!(deleted.contains(&center));
@@ -1736,11 +1837,22 @@ mod tests {
             1
         );
 
-        let both = with_their_points(&f.sketch, vec![f.slanted, sharing]);
+        let both = with_their_unused_points(&f.sketch, &BTreeSet::new(), vec![f.slanted, sharing]);
 
         assert!(both.contains(&f.slanted_end));
         assert!(both.contains(&far));
-        assert_eq!(with_their_points(&f.sketch, vec![f.lone]), vec![f.lone]);
+        assert_eq!(
+            with_their_unused_points(&f.sketch, &BTreeSet::new(), vec![f.lone]),
+            vec![f.lone]
+        );
+
+        let kept = with_their_unused_points(
+            &f.sketch,
+            &BTreeSet::from([f.slanted_start]),
+            vec![f.slanted],
+        );
+
+        assert!(!kept.contains(&f.slanted_start));
     }
 
     #[test]
@@ -2137,6 +2249,52 @@ mod tests {
         );
         assert_eq!(
             candidates(&f, ConstraintTool::Fix, &[EntityId::ORIGIN]),
+            Err("It only uses reference or projected geometry, which never moves.".to_owned())
+        );
+    }
+
+    #[test]
+    fn a_batch_skips_what_never_moves_and_texts_and_gears_and_refuses_only_when_nothing_is_left() {
+        let mut f = fixture();
+
+        let text = f
+            .sketch
+            .add_text(Text {
+                anchor: f.lone,
+                content: "A".to_owned(),
+                height: measure(5.0, Unit::Millimetre),
+                angle: measure(0.0, Unit::Degree),
+                bold: false,
+                italic: false,
+                align: TextAlign::Left,
+            })
+            .unwrap();
+
+        assert_eq!(
+            candidates(&f, ConstraintTool::Fix, &[EntityId::ORIGIN, f.lone, text]),
+            Ok(vec![Constraint::Fix {
+                point: f.lone,
+                at: Point2::new(3.0, 4.0),
+            }])
+        );
+        assert_eq!(
+            candidates(
+                &f,
+                ConstraintTool::Horizontal,
+                &[f.slanted, EntityId::HORIZONTAL_AXIS, text]
+            ),
+            Ok(vec![Constraint::Horizontal(f.slanted)])
+        );
+        assert_eq!(
+            candidates(&f, ConstraintTool::Fix, &[text]),
+            Err("Select the points or curves to lock".to_owned())
+        );
+        assert_eq!(
+            candidates(
+                &f,
+                ConstraintTool::Horizontal,
+                &[EntityId::HORIZONTAL_AXIS, text]
+            ),
             Err("It only uses reference or projected geometry, which never moves.".to_owned())
         );
     }

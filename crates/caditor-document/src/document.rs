@@ -1970,6 +1970,14 @@ impl Document {
         self.features.get_by_id(id).map(Arc::as_ref)
     }
 
+    pub fn entities_named_in(&self, sketch: FeatureId) -> BTreeSet<EntityId> {
+        self.features()
+            .flat_map(|feature| feature.kind.named_entities())
+            .filter(|(owner, _)| *owner == sketch)
+            .map(|(_, entity)| entity)
+            .collect()
+    }
+
     pub fn shared_feature(&self, id: FeatureId) -> Option<&Arc<Feature>> {
         self.features.get_by_id(id)
     }

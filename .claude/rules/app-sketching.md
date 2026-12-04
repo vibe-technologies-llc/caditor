@@ -171,9 +171,11 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   faceted as drawn, `app.md`), right to left a crossing box; with Select and a lasso on, a freehand
   outline (`app-input.md`). It replaces the selection (Shift or Ctrl adds); a point is left out when a
   curve it belongs to was taken. Delete and Cut take the selected curves' points too
-  (`sketch_tools::with_their_points`), except the origin and any point a curve, text or gear that
-  stays still uses, so a box and Delete leave no lone points behind (`remove_sketch_items` alone
-  removes a curve and keeps its points). Double-clicking a curve (no tool) selects its chain, the lines and
+  (`sketch_tools::with_their_points`, read from the definition), except the origin, a projected
+  point, a point another feature names (`Document::entities_named_in`: datums, mates, helix starts,
+  loft ends, other sketches' projections) and any point a curve, text or gear that stays still uses,
+  so a box and Delete leave no lone points behind and a line drawn from a projected corner leaves the
+  corner and its dimensions (`remove_sketch_items` alone removes a curve and keeps its points). Double-clicking a curve (no tool) selects its chain, the lines and
   arcs joined end to end that Offset would take (`Sketch::offset_chain_through`).
 - Select what is still free (`Command::SelectFree`, `sketch_drag::select_free`) selects points and
   curves not `EntityState::FullyConstrained` in the settled solution (`Model::settled_solution`),
@@ -253,6 +255,10 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   constraint reaching outside. Copy writes system clipboard text
   (`caditor_file::sketch_clipboard_text`, `file-format.md`) with the parameters its dimensions use, so
   another caditor pastes it; the last text copied stands in only when the clipboard holds no text.
+  Copy and Cut read the sketch's definition, not the displayed one, so texts, gears and constraints
+  added since the last good solve are in the clip and keep their anchors. Cut checks its removal
+  (`Document::check`) before it writes the clipboard or clears the selection: a refused cut, such as
+  a line a revolve uses as its axis, says why in a notice and changes nothing.
   Paste (`read_sketch_clipboard`) refuses foreign, damaged or newer text, or features, in a notice.
   It is one transaction (`Sketch::paste` on the working copy under fresh ids, a `Fix` moving with the
   copy), centred under the pointer when on the sketch, else in place in another sketch or shifted by a
@@ -1028,7 +1034,11 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   no constraint repeats another.
 - A candidate the sketch already has (`Relations::restating`, from `Sketch::relations` built once per
   refresh of the offers) is left out of a batch and, when nothing is left, refused as already in the
-  sketch; one that contradicts a constraint (`Sketch::contradicting`) is refused naming it. These
+  sketch; one that contradicts a constraint (`Sketch::contradicting`) is refused naming it. A batch
+  also leaves out what can never move (`SketchError::OnlyReference`: reference or projected
+  geometry) and, for Fix, Horizontal, Vertical, Radius and Diameter, the texts and gears in the
+  selection, refusing with the usual words only when nothing is left, so Select all and Fix locks
+  the rest. These
   checks are structural, since the UI thread never solves; a geometric (not dimension) constraint added
   to a sketch that solved is then tried off the UI thread (`Action::Trial`, `constraint_trial.rs`): the
   document with the transaction applied is solved on its own thread, and the transaction applies once
@@ -1043,7 +1053,8 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   entered in a field, waits as a queued `Rerun::Trial`.
   Enabling a disabled constraint and editing a dimension's value are tried the same way
   (`constraint_trial::Intent`: added, turned on, changed, which words the refusal; Disable never
-  conflicts and applies at once), so a stale reference dimension or a constraint the geometry has
+  conflicts and applies at once; a trial is skipped only when the evaluation of the current
+  revision says the sketch fails, since the one still shown after a Resolve is older), so a stale reference dimension or a constraint the geometry has
   left is refused in words naming what it conflicts with instead of leaving the sketch `Conflicting`.
 - Every notice naming the constraints a sketch conflicts on or repeats carries their ids in a
   `constraint_remedies::ConstraintRemedies` (sketch and `ConstraintId`s, never their words) and
@@ -1086,6 +1097,14 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   focus for a dimension button) through `Model::take_entered_dimension`, which `app::perform` hands
   on. Past `PATIENCE` a dimension still unmeasured drives, as when measuring fails; with no thread to
   start it is measured in place (`ui_tests/sketch_dimensions.rs`).
+  A dimension asked for while the sketch is not settled (a recompute running, cancelled or stopped,
+  so `Model::settled_sketch_result` is none) waits: `Measuring::awaits_settling` makes
+  `Model::measure_dimension` queue it (`queued::Rerun::Dimension`, `Pending::SketchShown`), with the
+  progress note and Esc of any queued action, or refuse it in words when nothing is recomputing. Once
+  the recompute ends `Model::measure_settled_dimension` re-measures its values on the settled
+  geometry (`Measuring::refreshed`) and judges it as usual, so a width changed a moment ago is
+  dimensioned from the opposite side as a reference, not as a stale driving value
+  (`ui_tests/sketch_removal.rs`).
 - Smart dimension (`Tool::Dimension`, `dimensioning.rs`) takes the geometry clicked after it and
   what was selected when it started: the selection holds its picks, keeps only what the tool can
   pick (`dimensioning::picks`: the edited sketch's entities and body items) when it starts, and is

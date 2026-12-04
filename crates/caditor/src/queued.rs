@@ -9,6 +9,7 @@ use crate::{
     editing::EditingCommand,
     model::{Action, Model, Notice, RecomputeStatus},
     selection::Pickable,
+    sketch_tools::Measuring,
     widgets,
 };
 
@@ -75,6 +76,7 @@ pub enum Rerun {
     Editing(EditingCommand),
     Typed(String),
     Trial(Box<ConstraintTrial>),
+    Dimension(Box<Measuring>),
     OwnThickness {
         feature: FeatureId,
         pickable: Pickable,
