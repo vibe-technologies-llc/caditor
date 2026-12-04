@@ -404,7 +404,10 @@ impl Sketch {
         };
         let closed = around.closed();
         let source = around.curve;
-        let points = points.iter().map(|point| self.add_point(*point)).collect();
+        let points = points
+            .iter()
+            .map(|point| self.try_add_point(*point))
+            .collect::<Result<_, _>>()?;
 
         let spline = self.add_entity(Entity::Spline {
             points,

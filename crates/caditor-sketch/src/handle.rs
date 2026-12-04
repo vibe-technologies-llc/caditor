@@ -454,8 +454,8 @@ impl Sketch {
                 })?;
         let mut working = self.clone();
 
-        let end = working.add_point(anchor + reach);
-        let line = working.insert(Entity::Line { start: point, end });
+        let end = working.try_add_point(anchor + reach)?;
+        let line = working.insert(Entity::Line { start: point, end })?;
 
         working.set_construction(line, true)?;
 

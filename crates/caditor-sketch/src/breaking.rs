@@ -141,7 +141,7 @@ impl Sketch {
             let point = match existing {
                 Some(point) => point,
                 None => {
-                    let point = self.add_point(cut.position);
+                    let point = self.try_add_point(cut.position).map_err(BreakError::Edit)?;
 
                     self.add_constraint(Constraint::Coincident(point, cut.cutter))
                         .map_err(BreakError::Edit)?;

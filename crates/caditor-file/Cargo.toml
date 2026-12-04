@@ -47,6 +47,8 @@ xattr.workspace = true
 caditor-windows.workspace = true
 
 [dev-dependencies]
+caditor-sketch = { workspace = true, features = ["test-support"] }
+
 roxmltree.workspace = true
 skrifa.workspace = true
 tempfile.workspace = true

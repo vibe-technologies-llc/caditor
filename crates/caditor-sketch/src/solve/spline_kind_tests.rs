@@ -586,10 +586,12 @@ fn a_closed_spline_of_one_point_solves_again_from_its_own_result() {
         let mut sketch = Sketch::new(Plane::XY);
 
         let point = sketch.add_point(Point2::new(-9.00002, -8.50002));
-        let spline = sketch.insert(Entity::Spline {
-            points: vec![point, point, point],
-            kind,
-        });
+        let spline = sketch
+            .insert(Entity::Spline {
+                points: vec![point, point, point],
+                kind,
+            })
+            .unwrap();
         let away = sketch.add_point(Point2::new(3.5, -7.0));
 
         sketch
@@ -707,13 +709,15 @@ fn a_distance_from_a_closed_fit_spline_to_a_line_it_crosses_is_held_though_a_nea
     let right = sketch.add_point(Point2::new(8.500001, -0.5));
     let top = sketch.add_point(Point2::new(8.0, 8.500001));
 
-    let spline = sketch.insert(Entity::Spline {
-        points: vec![right, corner, top],
-        kind: SplineKind::Fit {
-            closed: true,
-            spacing: FitSpacing::Even,
-        },
-    });
+    let spline = sketch
+        .insert(Entity::Spline {
+            points: vec![right, corner, top],
+            kind: SplineKind::Fit {
+                closed: true,
+                spacing: FitSpacing::Even,
+            },
+        })
+        .unwrap();
     let distance = Constraint::Distance {
         from: spline,
         to: side,
@@ -738,10 +742,12 @@ fn a_closed_fit_spline_through_one_point_twice_holds_a_distance_at_the_tip_it_tu
     let tip = sketch.add_point(Point2::new(6.5, 2.0));
     let far = sketch.add_point(Point2::new(12.000001, -11.4999));
 
-    let spline = sketch.insert(Entity::Spline {
-        points: vec![twice, tip, twice, far],
-        kind: SplineKind::fit(true),
-    });
+    let spline = sketch
+        .insert(Entity::Spline {
+            points: vec![twice, tip, twice, far],
+            kind: SplineKind::fit(true),
+        })
+        .unwrap();
 
     sketch
         .add_constraint(Constraint::Distance {

@@ -10,10 +10,21 @@ paths:
 - A sketch lies on a `Plane`; curves refer to points by `EntityId`. The origin and two axes have
   reserved IDs (`EntityId::REFERENCES`) the counter never reaches; stored IDs stay below
   `FIRST_UNSTORABLE_ID`. Reference geometry never moves and cannot be removed or changed. A counter
-  that has reached it (loading an entity at the last storable id) names nothing more: the fallible
-  adders (`add_constraint`, `add_text`, `add_parametric_gear`) refuse with `IdsExhausted`, and the
-  infallible ones keep counting into the unstorable range, whose ids `insert_entity` and
-  `insert_constraint` refuse (`ReservedId`) when the document applies them.
+  near it (loading an entity at or just below the last storable id) names only what is left: every
+  adder product code can reach refuses with `IdsExhausted` before handing out an id, leaving the
+  sketch as it was. The entity adders are `try_add_point`, `try_add_line` and the other `try_add_*`,
+  each checking room for all the ids it takes (a line three) before adding any; `add_constraint`,
+  `add_text`, `add_parametric_gear` and the operations (trim, fillet, offset, mirror, patterns,
+  paste, gears and the rest) refuse the same way, the operations through their `Edit` variant.
+  `insert_entity`, `insert_constraint`, `insert_text` and `insert_gear` refuse a reference id as
+  `ReservedId` and the rest of the unstorable range as `IdsExhausted`, so the document's
+  `add_sketch_*` builder methods, which count from the sketch's `next_id` like its parameter and
+  feature IDs, are refused in the same words when the transaction is applied, changing nothing.
+  The infallible `add_point`, `add_line` and the other `add_*` entity adders exist only for tests
+  (`cfg(test)` and the `test-support` feature, which other crates enable in `[dev-dependencies]` and
+  `caditor-checks` for its generators): they count into the unstorable range, harmless on the fresh
+  sketches tests build, and a product build without the feature does not compile a call to them.
+  `Sketch::with_point` builds a fresh sketch holding one point, which cannot run out.
 - Construction (`Sketch::set_construction`): any curve, never a point; a set beside the entities,
   part of `same_geometry`. It solves, snaps and takes constraints like any curve, but
   `solid::profile_curves` leaves it out, so it neither splits regions nor changes their keys. It can

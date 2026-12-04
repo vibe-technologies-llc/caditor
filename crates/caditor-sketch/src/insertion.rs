@@ -365,7 +365,7 @@ impl Sketch {
                     point
                 }
                 Slot::Added(position) => {
-                    let point = self.add_point(position);
+                    let point = self.try_add_point(position)?;
 
                     added = Some(point);
                     point

@@ -738,7 +738,7 @@ impl Sketch {
 
             for point in &plan.points {
                 let position = self.point(*point).ok_or(SketchError::NotAPoint(*point))?;
-                let copy = self.add_point(instance.placed.motion.apply(position));
+                let copy = self.try_add_point(instance.placed.motion.apply(position))?;
 
                 map.insert(*point, copy);
             }
@@ -1001,7 +1001,7 @@ impl Sketch {
             return Ok(centre);
         }
 
-        let hub = self.add_point(Point2::ZERO);
+        let hub = self.try_add_point(Point2::ZERO)?;
 
         self.add_constraint(Constraint::Coincident(hub, centre))?;
         Ok(hub)

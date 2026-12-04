@@ -165,7 +165,9 @@ impl Sketch {
         let circle = self.tangent_circle_near(curves, radius.map(|radius| radius.value), near)?;
         let mut working = self.clone();
 
-        let made = working.add_circle(circle.center, circle.radius);
+        let made = working
+            .try_add_circle(circle.center, circle.radius)
+            .map_err(TangentError::Edit)?;
         let edit = |result: Result<_, SketchError>| result.map_err(TangentError::Edit);
 
         for curve in curves {

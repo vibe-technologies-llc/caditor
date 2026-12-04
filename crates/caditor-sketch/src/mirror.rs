@@ -296,7 +296,7 @@ impl Sketch {
             }
 
             let position = self.point(*point).ok_or(SketchError::NotAPoint(*point))?;
-            let image = self.add_point(plan.reflection.of(position));
+            let image = self.try_add_point(plan.reflection.of(position))?;
 
             images.insert(*point, image);
             symmetric.push((*point, image));

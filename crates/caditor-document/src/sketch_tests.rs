@@ -5,7 +5,8 @@ use caditor_sketch::{
 };
 
 use crate::{
-    Document, Edit, EditError, Editor, FeatureId, FeatureKind, ParameterValues, Transaction,
+    Document, Edit, EditError, Editor, FIRST_UNSTORABLE_ID, FeatureId, FeatureKind,
+    ParameterValues, Transaction,
 };
 
 struct Rectangle {
@@ -1166,4 +1167,51 @@ fn a_trimmed_piece_keeps_the_curve_it_came_from_through_reshaping_removal_and_un
     assert_eq!(removed.split_from(piece), None);
     assert_eq!(restored.split_from(piece), Some(line));
     assert!(restored.same_content(&reshaped));
+}
+
+#[test]
+fn a_sketch_out_of_ids_refuses_new_geometry_as_exhausted_and_stays_as_it_was() {
+    let mut document = Document::default();
+
+    let mut sketch = Sketch::new(Plane::XY);
+
+    sketch.reserve_ids_below(FIRST_UNSTORABLE_ID - 1);
+
+    let mut transaction = document.transaction("New sketch");
+
+    let feature = transaction.add_feature("Plate", FeatureKind::from(sketch));
+
+    document.apply(transaction.finish()).unwrap();
+
+    let before = document.clone();
+    let mut working = sketch_of(&document, feature).clone();
+
+    assert_eq!(
+        working.try_add_line(Point2::ZERO, Point2::X),
+        Err(SketchError::IdsExhausted)
+    );
+    assert!(working.same_content(sketch_of(&document, feature)));
+
+    let mut transaction = document.transaction("Draw line");
+
+    let start = transaction.add_sketch_entity(feature, Entity::Point(Point2::ZERO));
+    let end = transaction.add_sketch_entity(feature, Entity::Point(Point2::X));
+
+    transaction.add_sketch_entity(feature, Entity::Line { start, end });
+
+    let refused = document.apply(transaction.finish());
+
+    assert_eq!(start.raw(), FIRST_UNSTORABLE_ID - 1);
+    assert_eq!(
+        refused,
+        Err(EditError::Sketch {
+            name: "Plate".to_owned(),
+            error: SketchError::IdsExhausted,
+        })
+    );
+    assert_eq!(
+        refused.unwrap_err().to_string(),
+        "Plate: the sketch has used every number it can name geometry and constraints with"
+    );
+    assert_eq!(document, before);
 }

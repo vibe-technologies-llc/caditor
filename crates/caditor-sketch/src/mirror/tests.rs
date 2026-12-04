@@ -380,10 +380,12 @@ fn a_curve_mirrored_after_its_neighbour_joins_the_image_already_there() {
     let (_, corner) = ends(&sketch, first);
     let top = sketch.add_point(Point2::new(20.0, 30.0));
 
-    let second = sketch.insert(Entity::Line {
-        start: corner,
-        end: top,
-    });
+    let second = sketch
+        .insert(Entity::Line {
+            start: corner,
+            end: top,
+        })
+        .unwrap();
 
     let first_copies = sketch.mirror(&[first], EntityId::VERTICAL_AXIS).unwrap();
     let second_copies = sketch.mirror(&[second], EntityId::VERTICAL_AXIS).unwrap();

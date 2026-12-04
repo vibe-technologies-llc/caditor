@@ -183,7 +183,7 @@ impl Sketch {
 
         for (old, entity) in &clip.entities {
             if let Entity::Point(position) = entity {
-                renamed.insert(*old, working.add_point(*position + offset));
+                renamed.insert(*old, working.try_add_point(*position + offset)?);
             }
         }
 

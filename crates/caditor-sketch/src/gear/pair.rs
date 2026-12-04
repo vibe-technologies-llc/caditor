@@ -84,7 +84,9 @@ impl Sketch {
         let at = self.wheel_centre_position(centre)?;
         let outlines = placing.outlines(at)?;
         let driver_centre = self.wheel_centre_point(centre, at)?;
-        let partner_centre = self.add_point(outlines.partner.centre);
+        let partner_centre = self
+            .try_add_point(outlines.partner.centre)
+            .map_err(GearError::Edit)?;
         let driver = self
             .add_parametric_gear(Gear {
                 centre: driver_centre,
@@ -117,7 +119,9 @@ impl Sketch {
             &outlines.driver.circles.radii(),
             outlines.driver.bore,
         )?;
-        let partner_centre = self.add_point(outlines.partner.centre);
+        let partner_centre = self
+            .try_add_point(outlines.partner.centre)
+            .map_err(GearError::Edit)?;
         let partner = self.draw_toothed(
             partner_centre,
             &outlines.partner.pieces,

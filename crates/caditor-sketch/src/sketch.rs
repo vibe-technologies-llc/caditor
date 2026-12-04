@@ -335,6 +335,13 @@ impl Sketch {
         }
     }
 
+    pub fn with_point(plane: Plane, position: Point2) -> Self {
+        let mut sketch = Self::new(plane);
+
+        sketch.put_point(position);
+        sketch
+    }
+
     pub fn heap_size(&self) -> usize {
         let Self {
             plane: _,
@@ -1407,43 +1414,97 @@ impl Sketch {
         Ok(())
     }
 
+    pub fn try_add_point(&mut self, position: Point2) -> Result<EntityId, SketchError> {
+        self.check_room(1)?;
+        Ok(self.put_point(position))
+    }
+
+    pub fn try_add_line(&mut self, start: Point2, end: Point2) -> Result<EntityId, SketchError> {
+        self.check_room(3)?;
+        Ok(self.put_line(start, end))
+    }
+
+    pub fn try_add_circle(&mut self, center: Point2, radius: f64) -> Result<EntityId, SketchError> {
+        self.check_room(2)?;
+        Ok(self.put_circle(center, radius))
+    }
+
+    pub fn try_add_arc(
+        &mut self,
+        center: Point2,
+        start: Point2,
+        end: Point2,
+    ) -> Result<EntityId, SketchError> {
+        self.check_room(4)?;
+        Ok(self.put_arc(center, start, end))
+    }
+
+    pub fn try_add_ellipse(
+        &mut self,
+        center: Point2,
+        major_end: Point2,
+        minor_radius: f64,
+    ) -> Result<EntityId, SketchError> {
+        self.check_room(3)?;
+        Ok(self.put_ellipse(center, major_end, minor_radius))
+    }
+
+    pub fn try_add_elliptical_arc(
+        &mut self,
+        center: Point2,
+        major_end: Point2,
+        minor_radius: f64,
+        start: Point2,
+        end: Point2,
+    ) -> Result<EntityId, SketchError> {
+        self.check_room(5)?;
+        Ok(self.put_elliptical_arc(center, major_end, minor_radius, start, end))
+    }
+
+    pub fn try_add_spline(&mut self, control_points: &[Point2]) -> Result<EntityId, SketchError> {
+        self.try_add_spline_of(control_points, SplineKind::OPEN)
+    }
+
+    pub fn try_add_spline_of(
+        &mut self,
+        points: &[Point2],
+        kind: SplineKind,
+    ) -> Result<EntityId, SketchError> {
+        self.check_room(points.len().saturating_add(1))?;
+        Ok(self.put_spline(points, kind))
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
     pub fn add_point(&mut self, position: Point2) -> EntityId {
-        self.insert(Entity::Point(position))
+        self.put_point(position)
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     pub fn add_line(&mut self, start: Point2, end: Point2) -> EntityId {
-        let start = self.add_point(start);
-        let end = self.add_point(end);
-        self.insert(Entity::Line { start, end })
+        self.put_line(start, end)
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     pub fn add_circle(&mut self, center: Point2, radius: f64) -> EntityId {
-        let center = self.add_point(center);
-        self.insert(Entity::Circle { center, radius })
+        self.put_circle(center, radius)
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     pub fn add_arc(&mut self, center: Point2, start: Point2, end: Point2) -> EntityId {
-        let center = self.add_point(center);
-        let start = self.add_point(start);
-        let end = self.add_point(end);
-        self.insert(Entity::Arc { center, start, end })
+        self.put_arc(center, start, end)
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     pub fn add_ellipse(
         &mut self,
         center: Point2,
         major_end: Point2,
         minor_radius: f64,
     ) -> EntityId {
-        let center = self.add_point(center);
-        let major = self.add_point(major_end);
-        self.insert(Entity::Ellipse {
-            center,
-            major,
-            minor_radius,
-        })
+        self.put_ellipse(center, major_end, minor_radius)
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     pub fn add_elliptical_arc(
         &mut self,
         center: Point2,
@@ -1452,11 +1513,64 @@ impl Sketch {
         start: Point2,
         end: Point2,
     ) -> EntityId {
-        let center = self.add_point(center);
-        let major = self.add_point(major_end);
-        let start = self.add_point(start);
-        let end = self.add_point(end);
-        self.insert(Entity::EllipticalArc {
+        self.put_elliptical_arc(center, major_end, minor_radius, start, end)
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn add_spline(&mut self, control_points: &[Point2]) -> EntityId {
+        self.put_spline(control_points, SplineKind::OPEN)
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn add_spline_of(&mut self, points: &[Point2], kind: SplineKind) -> EntityId {
+        self.put_spline(points, kind)
+    }
+
+    fn put_point(&mut self, position: Point2) -> EntityId {
+        self.put(Entity::Point(position))
+    }
+
+    fn put_line(&mut self, start: Point2, end: Point2) -> EntityId {
+        let start = self.put_point(start);
+        let end = self.put_point(end);
+        self.put(Entity::Line { start, end })
+    }
+
+    fn put_circle(&mut self, center: Point2, radius: f64) -> EntityId {
+        let center = self.put_point(center);
+        self.put(Entity::Circle { center, radius })
+    }
+
+    fn put_arc(&mut self, center: Point2, start: Point2, end: Point2) -> EntityId {
+        let center = self.put_point(center);
+        let start = self.put_point(start);
+        let end = self.put_point(end);
+        self.put(Entity::Arc { center, start, end })
+    }
+
+    fn put_ellipse(&mut self, center: Point2, major_end: Point2, minor_radius: f64) -> EntityId {
+        let center = self.put_point(center);
+        let major = self.put_point(major_end);
+        self.put(Entity::Ellipse {
+            center,
+            major,
+            minor_radius,
+        })
+    }
+
+    fn put_elliptical_arc(
+        &mut self,
+        center: Point2,
+        major_end: Point2,
+        minor_radius: f64,
+        start: Point2,
+        end: Point2,
+    ) -> EntityId {
+        let center = self.put_point(center);
+        let major = self.put_point(major_end);
+        let start = self.put_point(start);
+        let end = self.put_point(end);
+        self.put(Entity::EllipticalArc {
             center,
             major,
             minor_radius,
@@ -1465,13 +1579,9 @@ impl Sketch {
         })
     }
 
-    pub fn add_spline(&mut self, control_points: &[Point2]) -> EntityId {
-        self.add_spline_of(control_points, SplineKind::OPEN)
-    }
-
-    pub fn add_spline_of(&mut self, points: &[Point2], kind: SplineKind) -> EntityId {
-        let points = points.iter().map(|point| self.add_point(*point)).collect();
-        self.insert(Entity::Spline { points, kind })
+    fn put_spline(&mut self, points: &[Point2], kind: SplineKind) -> EntityId {
+        let points = points.iter().map(|point| self.put_point(*point)).collect();
+        self.put(Entity::Spline { points, kind })
     }
 
     pub fn add_constraint(&mut self, constraint: Constraint) -> Result<ConstraintId, SketchError> {
@@ -2210,8 +2320,11 @@ impl Sketch {
     }
 
     fn check_new_id(&self, raw: u64) -> Result<(), SketchError> {
-        if raw >= FIRST_UNSTORABLE_ID {
+        if EntityId::from_raw(raw).is_reference() {
             return Err(SketchError::ReservedId(raw));
+        }
+        if raw >= FIRST_UNSTORABLE_ID {
+            return Err(SketchError::IdsExhausted);
         }
 
         let taken = self.entities.contains_key(&EntityId::from_raw(raw))
@@ -2521,7 +2634,12 @@ impl Sketch {
         }
     }
 
-    pub(crate) fn insert(&mut self, entity: Entity) -> EntityId {
+    pub(crate) fn insert(&mut self, entity: Entity) -> Result<EntityId, SketchError> {
+        self.check_room(1)?;
+        Ok(self.put(entity))
+    }
+
+    fn put(&mut self, entity: Entity) -> EntityId {
         let id = EntityId::from_raw(self.allocate_past_the_limit());
 
         self.count_uses(&entity.points(), true);
@@ -2529,10 +2647,18 @@ impl Sketch {
         id
     }
 
-    fn allocate(&mut self) -> Result<u64, SketchError> {
-        if self.next_id >= FIRST_UNSTORABLE_ID {
+    pub(crate) fn check_room(&self, ids: usize) -> Result<(), SketchError> {
+        let needed = u64::try_from(ids).unwrap_or(u64::MAX);
+        let room = FIRST_UNSTORABLE_ID.saturating_sub(self.next_id);
+
+        if needed > room {
             return Err(SketchError::IdsExhausted);
         }
+        Ok(())
+    }
+
+    fn allocate(&mut self) -> Result<u64, SketchError> {
+        self.check_room(1)?;
         Ok(self.allocate_past_the_limit())
     }
 
@@ -2555,6 +2681,7 @@ mod tests {
     use caditor_expression::Dimension;
 
     use super::*;
+    use crate::clip::ClipError;
 
     const WIDTH: ParameterId = ParameterId::from_raw(0);
 
@@ -2799,12 +2926,80 @@ mod tests {
         .unwrap();
         insert(&mut sketch, 11, Entity::spline(vec![a, b, a])).unwrap();
 
+        assert_eq!(
+            insert(
+                &mut sketch,
+                FIRST_UNSTORABLE_ID,
+                Entity::Point(Point2::ZERO)
+            ),
+            Err(SketchError::IdsExhausted)
+        );
+
         sketch.reserve_ids_below(u64::MAX);
 
-        let next = sketch.add_point(Point2::ZERO);
+        assert_eq!(sketch.next_id(), FIRST_UNSTORABLE_ID);
+        assert_eq!(
+            sketch.try_add_point(Point2::ZERO),
+            Err(SketchError::IdsExhausted)
+        );
+    }
 
-        assert!(!next.is_reference());
-        assert!(!sketch.add_point(Point2::ZERO).is_reference());
+    #[test]
+    fn an_entity_add_needing_more_ids_than_are_left_refuses_and_changes_nothing() {
+        let mut sketch = Sketch::new(Plane::XY);
+
+        let line = sketch.add_line(Point2::ZERO, Point2::X);
+
+        sketch.reserve_ids_below(FIRST_UNSTORABLE_ID - 1);
+
+        let before = sketch.clone();
+
+        assert_eq!(
+            sketch.try_add_line(Point2::Y, Point2::ONE),
+            Err(SketchError::IdsExhausted)
+        );
+        assert_eq!(
+            sketch.try_add_circle(Point2::Y, 1.0),
+            Err(SketchError::IdsExhausted)
+        );
+        assert_eq!(
+            sketch.try_add_arc(Point2::ZERO, Point2::X, Point2::Y),
+            Err(SketchError::IdsExhausted)
+        );
+        assert_eq!(
+            sketch.try_add_ellipse(Point2::ZERO, Point2::X, 0.5),
+            Err(SketchError::IdsExhausted)
+        );
+        assert_eq!(
+            sketch.try_add_elliptical_arc(Point2::ZERO, Point2::X, 0.5, Point2::X, Point2::Y),
+            Err(SketchError::IdsExhausted)
+        );
+        assert_eq!(
+            sketch.try_add_spline(&[Point2::ZERO, Point2::X, Point2::ONE]),
+            Err(SketchError::IdsExhausted)
+        );
+        assert!(matches!(
+            sketch.paste(&sketch.clip(&[line]).unwrap(), Vector2::Y),
+            Err(ClipError::Edit(SketchError::IdsExhausted))
+        ));
+        assert_eq!(sketch, before);
+
+        let last = sketch.try_add_point(Point2::Y).unwrap();
+
+        assert_eq!(last, EntityId::from_raw(FIRST_UNSTORABLE_ID - 1));
+        assert_eq!(sketch.next_id(), FIRST_UNSTORABLE_ID);
+
+        let full = sketch.clone();
+
+        assert_eq!(
+            sketch.try_add_point(Point2::X),
+            Err(SketchError::IdsExhausted)
+        );
+        assert_eq!(sketch, full);
+        assert_eq!(
+            SketchError::IdsExhausted.to_string(),
+            "the sketch has used every number it can name geometry and constraints with"
+        );
     }
 
     #[test]

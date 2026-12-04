@@ -1840,8 +1840,8 @@ impl Sketch {
         };
         let piece = match part.course {
             Course::Line { start, end } => {
-                let start = self.add_point(start);
-                let end = self.add_point(end);
+                let start = self.try_add_point(start)?;
+                let end = self.try_add_point(end)?;
 
                 let curve = self.add_entity(Entity::Line { start, end })?;
                 Piece {
@@ -1852,8 +1852,8 @@ impl Sketch {
             }
             Course::Arc { sweep, .. } => {
                 let center = center.ok_or(SketchError::MissingEntity(EntityId::ORIGIN))?;
-                let first = self.add_point(part.course.start());
-                let last = self.add_point(part.course.end());
+                let first = self.try_add_point(part.course.start())?;
+                let last = self.try_add_point(part.course.end())?;
 
                 let (start, end) = if sweep >= 0.0 {
                     (first, last)
@@ -1926,7 +1926,7 @@ impl Sketch {
                     .center_of(piece.curve)
                     .ok_or(SketchError::NoSuchEntity(piece.curve))?;
 
-                let rim = self.add_point(center + Vector2::X * radius);
+                let rim = self.try_add_point(center + Vector2::X * radius)?;
 
                 self.add_constraint(Constraint::Coincident(rim, piece.curve))?;
                 self.add_constraint(Constraint::HorizontalPoints(rim, center_point.into()))?;

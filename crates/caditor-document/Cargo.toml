@@ -25,3 +25,6 @@ log.workspace = true
 parking_lot.workspace = true
 rayon-core.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+caditor-sketch = { workspace = true, features = ["test-support"] }

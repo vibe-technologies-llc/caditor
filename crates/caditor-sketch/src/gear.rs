@@ -843,9 +843,9 @@ impl Sketch {
         at: Point2,
     ) -> Result<EntityId, GearError> {
         match centre {
-            GearCentre::Free(at) => Ok(self.add_point(at)),
+            GearCentre::Free(at) => self.try_add_point(at).map_err(GearError::Edit),
             GearCentre::Point(point) if point.is_reference() => {
-                let held = self.add_point(at);
+                let held = self.try_add_point(at).map_err(GearError::Edit)?;
 
                 self.add_constraint(Constraint::Coincident(held, point))
                     .map_err(GearError::Edit)?;
@@ -871,14 +871,17 @@ impl Sketch {
                     radius: *radius,
                 })
             })
-            .collect();
+            .collect::<Result<_, _>>()
+            .map_err(GearError::Edit)?;
 
         for circle in &circles {
             self.set_construction(*circle, true)
                 .map_err(GearError::Edit)?;
         }
 
-        let first = self.add_point(pieces.first().map_or(at, GearPiece::from));
+        let first = self
+            .try_add_point(pieces.first().map_or(at, GearPiece::from))
+            .map_err(GearError::Edit)?;
         let mut last = first;
         let mut drawn = Vec::with_capacity(pieces.len());
         let count = pieces.len();
@@ -887,7 +890,7 @@ impl Sketch {
             let end = if index + 1 == count {
                 first
             } else {
-                self.add_point(piece.to())
+                self.try_add_point(piece.to()).map_err(GearError::Edit)?
             };
             let entity = match piece {
                 GearPiece::Arc {
@@ -899,7 +902,7 @@ impl Sketch {
                     let center = if *about_gear {
                         centre
                     } else {
-                        self.add_point(*center)
+                        self.try_add_point(*center).map_err(GearError::Edit)?
                     };
                     let (start, end) = if *counter_clockwise {
                         (last, end)
@@ -917,7 +920,7 @@ impl Sketch {
 
                     ids.push(last);
                     for point in inner {
-                        ids.push(self.add_point(*point));
+                        ids.push(self.try_add_point(*point).map_err(GearError::Edit)?);
                     }
                     ids.push(end);
                     Entity::Spline {
@@ -927,16 +930,19 @@ impl Sketch {
                 }
             };
 
-            drawn.push(self.insert(entity));
+            drawn.push(self.insert(entity).map_err(GearError::Edit)?);
             last = end;
         }
 
-        let bore = bore.map(|radius| {
-            self.insert(Entity::Circle {
-                center: centre,
-                radius,
+        let bore = bore
+            .map(|radius| {
+                self.insert(Entity::Circle {
+                    center: centre,
+                    radius,
+                })
             })
-        });
+            .transpose()
+            .map_err(GearError::Edit)?;
         Ok(DrawnGear {
             centre,
             outline: drawn,

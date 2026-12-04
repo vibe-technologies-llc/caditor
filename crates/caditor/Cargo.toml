@@ -66,4 +66,5 @@ caditor-ai = { workspace = true, features = ["test-support"] }
 caditor-checks.workspace = true
 caditor-cloud = { workspace = true, features = ["test-support"] }
 caditor-file = { workspace = true, features = ["test-support"] }
+caditor-sketch = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true

@@ -144,7 +144,9 @@ impl Sketch {
         let curve = self.blend_curve(first, second, continuity)?;
         let mut working = self.clone();
 
-        let made = working.add_spline(&curve.control_points);
+        let made = working
+            .try_add_spline(&curve.control_points)
+            .map_err(BlendError::Edit)?;
         let [start, end] = working
             .ends_of_curve(made)
             .ok_or(BlendError::Edit(SketchError::TooFewControlPoints))?;

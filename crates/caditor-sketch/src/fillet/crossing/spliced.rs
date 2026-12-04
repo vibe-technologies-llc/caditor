@@ -326,7 +326,7 @@ impl Sketch {
             .collect();
         let shared = match kept.first() {
             Some(end) => *end,
-            None => self.add_point(spliced.corner),
+            None => self.try_add_point(spliced.corner)?,
         };
 
         if let [one, other] = kept[..]

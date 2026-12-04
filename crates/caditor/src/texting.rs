@@ -358,7 +358,9 @@ pub fn write_into(
 ) -> Result<EntityId, TextingError> {
     let anchor = match anchor {
         TextAnchor::Point(EntityId::ORIGIN) => {
-            let point = sketch.add_point(Point2::ZERO);
+            let point = sketch
+                .try_add_point(Point2::ZERO)
+                .map_err(|source| TextingError::Refused { source })?;
 
             sketch
                 .add_constraint(Constraint::Coincident(point, EntityId::ORIGIN))
@@ -366,7 +368,9 @@ pub fn write_into(
             point
         }
         TextAnchor::Point(point) => point,
-        TextAnchor::Free(at) => sketch.add_point(at),
+        TextAnchor::Free(at) => sketch
+            .try_add_point(at)
+            .map_err(|source| TextingError::Refused { source })?,
     };
     sketch
         .add_text(lettering.text(anchor))

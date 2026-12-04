@@ -1112,7 +1112,7 @@ impl Sketch {
             .zip(touches)
             .zip(shortened.iter_mut())
         {
-            let moved = self.add_point(touch);
+            let moved = self.try_add_point(touch)?;
             let entity = self
                 .entity(*curve)
                 .cloned()
@@ -1204,9 +1204,9 @@ impl Sketch {
             .iter()
             .all(|curve| self.is_construction(*curve));
         let shortened = self.shorten_to(corner, rounding.touches)?;
-        let center = self.add_point(rounding.center);
-        let first_end = self.add_point(rounding.arc.point_at(rounding.arc.start_angle));
-        let last_end = self.add_point(rounding.arc.point_at(rounding.arc.end_angle()));
+        let center = self.try_add_point(rounding.center)?;
+        let first_end = self.try_add_point(rounding.arc.point_at(rounding.arc.start_angle))?;
+        let last_end = self.try_add_point(rounding.arc.point_at(rounding.arc.end_angle()))?;
         let arc = EntityId::from_raw(self.next_id());
 
         self.insert_entity(

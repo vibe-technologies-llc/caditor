@@ -173,9 +173,7 @@ pub fn create(
             },
         )))),
     );
-    let mut sketch = Sketch::new(plane);
-
-    sketch.add_point(Point2::ZERO);
+    let sketch = Sketch::with_point(plane, Point2::ZERO);
 
     let placed = transaction.add_feature(
         sketch_name.clone(),

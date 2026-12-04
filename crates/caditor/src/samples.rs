@@ -76,8 +76,8 @@ impl<'t, 'd> Builder<'t, 'd> {
     fn outline(&mut self, corners: &[Point2]) -> Result<(Vec<EntityId>, Vec<EntityId>)> {
         let points: Vec<EntityId> = corners
             .iter()
-            .map(|corner| self.sketch.add_point(*corner))
-            .collect();
+            .map(|corner| self.sketch.try_add_point(*corner))
+            .collect::<Result<_, _>>()?;
         let mut lines = Vec::with_capacity(points.len());
 
         for (index, start) in points.iter().enumerate() {
@@ -200,7 +200,7 @@ fn plate(transaction: &mut TransactionBuilder<'_>) -> Result<()> {
         (Point2::new(10.0, 10.0), (left, bottom)),
         (Point2::new(70.0, 40.0), (right, top)),
     ] {
-        let hole = builder.sketch.add_circle(at, 4.0);
+        let hole = builder.sketch.try_add_circle(at, 4.0)?;
         let center = builder.center(hole)?;
 
         builder.distance(center, across, "margin")?;
@@ -335,7 +335,7 @@ fn bracket(transaction: &mut TransactionBuilder<'_>) -> Result<()> {
 
     let mut builder = Builder::new(transaction, Plane::XY);
 
-    let hole = builder.sketch.add_circle(Point2::new(30.0, 0.0), 4.0);
+    let hole = builder.sketch.try_add_circle(Point2::new(30.0, 0.0), 4.0)?;
     let center = builder.center(hole)?;
 
     builder

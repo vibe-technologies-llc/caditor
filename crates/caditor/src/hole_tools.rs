@@ -393,9 +393,8 @@ pub fn create_on_face(
     let middle = middle_in_face(model, face, &plane)?;
     let sketch_name = editing::next_sketch_name(document);
     let name = editing::next_feature_name(document, TITLE);
-    let mut sketch = Sketch::new(plane);
 
-    sketch.add_point(middle);
+    let sketch = Sketch::with_point(plane, middle);
 
     let mut transaction = document.transaction(format!("Create {name}"));
 

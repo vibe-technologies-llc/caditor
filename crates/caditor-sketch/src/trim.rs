@@ -999,7 +999,7 @@ impl Sketch {
             .ok_or(SketchError::NoSuchEntity(curve))?;
         Ok(match (entity, piece.start, piece.end) {
             (Entity::Line { start, end }, None, Some(cut)) => {
-                let kept = self.add_point(cut.position);
+                let kept = self.try_add_point(cut.position)?;
 
                 self.drop_length_dimensions(start, end)?;
                 self.restructure(curve, Entity::Line { start: kept, end }, &[], keeps_length)?;
@@ -1008,7 +1008,7 @@ impl Sketch {
                 Trimmed::Shortened
             }
             (Entity::Line { start, end }, Some(cut), None) => {
-                let kept = self.add_point(cut.position);
+                let kept = self.try_add_point(cut.position)?;
 
                 self.drop_length_dimensions(start, end)?;
                 self.restructure(curve, Entity::Line { start, end: kept }, &[], keeps_length)?;
@@ -1017,8 +1017,8 @@ impl Sketch {
                 Trimmed::Shortened
             }
             (Entity::Line { start, end }, Some(first), Some(second)) => {
-                let near_end = self.add_point(first.position);
-                let far_start = self.add_point(second.position);
+                let near_end = self.try_add_point(first.position)?;
+                let far_start = self.try_add_point(second.position)?;
                 let moved = self.far_constraints(curve, start, end);
                 let moved_ids: Vec<ConstraintId> = moved.iter().map(|(id, _)| *id).collect();
                 let directions: Vec<Constraint> = self
@@ -1063,8 +1063,8 @@ impl Sketch {
                 Trimmed::Split { piece: split }
             }
             (Entity::Circle { center, .. }, Some(first), Some(second)) => {
-                let start = self.add_point(second.position);
-                let end = self.add_point(first.position);
+                let start = self.try_add_point(second.position)?;
+                let end = self.try_add_point(first.position)?;
 
                 self.restructure(curve, Entity::Arc { center, start, end }, &[], |_| true)?;
                 self.join(start, &second, curve)?;
@@ -1072,7 +1072,7 @@ impl Sketch {
                 Trimmed::Opened
             }
             (Entity::Arc { center, start, end }, None, Some(cut)) => {
-                let kept = self.add_point(cut.position);
+                let kept = self.try_add_point(cut.position)?;
                 let arc = Entity::Arc {
                     center,
                     start: kept,
@@ -1085,7 +1085,7 @@ impl Sketch {
                 Trimmed::Shortened
             }
             (Entity::Arc { center, start, end }, Some(cut), None) => {
-                let kept = self.add_point(cut.position);
+                let kept = self.try_add_point(cut.position)?;
                 let arc = Entity::Arc {
                     center,
                     start,
@@ -1098,8 +1098,8 @@ impl Sketch {
                 Trimmed::Shortened
             }
             (Entity::Arc { center, start, end }, Some(first), Some(second)) => {
-                let near_end = self.add_point(first.position);
-                let far_start = self.add_point(second.position);
+                let near_end = self.try_add_point(first.position)?;
+                let far_start = self.try_add_point(second.position)?;
                 let center_at = self.point(center).ok_or(SketchError::NotAPoint(center))?;
                 let moved = self.far_constraints(curve, start, end);
                 let moved_ids: Vec<ConstraintId> = moved.iter().map(|(id, _)| *id).collect();
@@ -1111,7 +1111,7 @@ impl Sketch {
 
                 let far_midpoints =
                     self.restructure_leaving(curve, arc, &moved_ids, keeps_sweep)?;
-                let split_center = self.add_point(center_at);
+                let split_center = self.try_add_point(center_at)?;
                 let split = self.add_piece(
                     curve,
                     Entity::Arc {
@@ -1138,8 +1138,8 @@ impl Sketch {
                 Some(first),
                 Some(second),
             ) => {
-                let start = self.add_point(second.position);
-                let end = self.add_point(first.position);
+                let start = self.try_add_point(second.position)?;
+                let end = self.try_add_point(first.position)?;
 
                 let arc = Entity::EllipticalArc {
                     center,
@@ -1165,7 +1165,7 @@ impl Sketch {
                 None,
                 Some(cut),
             ) => {
-                let kept = self.add_point(cut.position);
+                let kept = self.try_add_point(cut.position)?;
                 let arc = Entity::EllipticalArc {
                     center,
                     major,
@@ -1190,7 +1190,7 @@ impl Sketch {
                 Some(cut),
                 None,
             ) => {
-                let kept = self.add_point(cut.position);
+                let kept = self.try_add_point(cut.position)?;
                 let arc = Entity::EllipticalArc {
                     center,
                     major,
@@ -1215,8 +1215,8 @@ impl Sketch {
                 Some(first),
                 Some(second),
             ) => {
-                let near_end = self.add_point(first.position);
-                let far_start = self.add_point(second.position);
+                let near_end = self.try_add_point(first.position)?;
+                let far_start = self.try_add_point(second.position)?;
                 let moved = self.far_constraints(curve, start, end);
                 let moved_ids: Vec<ConstraintId> = moved.iter().map(|(id, _)| *id).collect();
                 let arc = Entity::EllipticalArc {

@@ -487,7 +487,9 @@ impl Swept {
 
         let curves: Vec<ProfileCurve> = (0..corners.len())
             .filter_map(|index| {
-                let line = around.add_line(*corners.get(index)?, *corners.get((index + 1) % 4)?);
+                let line = around
+                    .try_add_line(*corners.get(index)?, *corners.get((index + 1) % 4)?)
+                    .ok()?;
                 profile_curve(&around, line)
             })
             .collect();

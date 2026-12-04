@@ -1028,7 +1028,7 @@ impl Sketch {
         Ok(Trimmed::Shortened)
     }
 
-    pub(crate) fn slot_points(&mut self, slots: &[Slot]) -> Vec<EntityId> {
+    pub(crate) fn slot_points(&mut self, slots: &[Slot]) -> Result<Vec<EntityId>, SketchError> {
         let mut placed: Vec<EntityId> = Vec::with_capacity(slots.len());
 
         for slot in slots {
@@ -1036,14 +1036,14 @@ impl Sketch {
                 Slot::Kept(point) if !placed.contains(&point) => point,
                 Slot::Kept(point) => {
                     let position = self.point(point).unwrap_or(Point2::ZERO);
-                    self.add_point(position)
+                    self.try_add_point(position)?
                 }
-                Slot::At(position) => self.add_point(position),
+                Slot::At(position) => self.try_add_point(position)?,
             };
 
             placed.push(point);
         }
-        placed
+        Ok(placed)
     }
 
     pub(crate) fn place_spline(
@@ -1053,7 +1053,7 @@ impl Sketch {
         leaving: &[ConstraintId],
     ) -> Result<(EntityId, EntityId), SketchError> {
         let Reshape { kind, slots, holds } = shape;
-        let points = self.slot_points(&slots);
+        let points = self.slot_points(&slots)?;
         let ends = (points.first().copied(), points.last().copied());
         let takes_handles = kind.passes_its_points();
 
@@ -1076,7 +1076,7 @@ impl Sketch {
         shape: Reshape,
     ) -> Result<(EntityId, EntityId), SketchError> {
         let Reshape { kind, slots, holds } = shape;
-        let points = self.slot_points(&slots);
+        let points = self.slot_points(&slots)?;
         let start = *points.first().ok_or(SketchError::TooFewControlPoints)?;
 
         let piece = self.add_piece(curve, Entity::Spline { points, kind })?;

@@ -539,7 +539,7 @@ impl Sketch {
             .collect();
         let shared = match kept.first() {
             Some(end) => *end,
-            None => self.add_point(corner),
+            None => self.try_add_point(corner)?,
         };
 
         if let [one, other] = kept[..]
@@ -656,7 +656,7 @@ impl Sketch {
                     far,
                 },
             ) => {
-                let far_end = self.add_point(far);
+                let far_end = self.try_add_point(far)?;
                 let arc = if start_at_corner {
                     Entity::Arc {
                         center,
