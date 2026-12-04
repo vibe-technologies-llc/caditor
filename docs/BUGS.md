@@ -174,11 +174,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   not a plain snap: for near-coincident curves such as offsets it could move the cut by a whole
   span. Done when a slowly parting shared span is cut at its knots and an offset pair keeps its
   cuts.
-- [low · medium] A sketch's entity adders (`add_point` and the other infallible ones) still count
-  into the unstorable range once the id counter reaches `FIRST_UNSTORABLE_ID`: only
-  `add_constraint`, `add_text` and `add_parametric_gear` refuse as `SketchError::IdsExhausted`, and
-  an entity at a reserved id is refused only when the document applies it (`ReservedId`). Making
-  the entity adders fallible touches about 1,500 call sites.
 
 ## Interface
 
