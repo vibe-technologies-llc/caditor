@@ -1,55 +1,42 @@
+#[cfg(test)]
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::{
     panic::{self, AssertUnwindSafe},
     sync::Arc,
     thread,
-    time::{Duration, Instant},
 };
 
 use caditor_document::{Extrude, FeatureId};
 use egui::{Context, Id};
-use parking_lot::{Condvar, Mutex};
+use parking_lot::Mutex;
 
 #[cfg(test)]
 use crate::bodies::Hold;
 use crate::{
-    body_reach::{REACH_BUDGET, Verdict},
-    feature_fields::Stage,
+    body_reach::Verdict,
     field,
     model::Model,
     reversing::{self, Reversal},
 };
 
 const JUDGING: &str = "flip-judging";
-const WAIT_SLACK: Duration = Duration::from_secs(2);
 #[cfg(test)]
 const HELD: &str = "flip-held";
+#[cfg(test)]
+const UNSETTLED: &str = "flip-unsettled";
 
 #[derive(Debug, Default)]
 struct Verdicts {
     settled: Mutex<Option<Verdict>>,
-    arrived: Condvar,
 }
 
 impl Verdicts {
     fn settle(&self, verdict: Verdict) {
         *self.settled.lock() = Some(verdict);
-        self.arrived.notify_all();
     }
 
     fn known(&self) -> Option<Verdict> {
         *self.settled.lock()
-    }
-
-    fn wait(&self) -> Verdict {
-        let deadline = Instant::now() + REACH_BUDGET + WAIT_SLACK;
-        let mut settled = self.settled.lock();
-
-        while settled.is_none() {
-            if self.arrived.wait_until(&mut settled, deadline).timed_out() {
-                break;
-            }
-        }
-        settled.unwrap_or(Verdict::Unknown)
     }
 }
 
@@ -72,30 +59,28 @@ pub struct Judging<'a> {
     pub model: &'a Model,
     pub feature: FeatureId,
     pub field: Id,
-    pub stage: Stage,
 }
 
 impl Judging<'_> {
     pub fn judged(&self, extrude: &Extrude) -> Option<Extrude> {
-        let Some(flip) = Reversal::of(extrude) else {
+        let Some(reversal) = Reversal::of(extrude) else {
             return Some(reversing::flipped_extrude(extrude));
         };
         let key = Key {
             revision: self.model.revision(),
             generation: self.model.evaluation_generation(),
-            flipped: flip.flipped().clone(),
+            flipped: reversal.flipped().clone(),
         };
 
         let asked = self
             .asked()
             .filter(|asked| asked.key == key)
-            .unwrap_or_else(|| self.ask(key, &flip));
-        let verdict = match self.stage {
-            Stage::Draft => asked.verdicts.known(),
-            Stage::Commit => Some(asked.verdicts.wait()),
-        };
+            .unwrap_or_else(|| self.ask(key, &reversal));
 
-        verdict.map(|verdict| flip.judged(verdict))
+        asked
+            .verdicts
+            .known()
+            .map(|verdict| reversal.judged(verdict))
     }
 
     fn id(&self) -> Id {
@@ -106,8 +91,8 @@ impl Judging<'_> {
         self.ctx.data(|data| data.get_temp::<Asked>(self.id()))
     }
 
-    fn ask(&self, key: Key, flip: &Reversal) -> Asked {
-        let question = flip.question(self.model, self.feature);
+    fn ask(&self, key: Key, reversal: &Reversal) -> Asked {
+        let question = reversal.question(self.model, self.feature);
         let verdicts = Arc::new(Verdicts::default());
         let started = self.asked().map_or(0, |asked| asked.started) + 1;
 
@@ -121,6 +106,12 @@ impl Judging<'_> {
         let hold = self
             .ctx
             .data(|data| data.get_temp::<Hold>(Id::unique(HELD)));
+        #[cfg(test)]
+        let unsettled = unsettled_count(self.ctx);
+
+        #[cfg(test)]
+        unsettled.fetch_add(1, Ordering::SeqCst);
+
         let ctx = self.ctx.clone();
         let field = self.field;
         let answering = Arc::clone(&verdicts);
@@ -141,16 +132,33 @@ impl Judging<'_> {
 
                 answering.settle(verdict);
                 field::ask_redraft(&ctx, field);
+                #[cfg(test)]
+                unsettled.fetch_sub(1, Ordering::SeqCst);
             });
 
         if let Err(error) = spawned {
             log::warn!("could not start judging which way a negative distance goes: {error}");
             verdicts.settle(Verdict::Unknown);
+            #[cfg(test)]
+            unsettled_count(self.ctx).fetch_sub(1, Ordering::SeqCst);
         }
         self.ctx
             .data_mut(|data| data.insert_temp(self.id(), asked.clone()));
         asked
     }
+}
+
+#[cfg(test)]
+fn unsettled_count(ctx: &Context) -> Arc<AtomicUsize> {
+    ctx.data_mut(|data| {
+        data.get_temp_mut_or_insert_with(Id::unique(UNSETTLED), Arc::<AtomicUsize>::default)
+            .clone()
+    })
+}
+
+#[cfg(test)]
+pub fn is_judging(ctx: &Context) -> bool {
+    unsettled_count(ctx).load(Ordering::SeqCst) > 0
 }
 
 #[cfg(test)]

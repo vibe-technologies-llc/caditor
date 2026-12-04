@@ -9,7 +9,7 @@ use egui::{Id, Key, Modifiers};
 use super::{CAMERA_SETTLE, Harness, draft_volume, extruded_plate, length_value};
 use crate::{
     bodies::Hold,
-    feature_fields::{ABOVE_ZERO, NOT_ZERO_OR_REVERSE},
+    feature_fields::{ABOVE_ZERO, NOT_ZERO_OR_REVERSE, WAITING_FOR_VERDICT},
     flip_verdicts,
     model::{Action, NoticeKind},
     solid_tools,
@@ -496,4 +496,80 @@ fn a_negative_distance_is_judged_once_off_the_frame_and_entered_as_previewed() {
         flip_verdicts::judgings_started(&harness.context, extrude),
         1
     );
+}
+
+#[test]
+fn entering_a_negative_distance_while_it_is_still_judged_holds_it_until_the_verdict_arrives() {
+    let mut harness = Harness::new();
+
+    let (plate, extrude) = growing_from_the_top(&mut harness);
+    let before = harness.model.undo_label().map(str::to_owned);
+    let hold = Hold::holding();
+
+    flip_verdicts::hold_judging(&harness.context, hold.clone());
+    harness.type_into_field(distance_field(extrude), "-5 mm");
+    harness.frame();
+
+    let held_operation = extrusion(&harness, extrude).operation;
+    let held_undo = harness.model.undo_label().map(str::to_owned);
+    let told = harness.shows(WAITING_FOR_VERDICT);
+
+    hold.release();
+    harness.wait_until("the held distance is entered", |harness| {
+        extrusion(harness, extrude).operation == BodyOperation::Remove(plate)
+    });
+    harness.settle();
+
+    let committed = extrusion(&harness, extrude).clone();
+
+    harness.frame();
+    harness.frame();
+
+    assert_eq!(held_operation, BodyOperation::Add(plate));
+    assert_eq!(held_undo, before);
+    assert!(told);
+    assert!(reversed(&committed));
+    assert_eq!(distance_in_millimetres(&harness, extrude), 5.0);
+    assert_eq!(
+        flip_verdicts::judgings_started(&harness.context, extrude),
+        1
+    );
+    assert!(!harness.shows(WAITING_FOR_VERDICT));
+    assert_eq!(harness.model.undo_label(), Some("Edit Extrude 2"));
+
+    harness.perform(Action::Undo);
+    harness.settle();
+
+    assert_eq!(harness.model.undo_label().map(str::to_owned), before);
+    assert_eq!(
+        extrusion(&harness, extrude).operation,
+        BodyOperation::Add(plate)
+    );
+}
+
+#[test]
+fn a_held_negative_distance_is_dropped_when_another_value_is_entered_meanwhile() {
+    let mut harness = Harness::new();
+
+    let (plate, extrude) = growing_from_the_top(&mut harness);
+    let hold = Hold::holding();
+
+    flip_verdicts::hold_judging(&harness.context, hold.clone());
+    harness.type_into_field(distance_field(extrude), "-5 mm");
+    harness.frame();
+    harness.type_into_field(distance_field(extrude), "7 mm");
+    harness.frame();
+    harness.frame();
+
+    hold.release();
+    harness.wait_until("the verdict arrived", |harness| {
+        !flip_verdicts::is_judging(&harness.context)
+    });
+    harness.settle();
+
+    let kept = extrusion(&harness, extrude);
+
+    assert_eq!(kept.operation, BodyOperation::Add(plate));
+    assert!(!reversed(kept));
+    assert_eq!(distance_in_millimetres(&harness, extrude), 7.0);
 }

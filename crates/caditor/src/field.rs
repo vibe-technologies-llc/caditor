@@ -82,6 +82,20 @@ pub fn take_redraft(ctx: &egui::Context, field: Id) -> bool {
     asked
 }
 
+pub fn forgive_refusal(ctx: &egui::Context, field: Id) {
+    ctx.data_mut(|data| {
+        if let Some(draft) = data.get_temp::<Draft>(field) {
+            data.insert_temp(
+                field,
+                Draft {
+                    error: None,
+                    ..draft
+                },
+            );
+        }
+    });
+}
+
 fn focus_arrived(ctx: &egui::Context, field: Id) {
     if asked_focus(ctx, field) {
         ctx.data_mut(|data| data.remove::<AskedFocus>(Id::unique(ASKED_FOCUS_KEY)));

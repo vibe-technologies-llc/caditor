@@ -538,9 +538,12 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   transaction. The panel's field judges the reversed sweep once per typed value on a thread
   (`flip_verdicts::Judging`, a `reversing::ReversalQuestion` answered with `body_reach::reaches`
   under `REACH_BUDGET`, kept in egui data per feature and keyed by the revision, the evaluation and
-  the reversed extrusion): the draft stage never waits, so the preview shows nothing new until the
-  verdict arrives and the field then redrafts (`field::ask_redraft`), and the commit stage reuses
-  that verdict, waiting for it only when Enter came first. Three places commit a typed distance and all flip: the panel's Distance field
+  the reversed extrusion): nothing on the UI thread waits for it: the preview shows nothing new until the
+  verdict arrives and the field then redrafts (`field::ask_redraft`), and an Enter that comes first
+  is held (`feature_fields::Pending::Waiting`, the field keeps its text and shows
+  `WAITING_FOR_VERDICT`) and applied in the frame the verdict arrives, with the same verdict the
+  preview used; it is dropped if the document revision changed, the field was edited or focused
+  again, or the row was not drawn for a few frames meanwhile. Three places commit a typed distance and all flip: the panel's Distance field
   (`solid_panel::end_rows`), the value label on the model (`feature_values::change`) and a value
   typed over the reach arrow (`reach_handles::typed`), the last also writing the magnitude into a
   named distance's parameter. The flip happens once, when the value is typed; a parameter later

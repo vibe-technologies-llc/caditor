@@ -16,8 +16,8 @@ use crate::{
     datum_tools,
     editing::EditingCommand,
     feature_fields::{
-        self, AxisRow, Choice, ChoiceRefusal, ListChoosing, MISSING_BODY, MISSING_SKETCH, Picker,
-        Quantity, REVERSE_DIRECTION, Rule, Segment, Shown, Stage,
+        self, AxisRow, Choice, ChoiceRefusal, ListChoosing, MISSING_BODY, MISSING_SKETCH, Pending,
+        Picker, Quantity, REVERSE_DIRECTION, Rule, Segment, Shown,
     },
     feature_tree::{self, count},
     field::{self, CheckError},
@@ -179,8 +179,6 @@ pub enum SolidChangeError {
     AxisOffSketchPlane { axis: String, sketch: String },
     #[error(transparent)]
     SelectedAxis(datum_tools::OneChoiceError),
-    #[error("Still working out which way this distance goes; try again in a moment")]
-    FlipNotJudged,
     #[error(transparent)]
     Target(#[from] TargetError),
     #[error(transparent)]
@@ -392,24 +390,19 @@ impl Panel<'_> {
         (dimension, rule): (Dimension, Rule),
         rebuild: impl Fn(Expression) -> SolidFeature,
     ) {
-        self.expression_staged(
-            ui,
-            caption,
-            salt,
-            expression,
-            (dimension, rule),
-            |value, _| Ok(rebuild(value)),
-        );
+        self.expression_holding(ui, caption, salt, expression, (dimension, rule), |value| {
+            Ok(rebuild(value))
+        });
     }
 
-    fn expression_staged(
+    fn expression_holding(
         &mut self,
         ui: &mut Ui,
         caption: &str,
         salt: &str,
         expression: &Expression,
         (dimension, rule): (Dimension, Rule),
-        rebuild: impl Fn(Expression, Stage) -> Result<SolidFeature, SolidChangeError>,
+        rebuild: impl Fn(Expression) -> Result<SolidFeature, Pending<SolidChangeError>>,
     ) {
         let model = self.model;
         let id = self.id();
@@ -422,8 +415,8 @@ impl Panel<'_> {
         };
 
         let drafting =
-            feature_fields::expression_row_staged(ui, model, caption, quantity, |parsed, stage| {
-                change(model, id, rebuild(parsed, stage)?)
+            feature_fields::expression_row_holding(ui, model, caption, quantity, |parsed| {
+                change(model, id, rebuild(parsed)?).map_err(Pending::Refused)
             });
         let announced = drafting
             .committed
@@ -687,13 +680,13 @@ impl Panel<'_> {
                 let ctx = ui.ctx().clone();
                 let field = field_id(rows.salt, feature);
 
-                self.expression_staged(
+                self.expression_holding(
                     ui,
                     rows.distance,
                     rows.salt,
                     distance,
                     (Dimension::LENGTH, rows.rule),
-                    |distance, stage| {
+                    |distance| {
                         let (distance, negative) =
                             reversing::unsigned(model.parameters(), distance);
                         let solid =
@@ -706,13 +699,12 @@ impl Panel<'_> {
                                     model,
                                     feature,
                                     field,
-                                    stage,
                                 };
 
                                 judging
                                     .judged(&extrude)
                                     .map(SolidFeature::Extrude)
-                                    .ok_or(SolidChangeError::FlipNotJudged)
+                                    .ok_or(Pending::Waiting)
                             }
                             other => Ok(other),
                         }

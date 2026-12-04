@@ -32,7 +32,7 @@ use crate::{
     drawing::Refusal,
     editing::{EditingCommand, Tool},
     files::{Dialogs, FileCommand, Files, FilesConfig, Respond},
-    icons,
+    flip_verdicts, icons,
     image_export::ReadPixels,
     logo,
     model::{Action, Model, RecomputeStatus, Services, WakerFactory},
@@ -860,6 +860,7 @@ impl Harness {
             || self.model.requested_meshes_pending()
             || self.model.pictures().pending()
             || self.model.is_outlining()
+            || flip_verdicts::is_judging(&self.context)
     }
 
     fn frames_while_woken(&mut self) {

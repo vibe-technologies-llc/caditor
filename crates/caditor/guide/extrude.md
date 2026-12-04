@@ -84,7 +84,8 @@ a face is not cut by its edges; place it on the face itself.
   it now goes: into its body it removes, out of it it adds. So a sketch on a top face that grew up
   cuts down into the body, a cut turned back out of it adds, and an addition lying inside its body
   turned out of it keeps adding. The panel works this out while you type, so the preview appears a
-  moment after the minus sign, and Enter enters what was previewed. A notice says what changed. A new body or an intersection only reverses. An expression that comes out
+  moment after the minus sign, and Enter enters what was previewed (pressed before it is worked
+  out, it waits and enters the value as soon as it is). A notice says what changed. A new body or an intersection only reverses. An expression that comes out
   negative, such as `-depth` or `width - 30`, keeps its parameters (`depth`, `-(width - 30)`). It is one
   undo, and dragging the arrow back through its start does the same. Symmetric and two-sided
   distances, and zero, are refused. The flip happens when the value is typed: if a parameter later

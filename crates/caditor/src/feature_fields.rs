@@ -1,4 +1,7 @@
-use std::fmt::Display;
+use std::{
+    cell::RefCell,
+    fmt::{self, Display, Formatter},
+};
 
 use caditor_document::{
     AxisReference, BodyOperation, Document, FeatureId, MAX_CONE_ANGLE, MAX_EMBOSS_DRAFT_DEGREES,
@@ -12,7 +15,7 @@ use egui::{Id, Label, RichText, TextWrapMode, Ui, WidgetText};
 use crate::{
     appearance, completion, datum_tools,
     editing::EditingCommand,
-    field::{self, Expected, ExpressionError},
+    field::{self, Expected, ExpressionError, NamedEditError},
     icons,
     model::{Action, Model, Notice},
     pattern_tools,
@@ -267,21 +270,45 @@ pub fn expression_row_drafting<E: Display>(
     quantity: Quantity<'_>,
     change: impl Fn(Expression) -> Result<Transaction, E>,
 ) -> Drafting {
-    expression_row_staged(ui, model, caption, quantity, |value, _| change(value))
+    expression_row_holding(ui, model, caption, quantity, |value| {
+        change(value).map_err(Pending::Refused)
+    })
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Stage {
-    Draft,
-    Commit,
+pub const WAITING_FOR_VERDICT: &str =
+    "Working out which way this distance goes; it is entered as soon as that is known";
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Pending<E> {
+    Waiting,
+    Refused(E),
 }
 
-pub fn expression_row_staged<E: Display>(
+impl<E: Display> Display for Pending<E> {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Waiting => formatter.write_str(WAITING_FOR_VERDICT),
+            Self::Refused(reason) => reason.fmt(formatter),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct HeldCommit {
+    text: String,
+    revision: u64,
+    pass: u64,
+}
+
+const HELD_COMMIT: &str = "held-commit";
+const HELD_PASSES: u64 = 2;
+
+pub fn expression_row_holding<E: Display>(
     ui: &mut Ui,
     model: &Model,
     caption: &str,
     quantity: Quantity<'_>,
-    change: impl Fn(Expression, Stage) -> Result<Transaction, E>,
+    change: impl Fn(Expression) -> Result<Transaction, Pending<E>>,
 ) -> Drafting {
     let row = expression_row_with(ui, model, (caption, caption), quantity, change, |_| false);
     row.drafting
@@ -301,7 +328,7 @@ pub fn expression_row_removable<E: Display>(
     change: impl Fn(Expression) -> Result<Transaction, E>,
     remove_hover: &str,
 ) -> RemovableValue {
-    let change = |value, _| change(value);
+    let change = |value| change(value).map_err(Pending::Refused);
 
     expression_row_with(ui, model, (caption, owned_as), quantity, change, |ui| {
         widgets::icon_button(ui, icons::REMOVE, remove_hover).clicked()
@@ -313,7 +340,7 @@ fn expression_row_with<E: Display>(
     model: &Model,
     (caption, owned_as): (&str, &str),
     quantity: Quantity<'_>,
-    change: impl Fn(Expression, Stage) -> Result<Transaction, E>,
+    change: impl Fn(Expression) -> Result<Transaction, Pending<E>>,
     trailing: impl FnOnce(&mut Ui) -> bool,
 ) -> RemovableValue {
     widgets::caption(ui, caption);
@@ -335,10 +362,17 @@ fn expression_row_with<E: Display>(
         owner: owner.clone(),
         current: quantity.expression,
     };
-    let validate =
-        |text: &str| named.transaction(text, parse, |value| change(value, Stage::Commit));
-    let validate_draft =
-        |text: &str| named.transaction(text, parse, |value| change(value, Stage::Draft));
+    let waiting = RefCell::new(None::<String>);
+    let validate_draft = |text: &str| named.transaction(text, parse, &change);
+
+    let validate = |text: &str| {
+        let result = validate_draft(text);
+
+        if matches!(result, Err(NamedEditError::Unheld(Pending::Waiting))) {
+            *waiting.borrow_mut() = Some(text.to_owned());
+        }
+        result
+    };
     let redraft = field::take_redraft(ui.ctx(), quantity.id);
 
     if let Some(held) = document.owned_parameter(&owner, quantity.expression) {
@@ -367,6 +401,7 @@ fn expression_row_with<E: Display>(
             ui.add(Label::new(widgets::muted(preview, ui)).wrap_mode(TextWrapMode::Extend));
         }
 
+        let edited = field.edited.is_some();
         let draft = match (field.committed.is_some(), field.left, field.edited) {
             (true, _, _) => None,
             (false, false, None) => field
@@ -379,13 +414,65 @@ fn expression_row_with<E: Display>(
             (false, false, Some(text)) => validate_draft(&text).ok().map(Some),
         };
         let removed = trailing(ui);
-        (field.committed, field.error, problem, draft, removed)
+        (
+            field.committed,
+            field.error,
+            problem,
+            draft,
+            removed,
+            edited,
+        )
     });
     let hovered = row.response.contains_pointer();
-    let (committed, error, problem, draft, removed) = row.inner;
+    let (mut committed, mut error, problem, draft, removed, edited) = row.inner;
+
+    let ctx = ui.ctx().clone();
+    let held_id = quantity.id.with(HELD_COMMIT);
+    let revision = model.revision();
+    let pass = ctx.cumulative_pass_nr();
+    let focused = ctx.memory(|memory| memory.has_focus(quantity.id));
+
+    let before = ctx.data(|data| data.get_temp::<HeldCommit>(held_id));
+    let mut held = None;
+
+    if let Some(text) = waiting.take() {
+        field::forgive_refusal(&ctx, quantity.id);
+        error = None;
+        held = Some(HeldCommit {
+            text,
+            revision,
+            pass,
+        });
+    } else if let Some(current) = before.clone()
+        && !edited
+        && !focused
+        && current.revision == revision
+        && pass.saturating_sub(current.pass) <= HELD_PASSES
+    {
+        if redraft {
+            match validate(&current.text) {
+                Ok(transaction) => committed = Some(transaction),
+                Err(_) if waiting.take().is_some() => held = Some(HeldCommit { pass, ..current }),
+                Err(reason) => error = Some(reason.to_string()),
+            }
+        } else {
+            held = Some(HeldCommit { pass, ..current });
+        }
+    }
+    match (&held, &before) {
+        (Some(held), _) => ctx.data_mut(|data| {
+            data.insert_temp(held_id, held.clone());
+        }),
+        (None, Some(_)) => ctx.data_mut(|data| data.remove::<HeldCommit>(held_id)),
+        (None, None) => {}
+    }
 
     ui.end_row();
-    if let Some(error) = error {
+    if held.is_some() {
+        ui.label("");
+        widgets::note_text(ui, WAITING_FOR_VERDICT);
+        ui.end_row();
+    } else if let Some(error) = error {
         widgets::error_row(ui, &error);
     } else if let Some(problem) = problem {
         problem.row(ui);
