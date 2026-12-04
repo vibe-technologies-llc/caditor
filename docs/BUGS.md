@@ -132,16 +132,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   bounding edge between two samples is cut only where the slopes at both samples show the turn
   (`turning_points`), not where two folds share the gap.
 
-## Saving and files
-
-- [low · easy] A Save As target check landing after the user chose Don't save still writes the
-  file: `save_target_checked` (`files.rs:3938`) checks only the session, and `save_to` on a closing
-  model starts a fresh storage worker (`model.rs:2121`), so an untitled model saved through the
-  guard, then closed again with Don't save while its target was still being checked (up to the
-  10 s handover wait), is written anyway. `OutputChecked` and `Replace(true)` (`files.rs:3958`,
-  `:1610`) have the same gap. Drop the result once `closing` or `quit` is set. Done when a UI test
-  holding the check, quitting with Don't save and releasing it writes nothing (builder).
-
 ## Modelling
 
 - [medium · easy] Switching a pattern's Shape keeps its left-out instances (`pattern_panel.rs:446`
