@@ -134,12 +134,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Saving and files
 
-- [low · easy] Replace from file and Reload import count a STEP text shared by copies once per copy
-  (`import.rs:408`, summing `stored_text_len`), unlike the import check (`stored_len`, a shared text
-  once) and the writer, so a model of many shared copies can be refused as over
-  `MAX_MODEL_RECORDS` when it would fit. Compute both sides with `stored_len`. Done when
-  `replace_body` on imports sharing one `StepText` passes with a limit between the shared and the
-  summed size (builder).
 - [low · easy] A Save As target check landing after the user chose Don't save still writes the
   file: `save_target_checked` (`files.rs:3938`) checks only the session, and `save_to` on a closing
   model starts a fresh storage worker (`model.rs:2121`), so an untitled model saved through the
