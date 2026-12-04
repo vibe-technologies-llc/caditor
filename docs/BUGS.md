@@ -199,17 +199,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Sketching and expressions
 
-- [medium · medium] A grab snaps to points held coincident with what it moves: `Grab::moving_with`
-  (`sketch_drag.rs:226`) leaves out only the grab's own points and their curves, so a point tied to
-  the grabbed one by `Coincident` (from an earlier snap onto it) stays a target one solved frame
-  behind the pointer, within `POINT_TOLERANCE`, and the drag sticks and jumps about 8 points at a
-  time while labelling a snap to its own follower. Leave the points the grab drags along out of the
-  targets. Done when a UI test grabbing such a point in 1 to 2 point steps follows the pointer
-  (builder).
-- [low · easy] Rotate and Scale's pivot (`sketch_drag::extent_centre`, `sketch_drag.rs:1115`)
-  counts a text or gear by its anchor or centre, though `app-sketching.md` says their extent
-  counts. Fold their half extents in, or correct the rule. Done when the pivot of a text and a point
-  lies at the middle of what is drawn (builder).
 - [low · medium] Two splines sharing a stretch shorter than two sample steps of both (about 1/128
   of each) are still searched as crossings by trim and break (`intersect::spline_spline`), so they
   are cut where their polylines cross: two cubics with equal knots sharing the four control points
@@ -220,10 +209,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   `add_constraint`, `add_text` and `add_parametric_gear` refuse as `SketchError::IdsExhausted`, and
   an entity at a reserved id is refused only when the document applies it (`ReservedId`). Making
   the entity adders fallible touches about 1,500 call sites.
-- [low · easy] After a drag whose last frame was blocked, the kept notice compares the last wanted
-  pose with the last good solve (`drag_solver.rs:544`, `Active::posing` set by every `Move`), so
-  scaling a text says a parameter kept its height when none sets it. Keep the posing of the solve
-  that produced `latest`. Done when a blocked last frame posts no kept notice (builder).
 
 ## Interface
 
