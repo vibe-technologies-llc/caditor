@@ -414,3 +414,62 @@ fn features_are_opened_and_finished_from_the_keyboard() {
 
     assert_eq!(harness.workspace.editing.solid(), None);
 }
+
+#[test]
+fn stepping_the_highlight_with_glyphs_hidden_reaches_dimensions_only() {
+    let mut harness = Harness::new();
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let line = sketch.add_line(Point2::new(0.0, 0.0), Point2::new(20.0, 0.0));
+    let Some(&Entity::Line { start, end }) = sketch.entity(line) else {
+        panic!("a line");
+    };
+
+    let horizontal = sketch.add_constraint(Constraint::Horizontal(line)).unwrap();
+    let length = sketch
+        .add_constraint(Constraint::Distance {
+            from: start,
+            to: end,
+            value: Expression::Measure(20.0, Unit::Millimetre),
+        })
+        .unwrap();
+    let feature = harness.add_sketch(sketch);
+
+    harness.edit(feature);
+    harness.settle();
+
+    let glyph = Pickable::SketchConstraint {
+        feature,
+        constraint: horizontal,
+    };
+    let dimension = Pickable::SketchConstraint {
+        feature,
+        constraint: length,
+    };
+
+    let stepped = |harness: &mut Harness| {
+        let mut visited = Vec::new();
+
+        for _ in 0..30 {
+            harness.key(Key::N, Modifiers::NONE);
+            harness.frame();
+            visited.extend(harness.workspace.viewport.keyboard_highlight());
+        }
+        visited
+    };
+
+    let shown = stepped(&mut harness);
+
+    assert!(shown.contains(&glyph), "{shown:?}");
+    assert!(shown.contains(&dimension), "{shown:?}");
+
+    harness.key(Key::G, Modifiers::ALT);
+    harness.frame();
+
+    assert!(!harness.workspace.viewport.glyphs_shown());
+
+    let hidden = stepped(&mut harness);
+
+    assert!(!hidden.contains(&glyph), "{hidden:?}");
+    assert!(hidden.contains(&dimension), "{hidden:?}");
+}

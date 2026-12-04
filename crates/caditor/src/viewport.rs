@@ -419,6 +419,11 @@ pub struct ImageView {
     pub pixels_per_point: f32,
 }
 
+struct Resubmitted {
+    field: String,
+    entered: String,
+}
+
 pub struct ViewportState {
     camera: Camera,
     selection: Selection,
@@ -461,7 +466,7 @@ pub struct ViewportState {
     list_at: Option<Vector2>,
     row_to_choose: Option<FeatureId>,
     typed_point: TypedPoint,
-    resubmitted: Option<String>,
+    resubmitted: Option<Resubmitted>,
     typed_owner: Option<(FeatureId, Tool)>,
     typed_handle: Option<manipulator::Typing>,
     typed_handle_preview: Option<String>,
@@ -4829,6 +4834,9 @@ impl ViewportState {
         }
         if commands.available(Command::ToggleGlyphs) {
             self.glyphs_shown = !self.glyphs_shown;
+            if !self.glyphs_shown {
+                self.drop_hidden_constraint_highlight(model, editing);
+            }
         }
         if commands.available(Command::ToggleDimensions) {
             self.dimensions_shown = !self.dimensions_shown;
@@ -5047,6 +5055,7 @@ impl ViewportState {
             if commands.invoke(Command::ActivateHighlighted, &activation) {
                 actions.extend(outcome_action(self.trimming.activate(model)));
             }
+            Self::projections_blocked_by_tool(editing, commands);
             return;
         }
         if self.modifying.steps_targets() {
@@ -5057,6 +5066,7 @@ impl ViewportState {
 
                 self.modify(editing, outcome, actions);
             }
+            Self::projections_blocked_by_tool(editing, commands);
             return;
         }
 
@@ -5849,6 +5859,42 @@ impl ViewportState {
         clipboard::same_sketch_shift(&pasted.clip)
     }
 
+    fn projections_blocked_by_tool(editing: &SketchEditing, commands: &mut CommandFrame<'_>) {
+        let Some(active) = editing.active() else {
+            return;
+        };
+        let blocked = Err::<(), _>(projecting::ToolInTheWay {
+            tool: active.tool.label(),
+        });
+
+        for command in [
+            Command::IntersectBody,
+            Command::ProjectSketch,
+            Command::ProjectOutline,
+        ] {
+            commands.invoke(command, &blocked);
+        }
+    }
+
+    fn drop_hidden_constraint_highlight(&mut self, model: &Model, editing: &SketchEditing) {
+        let hidden = match self.keyboard_highlight {
+            Some(Pickable::SketchConstraint {
+                feature,
+                constraint,
+            }) if editing.feature().is_some() => model
+                .document()
+                .feature(feature)
+                .and_then(|feature| feature.kind.sketch())
+                .and_then(|sketch| sketch.constraint(constraint))
+                .is_some_and(|constraint| constraint.dimension().is_none()),
+            _ => false,
+        };
+
+        if hidden {
+            self.keyboard_highlight = None;
+        }
+    }
+
     fn step_highlight(&mut self, step: isize, model: &Model, editing: &SketchEditing) {
         let filter = self.active_filter();
         let projecting = editing.active().filter(|active| active.tool.projects());
@@ -5860,6 +5906,9 @@ impl ViewportState {
                 Some(
                     sketch
                         .constraints()
+                        .filter(|(_, constraint)| {
+                            self.glyphs_shown || constraint.dimension().is_some()
+                        })
                         .map(|(constraint, _)| Pickable::SketchConstraint {
                             feature,
                             constraint,
@@ -5946,6 +5995,19 @@ impl ViewportState {
         keys_free: bool,
         actions: &mut Vec<Action>,
     ) {
+        self.type_fields(ui, rect, model, editing, keys_free, actions);
+        self.resubmitted = None;
+    }
+
+    fn type_fields(
+        &mut self,
+        ui: &egui::Ui,
+        rect: Rect,
+        model: &Model,
+        editing: &SketchEditing,
+        keys_free: bool,
+        actions: &mut Vec<Action>,
+    ) {
         let owner = editing.active().map(|active| (active.feature, active.tool));
 
         if owner != self.typed_owner {
@@ -5953,7 +6015,7 @@ impl ViewportState {
             self.typed_point.close();
         }
 
-        let typed_waits = matches!(model.queued().map(Queued::rerun), Some(Rerun::Typed(_)));
+        let typed_waits = matches!(model.queued().map(Queued::rerun), Some(Rerun::Typed { .. }));
 
         if typed_waits && !self.typed_point.is_open() && self.resubmitted.is_none() {
             actions.push(Action::DropQueued);
@@ -6044,6 +6106,8 @@ impl ViewportState {
             Some(_) => (typed_point::SIZE_LABEL, typed_point::SIZE_PLACEHOLDER),
             None => (typed_point::FIELD_LABEL, typed_point::POINT_PLACEHOLDER),
         };
+
+        self.typed_point.resume_by(typed_point::Resume::Typing);
 
         let Some(typed) = self.typed_point.show(
             ui.ctx(),
@@ -6289,6 +6353,8 @@ impl ViewportState {
         );
         let anchor = rect.center_top() + vec2(0.0, TYPED_POINT_OFFSET);
 
+        self.typed_point.resume_by(typed_point::Resume::Field);
+
         let typed = self.typed_point.show(
             ui.ctx(),
             model,
@@ -6369,6 +6435,8 @@ impl ViewportState {
             .unwrap_or(field.placeholder)
             .to_owned();
 
+        self.typed_point.resume_by(typed_point::Resume::Typing);
+
         let Some(typed) = self.typed_point.show(
             ui.ctx(),
             model,
@@ -6425,6 +6493,8 @@ impl ViewportState {
         };
         let anchor = rect.center_top() + vec2(0.0, TYPED_POINT_OFFSET);
 
+        self.typed_point.resume_by(typed_point::Resume::Field);
+
         let typed = self.typed_point.show(
             ui.ctx(),
             model,
@@ -6441,7 +6511,7 @@ impl ViewportState {
             self.typed_sketch_grip = Some(grip);
         }
 
-        let Some(typed) = typed.or_else(|| self.take_resubmitted()) else {
+        let Some(typed) = typed.or_else(|| self.take_resubmitted(label)) else {
             if !self.typed_point.is_open() {
                 self.moving = None;
                 self.transforming = None;
@@ -6486,6 +6556,8 @@ impl ViewportState {
         let hint = format!("Lengths in {}   {MOVE_HINT}", model.length_unit().symbol());
         let anchor = rect.center_top() + vec2(0.0, TYPED_POINT_OFFSET);
 
+        self.typed_point.resume_by(typed_point::Resume::Field);
+
         let typed = self.typed_point.show(
             ui.ctx(),
             model,
@@ -6500,7 +6572,7 @@ impl ViewportState {
         let Some(moving) = self.moving.take() else {
             return;
         };
-        let Some(typed) = typed.or_else(|| self.take_resubmitted()) else {
+        let Some(typed) = typed.or_else(|| self.take_resubmitted(typed_point::MOVE_LABEL)) else {
             if self.typed_point.is_open() {
                 self.moving = Some(moving);
             } else {
@@ -6533,12 +6605,14 @@ impl ViewportState {
         }
     }
 
-    pub fn resubmit_typed(&mut self, entered: String) {
-        self.resubmitted = Some(entered);
+    pub fn resubmit_typed(&mut self, field: String, entered: String) {
+        self.resubmitted = Some(Resubmitted { field, entered });
     }
 
-    fn take_resubmitted(&mut self) -> Option<Typed> {
-        self.resubmitted.take().map(|entered| Typed::of(&entered))
+    fn take_resubmitted(&mut self, field: &str) -> Option<Typed> {
+        let resubmitted = self.resubmitted.take_if(|held| held.field == field)?;
+
+        Some(Typed::of(&resubmitted.entered))
     }
 
     fn type_label_move(
@@ -6550,6 +6624,8 @@ impl ViewportState {
     ) {
         let hint = format!("Lengths in {}   {MOVE_HINT}", model.length_unit().symbol());
         let anchor = rect.center_top() + vec2(0.0, TYPED_POINT_OFFSET);
+
+        self.typed_point.resume_by(typed_point::Resume::Field);
 
         let typed = self.typed_point.show(
             ui.ctx(),
@@ -6616,6 +6692,8 @@ impl ViewportState {
         let field = typed_point::transform_field(transform);
         let anchor = rect.center_top() + vec2(0.0, TYPED_POINT_OFFSET);
 
+        self.typed_point.resume_by(typed_point::Resume::Field);
+
         let typed = self.typed_point.show(
             ui.ctx(),
             model,
@@ -6630,7 +6708,7 @@ impl ViewportState {
         let Some(transforming) = self.transforming.take() else {
             return;
         };
-        let Some(typed) = typed.or_else(|| self.take_resubmitted()) else {
+        let Some(typed) = typed.or_else(|| self.take_resubmitted(field.label)) else {
             if self.typed_point.is_open() {
                 self.transforming = Some(transforming);
             } else {
@@ -8497,7 +8575,10 @@ fn fresh_from_sketch<T, E: Into<TypedEditError>>(
 
 fn queue_typed(entered: &str, title: &str, error: &TypedEditError, actions: &mut Vec<Action>) {
     if let Some(pending) = error.pending() {
-        let rerun = Rerun::Typed(entered.to_owned());
+        let rerun = Rerun::Typed {
+            field: title.to_owned(),
+            entered: entered.to_owned(),
+        };
 
         actions.push(Action::Queue(Box::new(Queued::new(rerun, title, pending))));
     }

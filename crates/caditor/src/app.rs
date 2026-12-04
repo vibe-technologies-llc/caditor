@@ -2429,7 +2429,7 @@ fn run_due(model: &mut Model, workspace: &mut Workspace) -> bool {
     match rerun {
         Rerun::Command(command) => workspace.deferred_commands.push(command),
         Rerun::Editing(command) => workspace.editing.perform(command, model),
-        Rerun::Typed(entered) => workspace.viewport.resubmit_typed(entered),
+        Rerun::Typed { field, entered } => workspace.viewport.resubmit_typed(field, entered),
         Rerun::Trial(trial) => model.perform(Action::Trial(*trial)),
         Rerun::Dimension(measuring) => model.measure_settled_dimension(measuring),
         Rerun::OwnThickness { feature, pickable } => {

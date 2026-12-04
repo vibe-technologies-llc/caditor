@@ -144,6 +144,18 @@ pub enum ProjectionError {
 pub const ALREADY_PROJECTED: &str = "That is already projected into this sketch";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("Finish or leave the {tool} tool first")]
+pub struct ToolInTheWay {
+    pub tool: &'static str,
+}
+
+impl Reason for ToolInTheWay {
+    fn reason(&self) -> Cow<'static, str> {
+        Cow::Owned(self.to_string())
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error(
     "Highlight a curve of another sketch with the Project tool, or choose one other sketch in \
      the feature tree"

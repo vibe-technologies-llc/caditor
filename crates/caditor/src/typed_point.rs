@@ -27,6 +27,7 @@ pub const POINT_PLACEHOLDER: &str = "x, y  or  length < angle";
 pub const SIZE_LABEL: &str = "Rectangle size";
 pub const SIZE_PLACEHOLDER: &str = "width x height";
 pub const WAITING_HINT: &str = "Still waiting: click the field or type to carry on   Esc: clear it";
+pub const WAITING_FIELD_HINT: &str = "Still waiting: click the field to carry on   Esc: clear it";
 const FIELD_WIDTH: f32 = 180.0;
 const FRAME_MARGIN: Margin = appearance::margin(SPACE_M, SPACE_SM);
 const HINT_GAP: f32 = SPACE_SM;
@@ -192,6 +193,22 @@ pub struct From {
     pub reach: Reach,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Resume {
+    #[default]
+    Typing,
+    Field,
+}
+
+impl Resume {
+    fn waiting_hint(self) -> &'static str {
+        match self {
+            Self::Typing => WAITING_HINT,
+            Self::Field => WAITING_FIELD_HINT,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TypedPoint {
     text: Option<String>,
@@ -199,6 +216,7 @@ pub struct TypedPoint {
     focus_pending: bool,
     waiting: bool,
     left_by_click: bool,
+    resume: Resume,
 }
 
 pub struct Typed {
@@ -409,6 +427,10 @@ impl TypedPoint {
         }
     }
 
+    pub fn resume_by(&mut self, resume: Resume) {
+        self.resume = resume;
+    }
+
     pub fn close(&mut self) {
         *self = Self::default();
     }
@@ -502,7 +524,7 @@ impl TypedPoint {
         let error = self.error.clone();
         let waiting = self.waiting && !self.focus_pending;
         let (label_color, hint) = match waiting {
-            true => (canvas::chrome(ctx).muted, WAITING_HINT),
+            true => (canvas::chrome(ctx).muted, self.resume.waiting_hint()),
             false => (canvas::chrome(ctx).text, hint),
         };
         let inner_width = (bounds.width() - FRAME_MARGIN.sum().x).max(FIELD_WIDTH);

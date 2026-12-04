@@ -353,3 +353,89 @@ fn rotating_and_scaling_a_selection_turns_and_sizes_its_text_and_gear_in_one_und
     assert!((literal(&unscaled.text(text).unwrap().height) - 5.0).abs() < DRAWN);
     assert!((literal(&unscaled.gear(gear).unwrap().module) - 2.0).abs() < DRAWN);
 }
+
+#[test]
+fn text_resubmitted_after_a_dropped_queue_does_not_start_the_next_transform() {
+    let mut harness = Harness::new();
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let line = sketch.add_line(Point2::new(10.0, 10.0), Point2::new(20.0, 10.0));
+    let (start, _) = line_ends(&sketch, line);
+    let feature = edit_free_sketch(&mut harness, sketch);
+
+    let selected = Pickable::SketchEntity {
+        feature,
+        entity: line,
+    };
+
+    harness
+        .workspace
+        .viewport
+        .resubmit_typed(typed_point::MOVE_LABEL.to_owned(), "30, 30".to_owned());
+    harness.frame();
+    harness.select([selected]);
+    harness.key(Key::M, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+    harness.settle();
+
+    assert!(harness.shows(typed_point::MOVE_LABEL));
+    assert_eq!(
+        harness.sketch(feature).point(start),
+        Some(Point2::new(10.0, 10.0))
+    );
+}
+
+#[test]
+fn text_resubmitted_for_one_field_is_not_entered_into_another() {
+    let mut harness = Harness::new();
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let line = sketch.add_line(Point2::new(10.0, 10.0), Point2::new(20.0, 10.0));
+    let (start, _) = line_ends(&sketch, line);
+    let feature = edit_free_sketch(&mut harness, sketch);
+
+    harness.select([Pickable::SketchEntity {
+        feature,
+        entity: line,
+    }]);
+    harness.key(Key::M, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+    harness
+        .workspace
+        .viewport
+        .resubmit_typed(typed_point::ROTATE_FIELD.label.to_owned(), "30".to_owned());
+    harness.frame();
+    harness.settle();
+
+    assert!(harness.shows(typed_point::MOVE_LABEL));
+    assert_eq!(
+        harness.sketch(feature).point(start),
+        Some(Point2::new(10.0, 10.0))
+    );
+}
+
+#[test]
+fn a_waiting_move_field_says_to_click_it_because_typing_does_not_carry_on() {
+    let mut harness = Harness::new();
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let line = sketch.add_line(Point2::new(10.0, 10.0), Point2::new(20.0, 10.0));
+    let feature = edit_free_sketch(&mut harness, sketch);
+
+    harness.select([Pickable::SketchEntity {
+        feature,
+        entity: line,
+    }]);
+    harness.key(Key::M, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+    harness.type_text("5, 5");
+    harness.click_at(Point2::new(-30.0, -30.0));
+    harness.frame();
+
+    assert!(harness.shows(typed_point::MOVE_LABEL));
+    assert!(harness.shows_hint(typed_point::WAITING_FIELD_HINT));
+    assert!(!harness.shows_hint(typed_point::WAITING_HINT));
+}

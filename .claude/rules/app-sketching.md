@@ -231,7 +231,12 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   so a drag or undo made while the field waited is not undone; gone geometry or a recalculating
   sketch leaves the field open with the reason; a recalculating one also queues the entry
   (`queued::Rerun::Typed`, `ViewportState::resubmit_typed`), entered again once the sketch is shown,
-  and closing the field drops it. Rotate and Scale (`Command::RotateGeometry`,
+  and closing the field drops it. The entry is kept with the field's label and only that field takes
+  it back, and one frame is all it is held (`type_points`), so a queue dropped while the field is
+  closed never starts the next transform with it. A field left by a click waits muted; only the
+  drawing and value fields carry on when typing resumes (`typed_point::Resume::Typing`), the Move,
+  Rotate, Scale, label and handle fields say to click the field (`TypedPoint::resume_by`, `Resume::Field`,
+  `typed_point::WAITING_FIELD_HINT`). Rotate and Scale (`Command::RotateGeometry`,
   `ScaleGeometry`; `sketch_drag::Transforming`) open the same field as "Rotate by" (degrees unless a
   unit is named, counter-clockwise) or "Scale by" (a factor above zero), acting about the one selected
   point no selected curve uses (a lone point or the origin), else the centre of the selection's
@@ -456,6 +461,9 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   curve, construction included, and every lone point (`Sketch::free_points`), each through the same
   `add_projection` a click makes. Sources already projected are left out and an info notice says
   how many (`Projection::left_out`); all already projected, or a later sketch, is refused in words.
+  While Trim, Extend or a gathering modify tool is active, Intersect body, Project every curve and
+  Project the outline are offered but refused with "Finish or leave the <tool> tool first"
+  (`projecting::ToolInTheWay`), not as outside a sketch.
 - `Command::ProjectOutline` (no default key; palette, Modify group menu, Sketch › Modify geometry)
   projects the outer outline of the highlighted or hovered body, else the one body chosen in the
   tree (`projecting::body_to_project`), as seen square to the sketch, in one transaction
@@ -1292,7 +1300,8 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   opens a popup listing every hidden constraint (with hover highlight, click to select, disable/enable
   and delete).
   Show or hide constraint glyphs (Alt+G, `ViewportState::glyphs_shown`, shown at start unless
-  Preferences › Sketching says otherwise) hides them all, dimensions staying. Auto-hide crowded
+  Preferences › Sketching says otherwise) hides them all, dimensions staying; the keyboard
+  highlight then steps through dimensions only (`step_highlight`) and drops a highlight on a glyph. Auto-hide crowded
   dimensions and glyphs (`Command::ToggleAutoHideMarks`, `ViewportState::auto_hide_marks`, on at
   start unless Preferences › Sketching turns it off; `Surface::auto_hide`, `ViewKey::auto_hide`)
   hides dimensions, constraint glyphs, open-end marks and points beyond curves independently once

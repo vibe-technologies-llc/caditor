@@ -74,7 +74,10 @@ impl Awaited {
 pub enum Rerun {
     Command(Command),
     Editing(EditingCommand),
-    Typed(String),
+    Typed {
+        field: String,
+        entered: String,
+    },
     Trial(Box<ConstraintTrial>),
     Dimension(Box<Measuring>),
     OwnThickness {

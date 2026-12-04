@@ -4,9 +4,9 @@ use egui::{Event, Key, Modifiers};
 
 use super::{
     Harness, constraints_of_kind, drag_in_sketch, edit_free_sketch, entities_of_kind, line_ends,
-    near, run_from_palette,
+    near, offer, run_from_palette,
 };
-use crate::{editing::Tool, trimming};
+use crate::{commands::Command, editing::Tool, trimming};
 
 fn crossed_line() -> (Sketch, EntityId, EntityId, EntityId) {
     let mut sketch = Sketch::new(Plane::XY);
@@ -475,4 +475,31 @@ fn extend_carries_a_spline_end_along_its_curve_to_the_line_in_its_way_and_undoes
     harness.frame();
 
     assert!(harness.sketch(feature).same_content(&before));
+}
+
+#[test]
+fn the_projection_commands_under_trim_say_to_leave_the_tool_not_that_no_sketch_is_edited() {
+    let mut harness = Harness::new();
+    let (sketch, ..) = crossed_line();
+
+    edit_free_sketch(&mut harness, sketch);
+    harness.use_tool(Key::K);
+    harness.frame();
+
+    assert_eq!(harness.tool(), Some(Tool::Trim));
+
+    for command in [
+        Command::IntersectBody,
+        Command::ProjectSketch,
+        Command::ProjectOutline,
+    ] {
+        let reason = offer(&harness, command).availability.unwrap_err();
+
+        assert_eq!(reason, "Finish or leave the Trim tool first");
+    }
+
+    run_from_palette(&mut harness, "project every curve");
+
+    assert!(harness.shows_containing("not available: Finish or leave the Trim tool first."));
+    assert!(!harness.shows_containing("works only while a sketch is edited"));
 }
