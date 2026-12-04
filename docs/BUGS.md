@@ -159,24 +159,11 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Technical drawings
 
-- [medium · easy] A note being edited follows a drawing switch: `note_editing` holds only an
-  `AnnotationId` and its text (`drawings_panel.rs:135`) and `refresh` resets the canvas and
-  renaming but not it, so switching drawings opens the editor on the other drawing's note of the
-  same id and Done replaces its text. Clear it, and `note_focus_pending`, when the chosen drawing
-  changes. Done when a UI test editing a note and switching drawings leaves the other note alone
+- [low · easy] A detail letter freed by deleting a detail on its own (`drawings_panel.rs`, the
+  detail's delete) is given to the next detail with the deleted one's dimensions, centre marks and
+  callouts, as sections were. Remove them in the same transaction through `forget_marks_on`, as a
+  section's deletion now does. Done when a new detail after deleting one has no annotations
   (builder).
-- [medium · easy] Exporting a sheet with a view that failed leaves the view out and reports plain
-  success (`drawings_panel.rs:233`, `sheet_export.rs:34`; `is_ready` counts failed views ready).
-  Name the failed views in a warning, or ask before exporting. Done when a sheet with a failing
-  section view exports with a warning naming it (builder).
-- [low · easy] A sheet export waiting for its views exports the drawing chosen when they finish
-  (`export_when_ready`, `drawings_panel.rs:393`, builds the job from the current drawing), so
-  switching drawings meanwhile exports the other one. Keep the drawing in the pending export. Done
-  when a held export after a switch writes the first drawing (builder).
-- [low · easy] A section letter freed by deleting a section is given to the next one
-  (`drawings_panel.rs:885`), and the deleted section's lost dimensions, centre marks and leaders
-  attach to the new view. Delete them with the section or skip letters still named. Done when a
-  new section after deleting A has no annotations (builder).
 
 ## Sketch solver
 
