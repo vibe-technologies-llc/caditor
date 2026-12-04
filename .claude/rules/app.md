@@ -730,7 +730,7 @@ paths:
   first `NAMED_AT_MOST` bodies with size and lowest corner, or while a sketch is edited its curves,
   points, constraints, how constrained it is and the span of its points. Its child is a list named
   `SCENE_ITEMS_NAME` of one list item per item (`SceneDescription::items`, `viewport::scene_items`,
-  built only while AccessKit is on, at most `ITEMS_AT_MOST`; a body's faces beneath it, at most
+  built only while AccessKit is on, at most `ITEMS_AT_MOST`, then an item counting the rest ("100 more entities not listed"); a body's size and lowest corner are read from the body as drawn (the open feature's draft, or the Move's placement of it); a body's faces beneath it, at most
   `FACES_AT_MOST`, the last part saying how many more and to step through them with Highlight next;
   while a sketch is edited each curve and point), zero-sized, so they take no room or pointer and
   are no Tab stop. An item that names something selectable carries its `Pickable`s (`Item::picks`: a

@@ -411,7 +411,7 @@ impl BuiltScene {
                 let drawn = bodies
                     .get(*feature)
                     .filter(|_| Drawn::new(document, isolated).body(*feature))
-                    .and_then(|mesh| mesh.bounds());
+                    .and_then(|mesh| drawn_bounds(bodies, *feature, mesh, true));
                 let sketched = sketches
                     .bounds(evaluation, owner, sketch_points_bounds)
                     .filter(|_| !owner.hidden);
@@ -1088,7 +1088,7 @@ pub fn build_keeping(
 
     let rendered = Finishes::of(style, palette, editing.is_none(), &aids) == Finishes::Rendered;
     let bare = rendered && !context.choosing_plane && context.solid.is_none();
-    let model = model_bounds(sources);
+    let model = model_bounds(sources, editing.is_none());
     let reference_size = reference_size(model);
     let edited = editing
         .and_then(|id| document.feature(id))
@@ -4062,7 +4062,30 @@ fn region_points(
         .collect()
 }
 
-fn model_bounds(sources: &Sources<'_>) -> Option<Aabb> {
+fn drawn_bounds(
+    bodies: &BodyMeshes,
+    body: FeatureId,
+    committed: &BodyMesh,
+    drafts_shown: bool,
+) -> Option<Aabb> {
+    let shown = bodies
+        .drafted(body)
+        .filter(|_| drafts_shown)
+        .map_or(committed, |draft| draft.mesh.as_ref());
+    let bounds = shown.bounds()?;
+
+    match bodies
+        .moved()
+        .and_then(|moved| moved.placement_of(body, shown.source()))
+    {
+        Some(placement) => {
+            Aabb::from_points(bounds.corners().map(|corner| placement.apply_point(corner)))
+        }
+        None => Some(bounds),
+    }
+}
+
+fn model_bounds(sources: &Sources<'_>, drafts_shown: bool) -> Option<Aabb> {
     let Sources {
         document,
         evaluation,
@@ -4080,7 +4103,7 @@ fn model_bounds(sources: &Sources<'_>) -> Option<Aabb> {
     let shown_bodies = bodies
         .iter()
         .filter(|(body, _)| Drawn::new(document, isolated).body(*body))
-        .filter_map(|(_, mesh)| mesh.bounds())
+        .filter_map(|(body, mesh)| drawn_bounds(bodies, body, mesh, drafts_shown))
         .reduce(Aabb::union);
     let images = document
         .active_features()

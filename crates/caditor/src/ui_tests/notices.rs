@@ -92,6 +92,39 @@ fn a_cancelled_or_stopped_recompute_is_announced() {
 }
 
 #[test]
+fn a_cancelled_or_stopped_recompute_keeps_the_failed_pill() {
+    let mut harness = Harness::new();
+
+    let height = harness.parameter("height");
+
+    harness.type_into(
+        Focus::ParameterValue(height),
+        "400 mm * 1 mm / (width - 30 mm)",
+    );
+
+    let width = harness.parameter("width");
+
+    harness.type_into(Focus::ParameterValue(width), "30 mm");
+    harness.settle();
+
+    assert!(harness.shows("1 feature failed"));
+
+    harness.model.set_status(RecomputeStatus::Cancelled);
+    harness.frame();
+    harness.frame();
+
+    assert!(harness.shows(crate::status_bar::CANCELLED));
+    assert!(harness.shows("1 feature failed"));
+
+    harness.model.set_status(RecomputeStatus::Stopped);
+    harness.frame();
+    harness.frame();
+
+    assert!(harness.shows(crate::status_bar::STOPPED));
+    assert!(harness.shows("1 feature failed"));
+}
+
+#[test]
 fn notices_are_live_regions_so_a_screen_reader_announces_them() {
     let mut harness = Harness::new();
 

@@ -210,6 +210,16 @@ fn named_constraints(sketch: &Sketch, constraints: &[ConstraintId]) -> Option<St
 const MAX_RECORDED_NOTICES: usize = 100;
 const HISTORY_KEPT: &str =
     "The model and its history are as they were; Edit › Undo history lists the steps.";
+
+pub fn history_failure(verb: &str, error: &dyn std::fmt::Display) -> String {
+    let reason = error.to_string();
+
+    format!(
+        "Could not {verb}: {}. {HISTORY_KEPT}",
+        reason.trim_end_matches('.')
+    )
+}
+
 pub const STEP_NOT_LAST: &str = "That change is no longer the last one, so it was not undone here. \
                                  Edit › Undo history takes the model back to before it.";
 const JOIN_TOLERANCE: f64 = 1e-6;
@@ -1440,14 +1450,14 @@ impl Model {
                 self.editor
                     .undo()
                     .map(|undone| undone.and(entry))
-                    .map_err(|error| format!("Could not undo: {error}. {HISTORY_KEPT}"))
+                    .map_err(|error| history_failure("undo", &error))
             }
             Action::Redo => {
                 let entry = self.editor.next_redo().cloned().map(JournalEntry::Redo);
                 self.editor
                     .redo()
                     .map(|redone| redone.and(entry))
-                    .map_err(|error| format!("Could not redo: {error}. {HISTORY_KEPT}"))
+                    .map_err(|error| history_failure("redo", &error))
             }
             Action::Recompute => {
                 self.recompute(Retry::Failures);
@@ -2413,6 +2423,7 @@ impl Model {
         self.evaluated_revision = None;
         self.display.sketches.forget();
         self.display.dragging.cancel();
+        self.drag_blocking = Blocking::Clear;
         self.display.sketches.stop_showing_dragged();
         self.shown_before.clear();
         self.mesh_requested.clear();

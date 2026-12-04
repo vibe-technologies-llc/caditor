@@ -99,7 +99,8 @@ paths:
   replaces the theme's colours and accent with the high-contrast set of its lightness and keeps the
   view and grid choices.
 - User themes are JSON files in the config directory's `themes` folder (`caditor_file::read_themes`,
-  at most `MAX_THEME_FILES` of `MAX_THEME_FILE` bytes): `name`, `base` (dark or light, filling what
+  at most `MAX_THEME_FILES` of `MAX_THEME_FILE` bytes; the first file past the limit comes back as
+  `ThemeFileError::PastTheLimit` counting those left out): `name`, `base` (dark or light, filling what
   the file leaves out), `view` (a `Canvas::key`), `grid` (`#rrggbb`, optional) and `colours` by
   token key as `#rrggbb` (`#rrggbbaa` only for the shadow). `themes::sort` builds and checks each on
   the files worker (`Files::list_themes`: startup, Preferences opening, Reload themes) into
@@ -575,7 +576,7 @@ paths:
   bodies are still preparing or stopped), or a failed `status_pill` (kept visible even while bodies
   prepare) that is a button focusing the next failed feature after the tree's primary row
   (`status_bar::failed_after`, wrapping, as Go to the next failed feature, F8, does; Shift+F8 the
-  previous). A feature waiting for something to be chosen (`FeatureState::Waiting`) is counted by an
+  previous); a cancelled or stopped recompute keeps the failed and waiting pills and the bodies note beside its Recompute or Restart button. A feature waiting for something to be chosen (`FeatureState::Waiting`) is counted by an
   info pill beside it, "N waiting", the same button focusing the next waiting feature
   (`status_bar::waiting_after`; Go to the next feature waiting for input, F9, does the same,
   wrapping, and Shift+F9 the previous), and Up to date shows only when nothing has failed or waits

@@ -8,7 +8,7 @@ use tempfile::TempDir;
 
 use super::{
     Harness, Painted, SCREEN, assert_readable, combine_nearly_touching_blocks, edit_base_sketch,
-    entities_of_kind, extruded_plate, feature_named, set_high_contrast,
+    edit_free_sketch, entities_of_kind, extruded_plate, feature_named, set_high_contrast,
 };
 use crate::{
     annotations, appearance, canvas,
@@ -21,8 +21,11 @@ use crate::{
         Choice, ContrastSetting, NoticeTime, PreferenceChange, PreferencesCommand, PreferencesTab,
         Transitions,
     },
-    scene, scene_palette, system_settings,
+    scene,
+    scene_description::SceneDescription,
+    scene_palette, system_settings,
     units::LengthUnit,
+    visibility::Drawn,
 };
 
 fn choose_contrast(harness: &mut Harness, setting: ContrastSetting) {
@@ -330,6 +333,31 @@ fn the_3d_view_tells_screen_readers_what_it_shows() {
     assert!(editing.starts_with("Editing Base sketch: "), "{editing}");
     assert!(editing.contains("constraint"), "{editing}");
     assert!(editing.contains("; its points span x from "), "{editing}");
+}
+
+#[test]
+fn a_sketch_with_more_entities_than_the_list_holds_ends_it_with_how_many_are_left_out() {
+    let mut harness = Harness::new();
+    let mut sketch = Sketch::new(Plane::XY);
+
+    for number in 0..500 {
+        sketch.add_point(Point2::new(f64::from(number), 0.0));
+    }
+
+    let feature = edit_free_sketch(&mut harness, sketch);
+
+    harness.settle();
+
+    let drawn = Drawn::new(harness.model.document(), None);
+    let items = SceneDescription::default()
+        .items(&harness.model, drawn, Some(feature))
+        .to_vec();
+
+    assert_eq!(items.len(), 401);
+    assert_eq!(
+        items.last().map(|item| item.name.as_str()),
+        Some("100 more entities not listed")
+    );
 }
 
 #[test]

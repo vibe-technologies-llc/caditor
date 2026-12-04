@@ -753,7 +753,8 @@ paths:
   `portal::watch_desktop`, which stores both answers (`portal::DesktopSettings`) once and again on
   each change, and falls back to asking `portal::desktop_settings` every `POLL` (a failure counts
   as animations on and standard contrast, logged once) only when the subscription cannot be made or
-  ends. `app::apply_appearance` also sets egui's `animation_time` to `ANIMATION_SECONDS` times
+  ends. A stored answer that differs from the last wakes the event loop (`wake_with`, set in
+  `Session::open`), so a change shows without waiting for input. `app::apply_appearance` also sets egui's `animation_time` to `ANIMATION_SECONDS` times
   `Transitions::scale`, so collapsing sections, hover fades and scrolling follow the same choice,
   and the spinner stands still at zero (`app-look.md`).
   On Unix that is the XDG desktop portal's Settings over `zbus`: `ReadOne` of four keys, each

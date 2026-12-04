@@ -1097,6 +1097,44 @@ mod tests {
     }
 
     #[test]
+    fn the_theme_past_the_limit_gets_a_refusal_and_choosing_it_says_why() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let folder = caditor_file::themes_folder(dir.path());
+
+        std::fs::create_dir_all(&folder).unwrap();
+        for number in 0..=caditor_file::MAX_THEME_FILES {
+            std::fs::write(folder.join(format!("theme{number:03}.json")), b"{}").unwrap();
+        }
+
+        let (kept, refused) = sort(caditor_file::read_themes(&folder));
+
+        assert_eq!(kept.len(), caditor_file::MAX_THEME_FILES);
+        assert_eq!(refused.len(), 1);
+        assert_eq!(
+            refused[0].words(),
+            "theme064.json was not loaded: it is past the 64 theme files caditor reads; remove \
+             some to make room."
+        );
+
+        let mut themes = UserThemes::in_config(Some(dir.path()));
+        let appearance = Appearance {
+            theme: Theme::User("theme064".to_owned()),
+            ..Appearance::default()
+        };
+
+        themes.listed(kept, refused);
+
+        let words = appearance
+            .resolve(&themes)
+            .unwrap_err()
+            .words("theme064")
+            .unwrap();
+
+        assert!(words.contains("past the 64 theme files"), "{words}");
+        assert!(!words.contains("there is no"), "{words}");
+    }
+
+    #[test]
     fn a_chosen_theme_that_cannot_be_used_says_why_once_the_folder_was_read() {
         let mut themes = UserThemes::in_config(Some(Path::new("config")));
         let appearance = Appearance {

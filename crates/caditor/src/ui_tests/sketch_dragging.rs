@@ -1,3 +1,4 @@
+use caditor_document::Document;
 use caditor_expression::Expression;
 use caditor_geometry::{Plane, Point2};
 use caditor_sketch::{Constraint, EntityId, Sketch};
@@ -531,6 +532,31 @@ fn a_blocked_drag_names_the_constraints_that_limit_it() {
         crate::viewport::DRAG_BLOCKED
     )));
     assert!(!harness.shows_containing(crate::viewport::DRAG_CONFLICT));
+}
+
+#[test]
+fn opening_another_model_during_a_blocked_drag_drops_the_blocked_cue() {
+    let mut harness = Harness::new();
+    let mut sketch = Sketch::new(Plane::XY);
+
+    sketch.add_line(Point2::ZERO, Point2::new(40.0, 0.0));
+    edit_free_sketch(&mut harness, sketch);
+    harness.settle();
+
+    harness.point_at(Point2::new(20.0, 15.0));
+    harness.model.block_drag(Vec::new());
+    harness.frame();
+
+    assert!(harness.shows(crate::viewport::DRAG_BLOCKED));
+
+    harness
+        .model
+        .replace(Document::default(), None, None, false);
+    harness.settle();
+    harness.frame();
+
+    assert!(!harness.model.drag_blocked());
+    assert!(!harness.shows(crate::viewport::DRAG_BLOCKED));
 }
 
 #[test]

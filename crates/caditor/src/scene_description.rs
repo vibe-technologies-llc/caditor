@@ -1,12 +1,12 @@
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, sync::Arc};
 
-use caditor_document::{DatumResult, FeatureId};
+use caditor_document::{DatumResult, Evaluation, FeatureId, FeatureResult};
 use caditor_expression::format_decimals;
-use caditor_geometry::{Plane, Vector3};
+use caditor_geometry::{Aabb, Plane, Vector3};
 use caditor_sketch::{Entity, EntityId, EntityState, SplineKind};
 
 use crate::{
-    bodies::{self, FaceKey},
+    bodies::{self, FaceKey, MovedBodies},
     datum_tools,
     feature_tree::count,
     model::Model,
@@ -31,6 +31,7 @@ struct Key {
     units: Units,
     edited: Option<FeatureId>,
     isolated: Option<BTreeSet<FeatureId>>,
+    draft: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -92,6 +93,7 @@ impl SceneDescription {
             units: model.units(),
             edited,
             isolated: drawn.isolated().cloned(),
+            draft: model.draft_generation(),
         };
 
         if self
@@ -110,6 +112,42 @@ impl SceneDescription {
 
     pub fn forget(&mut self) {
         self.cached = None;
+    }
+}
+
+struct ShownBodies {
+    drafted: Vec<(FeatureId, Arc<FeatureResult>)>,
+    moved: Option<MovedBodies>,
+}
+
+impl ShownBodies {
+    fn of(model: &Model) -> Self {
+        Self {
+            drafted: model.draft_bodies(),
+            moved: model.draft_placement(),
+        }
+    }
+
+    fn bounds(&self, evaluation: &Evaluation, body: FeatureId) -> Option<Aabb> {
+        let committed = evaluation.body_result(body)?;
+        let drafted = self
+            .drafted
+            .iter()
+            .find(|(drafted, _)| *drafted == body)
+            .map(|(_, result)| result);
+
+        let bounds = drafted.unwrap_or(committed).solid()?.bounding_box()?;
+
+        match self
+            .moved
+            .as_ref()
+            .and_then(|moved| moved.placement_of(body, committed))
+        {
+            Some(placement) => {
+                Aabb::from_points(bounds.corners().map(|corner| placement.apply_point(corner)))
+            }
+            None => Some(bounds),
+        }
     }
 }
 
@@ -148,6 +186,7 @@ pub fn describe(model: &Model, drawn: Drawn<'_>, edited: Option<FeatureId>) -> S
 
     let evaluation = model.evaluation();
     let unit = model.units();
+    let placed_bodies = ShownBodies::of(model);
 
     let bodies: Vec<String> = drawn
         .bodies(evaluation)
@@ -155,7 +194,7 @@ pub fn describe(model: &Model, drawn: Drawn<'_>, edited: Option<FeatureId>) -> S
         .filter_map(|(index, body)| {
             let name = document.body_name(body)?;
             let placed = (index < NAMED_AT_MOST)
-                .then(|| evaluation.body(body)?.bounding_box())
+                .then(|| placed_bodies.bounds(evaluation, body))
                 .flatten()
                 .map(|bounds| {
                     let size = bounds.max() - bounds.min();
@@ -278,22 +317,29 @@ fn items(model: &Model, drawn: Drawn<'_>, edited: Option<FeatureId>) -> Vec<Item
     let evaluation = model.evaluation();
     let unit = model.units();
     let mut items = Vec::new();
+    let mut left_out = 0;
+    let placed_bodies = ShownBodies::of(model);
 
     for (body, _) in evaluation.bodies() {
-        if items.len() >= ITEMS_AT_MOST || !drawn.body(body) {
+        if !drawn.body(body) {
             continue;
         }
 
         let Some(name) = document.body_name(body) else {
             continue;
         };
+
+        if items.len() >= ITEMS_AT_MOST {
+            left_out += 1;
+            continue;
+        }
+
         let Some(shown) = bodies::shown(evaluation, body) else {
             items.push(Item::alone(format!("Body {name}")));
             continue;
         };
-        let place = evaluation
-            .body(body)
-            .and_then(|solid| solid.bounding_box())
+        let place = placed_bodies
+            .bounds(evaluation, body)
             .map(|bounds| {
                 let size = bounds.max() - bounds.min();
                 let low = bounds.min();
@@ -342,7 +388,14 @@ fn items(model: &Model, drawn: Drawn<'_>, edited: Option<FeatureId>) -> Vec<Item
         });
     }
     for feature in document.active_features() {
-        if items.len() >= ITEMS_AT_MOST || feature.hidden {
+        if feature.hidden {
+            continue;
+        }
+
+        let listable = feature.kind.sketch().is_some() || feature.kind.datum().is_some();
+
+        if listable && items.len() >= ITEMS_AT_MOST {
+            left_out += 1;
             continue;
         }
         if let Some(sketch) = feature.kind.sketch() {
@@ -370,6 +423,7 @@ fn items(model: &Model, drawn: Drawn<'_>, edited: Option<FeatureId>) -> Vec<Item
             );
         }
     }
+    items.extend(not_listed(left_out, ("more item", "more items")));
     items
 }
 
@@ -389,7 +443,7 @@ fn sketch_items(model: &Model, feature: FeatureId) -> Vec<Item> {
             .map(|at| unit.spoken_point([at.x, at.y]))
             .unwrap_or_default()
     };
-    sketch
+    let mut items: Vec<Item> = sketch
         .entities()
         .filter(|(id, _)| id.reference().is_none())
         .take(ITEMS_AT_MOST)
@@ -490,7 +544,19 @@ fn sketch_items(model: &Model, feature: FeatureId) -> Vec<Item> {
                 entity: id,
             }])
         })
-        .collect()
+        .collect();
+    let left_out = sketch
+        .entities()
+        .filter(|(id, _)| id.reference().is_none())
+        .count()
+        .saturating_sub(ITEMS_AT_MOST);
+
+    items.extend(not_listed(left_out, ("more entity", "more entities")));
+    items
+}
+
+fn not_listed(left_out: usize, (singular, plural): (&str, &str)) -> Option<Item> {
+    (left_out > 0).then(|| Item::alone(format!("{} not listed", count(left_out, singular, plural))))
 }
 
 fn plane_words(plane: Plane, unit: Units) -> String {

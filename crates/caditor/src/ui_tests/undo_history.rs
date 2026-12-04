@@ -1,11 +1,17 @@
-use caditor_document::Transaction;
+use caditor_document::{EditError, Transaction};
 use caditor_geometry::Plane;
 use caditor_sketch::Sketch;
 use egui::{Key, Modifiers};
 use tempfile::TempDir;
 
 use super::{Harness, run_from_palette};
-use crate::{app, files::FileCommand, history::HistoryCommand, icons, model::Action};
+use crate::{
+    app,
+    files::FileCommand,
+    history::HistoryCommand,
+    icons,
+    model::{Action, history_failure},
+};
 
 #[test]
 fn every_save_keeps_a_version_that_can_be_restored_and_undone() {
@@ -217,4 +223,25 @@ fn adding_a_feature_then_undoing_it_leaves_the_model_saved() {
 
     assert!(!harness.model.is_dirty());
     assert_eq!(app::window_title(&harness.model), "Untitled — caditor");
+}
+
+#[test]
+fn a_failed_undo_or_redo_ends_in_one_period_after_a_reason_that_ends_in_one() {
+    let in_use = EditError::ParameterInUse {
+        name: "width".to_owned(),
+        users: "Base sketch".to_owned(),
+    };
+    let unnamed = EditError::DuplicateFeatureName("Base sketch".to_owned());
+
+    let undo = history_failure("undo", &in_use);
+    let redo = history_failure("redo", &unnamed);
+
+    assert_eq!(
+        undo,
+        "Could not undo: width is used by Base sketch. Remove those uses first. The model and \
+         its history are as they were; Edit › Undo history lists the steps."
+    );
+    assert!(redo.starts_with("Could not redo: There is already a feature named 'Base sketch'. "));
+    assert!(!undo.contains(".."));
+    assert!(!redo.contains(".."));
 }

@@ -38,6 +38,17 @@ pub enum ThemeFileError {
     TooLarge { bytes: u64 },
     #[error("it is not a theme caditor understands: {source}")]
     Malformed { source: serde_json::Error },
+    #[error("{}", past_the_limit(*left_out, *limit))]
+    PastTheLimit { left_out: usize, limit: usize },
+}
+
+fn past_the_limit(left_out: usize, limit: usize) -> String {
+    let ahead = match left_out.checked_sub(1).filter(|others| *others > 0) {
+        Some(others) => format!("it and {others} more theme files are"),
+        None => "it is".to_owned(),
+    };
+
+    format!("{ahead} past the {limit} theme files caditor reads; remove some to make room")
 }
 
 #[derive(Debug)]
@@ -82,14 +93,26 @@ pub fn read_themes(folder: &Path) -> Vec<ReadTheme> {
         .collect();
 
     paths.sort_by_cached_key(|path| path.file_name().map(OsStr::to_ascii_lowercase));
-    paths.truncate(MAX_THEME_FILES);
-    paths
+
+    let left_out = paths.split_off(MAX_THEME_FILES.min(paths.len()));
+    let mut read: Vec<ReadTheme> = paths
         .into_iter()
         .map(|path| ReadTheme {
             result: read_theme(&path),
             path,
         })
-        .collect()
+        .collect();
+
+    if let Some(first) = left_out.first() {
+        read.push(ReadTheme {
+            path: first.clone(),
+            result: Err(ThemeFileError::PastTheLimit {
+                left_out: left_out.len(),
+                limit: MAX_THEME_FILES,
+            }),
+        });
+    }
+    read
 }
 
 fn is_theme(path: &Path) -> bool {
@@ -183,5 +206,41 @@ mod tests {
         assert!(read[0].result.is_err());
         assert_eq!(read[1].file_name(), "b.json");
         assert_eq!(read[1].result.as_ref().unwrap().name.as_deref(), Some("B"));
+    }
+
+    #[test]
+    fn theme_files_past_the_limit_are_counted_and_the_first_of_them_says_so() {
+        let dir = TempDir::new().unwrap();
+        let folder = themes_folder(dir.path());
+
+        fs::create_dir_all(&folder).unwrap();
+        for number in 0..MAX_THEME_FILES + 3 {
+            fs::write(folder.join(format!("theme{number:03}.json")), b"{}").unwrap();
+        }
+
+        let read = read_themes(&folder);
+
+        assert_eq!(read.len(), MAX_THEME_FILES + 1);
+        assert!(
+            read[..MAX_THEME_FILES]
+                .iter()
+                .all(|theme| theme.result.is_ok())
+        );
+
+        let last = read.last().unwrap();
+
+        assert_eq!(last.file_name(), format!("theme{MAX_THEME_FILES:03}.json"));
+        assert!(matches!(
+            last.result,
+            Err(ThemeFileError::PastTheLimit {
+                left_out: 3,
+                limit: MAX_THEME_FILES
+            })
+        ));
+        assert_eq!(
+            last.result.as_ref().unwrap_err().to_string(),
+            "it and 2 more theme files are past the 64 theme files caditor reads; remove some to \
+             make room"
+        );
     }
 }

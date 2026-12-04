@@ -478,9 +478,12 @@ fn recompute_status(
             let recompute = ui
                 .add(widgets::button("Recompute"))
                 .on_hover_text(&hovers.recompute);
+
             if recompute.clicked() {
                 actions.push(Action::Recompute);
             }
+            bodies_note(ui, model, actions);
+            feature_pills(ui, model, panels, hovers);
         }
         RecomputeStatus::Stopped => {
             widgets::announced_status_pill(ui, Tone::Error, STOPPED)
@@ -489,9 +492,12 @@ fn recompute_status(
             let restart = ui
                 .add(widgets::button("Restart"))
                 .on_hover_text(&hovers.restart);
+
             if restart.clicked() {
                 actions.push(Action::Recompute);
             }
+            bodies_note(ui, model, actions);
+            feature_pills(ui, model, panels, hovers);
         }
     }
 }
@@ -507,18 +513,29 @@ fn summary(
     hovers: &Hovers,
     actions: &mut Vec<Action>,
 ) {
-    let mut partial_bodies = false;
+    let partial_bodies = bodies_note(ui, model, actions);
+    let tokens = appearance::tokens(ui);
+    let failed = model.evaluation().failed_count();
+    let waiting = model.evaluation().waiting_count();
 
+    if failed == 0 && waiting == 0 && !partial_bodies {
+        widgets::icon_label(ui, icons::UP_TO_DATE, tokens.success);
+        ui.label(widgets::muted(UP_TO_DATE, ui));
+    }
+    feature_pills(ui, model, panels, hovers);
+}
+
+fn bodies_note(ui: &mut Ui, model: &Model, actions: &mut Vec<Action>) -> bool {
     if let Some((shown, bodies)) = model.bodies_preparing() {
-        partial_bodies = true;
         if widgets::progress(format!("{}…", showing_bodies_text(shown, bodies)))
             .cancel(STOP_PREPARING_HOVER)
             .show(ui)
         {
             actions.push(Action::StopPreparingBodies);
         }
-    } else if let Some((shown, bodies)) = model.bodies_stopped() {
-        partial_bodies = true;
+        return true;
+    }
+    if let Some((shown, bodies)) = model.bodies_stopped() {
         widgets::announced_status_pill(ui, Tone::Info, showing_bodies_text(shown, bodies))
             .on_hover_text(STOPPED_PREPARING_HOVER);
         if ui
@@ -528,16 +545,15 @@ fn summary(
         {
             actions.push(Action::PrepareStoppedBodies);
         }
+        return true;
     }
+    false
+}
 
-    let tokens = appearance::tokens(ui);
+fn feature_pills(ui: &mut Ui, model: &Model, panels: &mut PanelState, hovers: &Hovers) {
     let failed = model.evaluation().failed_count();
     let waiting = model.evaluation().waiting_count();
 
-    if failed == 0 && waiting == 0 && !partial_bodies {
-        widgets::icon_label(ui, icons::UP_TO_DATE, tokens.success);
-        ui.label(widgets::muted(UP_TO_DATE, ui));
-    }
     if failed > 0 {
         let text = format!("{} failed", count(failed, "feature", "features"));
         if feature_pill(ui, Tone::Error, &text, &hovers.failed).clicked()

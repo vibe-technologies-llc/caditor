@@ -1009,6 +1009,41 @@ fn several_selected_bodies_are_moved_together_with_alt_m_and_previewed_together(
 }
 
 #[test]
+fn fitting_the_view_while_a_move_is_typed_frames_the_body_where_it_is_drawn() {
+    let mut harness = Harness::new();
+
+    let (plate, _) = extruded_plate(&mut harness);
+
+    harness.select([Pickable::Edge {
+        body: plate,
+        edge: top_edge_along_x(&harness, plate, 0.0),
+    }]);
+    harness.use_tool_with(Key::M, Modifiers::ALT);
+    harness.settle();
+
+    let (movement, _) = open_move(&harness);
+
+    harness.draft_into_field(
+        Id::unique(("move-field", "offset", 0usize, movement)),
+        "500 mm",
+    );
+    harness.frame();
+    harness.select([]);
+
+    let fitted = harness.built().fit_all();
+
+    assert!(fitted.max().x > 539.0, "{fitted:?}");
+
+    run_from_palette(&mut harness, "Fit view");
+    harness.workspace.viewport.advance(super::CAMERA_SETTLE);
+    harness.frame();
+
+    let target = harness.workspace.viewport.viewpoint().target;
+
+    assert!(target.x > 250.0, "{target:?}");
+}
+
+#[test]
 fn bodies_moved_together_are_moved_once_while_their_new_meshes_arrive() {
     use crate::{
         bodies::{Hold, Holds},

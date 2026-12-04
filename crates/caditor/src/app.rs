@@ -2996,6 +2996,9 @@ impl Session {
         proxy: EventLoopProxy<AppEvent>,
     ) -> Result<Self> {
         let fallback_fonts = FallbackFonts::search(waker_factory(proxy.clone())());
+
+        system_settings::wake_with(waker_factory(proxy.clone())());
+
         let placement = preferences.window.fitted(&monitor_areas(event_loop));
         let window = Arc::new(
             event_loop
