@@ -134,23 +134,12 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Saving and files
 
-- [medium · easy] A finished Fusion 360 download is handed on as a user drop
-  (`cloud.rs:1520`, `FileCommand::Drop`) after the job is forgotten, so with any blocking dialog
-  open or an import running `Files::dropped` (`files.rs:1869`) refuses it with "Finish with the
-  open dialog before dropping files" or "Drop the files again", and the download is lost. Queue it
-  in `queued_imports` to wait for the dialog, or keep the job and word the refusal for the cloud.
-  Done when a UI test delivering the download with the Export dialog open imports it once the
-  dialog closes (builder).
 - [low · easy] Replace from file and Reload import count a STEP text shared by copies once per copy
   (`import.rs:408`, summing `stored_text_len`), unlike the import check (`stored_len`, a shared text
   once) and the writer, so a model of many shared copies can be refused as over
   `MAX_MODEL_RECORDS` when it would fit. Compute both sides with `stored_len`. Done when
   `replace_body` on imports sharing one `StepText` passes with a limit between the shared and the
   summed size (builder).
-- [low · easy] Naming a cloud send's file accepts Windows device names and a trailing dot
-  (`files/cloud_send.rs:100`, `file_name`): `CON` aims the export at `CON.step`, which Windows
-  maps to the console. Refuse them in words as the downloads do. Done when `file_name` refuses
-  `CON`, `nul.step` and `part.` (builder).
 - [low · easy] A Save As target check landing after the user chose Don't save still writes the
   file: `save_target_checked` (`files.rs:3938`) checks only the session, and `save_to` on a closing
   model starts a fresh storage worker (`model.rs:2121`), so an untitled model saved through the
