@@ -199,11 +199,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Sketching and expressions
 
-- [medium · easy] In the Laptop input mode an Alt-drag orbit with a drawing tool active places a
-  point on release: the orbit sets `navigating` so no press point is drawn, but `act_on_click`
-  (`viewport.rs:4120`) counts the primary drag's stop as a click (`placed_by_dragging`) and
-  `drawing.click` places it. Leave out a drag that navigated. Done when a UI test orbiting with
-  Alt and the Line tool places nothing (builder).
 - [medium · easy] Deleting or cutting a curve takes its end points even when they are projected or
   used elsewhere (`sketch_tools::with_their_points`, `sketch_tools.rs:1378`): drawing reuses the
   snapped point (`drawing::point_target`), so a line drawn from a projected body corner ends on
@@ -233,22 +228,9 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   a `Pending::SketchShown`, or measure it on the trial worker, and say in `app-sketching.md` that an
   unsettled sketch waits. Done when a UI test holding the recompute adds the opposite side's
   dimension as a reference after it settles (builder).
-- [low · easy] Hover lingers off the view under a sketch filter: `track_cursor` (`viewport.rs:2723`)
-  leaves `last_pick_listed`, which the filter fallback (`viewport.rs:1986`) reads, so an item stays
-  hovered after the pointer left. Clear it with the cursor. Done when leaving the view clears the
-  hover (builder).
-- [low · easy] Smart dimension drops a click silently when a staged body pick is gone
-  (`dimension_click`, `viewport.rs:4483`, returns on `Err`). Show the `Unstaged::Gone` words. Done
-  when the click names the body (builder).
 - [low · easy] The Point tool's press-drag places two points: `place_press_point` places the press
   and the release click a second. Place one for a tool whose shape is one point. Done when a
   press-drag with Point adds one point (builder).
-- [low · easy] Under Select a hovered sketch region hides body items (`body_hover`,
-  `viewport.rs:2654`), against `app-sketching.md`'s "where the GPU hover is no sketch point". Let
-  body corners and edges win over a region. Done when a corner inside a region hovers (builder).
-- [low · easy] Clicking the view leaves a dimension label's Move to field open (`act_on_click`,
-  `viewport.rs:4183`, clears moving and transforming, not `moving_label`), and Enter then moves the
-  label from its old frame. Close it with the others. Done when a click closes it (builder).
 - [low · easy] The waiting note "type to carry on" shows for the Move, Rotate, Scale, label and
   handle fields, where typing does not carry on. Word it per field. Done when those fields say what
   carries on (builder).
