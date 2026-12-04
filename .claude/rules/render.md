@@ -88,7 +88,10 @@ paths:
 - Device loss: `DeviceLoss::watch` wakes the app. The next `begin_frame` opens a new device on a
   worker thread (same surface, else a new one); until it answers frames are `Skipped`. The answer
   is installed on the UI thread, rebuilding the `ViewportRenderer` with the current settings and
-  bumping `Renderer::generation`. A `Frame` from an older generation, or drawn while the device is
+  bumping `Renderer::generation`. A failed reopening is that frame's error and holds the next one
+  off (`ReopeningPace` in `healing.rs`: 250 ms doubling to 2 s, frames `Skipped` meanwhile, a new
+  device settling it), so a device that cannot be reopened costs one thread per hold, not one per
+  frame; the app gives up after enough errors in a row (`app.md`). A `Frame` from an older generation, or drawn while the device is
   lost, is dropped by `submit`; a pick in flight polls `Failed`.
 - A pick readback is answered without the app polling: after `submit`, `Picking` maps the readback
   buffer and hands the device and a settled flag to its helper thread (`pick-readback`, started on

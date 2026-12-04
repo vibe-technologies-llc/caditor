@@ -5,7 +5,7 @@ use egui::{Key, Modifiers};
 use tempfile::TempDir;
 
 use super::{FILE_TIMEOUT, Harness, canonical};
-use crate::files::FileCommand;
+use crate::{app, files::FileCommand};
 
 const WRITER_STOPPED: &str =
     "Could not save, because the background writer stopped. Try saving again.";
@@ -264,6 +264,39 @@ fn a_save_the_stopped_worker_cannot_take_is_written_on_the_spot_when_no_worker_c
     assert!(harness.model.unprotected().is_none());
     assert!(saved_as_shown(&harness, &path));
     assert_eq!(saved_versions(&path), 2);
+}
+
+#[test]
+fn giving_up_on_the_window_says_unsaved_changes_may_be_lost_when_no_worker_protects_them() {
+    let dir = TempDir::new().unwrap();
+    let (mut harness, _) = started(&dir);
+
+    let protected = app::gave_up(&harness.model).to_string();
+
+    harness.model.refuse_storage_worker(true);
+    harness.model.stop_storage_worker();
+    harness.wait_until("the stopped worker is found", |harness| {
+        !harness.model.has_storage_worker()
+    });
+
+    let unprotected = app::gave_up(&harness.model).to_string();
+
+    assert!(
+        protected.contains("offered when it starts again"),
+        "{protected}"
+    );
+    assert!(
+        unprotected.contains("were not protected against a crash"),
+        "{unprotected}"
+    );
+    assert!(
+        unprotected.contains("the background writer could not start"),
+        "{unprotected}"
+    );
+    assert!(
+        !unprotected.contains("offered when it starts again"),
+        "{unprotected}"
+    );
 }
 
 #[test]

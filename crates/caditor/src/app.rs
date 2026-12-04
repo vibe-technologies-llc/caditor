@@ -11,7 +11,7 @@ use anyhow::{Context, Result, anyhow};
 use caditor_cloud::Service;
 use caditor_document::{Document, FeatureId};
 use caditor_render::{
-    Background, FrameStart, ImageError, ImageRequest, PickPoll, Renderer, SurfaceSize,
+    Background, FrameStart, ImageError, ImageRequest, PickPoll, RenderError, Renderer, SurfaceSize,
     ViewportFrame, Wake, WindowTarget,
 };
 use egui_winit::accesskit_winit;
@@ -169,6 +169,7 @@ const PICK_FALLBACK: Duration = Duration::from_millis(250);
 const SETTINGS_FLUSH: Duration = Duration::from_secs(2);
 const NO_TIP: &str = "No tip is shown";
 const GIVE_UP_AFTER_FAILED_FRAMES: u32 = 5;
+const GIVE_UP_AFTER_FRAME_ERRORS: u32 = 8;
 const FRAME_FAILED: &str = "Something went wrong while drawing the window, so caditor closed its \
                             dialogs and tools and cleared the selection. Your model and unsaved \
                             changes are kept.";
@@ -2458,22 +2459,60 @@ pub(crate) enum AfterFailedFrame {
     ResetAgain,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum FrameBegun {
+    Going,
+    GiveUp,
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct FrameFailures {
     in_a_row: u32,
     counted_this_frame: bool,
+    drawing: bool,
+    failed_between_frames: bool,
+    errors_in_a_row: u32,
 }
 
 impl FrameFailures {
     pub(crate) fn frame_started(&mut self) {
         self.counted_this_frame = false;
+        self.drawing = true;
     }
 
     pub(crate) fn drawn(&mut self) {
-        self.in_a_row = 0;
+        self.drawing = false;
+        if !std::mem::take(&mut self.failed_between_frames) {
+            self.in_a_row = 0;
+        }
+    }
+
+    pub(crate) fn began(&mut self, started: &Result<FrameStart, RenderError>) -> FrameBegun {
+        match started {
+            Ok(FrameStart::Ready(_)) => {
+                self.shown();
+                FrameBegun::Going
+            }
+            Ok(FrameStart::Hidden | FrameStart::Skipped) => FrameBegun::Going,
+            Err(_) => {
+                self.errors_in_a_row = self.errors_in_a_row.saturating_add(1);
+                if self.errors_in_a_row >= GIVE_UP_AFTER_FRAME_ERRORS {
+                    FrameBegun::GiveUp
+                } else {
+                    FrameBegun::Going
+                }
+            }
+        }
+    }
+
+    fn shown(&mut self) {
+        self.errors_in_a_row = 0;
     }
 
     fn failed(&mut self) -> AfterFailedFrame {
+        if !std::mem::take(&mut self.drawing) {
+            self.failed_between_frames = true;
+        }
         if self.counted_this_frame {
             return AfterFailedFrame::ResetAgain;
         }
@@ -2507,6 +2546,19 @@ pub(crate) fn after_failed_frame(
         AfterFailedFrame::GiveUp | AfterFailedFrame::ResetAgain => {}
     }
     step
+}
+
+pub(crate) fn gave_up(model: &Model) -> anyhow::Error {
+    match model.unprotected() {
+        None => anyhow!(
+            "caditor could not draw its window; unsaved changes are kept and offered when it \
+             starts again"
+        ),
+        Some(failure) => anyhow!(
+            "caditor could not draw its window; unsaved changes were not protected against a \
+             crash ({failure}), so changes since the last save may be lost"
+        ),
+    }
 }
 
 pub struct App {
@@ -2675,10 +2727,7 @@ impl App {
         };
         let step = session.recover(&mut self.model, &mut self.files);
         if step == AfterFailedFrame::GiveUp {
-            self.fatal_error = Some(anyhow!(
-                "caditor could not draw its window; unsaved changes are kept and offered when it \
-                 starts again"
-            ));
+            self.fatal_error = Some(gave_up(&self.model));
             event_loop.exit();
         }
     }
@@ -2735,8 +2784,16 @@ impl App {
             WindowEvent::ScaleFactorChanged { .. } => session.note_display(),
             WindowEvent::RedrawRequested => {
                 session.workspace.frame_failures.frame_started();
-                session.redraw(&mut self.model, &mut self.files);
+
+                let begun = session.redraw(&mut self.model, &mut self.files);
+
                 session.workspace.frame_failures.drawn();
+                if begun == FrameBegun::GiveUp {
+                    log::error!("the window failed to start a frame time after time; giving up");
+                    self.fatal_error = Some(gave_up(&self.model));
+                    event_loop.exit();
+                    return;
+                }
                 self.startup_check
                     .after_frame(&mut self.model, &mut self.files);
             }
@@ -3204,7 +3261,7 @@ impl Session {
         busy
     }
 
-    fn redraw(&mut self, model: &mut Model, files: &mut Files) {
+    fn redraw(&mut self, model: &mut Model, files: &mut Files) -> FrameBegun {
         let now = Instant::now();
 
         self.pacer.frame_started(now, self.frame_interval());
@@ -3307,6 +3364,7 @@ impl Session {
                 viewport_frame.as_ref(),
             ),
         };
+        let begun = self.workspace.frame_failures.began(&started);
 
         let wait = match started {
             Ok(FrameStart::Ready(mut frame)) => {
@@ -3371,6 +3429,7 @@ impl Session {
             self.last_redraw = None;
             self.next_repaint = repaint_after.and_then(|delay| now.checked_add(delay));
         }
+        begun
     }
 }
 
@@ -3545,5 +3604,76 @@ mod tests {
         assert_eq!(steps.last(), Some(&AfterFailedFrame::GiveUp));
         assert_eq!(fresh, AfterFailedFrame::ResetInterface);
         assert_eq!(again, AfterFailedFrame::ResetAgain);
+    }
+    #[test]
+    fn a_failure_between_good_redraws_climbs_the_ladder_until_a_redraw_passes_without_one() {
+        let mut failures = FrameFailures::default();
+
+        let steps: Vec<AfterFailedFrame> = (0..GIVE_UP_AFTER_FAILED_FRAMES)
+            .map(|_| {
+                failures.frame_started();
+                failures.drawn();
+                failures.failed()
+            })
+            .collect();
+
+        failures.frame_started();
+        failures.drawn();
+        failures.frame_started();
+        failures.drawn();
+
+        let fresh = failures.failed();
+
+        assert_eq!(steps.first(), Some(&AfterFailedFrame::ResetInterface));
+        assert_eq!(steps.get(1), Some(&AfterFailedFrame::SuppressFeatures));
+        assert_eq!(steps.last(), Some(&AfterFailedFrame::GiveUp));
+        assert_eq!(fresh, AfterFailedFrame::ResetInterface);
+    }
+
+    struct FailingRenderer {
+        frames: u32,
+    }
+
+    impl FailingRenderer {
+        fn begin_frame(&mut self) -> Result<FrameStart, RenderError> {
+            self.frames += 1;
+            if self.frames.is_multiple_of(2) {
+                Err(RenderError::NoAdapter)
+            } else {
+                Ok(FrameStart::Skipped)
+            }
+        }
+    }
+
+    fn frames_until_given_up(failures: &mut FrameFailures, renderer: &mut FailingRenderer) -> u32 {
+        loop {
+            failures.frame_started();
+
+            let begun = failures.began(&renderer.begin_frame());
+
+            failures.drawn();
+            if begun == FrameBegun::GiveUp {
+                return renderer.frames;
+            }
+
+            assert!(renderer.frames < 10 * GIVE_UP_AFTER_FRAME_ERRORS);
+        }
+    }
+
+    #[test]
+    fn a_renderer_failing_every_frame_ends_the_session_after_the_limit() {
+        let mut failures = FrameFailures::default();
+        let mut renderer = FailingRenderer { frames: 0 };
+
+        let given_up_after = frames_until_given_up(&mut failures, &mut renderer);
+
+        failures.shown();
+        renderer.frames = 0;
+
+        let again_after = frames_until_given_up(&mut failures, &mut renderer);
+
+        assert_eq!(given_up_after, 2 * GIVE_UP_AFTER_FRAME_ERRORS);
+        assert_eq!(again_after, 2 * GIVE_UP_AFTER_FRAME_ERRORS);
+        assert_eq!(failures.failed(), AfterFailedFrame::ResetInterface);
     }
 }

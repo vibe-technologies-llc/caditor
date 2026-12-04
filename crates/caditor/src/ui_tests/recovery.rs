@@ -656,6 +656,31 @@ fn a_failed_frame_resets_the_interface_and_a_second_in_a_row_suppresses_every_fe
 }
 
 #[test]
+fn a_handler_failing_between_good_redraws_suppresses_every_feature_on_its_second_failure() {
+    let mut harness = Harness::new();
+
+    let first = fail_after_a_good_redraw(&mut harness);
+    let second = fail_after_a_good_redraw(&mut harness);
+
+    assert_eq!(first, app::AfterFailedFrame::ResetInterface);
+    assert_eq!(second, app::AfterFailedFrame::SuppressFeatures);
+    assert!(
+        harness
+            .model
+            .document()
+            .features()
+            .all(|feature| feature.suppressed)
+    );
+}
+
+fn fail_after_a_good_redraw(harness: &mut Harness) -> app::AfterFailedFrame {
+    harness.workspace.frame_failures.frame_started();
+    harness.frame();
+    harness.workspace.frame_failures.drawn();
+    fail_again(harness)
+}
+
+#[test]
 fn failures_caught_before_the_next_frame_reset_the_interface_without_suppressing_features() {
     let mut harness = Harness::new();
 

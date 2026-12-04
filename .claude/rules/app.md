@@ -190,10 +190,18 @@ paths:
   history stay. A held sketch drag is cancelled (`Model::abandon_held_drag`); a constraint trial in
   flight is kept, being a user's edit. `FrameFailures` counts frames, not caught panics: a redraw
   starts a frame (`frame_started`), and further panics before the next one only reset the interface
-  again (`ResetAgain`). A second failed frame in a row suppresses every feature as one undoable
+  again (`ResetAgain`). A drawn frame (`drawn`) zeroes the count unless a panic outside a redraw
+  (an event handler, `tend`) came since the previous one, so a handler failing between good redraws
+  still climbs the ladder. A second failed frame in a row suppresses every feature as one undoable
   change, saying how to find the culprit; `GIVE_UP_AFTER_FAILED_FRAMES` in a row exits with the
-  journal kept. A panic in `exiting` while remembering the layout is caught and logged. The recovery
-  card's Restore suppressed is the same restore followed by suppressing every feature.
+  journal kept. `begin_frame` errors are counted apart (`FrameFailures::began`): skipped and hidden
+  frames leave the count, a frame started for drawing zeroes it, and `GIVE_UP_AFTER_FRAME_ERRORS`
+  in a row (above the surface ladder's four rungs, with reopenings paced in `caditor-render`) exit
+  the same way, since a device that cannot be reopened draws nothing, the unsaved-changes prompt
+  included. The exit message (`gave_up`) says unsaved changes are offered at the next start, or,
+  while `Model::unprotected`, that they were not protected and may be lost. A panic in `exiting`
+  while remembering the layout is caught and logged. The recovery card's Restore suppressed is the
+  same restore followed by suppressing every feature.
 - `logging.rs`: each run logs to stderr and its own owner-only file under the state directory
   (`caditor_file::SessionLog`, `MAX_LOG_SIZE`, `LOGS_KEPT` newest kept), with an end line on a
   normal exit, reported failure or termination signal. At start a log whose process is gone and

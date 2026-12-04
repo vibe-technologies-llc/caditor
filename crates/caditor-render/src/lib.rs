@@ -35,6 +35,7 @@ use std::{
     fmt::Debug,
     sync::{Arc, mpsc},
     thread,
+    time::Instant,
 };
 
 use wgpu::rwh::{HasDisplayHandle, HasWindowHandle};
@@ -71,7 +72,7 @@ pub use crate::{
 };
 use crate::{
     gpu::DeviceLoss,
-    healing::{SurfaceFailure, SurfaceLadder, SurfaceRepair},
+    healing::{ReopeningPace, SurfaceFailure, SurfaceLadder, SurfaceRepair},
     image::{ChannelOrder, IMAGE_FORMAT, ImageGpu, ImageTiles, TILE_SIDE},
     viewport::{DEPTH_FORMAT, Faults},
 };
@@ -372,6 +373,7 @@ pub struct Renderer {
     pick_dropped: bool,
     image: Option<ImageTiles>,
     recovery: Option<mpsc::Receiver<Result<Recovered, RenderError>>>,
+    reopening_pace: ReopeningPace,
     ladder: SurfaceLadder,
     faults: Vec<RenderFault>,
 }
@@ -414,6 +416,7 @@ impl Renderer {
             pick_dropped: false,
             image: None,
             recovery: None,
+            reopening_pace: ReopeningPace::default(),
             ladder: SurfaceLadder::default(),
             faults: Vec::new(),
         })
@@ -513,6 +516,9 @@ impl Renderer {
         viewport: Option<&ViewportFrame<'_>>,
     ) -> Result<FrameStart, RenderError> {
         if self.gpu.loss.is_lost() {
+            if !self.reopening_pace.may_start(Instant::now()) {
+                return Ok(FrameStart::Skipped);
+            }
             self.start_recovery()?;
         }
         if !self.finish_recovery()? {
@@ -774,15 +780,19 @@ impl Renderer {
         };
         let (sender, receiver) = mpsc::channel();
 
-        thread::Builder::new()
+        let spawned = thread::Builder::new()
             .name("graphics-recovery".into())
             .spawn(move || {
                 let outcome = pollster::block_on(reopening.run());
                 let _ = sender.send(outcome);
 
                 (reopening.wake)();
-            })
-            .map_err(RenderError::RecoveryThread)?;
+            });
+
+        if let Err(error) = spawned {
+            self.reopening_pace.failed(Instant::now());
+            return Err(RenderError::RecoveryThread(error));
+        }
         self.recovery = Some(receiver);
         Ok(())
     }
@@ -799,7 +809,13 @@ impl Renderer {
 
         self.recovery = None;
 
-        let recovered = outcome?;
+        let recovered = match outcome {
+            Ok(recovered) => recovered,
+            Err(error) => {
+                self.reopening_pace.failed(Instant::now());
+                return Err(error);
+            }
+        };
 
         if let Some(surface) = recovered.surface {
             self.surface = surface;
@@ -817,6 +833,7 @@ impl Renderer {
         self.generation = self.generation.wrapping_add(1);
         self.needs_reconfigure = false;
         self.ladder.settle();
+        self.reopening_pace.settle();
         Ok(true)
     }
 

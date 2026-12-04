@@ -1,3 +1,8 @@
+use std::time::{Duration, Instant};
+
+const FIRST_REOPENING_RETRY: Duration = Duration::from_millis(250);
+const MAX_REOPENING_RETRY: Duration = Duration::from_secs(2);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SurfaceFailure {
     Validation,
@@ -42,6 +47,31 @@ impl SurfaceLadder {
     fn replace_device(&mut self) -> SurfaceRepair {
         self.settle();
         SurfaceRepair::ReplaceDevice
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ReopeningPace {
+    failures: u32,
+    held_until: Option<Instant>,
+}
+
+impl ReopeningPace {
+    pub(crate) fn may_start(&self, now: Instant) -> bool {
+        self.held_until.is_none_or(|until| now >= until)
+    }
+
+    pub(crate) fn failed(&mut self, now: Instant) {
+        let delay = FIRST_REOPENING_RETRY
+            .saturating_mul(2_u32.saturating_pow(self.failures))
+            .min(MAX_REOPENING_RETRY);
+
+        self.failures = self.failures.saturating_add(1);
+        self.held_until = Some(now.checked_add(delay).unwrap_or(now));
+    }
+
+    pub(crate) fn settle(&mut self) {
+        *self = Self::default();
     }
 }
 
@@ -148,5 +178,48 @@ mod tests {
                 SurfaceRepair::Recreate,
             ]
         );
+    }
+
+    fn held_for(pace: &ReopeningPace, from: Instant) -> Option<Duration> {
+        (0..=2_000)
+            .map(Duration::from_millis)
+            .find(|after| pace.may_start(from + *after))
+    }
+
+    #[test]
+    fn a_failed_reopening_holds_the_next_off_longer_each_time_up_to_a_limit() {
+        let start = Instant::now();
+        let mut pace = ReopeningPace::default();
+
+        let fresh = pace.may_start(start);
+        let holds: Vec<Option<Duration>> = (0..6)
+            .map(|_| {
+                pace.failed(start);
+                held_for(&pace, start)
+            })
+            .collect();
+
+        assert!(fresh);
+        assert_eq!(
+            holds,
+            [250, 500, 1000, 2000, 2000, 2000].map(|millis| Some(Duration::from_millis(millis)))
+        );
+    }
+
+    #[test]
+    fn a_new_device_lets_the_next_reopening_start_at_once() {
+        let start = Instant::now();
+        let mut pace = ReopeningPace::default();
+
+        pace.failed(start);
+        pace.failed(start);
+
+        let held = pace.may_start(start);
+
+        pace.settle();
+
+        assert!(!held);
+        assert!(pace.may_start(start));
+        assert_eq!(pace, ReopeningPace::default());
     }
 }
