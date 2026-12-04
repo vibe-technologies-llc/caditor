@@ -213,11 +213,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   time while labelling a snap to its own follower. Leave the points the grab drags along out of the
   targets. Done when a UI test grabbing such a point in 1 to 2 point steps follows the pointer
   (builder).
-- [medium · easy] Double-clicking a collapsed dimension dot does not open its field, as the rules
-  say it does: `pick` calls `open` (`annotations.rs:2289`) and `show_field` drops the field the
-  same frame, the dimension not being laid out yet (`annotations.rs:2379`). Use `request_field`,
-  as the keyboard does. Done when a UI test double-clicking a collapsed mark opens the field
-  (builder).
 - [medium · medium] A dimension added while its sketch is not settled is measured on the last good
   geometry and applied driving without a trial: `settled_sketch_result` is `None` while any
   recompute runs, and stays so after a recompute is cancelled or stopped
@@ -240,17 +235,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   reference or projected geometry" or "select the points or curves to lock". Skip such items as
   restated ones are, or name the one in the way. Done when Select all and Fix with a projected
   edge locks the rest (builder).
-- [low · easy] A sketch-dimension field opened on the model is not held: `ModelDimensions::held`
-  (`model_dimensions.rs:295`) reads only feature values, so a hidden sketch shown through hover is
-  dropped with its open field and typed text once the field covers the label. Hold the sketch of
-  an open field. Done when typing in such a field keeps it (builder).
-- [low · easy] A dimension value committed while a constraint trial runs is refused as busy and
-  lost, the field closed (`annotations.rs:2448`, `constraint_trial.rs:223`). Queue it as a
-  constraint check is queued, or keep the field open. Done when a held trial and a dimension edit
-  apply both (builder).
-- [low · easy] `Verdict::Outdated` always says "add it again" (`constraint_trial.rs:303`), for an
-  edited value or a constraint turned on too. Word it by `Intent`. Done when an outdated edit says
-  to enter the value again (builder).
 - [low · easy] Project every curve, Intersect body and Project the outline are not offered while
   Trim or a gathering modify tool is active (`viewport.rs:4992`), and their refusal says they work
   "only while a sketch is edited". Offer them, or say to leave the tool. Done when the palette
