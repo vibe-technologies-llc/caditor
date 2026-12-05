@@ -10,8 +10,9 @@ use crate::{
     combine_tests::{block, evaluate},
     drawing_clearance::{LABEL_CLEARANCE, ValueGaps},
     drawing_dimensions_tests::{
-        annotated, clearance, dimension, edge_along, edge_where, front, front_only, gap_between,
-        laid_of, length_of, linear_broken_by_others, lines_of, near, value_of,
+        LINEAR_ARROW_LINES, annotated, annotated_in, clearance, dimension, disc_document,
+        edge_along, edge_where, front, front_only, gap_between, laid_of, length_of,
+        linear_broken_by_others, lines_of, near, value_of,
     },
     tally, *,
 };
@@ -531,6 +532,141 @@ fn a_value_nothing_else_crosses_leaves_every_mark_as_laid_out_even_over_its_own_
     );
     assert!(around.contains(own_end + Vector2::new(0.0, 1.0)));
     assert_eq!(laid_of(&slid, 0).marks, laid_of(&plan, 0).marks);
+}
+
+fn arrow_lines(laid: &SheetAnnotation) -> Vec<(Point2, Point2)> {
+    laid.marks[laid.marks.len() - LINEAR_ARROW_LINES..]
+        .iter()
+        .map(|mark| match *mark {
+            SheetMark::Line(from, to) => (from, to),
+            other => panic!("an arrowhead is drawn in lines: {other:?}"),
+        })
+        .collect()
+}
+
+fn post_beside_bar() -> (Drawing, ViewLines, [DrawingDimension; 2]) {
+    let (drawing, lines) = blocks_drawing(&[standing(20.0, 60.0, 4.0), standing(0.0, 4.0, 13.0)]);
+
+    let bar_top = edge_along(&lines, 4.0, (20.0, 60.0));
+    let post_side = upright_edge(&lines, 4.0, (0.0, 13.0));
+
+    let measures = [
+        dimension(0, length_of(bar_top), Point2::new(40.0, 9.0)),
+        dimension(1, length_of(post_side), Point2::new(40.0, 6.5)),
+    ];
+    (drawing, lines, measures)
+}
+
+#[test]
+fn a_later_dimensions_arrowhead_on_an_earlier_value_moves_that_value_clear() {
+    let (mut drawing, lines, [bar, post]) = post_beside_bar();
+
+    drawing.dimensions = vec![bar, post];
+
+    let mut only_bar = drawing.clone();
+    let mut only_post = drawing.clone();
+
+    only_bar.dimensions.remove(1);
+    only_post.dimensions.remove(0);
+
+    let plan = annotated(&drawing, &lines);
+    let bar_alone = annotated(&only_bar, &lines);
+    let post_alone = annotated(&only_post, &lines);
+
+    let arrows = arrow_lines(laid_of(&plan, 1));
+    let would = grown(value_of(&bar_alone, 0));
+    let value = grown(value_of(&plan, 0));
+
+    assert_eq!(arrows, arrow_lines(laid_of(&post_alone, 1)));
+    assert!(arrows.iter().any(|arrow| enters(*arrow, would)));
+    assert!(arrows.iter().all(|arrow| !enters(*arrow, value)));
+    assert_eq!(value_of(&plan, 0).at.y, value_of(&bar_alone, 0).at.y);
+    assert_ne!(value_of(&plan, 0).at.x, value_of(&bar_alone, 0).at.x);
+    assert_eq!(laid_of(&plan, 0).measure, laid_of(&bar_alone, 0).measure);
+}
+
+#[test]
+fn a_value_every_place_of_which_is_under_an_arrowhead_keeps_the_layout_the_user_gave_it() {
+    let (mut drawing, lines, [bar, post]) = post_beside_bar();
+
+    drawing.dimensions = std::iter::once(bar)
+        .chain((1..=19).map(|index| DrawingDimension {
+            id: AnnotationId::from_raw(index),
+            place: Point2::new(20.0 + 2.0 * index as f64, 6.5),
+            ..post
+        }))
+        .collect();
+
+    let mut only_bar = drawing.clone();
+
+    only_bar.dimensions.truncate(1);
+
+    let plan = annotated(&drawing, &lines);
+    let bar_alone = annotated(&only_bar, &lines);
+
+    let value = grown(value_of(&plan, 0));
+    let landing = (1..=19)
+        .filter(|id| {
+            arrow_lines(laid_of(&plan, *id))
+                .iter()
+                .any(|arrow| enters(*arrow, value))
+        })
+        .count();
+
+    assert!(landing >= 2, "{landing} arrowheads on the value");
+    assert_eq!(laid_of(&plan, 0).texts, laid_of(&bar_alone, 0).texts);
+}
+
+#[test]
+fn a_diameter_whose_arrowhead_would_fall_on_a_note_turns_its_leader_off_it() {
+    let (document, disc) = disc_document();
+    let mut drawing = Drawing::new(DrawingId::from_raw(0), "Drawing 1".into());
+
+    drawing.bodies = vec![disc];
+    drawing.views = [StandardView::Top].into_iter().collect();
+
+    let top = lines_of(&document, &drawing, StandardView::Top);
+    let circle = top
+        .pieces
+        .iter()
+        .find_map(|piece| match (piece.source, &piece.curve) {
+            (ViewSource::Edge { name, .. }, Curve2::Circle(_)) => Some(name),
+            _ => None,
+        })
+        .unwrap();
+
+    drawing.dimensions = vec![DrawingDimension {
+        view: front(StandardView::Top),
+        ..dimension(
+            1,
+            DimensionMeasure::Diameter(circle),
+            Point2::new(20.0, 20.0),
+        )
+    }];
+
+    let before = annotated_in(&drawing, StandardView::Top, &top);
+    let far = match laid_of(&before, 1).measure {
+        Some(SheetMeasure::Diameter { far, .. }) => far,
+        other => panic!("a diameter is measured as one: {other:?}"),
+    };
+
+    drawing.notes = vec![note_at(0, "Dry", &before, far)];
+
+    let after = annotated_in(&drawing, StandardView::Top, &top);
+    let note = grown(laid_note(&after, 0));
+
+    assert!(
+        arrow_lines(laid_of(&before, 1))
+            .iter()
+            .any(|arrow| enters(*arrow, note))
+    );
+    assert!(
+        arrow_lines(laid_of(&after, 1))
+            .iter()
+            .all(|arrow| !enters(*arrow, note))
+    );
+    assert!(gap_between(laid_note(&after, 0), value_of(&after, 1)) >= clearance() - 1e-9);
+    assert_ne!(laid_of(&after, 1).measure, laid_of(&before, 1).measure);
 }
 
 fn gap_note(at: Point2, angle: f64) -> SheetAnnotation {

@@ -35,7 +35,7 @@ type CellKey = (i64, i64);
 
 struct SheetLines {
     reach: (Point2, Point2),
-    segments: Vec<Segment>,
+    segments: Vec<(Segment, Option<Annotation>)>,
     cells: AHashMap<CellKey, Vec<usize>>,
 }
 
@@ -56,7 +56,7 @@ impl SheetLines {
         (at / Self::cell_size()).floor() as i64
     }
 
-    fn add(&mut self, (from, to): Segment) {
+    fn add(&mut self, (from, to): Segment, owner: Option<Annotation>) {
         if !(from.is_finite() && to.is_finite()) {
             return;
         }
@@ -66,13 +66,13 @@ impl SheetLines {
         };
         let index = self.segments.len();
 
-        self.segments.push((from, to));
+        self.segments.push(((from, to), owner));
         for cell in cells_along((from, to)) {
             self.cells.entry(cell).or_default().push(index);
         }
     }
 
-    fn crossed_by(&self, around: &TextBox) -> bool {
+    fn crossed_by(&self, around: &TextBox, except: Option<Annotation>) -> bool {
         let (low, high) = around.reach();
 
         let (low, high) = (low.max(self.reach.0), high.min(self.reach.1));
@@ -89,11 +89,16 @@ impl SheetLines {
             .filter_map(|cell| self.cells.get(&cell))
             .flatten()
             .filter_map(|index| self.segments.get(*index))
-            .any(|segment| {
+            .filter(|(_, owner)| !excluded(*owner, except))
+            .any(|(segment, _)| {
                 tally::add(1);
                 around.crossed(*segment)
             })
     }
+}
+
+fn excluded(owner: Option<Annotation>, except: Option<Annotation>) -> bool {
+    owner.is_some() && owner == except
 }
 
 fn cells_along((from, to): Segment) -> Vec<CellKey> {
@@ -371,7 +376,7 @@ fn stands(laid: &SheetAnnotation) -> bool {
 #[derive(Clone, Debug, Default)]
 pub struct ValueGaps {
     reach: Option<(Point2, Point2)>,
-    boxes: Vec<(Annotation, TextBox)>,
+    boxes: Vec<(Option<Annotation>, TextBox)>,
     cells: AHashMap<CellKey, Vec<usize>>,
 }
 
@@ -381,13 +386,13 @@ impl ValueGaps {
 
         for laid in annotations.iter().filter(|laid| stands(laid)) {
             for text in &laid.texts {
-                gaps.add(laid.annotation, TextBox::of(text), sheet);
+                gaps.add(Some(laid.annotation), TextBox::of(text), sheet);
             }
         }
         gaps
     }
 
-    fn add(&mut self, owner: Annotation, around: TextBox, sheet: (Point2, Point2)) {
+    fn add(&mut self, owner: Option<Annotation>, around: TextBox, sheet: (Point2, Point2)) {
         let (low, high) = around.reach();
 
         if !(low.is_finite() && high.is_finite()) {
@@ -440,6 +445,16 @@ impl ValueGaps {
         near
     }
 
+    fn crossed(&self, segment: Segment) -> bool {
+        self.near(segment)
+            .into_iter()
+            .filter_map(|index| self.boxes.get(index))
+            .any(|(_, around)| {
+                tally::add(1);
+                around.crossed(segment)
+            })
+    }
+
     pub(crate) fn segment_pieces(
         &self,
         (from, to): Segment,
@@ -451,7 +466,7 @@ impl ValueGaps {
             .near((from, to))
             .into_iter()
             .filter_map(|index| self.boxes.get(index))
-            .filter(|(owner, _)| Some(*owner) != except)
+            .filter(|(owner, _)| !excluded(*owner, except))
             .filter_map(|(_, around)| {
                 tally::add(1);
                 around.span_inside((from, to))
@@ -500,7 +515,9 @@ impl ValueGaps {
         let inside: Vec<(f64, f64)> = self
             .boxes
             .iter()
-            .filter(|(owner, around)| Some(*owner) != except && overlapping(around.reach(), circle))
+            .filter(|(owner, around)| {
+                !excluded(*owner, except) && overlapping(around.reach(), circle)
+            })
             .flat_map(|(_, around)| {
                 tally::add(1);
                 around.arc_inside(center, radius, (start, sweep))
@@ -555,15 +572,22 @@ impl SheetPlan {
 }
 
 pub(crate) struct Clearance {
+    sheet: (Point2, Point2),
     labels: Obstacles,
+    texts: ValueGaps,
     lines: SheetLines,
+    arrows: SheetLines,
 }
 
 impl Clearance {
     pub(crate) fn of_sheet(plan: &SheetPlan, lines: &DrawnLines<'_>, hidden: bool) -> Self {
+        let sheet = sheet_reach(plan);
         let mut clearance = Self {
+            sheet,
             labels: Obstacles::new(LABEL_CELL * DIMENSION_TEXT_HEIGHT),
-            lines: SheetLines::new(sheet_reach(plan)),
+            texts: ValueGaps::default(),
+            lines: SheetLines::new(sheet),
+            arrows: SheetLines::new(sheet),
         };
 
         for placed in &plan.views {
@@ -572,14 +596,14 @@ impl Clearance {
             };
             for piece in view_lines.drawn_pieces(hidden) {
                 for segment in piece_segments(piece, placed) {
-                    clearance.lines.add(segment);
+                    clearance.lines.add(segment, None);
                 }
             }
         }
         for cutting in &plan.cutting {
-            clearance.lines.add(cutting.chain);
+            clearance.lines.add(cutting.chain, None);
             for end in cutting.ends {
-                clearance.lines.add(end);
+                clearance.lines.add(end, None);
             }
         }
         clearance.add_drawn(&plan.marks, &plan.texts);
@@ -590,25 +614,50 @@ impl Clearance {
         self.add_drawn(&laid.marks, &laid.texts);
     }
 
-    fn add_drawn(&mut self, marks: &[SheetMark], texts: &[SheetText]) {
-        for text in texts {
-            self.labels.add(label_footprint(text));
-        }
-        for segment in marks.iter().flat_map(mark_segments) {
-            self.lines.add(segment);
+    pub(crate) fn add_dimension(&mut self, laid: &SheetAnnotation, lines: usize) {
+        self.add_drawn(laid.marks.get(..lines).unwrap_or(&laid.marks), &laid.texts);
+    }
+
+    pub(crate) fn add_arrows(&mut self, owner: Annotation, arrows: &[SheetMark]) {
+        for segment in arrows.iter().flat_map(mark_segments) {
+            self.arrows.add(segment, Some(owner));
         }
     }
 
-    pub(crate) fn clash(&self, texts: &[SheetText]) -> Clash {
+    fn add_drawn(&mut self, marks: &[SheetMark], texts: &[SheetText]) {
+        for text in texts {
+            self.labels.add(label_footprint(text));
+            self.texts.add(None, TextBox::of(text), self.sheet);
+        }
+        for segment in marks.iter().flat_map(mark_segments) {
+            self.lines.add(segment, None);
+        }
+    }
+
+    pub(crate) fn clash(
+        &self,
+        owner: Annotation,
+        texts: &[SheetText],
+        moving_arrows: &[SheetMark],
+    ) -> Clash {
+        let boxes: Vec<TextBox> = texts.iter().map(TextBox::of).collect();
+
         let on_text = texts
             .iter()
-            .any(|text| self.labels.overlap(&label_footprint(text)) > 0.0);
+            .any(|text| self.labels.overlap(&label_footprint(text)) > 0.0)
+            || boxes
+                .iter()
+                .any(|around| self.arrows.crossed_by(around, Some(owner)))
+            || moving_arrows
+                .iter()
+                .flat_map(mark_segments)
+                .any(|segment| self.texts.crossed(segment));
 
         if on_text {
             Clash::OnText
-        } else if texts
+        } else if boxes
             .iter()
-            .any(|text| self.lines.crossed_by(&TextBox::of(text)))
+            .any(|around| self.lines.crossed_by(around, None))
         {
             Clash::OnLine
         } else {

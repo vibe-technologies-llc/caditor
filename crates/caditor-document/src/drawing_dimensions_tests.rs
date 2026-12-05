@@ -93,7 +93,7 @@ pub(crate) fn annotated(drawing: &Drawing, lines: &ViewLines) -> SheetPlan {
     annotated_in(drawing, StandardView::Front, lines)
 }
 
-fn annotated_in(drawing: &Drawing, view: StandardView, lines: &ViewLines) -> SheetPlan {
+pub(crate) fn annotated_in(drawing: &Drawing, view: StandardView, lines: &ViewLines) -> SheetPlan {
     let extents = BTreeMap::from([(front(view), lines.bounds.unwrap())]);
     let mut plan = lay_out_sheet(drawing, &TitleFields::default(), &extents, &BTreeMap::new());
     let drawn = DrawnLines::from([(front(view), lines)]);
@@ -719,7 +719,7 @@ fn a_dimension_with_room_for_its_arrows_and_value_keeps_both_between_its_extensi
     assert_eq!(laid.value_beside(), 0.0);
 }
 
-fn disc_document() -> (Document, FeatureId) {
+pub(crate) fn disc_document() -> (Document, FeatureId) {
     let mut document = Document::default();
 
     let mut transaction = document.transaction("Build");
@@ -1244,7 +1244,7 @@ pub(crate) fn gap_between(first: &SheetText, second: &SheetText) -> f64 {
         .max_element()
 }
 
-const LINEAR_ARROW_LINES: usize = 4;
+pub(crate) const LINEAR_ARROW_LINES: usize = 4;
 
 pub(crate) fn linear_broken_by_others(
     plan: &SheetPlan,
@@ -1318,13 +1318,13 @@ fn parallel_dimensions_whose_values_would_overlap_slide_the_later_value_clear_al
 
 #[test]
 fn a_short_dimension_whose_outside_value_would_fall_on_a_neighbours_takes_the_other_end() {
-    let (mut drawing, lines) = bars_drawing(&[(0.0, 2.0), (12.0, 14.0)]);
+    let (mut drawing, lines) = bars_drawing(&[(0.0, 2.0), (15.0, 17.0)]);
 
     let near_bar = edge_along(&lines, 4.0, (0.0, 2.0));
-    let far_bar = edge_along(&lines, 4.0, (12.0, 14.0));
+    let far_bar = edge_along(&lines, 4.0, (15.0, 17.0));
 
     drawing.dimensions = vec![
-        dimension(0, length_of(far_bar), Point2::new(10.0, 9.0)),
+        dimension(0, length_of(far_bar), Point2::new(13.0, 9.0)),
         dimension(1, length_of(near_bar), Point2::new(4.0, 9.0)),
     ];
 
@@ -1337,6 +1337,7 @@ fn a_short_dimension_whose_outside_value_would_fall_on_a_neighbours_takes_the_ot
     let would = value_of(&unmoved, 1);
 
     assert!(would.at.x > placed.on_sheet(Point2::new(2.0, 0.0)).x);
+    assert!(neighbour.at.x < placed.on_sheet(Point2::new(15.0, 0.0)).x);
     assert!(gap_between(neighbour, would) < clearance());
     assert!(value.at.x < placed.on_sheet(Point2::ZERO).x);
     assert!(gap_between(neighbour, value) >= clearance() - 1e-9);

@@ -249,38 +249,50 @@ the kernel's hidden lines, never a picture of the 3D view.
   every view's drawn pieces (`drawn_pieces` with the drawing's `hidden_lines`, curves sampled at
   `LINE_CHORD` on the sheet), the cutting lines and the plan's own marks and texts (frame, title
   block, view labels, detail circles); centre marks, notes and callouts are added next, then each
-  dimension's texts and marks (lines, arcs, arrowheads) as it is laid out in `AnnotationId` order
-  (the list's order does not matter). A value is tested against the lines only through the cells
-  its box (the text's own rotated box grown the same) covers, so the work per try follows the
-  lines near it, not the view's size (the tally test). A dimension's own marks are not in it while
-  it is laid out, so its extension lines never count. A value as placed that is not clear is tried
-  again with only its value moved (`Dodge`), never its line or place: a linear or angular one
-  slides by `SLIDES` (a half and the whole of its room inside the span, keeping `LABEL_CLEARANCE`
-  from the ends, each way) and a value set outside takes the other end; a radius or diameter turns
-  its leader by `LEADER_TURN` (15°) steps each way up to half a turn, on an arc only within the
-  arc it sees (`SeenEdge::seen_arc`, the `ArcSpan` in `DimensionGeometry::Radial`). Each try is a
-  `Clash`: clear, on a line only, or on a text; the least is kept, the earliest among equals with
-  the placed layout first, so a value goes over a line rather than another text and stays as
-  placed when nothing does better; nothing is left out. Section hatching is not avoided (it is
-  broken instead, below). A dimension with a `text_offset` (not zero) is placed by hand and never
-  moved, though later ones dodge it; a lost dimension's `?` stands at its place and is dodged. The
-  marks and texts hold the chosen layout, so bounds, picking and export follow.
+  dimension's texts and lines (extension lines, dimension line, leader, arc) as it is laid out in
+  `AnnotationId` order (the list's order does not matter). Arrowheads go into a third index, a
+  `SheetLines` of their own with each segment's owner, and an arrowhead crossing a value ranks as
+  `OnText` (an arrow on a value is as bad as two values overlapping). A linear or angular
+  dimension's arrows (`Laid::arrows`) depend on its span alone, never on the `Dodge`, and a value
+  placed by hand never moves, so before any value is placed `annotate` lays every such dimension out
+  once (`MeasuredDimension`, which also keeps the measured geometry the main pass reuses) and adds
+  its arrows: every value then dodges every arrowhead, from dimensions before or after it, its own
+  excepted. A radius or diameter's arrows turn with its leader, so they are added once it is laid
+  out, and each of its tries also tests its own arrows against every text already in the clearance
+  (kept, beside the `Obstacles`, as a `ValueGaps` of rotated boxes), an arrow on one ranking
+  `OnText`, so the leader turns its arrows off earlier values, notes and labels. A value is tested
+  against the lines only through the cells its box (the text's own rotated box grown the same)
+  covers, so the work per try follows the lines near it, not the view's size (the tally test). A
+  dimension's own lines are not in it while it is laid out and its own arrows are passed over by
+  owner, so neither ever counts. A value as placed that is not clear is tried again with only its
+  value moved (`Dodge`), never its line or place: a linear or angular one slides by `SLIDES` (a half
+  and the whole of its room inside the span, keeping `LABEL_CLEARANCE` from the ends, each way) and
+  a value set outside takes the other end; a radius or diameter turns its leader by `LEADER_TURN`
+  (15°) steps each way up to half a turn, on an arc only within the arc it sees
+  (`SeenEdge::seen_arc`, the `ArcSpan` in `DimensionGeometry::Radial`). Each try is a `Clash`:
+  clear, on a line only, or on a text or arrowhead; the least is kept, the earliest among equals
+  with the placed layout first, so a value goes over a line rather than another text or an arrowhead
+  and stays as placed when nothing does better; nothing is left out. Section hatching is not avoided
+  (it is broken instead, below). A dimension with a `text_offset` (not zero) is placed by hand and
+  never moved, though later ones dodge it; a lost dimension's `?` stands at its place and is dodged.
+  The marks and texts hold the chosen layout, so bounds, picking and export follow.
 - Lines are broken round values once the whole layout has settled (ISO 129-1 interrupts a line
   rather than cross a value, ISO 128-50 stops hatching round inscriptions), so the dodge search
-  above is unchanged and always works on whole marks. `SheetPlan::value_gaps` gathers a
-  `ValueGaps` (`drawing_clearance.rs`): every text of every annotation the export writes (all but
-  the lost ones, a note always), each as its own rotated box grown by the same margin as the
-  clearance, indexed in `LINE_CELL` cells over the sheet so a line tests only the boxes in the
-  cells it passes through (the hatching tally test). `annotate` ends with
-  `break_lines_at_values`: each laid dimension's lines and arcs (extension lines, dimension line,
-  leader, an angle's arc; `Laid` keeps them apart from its `arrows`, which come last in `marks`)
-  are cut where they enter another annotation's box, exactly (segment clipping in the box's
-  frame; an arc at its crossings with the box's sides) into the pieces outside it, a mark crossing
-  nothing kept bit for bit. A dimension's own value never breaks its own marks (it stands lifted
-  over its line by design), arrowheads are never broken, nor are centre marks, notes' and
-  callouts' leaders or a lost dimension. `drawn_hatching` takes the gaps and cuts every hatch line
-  the same way, round every box whatever its owner; export and the canvas build them once per
-  sheet or frame. Picking, bounds and the DXF dimension block follow the broken marks.
+  above is unchanged and always works on whole marks. `SheetPlan::value_gaps` gathers a `ValueGaps`
+  (`drawing_clearance.rs`): every text of every annotation the export writes (all but the lost ones,
+  a note always), each as its own rotated box grown by the same margin as the clearance, indexed in
+  `LINE_CELL` cells over the sheet so a line tests only the boxes in the cells it passes through
+  (the hatching tally test). `annotate` ends with `break_lines_at_values`: each laid dimension's
+  lines and arcs (extension lines, dimension line, leader, an angle's arc; `Laid` keeps them apart
+  from its `arrows`, which come last in `marks`) are cut where they enter another annotation's box,
+  exactly (segment clipping in the box's frame; an arc at its crossings with the box's sides) into
+  the pieces outside it, a mark crossing nothing kept bit for bit. A dimension's own value never
+  breaks its own marks (it stands lifted over its line by design), arrowheads are never broken
+  (values dodge them instead, above), nor are centre marks, notes' and callouts' leaders or a lost
+  dimension (skipped by its problem; its short line counts as a line). `drawn_hatching` takes the
+  gaps and cuts every hatch line the same way, round every box whatever its owner; export and the
+  canvas build them once per sheet or frame. Picking, bounds and the DXF dimension block follow the
+  broken marks.
 - `annotate_holding` takes the `ValuePlaces` an earlier layout chose and returns this one's; a
   held dodge is tried right after the placed layout, so it stays while nothing is better. The
   sheet canvas passes each frame's choice to the next while it shows a drag or a tool's preview

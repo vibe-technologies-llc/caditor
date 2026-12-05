@@ -189,9 +189,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 - [medium · hard] Annotations beyond dimensions, notes, centre marks, callouts and tolerances:
   ordinate and baseline dimensions, geometric tolerances with datum features (ISO 1101), surface
   texture symbols (ISO 21920) and weld symbols (ISO 2553).
-- [low · medium] A sheet dimension's arrowheads can still land on another value (`drawings.md`):
-  lines and hatching are broken round values once the layout settles, but an arrowhead is never
-  broken, and only values move to dodge, so an arrow on a value stays where its line puts it.
 
 ## Application
 

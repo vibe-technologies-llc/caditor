@@ -1460,6 +1460,10 @@ fn value_placed_by_hand(dimension: &DrawingDimension) -> bool {
     dimension.text_offset != 0.0
 }
 
+fn arrows_move(dimension: &DrawingDimension, geometry: &DimensionGeometry) -> bool {
+    matches!(geometry, DimensionGeometry::Radial { .. }) && !value_placed_by_hand(dimension)
+}
+
 fn dodged(
     dimension: &DrawingDimension,
     geometry: DimensionGeometry,
@@ -1472,7 +1476,15 @@ fn dodged(
         return Some((kept, Dodge::Kept));
     }
 
-    let mut best = (clearance.clash(&kept.texts), kept, Dodge::Kept);
+    let owner = Annotation::Dimension(dimension.id);
+    let moves = arrows_move(dimension, &geometry);
+
+    let clash_of = |laid: &Laid| {
+        let moving: &[SheetMark] = if moves { &laid.arrows } else { &[] };
+        clearance.clash(owner, &laid.texts, moving)
+    };
+
+    let mut best = (clash_of(&kept), kept, Dodge::Kept);
     let tries = held
         .filter(|held| *held != Dodge::Kept)
         .into_iter()
@@ -1486,7 +1498,7 @@ fn dodged(
         let Some(laid) = laid_dimension(dimension, geometry, placed, dodge) else {
             continue;
         };
-        let clash = clearance.clash(&laid.texts);
+        let clash = clash_of(&laid);
 
         if clash < best.0 {
             best = (clash, laid, dodge);
@@ -1555,20 +1567,61 @@ struct LaidDimension {
     lines: usize,
 }
 
+struct MeasuredDimension<'a> {
+    dimension: &'a DrawingDimension,
+    placed: PlacedView,
+    outcome: Result<DimensionGeometry, AnnotationProblem>,
+}
+
+impl<'a> MeasuredDimension<'a> {
+    fn of(
+        drawing: &Drawing,
+        dimension: &'a DrawingDimension,
+        (plan, lines): (&SheetPlan, &DrawnLines<'_>),
+    ) -> Option<Self> {
+        Some(Self {
+            dimension,
+            placed: *plan.placed(dimension.view)?,
+            outcome: dimension_problem(drawing, dimension, lines)?,
+        })
+    }
+
+    fn owner(&self) -> Annotation {
+        Annotation::Dimension(self.dimension.id)
+    }
+
+    fn arrows_move(&self) -> bool {
+        self.outcome
+            .is_ok_and(|geometry| arrows_move(self.dimension, &geometry))
+    }
+
+    fn standing_arrows(&self) -> Vec<SheetMark> {
+        match self.outcome {
+            Ok(geometry) if !arrows_move(self.dimension, &geometry) => {
+                laid_dimension(self.dimension, geometry, &self.placed, Dodge::Kept)
+                    .map(|laid| laid.arrows)
+                    .unwrap_or_default()
+            }
+            Ok(_) | Err(_) => Vec::new(),
+        }
+    }
+}
+
 fn sheet_dimension(
-    drawing: &Drawing,
-    dimension: &DrawingDimension,
-    (plan, lines): (&SheetPlan, &DrawnLines<'_>),
+    measured: &MeasuredDimension<'_>,
     keeping: (&Clearance, Option<Dodge>),
-) -> Option<LaidDimension> {
-    let placed = plan.placed(dimension.view)?;
-    let outcome = dimension_problem(drawing, dimension, lines)?;
+) -> LaidDimension {
+    let MeasuredDimension {
+        dimension,
+        placed,
+        outcome,
+    } = measured;
 
     let laid = outcome.and_then(|geometry| {
         dodged(dimension, geometry, placed, keeping).ok_or(AnnotationProblem::Degenerate)
     });
 
-    Some(match laid {
+    match laid {
         Ok((laid, dodge)) => LaidDimension {
             lines: laid.lines.len(),
             laid: SheetAnnotation {
@@ -1580,12 +1633,15 @@ fn sheet_dimension(
             },
             dodge,
         },
-        Err(problem) => LaidDimension {
-            laid: broken_dimension(dimension, placed, problem),
-            dodge: Dodge::Kept,
-            lines: 0,
-        },
-    })
+        Err(problem) => {
+            let laid = broken_dimension(dimension, placed, problem);
+            LaidDimension {
+                lines: laid.marks.len(),
+                laid,
+                dodge: Dodge::Kept,
+            }
+        }
+    }
 }
 
 pub fn note_on_sheet(plan: &SheetPlan, at: Point2) -> Point2 {
@@ -1709,23 +1765,33 @@ impl SheetPlan {
 
         by_id.sort_by_key(|dimension| dimension.id);
 
+        let measured: Vec<MeasuredDimension<'_>> = by_id
+            .into_iter()
+            .filter_map(|dimension| MeasuredDimension::of(drawing, dimension, (&*self, lines)))
+            .collect();
+
+        for dimension in &measured {
+            clearance.add_arrows(dimension.owner(), &dimension.standing_arrows());
+        }
+
         let mut laid_dimensions = BTreeMap::new();
         let mut breakable = BTreeMap::new();
         let mut chosen = ValuePlaces::default();
 
-        for dimension in by_id {
-            let keeping = (&clearance, held.held(dimension.id));
+        for dimension in &measured {
+            let id = dimension.dimension.id;
+            let LaidDimension { laid, dodge, lines } =
+                sheet_dimension(dimension, (&clearance, held.held(id)));
 
-            if let Some(LaidDimension { laid, dodge, lines }) =
-                sheet_dimension(drawing, dimension, (&*self, lines), keeping)
-            {
-                clearance.add(&laid);
-                if dodge != Dodge::Kept {
-                    chosen.0.insert(dimension.id, dodge);
-                }
-                breakable.insert(dimension.id, lines);
-                laid_dimensions.insert(dimension.id, laid);
+            clearance.add_dimension(&laid, lines);
+            if dimension.arrows_move() {
+                clearance.add_arrows(laid.annotation, laid.marks.get(lines..).unwrap_or_default());
             }
+            if dodge != Dodge::Kept {
+                chosen.0.insert(id, dodge);
+            }
+            breakable.insert(id, lines);
+            laid_dimensions.insert(id, laid);
         }
 
         let dimensions: Vec<SheetAnnotation> = drawing
@@ -1751,7 +1817,7 @@ impl SheetPlan {
             let Annotation::Dimension(id) = laid.annotation else {
                 continue;
             };
-            let Some(lines) = breakable.get(&id) else {
+            let Some(lines) = breakable.get(&id).filter(|_| laid.problem.is_none()) else {
                 continue;
             };
 

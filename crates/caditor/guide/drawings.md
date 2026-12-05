@@ -141,9 +141,11 @@ Values keep clear of what is drawn around them. Where a dimension's value would 
 view, a centre mark, a note, a callout, a view label or a dimension added before it (its value,
 line, extension lines or arrows), the value slides along its line, moves to the other end of a
 short one, or a radius or diameter swings its leader round the circle (staying on an arc), until it
-stands clear; the dimension line stays where you placed it. Where no place is clear of everything,
-a value would rather cross a line than sit on another text; when nothing does better, the value
-stays as placed. A value you moved with **Value along** always stays where you put it. While you
+stands clear; the dimension line stays where you placed it. A value also keeps clear of every other
+dimension's arrowheads, added before it or after, since an arrowhead never moves and is never
+broken; a radius or diameter swings its leader so its own arrowheads keep off every text. Where no
+place is clear of everything, a value would rather cross a line than sit on another text or under
+an arrowhead; when nothing does better, the value stays as placed. A value you moved with **Value along** always stays where you put it. While you
 drag a dimension or a view, a value that has stepped aside stays on that side while it is still
 clear, so it does not flick back and forth as you pass a neighbour.
 
