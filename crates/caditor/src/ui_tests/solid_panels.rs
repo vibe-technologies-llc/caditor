@@ -1013,6 +1013,7 @@ fn the_open_panels_edit_sketch_button_is_disabled_with_the_trees_reason_for_a_su
 
     let enabled_at_first = harness.button_enabled(hole_panel::EDIT_SKETCH);
 
+    harness.model.hold_evaluations(true);
     harness.perform(Action::Apply(Transaction::single(
         "Suppress the sketch",
         Edit::SetFeatureSuppressed {
@@ -1020,6 +1021,7 @@ fn the_open_panels_edit_sketch_button_is_disabled_with_the_trees_reason_for_a_su
             suppressed: true,
         },
     )));
+    harness.model.hold_evaluations(false);
     harness.settle();
     harness.read_screen();
 
@@ -1028,9 +1030,9 @@ fn the_open_panels_edit_sketch_button_is_disabled_with_the_trees_reason_for_a_su
     harness.hover_button(hole_panel::EDIT_SKETCH);
 
     let told = harness.shows("Plate is suppressed; unsuppress it to edit it");
-    let pointed = harness.button_rect(hole_panel::EDIT_SKETCH);
-    let layer = harness.context.layer_id_at(pointed.center());
-    let hovered = harness.context.is_pointer_over_egui();
+    let button = harness.button_rect(hole_panel::EDIT_SKETCH);
+    let pointer = harness.context.input(|input| input.pointer.hover_pos());
+    let layer = pointer.and_then(|pointer| harness.context.layer_id_at(pointer));
     let shown = harness
         .texts
         .iter()
@@ -1041,7 +1043,7 @@ fn the_open_panels_edit_sketch_button_is_disabled_with_the_trees_reason_for_a_su
     assert_eq!(enabled_when_suppressed, Some(false));
     assert!(
         told,
-        "the hover over {pointed:?} (layer {layer:?}, over an area {hovered}) showed {shown:?}"
+        "the pointer at {pointer:?} (layer {layer:?}) over the button at {button:?} showed {shown:?}"
     );
     assert_ne!(harness.editing(), Some(sketch));
 }

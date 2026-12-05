@@ -77,10 +77,17 @@ paths:
   scene after it is the finished one. `point_at` (so `click_at`) and `open_combo` settle first when
   work is running, because a result landing between working out a position and the press shifts
   the panel; `open_combo` also holds the pointer still until the list stops moving.
-- `click` and `click_button` follow their target: after the pointer-move frame they look the label
-  or button up again and move the pointer there while it keeps moving (a scrolling panel animates
-  for as many frames as the settle before it happened to run, which depends on how fast the
-  background work finished), pressing only once two frames agree.
+- `click`, `click_button` and `hover_button` follow their target (`aim_steadily`): after the
+  pointer-move frame they look the label or button up again and move the pointer there while it
+  keeps moving, pressing (or waiting out the tooltip delay) only once two frames agree. A scrolling
+  panel animates for as many frames as the settle before it happened to run, which depends on how
+  fast the background work finished: an open feature's card is revealed for `REVEAL_FRAMES`, so a
+  recompute landing after `perform`'s frames (a slow runner) grows the card while `settle`'s two
+  frames and `read_screen` catch its scroll mid-way. `hover_button` keeps AccessKit on while it
+  aims, since a button's rect is read from that frame's nodes, and turns it off again only if the
+  frame before had it off (`Harness::accessible_live`).
+  `the_open_panels_edit_sketch_button_is_disabled_with_the_trees_reason_for_a_suppressed_sketch`
+  holds the evaluation back over `perform` to hover a panel still scrolling on every machine.
 - A harness's model wakes count into `Harness::wakes`; `frames_while_woken` runs a frame only after
   a wake or queued input, as the app does, until a second passes without one, so a test sees what
   a still pointer would (`a_distance_typed_after_extruding_by_key_is_previewed_without_moving_the_pointer`).

@@ -422,6 +422,7 @@ struct Harness {
     held: Modifiers,
     picks_held: bool,
     accessible: Vec<(NodeId, Node)>,
+    accessible_live: bool,
     window: ViewportInfo,
     window_commands: Vec<ViewportCommand>,
     image_failure: Option<ImageError>,
@@ -538,6 +539,7 @@ impl Harness {
             held: Modifiers::NONE,
             picks_held: false,
             accessible: Vec::new(),
+            accessible_live: false,
             window: ViewportInfo::default(),
             window_commands: Vec::new(),
             image_failure: None,
@@ -678,9 +680,13 @@ impl Harness {
             }
             self.window_commands.append(&mut root.commands);
         }
-        if let Some(update) = output.platform_output.accesskit_update.take() {
-            self.accessible = update.nodes;
-        }
+        self.accessible_live = match output.platform_output.accesskit_update.take() {
+            Some(update) => {
+                self.accessible = update.nodes;
+                true
+            }
+            None => false,
+        };
         self.cursor = output.platform_output.cursor_icon;
         app::perform(
             actions,
@@ -1171,11 +1177,18 @@ impl Harness {
     }
 
     fn hover_button(&mut self, name: &str) {
-        let position = self.button_rect(name).center();
+        let first = self.button_rect(name).center();
+        let reading = self.accessible_live;
 
-        self.events.push(Event::PointerMoved(position));
+        self.context.enable_accesskit();
+        self.aim_steadily(first, |harness| {
+            harness.find_button_rect(name).map(|rect| rect.center())
+        });
         for _ in 0..TOOLTIP_FRAMES {
             self.frame();
+        }
+        if !reading {
+            self.context.disable_accesskit();
         }
     }
 
@@ -1468,7 +1481,17 @@ impl Harness {
         self.press(position);
     }
 
-    fn click_steadily(&mut self, first: Pos2, mut find: impl FnMut(&mut Self) -> Option<Pos2>) {
+    fn click_steadily(&mut self, first: Pos2, find: impl FnMut(&mut Self) -> Option<Pos2>) {
+        let position = self.aim_steadily(first, find);
+
+        self.press(position);
+    }
+
+    fn aim_steadily(
+        &mut self,
+        first: Pos2,
+        mut find: impl FnMut(&mut Self) -> Option<Pos2>,
+    ) -> Pos2 {
         let mut position = first;
 
         for _ in 0..STEADY_TRIES {
@@ -1479,7 +1502,7 @@ impl Harness {
                 Some(_) | None => break,
             }
         }
-        self.press(position);
+        position
     }
 
     fn press(&mut self, position: Pos2) {
