@@ -41,7 +41,7 @@ caditor-wayland.path = "crates/caditor-wayland"
 caditor-windows.path = "crates/caditor-windows"
 caditor-zstd.path = "crates/caditor-zstd"
 
-ahash = "0.8.15"
+ahash = "0.8.16"
 arbitrary = "1.5.0"
 anyhow = "1.0.105"
 blake3 = { version = "1.8.9", features = ["pure"] }
@@ -98,7 +98,7 @@ tempfile = "3.27.0"
 thiserror = "2.0.21"
 tiff = { version = "0.11.3", default-features = false }
 ureq = {
-    version = "3.5.2",
+    version = "3.6.0",
     default-features = false,
     features = ["rustls-no-provider", "rustls-webpki-roots"]
 }
