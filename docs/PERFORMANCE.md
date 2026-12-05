@@ -71,10 +71,12 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   without recomputing. Adding a pattern or opening a hole would then evaluate the feature again
   and, as `same_shapes` compares tools, everything below it; the tools are usually a few faces
   next to the body, so this waits for a model where they weigh.
-- [low · hard] The face grid is graded per direction but still a tensor product, so a bump divides
-  the whole rows and columns through it, and curvature is sampled only on the lattice, so a feature
-  narrower than a lattice span is refined only if a checked cell lands on it. Cells split where
-  they bow past the chord (a quadtree) would keep the division local and find narrow features.
+- [low · hard] A face's quadtree splits square cells, so a bump needing more cells one way only
+  divides both, and a halving overshoots by up to twice: a flat sheet with one bump keeps its
+  graded tensor rows because the quadtree would cost more there. Rectangular splits need a
+  triangulation that keeps each cell's triangles inside it (Delaunay in cell space crossed 2:1
+  rectangles). A feature narrower than half a coarse cell is found only where a cell's edge
+  midpoint or centre lands on it (a 1 mm bump on a domed 100 mm sheet at a chord of 0.05).
 
 ## STEP import
 

@@ -1,8 +1,13 @@
 use std::collections::BTreeSet;
 
-use caditor_geometry::{Aabb2, Point2, Point3, larger};
+use caditor_geometry::{Aabb2, Maths, Point2, Point3, Vector3, larger};
 
-use crate::{surface::Surface, tolerance::SamplingTolerance};
+use crate::{
+    interrupt::Interrupted,
+    surface::Surface,
+    tessellation::refinement::{self, RefinedPoint},
+    tolerance::SamplingTolerance,
+};
 
 const LATTICE: usize = 8;
 const MAX_SEGMENTS: usize = 1024;
@@ -19,6 +24,7 @@ const CHECKED_CELLS: usize = 16;
 const PLACED_CHECKS: usize = 8;
 const COLLAPSED_EDGE: f64 = 1e-9;
 const ROUNDING_SLACK: f64 = 1e-9;
+const LOCAL_OVERSHOOT: f64 = 1.5;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Spacing {
@@ -53,7 +59,7 @@ impl Spacing {
         self.speed
     }
 
-    fn has_extent(&self) -> bool {
+    pub(super) fn has_extent(&self) -> bool {
         matches!((self.lines.first(), self.lines.last()), (Some(low), Some(high)) if high > low)
     }
 
@@ -85,7 +91,7 @@ impl Spacing {
         }
     }
 
-    fn at(&self, index: f64) -> f64 {
+    pub(super) fn at(&self, index: f64) -> f64 {
         let last = self.segments().max(1);
         let span = index.floor().clamp(0.0, (last - 1) as f64) as usize;
         match self.cell(span) {
@@ -99,6 +105,7 @@ impl Spacing {
 pub(crate) struct Density {
     pub u: Spacing,
     pub v: Spacing,
+    refined: Vec<RefinedPoint>,
 }
 
 impl Density {
@@ -118,7 +125,13 @@ impl Density {
     }
 
     pub(crate) fn heap_size(&self) -> usize {
-        size_of_val(self.u.lines.as_slice()) + size_of_val(self.v.lines.as_slice())
+        size_of_val(self.u.lines.as_slice())
+            + size_of_val(self.v.lines.as_slice())
+            + size_of_val(self.refined.as_slice())
+    }
+
+    pub(crate) fn refined(&self) -> &[RefinedPoint] {
+        &self.refined
     }
 }
 
@@ -276,7 +289,244 @@ fn lattice(low: f64, high: f64, knots: &[f64]) -> Vec<f64> {
     values
 }
 
-pub(crate) fn density(surface: &Surface, bounds: Aabb2, tolerance: &SamplingTolerance) -> Density {
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Needs {
+    us: Vec<f64>,
+    vs: Vec<f64>,
+    u: Vec<f64>,
+    v: Vec<f64>,
+}
+
+impl Needs {
+    fn new(us: Vec<f64>, vs: Vec<f64>, least_u_need: f64) -> Self {
+        let nodes = us.len() * vs.len();
+        Self {
+            us,
+            vs,
+            u: vec![least_u_need; nodes],
+            v: vec![0.0; nodes],
+        }
+    }
+
+    fn node(&self, column: usize, row: usize) -> usize {
+        row * self.us.len() + column
+    }
+
+    fn bound(&mut self) {
+        let most = |lattice: &[f64]| match (lattice.first(), lattice.last()) {
+            (Some(low), Some(high)) => MAX_SEGMENTS as f64 / (high - low),
+            _ => 0.0,
+        };
+        let bounded = |need: &mut f64, most: f64| {
+            *need = if need.is_nan() { most } else { need.min(most) };
+        };
+        let (u_most, v_most) = (most(&self.us), most(&self.vs));
+
+        self.u.iter_mut().for_each(|need| bounded(need, u_most));
+        self.v.iter_mut().for_each(|need| bounded(need, v_most));
+    }
+
+    fn column_needs(&self, column: usize) -> Vec<f64> {
+        (0..self.vs.len())
+            .filter_map(|row| self.u.get(self.node(column, row)).copied())
+            .collect()
+    }
+
+    fn row_needs(&self, row: usize) -> Vec<f64> {
+        (0..self.us.len())
+            .filter_map(|column| self.v.get(self.node(column, row)).copied())
+            .collect()
+    }
+
+    fn coarse(&self, local: bool) -> (Vec<f64>, Vec<f64>) {
+        let pick = |mut needs: Vec<f64>, lattice: &[f64]| {
+            if local {
+                let floor = match (lattice.first(), lattice.last()) {
+                    (Some(low), Some(high)) if high > low => FLAT_SEGMENTS as f64 / (high - low),
+                    _ => 0.0,
+                };
+                cheapest_level(&mut needs, floor)
+            } else {
+                needs.into_iter().fold(0.0, larger)
+            }
+        };
+        (
+            (0..self.us.len())
+                .map(|column| pick(self.column_needs(column), &self.us))
+                .collect(),
+            (0..self.vs.len())
+                .map(|row| pick(self.row_needs(row), &self.vs))
+                .collect(),
+        )
+    }
+
+    fn cheaper_coarse(&self) -> (Vec<f64>, Vec<f64>) {
+        let tensor = self.coarse(false);
+        let local = self.coarse(true);
+
+        if self.estimated_cells(&local) < self.estimated_cells(&tensor) {
+            local
+        } else {
+            tensor
+        }
+    }
+
+    fn lines(lattice: &[f64], coarse: &[f64]) -> Vec<f64> {
+        let floor = match (lattice.first(), lattice.last()) {
+            (Some(low), Some(high)) if high > low => FLAT_SEGMENTS as f64 / (high - low),
+            _ => 0.0,
+        };
+        lattice
+            .windows(2)
+            .zip(coarse.windows(2))
+            .map(|pair| match pair {
+                ([low, high], [first, second]) => (high - low) * first.max(*second).max(floor),
+                _ => 0.0,
+            })
+            .collect()
+    }
+
+    fn estimated_cells(&self, (u_coarse, v_coarse): &(Vec<f64>, Vec<f64>)) -> f64 {
+        let columns = Self::lines(&self.us, u_coarse);
+        let rows = Self::lines(&self.vs, v_coarse);
+        let widths: Vec<f64> = self
+            .us
+            .windows(2)
+            .map(|pair| match pair {
+                [low, high] => high - low,
+                _ => 0.0,
+            })
+            .collect();
+        let heights: Vec<f64> = self
+            .vs
+            .windows(2)
+            .map(|pair| match pair {
+                [low, high] => high - low,
+                _ => 0.0,
+            })
+            .collect();
+
+        let mut total = 0.0;
+
+        for (row, (across, height)) in rows.iter().zip(&heights).enumerate() {
+            for (column, (along, width)) in columns.iter().zip(&widths).enumerate() {
+                let coarse = along * across;
+                let ratio = (self.span_need(&self.u, column, row) * width / along)
+                    .max(self.span_need(&self.v, column, row) * height / across);
+
+                total += if ratio > 1.0 {
+                    coarse * (2.0 * ratio.log2_libm().ceil()).exp2_libm()
+                } else {
+                    coarse
+                };
+            }
+        }
+        total
+    }
+
+    fn spans(lattice: &[f64], low: f64, high: f64) -> impl Iterator<Item = (usize, f64)> + '_ {
+        let last = lattice.len().saturating_sub(2);
+        let first = lattice
+            .partition_point(|node| *node <= low)
+            .saturating_sub(1)
+            .min(last);
+        let final_span = lattice
+            .partition_point(|node| *node < high)
+            .saturating_sub(1)
+            .min(last);
+
+        (first..=final_span).filter_map(move |span| {
+            let (start, end) = (*lattice.get(span)?, *lattice.get(span + 1)?);
+            Some((span, (end.min(high) - start.max(low)).max(0.0)))
+        })
+    }
+
+    fn span_need(&self, needs: &[f64], column: usize, row: usize) -> f64 {
+        [(0, 0), (1, 0), (0, 1), (1, 1)]
+            .into_iter()
+            .filter_map(|(right, up)| needs.get(self.node(column + right, row + up)).copied())
+            .fold(0.0, larger)
+    }
+
+    pub(super) fn cells_needed(&self, low: Point2, high: Point2) -> [f64; 2] {
+        let columns: Vec<(usize, f64)> = Self::spans(&self.us, low.x, high.x).collect();
+        let rows: Vec<(usize, f64)> = Self::spans(&self.vs, low.y, high.y).collect();
+
+        let along_u = columns
+            .iter()
+            .map(|(column, width)| {
+                width
+                    * rows
+                        .iter()
+                        .map(|(row, _)| self.span_need(&self.u, *column, *row))
+                        .fold(0.0, larger)
+            })
+            .sum();
+        let along_v = rows
+            .iter()
+            .map(|(row, height)| {
+                height
+                    * columns
+                        .iter()
+                        .map(|(column, _)| self.span_need(&self.v, *column, *row))
+                        .fold(0.0, larger)
+            })
+            .sum();
+        [along_u, along_v]
+    }
+}
+
+fn cheapest_level(values: &mut [f64], floor: f64) -> f64 {
+    values.sort_by(|first, second| second.total_cmp(first));
+
+    let share = 1.0 / values.len().max(1) as f64;
+    let local = |value: f64, base: f64| {
+        if base > 0.0 {
+            let halvings = (value / base).log2_libm().ceil();
+            base * ((2.0 * halvings).exp2_libm() - 1.0)
+        } else {
+            value * LOCAL_OVERSHOOT
+        }
+    };
+
+    let cost = |level: f64| {
+        let base = level.max(floor);
+        base + values
+            .iter()
+            .take_while(|value| **value > level)
+            .map(|value| share * local(*value, base))
+            .sum::<f64>()
+    };
+
+    values
+        .iter()
+        .copied()
+        .chain([0.0])
+        .filter(|value| value.is_finite())
+        .map(|level| (cost(level), level))
+        .min_by(|first, second| first.0.total_cmp(&second.0))
+        .map_or(0.0, |(_, level)| level)
+}
+
+fn measured(surface: &Surface) -> bool {
+    matches!(
+        surface,
+        Surface::BSpline(_)
+            | Surface::Revolution(_)
+            | Surface::Extrusion(_)
+            | Surface::Cone(_)
+            | Surface::Sphere(_)
+            | Surface::Torus(_)
+    )
+}
+
+struct Sampled {
+    needs: Needs,
+    u_speed: f64,
+    v_speed: f64,
+}
+
+fn sampled(surface: &Surface, bounds: Aabb2, tolerance: &SamplingTolerance) -> Sampled {
     let (u_knots, v_knots): (&[f64], &[f64]) = match surface {
         Surface::BSpline(spline) => (spline.u_knots(), spline.v_knots()),
         _ => (&[], &[]),
@@ -289,12 +539,12 @@ pub(crate) fn density(surface: &Surface, bounds: Aabb2, tolerance: &SamplingTole
         0.0
     };
 
-    let mut u_needs = vec![least_u_need; us.len()];
-    let mut v_needs = vec![0.0_f64; vs.len()];
+    let mut needs = Needs::new(us.clone(), vs.clone(), least_u_need);
     let (mut u_speeds, mut v_speeds, mut count) = (0.0, 0.0, 0.0);
 
-    for (v, v_need) in vs.iter().zip(v_needs.iter_mut()) {
-        for (u, u_need) in us.iter().zip(u_needs.iter_mut()) {
+    for (row, v) in vs.iter().enumerate() {
+        for (column, u) in us.iter().enumerate() {
+            let node = needs.node(column, row);
             let derivatives = surface.evaluate(*u, *v);
             let (u_speed, v_speed) = (derivatives.du.length(), derivatives.dv.length());
 
@@ -314,21 +564,60 @@ pub(crate) fn density(surface: &Surface, bounds: Aabb2, tolerance: &SamplingTole
                 0.0
             };
 
-            if u_speed > 0.0 {
+            if u_speed > 0.0
+                && let Some(u_need) = needs.u.get_mut(node)
+            {
                 let curvature = derivatives.duu.dot(normal).abs() / (u_speed * u_speed);
 
                 *u_need = u_need.max(u_speed / step_for(curvature.max(twist), tolerance));
             }
-            if v_speed > 0.0 {
+            if v_speed > 0.0
+                && let Some(v_need) = needs.v.get_mut(node)
+            {
                 let curvature = derivatives.dvv.dot(normal).abs() / (v_speed * v_speed);
 
                 *v_need = v_need.max(v_speed / step_for(curvature.max(twist), tolerance));
             }
         }
     }
+    needs.bound();
+    Sampled {
+        needs,
+        u_speed: scale(u_speeds, count),
+        v_speed: scale(v_speeds, count),
+    }
+}
 
-    let mut u = Grading::new(us, &u_needs, scale(u_speeds, count));
-    let mut v = Grading::new(vs, &v_needs, scale(v_speeds, count));
+pub(crate) fn density(
+    surface: &Surface,
+    bounds: Aabb2,
+    tolerance: &SamplingTolerance,
+) -> Result<Density, Interrupted> {
+    let Sampled {
+        needs,
+        u_speed,
+        v_speed,
+    } = sampled(surface, bounds, tolerance);
+
+    let measured = measured(surface);
+    let coarse = if measured {
+        needs.cheaper_coarse()
+    } else {
+        needs.coarse(false)
+    };
+    planned(surface, &needs, (u_speed, v_speed), coarse, tolerance)
+}
+
+fn planned(
+    surface: &Surface,
+    needs: &Needs,
+    (u_speed, v_speed): (f64, f64),
+    (u_needs, v_needs): (Vec<f64>, Vec<f64>),
+    tolerance: &SamplingTolerance,
+) -> Result<Density, Interrupted> {
+    let measured = measured(surface);
+    let mut u = Grading::new(needs.us.clone(), &u_needs, u_speed);
+    let mut v = Grading::new(needs.vs.clone(), &v_needs, v_speed);
     let mut u_segments = segments(u.needed());
     let mut v_segments = segments(v.needed());
 
@@ -342,16 +631,8 @@ pub(crate) fn density(surface: &Surface, bounds: Aabb2, tolerance: &SamplingTole
     let mut found = Density {
         u: u.spacing(u_segments),
         v: v.spacing(v_segments),
+        refined: Vec::new(),
     };
-    let measured = matches!(
-        surface,
-        Surface::BSpline(_)
-            | Surface::Revolution(_)
-            | Surface::Extrusion(_)
-            | Surface::Cone(_)
-            | Surface::Sphere(_)
-            | Surface::Torus(_)
-    );
     let allowed = tolerance.chord() * GRID_SHARE;
 
     for _ in 0..if measured { REFINEMENTS } else { 0 } {
@@ -365,6 +646,7 @@ pub(crate) fn density(surface: &Surface, bounds: Aabb2, tolerance: &SamplingTole
         found = Density {
             u: u.spacing(segments(u.needed())),
             v: v.spacing(segments(v.needed())),
+            refined: Vec::new(),
         };
     }
 
@@ -373,12 +655,54 @@ pub(crate) fn density(surface: &Surface, bounds: Aabb2, tolerance: &SamplingTole
     if total > MAX_GRID_POINTS {
         let shrink = (MAX_GRID_POINTS / total).sqrt();
 
-        found = Density {
+        return Ok(Density {
             u: u.spacing(segments(found.u.segments() as f64 * shrink)),
             v: v.spacing(segments(found.v.segments() as f64 * shrink)),
-        };
+            refined: Vec::new(),
+        });
     }
-    found
+    if !measured || !found.u.has_extent() || !found.v.has_extent() {
+        return Ok(found);
+    }
+    if found.gridded() {
+        found.refined = refinement::refine(surface, &found, needs, allowed)?;
+        return Ok(found);
+    }
+
+    let mut gridded = Density {
+        u: u.spacing(found.u.segments().max(FLAT_SEGMENTS)),
+        v: v.spacing(found.v.segments().max(FLAT_SEGMENTS)),
+        refined: Vec::new(),
+    };
+
+    gridded.refined = refinement::refine(surface, &gridded, needs, allowed)?;
+    Ok(if gridded.refined.is_empty() {
+        found
+    } else {
+        gridded
+    })
+}
+
+#[cfg(test)]
+pub(super) fn uniform(bounds: Aabb2, segments: usize) -> Density {
+    Density {
+        u: Spacing::uniform(bounds.min().x, bounds.max().x, segments, 1.0),
+        v: Spacing::uniform(bounds.min().y, bounds.max().y, segments, 1.0),
+        refined: Vec::new(),
+    }
+}
+
+#[cfg(test)]
+pub(super) fn with_needs(
+    surface: &Surface,
+    bounds: Aabb2,
+    tolerance: &SamplingTolerance,
+) -> (Density, Needs, f64) {
+    (
+        density(surface, bounds, tolerance).unwrap(),
+        sampled(surface, bounds, tolerance).needs,
+        tolerance.chord() * GRID_SHARE,
+    )
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -388,15 +712,22 @@ struct Growth {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct CellDeviation {
+pub(super) struct CellDeviation {
     along_u: f64,
     along_v: f64,
     across: f64,
 }
 
 impl CellDeviation {
-    fn worst(&self) -> f64 {
+    pub(super) fn worst(&self) -> f64 {
         self.along_u.max(self.along_v).max(self.across)
+    }
+
+    pub(super) fn bows(&self, allowed: f64) -> (f64, f64) {
+        let twisted = self.across > allowed
+            && self.across > REFINEMENT_MARGIN * self.along_u.max(self.along_v);
+        let across = if twisted { self.across } else { 0.0 };
+        (self.along_u.max(across), self.along_v.max(across))
     }
 }
 
@@ -433,9 +764,9 @@ fn cells_of(density: &Density) -> impl Iterator<Item = ((f64, f64), (f64, f64))>
 }
 
 fn growth(surface: &Surface, density: &Density, allowed: f64) -> Growth {
-    let mut found = Growth { u: 1.0, v: 1.0 };
     let factor =
         |deviation: f64| ((deviation / allowed).sqrt() * REFINEMENT_MARGIN).max(MIN_GROWTH);
+    let (mut u_factors, mut v_factors) = (Vec::new(), Vec::new());
 
     for ((u_low, u_high), (v_low, v_high)) in cells_of(density) {
         let deviation = cell_deviation(
@@ -444,64 +775,124 @@ fn growth(surface: &Surface, density: &Density, allowed: f64) -> Growth {
             Point2::new(u_high, v_high),
         );
 
-        if !deviation.worst().is_finite() || deviation.worst() <= allowed {
+        if !deviation.worst().is_finite() {
             continue;
         }
 
-        let twisted = deviation.across > allowed
-            && deviation.across > REFINEMENT_MARGIN * deviation.along_u.max(deviation.along_v);
-        let across = if twisted { deviation.across } else { 0.0 };
-        let (along_u, along_v) = (deviation.along_u.max(across), deviation.along_v.max(across));
+        let (along_u, along_v) = deviation.bows(allowed);
 
-        if along_u > allowed {
-            found.u = found.u.max(factor(along_u));
-        }
-        if along_v > allowed {
-            found.v = found.v.max(factor(along_v));
-        }
+        u_factors.push(if along_u > allowed {
+            factor(along_u)
+        } else {
+            1.0
+        });
+        v_factors.push(if along_v > allowed {
+            factor(along_v)
+        } else {
+            1.0
+        });
     }
-    found
+    Growth {
+        u: cheapest_level(&mut u_factors, 1.0).max(1.0),
+        v: cheapest_level(&mut v_factors, 1.0).max(1.0),
+    }
 }
 
-fn cell_deviation(surface: &Surface, low: Point2, high: Point2) -> CellDeviation {
-    let uv = |u: f64, v: f64| low + (high - low) * Point2::new(u, v);
-    let at = |u: f64, v: f64| surface.point_at(uv(u, v));
-    let [a, b, c, d] = [at(0.0, 0.0), at(1.0, 0.0), at(0.0, 1.0), at(1.0, 1.0)];
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Sample {
+    point: Point3,
+    normal: Option<Vector3>,
+}
 
-    let span = a.distance(d).max(b.distance(c));
-    let collapsed = |p: Point3, q: Point3| p.distance(q) <= COLLAPSED_EDGE * span;
-    let bow = |u: f64, v: f64, chords: &[(Point3, Point3)]| {
-        let place = uv(u, v);
-        let middle = surface.point_at(place);
-        let normal = surface.normal(place.x, place.y);
+impl Sample {
+    pub(super) fn at(surface: &Surface, uv: Point2) -> Self {
+        let derivatives = surface.evaluate(uv.x, uv.y);
+        Self {
+            point: derivatives.point,
+            normal: surface.normal_evaluated(uv.x, uv.y, &derivatives),
+        }
+    }
+
+    pub(super) fn point(&self) -> Point3 {
+        self.point
+    }
+
+    fn bow(&self, chords: &[(Point3, Point3)]) -> f64 {
         chords
             .iter()
             .map(|(from, to)| {
-                let offset = middle - (*from + *to) * 0.5;
-                normal.map_or(offset.length(), |normal| offset.dot(normal).abs())
+                let offset = self.point - (*from + *to) * 0.5;
+                self.normal
+                    .map_or(offset.length(), |normal| offset.dot(normal).abs())
             })
             .fold(0.0, larger)
-    };
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Middle {
+    Low,
+    High,
+    Left,
+    Right,
+    Centre,
+}
+
+impl Middle {
+    pub(super) fn halves(self) -> (u32, u32) {
+        match self {
+            Self::Low => (1, 0),
+            Self::High => (1, 2),
+            Self::Left => (0, 1),
+            Self::Right => (2, 1),
+            Self::Centre => (1, 1),
+        }
+    }
+
+    fn place(self) -> (f64, f64) {
+        let (right, up) = self.halves();
+        (f64::from(right) / 2.0, f64::from(up) / 2.0)
+    }
+}
+
+pub(super) fn deviation_from(
+    [a, b, c, d]: [Point3; 4],
+    mut middle: impl FnMut(Middle) -> Sample,
+) -> CellDeviation {
+    let span = a.distance(d).max(b.distance(c));
+    let collapsed = |p: Point3, q: Point3| p.distance(q) <= COLLAPSED_EDGE * span;
     let (low_collapsed, high_collapsed) = (collapsed(a, b), collapsed(c, d));
 
-    let along_u = [
-        (!low_collapsed).then(|| bow(0.5, 0.0, &[(a, b)])),
-        (!high_collapsed).then(|| bow(0.5, 1.0, &[(c, d)])),
-    ]
-    .into_iter()
-    .flatten()
-    .fold(0.0, larger);
-    let along_v = bow(0.0, 0.5, &[(a, c)]).max(bow(1.0, 0.5, &[(b, d)]));
+    let mut along_u: f64 = 0.0;
+
+    if !low_collapsed {
+        along_u = along_u.max(middle(Middle::Low).bow(&[(a, b)]));
+    }
+    if !high_collapsed {
+        along_u = along_u.max(middle(Middle::High).bow(&[(c, d)]));
+    }
+
+    let along_v = middle(Middle::Left)
+        .bow(&[(a, c)])
+        .max(middle(Middle::Right).bow(&[(b, d)]));
     let across = if low_collapsed || high_collapsed {
         0.0
     } else {
-        bow(0.5, 0.5, &[(a, d), (b, c)])
+        middle(Middle::Centre).bow(&[(a, d), (b, c)])
     };
     CellDeviation {
         along_u,
         along_v,
         across,
     }
+}
+
+pub(super) fn cell_deviation(surface: &Surface, low: Point2, high: Point2) -> CellDeviation {
+    let uv = |(u, v): (f64, f64)| low + (high - low) * Point2::new(u, v);
+    let corners =
+        [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)].map(|place| surface.point_at(uv(place)));
+
+    deviation_from(corners, |middle| Sample::at(surface, uv(middle.place())))
 }
 
 fn scale(sum: f64, count: f64) -> f64 {
@@ -555,24 +946,13 @@ mod tests {
         Aabb2::from_points([Point2::ZERO, Point2::new(1.0, 1.0)]).unwrap()
     }
 
-    fn worst_cell(surface: &Surface, density: &Density) -> f64 {
-        let mut worst: f64 = 0.0;
+    fn worst_cell(surface: &Surface, density: &Density, tolerance: &SamplingTolerance) -> f64 {
+        let needs = sampled(surface, unit_square(), tolerance).needs;
 
-        for row in 0..density.v.segments() {
-            for column in 0..density.u.segments() {
-                let (u_low, u_high) = density.u.cell(column).unwrap();
-                let (v_low, v_high) = density.v.cell(row).unwrap();
-
-                let deviation = cell_deviation(
-                    surface,
-                    Point2::new(u_low, v_low),
-                    Point2::new(u_high, v_high),
-                );
-
-                worst = worst.max(deviation.worst());
-            }
-        }
-        worst
+        refinement::leaves(surface, density, &needs, tolerance.chord() * GRID_SHARE)
+            .into_iter()
+            .map(|(low, high)| cell_deviation(surface, low, high).worst())
+            .fold(0.0, f64::max)
     }
 
     #[test]
@@ -595,13 +975,13 @@ mod tests {
         let surface = Surface::from(saddle);
         let tolerance = SamplingTolerance::new(0.01, 0.2).unwrap();
 
-        let found = density(&surface, unit_square(), &tolerance);
+        let found = density(&surface, unit_square(), &tolerance).unwrap();
 
         assert!(
             found.u.segments() > 4 && found.v.segments() > 4,
             "{found:?}"
         );
-        assert!(worst_cell(&surface, &found) <= tolerance.chord());
+        assert!(worst_cell(&surface, &found, &tolerance) <= tolerance.chord());
     }
 
     #[test]
@@ -609,7 +989,7 @@ mod tests {
         let surface = Surface::from(fixtures::bumped_sheet(100.0, 0.0, 41, 2.0));
         let tolerance = SamplingTolerance::new(0.01, 0.2).unwrap();
 
-        let found = density(&surface, unit_square(), &tolerance);
+        let found = density(&surface, unit_square(), &tolerance).unwrap();
         let width = |spacing: &Spacing, index: usize| {
             let (low, high) = spacing.cell(index).unwrap();
             high - low
@@ -622,7 +1002,7 @@ mod tests {
             .map(|index| width(&found.u, index))
             .fold(0.0, f64::max);
 
-        assert!(worst_cell(&surface, &found) <= tolerance.chord());
+        assert!(worst_cell(&surface, &found, &tolerance) <= tolerance.chord());
         assert!(widest > 10.0 * narrowest, "{found:?}");
         assert!(
             found.u.segments() < 150 && found.v.segments() < 150,
@@ -633,13 +1013,44 @@ mod tests {
     }
 
     #[test]
+    fn a_bump_between_lattice_nodes_is_found_by_checking_every_cell() {
+        let sheet = fixtures::pillow_sheet(100.0, 10.0, 201, 10.0, (55, 103, 1.0));
+        let knots = sheet.u_knots().to_vec();
+        let surface = Surface::from(sheet);
+        let tolerance = SamplingTolerance::new(0.02, 1.0).unwrap();
+        let (low, high) = (
+            Point2::new(100.0, 52.0) / 198.0,
+            Point2::new(104.0, 56.0) / 198.0,
+        );
+
+        let inside = |point: Point2| point.cmpgt(low).all() && point.cmplt(high).all();
+
+        let nodes = lattice(0.0, 1.0, &knots);
+        let found = density(&surface, unit_square(), &tolerance).unwrap();
+        let refined_on_bump = found
+            .refined()
+            .iter()
+            .filter(|point| inside(found.at(point.cell())))
+            .count();
+
+        assert!(
+            nodes
+                .iter()
+                .all(|node| (*node <= low.x || *node >= high.x)
+                    && (*node <= low.y || *node >= high.y))
+        );
+        assert!(refined_on_bump > 16, "{refined_on_bump} points on the bump");
+        assert!(worst_cell(&surface, &found, &tolerance) <= tolerance.chord());
+    }
+
+    #[test]
     fn a_direction_without_curvature_gets_two_cells_whatever_its_length() {
         let cylinder = Surface::Cylinder(Cylinder::new(Plane::XY, 0.5).unwrap());
         let bounds =
             Aabb2::from_points([Point2::ZERO, Point2::new(std::f64::consts::TAU, 1000.0)]).unwrap();
         let tolerance = SamplingTolerance::new(0.25, 0.1).unwrap();
 
-        let found = density(&cylinder, bounds, &tolerance);
+        let found = density(&cylinder, bounds, &tolerance).unwrap();
 
         assert_eq!(found.v.segments(), FLAT_SEGMENTS);
         assert!(found.u.segments() >= 60, "{found:?}");

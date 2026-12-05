@@ -7,6 +7,7 @@ mod mass;
 mod normal;
 mod patch;
 mod pieces;
+mod refinement;
 mod reuse;
 #[cfg(test)]
 mod tests;

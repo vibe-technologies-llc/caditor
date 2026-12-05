@@ -27,24 +27,51 @@ paths:
   jump), and a span that is not flat alone keeps its 2×degree seeds. A lofted blend's foot rows,
   129 sections, took 757 seeds and some 4,500 evaluations each for the validation mesh and now
   take a handful of runs.
-- Each face is a constrained Delaunay triangulation (`spade`) of its loops in (u, v) plus an
-  interior tensor grid (`density.rs`) kept clear of the boundary. Grid lines are graded per
-  direction by curvature: the need (cells per unit parameter) is sampled on a lattice (at most
-  `MAX_LATTICE`), each lattice span takes the larger need of its ends, and lines sit at equal steps
-  of accumulated need. No span may need more than `MAX_SEGMENTS` across the face (a pole's
+- Each face is a constrained Delaunay triangulation (`spade`) of its loops in (u, v) plus interior
+  grid points kept clear of the boundary: a coarse tensor grid (`density.rs`) refined locally by a
+  quadtree in each of its cells (`refinement.rs`). Coarse lines are graded per direction by
+  curvature: the need (cells per unit parameter) is sampled on a lattice of nodes (at most
+  `MAX_LATTICE` spans), each lattice span takes the larger need of its ends, and lines sit at equal
+  steps of accumulated need. No need may exceed `MAX_SEGMENTS` across the face (a pole's
   degenerate curvature must not attract every line). A direction without curvature gets
   `FLAT_SEGMENTS` cells whatever its length. On a rotational surface (u the angle round its axis)
   the need along u is at least one cell per `SamplingTolerance::angle` of turn, what a cylinder's
   curvature gives, since the normal curvature of a nearly flat cone's u lines is near zero while
   they still turn: with too few columns its cells spanned a half turn and triangles reached across
   a hole round the axis.
-- Curved kinds are refined a whole direction at a time until sampled cells bow from their chords,
-  measured along the surface normal (ignoring parameter stretch), by at most `GRID_SHARE` of the
-  chord tolerance; a cell whose diagonal bows more than its sides refines both directions.
+- A lattice line's need is the most any of its nodes asks, or, for the measured kinds (splines,
+  swept surfaces, cones, spheres, tori), the level `cheapest_level` finds when every node asking
+  more is left to the quadtree at a cost of 4ᵏ cells for k halvings over its share of the line.
+  That local plan is taken only when `Needs::estimated_cells` (each lattice cell's coarse cells,
+  times 4ᵏ where it needs k halvings more) counts fewer cells than the plain tensor: a flat sheet
+  with one bump keeps graded rows and columns through it, which cost little across a flat face,
+  while a curved sheet with a bump no longer divides every row and column through it.
+- Measured kinds are then grown a whole direction at a time while sampled cells bow from their
+  chords, measured along the surface normal (ignoring parameter stretch), by more than
+  `GRID_SHARE` of the chord tolerance (a cell whose diagonal bows more than its sides counts for
+  both directions), by the factor `cheapest_level` finds over the checked cells: a bow over most
+  of the face grows the tensor, a bow over a few cells is left to the quadtree.
+- Every coarse cell of a measured kind is then checked, and split into four (square in cell
+  space) while a side or diagonal bows past `GRID_SHARE` of the chord at its middle (the edge
+  midpoints and the centre, so a feature narrower than a lattice span is found wherever a check
+  lands on it, not only on a lattice node) or the lattice cells it overlaps need more than one
+  cell across it (`Needs::cells_needed`, which restores the angle tolerance the coarse grid left
+  to the quadtree), down to `DEPTH` halvings and `MAX_LEAVES` cells. The tree is then balanced so
+  side neighbours differ at most twofold, also across coarse cells. Splits are square, not per
+  direction: Delaunay in cell space keeps the triangles of balanced squares inside their cells,
+  while halving one direction left 2:1 rectangles whose hanging nodes made cocircular diamonds,
+  and a diagonal across two cells bowed twice the chord on a domed sheet. Samples are cached a
+  level at a time and dropped once the sweep has passed their row, so a cell costs about four
+  evaluations. A measured face whose coarse grid is a single cell is tried on `FLAT_SEGMENTS`
+  cells each way and keeps them only if one splits; a face whose grid was shrunk to
+  `MAX_GRID_POINTS` is not refined.
 - A face with a grid is triangulated in cell space (each parameter mapped piecewise linearly to its
-  grid line index), so an off-lattice boundary point never fans across a dense row (it spanned the
-  tube of a thin torus); a face without a grid is scaled by the mean surface speeds. Gaps along a
-  pole line or seam are filled in cell space, one point per cell crossed.
+  coarse line index; quadtree corners sit at dyadic fractions of a cell), so an off-lattice
+  boundary point never fans across a dense row (it spanned the tube of a thin torus); a face
+  without a grid is scaled by the mean surface speeds. A grid point is dropped within
+  `GRID_CLEARANCE` of the boundary, measured in its smallest touching cell; coarse nodes keep their
+  nudge keys, so a face no cell of which splits meshes as before. Gaps along a pole line or seam
+  are filled in cell space, one point per coarse cell crossed.
 - Points are deduplicated by exact scaled coordinates. A boundary point of another position landing
   on one already placed (two vertices of an imported body whose short edge runs along a spline's
   nearly collapsed side, its pcurve one uv) is placed `BESIDE_SHARE` of the way towards its loop
@@ -59,8 +86,8 @@ paths:
   turning against the outer one that sees all its edges (`constrained::outline`, a `Hole`): the
   hole becomes a fan whose triangles are outside the face and dropped (a kept triangle on a helper
   triangulates again without helpers); no face point moves. Interior grid points are nudged in the
-  mapped plane only, by a fixed `scatter` of their cell of at most `GRID_NUDGE`; uv and positions
-  are untouched.
+  mapped plane only, by a fixed `scatter` of at most `GRID_NUDGE` of their smallest cell; uv and
+  positions are untouched.
 - Boundary points at one vertex whose parameters differ by a spatially negligible gap are merged,
   and a pinched vertex takes the uv of its first pass. The gap may reach
   `OFF_POLE_JOINT_PARAMETER_GAP` (relative) away from poles, but only `JOINT_PARAMETER_GAP` at a

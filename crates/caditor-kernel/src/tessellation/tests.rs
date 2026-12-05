@@ -1,6 +1,6 @@
 use std::f64::consts::{PI, TAU};
 
-use caditor_geometry::{Maths, Point3, RigidTransform, Vector3};
+use caditor_geometry::{Aabb, Maths, Point2, Point3, RigidTransform, Vector3};
 
 use super::*;
 use crate::{
@@ -8,11 +8,16 @@ use crate::{
     fixtures::{self, perforated_plate},
     interval::Interval,
     numeric::integrate,
+    surface::Surface,
     test_support::{Random, assert_cancelled_anywhere, assert_watertight},
     topology::Solid,
 };
 
 const PACKED_NORMAL_ERROR: f64 = 1e-8;
+const PILLOW_TENSOR_TRIANGLES: usize = 40_908;
+const NARROW_TENSOR_TRIANGLES: usize = 32_270;
+const GAP_SAMPLES: usize = 24;
+const GAP_REACH: f64 = 5.0;
 
 struct Expected {
     name: &'static str,
@@ -1220,5 +1225,145 @@ fn meshing_faces_on_many_threads_cancelled_anywhere_stops_with_cancelled() {
         "plate",
         || mesh_faces(&plate, &tolerance, MAX_POINTS, Keys::Skipped, 4),
         |error| matches!(error, TessellationError::Cancelled(_)),
+    );
+}
+
+fn distance_to_triangle(point: Point3, [a, b, c]: [Point3; 3]) -> f64 {
+    let (ab, ac, ap) = (b - a, c - a, point - a);
+
+    let (d1, d2) = (ab.dot(ap), ac.dot(ap));
+
+    if d1 <= 0.0 && d2 <= 0.0 {
+        return point.distance(a);
+    }
+
+    let bp = point - b;
+    let (d3, d4) = (ab.dot(bp), ac.dot(bp));
+
+    if d3 >= 0.0 && d4 <= d3 {
+        return point.distance(b);
+    }
+
+    let vc = d1 * d4 - d3 * d2;
+
+    if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
+        return point.distance(a + ab * (d1 / (d1 - d3)));
+    }
+
+    let cp = point - c;
+    let (d5, d6) = (ab.dot(cp), ac.dot(cp));
+
+    if d6 >= 0.0 && d5 <= d6 {
+        return point.distance(c);
+    }
+
+    let vb = d5 * d2 - d1 * d6;
+
+    if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
+        return point.distance(a + ac * (d2 / (d2 - d6)));
+    }
+
+    let va = d3 * d6 - d5 * d4;
+
+    if va <= 0.0 && d4 - d3 >= 0.0 && d5 - d6 >= 0.0 {
+        return point.distance(b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6))));
+    }
+
+    let denominator = 1.0 / (va + vb + vc);
+    point.distance(a + ab * (vb * denominator) + ac * (vc * denominator))
+}
+
+fn gap_to_mesh(solid: &Solid, mesh: &Mesh, low: Point2, high: Point2) -> f64 {
+    let (top, surface) = solid
+        .faces()
+        .find_map(|(id, face)| {
+            matches!(face.surface(), Surface::BSpline(_)).then_some((id, face.surface()))
+        })
+        .unwrap();
+    let samples: Vec<Point3> = (0..=GAP_SAMPLES)
+        .flat_map(|row| (0..=GAP_SAMPLES).map(move |column| (row, column)))
+        .map(|(row, column)| {
+            let share = Point2::new(column as f64, row as f64) / GAP_SAMPLES as f64;
+            surface.point_at(low + (high - low) * share)
+        })
+        .collect();
+    let reach = Aabb::from_points(samples.iter().copied())
+        .unwrap()
+        .expanded(GAP_REACH);
+
+    let triangles: Vec<[Point3; 3]> = mesh
+        .faces()
+        .iter()
+        .filter(|face| face.face == top)
+        .flat_map(|face| mesh.triangles()[face.triangles.clone()].iter())
+        .map(|triangle| mesh.corner_points(*triangle).unwrap())
+        .filter(|corners| {
+            corners
+                .iter()
+                .any(|corner| corner.cmpge(reach.min()).all() && corner.cmple(reach.max()).all())
+        })
+        .collect();
+
+    samples
+        .iter()
+        .map(|point| {
+            triangles
+                .iter()
+                .map(|triangle| distance_to_triangle(*point, *triangle))
+                .fold(f64::INFINITY, f64::min)
+        })
+        .fold(0.0, f64::max)
+}
+
+#[test]
+fn a_bump_on_a_curved_sheet_meshes_within_the_chord_with_far_fewer_triangles_than_the_tensor_grid()
+{
+    let pillow = fixtures::bumped_pillow(100.0, 10.0, 41, 10.0, (12, 27, 4.0));
+    let tolerance = pillow.tolerance_for(&MeshQuality::SMOOTH);
+
+    let mesh = pillow.tessellate(&tolerance).unwrap();
+    let deviation = surface_deviation(&pillow, &tolerance);
+
+    assert_watertight("bumped pillow", &mesh);
+
+    assert!(
+        deviation <= tolerance.chord() * 1.05,
+        "deviates {deviation} at a chord of {}",
+        tolerance.chord()
+    );
+    assert!(
+        mesh.triangles().len() * 5 < PILLOW_TENSOR_TRIANGLES * 3,
+        "{} triangles",
+        mesh.triangles().len()
+    );
+}
+
+#[test]
+fn a_bump_between_lattice_nodes_meshes_within_the_chord() {
+    let pillow = fixtures::bumped_pillow(100.0, 10.0, 201, 10.0, (55, 103, 1.0));
+    let tolerance = SamplingTolerance::new(0.02, 1.0).unwrap();
+    let (low, high) = (
+        Point2::new(100.0, 52.0) / 198.0,
+        Point2::new(104.0, 56.0) / 198.0,
+    );
+
+    let mesh = pillow.tessellate(&tolerance).unwrap();
+    let gap = gap_to_mesh(&pillow, &mesh, low, high);
+    let deviation = surface_deviation(&pillow, &tolerance);
+
+    assert_watertight("pillow with a narrow bump", &mesh);
+
+    assert!(
+        gap <= tolerance.chord(),
+        "the bump stands {gap} off the mesh"
+    );
+    assert!(
+        deviation <= tolerance.chord() * 1.05,
+        "deviates {deviation}"
+    );
+    assert!(
+        mesh.triangles().len() < NARROW_TENSOR_TRIANGLES,
+        "{} triangles",
+        mesh.triangles().len()
     );
 }

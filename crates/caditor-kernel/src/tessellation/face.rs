@@ -16,6 +16,7 @@ use crate::{
         insertion::scatter,
         patch::{FacePatch, PatchPosition, PatchShape, PatchVertex},
         pieces,
+        refinement::{FINE, RefinedPoint},
     },
     tolerance::{LINEAR_RESOLUTION, SamplingTolerance},
     topology::{CoedgeId, EdgeId, Face, FaceId, LoopId, Solid, signed_area},
@@ -187,10 +188,10 @@ pub(crate) fn triangulate(
         return Ok(FacePatch::default());
     };
 
-    let density = budget
-        .density
-        .clone()
-        .unwrap_or_else(|| density(surface, bounds, tolerance));
+    let density = match &budget.density {
+        Some(density) => density.clone(),
+        None => density(surface, bounds, tolerance)?,
+    };
     let loops: Vec<Vec<BoundaryPoint>> = loops
         .into_iter()
         .map(|points| close_gaps(points, &density))
@@ -266,7 +267,7 @@ pub(crate) fn pole_sampling(
     let Some(bounds) = Aabb2::from_points(uvs) else {
         return Ok(None);
     };
-    let density = density(surface, bounds, tolerance);
+    let density = density(surface, bounds, tolerance)?;
     let mut segments = Vec::new();
 
     for coedge in coedges {
@@ -954,6 +955,37 @@ fn grid_points(
         }
     }
 
+    let clear = |at: Point2, reach: f64| {
+        let clearance = GRID_CLEARANCE * reach;
+        let (first_column, last_column) = (
+            clamp_cell(at.x - clearance, columns),
+            clamp_cell(at.x + clearance, columns),
+        );
+        let (first_row, last_row) = (
+            clamp_cell(at.y - clearance, rows),
+            clamp_cell(at.y + clearance, rows),
+        );
+        !(first_column..=last_column)
+            .flat_map(|column| (first_row..=last_row).map(move |row| row * columns + column))
+            .filter_map(|bucket| buckets.get(bucket))
+            .flatten()
+            .filter_map(|segment| segments.get(*segment))
+            .any(|(start, end)| distance_to_segment(at, *start, *end) < clearance)
+    };
+    let refined = density.refined();
+    let reach_at = |column: usize, row: usize| {
+        let (Ok(x), Ok(y)) = (
+            u32::try_from(column).map(|column| column.saturating_mul(FINE)),
+            u32::try_from(row).map(|row| row.saturating_mul(FINE)),
+        ) else {
+            return 1.0;
+        };
+        refined
+            .binary_search_by(|point| (point.y, point.x).cmp(&(y, x)))
+            .ok()
+            .and_then(|index| refined.get(index))
+            .map_or(1.0, RefinedPoint::reach)
+    };
     let mut points = Vec::new();
 
     for row in 1..rows {
@@ -964,17 +996,32 @@ fn grid_points(
         };
         for column in 1..columns {
             let local = Point2::new(column as f64, row as f64);
-            let near = (column - 1..=column)
-                .flat_map(|column| (row - 1..=row).map(move |row| row * columns + column))
-                .filter_map(|bucket| buckets.get(bucket))
-                .flatten()
-                .filter_map(|segment| segments.get(*segment))
-                .any(|(start, end)| distance_to_segment(local, *start, *end) < GRID_CLEARANCE);
-            if !near && let Some(u) = density.u.line(column) {
+
+            if clear(local, reach_at(column, row))
+                && let Some(u) = density.u.line(column)
+            {
                 let [x, y] = scatter(((row as u64) << 32) | column as u64);
 
                 points.push((Point2::new(u, v), [x * GRID_NUDGE, y * GRID_NUDGE]));
             }
+        }
+    }
+
+    let (width, height) = (columns as f64, rows as f64);
+
+    for (step, point) in refined.iter().enumerate() {
+        if step.is_multiple_of(POLL_EVERY) {
+            interrupt::check()?;
+        }
+
+        let at = point.cell();
+        let inside = at.x > 0.0 && at.y > 0.0 && at.x < width && at.y < height;
+
+        if inside && !point.on_coarse_node() && clear(at, point.reach()) {
+            let [x, y] = scatter(point.key());
+            let nudge = GRID_NUDGE * point.reach();
+
+            points.push((density.at(at), [x * nudge, y * nudge]));
         }
     }
     Ok(points)

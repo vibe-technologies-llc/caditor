@@ -1,4 +1,7 @@
-use std::{collections::BTreeMap, f64::consts::FRAC_PI_2};
+use std::{
+    collections::BTreeMap,
+    f64::consts::{FRAC_PI_2, PI},
+};
 
 use caditor_geometry::{Maths, Plane, Point3, RigidTransform, Vector3};
 
@@ -11,6 +14,8 @@ use crate::{
     surface::{BSplineSurface, Cone, Cylinder, Extrusion, PlaneSurface, Sphere, Surface, Torus},
     topology::{EdgeId, FaceId, ShellId, Solid, SolidBuilder, VertexId},
 };
+
+const FLAT_RINGS: usize = 3;
 
 pub(crate) type Coedges = Vec<(EdgeId, Sense)>;
 
@@ -232,16 +237,28 @@ pub(crate) fn spline_topped_block(side: f64, height: f64, bulge: f64) -> Solid {
 
 pub(crate) fn bumped_sheet(side: f64, height: f64, nodes: usize, bump: f64) -> BSplineSurface {
     let middle = nodes / 2;
+    shaped_sheet(side, nodes, |row, column| {
+        if row == middle && column == middle {
+            height + bump
+        } else {
+            height
+        }
+    })
+}
+
+pub(crate) fn shaped_sheet(
+    side: f64,
+    nodes: usize,
+    lift: impl Fn(usize, usize) -> f64,
+) -> BSplineSurface {
     let control_points = (0..nodes)
-        .flat_map(|row| {
-            (0..nodes).map(move |column| {
-                let raised = row == middle && column == middle;
-                Point3::new(
-                    side * column as f64 / (nodes - 1) as f64,
-                    side * row as f64 / (nodes - 1) as f64,
-                    if raised { height + bump } else { height },
-                )
-            })
+        .flat_map(|row| (0..nodes).map(move |column| (row, column)))
+        .map(|(row, column)| {
+            Point3::new(
+                side * column as f64 / (nodes - 1) as f64,
+                side * row as f64 / (nodes - 1) as f64,
+                lift(row, column),
+            )
         })
         .collect();
     let knots: Vec<f64> = [0.0; 3]
@@ -250,6 +267,39 @@ pub(crate) fn bumped_sheet(side: f64, height: f64, nodes: usize, bump: f64) -> B
         .chain([1.0; 3])
         .collect();
     BSplineSurface::new(3, 3, knots.clone(), knots, nodes, control_points, None).unwrap()
+}
+
+pub(crate) fn pillow_sheet(
+    side: f64,
+    height: f64,
+    nodes: usize,
+    sag: f64,
+    bump: (usize, usize, f64),
+) -> BSplineSurface {
+    let curved = nodes - 1 - 2 * FLAT_RINGS;
+    let across = |node: usize| {
+        let inner = node.saturating_sub(FLAT_RINGS).min(curved);
+        (PI * inner as f64 / curved as f64).sin_libm()
+    };
+    let (bump_row, bump_column, rise) = bump;
+    shaped_sheet(side, nodes, |row, column| {
+        let raised = if (row, column) == (bump_row, bump_column) {
+            rise
+        } else {
+            0.0
+        };
+        height + sag * across(row) * across(column) + raised
+    })
+}
+
+pub(crate) fn bumped_pillow(
+    side: f64,
+    height: f64,
+    nodes: usize,
+    sag: f64,
+    bump: (usize, usize, f64),
+) -> Solid {
+    block_topped_by(side, height, pillow_sheet(side, height, nodes, sag, bump))
 }
 
 pub(crate) fn bumped_block(side: f64, height: f64, nodes: usize, bump: f64) -> Solid {
