@@ -1,5 +1,6 @@
 use std::cmp::Ordering;
 
+use ahash::AHashSet;
 use caditor_geometry::{Point2, Vector3, larger};
 
 use crate::{
@@ -732,6 +733,8 @@ impl Sketch {
                 _ => None,
             })
             .collect();
+        let on_other_entities = self.points_on_entities(Some(curve));
+        let constrained = self.constrained_entities();
         let last = points.len().checked_sub(1)?;
         let kept_end = |index: usize| {
             !closed && ((index == 0 && kept.from <= 0.0) || (index == last && kept.to >= 1.0))
@@ -758,8 +761,8 @@ impl Sketch {
             }
 
             let held = !lines.is_empty()
-                || self.entities_using(*point) != [curve]
-                || !self.constraints_using(*point).is_empty();
+                || on_other_entities.contains(point)
+                || constrained.contains(point);
 
             if inside && held {
                 holds.push(Hold::On(*point));
@@ -1147,13 +1150,25 @@ impl Sketch {
     }
 
     pub(crate) fn drop_unused(&mut self, points: &[EntityId]) -> Result<(), SketchError> {
-        let mut seen = Vec::with_capacity(points.len());
+        let on_entities = self.points_on_entities(None);
+        let loose: AHashSet<EntityId> = points
+            .iter()
+            .copied()
+            .filter(|point| !on_entities.contains(point))
+            .collect();
+        let constraints_on = self.constraints_using_each(&loose);
+        let mut seen = AHashSet::with_capacity(points.len());
 
         for point in points {
-            if !seen.contains(point) {
-                seen.push(*point);
-                self.drop_if_unused(*point)?;
+            if !seen.insert(*point) || !loose.contains(point) || self.entity(*point).is_none() {
+                continue;
             }
+            for id in constraints_on.get(point).into_iter().flatten() {
+                if self.constraint(*id).is_some() {
+                    self.remove_constraint(*id)?;
+                }
+            }
+            self.remove_unused_entity(*point)?;
         }
         Ok(())
     }

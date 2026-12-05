@@ -3,6 +3,7 @@ use std::{
     f64::consts::TAU,
 };
 
+use ahash::{AHashMap, AHashSet};
 use caditor_expression::{EvalError, Expression, ParameterId, Quantity};
 use caditor_geometry::{Plane, Point2, Vector2};
 
@@ -17,7 +18,7 @@ use crate::{
     id::{ConstraintId, EntityId, FIRST_UNSTORABLE_ID, Reference},
     solve::{
         arc_joint, curve_pair_gap, ellipse_gap, joined_at_end, joined_ends, not_joined, spline_gap,
-        straight_spline,
+        straight_spline, tally,
     },
     target::{PointTarget, listed},
     text::{Text, TextError, TextSize, is_body_edge_curve, letter_curve_text, same_text_bits},
@@ -2014,6 +2015,7 @@ impl Sketch {
     }
 
     pub fn entities_using(&self, id: EntityId) -> Vec<EntityId> {
+        tally::add(self.entities.len());
         self.entities
             .iter()
             .filter(|(_, entity)| entity.references(id))
@@ -2022,11 +2024,51 @@ impl Sketch {
     }
 
     pub fn constraints_using(&self, id: EntityId) -> Vec<ConstraintId> {
+        tally::add(self.constraints.len());
         self.constraints
             .iter()
             .filter(|(_, constraint)| constraint.references(id))
             .map(|(user, _)| *user)
             .collect()
+    }
+
+    pub(crate) fn points_on_entities(&self, excluded: Option<EntityId>) -> AHashSet<EntityId> {
+        tally::add(self.entities.len());
+        self.entities
+            .iter()
+            .filter(|(id, _)| Some(**id) != excluded)
+            .flat_map(|(_, entity)| entity.points())
+            .collect()
+    }
+
+    pub(crate) fn constrained_entities(&self) -> AHashSet<EntityId> {
+        tally::add(self.constraints.len());
+        self.constraints
+            .values()
+            .flat_map(Constraint::entities)
+            .collect()
+    }
+
+    pub(crate) fn constraints_using_each(
+        &self,
+        among: &AHashSet<EntityId>,
+    ) -> AHashMap<EntityId, Vec<ConstraintId>> {
+        let mut using: AHashMap<EntityId, Vec<ConstraintId>> = AHashMap::new();
+
+        tally::add(self.constraints.len());
+
+        for (id, constraint) in &self.constraints {
+            for entity in constraint.entities() {
+                if among.contains(&entity) {
+                    let users = using.entry(entity).or_default();
+
+                    if users.last() != Some(id) {
+                        users.push(*id);
+                    }
+                }
+            }
+        }
+        using
     }
 
     pub fn active_constraints_using(&self, id: EntityId) -> Vec<ConstraintId> {

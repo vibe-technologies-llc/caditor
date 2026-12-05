@@ -4,12 +4,14 @@ use caditor_geometry::{Plane, Point2};
 use crate::{
     BSpline, BreakError, Constraint, Entity, EntityId, ExtendError, FitSpacing, Side, Sketch,
     Solved, SplineKind, TrimError, Trimmed,
-    intersect::{closest_spline_parameter, spline_spline},
+    intersect::{closest_spline_parameter, spline_samples, spline_spline},
     solve::tally,
 };
 
 const EXACT: f64 = 1e-9;
-const COINCIDENT_TRIM_WORK: usize = 12_000_000;
+const COINCIDENT_TRIM_WORK: usize = 500_000;
+const SPREAD_OFFSETS_WORK: usize = 2_000_000;
+const WORK_PER_SAMPLE: usize = 32;
 const SAMPLES: usize = 64;
 const AWAY: f64 = 100.0;
 
@@ -810,6 +812,42 @@ fn a_closed_spline_lying_all_along_another_is_cut_by_the_axes_alone_in_bounded_w
 }
 
 #[test]
+fn offsets_of_offsets_of_a_folded_fit_spline_are_broken_and_trimmed_in_bounded_work() {
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let folded = sketch.add_spline_of(
+        &[
+            Point2::new(0.0, 8.0),
+            Point2::new(-8.000001, -8.5),
+            Point2::new(0.0, 8.0),
+            Point2::new(2.5, -12.000001),
+        ],
+        SplineKind::Fit {
+            closed: false,
+            spacing: FitSpacing::Even,
+        },
+    );
+    let first = offset_once(&mut sketch, folded, 7.99998);
+
+    offset_once(&mut sketch, first, 7.99998);
+
+    let again = offset_once(&mut sketch, folded, 7.99998);
+
+    offset_once(&mut sketch, again, 7.99998);
+
+    let (broken, break_work) = tally::measure(|| sketch.break_curve(first));
+    let (trimmed, trim_work) = tally::measure(|| sketch.trim(again, Point2::new(8.0, 9.499999)));
+
+    assert!(broken.is_ok_and(|pieces| pieces.len() > 1));
+    assert!(trimmed.is_ok());
+    assert!(
+        break_work < SPREAD_OFFSETS_WORK,
+        "{break_work} units to break"
+    );
+    assert!(trim_work < SPREAD_OFFSETS_WORK, "{trim_work} units to trim");
+}
+
+#[test]
 fn an_open_spline_lying_along_part_of_another_cuts_it_where_they_part() {
     let mut sketch = Sketch::new(Plane::XY);
 
@@ -904,7 +942,7 @@ fn a_copy_of_a_piece_of_a_spline_meets_it_only_at_the_ends_of_the_copy() {
 }
 
 #[test]
-fn a_short_copy_lying_on_a_spline_costs_about_what_a_crossing_spline_does() {
+fn a_short_copy_lying_on_a_spline_costs_work_linear_in_the_samples_of_both() {
     let long = BSpline::clamped(bump().to_vec()).unwrap();
     let copy = BSpline::clamped(bezier_piece(bump(), SHORT_PIECE)).unwrap();
     let across = BSpline::clamped(vec![at(100.0, -10.0), at(90.0, 30.0), at(110.0, 60.0)]).unwrap();
@@ -913,10 +951,17 @@ fn a_short_copy_lying_on_a_spline_costs_about_what_a_crossing_spline_does() {
     let (_, along_work) = tally::measure(|| spline_spline(&long, &copy, tolerance));
     let (crossed, across_work) = tally::measure(|| spline_spline(&long, &across, tolerance));
 
+    let along_bound = (spline_samples(&long) + spline_samples(&copy)) * WORK_PER_SAMPLE;
+    let across_bound = (spline_samples(&long) + spline_samples(&across)) * WORK_PER_SAMPLE;
+
     assert_eq!(crossed.len(), 1);
     assert!(
-        along_work < across_work * 3 / 2,
-        "{along_work} units along against {across_work} across"
+        along_work < along_bound,
+        "{along_work} units along against {along_bound}"
+    );
+    assert!(
+        across_work < across_bound,
+        "{across_work} units across against {across_bound}"
     );
 }
 

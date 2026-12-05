@@ -22,6 +22,7 @@ const REPEATED_POINT_GAP: f64 = 1e-3;
 const EDITING_CASES: u64 = 1500;
 const FEWEST_EDITS_APPLIED: usize = 20;
 const SPLIT_SEARCH_WORK: usize = 4_000_000;
+const OFFSET_CROSSINGS_WORK: usize = 4_000_000;
 
 fn has_a_closed_spaced_spline_through_one_point_twice(sketch: &Sketch) -> bool {
     sketch.entities().any(|(_, entity)| match entity {
@@ -411,4 +412,27 @@ fn a_split_looks_for_its_point_among_the_fit_points_of_long_offsets_in_bounded_w
         "the input no longer reaches a split"
     );
     assert!(work < SPLIT_SEARCH_WORK, "{work} units to replay the edits");
+}
+
+#[test]
+fn a_break_and_trims_among_offsets_of_offsets_of_a_fit_spline_replay_in_bounded_work() {
+    let bytes = fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join(
+        "regressions/sketch_edit/break-and-trims-among-offsets-of-offsets-of-a-fit-spline.bin",
+    ))
+    .unwrap();
+
+    let (edited, work) = measure_work(|| edited_sketch(&mut Unstructured::new(&bytes), Plane::XY));
+
+    assert!(
+        edited.is_ok_and(|tally| {
+            tally.applied.get(&EditKind::Offset) == Some(&4)
+                && tally.applied.contains_key(&EditKind::Break)
+                && tally.applied.get(&EditKind::Trim) == Some(&2)
+        }),
+        "the input no longer offsets four times, then breaks and trims"
+    );
+    assert!(
+        work < OFFSET_CROSSINGS_WORK,
+        "{work} units to replay the edits"
+    );
 }

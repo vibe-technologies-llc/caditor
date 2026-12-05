@@ -19,6 +19,7 @@ const ELLIPSE_SAMPLES: usize = 256;
 const MIN_OVERLAP_INTERVALS: usize = 2;
 const PROBES_PER_DEGREE: usize = 2;
 const COINCIDENT_FRACTION: f64 = 1e-4;
+const CHORDS_PER_BLOCK: usize = 32;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Shape {
@@ -367,11 +368,18 @@ pub(crate) fn closest_spline_parameter(spline: &BSpline, to: Point2) -> f64 {
 
     tally::add(samples);
 
-    let rough = (0..samples)
-        .map(|index| {
-            let (from, until) = (index as f64 * step, (index + 1) as f64 * step);
+    let sampled: Vec<Point2> = (0..=samples)
+        .map(|index| spline.point_at(index as f64 * step))
+        .collect();
 
-            let (start, end) = (spline.point_at(from), spline.point_at(until));
+    let rough = sampled
+        .windows(2)
+        .enumerate()
+        .filter_map(|(index, pair)| {
+            let &[start, end] = pair else {
+                return None;
+            };
+            let from = index as f64 * step;
 
             let along = end - start;
             let fraction = if along.length_squared() > 0.0 {
@@ -379,15 +387,11 @@ pub(crate) fn closest_spline_parameter(spline: &BSpline, to: Point2) -> f64 {
             } else {
                 0.0
             };
-            from + fraction * step
+            let foot = from + fraction * step;
+            Some((foot, spline.point_at(foot).distance(to)))
         })
-        .min_by(|a, b| {
-            spline
-                .point_at(*a)
-                .distance(to)
-                .total_cmp(&spline.point_at(*b).distance(to))
-        })
-        .unwrap_or(0.0);
+        .min_by(|(_, a), (_, b)| a.total_cmp(b))
+        .map_or(0.0, |(foot, _)| foot);
     settled_closest(spline, to, rough)
 }
 
@@ -420,7 +424,7 @@ fn settled_closest(spline: &BSpline, to: Point2, rough: f64) -> f64 {
     }
 }
 
-fn spline_samples(spline: &BSpline) -> usize {
+pub(crate) fn spline_samples(spline: &BSpline) -> usize {
     (spline.control_points().len() * SPLINE_SAMPLES_PER_POINT).max(MIN_SPLINE_SAMPLES)
 }
 
@@ -751,10 +755,7 @@ fn keep_nearer(feet: &mut [Option<Foot>], sample: usize, foot: Foot) {
     }
 }
 
-fn foot_on_chord(
-    ((from, start), (until, end)): ((f64, Point2), (f64, Point2)),
-    to: Point2,
-) -> Foot {
+fn foot_on_chord(((from, start), (until, end)): Chord, to: Point2) -> Foot {
     let along = end - start;
     let fraction = if along.length_squared() > 0.0 {
         ((to - start).dot(along) / along.length_squared()).clamp(0.0, 1.0)
@@ -767,70 +768,168 @@ fn foot_on_chord(
     }
 }
 
+#[derive(Clone, Copy)]
+struct ChordBlock {
+    first_chord: usize,
+    past_chords: usize,
+    low: Point2,
+    high: Point2,
+}
+
+impl ChordBlock {
+    fn bounds(&self) -> (Point2, Point2) {
+        (self.low, self.high)
+    }
+}
+
+fn boxes_near(
+    (low, high): (Point2, Point2),
+    (other_low, other_high): (Point2, Point2),
+    tolerance: f64,
+) -> bool {
+    other_low.cmple(high + tolerance).all() && other_high.cmpge(low - tolerance).all()
+}
+
+fn chord_blocks(samples: &[(f64, Point2)]) -> Vec<ChordBlock> {
+    let chords = samples.len().saturating_sub(1);
+    let unbounded = (
+        Point2::splat(f64::INFINITY),
+        Point2::splat(f64::NEG_INFINITY),
+    );
+
+    (0..chords)
+        .step_by(CHORDS_PER_BLOCK)
+        .map(|first_chord| {
+            let past_chords = (first_chord + CHORDS_PER_BLOCK).min(chords);
+            let (low, high) = samples
+                .get(first_chord..=past_chords)
+                .unwrap_or_default()
+                .iter()
+                .fold(unbounded, |(low, high), (_, point)| {
+                    (
+                        Point2::new(low.x.min(point.x), low.y.min(point.y)),
+                        Point2::new(high.x.max(point.x), high.y.max(point.y)),
+                    )
+                });
+            ChordBlock {
+                first_chord,
+                past_chords,
+                low,
+                high,
+            }
+        })
+        .collect()
+}
+
+type Chord = ((f64, Point2), (f64, Point2));
+
+fn chord_at(samples: &[(f64, Point2)], index: usize) -> Option<Chord> {
+    match samples.get(index..index + 2)? {
+        &[start, end] => Some((start, end)),
+        _ => None,
+    }
+}
+
+fn chord_box(((_, start), (_, end)): Chord) -> (Point2, Point2) {
+    (start.min(end), start.max(end))
+}
+
+struct ChordPass {
+    starts: Vec<(f64, f64)>,
+    feet_on_second: Vec<Option<Foot>>,
+    feet_on_first: Vec<Option<Foot>>,
+}
+
+impl ChordPass {
+    fn meet(
+        &mut self,
+        (index, first): (usize, Chord),
+        (other, second): (usize, Chord),
+        tolerance: f64,
+    ) {
+        if !boxes_near(chord_box(first), chord_box(second), tolerance) {
+            return;
+        }
+
+        let (((s0, a0), (s1, a1)), ((t0, b0), (t1, b1))) = (first, second);
+
+        for (sample, point) in [(index, a0), (index + 1, a1)] {
+            keep_nearer(
+                &mut self.feet_on_second,
+                sample,
+                foot_on_chord(second, point),
+            );
+        }
+        for (sample, point) in [(other, b0), (other + 1, b1)] {
+            keep_nearer(&mut self.feet_on_first, sample, foot_on_chord(first, point));
+        }
+
+        let Some((along, across)) = segment_fractions(a0, a1, b0, b1) else {
+            return;
+        };
+        let slack = 1e-9;
+
+        if !(-slack..=1.0 + slack).contains(&along) || !(-slack..=1.0 + slack).contains(&across) {
+            return;
+        }
+        self.starts.push((
+            (s0 + (s1 - s0) * along).clamp(0.0, 1.0),
+            (t0 + (t1 - t0) * across).clamp(0.0, 1.0),
+        ));
+    }
+
+    fn meetings(self) -> ChordMeetings {
+        ChordMeetings {
+            starts: self.starts,
+            seeds_on_second: nearest_feet(self.feet_on_second),
+            seeds_on_first: nearest_feet(self.feet_on_first),
+        }
+    }
+}
+
 fn chord_meetings(
     along_first: &[(f64, Point2)],
     along_second: &[(f64, Point2)],
     tolerance: f64,
 ) -> ChordMeetings {
-    let mut starts = Vec::new();
-    let mut feet_on_second: Vec<Option<Foot>> = vec![None; along_first.len()];
-    let mut feet_on_first: Vec<Option<Foot>> = vec![None; along_second.len()];
+    let mut pass = ChordPass {
+        starts: Vec::new(),
+        feet_on_second: vec![None; along_first.len()],
+        feet_on_first: vec![None; along_second.len()],
+    };
 
-    tally::add(along_first.len() * along_second.len());
+    let (first_blocks, second_blocks) = (chord_blocks(along_first), chord_blocks(along_second));
 
-    for (index, first_pair) in along_first.windows(2).enumerate() {
-        let &[(s0, a0), (s1, a1)] = first_pair else {
-            continue;
-        };
+    tally::add(first_blocks.len() * second_blocks.len());
 
-        let (low, high) = (a0.min(a1), a0.max(a1));
-        for (other, second_pair) in along_second.windows(2).enumerate() {
-            let &[(t0, b0), (t1, b1)] = second_pair else {
+    for block in &first_blocks {
+        let near: Vec<&ChordBlock> = second_blocks
+            .iter()
+            .filter(|other| boxes_near(block.bounds(), other.bounds(), tolerance))
+            .collect();
+
+        for index in block.first_chord..block.past_chords {
+            let Some(first) = chord_at(along_first, index) else {
                 continue;
             };
 
-            let overlaps =
-                b0.min(b1).cmple(high + tolerance).all() && b0.max(b1).cmpge(low - tolerance).all();
+            tally::add(near.len());
 
-            if !overlaps {
-                continue;
-            }
-
-            for (sample, point) in [(index, a0), (index + 1, a1)] {
-                keep_nearer(
-                    &mut feet_on_second,
-                    sample,
-                    foot_on_chord(((t0, b0), (t1, b1)), point),
-                );
-            }
-            for (sample, point) in [(other, b0), (other + 1, b1)] {
-                keep_nearer(
-                    &mut feet_on_first,
-                    sample,
-                    foot_on_chord(((s0, a0), (s1, a1)), point),
-                );
-            }
-
-            let Some((along, across)) = segment_fractions(a0, a1, b0, b1) else {
-                continue;
-            };
-            let slack = 1e-9;
-
-            if !(-slack..=1.0 + slack).contains(&along) || !(-slack..=1.0 + slack).contains(&across)
+            for other_block in near
+                .iter()
+                .filter(|other| boxes_near(chord_box(first), other.bounds(), tolerance))
             {
-                continue;
+                tally::add(other_block.past_chords - other_block.first_chord);
+
+                for other in other_block.first_chord..other_block.past_chords {
+                    if let Some(second) = chord_at(along_second, other) {
+                        pass.meet((index, first), (other, second), tolerance);
+                    }
+                }
             }
-            starts.push((
-                (s0 + (s1 - s0) * along).clamp(0.0, 1.0),
-                (t0 + (t1 - t0) * across).clamp(0.0, 1.0),
-            ));
         }
     }
-    ChordMeetings {
-        starts,
-        seeds_on_second: nearest_feet(feet_on_second),
-        seeds_on_first: nearest_feet(feet_on_first),
-    }
+    pass.meetings()
 }
 
 #[derive(Clone, Copy)]
@@ -1218,6 +1317,7 @@ mod tests {
     use super::*;
 
     const TOLERANCE: f64 = 1e-9;
+    const CHORD_WORK_PER_SAMPLE: usize = 100;
 
     fn horizontal_through(y: f64) -> Carrier {
         Carrier::Line {
@@ -1623,5 +1723,153 @@ mod tests {
 
         assert_eq!(crossed.len(), 1);
         assert!((crossed[0].y - 1.0).abs() < 1e-12);
+    }
+
+    fn chords_meeting_pair_by_pair(
+        along_first: &[(f64, Point2)],
+        along_second: &[(f64, Point2)],
+        tolerance: f64,
+    ) -> ChordMeetings {
+        let mut pass = ChordPass {
+            starts: Vec::new(),
+            feet_on_second: vec![None; along_first.len()],
+            feet_on_first: vec![None; along_second.len()],
+        };
+
+        for index in 0..along_first.len().saturating_sub(1) {
+            for other in 0..along_second.len().saturating_sub(1) {
+                if let (Some(first), Some(second)) =
+                    (chord_at(along_first, index), chord_at(along_second, other))
+                {
+                    pass.meet((index, first), (other, second), tolerance);
+                }
+            }
+        }
+        pass.meetings()
+    }
+
+    type MeetingBits = (Vec<(u64, u64)>, Vec<Option<u64>>, Vec<Option<u64>>);
+
+    fn bits_of(meetings: &ChordMeetings) -> MeetingBits {
+        let seed_bits = |seeds: &[Option<f64>]| -> Vec<Option<u64>> {
+            seeds.iter().map(|seed| seed.map(f64::to_bits)).collect()
+        };
+        (
+            meetings
+                .starts
+                .iter()
+                .map(|(along, across)| (along.to_bits(), across.to_bits()))
+                .collect(),
+            seed_bits(&meetings.seeds_on_second),
+            seed_bits(&meetings.seeds_on_first),
+        )
+    }
+
+    fn winding(turns: f64, shift: Vector2) -> BSpline {
+        let points: Vec<Point2> = (0..=120)
+            .map(|index| {
+                let angle = f64::from(index) / 120.0 * TAU * turns;
+                let radius = 4.0 + f64::from(index) / 12.0;
+                Point2::new(radius * angle.cos(), radius * angle.sin()) + shift
+            })
+            .collect();
+        let Some(spline) = BSpline::clamped(points) else {
+            panic!("a spline");
+        };
+        spline
+    }
+
+    #[test]
+    fn the_chord_pass_meets_exactly_the_chords_that_testing_every_pair_does() {
+        let spiral = sampled_spline(&winding(3.0, Vector2::ZERO));
+        let shifted = sampled_spline(&winding(3.0, Vector2::new(0.7, -0.3)));
+        let looser = sampled_spline(&winding(2.5, Vector2::new(-1.0, 2.0)));
+        let short = sampled_spline(&winding(0.2, Vector2::new(5.0, 0.0)));
+        let mut broken = shifted.clone();
+
+        for (_, point) in broken.iter_mut().skip(40).step_by(97) {
+            *point = Point2::new(f64::NAN, point.y);
+        }
+
+        for (first, second) in [
+            (&spiral, &spiral),
+            (&spiral, &shifted),
+            (&looser, &spiral),
+            (&short, &spiral),
+            (&spiral, &broken),
+            (&broken, &looser),
+            (&spiral, &spiral[..1].to_vec()),
+        ] {
+            for tolerance in [0.0, 1e-7, 0.5] {
+                let blocked = chord_meetings(first, second, tolerance);
+                let pair_by_pair = chords_meeting_pair_by_pair(first, second, tolerance);
+
+                assert_eq!(bits_of(&blocked), bits_of(&pair_by_pair));
+            }
+        }
+    }
+
+    #[test]
+    fn a_long_spline_on_its_copy_meets_its_chords_in_work_linear_in_its_samples() {
+        let spiral = sampled_spline(&winding(3.0, Vector2::ZERO));
+
+        let ((), work) = tally::measure(|| {
+            chord_meetings(&spiral, &spiral, 1e-7);
+        });
+
+        assert!(
+            work < spiral.len() * CHORD_WORK_PER_SAMPLE,
+            "{work} units for {} samples",
+            spiral.len()
+        );
+    }
+
+    fn closest_comparing_each_foot_twice(spline: &BSpline, to: Point2) -> f64 {
+        let samples = spline_samples(spline);
+        let step = 1.0 / samples as f64;
+
+        let rough = (0..samples)
+            .map(|index| {
+                let (from, until) = (index as f64 * step, (index + 1) as f64 * step);
+
+                let (start, end) = (spline.point_at(from), spline.point_at(until));
+
+                let along = end - start;
+                let fraction = if along.length_squared() > 0.0 {
+                    ((to - start).dot(along) / along.length_squared()).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                from + fraction * step
+            })
+            .min_by(|a, b| {
+                spline
+                    .point_at(*a)
+                    .distance(to)
+                    .total_cmp(&spline.point_at(*b).distance(to))
+            })
+            .unwrap_or(0.0);
+        settled_closest(spline, to, rough)
+    }
+
+    #[test]
+    fn the_closest_parameter_evaluates_each_sample_once_and_finds_what_it_did() {
+        let spiral = winding(3.0, Vector2::ZERO);
+        let Some(stacked) = BSpline::clamped(vec![Point2::new(1.0, 1.0); 4]) else {
+            panic!("a spline");
+        };
+
+        for spline in [&spiral, &stacked] {
+            for step in 0..60 {
+                let angle = f64::from(step) * 0.37;
+                let to = Point2::new(angle.cos(), angle.sin()) * f64::from(step % 17);
+
+                assert_eq!(
+                    closest_spline_parameter(spline, to).to_bits(),
+                    closest_comparing_each_foot_twice(spline, to).to_bits(),
+                    "{to}"
+                );
+            }
+        }
     }
 }

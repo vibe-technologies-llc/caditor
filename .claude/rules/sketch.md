@@ -284,7 +284,11 @@ paths:
 - `insert_entity` and `insert_constraint` take explicit IDs and check references, for loading.
 - Uses of each entity are counted incrementally, so refusing to remove a used one never scans the
   sketch. The sketch never cascades a removal; the document's `remove_sketch_items` expands a
-  deletion into its users first (`document.md`).
+  deletion into its users first (`document.md`). An edit asking about many points at once (which
+  fit points of a trimmed spline stay held, which released points `drop_unused` removes with their
+  constraints) gathers the points on entities and in constraints in one pass
+  (`points_on_entities`, `constrained_entities`, `constraints_using_each`) instead of scanning the
+  sketch per point, which cost the fit points times the sketch's size on a long fit spline.
 
 ## Constraints
 
@@ -480,8 +484,8 @@ relative to the extent.
     being open, at its own ends, unless a run along this spline already holds that place, and
     the crossings it holds (by their parameter on the other) are dropped. Otherwise the
     near-parallel polylines cross once per sample interval, thousands of cuts each costing a
-    closest-point search; with it two equal offsets of a closed spline cost about 10.7 million
-    `tally` units (the chord pairs of the crossing search) and 40 ms
+    closest-point search; with it two equal offsets of a closed spline cost about 360,000 `tally`
+    units, mostly the closest-point searches of the samples
     (`a_closed_spline_lying_all_along_another_is_cut_by_the_axes_alone_in_bounded_work`).
   - A stretch shorter than two sample steps of both splines (a short span two cubics share with
     equal knots, or a short piece of one that is a span of the other) holds no such run, so it is
@@ -497,10 +501,12 @@ relative to the extent.
     and since curves parting smoothly stay within the tolerance a little way past the break, where
     their polylines cross several times, a refined crossing landing there (`Overlap::reaches`,
     bisected to the tolerance's edge) is dropped. It costs a closest-point search per knot and a
-    few per piece near the other spline, small beside the chord pass
+    few per piece near the other spline, so a short copy lying on a spline costs work linear in
+    the samples of both, as a crossing spline does
     (`two_splines_sharing_one_short_span_meet_at_its_ends`,
     `splines_with_other_knots_sharing_a_short_piece_meet_at_its_ends`,
-    `splines_sharing_one_short_span_trim_and_break_each_other_at_its_ends`).
+    `splines_sharing_one_short_span_trim_and_break_each_other_at_its_ends`,
+    `a_short_copy_lying_on_a_spline_costs_work_linear_in_the_samples_of_both`).
   - A run of samples parting from the other spline is cut at the same breaks when the two truly
     share the stretch it ends on (`Pieces::parted_at_breaks`): from the run's tolerance edge it
     goes inward to the first break where the gap is within `COINCIDENT_FRACTION` (1e-4) of the
@@ -1027,3 +1033,22 @@ relative to the extent.
   where their sampled polylines do, refined by Newton on both parameters
   (`intersect::spline_spline`) and kept when both curves meet within the tolerance; where one
   lies along the other they meet at the ends of that stretch instead (trim, above).
+- The chord pass behind it (`chord_meetings`: the polylines' crossings and each sample's nearest
+  chord on the other) tests only chords whose boxes, grown by the tolerance, overlap. Each
+  polyline's chords are grouped in runs of `CHORDS_PER_BLOCK` (32) under one bounding box
+  (`chord_blocks`, NaN coordinates left out of it); a block of the first is tested against every
+  block of the second, and each of its chords only against the blocks near it and their chords, in
+  the order testing every pair would take, so its crossings and seeds are bit for bit those of the
+  pair-by-pair pass
+  (`the_chord_pass_meets_exactly_the_chords_that_testing_every_pair_does`). Testing every pair costs
+  the product of the samples: breaking one of four offsets of 513 fit points (8,208 samples each)
+  took 205 million `tally` units against the other three, and the fuzz target timed out on a break
+  and two trims of them; blocked it takes 1.2 million, mostly the closest-point searches of the
+  samples lying near the other spline
+  (`a_long_spline_on_its_copy_meets_its_chords_in_work_linear_in_its_samples`,
+  `offsets_of_offsets_of_a_folded_fit_spline_are_broken_and_trimmed_in_bounded_work`).
+- `closest_spline_parameter` evaluates each sample once and each chord's foot once, comparing the
+  feet by their stored distances, and finds bit for bit what evaluating both ends of every chord
+  and each foot per comparison did
+  (`the_closest_parameter_evaluates_each_sample_once_and_finds_what_it_did`): two curve
+  evaluations per sample rather than four, in a search trim, split and break run for every cut.
