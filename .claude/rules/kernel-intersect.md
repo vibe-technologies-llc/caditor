@@ -147,7 +147,12 @@ paths:
     surfaces seeds nothing unless its normals' sine is at most `TOUCH_SINE`: the surfaces come near
     and do not meet there, and marching from it collapsed on its first step (`Unfollowable`), as
     4.7e-7 apart, sine 8.6e-5, beside the lobes a sphere 1.6e-4 off centre leaves along a torus's
-    inner equator.
+    inner equator. Onto both means within `MET_GAP` (1e-9), not the 1e-7 `refine_contact` accepts,
+    since a contact that stalls at a positive closest approach is accepted all the same: a sphere
+    lying along a torus's inner equator 1.3e-5 off its axis (survey seed 1963) overlaps it in a lens
+    whose ends close in turns 4e-6 across, and beyond each end the surfaces stay within 3e-8 of
+    each other for 0.008 along the equator; a leaf there refined to a contact 2.9e-8 apart (sine
+    1e-5, where every real seed lies within 5e-13) and its march collapsed on its first step.
   - Surfaces touching at an isolated point (elliptic contact: a ball on a cylinder, in a bore or on
     a torus, a torus against a cylinder, a spline bump under a plane) lie within the resolution
     over a patch round it, where seeds have sines near 1e-4, far above `TOUCH_SINE`; marched, they
@@ -167,6 +172,12 @@ paths:
   - Arrangement points lying on both surfaces (an edge of one solid piercing a face of the other)
     are also seeds (`intersect_surfaces_sharing`), so a short branch near a patch corner is found
     when no subdivision leaf seeds it; a failing hint is ignored.
+  - A seed is already on a branch when it lies within `ON_BRANCH` of the nearest point of a traced
+    curve over its whole domain (`closest_parameter`, which looks only at the segments whose hulls
+    may hold the nearest point), not of the segments about its two nearest nodes: that lens's two
+    long arcs run 0.012 apart with nodes 0.14 apart along them, a seed on one arc found both
+    nearest nodes on the other, and each such seed traced a stub over the arc already traced, so
+    the faces were split along overlapping edges and the intersection was `Empty`.
   - Branches march both ways from each seed not already on a branch, stop exactly on the box
     boundary, close loops through the seed and end where the normals become parallel (tangent
     points). A branch stalling as its normals' sine falls below `STOP_SINE` ends at the point

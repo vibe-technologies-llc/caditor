@@ -844,8 +844,15 @@ fn volumes(solid: &Solid) -> Checked<()> {
 
     let mut result = Ok(());
 
-    for coarseness in VALIDATION_COARSENESS {
-        result = volumes_at(solid, &validation_tolerance(solid, coarseness));
+    for (pass, coarseness) in VALIDATION_COARSENESS.into_iter().enumerate() {
+        let tolerance = validation_tolerance(solid, coarseness);
+        let undecided_depth = if pass + 1 == VALIDATION_COARSENESS.len() {
+            tolerance.chord()
+        } else {
+            0.0
+        };
+
+        result = volumes_at(solid, &tolerance, undecided_depth);
         if !matches!(
             result,
             Err(ValidationError::VoidOutside(_)
@@ -950,7 +957,7 @@ impl Solid {
                 let most = points()
                     .filter_map(&most_of)
                     .fold(f64::NEG_INFINITY, larger);
-                let void = shell_volume(self, shell, &shell_mesh) < 0.0;
+                let void = shell_volume(self, shell, &shell_mesh, 0.0) < 0.0;
                 (shell, ShellSpan { void, least, most })
             })
             .collect())
@@ -960,18 +967,20 @@ impl Solid {
         let by_shell = shell_meshes(self, &first_validation_tolerance(self))?;
         Ok(by_shell
             .into_iter()
-            .filter(|(shell, shell_mesh)| shell_volume(self, *shell, shell_mesh) < 0.0)
+            .filter(|(shell, shell_mesh)| shell_volume(self, *shell, shell_mesh, 0.0) < 0.0)
             .map(|(shell, _)| shell)
             .collect())
     }
 }
 
-fn shell_volume(solid: &Solid, shell: ShellId, mesh: &ShellMesh) -> f64 {
+fn shell_volume(solid: &Solid, shell: ShellId, mesh: &ShellMesh, undecided_depth: f64) -> f64 {
     let properties = MassProperties::of(&mesh.triangles);
     let bounds = Aabb::from_points(mesh.triangles.iter().flatten().copied());
     let scale = properties.area * bounds.map_or(0.0, |bounds| bounds.diagonal());
 
-    if properties.volume.abs() > FLAT_SHELL_VOLUME * scale {
+    let undecided = (FLAT_SHELL_VOLUME * scale).max(undecided_depth * properties.area);
+
+    if properties.volume.abs() > undecided {
         return properties.volume;
     }
 
@@ -984,13 +993,13 @@ fn shell_volume(solid: &Solid, shell: ShellId, mesh: &ShellMesh) -> f64 {
         .unwrap_or(properties.volume)
 }
 
-fn volumes_at(solid: &Solid, tolerance: &SamplingTolerance) -> Checked<()> {
+fn volumes_at(solid: &Solid, tolerance: &SamplingTolerance, undecided_depth: f64) -> Checked<()> {
     let by_shell = shell_meshes(solid, tolerance)?;
     let mut lumps = Vec::new();
 
     for (id, _) in solid.shells() {
         let shell_mesh = by_shell.get(&id).ok_or(ValidationError::EmptyVolume(id))?;
-        let volume = shell_volume(solid, id, shell_mesh);
+        let volume = shell_volume(solid, id, shell_mesh, undecided_depth);
 
         if !volume.is_finite() || volume == 0.0 {
             return Err(ValidationError::EmptyVolume(id));

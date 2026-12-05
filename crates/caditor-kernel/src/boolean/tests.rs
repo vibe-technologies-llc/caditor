@@ -3447,3 +3447,28 @@ fn edges_of_both_solids_crossing_within_the_resolution_meet_at_one_vertex() {
 
     assert_eq!(shared.len(), 1, "{shared:?}");
 }
+
+#[test]
+fn a_sphere_lying_along_a_torus_inner_equator_slightly_off_its_axis_combines() {
+    let ball = sphere(4.0);
+    let ball_volume = 256.0 * PI / 3.0;
+    let torus_volume = 2.0 * PI * PI * 6.0 * 4.0;
+    let axis = Vector3::new(0.8850402778235873, 0.5468644663968192, -0.568044893273137);
+    let offset = (
+        -2.855303481999147e-5,
+        -7.514472743545222e-5,
+        -3.223061658147419e-5,
+    );
+
+    let placed = moved(
+        rotated(crate::fixtures::torus(6.0, 2.0), axis, 2.6184948483327046),
+        offset,
+    );
+
+    check_every_operation(
+        "sphere along a torus's inner equator",
+        &ball,
+        &placed,
+        (ball_volume, torus_volume),
+    );
+}

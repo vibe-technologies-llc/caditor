@@ -263,7 +263,12 @@ paths:
   (`measure::faces_volume`), when that is more than `EMPTY_SHELL_VOLUME` of the same: a cap of a
   torus 0.08 across and 3e-4 high, left standing proud of a prism, has no mesh point inside its
   boundary at any retry, so both its faces mesh alike and the sign was rounding noise
-  (`VoidOutside`). `void_shells` and `shell_spans` read the same sign.
+  (`VoidOutside`). On the finest retry a shell whose mesh's volume is within the mesh's chord
+  tolerance times its area takes the exact integral the same way, since no mesh that coarse can
+  tell its sign: the lens a sphere lying along a torus's inner equator 1.3e-5 off its axis has in
+  common with it, 7.2e-7 in volume and 0.23 in area, meshed to a negative volume at every retry
+  (-7e-5 at its default tolerance) and was refused as `VoidOutside`. `void_shells`
+  and `shell_spans` read the sign as the first retry does.
 - Lumps (`topology/lumps.rs`) are checked by probes exactly on each shell: the material depth of the
   other shells (outward +1, voids −1, by mesh parity) must be 0 on a lump and 1 on a void. A probe
   within `DEVIATION_ALLOWANCE` times another shell's mesh deviation is touching and decides
@@ -438,7 +443,12 @@ paths:
   within `BOUNDARY_NOISE` (1e-10) of the largest density seen so far times its length
   (`Tolerance::noise`; strips have none). Without it a thin sphere lens (a sphere 1.6e-4 off centre
   in a torus's inner equator) bisected to depth 30 at every such turn, spent the budget and went to
-  the mesh, which read its mass 8e-3 off in 474. Every evaluation is counted in the `tally`:
+  the mesh, which read its mass 8e-3 off in 474. Every piece, strips included, also accepts an error
+  within `PARAMETER_ROUNDING` (8 ulps) of its middle parameter times the spread of its samples, the
+  noise of evaluating at parameters rounded to f64: an intersection edge 25 long whose ends turn
+  round within 4e-6 (the lens of a sphere 1.3e-5 off a torus's inner equator) changes its density
+  over less than 1e-9 of its parameter there, and those pieces bisected to the parameter's last
+  bit, spent the budget and left the lens to its mesh. Every evaluation is counted in the `tally`:
   `measure/swept_tests.rs` holds a 1 mm round pipe along three helix turns to 800 thousand (about
   751), along three turns of a flat spiral to 1.6 million (1.5) and a threaded M4×20 shaft to 650
   thousand (615), none meshed, the pipes' volumes within 1e-6 of their analytic ones (the path's own

@@ -1,6 +1,6 @@
 use std::{cell::Cell, f64::consts::PI};
 
-use caditor_geometry::{Maths, Vector3};
+use caditor_geometry::{Maths, Vector3, larger};
 
 use crate::{interval::Interval, tally};
 
@@ -41,6 +41,7 @@ const MAX_DEPTH: usize = 30;
 pub(crate) const KRONROD_EVALUATIONS: usize = 15;
 const MAX_STEPS: usize = 4096;
 const SLIVER: f64 = 1e-9;
+const PARAMETER_ROUNDING: f64 = 8.0 * f64::EPSILON;
 const NEWTON_STEPS: usize = 64;
 const NODE_STEP: f64 = 1e-16;
 pub(crate) const QUARTIC_RULE: [(f64, f64); 3] = [
@@ -65,19 +66,23 @@ impl Tolerance {
         }
     }
 
-    fn accepts(&self, error: &Values, magnitude: &Values, share: f64, noise: &Values) -> bool {
-        let reach = magnitude.first().copied().unwrap_or(0.0);
-        error
+    fn accepts(&self, found: &Estimate, share: f64, noise: &Values) -> bool {
+        let reach = found.magnitude.first().copied().unwrap_or(0.0);
+        found
+            .error
             .iter()
-            .zip(magnitude)
+            .zip(&found.magnitude)
             .zip(self.scales.iter().zip(&self.floor))
-            .zip(noise)
-            .all(|(((error, magnitude), (scale, floor)), noise)| {
-                let allowed = (self.relative * magnitude.max(reach * scale))
-                    .max(floor * share)
-                    .max(self.noise * noise);
-                *error <= allowed
-            })
+            .zip(noise.iter().zip(&found.rounding))
+            .all(
+                |(((error, magnitude), (scale, floor)), (noise, rounding))| {
+                    let allowed = (self.relative * magnitude.max(reach * scale))
+                        .max(floor * share)
+                        .max(self.noise * noise)
+                        .max(*rounding);
+                    *error <= allowed
+                },
+            )
     }
 }
 
@@ -119,6 +124,7 @@ struct Estimate {
     kronrod: Values,
     error: Values,
     magnitude: Values,
+    rounding: Values,
 }
 
 fn estimate(piece: Interval, integrand: &mut impl FnMut(f64) -> Values) -> Estimate {
@@ -127,6 +133,8 @@ fn estimate(piece: Interval, integrand: &mut impl FnMut(f64) -> Values) -> Estim
     let mut kronrod = [0.0; COMPONENTS];
     let mut gauss = [0.0; COMPONENTS];
     let mut magnitude = [0.0; COMPONENTS];
+    let mut least = [f64::INFINITY; COMPONENTS];
+    let mut most = [f64::NEG_INFINITY; COMPONENTS];
 
     for ((node, kronrod_weight), gauss_weight) in
         KRONROD_NODES.iter().zip(KRONROD_WEIGHTS).zip(GAUSS_WEIGHTS)
@@ -135,6 +143,10 @@ fn estimate(piece: Interval, integrand: &mut impl FnMut(f64) -> Values) -> Estim
             add(&mut kronrod, &values, kronrod_weight);
             add(&mut gauss, &values, gauss_weight);
             add(&mut magnitude, &values.map(f64::abs), kronrod_weight);
+            for ((low, high), value) in least.iter_mut().zip(most.iter_mut()).zip(values) {
+                *low = -larger(-*low, -value);
+                *high = larger(*high, value);
+            }
         };
 
         take(integrand(middle + half * node));
@@ -148,10 +160,17 @@ fn estimate(piece: Interval, integrand: &mut impl FnMut(f64) -> Values) -> Estim
         let gauss = gauss.get(index).copied().unwrap_or(0.0);
         (kronrod - gauss).abs() * half
     });
+    let resolution = PARAMETER_ROUNDING * middle.abs().max(half);
+    let rounding = std::array::from_fn(|index| {
+        let low = least.get(index).copied().unwrap_or(0.0);
+        let high = most.get(index).copied().unwrap_or(0.0);
+        (high - low) * resolution
+    });
     Estimate {
         kronrod: scaled(&kronrod, half),
         error,
         magnitude: scaled(&magnitude, half),
+        rounding,
     }
 }
 
@@ -194,12 +213,7 @@ pub(crate) fn integrate(
         }
 
         let noise = peak_density.map(|density| density * piece.length());
-        let accepted = tolerance.accepts(
-            &found.error,
-            &found.magnitude,
-            piece.length() / width,
-            &noise,
-        );
+        let accepted = tolerance.accepts(&found, piece.length() / width, &noise);
         let halves = (
             Interval::new(piece.start(), piece.middle()),
             Interval::new(piece.middle(), piece.end()),

@@ -19,7 +19,6 @@ use crate::{
         },
         wrap_into,
     },
-    interval::Interval,
     surface::Surface,
     tolerance::LINEAR_RESOLUTION,
 };
@@ -32,6 +31,7 @@ const TOUCH_SEARCH_SINE: f64 = 0.05;
 const STOP_SINE: f64 = 1e-6;
 const FAR_STOP_SINE: f64 = 1e-8;
 const PASSING_GAP: f64 = STOP_SINE * STOP_SINE;
+const MET_GAP: f64 = 1e-3 * LINEAR_RESOLUTION;
 const SEED_MERGE: f64 = 1e-7;
 const COVERED_SINE: f64 = 0.2;
 const ON_BRANCH: f64 = 10.0 * LINEAR_RESOLUTION;
@@ -159,6 +159,15 @@ impl<'a> Tracer<'a> {
         Some(Seed { contact, sine })
     }
 
+    fn on_both(&self, contact: &Contact) -> bool {
+        let [first, second] = self.surfaces();
+        let [first_uv, second_uv] = contact.uv;
+        first
+            .point_at(first_uv)
+            .distance(second.point_at(second_uv))
+            <= MET_GAP
+    }
+
     fn hint_seed(&self, point: Point3) -> Option<Seed> {
         let [first, second] = self.patches;
 
@@ -187,7 +196,9 @@ impl<'a> Tracer<'a> {
                     .point_at(first)
                     .lerp(b.surface().point_at(second), 0.5),
             };
-            let seed = match refine_contact(surfaces, uv, Constraint::Free) {
+            let seed = match refine_contact(surfaces, uv, Constraint::Free)
+                .filter(|contact| self.on_both(contact))
+            {
                 Some(contact) => self.seed_at(contact),
                 None => self
                     .seed_at(fallback)
@@ -448,45 +459,17 @@ impl<'a> Tracer<'a> {
     }
 
     fn distance_to_branches(&self, point: Point3) -> f64 {
-        let mut best = f64::INFINITY;
-
-        for (curve, bounds) in &self.curves {
-            if !boxes_overlap(bounds, &Aabb::from_point(point), ON_BRANCH) {
-                continue;
-            }
-
-            let Curve::Intersection(intersection) = curve else {
-                continue;
-            };
-            let nodes = intersection.nodes();
-            let mut order: [(usize, f64); 2] = [(0, f64::INFINITY); 2];
-
-            for (index, node) in nodes.iter().enumerate() {
-                let distance = node.point.distance_squared(point);
-                let [best, second] = order;
-                if distance < best.1 {
-                    order = [(index, distance), best];
-                } else if distance < second.1 {
-                    order = [best, (index, distance)];
-                }
-            }
-            for (nearest, _) in order {
-                let low = nodes
-                    .get(nearest.saturating_sub(2))
-                    .map_or(0.0, |node| node.parameter);
-                let high = nodes
-                    .get((nearest + 2).min(nodes.len().saturating_sub(1)))
-                    .map_or(low, |node| node.parameter);
-
-                let Some(range) = Interval::new(low, high) else {
-                    continue;
+        self.curves
+            .iter()
+            .filter(|(_, bounds)| boxes_overlap(bounds, &Aabb::from_point(point), ON_BRANCH))
+            .filter_map(|(curve, _)| {
+                let Curve::Intersection(intersection) = curve else {
+                    return None;
                 };
-                let parameter = curve.closest_parameter(point, range);
-
-                best = best.min(curve.point(parameter).distance(point));
-            }
-        }
-        best
+                let parameter = curve.closest_parameter(point, intersection.domain());
+                Some(curve.point(parameter).distance(point))
+            })
+            .fold(f64::INFINITY, f64::min)
     }
 
     fn step(
