@@ -124,11 +124,11 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Sketch solver
 
-- [low · hard] A sketch with a closed degree-one spline (a polygon of its control points) and a
-  `Distance` dimension from it to another curve moves by 0.4 mm when solved again from its own
-  result (seed 1555 of `a_solved_sketch_of_splines_of_chosen_degrees_does_not_move_when_solved_again`
-  with `regraded` allowed degree one for closed splines, which it no longer does: `regraded`
-  gives a closed spline at least degree two). The cause was not worked out.
+- [low · hard] A closed knotted spline whose spans run from 9e-111 to 5.7e192, held 11.5 mm from
+  a point that is also a control point of an open degree-one spline, moves by 9.8 mm when solved
+  again from its own result (seed 9747 of
+  `a_solved_sketch_of_splines_of_chosen_degrees_does_not_move_when_solved_again`, so
+  `CADITOR_CASES` stays under it). The cause was not worked out.
 - [low · hard] An open centripetal fit spline through three coincident points and a fourth, held a
   distance from a line, still moves by up to 1e-4 mm when solved again from its own result for
   about one rounding in fifty of its inputs by up to three ulps

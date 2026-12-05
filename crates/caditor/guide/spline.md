@@ -87,6 +87,9 @@ more than its degree above three), up to degree 25; splines through fit points a
 degree to choose and the command says so. An assistant over [MCP](mcp) draws a spline of any degree,
 open or closed, or sets one with `spline_degree`. Trimming, extending, adding control points and
 extruding keep the degree, and trimming a closed spline opens it into a spline of the same degree.
+A distance from a spline of degree one to a point, line or circle measures from its nearest corner,
+and solving moves that corner to the distance rather than turning a side to face what it is
+measured from.
 
 A spline drawn by control points shows its control polygon dashed while its sketch is edited;
 {command:view.toggle_control_polygons} hides or shows it. A spline through fit points shows none,

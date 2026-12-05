@@ -202,11 +202,17 @@ fn misses_a_measured_distance(
     values: &[f64],
 ) -> Option<Unsettled> {
     let moved = sketch.with_values(system, values);
-    let misses: Vec<(ConstraintId, f64)> = system
+    let measured: BTreeSet<ConstraintId> = system
         .parameters
         .keys()
+        .chain(system.corners.keys())
+        .copied()
+        .collect();
+
+    let misses: Vec<(ConstraintId, f64)> = measured
+        .into_iter()
         .rev()
-        .filter_map(|id| Some((*id, miss_of_its_measure(&moved, dimensions, *id)?)))
+        .filter_map(|id| Some((id, miss_of_its_measure(&moved, dimensions, id)?)))
         .collect();
     let worst = misses.iter().map(|(_, miss)| *miss).fold(0.0, larger);
     (!misses.is_empty()).then(|| Unsettled {

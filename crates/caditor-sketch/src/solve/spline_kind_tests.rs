@@ -460,9 +460,7 @@ fn shift_between(first: &Sketch, second: &Sketch) -> f64 {
         .fold(0.0, f64::max)
 }
 
-#[test]
-fn a_dimensioned_gap_from_a_closed_spline_to_a_line_is_the_one_measured_and_stays_when_solved_again()
- {
+fn closed_spline_held_from_a_line(degree: Option<usize>) -> (Sketch, Constraint) {
     let mut sketch = Sketch::new(Plane::XY);
 
     let spline = sketch.add_spline_of(
@@ -522,14 +520,150 @@ fn a_dimensioned_gap_from_a_closed_spline_to_a_line_is_the_one_measured_and_stay
         .unwrap();
     let constraint = sketch.constraint(gap).unwrap().clone();
 
-    let solved = solve(&sketch).unwrap();
+    if let Some(degree) = degree {
+        sketch.set_spline_degree(spline, degree).unwrap();
+    }
+    (sketch, constraint)
+}
+
+fn held_gap_stays_when_solved_again(sketch: &Sketch, constraint: &Constraint, largest: f64) {
+    let solved = solve(sketch).unwrap();
     let again = solved
         .geometry
         .solve_from(&no_parameters, &|| false, &[], Some(&solved.memo))
         .unwrap();
 
-    assert!((solved.geometry.measured(&constraint).unwrap() - 8.5001).abs() < 1e-5);
-    assert!(shift_between(&solved.geometry, &again.geometry) < 1e-5);
+    assert!((solved.geometry.measured(constraint).unwrap() - 8.5001).abs() < 1e-5);
+    assert!(shift_between(&solved.geometry, &again.geometry) < largest);
+}
+
+#[test]
+fn a_dimensioned_gap_from_a_closed_spline_to_a_line_is_the_one_measured_and_stays_when_solved_again()
+ {
+    let (sketch, constraint) = closed_spline_held_from_a_line(None);
+
+    held_gap_stays_when_solved_again(&sketch, &constraint, 1e-5);
+}
+
+#[test]
+fn a_gap_from_a_closed_polygon_spline_to_a_line_it_crosses_stays_when_solved_again() {
+    let (sketch, constraint) = closed_spline_held_from_a_line(Some(1));
+
+    held_gap_stays_when_solved_again(&sketch, &constraint, MICROMETRE);
+}
+
+type AddedEntity = fn(&mut Sketch) -> EntityId;
+
+fn polygon_kinds() -> [SplineKind; 3] {
+    [
+        SplineKind::Graded {
+            degree: 1,
+            spans: vec![0.25; 4],
+            closed: true,
+        },
+        SplineKind::Graded {
+            degree: 1,
+            spans: vec![1.0, 2.0, 3.0, 5.0],
+            closed: true,
+        },
+        SplineKind::Graded {
+            degree: 1,
+            spans: vec![1.0, 4.0, 2.0],
+            closed: false,
+        },
+    ]
+}
+
+fn polygon_dimensioned_from(
+    kind: SplineKind,
+    other: impl FnOnce(&mut Sketch) -> EntityId,
+    value: f64,
+) -> (Sketch, Constraint) {
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let points = [
+        Point2::new(10.0, 5.0),
+        Point2::new(12.0, 15.0),
+        Point2::new(0.0, 14.0),
+        Point2::new(0.0, 5.0),
+    ]
+    .map(|position| sketch.add_point(position))
+    .to_vec();
+    let spline = sketch.insert(Entity::Spline { points, kind }).unwrap();
+    let other = other(&mut sketch);
+
+    let gap = sketch
+        .add_constraint(Constraint::Distance {
+            from: spline,
+            to: other,
+            value: millimetres(value),
+        })
+        .unwrap();
+
+    let constraint = sketch.constraint(gap).unwrap().clone();
+    (sketch, constraint)
+}
+
+fn add_circle(sketch: &mut Sketch) -> EntityId {
+    let center = sketch.add_point(Point2::new(13.0, 1.0));
+
+    sketch
+        .insert(Entity::Circle {
+            center,
+            radius: 1.0,
+        })
+        .unwrap()
+}
+
+#[test]
+fn a_polygon_spline_at_its_distance_from_a_corner_is_not_moved_by_solving() {
+    for kind in polygon_kinds() {
+        let others: [(AddedEntity, f64); 3] = [
+            (|sketch| sketch.add_point(Point2::new(13.0, 1.0)), 5.0),
+            (add_circle, 4.0),
+            (
+                |sketch| sketch.add_line(Point2::new(-5.0, 0.0), Point2::new(20.0, 0.0)),
+                5.0,
+            ),
+        ];
+
+        for (other, value) in others {
+            let (sketch, constraint) = polygon_dimensioned_from(kind.clone(), other, value);
+
+            let solved = solve(&sketch).unwrap();
+            let again = solved
+                .geometry
+                .solve_from(&no_parameters, &|| false, &[], Some(&solved.memo))
+                .unwrap();
+
+            assert!((sketch.measured(&constraint).unwrap() - value).abs() < EXACT);
+            assert!(shift_between(&sketch, &solved.geometry) < EXACT);
+            assert!(shift_between(&solved.geometry, &again.geometry) < EXACT);
+        }
+    }
+}
+
+#[test]
+fn a_polygon_spline_short_of_its_distance_from_a_line_moves_its_corner_out_alone() {
+    for kind in polygon_kinds() {
+        let (sketch, constraint) = polygon_dimensioned_from(
+            kind,
+            |sketch| sketch.add_line(Point2::new(-5.0, 0.0), Point2::new(20.0, 2.0)),
+            4.0,
+        );
+
+        let short = 4.0 - sketch.measured(&constraint).unwrap();
+
+        let solved = solve(&sketch).unwrap();
+        let again = solved
+            .geometry
+            .solve_from(&no_parameters, &|| false, &[], Some(&solved.memo))
+            .unwrap();
+
+        assert!((solved.geometry.measured(&constraint).unwrap() - 4.0).abs() < EXACT);
+        assert!(shift_between(&sketch, &solved.geometry) <= short);
+        assert!(shift_between(&solved.geometry, &again.geometry) < EXACT);
+    }
 }
 
 #[test]

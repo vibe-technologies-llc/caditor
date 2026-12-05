@@ -19,7 +19,7 @@ use crate::{
             RadiusHandle, SplineHandle, fallback_direction, value,
         },
         numeric::Component,
-        spline::not_joined,
+        spline::{HeldCorner, not_joined},
     },
     text::TextSize,
 };
@@ -34,6 +34,7 @@ pub(crate) struct System {
     pub fixed_radii: BTreeMap<EntityId, f64>,
     pub radius_variables: BTreeSet<usize>,
     pub parameters: BTreeMap<ConstraintId, Vec<usize>>,
+    pub corners: BTreeMap<ConstraintId, HeldCorner>,
     pub parameter_variables: BTreeSet<usize>,
     pub wrapping_parameters: BTreeSet<usize>,
     pub entity_variables: BTreeMap<EntityId, Vec<usize>>,
@@ -111,6 +112,7 @@ impl System {
             radii,
             fixed_radii,
             parameters: BTreeMap::new(),
+            corners: BTreeMap::new(),
             parameter_variables: BTreeSet::new(),
             wrapping_parameters: BTreeSet::new(),
             entity_variables: BTreeMap::new(),
@@ -194,6 +196,11 @@ impl System {
         let joints = OnceCell::new();
 
         for (id, constraint) in sketch.active_constraints() {
+            if let Some(held) = system.held_corner(sketch, constraint, dimensions.dimension(id))? {
+                system.corners.insert(id, held);
+                continue;
+            }
+
             let mut starts = system.pair_parameter_start(sketch, &joints, constraint)?;
 
             if starts.is_empty() {
@@ -806,6 +813,10 @@ impl System {
             },
             Constraint::Distance { from, to, .. } => {
                 let value = dimension()?;
+
+                if let Some(held) = self.corners.get(&id) {
+                    return self.corner_distance(sketch, *held, value);
+                }
                 match (role(from)?, role(to)?) {
                     (Role::Point, Role::Point) => {
                         let (from, to) = (self.point(from)?, self.point(to)?);

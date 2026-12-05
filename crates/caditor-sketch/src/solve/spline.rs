@@ -24,6 +24,7 @@ use crate::{
 };
 
 const SAMPLES_PER_SPAN: usize = 16;
+const POLYGON_DEGREE: usize = 1;
 const REFINEMENTS: usize = 32;
 const TIE: f64 = 1e-9;
 const SETTLED_AT_END: f64 = 1e-9;
@@ -43,7 +44,119 @@ enum Wanted {
     Touching,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct HeldCorner {
+    corner: PointHandle,
+    other: EntityId,
+}
+
 impl System {
+    pub(super) fn held_corner(
+        &self,
+        sketch: &Sketch,
+        constraint: &Constraint,
+        value: Option<f64>,
+    ) -> Result<Option<HeldCorner>, SketchError> {
+        let Constraint::Distance { from, to, .. } = *constraint else {
+            return Ok(None);
+        };
+
+        let (spline, other) = match (sketch.role(from), sketch.role(to)) {
+            (Some(Role::Spline), Some(Role::Point | Role::Line | Role::Circular)) => (from, to),
+            (Some(Role::Point | Role::Line | Role::Circular), Some(Role::Spline)) => (to, from),
+            _ => return Ok(None),
+        };
+        let Some(handle) = self
+            .splines
+            .get(&spline)
+            .filter(|handle| handle.degree == POLYGON_DEGREE)
+        else {
+            return Ok(None);
+        };
+
+        let start = if sketch.role(other) == Some(Role::Point) {
+            let point = self.point(other)?;
+            let on_it = value.is_none_or(|value| {
+                value.abs() <= self.span_context(point, point, value).degenerate_length
+            });
+
+            if on_it {
+                return Ok(None);
+            }
+            self.closest_parameter(sketch, spline, point.at(&self.values))?
+        } else {
+            self.touching_start(sketch, spline, other)?
+        };
+        Ok(corner_at(handle, start).map(|corner| HeldCorner { corner, other }))
+    }
+
+    pub(super) fn corner_distance(
+        &self,
+        sketch: &Sketch,
+        HeldCorner { corner, other }: HeldCorner,
+        value: f64,
+    ) -> Result<Vec<Form>, SketchError> {
+        let values = &self.values;
+        let at = corner.at(values);
+
+        match sketch.role(other) {
+            Some(Role::Line) => {
+                let line = self.line(sketch, other)?;
+                let anchor = line.start.at(values);
+
+                let normal = fallback_direction(line.end.at(values) - anchor).perp();
+                let (side, value) = self
+                    .gap_contact(value)
+                    .side_and_value(normal.dot(at - anchor));
+
+                Ok(vec![Form::LineDistance {
+                    point: corner,
+                    line,
+                    side,
+                    value,
+                }])
+            }
+            Some(Role::Circular) => {
+                let circle = self.circle(sketch, other)?;
+                let center = circle.center.at(values);
+
+                let (side, value) = self
+                    .gap_contact(value)
+                    .side_and_value(at.distance(center) - circle.radius(values));
+
+                Ok(vec![Form::CircleDistance {
+                    point: corner,
+                    circle,
+                    fallback: fallback_direction(at - center),
+                    side,
+                    value,
+                }])
+            }
+            _ => {
+                let point = self.point(other)?;
+                Ok(vec![Form::PointDistance {
+                    from: point,
+                    to: corner,
+                    fallback: self.initial_direction(point, corner),
+                    value,
+                }])
+            }
+        }
+    }
+
+    fn gap_contact(&self, value: f64) -> Contact {
+        let size = self.span_context(
+            PointHandle::Fixed(Point2::ZERO),
+            PointHandle::Fixed(Point2::ZERO),
+            value,
+        );
+        if value.abs() <= size.degenerate_length {
+            Contact::Touching
+        } else {
+            Contact::Apart(value)
+        }
+    }
+
     pub(super) fn parameter_start(
         &self,
         sketch: &Sketch,
@@ -378,17 +491,7 @@ impl System {
         parameter: usize,
         value: f64,
     ) -> Result<Vec<Form>, SketchError> {
-        let size = self.span_context(
-            PointHandle::Fixed(Point2::ZERO),
-            PointHandle::Fixed(Point2::ZERO),
-            value,
-        );
-        let contact = if value.abs() <= size.degenerate_length {
-            Contact::Touching
-        } else {
-            Contact::Apart(value)
-        };
-        self.spline_contact(sketch, (spline, other), parameter, contact)
+        self.spline_contact(sketch, (spline, other), parameter, self.gap_contact(value))
     }
 
     fn spline_contact(
@@ -1165,11 +1268,19 @@ fn start_on(
         .saturating_sub(curve.degree())
         .max(1);
     let count = spans * SAMPLES_PER_SPAN;
-    let samples: Vec<(f64, f64)> = (0..=count)
-        .map(|index| {
-            let parameter = index as f64 / count as f64;
-            (parameter, signed(curve.point_at(parameter)))
-        })
+    let corners = corners_of(curve);
+
+    let mut parameters: Vec<f64> = (0..=count)
+        .map(|index| index as f64 / count as f64)
+        .chain(corners.iter().copied())
+        .collect();
+
+    parameters.sort_by(f64::total_cmp);
+    parameters.dedup();
+
+    let samples: Vec<(f64, f64)> = parameters
+        .into_iter()
+        .map(|parameter| (parameter, signed(curve.point_at(parameter))))
         .collect();
     let size = polygon_size(curve);
 
@@ -1195,11 +1306,14 @@ fn start_on(
         })
         .map(|(parameter, stationary)| {
             let [tangent, _] = curve.derivatives(parameter);
+            let corner = corners.contains(&parameter);
+
             Candidate {
                 parameter,
-                stationary,
+                stationary: stationary || corner,
                 distance: signed(curve.point_at(parameter)).abs(),
                 turning: tangent.length() > TIE * size,
+                corner,
             }
         })
         .collect();
@@ -1219,6 +1333,7 @@ fn start_on(
         .min_by(|a, b| {
             b.turning
                 .cmp(&a.turning)
+                .then(b.corner.cmp(&a.corner))
                 .then(a.distance.total_cmp(&b.distance))
         })
         .map_or(0.0, |found| found.parameter)
@@ -1229,6 +1344,32 @@ struct Candidate {
     stationary: bool,
     distance: f64,
     turning: bool,
+    corner: bool,
+}
+
+fn corners_of(curve: &BSpline) -> Vec<f64> {
+    if curve.degree() != POLYGON_DEGREE {
+        return Vec::new();
+    }
+
+    let mut corners: Vec<f64> = curve
+        .knots()
+        .iter()
+        .copied()
+        .filter(|knot| (0.0..=1.0).contains(knot))
+        .collect();
+
+    corners.dedup();
+    corners
+}
+
+fn corner_at(handle: &SplineHandle, parameter: f64) -> Option<PointHandle> {
+    let index = handle
+        .knots
+        .iter()
+        .skip(1)
+        .position(|knot| *knot == parameter)?;
+    handle.points.get(index).copied()
 }
 
 fn polygon_size(curve: &BSpline) -> f64 {

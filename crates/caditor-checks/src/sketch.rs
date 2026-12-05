@@ -12,7 +12,6 @@ const MOST_SHAPES: usize = 8;
 const MOST_CONSTRAINTS: usize = 12;
 const MOST_SPLINE_POINTS: usize = 5;
 const MOST_CORNERS: usize = 5;
-const CLOSED_FEWEST_DEGREE: usize = 2;
 pub(crate) const STRANGE_LENGTHS: [f64; 4] = [0.0, -1.0, 1e-9, 2e6];
 
 pub fn no_parameters(_: ParameterId) -> std::result::Result<Quantity, EvalError> {
@@ -287,11 +286,7 @@ pub fn regraded(input: &mut Unstructured, sketch: &Sketch) -> Result<Sketch> {
             Entity::Spline {
                 points,
                 kind: SplineKind::Control { closed: true },
-            } => Some((
-                id,
-                CLOSED_FEWEST_DEGREE,
-                SplineKind::most_looped_degree(points.len()),
-            )),
+            } => Some((id, 1, SplineKind::most_looped_degree(points.len()))),
             _ => None,
         })
         .collect();

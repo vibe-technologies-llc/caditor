@@ -264,6 +264,18 @@ paths:
   `TIE`) one with a non-vanishing first derivative wins, and where it vanishes a tangency uses the
   second derivative, never a fixed fallback. A step pushing a parameter already at an end of its
   range further out is retaken with it held.
+- A degree-one spline is a polyline whose corners (its ends included) are its control points: there
+  the distance to anything turns with no stationary point and the tangent jumps. So the starts
+  also sample its knots (`corners_of`), a corner counts as stationary, and among starts equally
+  near a corner wins (a side parallel to a line ties with its ends). A `Distance` from such a
+  spline to a point, line or circle starting at a corner takes no parameter: it is the plain
+  distance from that control point (`HeldCorner` in `System::corners`, as `PointDistance`,
+  `LineDistance` or `CircleDistance`), re-measured after the solve like a parameter's. The
+  tangency forms there would square the side after the corner to the gap, turning a polygon
+  already at its distance by tens of millimetres, and solved again from its own result a start on
+  the far corner of the side the first solve squared took the next side's tangent and turned it
+  again. A point distance of zero is a point on the spline and keeps its parameter, and a tangent
+  keeps its forms.
 - A parameter is a variable the solve may slide along its curve, so it can settle at a stationary
   point other than the one the dimension means (the far bulge of a closed spline instead of the
   nearest). After a solve, a distance from a spline, a tangent between a spline and a line or
