@@ -482,7 +482,7 @@ relative to the extent.
     (`a_closed_spline_lying_all_along_another_is_cut_by_the_axes_alone_in_bounded_work`).
   - A stretch shorter than two sample steps of both splines (a short span two cubics share with
     equal knots, or a short piece of one that is a span of the other) holds no such run, so it is
-    found from the splines' polynomial pieces (`intersect::shared_pieces`). Two piecewise
+    found from the splines' polynomial pieces (`intersect::Pieces::shared_stretches`). Two piecewise
     polynomial curves coinciding along a stretch can part only at a knot of one of them, so each
     spline is split at its own knots and at the other's knots that lie on it (`piece_breaks`, each
     met by Newton from the chord pass's seed), and a run of consecutive pieces outside every
@@ -498,6 +498,21 @@ relative to the extent.
     (`two_splines_sharing_one_short_span_meet_at_its_ends`,
     `splines_with_other_knots_sharing_a_short_piece_meet_at_its_ends`,
     `splines_sharing_one_short_span_trim_and_break_each_other_at_its_ends`).
+  - A run of samples parting from the other spline is cut at the same breaks when the two truly
+    share the stretch it ends on (`Pieces::parted_at_breaks`): from the run's tolerance edge it
+    goes inward to the first break where the gap is within `COINCIDENT_FRACTION` (1e-4) of the
+    tolerance, and if every probe of the piece inside that break lies that close too, the run is
+    cut there, its reach and brackets kept, as a short stretch's are. That bound is 1e-11 of the
+    extent, far above the rounding between two copies of one piece (about 1e-15) and far below
+    the tolerance, so cubics with equal knots and control points over several spans, parting
+    slowly after a knot, are cut at that knot instead of about 0.2 mm on, while two curves that
+    only stay within the tolerance of each other (an offset by less than it, a refit) are that
+    close on no piece and keep the cut at the tolerance edge: moving theirs to a break could move
+    it by a whole span
+    (`splines_parting_slowly_from_a_long_shared_stretch_meet_at_its_knots`,
+    `an_offset_pair_parting_slowly_is_still_met_where_it_leaves_the_tolerance`,
+    `splines_parting_slowly_from_a_long_shared_stretch_trim_and_break_each_other_at_its_knots`).
+    It costs one closest-point search per break walked over, plus the probes of one piece.
   - Dropped: `Equal` on a shortened line (kept only by the fillet and chamfer, below); `ArcLength`
     and `Sweep` on a shortened or extended arc (`keeps_sweep`; the sketch fillet does the same); any
     distance dimension between the two old ends or points joined to them by `Coincident`.

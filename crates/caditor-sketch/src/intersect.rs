@@ -18,6 +18,7 @@ const TOUCH_REFINEMENTS: usize = 32;
 const ELLIPSE_SAMPLES: usize = 256;
 const MIN_OVERLAP_INTERVALS: usize = 2;
 const PROBES_PER_DEGREE: usize = 2;
+const COINCIDENT_FRACTION: f64 = 1e-4;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Shape {
@@ -859,87 +860,141 @@ fn spline_overlaps(along: Sampled, other: Sampled, tolerance: f64) -> Vec<Overla
         .map(|(&(parameter, _), &seed)| (parameter, gap(parameter, seed)))
         .collect();
 
-    let mut overlaps = overlaps_in(&sampled, &value, tolerance);
+    let pieces = Pieces::of(along, other, tolerance);
+    let mut overlaps: Vec<Overlap> = overlaps_in(&sampled, &value, tolerance)
+        .into_iter()
+        .map(|run| pieces.parted_at_breaks(run, &value, tolerance))
+        .collect();
 
-    let shared = shared_pieces(along, other, (&sampled, &value), &overlaps, tolerance);
+    let shared = pieces.shared_stretches(along, (&sampled, &value), &overlaps, tolerance);
 
     overlaps.extend(shared);
     overlaps
 }
 
-fn shared_pieces(
-    along: Sampled,
-    other: Sampled,
-    (sampled, value): (&[(f64, f64)], &impl Fn(f64) -> f64),
-    runs: &[Overlap],
-    tolerance: f64,
-) -> Vec<Overlap> {
-    let probes = (along.spline.degree().max(other.spline.degree()) + 1) * PROBES_PER_DEGREE;
-    let lies_on_other = |&(from, to): &(f64, f64)| {
-        let in_a_run = runs
-            .iter()
-            .any(|run| run.bracket_from <= to && from <= run.bracket_to);
-        !in_a_run
-            && (0..=probes)
-                .all(|probe| value(from + (to - from) * probe as f64 / probes as f64) <= tolerance)
-    };
-    let breaks = piece_breaks(along, other, tolerance);
-    let mut stretches: Vec<(f64, f64)> = Vec::new();
+struct Pieces {
+    breaks: Vec<f64>,
+    probes: usize,
+}
 
-    for (from, to) in breaks
-        .windows(2)
-        .filter_map(|pair| match *pair {
-            [from, to] => Some((from, to)),
-            _ => None,
-        })
-        .filter(lies_on_other)
-    {
-        match stretches.last_mut() {
-            Some(stretch) if stretch.1 == from => stretch.1 = to,
-            _ => stretches.push((from, to)),
+impl Pieces {
+    fn of(along: Sampled, other: Sampled, tolerance: f64) -> Self {
+        Self {
+            breaks: piece_breaks(along, other, tolerance),
+            probes: (along.spline.degree().max(other.spline.degree()) + 1) * PROBES_PER_DEGREE,
         }
     }
 
-    let parted_before = |from: f64| {
-        let below = sampled.partition_point(|(parameter, _)| *parameter < from);
-        sampled
-            .get(..below)
-            .unwrap_or_default()
-            .iter()
-            .rev()
-            .find(|(_, gap)| *gap > tolerance)
-            .map_or(from, |(parameter, _)| *parameter)
-    };
-    let parted_after = |to: f64| {
-        let above = sampled.partition_point(|(parameter, _)| *parameter <= to);
-        sampled
-            .get(above..)
-            .unwrap_or_default()
-            .iter()
-            .find(|(_, gap)| *gap > tolerance)
-            .map_or(to, |(parameter, _)| *parameter)
-    };
-    stretches
-        .into_iter()
-        .filter(|(from, to)| {
-            along
-                .spline
-                .point_at(*from)
-                .distance(along.spline.point_at(*to))
-                > tolerance
+    fn pairs(&self) -> impl DoubleEndedIterator<Item = (f64, f64)> {
+        self.breaks.windows(2).filter_map(|pair| match *pair {
+            [from, to] => Some((from, to)),
+            _ => None,
         })
-        .map(|(from, to)| {
-            let (bracket_from, bracket_to) = (parted_before(from), parted_after(to));
-            Overlap {
-                from,
-                to,
-                bracket_from,
-                bracket_to,
-                reach_from: overlap_edge(value, from, bracket_from, tolerance),
-                reach_to: overlap_edge(value, to, bracket_to, tolerance),
+    }
+
+    fn within(&self, (from, to): (f64, f64), value: &impl Fn(f64) -> f64, bound: f64) -> bool {
+        (0..=self.probes)
+            .all(|probe| value(from + (to - from) * probe as f64 / self.probes as f64) <= bound)
+    }
+
+    fn parted_at_breaks(
+        &self,
+        run: Overlap,
+        value: &impl Fn(f64) -> f64,
+        tolerance: f64,
+    ) -> Overlap {
+        let coincident = tolerance * COINCIDENT_FRACTION;
+        let shared_piece = |piece: (f64, f64)| self.within(piece, value, coincident);
+
+        let from = (run.bracket_from < run.from)
+            .then(|| {
+                self.pairs()
+                    .filter(|&(from, _)| run.from <= from && from < run.to)
+                    .find(|&(from, _)| value(from) <= coincident)
+                    .filter(|&piece| shared_piece(piece))
+                    .map(|(from, _)| from)
+            })
+            .flatten();
+        let to = (run.to < run.bracket_to)
+            .then(|| {
+                self.pairs()
+                    .rev()
+                    .filter(|&(_, to)| run.from < to && to <= run.to)
+                    .find(|&(_, to)| value(to) <= coincident)
+                    .filter(|&piece| shared_piece(piece))
+                    .map(|(_, to)| to)
+            })
+            .flatten();
+        Overlap {
+            from: from.unwrap_or(run.from),
+            to: to.unwrap_or(run.to),
+            ..run
+        }
+    }
+
+    fn shared_stretches(
+        &self,
+        along: Sampled,
+        (sampled, value): (&[(f64, f64)], &impl Fn(f64) -> f64),
+        runs: &[Overlap],
+        tolerance: f64,
+    ) -> Vec<Overlap> {
+        let lies_on_other = |&(from, to): &(f64, f64)| {
+            let in_a_run = runs
+                .iter()
+                .any(|run| run.bracket_from <= to && from <= run.bracket_to);
+            !in_a_run && self.within((from, to), value, tolerance)
+        };
+        let mut stretches: Vec<(f64, f64)> = Vec::new();
+
+        for (from, to) in self.pairs().filter(lies_on_other) {
+            match stretches.last_mut() {
+                Some(stretch) if stretch.1 == from => stretch.1 = to,
+                _ => stretches.push((from, to)),
             }
-        })
-        .collect()
+        }
+
+        let parted_before = |from: f64| {
+            let below = sampled.partition_point(|(parameter, _)| *parameter < from);
+            sampled
+                .get(..below)
+                .unwrap_or_default()
+                .iter()
+                .rev()
+                .find(|(_, gap)| *gap > tolerance)
+                .map_or(from, |(parameter, _)| *parameter)
+        };
+        let parted_after = |to: f64| {
+            let above = sampled.partition_point(|(parameter, _)| *parameter <= to);
+            sampled
+                .get(above..)
+                .unwrap_or_default()
+                .iter()
+                .find(|(_, gap)| *gap > tolerance)
+                .map_or(to, |(parameter, _)| *parameter)
+        };
+        stretches
+            .into_iter()
+            .filter(|(from, to)| {
+                along
+                    .spline
+                    .point_at(*from)
+                    .distance(along.spline.point_at(*to))
+                    > tolerance
+            })
+            .map(|(from, to)| {
+                let (bracket_from, bracket_to) = (parted_before(from), parted_after(to));
+                Overlap {
+                    from,
+                    to,
+                    bracket_from,
+                    bracket_to,
+                    reach_from: overlap_edge(value, from, bracket_from, tolerance),
+                    reach_to: overlap_edge(value, to, bracket_to, tolerance),
+                }
+            })
+            .collect()
+    }
 }
 
 fn piece_breaks(along: Sampled, other: Sampled, tolerance: f64) -> Vec<f64> {
@@ -1457,6 +1512,102 @@ mod tests {
 
         assert_met_at_ends_of(&spline_spline(&above, &below, tolerance), ends);
         assert_met_at_ends_of(&spline_spline(&below, &above, tolerance), ends);
+    }
+
+    const LONG_STRETCH_REACH: f64 = 100.0;
+    const LONG_STRETCH_KNOTS: (f64, f64) = (0.25, 0.75);
+    const PARAMETER_PER_MILLIMETRE: f64 = 1.0 / 80.0;
+    const PARTING: f64 = 0.05;
+
+    fn parting_slowly(side: f64, shift: f64) -> BSpline {
+        let Some(spline) = BSpline::clamped(
+            [
+                (0.0, 6.0 * side),
+                (10.0, PARTING * side),
+                (20.0, 0.0),
+                (30.0, -2.0),
+                (40.0, -2.0),
+                (50.0, 0.0),
+                (60.0, 2.0),
+                (70.0, 2.0),
+                (80.0, 0.0),
+                (90.0, PARTING * side),
+                (100.0, 6.0 * side),
+            ]
+            .into_iter()
+            .map(|(x, y)| Point2::new(x, y + shift))
+            .collect(),
+        ) else {
+            panic!("a spline");
+        };
+        spline
+    }
+
+    fn gap_to(spline: &BSpline, point: Point2) -> f64 {
+        spline
+            .point_at(closest_spline_parameter(spline, point))
+            .distance(point)
+    }
+
+    #[test]
+    fn splines_parting_slowly_from_a_long_shared_stretch_meet_at_its_knots() {
+        let (above, below) = (parting_slowly(1.0, 0.0), parting_slowly(-1.0, 0.0));
+        let (from, to) = LONG_STRETCH_KNOTS;
+
+        let ends = [above.point_at(from), above.point_at(to)];
+        let tolerance = TOLERANCE * LONG_STRETCH_REACH;
+        let still_within = [
+            above.point_at(from - 0.1 * PARAMETER_PER_MILLIMETRE),
+            above.point_at(to + 0.1 * PARAMETER_PER_MILLIMETRE),
+        ];
+
+        assert_eq!((above.knots()[5], above.knots()[9]), (from, to));
+        assert!(to - from > 0.25);
+        assert!(
+            ends.iter()
+                .all(|end| end.distance(below.point_at(0.0)) > 1.0)
+        );
+
+        for point in still_within {
+            assert!(gap_to(&below, point) <= tolerance, "{point}");
+        }
+
+        assert_met_at_ends_of(&spline_spline(&above, &below, tolerance), ends);
+        assert_met_at_ends_of(&spline_spline(&below, &above, tolerance), ends);
+    }
+
+    #[test]
+    fn an_offset_pair_parting_slowly_is_still_met_where_it_leaves_the_tolerance() {
+        let tolerance = TOLERANCE * LONG_STRETCH_REACH;
+        let (above, below) = (
+            parting_slowly(1.0, 0.0),
+            parting_slowly(-1.0, -tolerance / 2.0),
+        );
+        let (from, to) = LONG_STRETCH_KNOTS;
+
+        let knots = [above.point_at(from), above.point_at(to)];
+
+        for knot in knots {
+            let gap = gap_to(&below, knot);
+
+            assert!(gap > tolerance / 4.0 && gap < tolerance, "{gap}");
+        }
+
+        for (spline, other) in [(&above, &below), (&below, &above)] {
+            let met = spline_spline(spline, other, tolerance);
+
+            assert_eq!(met.len(), 2, "{met:?}");
+
+            for point in met {
+                let gap = gap_to(other, point);
+
+                assert!((gap - tolerance).abs() < tolerance * 1e-6, "{point} {gap}");
+                assert!(
+                    knots.iter().all(|knot| knot.distance(point) > 0.1),
+                    "{point}"
+                );
+            }
+        }
     }
 
     #[test]

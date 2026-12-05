@@ -128,16 +128,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   cases the first solve also stops with the interpolation rows at the tolerance (1.5e-10), which
   leaves the solved curve 1e-7 mm from the drawn one.
 
-## Sketching and expressions
-
-- [low · medium] A long stretch two splines share is cut where the curves leave the sketch's
-  tolerance, not at the knot where they part (`intersect::spline_overlaps`), so cubics parting
-  slowly from a shared span are trimmed and broken up to about 0.2 mm past its true end; short
-  stretches are now cut at their exact knots (`shared_pieces`). Snapping long runs to the knot is
-  not a plain snap: for near-coincident curves such as offsets it could move the cut by a whole
-  span. Done when a slowly parting shared span is cut at its knots and an offset pair keeps its
-  cuts.
-
 ## STEP import
 
 - [high · hard] A body whose faces meet only within the file's declared precision (CATIA and
