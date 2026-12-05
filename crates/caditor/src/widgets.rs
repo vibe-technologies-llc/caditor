@@ -79,6 +79,7 @@ pub const CLOSE_DIALOG: &str = "Close (Esc)";
 const OPEN_DIALOG_KEY: &str = "open-dialog";
 const BELOW_BODY_KEY: &str = "below-dialog-body";
 const BELOW_BODY_CHANGE: f32 = 0.5;
+const RESIZED_DIALOG_KEY: &str = "resized-dialog";
 const TOP_DIALOG_OFFSET: f32 = 72.0;
 const CAPTION_ROOM_KEY: &str = "property-caption-room";
 const MIN_SLIDER_WIDTH: f32 = 40.0;
@@ -2716,9 +2717,12 @@ fn titled_dialog<T>(
 
     ctx.data_mut(|data| data.remove::<Id>(primary_action_key()));
 
-    let below_controls = vec2(0.0, window_frame::controls_bottom(ctx) / 2.0);
+    let (anchor, offset) = dialog_placement(ctx, id);
+
+    let area = Modal::default_area(id).anchor(anchor, offset);
+
     Modal::new(id)
-        .area(Modal::default_area(id).anchor(Align2::CENTER_CENTER, below_controls))
+        .area(area)
         .frame(dialog_frame(ctx))
         .show(ctx, |ui| {
             ui.set_width(fitting_width(ctx, width.points()));
@@ -2732,6 +2736,35 @@ fn titled_dialog<T>(
         })
 }
 
+#[derive(Clone, Copy, Debug)]
+struct ResizedDialog {
+    pass: u64,
+    height: f32,
+}
+
+fn resized_dialog(ctx: &egui::Context, id: Id) -> Option<ResizedDialog> {
+    let key = id.with(RESIZED_DIALOG_KEY);
+    let resized = ctx.data(|data| data.get_temp::<ResizedDialog>(key));
+
+    ctx.data_mut(|data| data.remove::<ResizedDialog>(key));
+    resized.filter(|resized| resized.pass + 1 == ctx.cumulative_pass_nr())
+}
+
+fn dialog_placement(ctx: &egui::Context, id: Id) -> (Align2, Vec2) {
+    let below_controls = window_frame::controls_bottom(ctx);
+
+    match resized_dialog(ctx, id) {
+        Some(resized) => {
+            let outer = resized.height + 2.0 * f32::from(DIALOG_MARGIN);
+            let centred = (ctx.content_rect().height() - outer) / 2.0 + below_controls / 2.0;
+            let top = centred.max(below_controls + DIALOG_EDGE);
+
+            (Align2::CENTER_TOP, vec2(0.0, top))
+        }
+        None => (Align2::CENTER_CENTER, vec2(0.0, below_controls / 2.0)),
+    }
+}
+
 fn arrange_dialog<T>(ui: &mut Ui, id: Id, add: impl FnOnce(&mut Ui) -> T) -> T {
     let top = ui.cursor().min.y;
     let heading = top - ui.min_rect().min.y;
@@ -2741,22 +2774,35 @@ fn arrange_dialog<T>(ui: &mut Ui, id: Id, add: impl FnOnce(&mut Ui) -> T) -> T {
         top,
         room: (tallest_dialog(ui.ctx()) - heading).max(MIN_LIST_HEIGHT),
         body_end: None,
+        body_room: 0.0,
+        body_height: 0.0,
     };
     let key = Id::unique(OPEN_DIALOG_KEY);
 
     ui.data_mut(|data| data.insert_temp(key, open));
 
     let inner = add(ui);
-    let body_end = ui
-        .data(|data| data.get_temp::<OpenDialog>(key))
-        .and_then(|open| open.body_end);
+    let finished = ui.data(|data| data.get_temp::<OpenDialog>(key));
 
     ui.data_mut(|data| data.remove::<OpenDialog>(key));
-    if let Some(body_end) = body_end {
+    if let Some(finished) = finished
+        && let Some(body_end) = finished.body_end
+    {
         let below = ui.cursor().min.y - body_end;
         let known = below_body(ui, id);
         if (known - below).abs() > BELOW_BODY_CHANGE {
-            ui.data_mut(|data| data.insert_temp(id.with(BELOW_BODY_KEY), below));
+            let shrink = (finished.body_height
+                - (finished.body_room - (below - known)).max(MIN_LIST_HEIGHT))
+            .max(0.0);
+            let resized = ResizedDialog {
+                pass: ui.ctx().cumulative_pass_nr(),
+                height: ui.min_rect().height() - shrink,
+            };
+
+            ui.data_mut(|data| {
+                data.insert_temp(id.with(BELOW_BODY_KEY), below);
+                data.insert_temp(id.with(RESIZED_DIALOG_KEY), resized);
+            });
             ui.ctx()
                 .request_discard("what follows a dialog's body changed height");
         }
@@ -2796,6 +2842,8 @@ struct OpenDialog {
     top: f32,
     room: f32,
     body_end: Option<f32>,
+    body_room: f32,
+    body_height: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -2845,6 +2893,7 @@ impl DialogBody {
                 .with(OPEN_DIALOG_KEY)
         });
 
+        let body_start = ui.cursor().min.y;
         let inner = ScrollArea::vertical()
             .id_salt(id_salt)
             .max_height(room)
@@ -2861,9 +2910,15 @@ impl DialogBody {
             .inner;
 
         if let Some(open) = open {
-            let body_end = Some(ui.cursor().min.y);
+            let body_end = ui.cursor().min.y;
+            let extent = OpenDialog {
+                body_end: Some(body_end),
+                body_room: room,
+                body_height: body_end - body_start,
+                ..open
+            };
 
-            ui.data_mut(|data| data.insert_temp(key, OpenDialog { body_end, ..open }));
+            ui.data_mut(|data| data.insert_temp(key, extent));
         }
         inner
     }

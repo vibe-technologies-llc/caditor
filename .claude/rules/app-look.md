@@ -363,7 +363,9 @@ paths:
     adds under the title without scrolling it: the dialog's scrolling part is its
     `widgets::dialog_body` (or `DialogBody` with an id, a least height or a `ListHeight` cap), as
     tall as the window leaves once the title, what sits above the body and what came after it the
-    frame before are counted (`arrange_dialog`, kept per dialog; a change redoes the pass). So the
+    frame before are counted (`arrange_dialog`, kept per dialog; a change redoes the pass, and that
+    second pass anchors the dialog by its top at the height the redone body will have, since the
+    area would otherwise place it by the taller first pass and draw its title off screen). So the
     footer, a confirmation or an undo note after the body always stay on screen and the body scrolls
     under them. A dialog whose content is a list makes the list its body (the load report, replaced
     files, parameter and configuration imports, messages, undo history, delete dependents,

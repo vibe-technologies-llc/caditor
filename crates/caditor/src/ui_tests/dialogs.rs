@@ -144,9 +144,15 @@ fn enter_acts_on_the_widget_holding_focus_in_a_dialog_not_on_its_primary_action(
     harness.key(Key::Tab, Modifiers::NONE);
     harness.frame();
     harness.key(Key::Enter, Modifiers::NONE);
-    harness.frame();
-    harness.frame();
 
+    let mut titles = Vec::new();
+
+    for _ in 0..4 {
+        harness.frame();
+        titles.push(harness.on_screen_text("Preferences"));
+    }
+
+    assert!(titles.iter().all(|shown| *shown), "{titles:?}");
     assert!(harness.shows("Restore the defaults of the General tab?"));
 }
 

@@ -1418,6 +1418,12 @@ impl Harness {
             .any(|((shown, rect), clip)| shown == label && clip.expand(0.5).contains_rect(*rect))
     }
 
+    fn on_screen_text(&self, label: &str) -> bool {
+        self.texts
+            .iter()
+            .any(|(shown, rect)| shown == label && SCREEN.contains_rect(*rect))
+    }
+
     fn wheel_until_shown(&mut self, over: Pos2, label: &str, wheel: Wheel) {
         self.events.push(Event::PointerMoved(over));
         self.frame();
