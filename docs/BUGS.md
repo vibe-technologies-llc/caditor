@@ -66,25 +66,29 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   plugs 5e-6 off at every angle and for walls just clear of the bore's. A
   combine failing `NonManifold` names no place, whatever the reason, since
   `CombineCause::Edgewise` drops the kernel's `BooleanSite`.
-- [medium · hard] Shell refuses as `Corner` two roof corners whose offsets do not meet. Three
-  gables crossing at one point (10 wide, ridges 9 high at (5, 5), shoulders 6, 5 and 4, the second
-  and third turned 60 degrees either way about the ridge point) are read as the intersection of two
-  unions, since `Formula::read_once` parts the planes by their concave edges first, when the corner
-  is the union of the three gables; no chord set fits that formula. A cross gable whose ridge meets
-  the main ridge at its height and ends just past it (main gable 10 wide along y, shoulder 6, ridge
-  9; cross gable shoulder 5, ridge 9, from x = 3 to 15) leaves the main roof one face wrapping round
-  the stub, so that face comes round twice at the crossing and needs a seam to itself, which
-  `split/glued.rs` never offers. Both are refused at every thickness from 0.3 to 3. The limits
-  left beside them, more than `MAX_SPLIT_FACES` (64) faces, a cycle neither formula reads, and
-  more than `MOST_CHORDS` (10) pairs of faces sharing a plane, no plausible part has been found
-  to reach yet.
+- [medium · hard] Shell refuses as `EdgeCollapses`, at large thicknesses, two roof corners whose
+  hollow changes shape. Three gables crossing at one point (10 wide, ridges 9 high at (5, 5),
+  shoulders 6, 5 and 4, the second and third turned 60 degrees either way about the ridge point)
+  shell up to 2.9, but from about 2.95 the valley between the two steeper gables is taken to
+  shrink to nothing, though in the hand-offset hollow it still runs 1.2 long from the gentlest
+  gable's wall to the middle gable's eave. A cross gable whose ridge meets the main ridge at its
+  height and ends just past it (main gable 10 wide along y, shoulder 6, ridge 9; cross gable
+  shoulder 5, ridge 9, from x = 3 to 15) shells up to 1.67, its stub an island on the back roof
+  inside, but from 1.68 the stub sinks wholly under the main roof inside: its end and its two
+  roofs would have to leave the hollow together, closing to a point beyond a split corner, which
+  `collapse.rs` never does, so its valley is named as shrinking to nothing. The limits left
+  beside them, more than `MAX_SPLIT_FACES` (64) faces, a cycle no reading fits, more than
+  `MOST_CHORDS` (10) chords between faces of one plane and more than `MOST_READINGS` (16)
+  groupings of its planes, no plausible part has been found to reach yet.
 - [medium · hard] Shell refuses, as `Walls` naming the roofs, a cross gable ending inside the main
-  roof with its ridge just off the main ridge's height once their walls swap heights inside (main
-  gable 10 wide along y, shoulder 5, ridge 9; cross gable shoulder 6, ridge 8.9, from x = 3 to 15,
-  refused from a thickness of 1 to 2; with the cross ridge at 9.2 and shoulders 6 and 5, at 1.5).
-  The cross roof's notch in the main roof is a hole of that face, and the seam that lets crossing
-  ridges swap (`shell/pinch.rs`) cannot open a hole, since an edge one face uses on both sides is
-  invalid; the face would need parting by a second seam that never vanishes.
+  roof with its ridge just below the main ridge's height once their walls swap heights inside
+  (main gable 10 wide along y, shoulder 5, ridge 9; cross gable shoulder 6, ridge 8.9, from x = 3
+  to 15, refused from a thickness of 1 to 2), and at 1.8 returns a body one of whose walls
+  crosses itself near (5, 5.21, 6.69), which `find_crossing` finds. The cross roof's notch in the
+  main roof is a hole of that face, and the seam that lets crossing ridges swap
+  (`shell/pinch.rs`) cannot open a hole, since an edge one face uses on both sides is invalid;
+  the face would need parting by a second seam that never vanishes, or by a slit as a split corner
+  now parts a face coming round twice (`split/slit.rs`).
 - [medium · hard] An edge ending at a corner earlier fillets made is refused, or meets them along
   a crease, where no ball rolls on along the seam between them (`blend/seam.rs`). A chamfer of a
   boss's upright whose foot an earlier fillet rounded is `UnsupportedEnd` at its foot, the refusal

@@ -1,5 +1,5 @@
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     mem,
 };
 
@@ -10,6 +10,7 @@ use crate::{surface::Surface, tolerance::LINEAR_RESOLUTION, topology::FaceId};
 
 const MOST_UNDECIDED: usize = 6;
 const MOST_RUN_PLANES: usize = 12;
+const MOST_READINGS: usize = 16;
 const SAME_NORMAL: f64 = 1e-9;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -76,6 +77,17 @@ fn runs(joins: &[Join], convex: bool) -> Option<Vec<BTreeSet<usize>>> {
     Some(runs)
 }
 
+fn consistent(joins: &[Join]) -> bool {
+    joins.iter().all(|join| {
+        let [a, b] = join.planes;
+        a != b
+            && joins.iter().all(|other| {
+                let same_pair = other.planes == [a, b] || other.planes == [b, a];
+                !same_pair || other.convex == join.convex
+            })
+    })
+}
+
 fn chosen(order: &[usize], choice: usize, plane: usize) -> bool {
     order
         .iter()
@@ -97,11 +109,57 @@ fn joined(runs: Vec<BTreeSet<usize>>, each: fn(Vec<Formula>) -> Formula) -> Vec<
     parts
 }
 
-impl Formula {
-    pub fn of(planes: &BTreeSet<usize>, joins: &[Join]) -> Option<Self> {
-        Self::read_once(planes, joins).or_else(|| Self::by_runs(planes, joins))
-    }
+type Reading = fn(&BTreeSet<usize>, &[Join]) -> Vec<Formula>;
 
+const READINGS: [Reading; 3] = [
+    |planes, joins| Formula::read_once(planes, joins).into_iter().collect(),
+    |planes, joins| Formula::by_runs(planes, joins).into_iter().collect(),
+    Formula::orderings,
+];
+
+pub(super) struct Readings {
+    planes: BTreeSet<usize>,
+    joins: Vec<Join>,
+    next_reading: usize,
+    queued: VecDeque<Formula>,
+    given: Vec<Formula>,
+}
+
+impl Readings {
+    pub fn new(planes: BTreeSet<usize>, joins: Vec<Join>) -> Self {
+        Self {
+            planes,
+            joins,
+            next_reading: 0,
+            queued: VecDeque::new(),
+            given: Vec::new(),
+        }
+    }
+}
+
+impl Iterator for Readings {
+    type Item = Formula;
+
+    fn next(&mut self) -> Option<Formula> {
+        loop {
+            if let Some(formula) = self.queued.pop_front() {
+                if self.given.contains(&formula) {
+                    continue;
+                }
+
+                self.given.push(formula.clone());
+                return Some(formula);
+            }
+
+            let reading = READINGS.get(self.next_reading)?;
+
+            self.next_reading += 1;
+            self.queued.extend(reading(&self.planes, &self.joins));
+        }
+    }
+}
+
+impl Formula {
     fn by_runs(planes: &BTreeSet<usize>, joins: &[Join]) -> Option<Self> {
         if planes.len() > MOST_RUN_PLANES {
             return None;
@@ -144,19 +202,54 @@ impl Formula {
     }
 
     fn read_once(planes: &BTreeSet<usize>, joins: &[Join]) -> Option<Self> {
-        let consistent = joins.iter().all(|join| {
-            let [a, b] = join.planes;
-            a != b
-                && joins.iter().all(|other| {
-                    let same_pair = other.planes == [a, b] || other.planes == [b, a];
-                    !same_pair || other.convex == join.convex
-                })
-        });
+        consistent(joins).then(|| Self::grouped(planes, joins))?
+    }
 
-        if !consistent {
-            return None;
+    fn orderings(planes: &BTreeSet<usize>, joins: &[Join]) -> Vec<Self> {
+        if consistent(joins) {
+            Self::each_grouping(planes, joins)
+        } else {
+            Vec::new()
         }
-        Self::grouped(planes, joins)
+    }
+
+    fn each_grouping(planes: &BTreeSet<usize>, joins: &[Join]) -> Vec<Self> {
+        if let [only] = planes.iter().copied().collect::<Vec<_>>()[..] {
+            return vec![Self::Plane(only)];
+        }
+
+        let mut found = Vec::new();
+
+        for convex in [false, true] {
+            let each: fn(Vec<Self>) -> Self = if convex { Self::Any } else { Self::All };
+            let groups = components(planes, joins, convex);
+
+            if groups.len() < 2 {
+                continue;
+            }
+
+            let mut chosen: Vec<Vec<Self>> = vec![Vec::new()];
+
+            for group in &groups {
+                let options = Self::each_grouping(group, joins);
+
+                chosen = chosen
+                    .iter()
+                    .flat_map(|before| {
+                        options.iter().map(move |option| {
+                            let mut parts = before.clone();
+
+                            parts.push(option.clone());
+                            parts
+                        })
+                    })
+                    .take(MOST_READINGS)
+                    .collect();
+            }
+            found.extend(chosen.into_iter().map(each));
+        }
+        found.truncate(MOST_READINGS);
+        found
     }
 
     fn grouped(planes: &BTreeSet<usize>, joins: &[Join]) -> Option<Self> {
@@ -289,6 +382,7 @@ pub(super) struct Arrangement {
     formula: Formula,
     classes: BTreeMap<FaceId, usize>,
     planes: Vec<FaceId>,
+    slots: usize,
 }
 
 struct FlatPlane {
@@ -316,7 +410,11 @@ impl FlatPlane {
 }
 
 impl Arrangement {
-    pub fn of(offsets: &Offsets<'_>, faces: &[FaceId], convex: &[bool]) -> Option<Self> {
+    pub fn readings(
+        offsets: &Offsets<'_>,
+        faces: &[FaceId],
+        convex: &[bool],
+    ) -> Option<impl Iterator<Item = Self> + use<>> {
         let mut classes = BTreeMap::new();
         let mut planes: Vec<FaceId> = Vec::new();
         let mut flat: Vec<Option<FlatPlane>> = Vec::new();
@@ -355,12 +453,14 @@ impl Arrangement {
                 })
             })
             .collect::<Option<Vec<_>>>()?;
-        let formula = Formula::of(&(0..planes.len()).collect(), &joins)?;
-        Some(Self {
+        let readings = Readings::new((0..planes.len()).collect(), joins);
+        let slots = faces.len();
+        Some(readings.map(move |formula| Self {
             formula,
-            classes,
-            planes,
-        })
+            classes: classes.clone(),
+            planes: planes.clone(),
+            slots,
+        }))
     }
 
     pub fn class(&self, face: FaceId) -> Option<usize> {
@@ -368,7 +468,7 @@ impl Arrangement {
     }
 
     pub fn repeats_a_plane(&self) -> bool {
-        self.planes.len() < self.classes.len()
+        self.planes.len() < self.slots
     }
 
     fn sides(

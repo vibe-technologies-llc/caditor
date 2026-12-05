@@ -46,6 +46,8 @@ cavity to a ridge or a point that still reaches through the opening. When two su
 by side and their neighbours cannot meet, the shell names them and asks for a smaller thickness.
 Where two ridges or grooves of nearly the same height cross, their walls may pass each other
 inside: the hollow then follows whichever ridge ends up higher straight through the crossing.
+Three ridges crossing at one point hollow the same way, and a cross roof whose ridge ends just
+past the main ridge keeps its end inside as a bump standing on the main roof.
 Walls thicker than the material under a groove meet the floor's wall, so a closed shell's hollow
 divides into separate chambers there.
 

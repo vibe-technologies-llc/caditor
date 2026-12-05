@@ -8,7 +8,7 @@ use super::{
     edge::{offset_edge, pulled_back, reverses},
     merge::{MergeFailure, MergedFaces, merged_faces},
     pinch::{OffsetCorners, Pinch, pinches, seamed},
-    split::{Cluster, Split, split_vertex, stranded},
+    split::{Cluster, Split, parted, split_vertex, stranded},
 };
 use crate::{
     build::plan::{Plan, PlanCoedge, PlanError, PlanFace},
@@ -1485,7 +1485,7 @@ fn loops(
                     .splits
                     .get(&layout.clusters.find(end))?
                     .detours
-                    .get(&(face, end))
+                    .get(&(face, (coedge.edge(), end)))
             });
             if let Some(detour) = detour {
                 coedges.extend(detour.iter().cloned());
@@ -1967,6 +1967,12 @@ fn inner_solid_collapsing(
     let mut layout = settled_layout(offsets, &mut collapses)?;
 
     let placed = place_edges(offsets, &collapses, &mut layout)?;
+    let slits: BTreeSet<usize> = layout
+        .corners
+        .splits
+        .values()
+        .flat_map(|split| split.slits.iter().copied())
+        .collect();
     let mut faces = Vec::new();
 
     for (id, face) in solid.faces() {
@@ -1976,14 +1982,24 @@ fn inner_solid_collapsing(
 
         let (name, origin) = naming.name(face);
 
+        let surface = offsets.surface(id)?;
+        let loops = parted(
+            &layout.plan,
+            &surface,
+            face.sense(),
+            loops(solid, id, &placed, &layout)?,
+            &slits,
+        )
+        .ok_or_else(|| ShellError::walls_at([id]))?;
+
         faces.push((
             id,
             PlanFace {
-                surface: offsets.surface(id)?,
+                surface,
                 sense: face.sense(),
                 name,
                 origin,
-                loops: loops(solid, id, &placed, &layout)?,
+                loops,
             },
         ));
     }
@@ -1995,6 +2011,10 @@ fn inner_solid_collapsing(
         .flat_map(|split| split.seams.iter().copied())
         .collect();
     let mut plan = layout.plan;
+
+    for slit in slits {
+        plan.retire(slit);
+    }
 
     for (id, face) in faces {
         plan.label(vec![id.index() as u64]);

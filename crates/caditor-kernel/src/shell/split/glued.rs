@@ -28,7 +28,7 @@ fn chords(around: &Around, arrangement: &Arrangement) -> Option<Vec<Chord>> {
             }
 
             let (first, second) = (around.face(a)?, around.face(b)?);
-            if first != second && arrangement.class(first)? == arrangement.class(second)? {
+            if arrangement.class(first)? == arrangement.class(second)? {
                 chords.push((a, b));
             }
         }

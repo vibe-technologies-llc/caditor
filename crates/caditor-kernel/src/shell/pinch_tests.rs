@@ -13,7 +13,7 @@ use crate::{
     profile::{Profile, Selection},
 };
 
-fn prism(plane: Plane, outline: &[(f64, f64)], length: f64, entity: u64) -> Solid {
+pub(super) fn prism(plane: Plane, outline: &[(f64, f64)], length: f64, entity: u64) -> Solid {
     let regions = Profile::new(&polygon(outline))
         .unwrap()
         .select(&Selection::EvenDepth)
@@ -27,7 +27,7 @@ fn prism(plane: Plane, outline: &[(f64, f64)], length: f64, entity: u64) -> Soli
     .unwrap()
 }
 
-fn moved(solid: Solid, offset: Vector3) -> Solid {
+pub(super) fn moved(solid: Solid, offset: Vector3) -> Solid {
     solid
         .transformed(&RigidTransform::translation(offset).unwrap())
         .unwrap()
@@ -37,11 +37,11 @@ fn combined(first: &Solid, second: &Solid, operation: BooleanOperation) -> Solid
     boolean(first, second, operation).unwrap()
 }
 
-fn gable_outline(base: f64, [left, ridge, right]: [(f64, f64); 3]) -> Vec<(f64, f64)> {
+pub(super) fn gable_outline(base: f64, [left, ridge, right]: [(f64, f64); 3]) -> Vec<(f64, f64)> {
     vec![(left.0, base), (right.0, base), right, ridge, left]
 }
 
-fn inset_roof(shoulder: f64, ridge: f64, thickness: f64) -> [(f64, f64); 3] {
+pub(super) fn inset_roof(shoulder: f64, ridge: f64, thickness: f64) -> [(f64, f64); 3] {
     let (left, right) = (
         lowered((0.0, shoulder), (5.0, ridge), thickness),
         lowered((5.0, ridge), (10.0, shoulder), thickness),

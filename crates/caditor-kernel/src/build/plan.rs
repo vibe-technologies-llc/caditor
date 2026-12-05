@@ -205,6 +205,7 @@ pub(crate) struct Plan {
     faces: Vec<PlanFace>,
     labels: Vec<(usize, Vec<u64>)>,
     provenance: BTreeMap<usize, Provenance>,
+    retired: BTreeSet<usize>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -225,6 +226,21 @@ impl Plan {
 
     pub fn point(&self, vertex: usize) -> Option<Point3> {
         self.vertices.get(vertex).copied()
+    }
+
+    pub fn planned_edge(&self, edge: usize) -> Option<&PlanEdge> {
+        self.edges.get(edge)
+    }
+
+    pub fn retire(&mut self, edge: usize) {
+        self.retired.insert(edge);
+    }
+
+    fn kept_edges(&self) -> impl Iterator<Item = (usize, &PlanEdge)> {
+        self.edges
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| !self.retired.contains(index))
     }
 
     pub fn edge(
@@ -476,9 +492,8 @@ impl Plan {
     fn assemble(&self) -> Result<(Solid, BTreeMap<FaceId, usize>), Culprit> {
         let mut builder = SolidBuilder::new();
         let used: BTreeSet<usize> = self
-            .edges
-            .iter()
-            .flat_map(|edge| [edge.start, edge.end])
+            .kept_edges()
+            .flat_map(|(_, edge)| [edge.start, edge.end])
             .collect();
         let mut vertices = BTreeMap::new();
 
@@ -494,9 +509,9 @@ impl Plan {
 
         let vertex = |index: usize| vertices.get(&index).copied().ok_or(PlanError::Unassembled);
         let users = self.users();
-        let mut edges: Vec<EdgeId> = Vec::with_capacity(self.edges.len());
+        let mut edges: BTreeMap<usize, EdgeId> = BTreeMap::new();
 
-        for (index, edge) in self.edges.iter().enumerate() {
+        for (index, edge) in self.kept_edges() {
             let users_of_edge = || {
                 users
                     .get(index)
@@ -517,7 +532,7 @@ impl Plan {
             builder
                 .set_edge_name(id, edge.name)
                 .map_err(|error| Culprit::at(error, users_of_edge()))?;
-            edges.push(id);
+            edges.insert(index, id);
         }
 
         let mut placed: BTreeMap<FaceId, usize> = BTreeMap::new();
@@ -574,14 +589,14 @@ impl Plan {
         face_id: FaceId,
         face: &PlanFace,
         coedges: &[PlanCoedge],
-        edges: &[EdgeId],
+        edges: &BTreeMap<usize, EdgeId>,
         carried: bool,
     ) -> Result<(), PlanError> {
         let resolved = coedges
             .iter()
             .map(|coedge| {
                 edges
-                    .get(coedge.edge)
+                    .get(&coedge.edge)
                     .copied()
                     .map(|id| (id, coedge))
                     .ok_or(PlanError::Unassembled)

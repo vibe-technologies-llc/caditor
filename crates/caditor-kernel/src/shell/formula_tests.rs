@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::formula::{Formula, Join, Side};
+use super::formula::{Formula, Join, Readings, Side};
 
 fn cycle(planes: &[usize], convex: &[bool]) -> Vec<Join> {
     planes
@@ -26,7 +26,7 @@ fn crossing_ridges_unite_the_two_ridges() {
     );
 
     assert_eq!(
-        Formula::of(&every(4), &joins),
+        Readings::new(every(4), joins).next(),
         Some(Formula::Any(vec![
             Formula::All(vec![Formula::Plane(0), Formula::Plane(1)]),
             Formula::All(vec![Formula::Plane(2), Formula::Plane(3)]),
@@ -39,7 +39,7 @@ fn one_concave_edge_unites_its_faces_within_the_rest() {
     let joins = cycle(&[0, 1, 2, 3, 4], &[true, true, true, false, true]);
 
     assert_eq!(
-        Formula::of(&every(5), &joins),
+        Readings::new(every(5), joins).next(),
         Some(Formula::All(vec![
             Formula::Plane(0),
             Formula::Plane(1),
@@ -61,7 +61,7 @@ fn a_frame_corner_unites_its_bars_though_two_planes_come_round_twice() {
         Formula::All(vec![Formula::Plane(1), Formula::Plane(3)]),
     ]);
 
-    assert_eq!(Formula::of(&every(4), &joins), Some(bars));
+    assert_eq!(Readings::new(every(4), joins).next(), Some(bars));
 }
 
 #[test]
@@ -72,8 +72,8 @@ fn a_cycle_whose_convex_and_concave_edges_both_join_every_plane_is_read_by_no_fo
     );
     let both_ways = cycle(&[0, 1, 2, 1], &[true, true, false, false]);
 
-    assert_eq!(Formula::of(&every(4), &tangled), None);
-    assert_eq!(Formula::of(&every(3), &both_ways), None);
+    assert_eq!(Readings::new(every(4), tangled).next(), None);
+    assert_eq!(Readings::new(every(3), both_ways).next(), None);
 }
 
 #[test]
@@ -107,4 +107,35 @@ fn a_corner_point_needs_the_formula_to_turn_on_each_of_its_planes() {
     assert!(crossing.bounded_by(&[0, 2, 3], &inside));
     assert!(!crossing.bounded_by(&[0, 2, 3], &outside));
     assert!(crossing.bounded_by(&[0, 2, 3], &undecided));
+}
+
+#[test]
+fn three_crossing_ridges_are_read_as_their_union_once_concave_edges_part_them_first() {
+    let joins = cycle(
+        &[0, 1, 2, 3, 4, 0, 5, 2, 1, 4, 3, 5],
+        &[
+            false, true, false, true, false, true, false, true, false, true, false, true,
+        ],
+    );
+    let across = Formula::All(vec![
+        Formula::Any(vec![
+            Formula::Plane(0),
+            Formula::Plane(1),
+            Formula::Plane(4),
+        ]),
+        Formula::Any(vec![
+            Formula::Plane(2),
+            Formula::Plane(3),
+            Formula::Plane(5),
+        ]),
+    ]);
+    let ridges = Formula::Any(vec![
+        Formula::All(vec![Formula::Plane(0), Formula::Plane(5)]),
+        Formula::All(vec![Formula::Plane(1), Formula::Plane(2)]),
+        Formula::All(vec![Formula::Plane(3), Formula::Plane(4)]),
+    ]);
+
+    let readings: Vec<Formula> = Readings::new(every(6), joins).collect();
+
+    assert_eq!(readings, vec![across, ridges]);
 }

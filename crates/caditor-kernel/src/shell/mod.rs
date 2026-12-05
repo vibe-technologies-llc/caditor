@@ -24,6 +24,8 @@ mod replace;
 #[cfg(test)]
 mod replace_tests;
 mod split;
+#[cfg(test)]
+mod split_tests;
 mod taper;
 #[cfg(test)]
 mod tests;

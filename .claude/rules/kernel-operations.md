@@ -24,6 +24,7 @@ paths:
   source face index for the shell's inner solid. A tessellation error naming a face or edge (a
   boundary crossing itself, a point the triangulation cannot hold) maps to that face or the faces
   of that edge. `Plan::build_placed` also returns the plan face each built face came from.
+  `Plan::retire` leaves a planned edge out of the build once no face uses it (the shell's slits).
 - Revolve: a circle reaches the axis when its gap is within the revolve's tolerance, so a circle
   tangent to a slanted axis makes a horn torus with a pole, never a `Torus` with radii differing by
   rounding. An arc whose circle passes the axis but which stays clear of it by more than the
@@ -1044,13 +1045,21 @@ paths:
     may come round in several runs (`Formula::by_runs`); that reading is kept only when, over every
     choice of sides for up to `MOST_RUN_PLANES` (12) planes, it equals the intersection of its runs
     of concave edges, each the union of its planes, and when for each edge some choice of the
-    other planes leaves it the intersection (convex) or union (concave) of its two planes; else
-    the corner is `Corner`. A triangle's point
+    other planes leaves it the intersection (convex) or union (concave) of its two planes. The
+    cycle alone does not settle the formula where both kinds of edge part the planes at one level:
+    three gables crossing at one point read concave edges first as the intersection of two unions,
+    when the corner is the union of the three gables. So the readings (`Readings`) come in turn,
+    lazily: the concave-first one, the runs, then every other grouping parting by either kind of
+    edge at each level (`Formula::orderings`, at most `MOST_READINGS`, 16), each once, and the
+    split keeps the first whose triangulation or chord set fits (`split::triangulated`); with none,
+    the corner is `Corner`. `stranded` counts a face reached when any reading reaches it. A
+    triangle's point
     is kept when, with the other planes on the side their residual puts them (either side within
     `OFFSET_TOLERANCE`), the formula turns on each of its three planes, and two triangles naming
     the same three planes (through different faces of one plane) never merge, since those faces
     meet there only across a seam. Faces of one plane may join
-    across the corner: each set of non-crossing chords between them, fewest first
+    across the corner, and so may the two visits of a face coming round twice: each set of
+    non-crossing chords between them, fewest first
     (`split/glued.rs`), cuts the cycle into rings, the faces a chord joins glued into one slot; a
     ring of three or more slots is triangulated as before, a ring of two is a stretch of the edge
     between their planes, its point the cluster centre's foot on that line, kept by the same
@@ -1062,7 +1071,15 @@ paths:
     holds). Chords become seam edges, and the built inner solid merges the faces across them
     (`merge.rs`, keeping the smallest name) and joins the edge pieces the seams parted: of two
     crossing gable ridges of different slopes the higher runs on through the crossing, the lower
-    stops on the higher's roof, whose two faces there become one. The triangulation is searched by
+    stops on the higher's roof, whose two faces there become one. A chord between two visits of one
+    face is a slit, an edge that face would use on both sides: the plan keeps it while the face's
+    loop is gathered (each visit's detour is keyed by the face and the spoke arriving there, so
+    the visits differ), then the loop is cut at its two uses into two loops, the one enclosing a
+    positive area on the face's plane first (`split/slit.rs`, `parted`), and the slit is retired.
+    The face gains a hole: a cross gable whose ridge meets the main ridge at its height and ends
+    just past it leaves its stub touching the main ridge at one point, the back roof wrapping round
+    it, and inside, where the main ridge stands higher, the stub stands clear of the ridge as an
+    island on the back roof. The triangulation is searched by
     dynamic programming over the cycle (`Search`, each triangle's point and each diagonal memoised),
     taking the valid one with the fewest diagonals between coincident split points, ties to the
     earliest apex: otherwise a corner where a whole top closes could map both ends of a ridge to
