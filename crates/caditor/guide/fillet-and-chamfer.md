@@ -41,10 +41,14 @@ already rounded, is rounded or bevelled up into them. A fillet of the same radiu
 round ball corner that filleting all the edges at once makes. A smaller fillet rolls on along the
 seam where the earlier fillets meet, narrowing to nothing where they reach the top face, so it
 meets them smoothly; the corners of a pocket whose floor was rounded, and the upright edges of a
-boss whose foot was rounded, are filleted the same way. A larger fillet, or a chamfer, meets the
-earlier fillets along the curve where they cross. A chamfer on an upright edge of a boss whose foot
-was rounded earlier cannot be closed off there yet: it fails, saying to move it above the one that
-rounded the foot.
+boss whose foot was rounded, are filleted the same way. These edges may lean, as on a tapered box,
+pocket or boss: a fillet rolls on up to a lean of about 25 degrees outwards and further inwards,
+and beyond that meets the earlier fillets along the curve where they cross. A pocket corner whose
+wall grows too thin towards the rim to hold the fillet fails instead of breaking through the wall,
+saying to move the fillet above the one that rounded the floor. A larger fillet, or a chamfer,
+meets the earlier fillets along the curve where they cross. A chamfer on an upright edge of a boss
+whose foot was rounded earlier cannot be closed off there yet: it fails, saying to move it above
+the one that rounded the foot.
 
 The rim of a body whose side corners were rounded earlier, such as the top of a box with rounded
 upright or tapered edges, takes a fillet up to just under the corners' radius, even where the sides

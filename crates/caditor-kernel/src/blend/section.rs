@@ -367,6 +367,17 @@ impl Section {
         ])
     }
 
+    pub fn sunk_corners(&self, blend: &Blend, depth: f64) -> Option<[Point2; 4]> {
+        let [first, second] = &self.sides;
+        let [first_foot, second_foot] = blend.feet;
+        Some([
+            first.lifted(self.corner, self.corner, depth)?,
+            first.lifted(self.corner, first_foot, depth)?,
+            second.lifted(self.corner, self.corner, depth)?,
+            second.lifted(self.corner, second_foot, depth)?,
+        ])
+    }
+
     fn cut(&self, blend: &Blend) -> ProfileCurve {
         let [first_foot, second_foot] = blend.feet;
         match blend.cut {

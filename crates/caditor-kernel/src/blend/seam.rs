@@ -6,8 +6,8 @@ use std::{
 use caditor_geometry::{Point2, Point3, Vector3};
 
 use super::{
-    BlendShape, Blended, DIRECTION_TOLERANCE, Meeting, TANGENT_CONTINUITY, Topology, edge_faces,
-    face_normal, face_set,
+    BlendShape, Blended, DIRECTION_TOLERANCE, End, Meeting, TANGENT_CONTINUITY, Topology,
+    edge_faces, face_normal, face_set,
     general::{ARC_FIT, FIRST_STATIONS, FOOT_FIT, MAX_STATIONS},
     is_straight, leaving, meeting_at,
     rounding::RoundingError,
@@ -20,19 +20,21 @@ use crate::{
     curve::{BSplineCurve, Curve},
     error::GeometryError,
     interrupt::{self, Interrupted},
+    interval::Interval,
     naming::{EdgeName, FaceName, FaceOrigin, VertexName},
     sense::Sense,
     surface::{BSplineSurface, Surface},
     tolerance::LINEAR_RESOLUTION,
     topology::{
-        BuildError, EdgeId, FaceContainment, FaceId, Pcurve, Solid, SolidBuilder, SolidClassifier,
-        VertexId, fit_pcurve,
+        BuildError, CoedgeId, EdgeId, FaceContainment, FaceId, LoopId, Pcurve, Solid, SolidBuilder,
+        SolidClassifier, VertexId, fit_pcurve,
     },
 };
 
 const CUBIC: usize = 3;
 const ARC_KNOTS: [f64; 6] = [0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
 const ON_SURFACE: f64 = 10.0 * LINEAR_RESOLUTION;
+const BISECTIONS: usize = 64;
 
 pub(super) struct Search<'a> {
     pub solid: &'a Solid,
@@ -45,6 +47,7 @@ pub(super) struct Search<'a> {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Seam {
     pub edge: EdgeId,
+    extension: f64,
     corner: Point3,
     tip: Point3,
     feet: [BSplineCurve; 2],
@@ -61,9 +64,145 @@ struct Leaving {
     from: f64,
     to: f64,
     tip: Point3,
+    onto: Onto,
 }
 
-fn leaving_seam(search: &Search<'_>, blended: &Blended, vertex: VertexId) -> Option<Leaving> {
+struct Onto {
+    start: Point3,
+    out: Vector3,
+    corner: Point3,
+    extension: f64,
+}
+
+fn reached_along(
+    solid: &Solid,
+    vertex: VertexId,
+    (corner, out): (Point3, Vector3),
+    beside: EdgeId,
+    foot: Point3,
+) -> Option<f64> {
+    let into = -leaving(solid, beside, vertex)?;
+    let length = solid
+        .edge(beside)
+        .map(|edge| edge.curve().length(edge.interval()))?;
+    let offset = foot - corner;
+    let across = out.cross(into);
+    let squared = across.length_squared();
+
+    if squared <= DIRECTION_TOLERANCE {
+        return None;
+    }
+
+    let along = -offset.cross(into).dot(across) / squared;
+    let reached = offset + out * along;
+    let on_beside = reached.dot(into);
+
+    let off_line = reached.distance(into * on_beside);
+
+    (off_line <= ON_SURFACE && on_beside > 0.0 && on_beside < length).then_some(along)
+}
+
+fn crossing_the_square(
+    curve: &Curve,
+    (from, to): (f64, f64),
+    start: Point3,
+    out: Vector3,
+) -> Option<Point3> {
+    let ahead_of_start = |parameter: f64| (curve.point(parameter) - start).dot(out);
+    let (mut behind, mut ahead) = (from, to);
+
+    if ahead_of_start(behind) >= 0.0 || ahead_of_start(ahead) <= 0.0 {
+        return None;
+    }
+    for _ in 0..BISECTIONS {
+        let middle = 0.5 * (behind + ahead);
+
+        if ahead_of_start(middle) < 0.0 {
+            behind = middle;
+        } else {
+            ahead = middle;
+        }
+    }
+    Some(curve.point(0.5 * (behind + ahead)))
+}
+
+fn onto_the_seam(
+    search: &Search<'_>,
+    blended: &Blended,
+    (vertex, seam): (VertexId, EdgeId),
+    (corner, out): (Point3, Vector3),
+    feet: [Point3; 2],
+) -> Option<Onto> {
+    let solid = search.solid;
+    let beside: Vec<EdgeId> = search
+        .topology
+        .edges_at(vertex)
+        .iter()
+        .filter(|edge| **edge != blended.edge && **edge != seam)
+        .copied()
+        .collect();
+
+    let mut reached = Vec::with_capacity(2);
+
+    for (face, foot) in blended.faces.iter().zip(feet) {
+        let mut on_face = beside
+            .iter()
+            .filter(|edge| face_set(solid, **edge).contains(face));
+
+        let (Some(edge), None) = (on_face.next(), on_face.next()) else {
+            return None;
+        };
+
+        reached.push(reached_along(solid, vertex, (corner, out), *edge, foot)?);
+    }
+
+    let [first, second] = reached[..] else {
+        return None;
+    };
+
+    if (first - second).abs() > LINEAR_RESOLUTION {
+        return None;
+    }
+
+    let along = 0.5 * (first + second);
+    let start = corner + out * along;
+
+    if along.abs() <= LINEAR_RESOLUTION {
+        return Some(Onto {
+            start: corner,
+            out,
+            corner,
+            extension: 0.0,
+        });
+    }
+
+    let cap_corner = if along < 0.0 {
+        start
+    } else {
+        let definition = solid.edge(seam)?;
+        let interval = definition.interval();
+
+        let towards_tip = if definition.start() == vertex {
+            (interval.start(), interval.end())
+        } else {
+            (interval.end(), interval.start())
+        };
+        crossing_the_square(definition.curve(), towards_tip, start, out)?
+    };
+    Some(Onto {
+        start,
+        out,
+        corner: cap_corner,
+        extension: along,
+    })
+}
+
+fn leaving_seam(
+    search: &Search<'_>,
+    blended: &Blended,
+    feet: [Point3; 2],
+    vertex: VertexId,
+) -> Option<Leaving> {
     let solid = search.solid;
     let corner = solid.vertex(vertex)?.point();
     let out = leaving(solid, blended.edge, vertex)?;
@@ -84,15 +223,12 @@ fn leaving_seam(search: &Search<'_>, blended: &Blended, vertex: VertexId) -> Opt
         return None;
     };
 
-    let square_and_smooth = others.iter().filter(|other| **other != seam).all(|other| {
-        is_straight(solid, *other)
-            && meeting_at(solid, *other, corner) == Some(Meeting::Smooth)
-            && leaving(solid, *other, vertex)
-                .is_some_and(|direction| direction.dot(out).abs() <= DIRECTION_TOLERANCE)
+    let straight_and_smooth = others.iter().filter(|other| **other != seam).all(|other| {
+        is_straight(solid, *other) && meeting_at(solid, *other, corner) == Some(Meeting::Smooth)
     });
     let sharp_alike = meeting_at(solid, seam, corner) == Some(Meeting::sharp(blended.convex));
 
-    if search.chosen.contains(&seam) || !square_and_smooth || !sharp_alike {
+    if search.chosen.contains(&seam) || !straight_and_smooth || !sharp_alike {
         return None;
     }
 
@@ -131,13 +267,18 @@ fn leaving_seam(search: &Search<'_>, blended: &Blended, vertex: VertexId) -> Opt
         face_normal(solid, first, tip)?,
         face_normal(solid, second, tip)?,
     );
-    vanishes.then_some(Leaving {
+
+    if !vanishes {
+        return None;
+    }
+    Some(Leaving {
         seam,
         faces: [first, second],
         same: [first_same, second_same],
         from,
         to,
         tip,
+        onto: onto_the_seam(search, blended, (vertex, seam), (corner, out), feet)?,
     })
 }
 
@@ -187,6 +328,16 @@ impl Rolling<'_> {
                 .try_normalize()?;
         }
 
+        let onto = &self.leaving.onto;
+        let (tangent, bend) = if onto.extension != 0.0 {
+            (onto.out, Vector3::ZERO)
+        } else {
+            (
+                if to >= from { along } else { -along },
+                derivatives.curvature().unwrap_or(Vector3::ZERO),
+            )
+        };
+
         let sides = Sides {
             solid,
             classifier: self.search.classifier,
@@ -194,14 +345,14 @@ impl Rolling<'_> {
             convex: self.convex,
         };
         let request = Request {
-            point: derivatives.point,
-            tangent: if to >= from { along } else { -along },
+            point: onto.start,
+            tangent,
             inward,
             shape: BlendShape::Fillet {
                 radius: self.radius,
             },
             measured_on: Side::First,
-            bend: derivatives.curvature().unwrap_or(Vector3::ZERO),
+            bend,
             plane: SectionPlane::SquareToEdge,
         };
         cross(&sides, &request)
@@ -484,27 +635,25 @@ fn facing(surface: &Surface, rolled: &Rolled, convex: bool) -> Option<Sense> {
 pub(super) fn find(
     search: &Search<'_>,
     blended: &Blended,
-    radius: f64,
+    (radius, feet): (f64, [Point3; 2]),
     vertex: VertexId,
 ) -> Result<Option<Seam>, Interrupted> {
     let solid = search.solid;
     let (Some(leaving), true) = (
-        leaving_seam(search, blended, vertex),
+        leaving_seam(search, blended, feet, vertex),
         is_straight(solid, blended.edge),
     ) else {
         return Ok(None);
     };
 
-    let (Some(definition), Some(corner)) = (
-        solid.edge(leaving.seam),
-        solid.vertex(vertex).map(|vertex| vertex.point()),
-    ) else {
+    let Some(definition) = solid.edge(leaving.seam) else {
         return Ok(None);
     };
 
     let length = definition.curve().length(definition.interval());
     let name = FaceName::blend(search.feature, definition.name());
     let tip = leaving.tip;
+    let (corner, extension) = (leaving.onto.corner, leaving.onto.extension);
     let rolling = Rolling {
         search,
         leaving,
@@ -524,6 +673,7 @@ pub(super) fn find(
     };
     Ok(Some(Seam {
         edge: blended.edge,
+        extension,
         corner,
         tip,
         feet: rolled.rows.feet,
@@ -536,28 +686,55 @@ pub(super) fn find(
     }))
 }
 
+struct Run {
+    face_loop: LoopId,
+    first: usize,
+    count: usize,
+    sense: Sense,
+}
+
 struct Foot {
     face: FaceId,
-    edge: EdgeId,
     start: VertexId,
+    run: Run,
 }
 
 struct Found {
-    corner: VertexId,
     tip: VertexId,
-    seam: EdgeId,
     cap: FaceId,
     arc: (EdgeId, Sense),
     feet: [Foot; 2],
+    excised: BTreeSet<EdgeId>,
+    dropped: BTreeSet<VertexId>,
 }
 
-fn far_end(solid: &Solid, edge: EdgeId, near: VertexId) -> Option<VertexId> {
-    let definition = solid.edge(edge)?;
-    if definition.start() == near {
-        Some(definition.end())
-    } else {
-        Some(definition.start())
+fn vertex_at(solid: &Solid, point: Point3) -> Option<VertexId> {
+    let mut near = solid
+        .vertices()
+        .filter(|(_, vertex)| vertex.point().distance(point) <= ON_SURFACE)
+        .map(|(id, _)| id);
+    match (near.next(), near.next()) {
+        (Some(id), None) => Some(id),
+        _ => None,
     }
+}
+
+fn ends_of(solid: &Solid, edge: EdgeId) -> Option<[VertexId; 2]> {
+    let definition = solid.edge(edge)?;
+    Some([definition.start(), definition.end()])
+}
+
+fn traversed(solid: &Solid, coedge: CoedgeId) -> Option<(EdgeId, [VertexId; 2])> {
+    let data = solid.coedge(coedge)?;
+    let [start, end] = ends_of(solid, data.edge())?;
+    Some((
+        data.edge(),
+        if data.sense().is_same() {
+            [start, end]
+        } else {
+            [end, start]
+        },
+    ))
 }
 
 fn holds_row(solid: &Solid, face: FaceId, row: &BSplineCurve) -> bool {
@@ -566,88 +743,234 @@ fn holds_row(solid: &Solid, face: FaceId, row: &BSplineCurve) -> bool {
         .is_some_and(|face| face.surface().distance(row.point(row.domain().middle())) <= ON_SURFACE)
 }
 
-impl Seam {
-    fn found_in(&self, solid: &Solid) -> Option<Found> {
-        let corner = solid
-            .vertices()
-            .find(|(_, vertex)| vertex.point().distance(self.corner) <= ON_SURFACE)
-            .map(|(id, _)| id)?;
-        let at: Vec<EdgeId> = solid
-            .edges()
-            .filter(|(_, edge)| edge.start() == corner || edge.end() == corner)
-            .map(|(id, _)| id)
+fn runs_in(
+    solid: &Solid,
+    face_loop: LoopId,
+    (from, to): (VertexId, VertexId),
+) -> Option<Vec<(usize, Vec<EdgeId>)>> {
+    let walked: Vec<(EdgeId, [VertexId; 2])> = solid
+        .face_loop(face_loop)?
+        .coedges()
+        .iter()
+        .map(|coedge| traversed(solid, *coedge))
+        .collect::<Option<_>>()?;
+    let count = walked.len();
+    let mut runs = Vec::new();
+
+    for (first, (_, [start, _])) in walked.iter().enumerate() {
+        if *start != from {
+            continue;
+        }
+
+        let mut edges = Vec::new();
+
+        for step in 0..count {
+            let (edge, [_, end]) = walked.get((first + step) % count)?;
+
+            edges.push(*edge);
+            if *end == to {
+                runs.push((first, edges));
+                break;
+            }
+        }
+    }
+    Some(runs)
+}
+
+fn run_along_seam(
+    solid: &Solid,
+    face: FaceId,
+    (foot, tip): (VertexId, VertexId),
+    seam_faces: [FaceId; 2],
+) -> Option<Run> {
+    let along_seam = |edges: &[EdgeId]| {
+        edges.iter().any(|edge| {
+            let faces = face_set(solid, *edge);
+            seam_faces.iter().all(|face| faces.contains(face))
+        })
+    };
+    let mut found = Vec::new();
+
+    for face_loop in solid.face(face)?.loops() {
+        for (ends, sense) in [((foot, tip), Sense::Same), ((tip, foot), Sense::Reversed)] {
+            for (first, edges) in runs_in(solid, *face_loop, ends)? {
+                if along_seam(&edges) {
+                    found.push(Run {
+                        face_loop: *face_loop,
+                        first,
+                        count: edges.len(),
+                        sense,
+                    });
+                }
+            }
+        }
+    }
+
+    let mut found = found.into_iter();
+    match (found.next(), found.next()) {
+        (Some(run), None) => Some(run),
+        _ => None,
+    }
+}
+
+fn run_edges(solid: &Solid, run: &Run) -> Option<Vec<EdgeId>> {
+    let coedges = solid.face_loop(run.face_loop)?.coedges();
+    let count = coedges.len();
+    (0..run.count)
+        .map(|step| {
+            let coedge = coedges.get((run.first + step) % count)?;
+            solid.coedge(*coedge).map(|coedge| coedge.edge())
+        })
+        .collect()
+}
+
+fn edges_around(solid: &Solid, vertex: VertexId) -> Vec<EdgeId> {
+    solid
+        .edges()
+        .filter(|(_, edge)| edge.start() == vertex || edge.end() == vertex)
+        .map(|(id, _)| id)
+        .collect()
+}
+
+fn closed_over(
+    solid: &Solid,
+    mut excised: BTreeSet<EdgeId>,
+    kept: &BTreeSet<VertexId>,
+) -> Option<(BTreeSet<EdgeId>, BTreeSet<VertexId>)> {
+    let mut dropped = BTreeSet::new();
+
+    loop {
+        let reached: BTreeSet<VertexId> = excised
+            .iter()
+            .filter_map(|edge| ends_of(solid, *edge))
+            .flatten()
+            .filter(|vertex| !kept.contains(vertex))
             .collect();
-        let reaches_tip = |edge: EdgeId| {
-            far_end(solid, edge, corner)
-                .and_then(|far| solid.vertex(far))
-                .is_some_and(|far| far.point().distance(self.tip) <= ON_SURFACE)
+
+        if reached.is_subset(&dropped) {
+            return Some((excised, dropped));
+        }
+
+        dropped.extend(reached);
+        for vertex in &dropped {
+            excised.extend(edges_around(solid, *vertex));
+        }
+    }
+}
+
+impl Seam {
+    pub(super) fn end(&self) -> End {
+        if self.extension == 0.0 {
+            End::Flush
+        } else {
+            End::OntoSeam(self.extension)
+        }
+    }
+
+    fn found_in(&self, solid: &Solid) -> Option<Found> {
+        let corner = vertex_at(solid, self.corner)?;
+        let tip = vertex_at(solid, self.tip)?;
+        let starts = self
+            .feet
+            .each_ref()
+            .map(|row| vertex_at(solid, row.point(row.domain().start())));
+        let [Some(first_start), Some(second_start)] = starts else {
+            return None;
         };
 
-        let seam = at.iter().copied().find(|edge| reaches_tip(*edge))?;
-        let tip = far_end(solid, seam, corner)?;
-        let beside: Vec<FaceId> = face_set(solid, seam).into_iter().collect();
-        let rest: Vec<EdgeId> = at.iter().copied().filter(|edge| *edge != seam).collect();
+        let mut arcs = solid
+            .edges()
+            .filter(|(_, edge)| {
+                let ends = [edge.start(), edge.end()];
+                ends == [first_start, second_start] || ends == [second_start, first_start]
+            })
+            .map(|(id, _)| id);
 
-        if beside.len() != 2 || rest.len() != 2 {
+        let (Some(arc), None) = (arcs.next(), arcs.next()) else {
+            return None;
+        };
+
+        let mut caps = face_set(solid, arc).into_iter().filter(|face| {
+            solid
+                .face(*face)
+                .is_some_and(|face| face.loops().len() == 1)
+                && faces_around(solid, corner).contains(face)
+        });
+
+        let (Some(cap), None) = (caps.next(), caps.next()) else {
+            return None;
+        };
+
+        let [only] = solid.face(cap)?.loops() else {
+            return None;
+        };
+        let cap_loop: Vec<(EdgeId, Sense)> = solid
+            .face_loop(*only)?
+            .coedges()
+            .iter()
+            .filter_map(|coedge| solid.coedge(*coedge))
+            .map(|coedge| (coedge.edge(), coedge.sense()))
+            .collect();
+        let arc_in_cap = cap_loop.iter().copied().find(|(edge, _)| *edge == arc)?;
+
+        let around_tip = faces_around(solid, tip);
+        let holding = |row: &BSplineCurve| -> Option<FaceId> {
+            let mut holding = around_tip
+                .iter()
+                .copied()
+                .filter(|face| *face != cap && holds_row(solid, *face, row));
+            match (holding.next(), holding.next()) {
+                (Some(face), None) => Some(face),
+                _ => None,
+            }
+        };
+        let [first_row, second_row] = &self.feet;
+
+        let seam_faces = [holding(first_row)?, holding(second_row)?];
+
+        if seam_faces[0] == seam_faces[1] {
             return None;
         }
 
         let mut feet = Vec::with_capacity(2);
-        let mut caps = BTreeSet::new();
-
-        for row in &self.feet {
-            let holding: Vec<FaceId> = beside
-                .iter()
-                .copied()
-                .filter(|face| holds_row(solid, *face, row))
-                .collect();
-            let [face] = holding[..] else {
-                return None;
-            };
-            let edge = rest
-                .iter()
-                .copied()
-                .find(|edge| face_set(solid, *edge).contains(&face))?;
-
-            caps.extend(
-                face_set(solid, edge)
-                    .into_iter()
-                    .filter(|other| *other != face),
-            );
-            feet.push(Foot {
-                face,
-                edge,
-                start: far_end(solid, edge, corner)?,
-            });
-        }
-
-        let [cap] = caps.into_iter().collect::<Vec<_>>()[..] else {
-            return None;
-        };
-        let [first, second] = <[Foot; 2]>::try_from(feet).ok()?;
-
-        if first.face == second.face || beside.contains(&cap) {
-            return None;
-        }
-
-        let loops = solid.face(cap)?.loops();
-        let [only] = loops else {
-            return None;
-        };
-        let coedges = solid.face_loop(*only)?.coedges();
-        let arc = coedges
+        let mut excised: BTreeSet<EdgeId> = cap_loop
             .iter()
-            .filter_map(|coedge| solid.coedge(*coedge))
-            .find(|coedge| coedge.edge() != first.edge && coedge.edge() != second.edge)
-            .map(|coedge| (coedge.edge(), coedge.sense()))?;
+            .map(|(edge, _)| *edge)
+            .filter(|edge| *edge != arc)
+            .collect();
 
-        (coedges.len() == 3).then_some(Found {
-            corner,
+        for (face, start) in seam_faces.into_iter().zip([first_start, second_start]) {
+            let run = run_along_seam(solid, face, (start, tip), seam_faces)?;
+
+            excised.extend(run_edges(solid, &run)?);
+            feet.push(Foot { face, start, run });
+        }
+
+        let kept: BTreeSet<VertexId> = [first_start, second_start, tip].into_iter().collect();
+        let (excised, dropped) = closed_over(solid, excised, &kept)?;
+        let [first, second] = <[Foot; 2]>::try_from(feet).ok()?;
+        let reach = self.corner.distance(self.tip)
+            + [first_row, second_row]
+                .iter()
+                .map(|row| self.corner.distance(row.point(row.domain().start())))
+                .fold(0.0, f64::max);
+
+        let near_the_cap = dropped.iter().all(|vertex| {
+            solid
+                .vertex(*vertex)
+                .is_some_and(|vertex| vertex.point().distance(self.corner) <= reach)
+        });
+
+        if excised.contains(&arc) || !dropped.contains(&corner) || !near_the_cap {
+            return None;
+        }
+        Some(Found {
             tip,
-            seam,
             cap,
-            arc,
+            arc: arc_in_cap,
             feet: [first, second],
+            excised,
+            dropped,
         })
     }
 
@@ -675,53 +998,10 @@ fn traversed_end(solid: &Solid, (edge, sense): (EdgeId, Sense)) -> Option<Vertex
     })
 }
 
-struct Replaced {
-    at: usize,
-    removed: usize,
-    sense: Sense,
-}
-
-fn replaced_pair(solid: &Solid, face: FaceId, foot: &Foot, seam: EdgeId) -> Option<Replaced> {
-    let definition = solid.face(face)?;
-    let mut found = None;
-
-    for loop_id in definition.loops() {
-        let edges: Vec<EdgeId> = solid
-            .face_loop(*loop_id)?
-            .coedges()
-            .iter()
-            .filter_map(|coedge| solid.coedge(*coedge).map(|coedge| coedge.edge()))
-            .collect();
-        let count = edges.len();
-        let foot_at = edges.iter().position(|edge| *edge == foot.edge);
-        let seam_at = edges.iter().position(|edge| *edge == seam);
-
-        if let (Some(foot_at), Some(seam_at)) = (foot_at, seam_at) {
-            found = if (foot_at + 1) % count == seam_at {
-                Some(Replaced {
-                    at: foot_at,
-                    removed: seam_at,
-                    sense: Sense::Same,
-                })
-            } else if (seam_at + 1) % count == foot_at {
-                Some(Replaced {
-                    at: seam_at,
-                    removed: foot_at,
-                    sense: Sense::Reversed,
-                })
-            } else {
-                None
-            };
-        }
-    }
-    found
-}
-
 fn faces_around(solid: &Solid, vertex: VertexId) -> BTreeSet<FaceId> {
-    solid
-        .edges()
-        .filter(|(_, edge)| edge.start() == vertex || edge.end() == vertex)
-        .flat_map(|(id, _)| face_set(solid, id))
+    edges_around(solid, vertex)
+        .into_iter()
+        .flat_map(|edge| face_set(solid, edge))
         .collect()
 }
 
@@ -738,7 +1018,7 @@ fn vertex_name(solid: &Solid, vertex: VertexId, cap: FaceId, rolled: FaceName) -
 fn foot_names(solid: &Solid, seam: &Seam, found: &Found, senses: [Sense; 2]) -> [EdgeName; 2] {
     let taken: BTreeSet<EdgeName> = solid
         .edges()
-        .filter(|(id, _)| *id != found.seam && found.feet.iter().all(|foot| foot.edge != *id))
+        .filter(|(id, _)| !found.excised.contains(id))
         .map(|(_, edge)| edge.name())
         .collect();
     let sides = found.feet.each_ref().map(|foot| {
@@ -779,22 +1059,30 @@ fn foot_names(solid: &Solid, seam: &Seam, found: &Found, senses: [Sense; 2]) -> 
     })
 }
 
+struct Row {
+    edge: EdgeId,
+    curve: Curve,
+    interval: Interval,
+}
+
+struct Placed {
+    edge: EdgeId,
+    sense: Sense,
+    pcurve: Pcurve,
+    settled: bool,
+    ends: [VertexId; 2],
+}
+
+fn closes(placed: &[Placed]) -> bool {
+    placed
+        .iter()
+        .zip(placed.iter().cycle().skip(1))
+        .all(|(before, after)| before.ends[1] == after.ends[0])
+}
+
 fn rebuilt(solid: &Solid, seam: &Seam, found: &Found) -> Result<Solid, RoundingError> {
     let unfound = || RoundingError::UnfoundSeam;
-    let replacements: Vec<Replaced> = found
-        .feet
-        .iter()
-        .map(|foot| replaced_pair(solid, foot.face, foot, found.seam).ok_or_else(unfound))
-        .collect::<Result<_, _>>()?;
-    let on_sides = [
-        replacements
-            .first()
-            .map_or(Sense::Same, |replaced| replaced.sense),
-        replacements
-            .get(1)
-            .map_or(Sense::Same, |replaced| replaced.sense),
-    ];
-    let on_rolled = on_sides.map(Sense::reversed);
+    let on_rolled = found.feet.each_ref().map(|foot| foot.run.sense.reversed());
     let arc_end = traversed_end(solid, found.arc).ok_or_else(unfound)?;
 
     let leading = found
@@ -814,22 +1102,16 @@ fn rebuilt(solid: &Solid, seam: &Seam, found: &Found) -> Result<Solid, RoundingE
     let mut vertices = BTreeMap::new();
 
     for (id, vertex) in solid.vertices() {
-        if id != found.corner {
+        if !found.dropped.contains(&id) {
             vertices.insert(id, builder.vertex(vertex.point())?);
         }
     }
 
     let vertex = |id: VertexId| vertices.get(&id).copied().ok_or_else(unfound);
-    let dropped: BTreeSet<EdgeId> = found
-        .feet
-        .iter()
-        .map(|foot| foot.edge)
-        .chain([found.seam])
-        .collect();
     let mut edges = BTreeMap::new();
 
     for (id, edge) in solid.edges() {
-        if dropped.contains(&id) {
+        if found.excised.contains(&id) {
             continue;
         }
 
@@ -858,7 +1140,11 @@ fn rebuilt(solid: &Solid, seam: &Seam, found: &Found) -> Result<Solid, RoundingE
         )?;
 
         builder.set_edge_name(built, name)?;
-        rows.push((built, curve, interval));
+        rows.push(Row {
+            edge: built,
+            curve,
+            interval,
+        });
     }
 
     let edge = |id: EdgeId| edges.get(&id).copied().ok_or_else(unfound);
@@ -881,12 +1167,90 @@ fn rebuilt(solid: &Solid, seam: &Seam, found: &Found) -> Result<Solid, RoundingE
             let mut coedges = vec![(edge(arc)?, arc_sense)];
 
             for index in [leading, 1 - leading] {
-                let (built_row, _, _) = rows.get(index).ok_or_else(unfound)?;
+                let row = rows.get(index).ok_or_else(unfound)?;
                 let sense = on_rolled.get(index).copied().ok_or_else(unfound)?;
 
-                coedges.push((*built_row, sense));
+                coedges.push((row.edge, sense));
             }
             builder.add_loop(built, &coedges)?;
+            continue;
+        }
+
+        let mut loops = Vec::with_capacity(face.loops().len());
+
+        for loop_id in face.loops() {
+            let coedges = solid.face_loop(*loop_id).ok_or_else(unfound)?.coedges();
+            let replacing = found
+                .feet
+                .iter()
+                .zip(&rows)
+                .find(|(foot, _)| foot.face == id && foot.run.face_loop == *loop_id);
+            let count = coedges.len();
+
+            let in_run = |index: usize| {
+                replacing.is_some_and(|(foot, _)| {
+                    (index + count - foot.run.first) % count < foot.run.count
+                })
+            };
+            let mut placed: Vec<Placed> = Vec::with_capacity(count);
+
+            for (index, coedge) in coedges.iter().enumerate() {
+                if let Some((foot, row)) = replacing.filter(|(foot, _)| index == foot.run.first) {
+                    let hint = placed.last().map(|placed| placed.pcurve.end());
+                    let pcurve = fit_pcurve(
+                        face.surface(),
+                        &row.curve,
+                        row.interval,
+                        foot.run.sense,
+                        hint,
+                    )
+                    .map_err(|error| BuildError::pcurve(row.edge, error))?;
+                    let along = [foot.start, found.tip];
+
+                    placed.push(Placed {
+                        edge: row.edge,
+                        sense: foot.run.sense,
+                        pcurve,
+                        settled: false,
+                        ends: if foot.run.sense.is_same() {
+                            along
+                        } else {
+                            [found.tip, foot.start]
+                        },
+                    });
+                    continue;
+                }
+                if in_run(index) {
+                    continue;
+                }
+
+                let data = solid.coedge(*coedge).ok_or_else(unfound)?;
+
+                if found.excised.contains(&data.edge()) {
+                    continue;
+                }
+
+                let (_, ends) = traversed(solid, *coedge).ok_or_else(unfound)?;
+
+                placed.push(Placed {
+                    edge: edge(data.edge())?,
+                    sense: data.sense(),
+                    pcurve: data.pcurve().clone(),
+                    settled: true,
+                    ends,
+                });
+            }
+
+            if placed.is_empty() {
+                continue;
+            }
+            if !closes(&placed) {
+                return Err(unfound());
+            }
+            loops.push(placed);
+        }
+
+        if loops.is_empty() {
             continue;
         }
 
@@ -896,50 +1260,15 @@ fn rebuilt(solid: &Solid, seam: &Seam, found: &Found) -> Result<Solid, RoundingE
         if let Some(origin) = face.origin() {
             builder.set_face_origin(built, origin)?;
         }
-
-        let side = found.feet.iter().position(|foot| foot.face == id);
-
-        for loop_id in face.loops() {
-            let face_loop = solid.face_loop(*loop_id).ok_or_else(unfound)?;
-            let mut with_pcurves: Vec<(EdgeId, Sense, Pcurve)> =
-                Vec::with_capacity(face_loop.coedges().len());
-            let mut settled = Vec::with_capacity(face_loop.coedges().len());
-            let replacing = side
-                .and_then(|side| replacements.get(side).zip(rows.get(side)))
-                .filter(|_| {
-                    face_loop.coedges().iter().any(|coedge| {
-                        solid
-                            .coedge(*coedge)
-                            .is_some_and(|coedge| coedge.edge() == found.seam)
-                    })
-                });
-
-            for (index, coedge) in face_loop.coedges().iter().enumerate() {
-                let data = solid.coedge(*coedge).ok_or_else(unfound)?;
-
-                match replacing {
-                    Some((replaced, _)) if index == replaced.removed => continue,
-                    Some((replaced, (built_row, curve, interval))) if index == replaced.at => {
-                        let hint = with_pcurves.last().map(|(_, _, pcurve)| pcurve.end());
-                        let pcurve =
-                            fit_pcurve(face.surface(), curve, *interval, replaced.sense, hint)
-                                .map_err(|error| BuildError::pcurve(*built_row, error))?;
-
-                        with_pcurves.push((*built_row, replaced.sense, pcurve));
-                        settled.push(false);
-                    }
-                    _ => {
-                        with_pcurves.push((
-                            edge(data.edge())?,
-                            data.sense(),
-                            data.pcurve().clone(),
-                        ));
-                        settled.push(true);
-                    }
-                }
-            }
-
-            let built_loop = builder.add_loop_with_pcurves(built, with_pcurves)?;
+        for placed in loops {
+            let settled: Vec<bool> = placed.iter().map(|placed| placed.settled).collect();
+            let built_loop = builder.add_loop_with_pcurves(
+                built,
+                placed
+                    .into_iter()
+                    .map(|placed| (placed.edge, placed.sense, placed.pcurve))
+                    .collect(),
+            )?;
 
             builder.settle(built_loop, &settled);
         }

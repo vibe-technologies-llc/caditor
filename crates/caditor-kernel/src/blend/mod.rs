@@ -8,6 +8,8 @@ mod chord_tests;
 mod corner;
 mod feet;
 mod general;
+#[cfg(test)]
+mod leaning_seam_tests;
 mod loft;
 #[cfg(test)]
 mod lofted_tests;
@@ -76,6 +78,7 @@ const SMALLEST_RADIUS: f64 = 10.0 * LINEAR_RESOLUTION;
 const APART_TOOLS: f64 = 10.0 * LINEAR_RESOLUTION;
 const SMALLEST_ANGLE: f64 = 1e-6;
 const BOUNDARY_SAMPLES: usize = 16;
+const SUNK_STATIONS: usize = 16;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BlendShape {
@@ -406,6 +409,7 @@ enum End {
         out: Vector3,
     },
     Setback(f64),
+    OntoSeam(f64),
 }
 
 impl End {
@@ -416,6 +420,7 @@ impl End {
             | Self::Clipped { extension, .. }
             | Self::Trimmed { extension, .. } => extension,
             Self::Setback(distance) => -distance,
+            Self::OntoSeam(extension) => extension,
         }
     }
 }
@@ -810,8 +815,8 @@ fn end_at(
     {
         return Ok((End::Setback(*setback), None));
     }
-    if seams.get(&vertex).is_some_and(|seam| seam.edge == edge) {
-        return Ok((End::Flush, None));
+    if let Some(seam) = seams.get(&vertex).filter(|seam| seam.edge == edge) {
+        return Ok((seam.end(), None));
     }
 
     let refused = BlendError::UnsupportedEnd {
@@ -1535,16 +1540,18 @@ fn tool(
         named(solid, ends.faces[1], own),
     ];
     let reach = geometry.section.reach(blend);
+    let [start, end] = ends.at;
     let curves = if geometry.section.convex {
         geometry
             .section
             .cleared_profile(blend, CLEARANCE * reach)
             .ok_or(BlendError::TooLarge(geometry.edge))?
+    } else if onto_seam(&ends.at) {
+        sunk_profile(solid, geometry, blend, &ends.at, reach)?
     } else {
         geometry.section.profile(blend)
     };
     let regions = Profile::new(&curves)?.select(&Selection::EvenDepth)?;
-    let [start, end] = ends.at;
 
     let swept = match geometry.sweep {
         Sweep::Along { length } => extrude(
@@ -1610,6 +1617,93 @@ fn tool(
     })
 }
 
+fn onto_seam(ends: &[End; 2]) -> bool {
+    ends.iter().any(|end| matches!(end, End::OntoSeam(_)))
+}
+
+fn sunk_profile(
+    solid: &Solid,
+    geometry: &EdgeGeometry,
+    blend: &Blend,
+    ends: &[End; 2],
+    reach: f64,
+) -> Result<Vec<ProfileCurve>, BlendError> {
+    let unsunk = BlendError::UnsupportedEnd {
+        edge: geometry.edge,
+        vertex: None,
+    };
+    let Sweep::Along { length } = geometry.sweep else {
+        return Err(unsunk);
+    };
+    let depth = -CLEARANCE * reach;
+
+    let curves = geometry
+        .section
+        .cleared_profile(blend, depth)
+        .ok_or(unsunk.clone())?;
+    let sunk = geometry
+        .section
+        .sunk_corners(blend, depth)
+        .ok_or(unsunk.clone())?;
+
+    let lines = sunk.map(|corner| SunkLine {
+        from: geometry.frame.to_world(corner),
+        along: geometry.frame.normal(),
+    });
+    let [start, end] = ends;
+
+    let span = (-start.extension(), length + end.extension());
+    let clips: Vec<Plane> = ends
+        .iter()
+        .filter_map(|end| match end {
+            End::Clipped { plane, .. } => Some(*plane),
+            _ => None,
+        })
+        .collect();
+    let classifier = solid.classifier();
+
+    let in_material = lines.iter().all(|line| {
+        line.stations(span, &clips).all(|point| {
+            clips
+                .iter()
+                .any(|plane| plane.signed_distance(point) > LINEAR_RESOLUTION)
+                || matches!(
+                    classifier.classify(point),
+                    PointClass::Inside | PointClass::OnBoundary(_)
+                )
+        })
+    });
+
+    if !in_material {
+        return Err(unsunk);
+    }
+    Ok(curves)
+}
+
+struct SunkLine {
+    from: Point3,
+    along: Vector3,
+}
+
+impl SunkLine {
+    fn stations(&self, (low, high): (f64, f64), clips: &[Plane]) -> impl Iterator<Item = Point3> {
+        let even = (0..=SUNK_STATIONS)
+            .map(move |index| low + (high - low) * index as f64 / SUNK_STATIONS as f64);
+        let crossings: Vec<f64> = clips
+            .iter()
+            .filter_map(|plane| {
+                let rate = plane.normal().dot(self.along);
+                (rate.abs() > SMALLEST_ANGLE)
+                    .then(|| -plane.signed_distance(self.from) / rate)
+                    .filter(|offset| *offset > low && *offset < high)
+            })
+            .collect();
+        let (from, along) = (self.from, self.along);
+        even.chain(crossings)
+            .map(move |offset| from + along * offset)
+    }
+}
+
 fn cut_ends(
     mut shaped: Solid,
     solid: &Solid,
@@ -1647,7 +1741,7 @@ fn cut_ends(
 
                 cutters.push(round.region_beyond(cut, feature, cap, &refused)?);
             }
-            End::Flush | End::Extended(_) | End::Setback(_) => {}
+            End::Flush | End::Extended(_) | End::Setback(_) | End::OntoSeam(_) => {}
         }
     }
     if !geometry.convex {
@@ -2403,10 +2497,17 @@ fn seam_corners(
     let solid = seams.search.solid;
     let mut found = BTreeMap::new();
 
-    for (geometry, _, _) in planned {
+    for (geometry, blend, _) in planned {
         let Some(definition) = solid.edge(geometry.edge).filter(|edge| !edge.is_closed()) else {
             continue;
         };
+
+        if !matches!(geometry.sweep, Sweep::Along { .. }) {
+            continue;
+        }
+
+        let feet = blend.feet.map(|foot| geometry.frame.to_world(foot));
+
         for vertex in [definition.start(), definition.end()] {
             let alone = seams
                 .search
@@ -2420,9 +2521,21 @@ fn seam_corners(
             if !alone || seams.corners.contains_key(&vertex) {
                 continue;
             }
-            if let Some(seam) =
-                seam::find(&seams.search, &geometry.blended(), seams.radius, vertex)?
-            {
+
+            let Some(shift) = solid
+                .vertex(vertex)
+                .map(|vertex| vertex.point() - geometry.frame.origin())
+            else {
+                continue;
+            };
+            let feet_there = feet.map(|foot| foot + shift);
+
+            if let Some(seam) = seam::find(
+                &seams.search,
+                &geometry.blended(),
+                (seams.radius, feet_there),
+                vertex,
+            )? {
                 found.insert(vertex, seam);
             }
         }

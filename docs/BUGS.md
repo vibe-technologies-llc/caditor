@@ -98,9 +98,21 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   extending its tool down through the foot would cut into the plate, and no chamfer is carried on
   along the seam. A fillet larger than convex earlier fillets (3 mm uprights under 2 mm top
   fillets) has no ball between them and meets them along their intersection
-  (`out_through_blends`). The seam is rolled only for an exactly swept straight edge whose other
-  edges at the vertex are straight and square to it, so an upright leaning under the top fillets
-  (a tapered box) or one in a lofted chain falls back to the crease or the refusal.
+  (`out_through_blends`). Leaning uprights roll on only where both feet reach the earlier fillets
+  in one section and the sections settle along the chord
+  (`past_the_rolled_range_a_leaning_upright_keeps_the_crease_or_is_refused_in_words`): a box
+  widening upwards by 28 degrees or a boss overhanging by 30 keeps the crease, the chord grazing
+  the sections near the vertex (a spine leaving along the edge would fit); an upright leaning in
+  one face only (a prism with one drafted side) meets top fillets whose tangent lines reach it at
+  two heights, and is refused as `Smooth` naming the seam, which the chain follows into; a pocket
+  widening so far that its rim is thinner than a quarter of the fillet's reach is `UnsupportedEnd`,
+  the sunk tool having no room and the crease no end; and an upright in a lofted chain still falls
+  back to the crease or the refusal.
+- [low · medium] Fillets of neighbouring uprights whose feet cross near the narrow top of a steeply
+  tapered boss meet along a crease instead of being refused: a 40 by 30 boss tapered 30 degrees
+  over 20 mm on a plate, its four uprights filleted 5 mm, leaves two creased edges between the
+  fillets where the 6.9 mm end faces reach the top (with or without its foot rounded first), where
+  `feet_that_cross_on_the_side_of_a_box_are_refused` refuses an upright box.
 - [low · medium] Edge references now carry a placement-independent rank (`naming/rank.rs`), but
   names still number same-named edges by world-axis grid order: one feature rounding two edges of
   one group can swap its fillet faces' names when that order flips, the lit-edge highlighting

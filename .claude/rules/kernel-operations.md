@@ -857,29 +857,47 @@ paths:
 - Any other fillet of such an edge rolls its ball on along the seam between the earlier blends
   (`seam.rs`): a straight, exactly swept edge alone among the chosen edges at a vertex no corner
   takes, continued there tangentially by an unchosen sharp edge of its own kind (the seam) whose two
-  faces rise smoothly one from each of its faces, whose other edges there are straight, smooth and
-  square to it (so its flush end's cap lies in their plane), and whose faces meet smoothly at its
-  far end (the tip): a box's uprights under smaller top fillets, a pocket's corners over its
-  rounded floor, a boss's uprights down the ridge between the fills of its foot. The edge's tool
-  ends flush at the vertex. Sections are solved on the seam's faces in planes square to the chord
-  between the first ball centre (the edge's own section, solved square to the seam) and the last
-  (the tip less the radius along the faces' common normal there), each by Newton from the one
-  before (`station::rolled_ball`); planes square to the seam itself turn the ball back below the
-  earlier fillets near the vertex once the radius passes half theirs. A section counts only with
-  both feet in their faces and its centre a full radius from both surfaces, which refuses the
-  larger ball poking through a convex face (a radius above the earlier fillets' keeps the crease);
-  concave faces never limit it, so a boss's upright rolls down its foot at any size. The tip's
-  section is set, not solved: both feet at the tip, the arc a point of weight 1. Sections double
-  from `FIRST_STATIONS` until the rows hold the middles within `FOOT_FIT` and `ARC_FIT`. The
-  rolled face is the rational rolling-ball surface through them with the run along v, so its row
-  at the tip is a pole (a column cannot be one, `kernel.md`), named `FaceName::blend` of the
-  feature and the seam's edge. After the booleans and rounding, the flush cap (a three-sided face
-  between the edge's fillet, the two rising faces and the vertex) is found by position and the
-  solid rebuilt with the rolled face in its place, the seam and the cap's two other edges dropped,
-  and the two feet joining the cap's corners to the tip (exact sides of the rolled face; new names
-  `between` their faces, `between_at` when that name is taken). When anything fails once a seam
-  was found, the plan is applied again with creased ends (`Seams::Creased`). The bodies match the
-  ball's opening of the earlier body (the box and pocket tests integrate it).
+  faces rise smoothly one from each of its faces, whose other edges there are straight and smooth,
+  one on each of its faces, and whose faces meet smoothly at its far end (the tip): a box's
+  uprights under smaller top fillets, a pocket's corners over its rounded floor, a boss's uprights
+  down the ridge between the fills of its foot, upright or leaning (a tapered box, pocket or boss).
+  The ball leaves the edge in the section whose feet reach those other edges (the earlier fillets'
+  tangent lines), found along each foot line (`onto_the_seam`) and required to be one section, the
+  same distance along the edge for both feet within the resolution: at the vertex for an upright
+  under square fillets, past it or short of it for a leaning one. The edge's tool ends there:
+  `End::Flush` at the vertex, else `End::OntoSeam` extending or shortening it, its cap square to the
+  edge with its corner where that plane crosses the seam (extended) or on the edge (shortened). A
+  concave tool reaching onto the seam is sunk `CLEARANCE` of its reach into the material rather
+  than lying on the walls, which past the vertex meet the earlier fills tangentially
+  (`sunk_profile`); each sunk line is classified at `SUNK_STATIONS` points and where it crosses a
+  clipping end's plane, and a point outside the body and short of every clip refuses the end
+  (`UnsupportedEnd`), so a wall thinner than the sinking (a pocket widening 26 degrees up a block
+  leaving it 0.25 thick at the rim) is refused rather than poked through. Sections are solved on the
+  seam's faces in planes square to the chord between the first ball centre (the edge's own section
+  there, solved square to the edge) and the last (the tip less the radius along the faces' common
+  normal there), each by Newton from the one before (`station::rolled_ball`); planes square to the
+  seam itself turn the ball back below the earlier fillets near the vertex once the radius passes
+  half theirs. A section counts only with both feet in their faces and its centre a full radius
+  from both surfaces, which refuses the larger ball poking through a convex face (a radius above the
+  earlier fillets' keeps the crease); concave faces never limit it, so a boss's upright rolls down
+  its foot at any size its section reaches the seam within. The tip's section is set, not solved:
+  both feet at the tip, the arc a point of weight 1. Sections double from `FIRST_STATIONS` until the
+  rows hold the middles within `FOOT_FIT` and `ARC_FIT`; the chord leans ever further from the
+  edge's own direction as the edge leans outwards, and past about 26 degrees (a box widening
+  upwards, a boss overhanging by 30) the sections near the vertex graze its planes and never
+  settle, so the crease is kept. The rolled face is the rational rolling-ball surface through them
+  with the run along v, so its row at the tip is a pole (a column cannot be one, `kernel.md`), named
+  `FaceName::blend` of the feature and the seam's edge. After the booleans and rounding, the cap
+  (the face of the arc joining the first row's two feet, with one loop, at the cap's corner) is
+  found by position and the solid rebuilt with the rolled face in its place: the cap's other edges,
+  and on each of the seam's faces the run of edges from its foot to the tip passing along the seam,
+  are dropped, with every vertex only they reach other than the feet and the tip and every edge at
+  such a vertex (`closed_over`, refused when that takes the arc, misses the cap's corner or reaches
+  past the cap), each run is replaced by its foot (exact sides of the rolled face; new names
+  `between` their faces, `between_at` when that name is taken), and a face left with no loop (the
+  sliver of a side above a shortened tool) goes. When anything fails once a seam was found, the
+  plan is applied again with creased ends (`Seams::Creased`). The bodies match the ball's opening
+  of the earlier body (the box and pocket tests integrate it, upright and leaning).
 - Three convex straight (`Sweep::Along`) edges chamfered at a vertex of three planes end on a flat
   triangle (`chamfer_corner.rs`), as other CAD tools make it, rather than the three half-spaces
   meeting in a point: on each face the two chamfers' foot lines meet at a point, and the corner
