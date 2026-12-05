@@ -10,7 +10,7 @@ use super::{
     loft::{self, Loft, Outline, Segment},
     named,
     section::Side,
-    station::{Cross, Missed, Request, Sides, cross, on_both},
+    station::{Cross, Missed, Request, SectionPlane, Sides, cross, on_both},
     tangent_faces,
 };
 use crate::{
@@ -24,7 +24,7 @@ use crate::{
 const OVERHANG: f64 = 0.5;
 const APEX_REACH: f64 = 2.0;
 const KEPT_SPEED: f64 = 0.5;
-const LEAST_OVERHANG: f64 = 0.05;
+const LEAST_OVERHANG: f64 = 100.0 * LINEAR_RESOLUTION;
 const LEAST_APEX: f64 = 0.25;
 pub(super) const FIRST_STATIONS: usize = 8;
 pub(super) const MAX_STATIONS: usize = 1024;
@@ -67,6 +67,20 @@ pub(super) struct Context<'a> {
     pub shape: BlendShape,
     pub feature: u64,
     pub measured_on: &'a dyn Fn([FaceId; 2]) -> Side,
+    pub plane: SectionPlane,
+}
+
+impl Context<'_> {
+    fn through_ball(&self) -> Context<'_> {
+        Context {
+            around: self.around,
+            classifier: self.classifier,
+            shape: self.shape,
+            feature: self.feature,
+            measured_on: self.measured_on,
+            plane: SectionPlane::ThroughBall,
+        }
+    }
 }
 
 pub(super) struct Planned {
@@ -263,6 +277,7 @@ fn station_cross(
         shape: context.shape,
         measured_on: (context.measured_on)(sides.faces),
         bend: station.bend,
+        plane: context.plane,
     };
     let sided = Sides {
         solid,
@@ -301,10 +316,13 @@ impl Reach {
 
     fn unfolded<'a>(crosses: impl IntoIterator<Item = &'a Cross>, convex: bool) -> Option<Self> {
         let mut reach = Self::FULL;
+        let mut shortest = f64::INFINITY;
 
         for cross in crosses {
             let chord = Chord::of(cross, convex)?;
             let [first, second] = chord.feet;
+
+            shortest = shortest.min(chord.length);
 
             reach.overhang = reach
                 .overhang
@@ -317,7 +335,7 @@ impl Reach {
                 chord.reach,
             ));
         }
-        (reach.overhang >= LEAST_OVERHANG && reach.apex >= LEAST_APEX).then_some(reach)
+        (reach.overhang * shortest >= LEAST_OVERHANG && reach.apex >= LEAST_APEX).then_some(reach)
     }
 }
 
@@ -962,6 +980,30 @@ fn joint_crosses(
 }
 
 pub(super) fn plan(context: &Context<'_>, chain: &Chain) -> Result<Planned, BlendError> {
+    let square = planned(context, chain);
+    let folded = match &square {
+        Ok((_, reach)) => reach.overhang < OVERHANG,
+        Err(error) => matches!(error, BlendError::TooLarge(_) | BlendError::Intricate(_)),
+    };
+
+    if !folded || !matches!(context.shape, BlendShape::Fillet { .. }) {
+        return square.map(|(planned, _)| planned);
+    }
+    match (square, planned(&context.through_ball(), chain)) {
+        (_, Err(BlendError::Cancelled(interrupted))) => Err(BlendError::Cancelled(interrupted)),
+        (Ok((square, square_reach)), Ok((ball, ball_reach))) => {
+            Ok(if ball_reach.overhang > square_reach.overhang {
+                ball
+            } else {
+                square
+            })
+        }
+        (Err(_), Ok((ball, _))) => Ok(ball),
+        (square, Err(_)) => square.map(|(planned, _)| planned),
+    }
+}
+
+fn planned(context: &Context<'_>, chain: &Chain) -> Result<(Planned, Reach), BlendError> {
     let solid = context.around.solid;
     let topology = context.around.topology;
     let first_run = chain.runs.first().ok_or(BlendError::NoEdges)?;
@@ -1144,12 +1186,15 @@ pub(super) fn plan(context: &Context<'_>, chain: &Chain) -> Result<Planned, Blen
         runs,
         chords: segments,
     });
-    Ok(Planned {
-        tool: Tool {
-            solid: shaped,
-            convex,
-            edge: Some(first_run.edge),
+    Ok((
+        Planned {
+            tool: Tool {
+                solid: shaped,
+                convex,
+                edge: Some(first_run.edge),
+            },
+            rounded,
         },
-        rounded,
-    })
+        reach,
+    ))
 }

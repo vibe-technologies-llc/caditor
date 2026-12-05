@@ -13,7 +13,7 @@ use super::{
     rounding::RoundingError,
     section::Side,
     smooth_within,
-    station::{Contact, Cross, Request, Sides, cross, rolled_ball},
+    station::{Contact, Cross, Request, SectionPlane, Sides, cross, rolled_ball},
 };
 use crate::{
     bspline::BSpline,
@@ -202,6 +202,7 @@ impl Rolling<'_> {
             },
             measured_on: Side::First,
             bend: derivatives.curvature().unwrap_or(Vector3::ZERO),
+            plane: SectionPlane::SquareToEdge,
         };
         cross(&sides, &request)
             .ok()

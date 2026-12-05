@@ -1,3 +1,5 @@
+use std::f64::consts::{FRAC_PI_2, PI, SQRT_2, TAU};
+
 use caditor_geometry::{Maths, Plane, Point2, Point3, RigidTransform, Vector3};
 
 use super::{
@@ -491,7 +493,7 @@ fn with_rounded_corners(angle: f64, corner: f64, bottom_too: bool) -> Solid {
 }
 
 fn tapered_spandrel(radius: f64, angle: f64) -> f64 {
-    let turn = std::f64::consts::FRAC_PI_2 - angle.to_radians();
+    let turn = FRAC_PI_2 - angle.to_radians();
     radius * radius * ((0.5 * turn).tan_libm() - 0.5 * turn)
 }
 
@@ -559,18 +561,149 @@ fn the_top_rim_of_a_box_widening_upwards_over_corners_a_little_larger_than_the_f
     }
 }
 
+struct Spandrel {
+    area: f64,
+    inward: f64,
+}
+
+fn spandrel_leaning(radius: f64, lean: f64) -> Spandrel {
+    let along_top = Vector3::new(-1.0, 0.0, 0.0);
+    let down_wall = Vector3::new(lean.sin_libm(), 0.0, -lean.cos_libm());
+
+    let bisector = (along_top + down_wall).normalize();
+    let half = 0.5 * along_top.angle_between(down_wall);
+    let turn = PI - 2.0 * half;
+
+    let center = bisector * (radius / half.sin_libm());
+    let reach = radius / half.tan_libm();
+
+    let kite_moment =
+        0.5 * radius * reach * ((along_top + down_wall) * reach + center * 2.0).x / 3.0;
+    let sector = 0.5 * radius * radius * turn;
+    let sector_x = center.x - bisector.x * 4.0 * radius * (0.5 * turn).sin_libm() / (3.0 * turn);
+    let area = radius * reach - sector;
+    Spandrel {
+        area,
+        inward: -(kite_moment - sector * sector_x) / area,
+    }
+}
+
+fn removed_bracket(body: &Solid, top: &[EdgeId], angle: f64, radius: f64) -> (f64, f64) {
+    let taper = angle.to_radians();
+    let diagonal = (SQRT_2 * taper.tan_libm()).atan_libm();
+
+    let sections = [
+        spandrel_leaning(radius, taper),
+        spandrel_leaning(radius, diagonal),
+    ];
+    let length_of = |straight: bool| -> f64 {
+        top.iter()
+            .filter_map(|edge| body.edge(*edge))
+            .filter(|edge| matches!(edge.curve(), Curve::Line(_)) == straight)
+            .map(|edge| edge.curve().length(edge.interval()))
+            .sum()
+    };
+
+    let (straight, corners) = (length_of(true), length_of(false));
+    let least = sections[0].area.min(sections[1].area);
+    let most = sections[0].area.max(sections[1].area);
+    let farthest_in = sections[0].inward.max(sections[1].inward);
+    let nearest_in = sections[0].inward.min(sections[1].inward);
+    (
+        least * (straight + corners - TAU * farthest_in),
+        least * straight + most * (corners - TAU * nearest_in),
+    )
+}
+
+fn assert_fillet_smooth_across_its_joints(name: &str, solid: &Solid) {
+    let rounded = |face: FaceId| {
+        matches!(
+            solid.face(face).and_then(|face| face.origin()),
+            Some(FaceOrigin::Fillet { .. })
+        )
+    };
+    let mut joints = 0;
+
+    for (id, edge) in solid.edges() {
+        let faces = edge_faces(solid, id);
+        let [(first, _), (second, _)] = faces.as_slice() else {
+            continue;
+        };
+
+        if !rounded(*first) || !rounded(*second) {
+            continue;
+        }
+
+        for fraction in [0.25, 0.5, 0.75] {
+            let at = edge
+                .curve()
+                .point(edge.interval().start() + fraction * edge.interval().length());
+            let turned = face_normal(solid, *first, at)
+                .unwrap()
+                .angle_between(face_normal(solid, *second, at).unwrap());
+
+            assert!(
+                turned <= TANGENT,
+                "{name}: the fillet turns by {turned} rad across a joint at {at}"
+            );
+        }
+        joints += 1;
+    }
+
+    assert!(
+        joints >= 8,
+        "{name}: only {joints} joints between fillet faces"
+    );
+}
+
 #[test]
-fn a_rim_fillet_whose_ball_pivots_inside_the_corners_of_a_box_widening_upwards_is_too_large() {
-    for (angle, corner) in [(-4.0, 2.2), (-8.0, 2.2), (-8.0, 2.5)] {
-        let body = with_rounded_corners(angle, corner, false);
-        let top = rim_at(&body, 30.0);
+fn the_top_rim_of_a_box_widening_upwards_is_rounded_over_corners_down_to_the_fillet_radius() {
+    for angle in [-2.0, -4.0, -8.0] {
+        for corner in [2.001, 2.2, 2.5] {
+            let name = format!("{angle} deg, corners {corner}");
+            let body = with_rounded_corners(angle, corner, false);
+            let top = rim_at(&body, 30.0);
 
-        let refused = blend(&body, &top[..1], fillet(2.0), 99);
+            let feet = feet_of(&body, &top);
+            let before = volume(&body);
+            let (least, most) = removed_bracket(&body, &top, angle, 2.0);
 
-        assert!(
-            matches!(refused, Err(BlendError::TooLarge(_))),
-            "{angle} deg, corners {corner}: {refused:?}"
-        );
+            let rounded = run(&body, &top[..1], fillet(2.0));
+            let removed = before - volume(&rounded);
+
+            assert_eq!(top.len(), 8, "{name}");
+
+            valid(&name, &rounded);
+            assert_tangent_to(&name, &rounded, &feet);
+            assert_fillet_smooth_across_its_joints(&name, &rounded);
+
+            assert_eq!(
+                rounded.find_crossing(),
+                Ok(crate::CrossingCheck::Clear),
+                "{name}"
+            );
+            assert!(
+                least < removed && removed < most,
+                "{name}: removed {removed}, outside {least} to {most}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_rim_fillet_as_large_as_the_corners_of_a_box_widening_upwards_is_too_large() {
+    for angle in [-2.0, -4.0, -8.0] {
+        for corner in [1.9, 2.0] {
+            let body = with_rounded_corners(angle, corner, false);
+            let top = rim_at(&body, 30.0);
+
+            let refused = blend(&body, &top[..1], fillet(2.0), 99);
+
+            assert!(
+                matches!(refused, Err(BlendError::TooLarge(_))),
+                "{angle} deg, corners {corner}: {refused:?}"
+            );
+        }
     }
 }
 

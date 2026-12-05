@@ -46,6 +46,11 @@ earlier fillets along the curve where they cross. A chamfer on an upright edge o
 was rounded earlier cannot be closed off there yet: it fails, saying to move it above the one that
 rounded the foot.
 
+The rim of a body whose side corners were rounded earlier, such as the top of a box with rounded
+upright or tapered edges, takes a fillet up to just under the corners' radius, even where the sides
+lean out so the box widens upwards. A fillet as large as the corners fits only upright sides, where
+each corner of the top face becomes a point; on tapered sides it is too large.
+
 An edge chosen along an extruded or revolved side keeps all of itself when its sketch curve is
 later cut in two by [Trim](trim-and-extend) or split: every piece along the old edge stays rounded,
 and the panel lists the edge as split into pieces. An edge chosen after the cut stays on its own

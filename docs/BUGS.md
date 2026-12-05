@@ -88,17 +88,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   (`out_through_blends`). The seam is rolled only for an exactly swept straight edge whose other
   edges at the vertex are straight and square to it, so an upright leaning under the top fillets
   (a tapered box) or one in a lofted chain falls back to the crease or the refusal.
-- [medium · hard] The top rim of a box tapered to widen upwards, whose slanted corner edges were
-  filleted barely larger than the rim fillet, is refused as `TooLarge`: under a 2 mm rim fillet a
-  40×40×30 box tapered -4° needs corners of 2.5 mm (2.4 mm is refused), at -8° 2.7 mm (2.5 mm is
-  refused), at -2° 2.4 mm (2.2 mm is refused)
-  (`a_rim_fillet_whose_ball_pivots_inside_the_corners_of_a_box_widening_upwards_is_too_large`).
-  The ball's side contact lies below the top, where the leaning corner cylinder's axis has moved
-  in by about the drop times the lean, so the ball centre, `R − r` from that axis, stands almost
-  over the rim arc's centre of curvature: the top contact barely moves (or turns back) round the
-  corner, `Reach::unfolded` cuts the chord's overhang beyond it below `LEAST_OVERHANG`, and the
-  lofted tool's sections would cross there. Rounding these needs a tool whose sections are not
-  fanned about the rim's curvature axis, or the fillet surface trimmed where it folds.
 - [low · medium] Edge references now carry a placement-independent rank (`naming/rank.rs`), but
   names still number same-named edges by world-axis grid order: one feature rounding two edges of
   one group can swap its fillet faces' names when that order flips, the lit-edge highlighting
@@ -107,6 +96,23 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   one split edge. Renaming cannot be migrated (the number is hashed into stored names and blend
   faces are named from it, `kernel-naming.md`); a fix carries the rank further rather than
   renumbering. Unreproduced in a real model.
+- [low · medium] The top rim of an upright 40×40×30 box whose vertical corners were filleted
+  2.0001 mm fails under a 2 mm rim fillet with a `Boolean` error (`Intersection`, `Unrefined` with
+  `TooManyNodes(65536)` near a corner of the top face), while corners of 2.0 and 2.0002 mm both
+  round. Reproduce with `with_rounded_corners(0.0, 2.0001, false)` from `blend/lofted_tests.rs` and
+  `blend(&body, &rim_at(&body, 30.0)[..1], fillet(2.0), 99)`. The exact swept path fails, and the
+  lofted retry is refused under `LEAST_OVERHANG`, so the first error is reported. A guess at the
+  cause: the revolved tool's profile ends 1e-4 mm from the corner's axis, so its nearly pointed face
+  meets the top plane where the intersection marcher cannot refine.
+- [low · hard] The top rim of a tapered box whose slanted corner edges were filleted exactly as
+  large as the rim fillet (within about 1e-4 mm of it) is refused as `TooLarge`, where an upright
+  box rounds it and each corner becomes a point of the top face
+  (`a_rim_fillet_as_large_as_the_corners_of_a_box_widening_upwards_is_too_large`). The ball then
+  pivots about one point of the leaning corner's axis, so its top contact stands still round the
+  corner: the lofted tool's chord would have to end at that point, which the loft cannot build (a
+  zero-length row piece), and the ball centre's path turns a corner there with no axis for
+  `fanned_bend` to fan the sections about. Rounding it needs a tool and fillet face with a pole row
+  at the corner, as the seam's rolled face has (`blend/seam.rs`).
 - [low · hard] A traced silhouette in `hidden_lines` still misses a closed loop the search between
   the grid's nodes passes by (`hidden_lines/small_loops.rs`): a second loop in one cell, one in or
   next to a cell a contour crosses, one on a spline face of more than `MAX_BOUNDED_SPANS` spans or

@@ -658,20 +658,40 @@ paths:
   section's foot or ball centre reaches past `1 - FOLDING_SPEED` of the way to the edge's centre of
   curvature (`folds`), since the blend then folds back on itself (a rim fillet over rounded corners
   no larger than it).
+- A fillet chain whose sections square to the edge fold (its reach is cut below `OVERHANG`, or it is
+  refused `TooLarge` or `Intricate`) is solved again with every section through the ball
+  (`SectionPlane::ThroughBall`): Newton holds the edge point in the plane of the ball's contact
+  circle, `(centre - point) . (n1 x n2) = 0`, so each section is the rolling ball's own and the
+  sections fan about the ball centre's path (the spine) instead of the edge's curvature axis. A
+  section's `bend` is then the spine's curvature `k` (from the faces' offset normal curvatures along
+  `n1 x n2`, `spine_curvature`) over `1 + (centre - point) . k`, the speed of the edge point in that
+  fan, and a section whose edge point lies past the spine's axis is `TooLarge`. The plan whose chord
+  overhangs more wins, the square one on a tie or when the other fails; chamfers and the seam's
+  sections stay square. On a box widening upwards the corner's axis moves in by the drop times the
+  lean below the top, so the ball centre stands almost over the rim's centre of curvature and square
+  sections fold for corners up to about the fillet plus that shift (refusing 2.4 mm corners under a
+  2 mm fillet at -4 degrees), while the spine keeps the corner radius less the fillet, so the rim
+  rounds down to corners `LEAST_OVERHANG` from the fillet's radius
+  (`the_top_rim_of_a_box_widening_upwards_is_rounded_over_corners_down_to_the_fillet_radius`).
+  Corners as large as the fillet pin the ball centre at a point where the spine turns a corner with
+  no axis to fan about, and stay `TooLarge`
+  (`a_rim_fillet_as_large_as_the_corners_of_a_box_widening_upwards_is_too_large`); an upright box's
+  circular rim takes that size swept, its profile reaching the axis.
 - The tool (`loft.rs`) is a prism of ruled B-spline faces through each section's outline: the chord
   between the feet overhanging both by `OVERHANG` of its length (crossing the faces transversally),
   an apex `APEX_REACH` out along the feet's normal bisector (into the body for a concave edge), and
-  planar caps at an open chain's ends. Each section carries the edge's curvature (`Cross::bend`);
-  an outline point moves along the chain at `1 - offset * bend` times the edge's speed, turning back
-  past the centre of curvature, so both reaches are cut for the whole chain at once
-  (`Reach::unfolded`) until every chord end and apex keeps `KEPT_SPEED` of its origin's speed;
-  reaches cut below `LEAST_OVERHANG` and `LEAST_APEX` are `TooLarge`. Square, slanted and round ends
-  take the swept tool's `End`s, except that a square end is extended and, where that would change
-  something, clipped rather than flush (`SquareEnd::Past`): stations run on past the end along the
-  faces' own intersection (`on_both`), so the clip cuts where the loft is smooth. A lofted chain
-  ending at a rounded corner (a `Setback`) is `UnsupportedEnd`; a section with no ball or feet, or a
-  foot outside its faces before an end plane, is `TooLarge`; `feet.rs` does not check lofted feet
-  against other blends' feet.
+  planar caps at an open chain's ends. Each section carries the curvature of its fan (`Cross::bend`,
+  the edge's for square sections); an outline point moves along the chain at `1 - offset * bend`
+  times the edge's speed, turning back past the fan's axis, so both reaches are cut for the whole
+  chain at once (`Reach::unfolded`) until every chord end and apex keeps `KEPT_SPEED` of its
+  origin's speed; an overhang leaving the shortest chord less than `LEAST_OVERHANG` (100 times the
+  resolution) past its feet, or an apex cut below `LEAST_APEX`, is `TooLarge`. Square, slanted and
+  round ends take the swept tool's `End`s, except that a square end is extended and, where that
+  would change something, clipped rather than flush (`SquareEnd::Past`): stations run on past the
+  end along the faces' own intersection (`on_both`), so the clip cuts where the loft is smooth. A
+  lofted chain ending at a rounded corner (a `Setback`) is `UnsupportedEnd`; a section with no ball
+  or feet, or a foot outside its faces before an end plane, is `TooLarge`; `feet.rs` does not check
+  lofted feet against other blends' feet.
 - A chamfer is the tool's boolean. A fillet's boolean leaves chord faces, which `rounding.rs` turns
   into the fillet: each face named after a lofted run is matched to its chord surface and given the
   rolling-ball surface lofted through the same sections (rational B-spline, cubic along the run,

@@ -2607,6 +2607,7 @@ fn applied_plan(
         shape,
         feature,
         measured_on: &measured_on,
+        plane: station::SectionPlane::SquareToEdge,
     };
     let mut rounded = Vec::new();
 

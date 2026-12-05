@@ -163,11 +163,44 @@ fn contact(face: &Face<'_>, uv: Point2) -> Option<Contact> {
     })
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum SectionPlane {
+    SquareToEdge,
+    ThroughBall,
+}
+
+fn held_residual(
+    (tangent, plane): (Vector3, SectionPlane),
+    a: &Local,
+    b: &Local,
+    columns: &[Vector3; 4],
+    from_point: Vector3,
+) -> (f64, [f64; 4]) {
+    match plane {
+        SectionPlane::SquareToEdge => (
+            from_point.dot(tangent),
+            [columns[0].dot(tangent), columns[1].dot(tangent), 0.0, 0.0],
+        ),
+        SectionPlane::ThroughBall => {
+            let across = a.normal.cross(b.normal);
+            (
+                from_point.dot(across),
+                [
+                    columns[0].dot(across) + from_point.dot(a.nu.cross(b.normal)),
+                    columns[1].dot(across) + from_point.dot(a.nv.cross(b.normal)),
+                    from_point.dot(a.normal.cross(b.nu)),
+                    from_point.dot(a.normal.cross(b.nv)),
+                ],
+            )
+        }
+    }
+}
+
 fn fillet_contacts(
     faces: [&Face<'_>; 2],
     starts: [Point2; 2],
     point: Point3,
-    tangent: Vector3,
+    held: (Vector3, SectionPlane),
     radius: f64,
     convex: bool,
 ) -> Option<([Contact; 2], Point3)> {
@@ -189,8 +222,9 @@ fn fillet_contacts(
                 -(b.du + b.nu * toward),
                 -(b.dv + b.nv * toward),
             ];
-            let along = [columns[0].dot(tangent), columns[1].dot(tangent), 0.0, 0.0];
-            let values = [gap.x, gap.y, gap.z, (center_a - point).dot(tangent)];
+            let (held_value, along) = held_residual(held, &a, &b, &columns, center_a - point);
+
+            let values = [gap.x, gap.y, gap.z, held_value];
 
             let jacobian = [
                 columns.map(|column| column.x),
@@ -209,6 +243,54 @@ fn fillet_contacts(
     Some((feet, center))
 }
 
+fn normal_curvature(here: &Local, toward: f64, tangent: Vector3) -> Option<f64> {
+    let du = here.du + here.nu * toward;
+    let dv = here.dv + here.nv * toward;
+
+    let (uu, uv, vv) = (du.dot(du), du.dot(dv), dv.dot(dv));
+
+    let determinant = uu * vv - uv * uv;
+
+    if !determinant.is_finite() || determinant <= f64::MIN_POSITIVE {
+        return None;
+    }
+
+    let (along_u, along_v) = (tangent.dot(du), tangent.dot(dv));
+
+    let u = (vv * along_u - uv * along_v) / determinant;
+    let v = (uu * along_v - uv * along_u) / determinant;
+    Some(-tangent.dot(here.nu * u + here.nv * v))
+}
+
+fn spine_curvature(
+    faces: [&Face<'_>; 2],
+    feet: &[Contact; 2],
+    radius: f64,
+    convex: bool,
+) -> Option<Vector3> {
+    let toward = if convex { -radius } else { radius };
+    let [first, second] = faces;
+
+    let a = local(first.surface, first.sign, feet[0].uv)?;
+    let b = local(second.surface, second.sign, feet[1].uv)?;
+
+    let tangent = a.normal.cross(b.normal).try_normalize()?;
+    let bent = [
+        normal_curvature(&a, toward, tangent)?,
+        normal_curvature(&b, toward, tangent)?,
+    ];
+    let cosine = a.normal.dot(b.normal);
+    let determinant = 1.0 - cosine * cosine;
+
+    if determinant <= f64::MIN_POSITIVE {
+        return None;
+    }
+
+    let on_first = (bent[0] - cosine * bent[1]) / determinant;
+    let on_second = (bent[1] - cosine * bent[0]) / determinant;
+    Some(a.normal * on_first + b.normal * on_second)
+}
+
 pub(super) fn rolled_ball(
     solid: &Solid,
     faces: [FaceId; 2],
@@ -222,7 +304,14 @@ pub(super) fn rolled_ball(
     let (Some(first), Some(second)) = (first, second) else {
         return None;
     };
-    fillet_contacts([&first, &second], starts, plane.0, plane.1, radius, convex)
+    fillet_contacts(
+        [&first, &second],
+        starts,
+        plane.0,
+        (plane.1, SectionPlane::SquareToEdge),
+        radius,
+        convex,
+    )
 }
 
 fn chamfer_contact(
@@ -325,7 +414,7 @@ fn guess(
 fn solve_with(
     faces: [&Face<'_>; 2],
     point: Point3,
-    tangent: Vector3,
+    (tangent, plane): (Vector3, SectionPlane),
     guessed: &Guess,
     convex: bool,
     shape: BlendShape,
@@ -345,8 +434,9 @@ fn solve_with(
     });
     match shape {
         BlendShape::Fillet { radius } => {
-            let (feet, center) = fillet_contacts(faces, starts, point, tangent, radius, convex)
-                .ok_or(Missed::Short)?;
+            let (feet, center) =
+                fillet_contacts(faces, starts, point, (tangent, plane), radius, convex)
+                    .ok_or(Missed::Short)?;
             Ok((feet, Some(center)))
         }
         BlendShape::Chamfer { distance } => Ok((
@@ -434,6 +524,7 @@ pub(super) struct Request {
     pub shape: BlendShape,
     pub measured_on: Side,
     pub bend: Vector3,
+    pub plane: SectionPlane,
 }
 
 pub(super) fn cross(sides: &Sides<'_>, request: &Request) -> Result<Cross, Missed> {
@@ -444,6 +535,7 @@ pub(super) fn cross(sides: &Sides<'_>, request: &Request) -> Result<Cross, Misse
         shape,
         measured_on,
         bend,
+        plane,
     } = *request;
     let own = [0, 1].map(|index| {
         sides
@@ -477,7 +569,7 @@ pub(super) fn cross(sides: &Sides<'_>, request: &Request) -> Result<Cross, Misse
         solve_with(
             faces,
             point,
-            tangent,
+            (tangent, plane),
             &guessed,
             sides.convex,
             shape,
@@ -566,6 +658,13 @@ pub(super) fn cross(sides: &Sides<'_>, request: &Request) -> Result<Cross, Misse
     if !reaches {
         return Err(Missed::Short);
     }
+
+    let bend = match (plane, shape, center) {
+        (SectionPlane::ThroughBall, BlendShape::Fillet { radius }, Some(center)) => {
+            fanned_bend(sides, &feet, center, point, radius)?
+        }
+        _ => bend,
+    };
     Ok(Cross {
         point,
         tangent,
@@ -574,6 +673,28 @@ pub(super) fn cross(sides: &Sides<'_>, request: &Request) -> Result<Cross, Misse
         inside,
         bend,
     })
+}
+
+fn fanned_bend(
+    sides: &Sides<'_>,
+    feet: &[Contact; 2],
+    center: Point3,
+    point: Point3,
+    radius: f64,
+) -> Result<Vector3, Missed> {
+    let [Some(first), Some(second)] = feet.map(|foot| face(sides.solid, foot.face)) else {
+        return Err(Missed::Short);
+    };
+
+    let curvature =
+        spine_curvature([&first, &second], feet, radius, sides.convex).ok_or(Missed::Short)?;
+    let speed = 1.0 + (center - point).dot(curvature);
+
+    if !speed.is_finite() || speed <= 0.0 {
+        return Err(Missed::Short);
+    }
+
+    Ok(curvature / speed)
 }
 
 impl Cross {
