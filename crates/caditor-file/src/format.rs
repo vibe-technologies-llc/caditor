@@ -11340,8 +11340,8 @@ fn restore_sketch_text(
 fn with_knot_spans_apart(entity: Entity) -> (Entity, bool) {
     match entity {
         Entity::Spline { points, kind } => {
-            let respaced = !kind.knots_stay_apart();
-            let apart = kind.with_spans_apart();
+            let respaced = !kind.knots_stay_apart(points.len());
+            let apart = kind.with_spans_apart(points.len());
             (
                 Entity::Spline {
                     points,

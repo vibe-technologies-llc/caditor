@@ -688,7 +688,7 @@ impl System {
                 continue;
             };
 
-            if !kind.knots_stay_apart() {
+            if !kind.knots_stay_apart(points.len()) {
                 return Err(SketchError::CollapsingKnotSpans);
             }
 

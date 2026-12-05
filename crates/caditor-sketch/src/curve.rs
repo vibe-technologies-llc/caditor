@@ -969,11 +969,13 @@ pub(crate) fn piece_knots(count: usize, lead: f64, trail: f64) -> Option<(usize,
     let degree = MAX_SPLINE_DEGREE;
     let total = lead + inner as f64 + trail;
 
-    let knots = std::iter::repeat_n(0.0, degree + 1)
+    let knots: Vec<f64> = std::iter::repeat_n(0.0, degree + 1)
         .chain((0..=inner).map(|index| (lead + index as f64) / total))
         .chain(std::iter::repeat_n(1.0, degree + 1))
         .collect();
-    Some((degree, knots))
+    let spanned = knots.get(degree..knots.len().saturating_sub(degree))?;
+
+    rising(spanned).then_some((degree, knots))
 }
 
 fn span_of(degree: usize, knots: &[f64], count: usize, parameter: f64) -> usize {

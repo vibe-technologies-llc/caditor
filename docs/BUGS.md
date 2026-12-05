@@ -157,12 +157,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   `a_solved_sketch_of_splines_of_chosen_degrees_does_not_move_when_solved_again`, the first failure
   of either up to 100,000 cases, so `CADITOR_CASES` stays under it). Without the arc's distance, or
   with either repeated point once, it stays put. The cause was not worked out.
-- [low · easy] A piece's `lead` and `trail` (`SplineKind::Piece`) are checked only to be finite
-  and above zero (`InvalidEndSpans`), so a file caditor did not write can hold end spans so far
-  from the inner ones (1e300 beside spans of one) that `curve::piece_knots` divides by an infinite
-  or rounded total and puts inner knots on one value. A knotted or graded spline's spans are held
-  apart (`CollapsingKnotSpans`, `sketch.md`); the piece needs the same check in `piece_knots` and a
-  respacing of its ends on loading.
 
 ## STEP import
 

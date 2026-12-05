@@ -2,8 +2,8 @@ use caditor_expression::{EvalError, Expression, ParameterId, Quantity, Unit};
 use caditor_geometry::{Plane, Point2};
 
 use crate::{
-    BSpline, Constraint, Entity, EntityId, InsertError, Sketch, SketchError, Solved, SplineKind,
-    intersect::closest_spline_parameter,
+    BSpline, Constraint, Entity, EntityId, InsertError, MIN_PIECE_POINTS, Sketch, SketchError,
+    Solved, SplineKind, intersect::closest_spline_parameter,
 };
 
 const EXACT: f64 = 1e-9;
@@ -710,10 +710,10 @@ fn a_spline_whose_knot_spans_vanish_beside_each_other_is_refused_in_words() {
             points: points.clone(),
             kind,
         };
-        let apart = kind.with_spans_apart();
+        let apart = kind.with_spans_apart(points.len());
 
-        assert!(!kind.knots_stay_apart(), "{kind:?}");
-        assert!(apart.knots_stay_apart(), "{apart:?}");
+        assert!(!kind.knots_stay_apart(points.len()), "{kind:?}");
+        assert!(apart.knots_stay_apart(points.len()), "{apart:?}");
         assert_eq!(
             sketch.insert_entity(id, spline(kind.clone())),
             Err(SketchError::CollapsingKnotSpans),
@@ -732,6 +732,93 @@ fn a_spline_whose_knot_spans_vanish_beside_each_other_is_refused_in_words() {
     );
     assert_eq!(SplineKind::looped(3, vec![1e-17, 1.0, 1.0, 1.0, 1.0]), None);
     assert!(SplineKind::looped(3, vec![1e-9, 1.0, 1.0, 1.0, 1.0]).is_some());
+}
+
+#[test]
+fn a_piece_whose_end_spans_vanish_beside_the_inner_ones_is_refused_in_words() {
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let points: Vec<EntityId> = long_wave()
+        .into_iter()
+        .map(|position| sketch.add_point(position))
+        .collect();
+
+    let refused = [
+        (1e300, 1.0, 1e12, 1.0),
+        (1.0, 1e-17, 1.0, 1e-12),
+        (1e308, 1e308, 1e12, 1e12),
+        (1e-300, 1e300, 1e-12, 1e12),
+    ];
+
+    for (index, (lead, trail, raised_lead, raised_trail)) in refused.into_iter().enumerate() {
+        let id = EntityId::from_raw(100 + index as u64);
+        let spline = |kind| Entity::Spline {
+            points: points.clone(),
+            kind,
+        };
+        let kind = SplineKind::Piece { lead, trail };
+        let apart = kind.with_spans_apart(points.len());
+
+        assert!(!kind.knots_stay_apart(points.len()), "{kind:?}");
+        assert!(apart.knots_stay_apart(points.len()), "{apart:?}");
+        assert_eq!(
+            apart,
+            SplineKind::Piece {
+                lead: raised_lead,
+                trail: raised_trail
+            }
+        );
+        assert_eq!(
+            sketch.insert_entity(id, spline(kind.clone())),
+            Err(SketchError::CollapsingKnotSpans),
+            "{kind:?}"
+        );
+
+        sketch.insert_entity(id, spline(apart)).unwrap();
+
+        assert!(sketch.spline(id).is_some());
+    }
+}
+
+#[test]
+fn a_piece_with_end_spans_apart_or_of_no_length_is_not_respaced() {
+    let kept = [
+        SplineKind::Piece {
+            lead: 1e-17,
+            trail: 1.0,
+        },
+        SplineKind::Piece {
+            lead: 2.0,
+            trail: 0.5,
+        },
+        SplineKind::Piece {
+            lead: 0.0,
+            trail: 1.0,
+        },
+        SplineKind::Piece {
+            lead: f64::NAN,
+            trail: 1e300,
+        },
+        SplineKind::Piece {
+            lead: 1e300,
+            trail: f64::INFINITY,
+        },
+    ];
+
+    for kind in kept {
+        assert_eq!(
+            format!("{:?}", kind.with_spans_apart(7)),
+            format!("{kind:?}")
+        );
+    }
+
+    let few = SplineKind::Piece {
+        lead: 1e300,
+        trail: 1.0,
+    };
+
+    assert!(few.knots_stay_apart(MIN_PIECE_POINTS - 1));
+    assert_eq!(few.with_spans_apart(MIN_PIECE_POINTS - 1), few);
 }
 
 #[test]
@@ -755,7 +842,7 @@ fn a_spline_with_spans_apart_or_spans_of_no_length_is_not_respaced() {
 
     for kind in kept {
         assert_eq!(
-            format!("{:?}", kind.with_spans_apart()),
+            format!("{:?}", kind.with_spans_apart(7)),
             format!("{kind:?}")
         );
     }
@@ -768,7 +855,7 @@ fn a_spline_respaced_keeps_its_longer_spans_in_proportion() {
         closed: false,
     };
 
-    let SplineKind::Knotted { spans, closed } = collapsing.with_spans_apart() else {
+    let SplineKind::Knotted { spans, closed } = collapsing.with_spans_apart(7) else {
         panic!("respacing changed the kind");
     };
 
@@ -812,7 +899,10 @@ fn points_added_again_and_again_at_one_spot_leave_spans_a_sketch_holds() {
 
         assert!(added > 5);
         assert!(shortest < 1e-14, "the shortest span is {shortest} at {at}");
-        assert!(kind_of(&sketch, spline).knots_stay_apart());
+        assert!(
+            kind_of(&sketch, spline)
+                .knots_stay_apart(sketch.entity(spline).unwrap().points().len())
+        );
 
         assert_same_curve(&before, &sketch.spline(spline).unwrap());
     }

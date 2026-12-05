@@ -185,6 +185,7 @@ fn trimming_both_ends_of_a_long_spline_leaves_its_middle_exactly() {
 
     assert!(lead > 0.0 && lead < 1.0 && trail > 0.0 && trail < 1.0);
     assert!(points_of(&sketch, spline).contains(&inner));
+    assert!(kind_of(&sketch, spline).knots_stay_apart(points_of(&sketch, spline).len()));
 
     let piece = sketch.spline(spline).unwrap();
 
@@ -495,6 +496,7 @@ fn a_long_spline_extends_its_last_span_exactly() {
 
     assert!((lead - 1.0).abs() < 1e-12 && trail > 1.0, "{lead} {trail}");
     assert!(points_of(&sketch, spline).contains(&inner));
+    assert!(kind_of(&sketch, spline).knots_stay_apart(points_of(&sketch, spline).len()));
 
     assert_lies_on(&whole, &sketch.spline(spline).unwrap());
     assert_solves_in_place(&sketch);

@@ -105,7 +105,8 @@ paths:
     whose inner spans are uniform and whose first and last spans are `lead` and `trail` times as
     long (`curve::piece_knots`): what trim and extend leave of a control spline, so the curve keeps
     its shape exactly. At least `MIN_PIECE_POINTS` (`TooFewPiecePoints`), spans finite and above
-    zero (`InvalidEndSpans`); `same_form` compares the spans, which nothing solves.
+    zero (`InvalidEndSpans`) and its knots apart (`CollapsingKnotSpans`, below); `same_form`
+    compares the spans, which nothing solves.
   - Knotted (`SplineKind::Knotted { spans, closed }`) is a cubic control spline whose spans between
     knots are the given widths (relative, summing to one when made by the sketch): what knot
     insertion leaves, since no other kind holds a knot where the old ones are not uniform. The spans
@@ -148,13 +149,16 @@ paths:
     closed one `most_looped_degree`), so a spline drawn at a degree its points cannot carry is the
     one they can (never a `Graded` with too few points). `degree_of` gives a closed control or
     knotted spline three; only a closed fit spline has no degree.
-  - Knots apart (`SplineKind::knots_stay_apart`, `CollapsingKnotSpans`): a knotted or graded
-    spline's spans are refused when the knots built from them do not rise strictly, every running
+  - Knots apart (`SplineKind::knots_stay_apart(points)`, `CollapsingKnotSpans`): a knotted or
+    graded spline's spans, or a piece's end spans over its inner spans of one, are refused when the knots built from them do not rise strictly, every running
     sum of the spans over their total above the one before and, on a closed spline, every knot
     shifted by whole turns above the one before. Spans far apart in length (1.0 then 1e-17, or
     5.7e192 beside 9e-111) lose the short ones in the sums, spans near f64's largest run the total
     to infinity, and a short first span of a closed spline vanishes when shifted by a turn
-    (`1 + 1e-17 == 1`). `curve::graded_knots` and `curve::looped_knots` refuse such knots
+    (`1 + 1e-17 == 1`). A piece's `lead` of 1e300 over inner spans of one, or a `trail` of 1e-17,
+    puts its inner knots on one value or on the end; its check needs the point count, which sets how
+    many inner spans there are (a spline with fewer than `MIN_PIECE_POINTS` has its own refusal).
+    `curve::graded_knots`, `curve::looped_knots` and `curve::piece_knots` refuse such knots
     themselves, so `BSpline`, `SplineKind::looped` (point insertion), trim's `Part::kind` and the
     solver (`add_splines`, for a spline `add_spline_of` placed unchecked) refuse them too, never
     building a curve on collapsed knots. Nothing caditor makes is refused: control points inserted
@@ -164,7 +168,9 @@ paths:
     such spans (`file-format.md`) with `SplineKind::with_spans_apart`: each span raised to
     `SHORTEST_RESPACED_SPAN` (1e-12) of the longest and the spans summed to one, or even spans if
     that still collapses; spans already apart, or not each finite and above zero, are kept for the
-    usual refusal.
+    usual refusal. A piece's `lead` and `trail` are each held within 1e-12 to 1e12 of an inner span
+    (`SHORTEST_RESPACED_SPAN`), or set to one if that still collapses. Trim's `Part::kind` leaves a
+    piece only when its knots rise.
   - A conic has exactly three points (`ConicPoints`) and rho within `MIN_RHO..=MAX_RHO`
     (`InvalidRho`): a rational quadratic with middle weight `rho / (1 - rho)`, passing the point
     rho of the way from the chord's middle to the apex (below 0.5 ellipse, 0.5 parabola, above

@@ -2482,7 +2482,10 @@ impl Sketch {
             } if points.len() < kind.fewest_points() => {
                 return Err(SketchError::TooFewClosedPoints);
             }
-            Entity::Spline { ref kind, .. } if !kind.knots_stay_apart() => {
+            Entity::Spline {
+                ref points,
+                ref kind,
+            } if !kind.knots_stay_apart(points.len()) => {
                 return Err(SketchError::CollapsingKnotSpans);
             }
             Entity::Spline {

@@ -570,10 +570,11 @@ Sketch entities:
   than the degree above degree three; `closed-spline-degrees.caditor`, read by older versions as a
   kind from a newer one), `closed_spline_knots` (`control_points`, `spans`; what adding a control
   point to a closed spline leaves, one span per point; `closed-spline-knots.caditor`, read by older
-  versions as a kind from a newer one). Spans of these four kinds whose knots collapse
-  (`CollapsingKnotSpans`, `sketch.md`), which no version of caditor writes, are spaced out again on
-  loading (`with_knot_spans_apart`, `SplineKind::with_spans_apart`) rather than leaving the spline
-  out, reported naming the sketch and spline
+  versions as a kind from a newer one). Spans of these four kinds, and the `lead` and `trail` of a
+  `spline_piece`, whose knots collapse (`CollapsingKnotSpans`, `sketch.md`), which no version of
+  caditor writes, are spaced out again on loading (`with_knot_spans_apart`,
+  `SplineKind::with_spans_apart`) rather than leaving the spline out, reported naming the sketch
+  and spline
   (`a_file_storing_knot_spans_that_vanish_beside_each_other_loads_them_spaced_out_again`); the
   corpus has no file of them, since no shipped version wrote one. A tangent handle is a `spline_handle` constraint (`spline`,
   `line`), read by older versions as a kind from a newer one and the spline left plain; Corpus:

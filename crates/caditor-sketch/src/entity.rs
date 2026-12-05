@@ -1,7 +1,7 @@
 use caditor_geometry::Point2;
 
 use crate::{
-    curve::{CONIC_DEGREE, MIN_CLOSED_POINTS, graded_knots, looped_knots, span_knots},
+    curve::{CONIC_DEGREE, MIN_CLOSED_POINTS, graded_knots, looped_knots, piece_knots, span_knots},
     id::EntityId,
 };
 
@@ -392,6 +392,7 @@ impl SplineKind {
             return None;
         }
 
+        let count = spans.len();
         let kind = if degree == CUBIC_DEGREE {
             Self::Knotted {
                 spans,
@@ -404,7 +405,7 @@ impl SplineKind {
                 closed: true,
             }
         };
-        kind.knots_stay_apart().then_some(kind)
+        kind.knots_stay_apart(count).then_some(kind)
     }
 
     pub fn drawn(degree: usize, points: usize) -> Self {
@@ -451,7 +452,7 @@ impl SplineKind {
         spans.len() >= 2 && spans.iter().all(|span| Self::end_span_is_valid(*span))
     }
 
-    pub fn knots_stay_apart(&self) -> bool {
+    pub fn knots_stay_apart(&self, points: usize) -> bool {
         match self {
             Self::Knotted {
                 spans,
@@ -471,27 +472,55 @@ impl SplineKind {
                 spans,
                 closed: true,
             } => looped_knots(*degree, spans).is_some(),
-            Self::Control { .. } | Self::Fit { .. } | Self::Piece { .. } | Self::Conic { .. } => {
-                true
+            Self::Piece { lead, trail } => {
+                points < MIN_PIECE_POINTS || piece_knots(points, *lead, *trail).is_some()
             }
+            Self::Control { .. } | Self::Fit { .. } | Self::Conic { .. } => true,
         }
     }
 
-    pub fn with_spans_apart(&self) -> Self {
+    pub fn with_spans_apart(&self, points: usize) -> Self {
         let (Self::Knotted { spans, .. } | Self::Graded { spans, .. }) = self else {
-            return self.clone();
+            return self.with_end_spans_apart(points);
         };
 
-        if self.knots_stay_apart() || !spans.iter().all(|span| Self::end_span_is_valid(*span)) {
+        if self.knots_stay_apart(points) || !spans.iter().all(|span| Self::end_span_is_valid(*span))
+        {
             return self.clone();
         }
 
         let raised = self.respaced(raised_spans(spans));
 
-        if raised.knots_stay_apart() {
+        if raised.knots_stay_apart(points) {
             raised
         } else {
             self.respaced(vec![1.0 / spans.len() as f64; spans.len()])
+        }
+    }
+
+    fn with_end_spans_apart(&self, points: usize) -> Self {
+        let Self::Piece { lead, trail } = self else {
+            return self.clone();
+        };
+
+        if self.knots_stay_apart(points)
+            || !(Self::end_span_is_valid(*lead) && Self::end_span_is_valid(*trail))
+        {
+            return self.clone();
+        }
+
+        let raised = Self::Piece {
+            lead: lead.clamp(SHORTEST_RESPACED_SPAN, 1.0 / SHORTEST_RESPACED_SPAN),
+            trail: trail.clamp(SHORTEST_RESPACED_SPAN, 1.0 / SHORTEST_RESPACED_SPAN),
+        };
+
+        if raised.knots_stay_apart(points) {
+            raised
+        } else {
+            Self::Piece {
+                lead: 1.0,
+                trail: 1.0,
+            }
         }
     }
 

@@ -419,7 +419,7 @@ impl Part {
             spans,
             closed: false,
         })
-        .filter(SplineKind::knots_stay_apart)
+        .filter(|kind| kind.knots_stay_apart(count))
     }
 
     fn kind(&self, width: Option<f64>, rational: bool) -> Option<SplineKind> {
@@ -475,7 +475,7 @@ impl Part {
                 spans: spans.iter().map(|span| span / total).collect(),
                 closed: false,
             })
-            .filter(SplineKind::knots_stay_apart);
+            .filter(|kind| kind.knots_stay_apart(count));
         }
 
         let (lead, trail) = (lead / unit, trail / unit);
@@ -485,6 +485,7 @@ impl Part {
         }
         (SplineKind::end_span_is_valid(lead) && SplineKind::end_span_is_valid(trail))
             .then_some(SplineKind::Piece { lead, trail })
+            .filter(|kind| kind.knots_stay_apart(count))
     }
 }
 

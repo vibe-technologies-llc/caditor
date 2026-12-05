@@ -2693,11 +2693,18 @@ fn a_file_storing_knot_spans_that_vanish_beside_each_other_loads_them_spaced_out
             },
         ),
         (
-            open,
+            open.clone(),
             SplineKind::Graded {
                 degree: 2,
                 spans: vec![0.125; 5],
                 closed: false,
+            },
+        ),
+        (
+            open,
+            SplineKind::Piece {
+                lead: 2.0,
+                trail: 3.0,
             },
         ),
     ]
@@ -2726,8 +2733,10 @@ fn a_file_storing_knot_spans_that_vanish_beside_each_other_loads_them_spaced_out
         .replace(
             "\"spans\":[0.125,0.125,0.125,0.125,0.125]",
             "\"spans\":[1e308,1e308,1.0,1.0,1.0]",
-        );
+        )
+        .replace("\"lead\":2.0,\"trail\":3.0", "\"lead\":1e300,\"trail\":3.0");
 
+    assert!(text.contains("\"lead\":2.0,\"trail\":3.0"), "{text}");
     assert!(!collapsing.contains("0.125,"), "{collapsing}");
 
     let loaded = decode_text(&collapsing);
@@ -2748,11 +2757,25 @@ fn a_file_storing_knot_spans_that_vanish_beside_each_other_loads_them_spaced_out
     );
 
     for spline in splines {
-        let kind = sketch.entity(spline).and_then(Entity::spline_kind).unwrap();
+        let entity = sketch.entity(spline).unwrap();
+        let kind = entity.spline_kind().unwrap();
 
-        assert!(kind.knots_stay_apart(), "{kind:?}");
+        assert!(kind.knots_stay_apart(entity.points().len()), "{kind:?}");
         assert!(sketch.spline(spline).is_some());
     }
+
+    let piece = sketch
+        .entity(splines[3])
+        .and_then(Entity::spline_kind)
+        .unwrap();
+
+    assert_eq!(
+        piece,
+        SplineKind::Piece {
+            lead: 1e12,
+            trail: 3.0
+        }
+    );
 
     let again = decode_text(&encode(&loaded.document).unwrap());
 
