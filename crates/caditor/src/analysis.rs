@@ -1,9 +1,10 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, VecDeque},
+    num::NonZeroUsize,
     panic::{self, AssertUnwindSafe},
     sync::{
-        Arc, Weak,
-        atomic::{AtomicU64, Ordering},
+        Arc, OnceLock, Weak,
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     thread,
 };
@@ -12,7 +13,7 @@ use caditor_expression::{Dimension, Expression, Unit};
 use caditor_geometry::{Point3, Vector3};
 use caditor_kernel::{Interrupted, check_interrupt, interruptible};
 use caditor_render::{Color, Corner, Piece, Reflection, ShadedMesh};
-use parking_lot::Mutex;
+use parking_lot::{Condvar, Mutex};
 
 #[cfg(test)]
 use crate::bodies::Hold;
@@ -28,6 +29,7 @@ use crate::{
 };
 
 pub const INLINE_TRIANGLES: usize = 40_000;
+const MOST_WORKERS: usize = 8;
 pub const MAX_DRAFT_LIMIT: f64 = 90.0;
 const MOST_CONSIDERED: usize = 16;
 const DEFAULT_DRAFT_LIMIT: f64 = 3.0;
@@ -565,8 +567,30 @@ pub enum Outcome {
     Failed,
 }
 
+struct Ticket(Arc<AtomicBool>);
+
+impl Ticket {
+    fn new() -> Self {
+        Self(Arc::default())
+    }
+
+    fn cancelled(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.0)
+    }
+
+    fn is_for(&self, cancelled: &Arc<AtomicBool>) -> bool {
+        Arc::ptr_eq(&self.0, cancelled)
+    }
+}
+
+impl Drop for Ticket {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Release);
+    }
+}
+
 enum State {
-    Working,
+    Working(Ticket),
     Ready(Arc<Analysed>),
     Stopped,
     Failed,
@@ -576,7 +600,7 @@ impl State {
     fn outcome(&self) -> Outcome {
         match self {
             Self::Ready(analysed) => Outcome::Ready(Arc::clone(analysed)),
-            Self::Working => Outcome::Working,
+            Self::Working(_) => Outcome::Working,
             Self::Stopped => Outcome::Stopped,
             Self::Failed => Outcome::Failed,
         }
@@ -598,7 +622,6 @@ struct Entry {
     mesh: Weak<ShadedMesh>,
     analysis: FaceAnalysis,
     state: State,
-    run: u64,
 }
 
 type MeshKey = usize;
@@ -607,15 +630,155 @@ fn key_of(mesh: &Weak<ShadedMesh>) -> MeshKey {
     Weak::as_ptr(mesh).addr()
 }
 
-pub struct Analyses {
-    entries: Arc<Mutex<BTreeMap<MeshKey, Entry>>>,
-    finished: Arc<AtomicU64>,
-    stops: Arc<AtomicU64>,
-    wake: Arc<Mutex<Option<Waker>>>,
-    occluders: Mutex<Option<Arc<Occluders>>>,
-    inline_triangles: usize,
+fn held_by_the_job_alone(mesh: &Weak<ShadedMesh>) -> bool {
+    mesh.strong_count() <= 1
+}
+
+fn worker_limit() -> usize {
+    thread::available_parallelism()
+        .map_or(1, NonZeroUsize::get)
+        .saturating_sub(1)
+        .clamp(1, MOST_WORKERS)
+}
+
+struct Job {
+    mesh: Weak<ShadedMesh>,
+    analysis: FaceAnalysis,
+    occluders: Option<Arc<Occluders>>,
+    cancelled: Arc<AtomicBool>,
     #[cfg(test)]
     hold: Hold,
+    #[cfg(test)]
+    begun: Arc<AtomicU64>,
+}
+
+impl Job {
+    fn work(&self) -> Option<State> {
+        if self.cancelled.load(Ordering::Acquire) {
+            return None;
+        }
+
+        let mesh = self.mesh.upgrade()?;
+        let cancelled = Arc::clone(&self.cancelled);
+        let wanted = self.mesh.clone();
+
+        let stopped =
+            Arc::new(move || cancelled.load(Ordering::Acquire) || held_by_the_job_alone(&wanted));
+        let worked_out = interruptible(stopped, || {
+            panic::catch_unwind(AssertUnwindSafe(|| {
+                #[cfg(test)]
+                self.begun.fetch_add(1, Ordering::AcqRel);
+                #[cfg(test)]
+                self.hold.wait()?;
+                Analysed::of(&mesh, self.analysis, self.occluders.as_deref())
+            }))
+        });
+        Some(State::worked_out(worked_out))
+    }
+}
+
+#[derive(Default)]
+struct Queue {
+    jobs: VecDeque<Job>,
+    idle: usize,
+    started: usize,
+    closed: bool,
+}
+
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Endings {
+    skipped: usize,
+    interrupted: usize,
+    completed: usize,
+}
+
+#[cfg(test)]
+impl Endings {
+    fn record(&mut self, state: Option<&State>) {
+        match state {
+            None => self.skipped += 1,
+            Some(State::Ready(_)) => self.completed += 1,
+            Some(State::Stopped) => self.interrupted += 1,
+            Some(State::Failed | State::Working(_)) => {}
+        }
+    }
+}
+
+#[derive(Default)]
+struct Shared {
+    entries: Mutex<BTreeMap<MeshKey, Entry>>,
+    finished: AtomicU64,
+    wake: Mutex<Option<Waker>>,
+    queue: Mutex<Queue>,
+    ready: Condvar,
+    #[cfg(test)]
+    endings: Mutex<Endings>,
+}
+
+impl Shared {
+    fn serve(&self) {
+        while let Some(job) = self.next() {
+            let state = job.work();
+
+            #[cfg(test)]
+            self.endings.lock().record(state.as_ref());
+            if let Some(state) = state {
+                self.land(&job, state);
+            }
+        }
+    }
+
+    fn next(&self) -> Option<Job> {
+        let mut queue = self.queue.lock();
+        loop {
+            if queue.closed {
+                return None;
+            }
+            if let Some(job) = queue.jobs.pop_front() {
+                return Some(job);
+            }
+            queue.idle += 1;
+            self.ready.wait(&mut queue);
+            queue.idle -= 1;
+        }
+    }
+
+    fn land(&self, job: &Job, state: State) {
+        {
+            let mut entries = self.entries.lock();
+            if let Some(entry) = entries.get_mut(&key_of(&job.mesh)).filter(|entry| {
+                matches!(&entry.state, State::Working(ticket) if ticket.is_for(&job.cancelled))
+            }) {
+                entry.state = state;
+            }
+        }
+        self.finished.fetch_add(1, Ordering::Release);
+        if let Some(wake) = self.wake.lock().as_ref() {
+            wake();
+        }
+    }
+
+    fn fail_waiting(&self) {
+        let mut entries = self.entries.lock();
+
+        for entry in entries.values_mut() {
+            if matches!(entry.state, State::Working(_)) {
+                entry.state = State::Failed;
+            }
+        }
+    }
+}
+
+pub struct Analyses {
+    shared: Arc<Shared>,
+    occluders: Mutex<Option<Arc<Occluders>>>,
+    inline_triangles: usize,
+    workers: OnceLock<usize>,
+    #[cfg(test)]
+    hold: Hold,
+    #[cfg(test)]
+    begun: Arc<AtomicU64>,
 }
 
 impl Default for Analyses {
@@ -624,17 +787,35 @@ impl Default for Analyses {
     }
 }
 
+impl Drop for Analyses {
+    fn drop(&mut self) {
+        let waiting = {
+            let mut queue = self.shared.queue.lock();
+
+            queue.closed = true;
+            std::mem::take(&mut queue.jobs)
+        };
+
+        self.shared.ready.notify_all();
+        drop(waiting);
+
+        let entries = std::mem::take(&mut *self.shared.entries.lock());
+
+        drop(entries);
+    }
+}
+
 impl Analyses {
     pub fn working_inline_up_to(inline_triangles: usize) -> Self {
         Self {
-            entries: Arc::default(),
-            finished: Arc::default(),
-            stops: Arc::default(),
-            wake: Arc::default(),
+            shared: Arc::default(),
             occluders: Mutex::default(),
             inline_triangles,
+            workers: OnceLock::new(),
             #[cfg(test)]
             hold: Hold::default(),
+            #[cfg(test)]
+            begun: Arc::default(),
         }
     }
 
@@ -644,8 +825,13 @@ impl Analyses {
         self.hold = hold;
     }
 
+    #[cfg(test)]
+    fn work_on(&mut self, workers: usize) {
+        self.workers = OnceLock::from(workers);
+    }
+
     pub fn wake_with(&self, make: impl FnOnce() -> Waker) {
-        let mut wake = self.wake.lock();
+        let mut wake = self.shared.wake.lock();
         if wake.is_none() {
             *wake = Some(make());
         }
@@ -653,32 +839,31 @@ impl Analyses {
 
     #[cfg(test)]
     fn tracked(&self) -> usize {
-        self.entries.lock().len()
+        self.shared.entries.lock().len()
     }
 
     pub fn finished(&self) -> u64 {
-        self.finished.load(Ordering::Acquire)
+        self.shared.finished.load(Ordering::Acquire)
     }
 
     pub fn stop(&self) {
-        self.stops.fetch_add(1, Ordering::AcqRel);
-
-        let mut entries = self.entries.lock();
+        let mut entries = self.shared.entries.lock();
 
         for entry in entries.values_mut() {
-            if matches!(entry.state, State::Working) {
+            if matches!(entry.state, State::Working(_)) {
                 entry.state = State::Stopped;
             }
         }
         drop(entries);
-        self.finished.fetch_add(1, Ordering::Release);
+        self.shared.finished.fetch_add(1, Ordering::Release);
     }
 
     pub fn resume(&self) {
-        self.entries
+        self.shared
+            .entries
             .lock()
             .retain(|_, entry| !matches!(entry.state, State::Stopped));
-        self.finished.fetch_add(1, Ordering::Release);
+        self.shared.finished.fetch_add(1, Ordering::Release);
     }
 
     pub fn prepare(
@@ -686,14 +871,22 @@ impl Analyses {
         analysis: Option<FaceAnalysis>,
         meshes: &[Arc<ShadedMesh>],
     ) -> Option<FaceAnalysis> {
-        {
-            let mut entries = self.entries.lock();
-            match analysis {
-                Some(_) => entries.retain(|_, entry| entry.mesh.strong_count() > 0),
-                None => entries.clear(),
-            }
-        }
+        let analysis = self.stamp(analysis, meshes);
+        let mut entries = self.shared.entries.lock();
 
+        match analysis {
+            Some(analysis) => entries
+                .retain(|_, entry| entry.mesh.strong_count() > 0 && entry.analysis == analysis),
+            None => entries.clear(),
+        }
+        analysis
+    }
+
+    fn stamp(
+        &self,
+        analysis: Option<FaceAnalysis>,
+        meshes: &[Arc<ShadedMesh>],
+    ) -> Option<FaceAnalysis> {
         let mut occluders = self.occluders.lock();
         let Some(FaceAnalysis::Reach { reach, .. }) = analysis else {
             *occluders = None;
@@ -737,7 +930,7 @@ impl Analyses {
         };
         let weak = Arc::downgrade(mesh);
         let key = key_of(&weak);
-        let mut entries = self.entries.lock();
+        let mut entries = self.shared.entries.lock();
 
         if let Some(entry) = entries.get(&key).filter(|entry| entry.analysis == analysis) {
             return entry.state.outcome();
@@ -748,7 +941,6 @@ impl Analyses {
             + occluders
                 .as_ref()
                 .map_or(0, |occluders| occluders.triangles);
-        let run = self.stops.load(Ordering::Acquire);
 
         if work <= self.inline_triangles {
             let state = State::worked_out(Ok(Analysed::of(mesh, analysis, occluders.as_deref())));
@@ -760,79 +952,94 @@ impl Analyses {
                     mesh: weak,
                     analysis,
                     state,
-                    run,
                 },
             );
             return outcome;
         }
+
+        let ticket = Ticket::new();
+        let job = Job {
+            mesh: weak.clone(),
+            analysis,
+            occluders,
+            cancelled: ticket.cancelled(),
+            #[cfg(test)]
+            hold: self.hold.clone(),
+            #[cfg(test)]
+            begun: Arc::clone(&self.begun),
+        };
+
         entries.insert(
             key,
             Entry {
-                mesh: weak.clone(),
+                mesh: weak,
                 analysis,
-                state: State::Working,
-                run,
+                state: State::Working(ticket),
             },
         );
         drop(entries);
-        self.spawn(Arc::clone(mesh), (weak, run), analysis, occluders);
+        self.queue(job);
         Outcome::Working
     }
 
-    fn spawn(
-        &self,
-        mesh: Arc<ShadedMesh>,
-        (weak, run): (Weak<ShadedMesh>, u64),
-        analysis: FaceAnalysis,
-        occluders: Option<Arc<Occluders>>,
-    ) {
-        let entries = Arc::clone(&self.entries);
-        let finished = Arc::clone(&self.finished);
-        let wake = Arc::clone(&self.wake);
-        let stops = Arc::clone(&self.stops);
-        #[cfg(test)]
-        let hold = self.hold.clone();
+    fn queue(&self, job: Job) {
+        let limit = *self.workers.get_or_init(worker_limit);
+        let mut queue = self.shared.queue.lock();
 
-        let spawned = thread::Builder::new()
-            .name("analysis".to_owned())
-            .spawn(move || {
-                let stopped = Arc::new(move || stops.load(Ordering::Acquire) != run);
-                let worked_out = interruptible(stopped, || {
-                    panic::catch_unwind(AssertUnwindSafe(|| {
-                        #[cfg(test)]
-                        hold.wait()?;
-                        Analysed::of(&mesh, analysis, occluders.as_deref())
-                    }))
-                });
-                let state = State::worked_out(worked_out);
+        queue.jobs.push_back(job);
 
-                drop(mesh);
-                drop(occluders);
-                {
-                    let mut entries = entries.lock();
-                    if let Some(entry) = entries.get_mut(&key_of(&weak)).filter(|entry| {
-                        entry.analysis == analysis
-                            && entry.run == run
-                            && matches!(entry.state, State::Working)
-                    }) {
-                        entry.state = state;
-                    }
-                }
-                finished.fetch_add(1, Ordering::Release);
-                if let Some(wake) = wake.lock().as_ref() {
-                    wake();
-                }
-            });
-        if let Err(error) = spawned {
-            log::error!("could not start the analysis thread: {error}");
+        let start = queue.jobs.len() > queue.idle && queue.started < limit;
 
-            let mut entries = self.entries.lock();
-            for entry in entries.values_mut() {
-                if matches!(entry.state, State::Working) {
-                    entry.state = State::Failed;
-                }
-            }
+        if start {
+            queue.started += 1;
         }
+        drop(queue);
+        self.shared.ready.notify_one();
+        if start {
+            self.start_worker();
+        }
+    }
+
+    fn start_worker(&self) {
+        let shared = Arc::clone(&self.shared);
+        let started = thread::Builder::new()
+            .name("analysis".to_owned())
+            .spawn(move || shared.serve());
+        let Err(error) = started else {
+            return;
+        };
+
+        log::error!("could not start an analysis worker: {error}");
+
+        let unserved = {
+            let mut queue = self.shared.queue.lock();
+
+            queue.started = queue.started.saturating_sub(1);
+            (queue.started == 0).then(|| std::mem::take(&mut queue.jobs))
+        };
+        if unserved.is_some() {
+            self.shared.fail_waiting();
+        }
+    }
+
+    #[cfg(test)]
+    fn workers_started(&self) -> usize {
+        self.shared.queue.lock().started
+    }
+
+    #[cfg(test)]
+    fn begun(&self) -> u64 {
+        self.begun.load(Ordering::Acquire)
+    }
+
+    #[cfg(test)]
+    fn endings(&self) -> Endings {
+        *self.shared.endings.lock()
+    }
+
+    #[cfg(test)]
+    fn shared(&self) -> Weak<Shared> {
+        Arc::downgrade(&self.shared)
     }
 }
 
@@ -1145,10 +1352,7 @@ pub fn shown_meshes(drawn: Drawn<'_>, bodies: &BodyMeshes) -> Vec<Arc<ShadedMesh
 
 #[cfg(test)]
 mod tests {
-    use std::{
-        sync::atomic::AtomicBool,
-        time::{Duration, Instant},
-    };
+    use std::time::{Duration, Instant};
 
     use caditor_document::{CancelToken, ModelEvaluator, Recompute};
     use caditor_render::{MeshFace, MeshPoint};
@@ -1571,6 +1775,217 @@ mod tests {
         assert!(matches!(first, Outcome::Working));
         assert!(matches!(analyses.of(mesh, analysis), Outcome::Ready(_)));
         assert!(woken.load(Ordering::Acquire));
+    }
+
+    fn wait_for(what: &str, done: impl Fn() -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(10);
+
+        while !done() {
+            assert!(Instant::now() < deadline, "{what} never happened");
+
+            thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    fn slabs(count: u32) -> Vec<Arc<ShadedMesh>> {
+        (0..count)
+            .map(|index| {
+                let x = f64::from(index) * 20.0;
+                slab(Point3::new(x, 0.0, 0.0), Point3::new(x + 10.0, 10.0, 1.0))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn many_large_meshes_share_a_bounded_set_of_workers() {
+        let meshes = slabs(8);
+        let hold = Hold::holding();
+        let mut analyses = Analyses::default();
+        let analysis = FaceAnalysis::Radius { limit: 5.0 };
+
+        analyses.hold_on_a_thread(hold.clone());
+        analyses.work_on(2);
+
+        let outcomes: Vec<Outcome> = meshes
+            .iter()
+            .map(|mesh| analyses.of(mesh, analysis))
+            .collect();
+
+        assert!(
+            outcomes
+                .iter()
+                .all(|outcome| matches!(outcome, Outcome::Working))
+        );
+        assert_eq!(analyses.workers_started(), 2);
+
+        hold.release();
+        wait_for("every mesh analysed", || analyses.finished() == 8);
+
+        assert_eq!(analyses.workers_started(), 2);
+        assert_eq!(
+            analyses.endings(),
+            Endings {
+                completed: 8,
+                ..Endings::default()
+            }
+        );
+        assert!(
+            meshes
+                .iter()
+                .all(|mesh| matches!(analyses.of(mesh, analysis), Outcome::Ready(_)))
+        );
+    }
+
+    #[test]
+    fn a_changed_analysis_interrupts_the_running_job_and_skips_the_queued_one() {
+        let meshes = slabs(2);
+        let hold = Hold::holding();
+        let mut analyses = Analyses::default();
+        let old = FaceAnalysis::Radius { limit: 5.0 };
+        let new = FaceAnalysis::Radius { limit: 6.0 };
+
+        analyses.hold_on_a_thread(hold.clone());
+        analyses.work_on(1);
+
+        let [running, queued] = meshes.as_slice() else {
+            panic!("two meshes are made");
+        };
+
+        analyses.of(running, old);
+        wait_for("the first job beginning", || analyses.begun() == 1);
+        analyses.of(queued, old);
+        analyses.of(queued, new);
+        analyses.of(running, new);
+        wait_for("the running job ending", || analyses.finished() == 1);
+        wait_for("the queued job being skipped", || {
+            analyses.endings().skipped == 1
+        });
+
+        assert_eq!(
+            analyses.endings(),
+            Endings {
+                skipped: 1,
+                interrupted: 1,
+                ..Endings::default()
+            }
+        );
+        assert!(matches!(analyses.of(running, new), Outcome::Working));
+        assert!(matches!(analyses.of(queued, new), Outcome::Working));
+
+        hold.release();
+        wait_for("both meshes analysed anew", || analyses.finished() == 3);
+
+        assert_eq!(
+            analyses.endings(),
+            Endings {
+                skipped: 1,
+                interrupted: 1,
+                completed: 2,
+            }
+        );
+        assert!(matches!(analyses.of(running, new), Outcome::Ready(_)));
+        assert!(matches!(analyses.of(queued, new), Outcome::Ready(_)));
+    }
+
+    #[test]
+    fn a_gone_mesh_stops_its_running_job_and_skips_its_queued_one() {
+        let [running, queued]: [Arc<ShadedMesh>; 2] = slabs(2).try_into().unwrap();
+        let hold = Hold::holding();
+        let mut analyses = Analyses::default();
+        let analysis = FaceAnalysis::Radius { limit: 5.0 };
+
+        analyses.hold_on_a_thread(hold.clone());
+        analyses.work_on(1);
+
+        analyses.of(&running, analysis);
+        wait_for("the first job beginning", || analyses.begun() == 1);
+        analyses.of(&queued, analysis);
+        drop(running);
+        drop(queued);
+        wait_for("the running job ending", || analyses.finished() == 1);
+        wait_for("the queued job being skipped", || {
+            analyses.endings().skipped == 1
+        });
+
+        assert_eq!(
+            analyses.endings(),
+            Endings {
+                skipped: 1,
+                interrupted: 1,
+                ..Endings::default()
+            }
+        );
+    }
+
+    #[test]
+    fn a_reach_with_other_occluders_drops_the_superseded_jobs_at_prepare() {
+        let meshes = slabs(3);
+        let hold = Hold::holding();
+        let mut analyses = Analyses::default();
+
+        analyses.hold_on_a_thread(hold.clone());
+        analyses.work_on(1);
+
+        let Some(first) = analyses.prepare(
+            Some(FaceAnalysis::Reach {
+                reach: Vector3::Z,
+                occluders: 0,
+            }),
+            &meshes,
+        ) else {
+            panic!("a reach analysis is prepared");
+        };
+
+        let [taken, rest @ ..] = meshes.as_slice() else {
+            panic!("three meshes are made");
+        };
+
+        analyses.of(taken, first);
+        wait_for("the first job beginning", || analyses.begun() == 1);
+        for mesh in rest {
+            analyses.of(mesh, first);
+        }
+
+        let fewer = meshes.get(..2).unwrap();
+        let second = analyses.prepare(Some(first), fewer);
+
+        assert_ne!(second, Some(first));
+        assert_eq!(analyses.tracked(), 0);
+
+        wait_for("the superseded jobs ending", || {
+            analyses.endings().interrupted + analyses.endings().skipped == 3
+        });
+
+        assert_eq!(
+            analyses.endings(),
+            Endings {
+                skipped: 2,
+                interrupted: 1,
+                ..Endings::default()
+            }
+        );
+    }
+
+    #[test]
+    fn dropping_the_analyses_stops_their_work_and_ends_their_workers() {
+        let meshes = slabs(4);
+        let hold = Hold::holding();
+        let mut analyses = Analyses::default();
+        let analysis = FaceAnalysis::Radius { limit: 5.0 };
+
+        analyses.hold_on_a_thread(hold.clone());
+        analyses.work_on(2);
+
+        for mesh in &meshes {
+            analyses.of(mesh, analysis);
+        }
+
+        let shared = analyses.shared();
+
+        assert_eq!(analyses.workers_started(), 2);
+
+        drop(analyses);
+        wait_for("every worker ending", || shared.strong_count() == 0);
     }
 
     #[test]

@@ -93,10 +93,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Interface
 
-- [low · medium] Analysis starts one thread per mesh once the work passes `INLINE_TRIANGLES`
-  (Reach counting the whole model, so every body of a large assembly), and a changed analysis
-  leaves the superseded threads running (`analysis.rs:742`). Use a bounded pool and stop a
-  superseded run.
 - [low · hard] Each sketch is a kept part (`app.md`), but within one sketch a hover or selection
   change restyles and uploads the whole sketch, about 1.9 ms to rebuild on the 24,000-curve
   `large_sketch` in a release build (`frame_costs_on_a_large_sketch_and_a_large_model`), and each

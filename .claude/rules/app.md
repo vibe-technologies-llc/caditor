@@ -464,7 +464,7 @@ paths:
   edge-on triangles cast no shadow) with slacks of `SLACK_PER_SIZE` of the bodies' size. As the
   result depends on every shown body, `Analyses::prepare` keeps one `Occluders` (direction plus weak
   references to the shown meshes, `analysis::shown_meshes`) and stamps its generation into
-  `FaceAnalysis::Reach`; the grid is built once on first use, on the analysis thread past
+  `FaceAnalysis::Reach`; the grid is built once on first use, on an analysis worker past
   `INLINE_TRIANGLES`. Any other analysis, or none, drops the occluders.
 - Curvature colours each triangle against a Reference radius R (10 mm at first): `ShapeOperator::of`
   fits the 2×2 shape operator to how the corners' normals turn along the edges (positive where the
@@ -484,15 +484,27 @@ paths:
   piece (`Builder::analysed_faces`): the band's colour from `ScenePalette::bands` (Reach reuses
   drafted and undercut, with `blocked` of its own) or the face's own colour for no band, the source
   face's pick id registered once so hover, selection and picking read as before. Up to
-  `INLINE_TRIANGLES` the work is done in the frame; a larger mesh on a thread that wakes the app and
-  bumps `Analyses::finished` (watched by `Revisions::analysed`), the body drawn plain meanwhile. The
-  thread runs under a kernel interrupt checked per triangle by the classifier (a failing `divide`);
-  the panel's progress has a Cancel (`Analyses::stop`) that moves the `stops` counter past every
-  running entry's `run` and marks them `Stopped`, so those bodies stay plain and a late result is
-  dropped. An info callout says so with Analyse again (`Analyses::resume`, dropping the stopped
-  entries so the next frame starts them anew); a changed setting is a new analysis and starts too.
-  The cache is keyed by mesh address, one entry per mesh, so a lookup is O(log B); entries of gone
-  meshes are dropped at each `prepare`, all of them when no analysis is shown (`prepare(None, ..)`).
+  `INLINE_TRIANGLES` the work is done in the frame; a larger mesh is queued for the analysis
+  workers, which wake the app and bump `Analyses::finished` (watched by `Revisions::analysed`) as
+  each job ends, the body drawn plain meanwhile. The workers are a bounded pool shared by every
+  mesh (`Shared::serve`; started lazily as jobs wait and no worker is idle, up to the available
+  parallelism less one, at least one and at most `MOST_WORKERS`), so a large assembly queues its
+  bodies rather than starting a thread each; they end when `Analyses` is dropped, which closes the
+  queue and drops the entries. A worker that cannot start is logged; with none running the waiting
+  entries become `Failed`. A panic in a job is caught and fails that body alone.
+- Each queued entry holds the `Ticket` of its job (`State::Working`), and dropping the ticket
+  cancels the job: replacing the entry with a changed analysis (`Analyses::of`), dropping it at
+  `prepare` (its mesh gone, or its analysis no longer the one shown, as a Reach whose occluders
+  changed), stopping it or dropping `Analyses`. A cancelled job is skipped when a worker takes it,
+  as is one whose mesh is gone (its `Weak` no longer upgrades); a running one stops at the kernel
+  interrupt checked per triangle by the classifier (a failing `divide`), which also fires once the
+  job alone holds its mesh, and only the job holding the entry's current ticket writes its result.
+  The panel's progress has a Cancel (`Analyses::stop`) that marks every working entry `Stopped`,
+  cancelling its job, so those bodies stay plain. An info callout says so with Analyse again
+  (`Analyses::resume`, dropping the stopped entries so the next frame starts them anew); a changed
+  setting is a new analysis and starts too. The cache is keyed by mesh address, one entry per mesh,
+  so a lookup is O(log B); `prepare` keeps only entries of live meshes for the analysis it returns,
+  dropping all of them when no analysis is shown (`prepare(None, ..)`).
   The panel and the app share one `shown_meshes` a frame (`AnalysisContext::shown`). Moved or
   see-through bodies, X-ray and wireframe are drawn as before.
 - The legend names each band with its area from the same cache (`Tally`, approximate), so no band is
