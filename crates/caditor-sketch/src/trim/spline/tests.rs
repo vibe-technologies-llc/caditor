@@ -601,64 +601,121 @@ fn a_point_on_a_trimmed_spline_follows_the_piece_it_lies_on() {
     assert_solves_in_place(&sketch);
 }
 
-#[test]
-fn a_closed_fit_spline_opens_through_the_points_left_on_it() {
-    let mut sketch = Sketch::new(Plane::XY);
-
-    let fit = sketch.add_spline_of(
-        &[at(-20.0, 0.0), at(0.0, -20.0), at(20.0, 0.0), at(0.0, 20.0)],
-        SplineKind::fit(true),
-    );
-    let points = points_of(&sketch, fit);
-
-    upright(&mut sketch, 10.0);
-
-    assert_eq!(sketch.trim(fit, at(20.0, 0.0)), Ok(Trimmed::Opened));
-
-    let opened = points_of(&sketch, fit);
-
-    assert_eq!(
-        kind_of(&sketch, fit),
+fn closed_fit_loop(sketch: &mut Sketch, spacing: FitSpacing) -> EntityId {
+    sketch.add_spline_of(
+        &[
+            at(-20.0, 0.0),
+            at(0.0, -20.0),
+            at(20.0, 0.0),
+            at(5.0, 15.0),
+            at(-10.0, 18.0),
+        ],
         SplineKind::Fit {
-            closed: false,
-            spacing: FitSpacing::Centripetal
-        }
-    );
-    assert_eq!(opened.len(), 5);
-    assert_eq!(&opened[1..4], &[points[3], points[0], points[1]]);
-    assert!(sketch.entity(points[2]).is_none());
+            closed: true,
+            spacing,
+        },
+    )
+}
 
-    assert_solves_in_place(&sketch);
+fn assert_cut_exactly_from(sketch: &Sketch, opened: EntityId, whole: &BSpline, case: &str) {
+    let piece = sketch.spline(opened).unwrap();
+    let (start, end) = ends(sketch, opened);
+
+    let (start, end) = (sketch.point(start).unwrap(), sketch.point(end).unwrap());
+    let size = whole
+        .control_points()
+        .iter()
+        .map(|point| point.abs().max_element())
+        .fold(0.0, f64::max);
+
+    let from = closest_spline_parameter(whole, start);
+    let to = closest_spline_parameter(whole, end);
+
+    let to = if to <= from { to + 1.0 } else { to };
+
+    assert!(distance_from(whole, start) < EXACT * size, "{case}");
+    assert!(distance_from(whole, end) < EXACT * size, "{case}");
+    assert!(piece.point_at(0.0).distance(start) < EXACT * size, "{case}");
+    assert!(piece.point_at(1.0).distance(end) < EXACT * size, "{case}");
+
+    for index in 0..=SAMPLES {
+        let share = index as f64 / SAMPLES as f64;
+        let along = (from + (to - from) * share).rem_euclid(1.0);
+
+        let off = piece.point_at(share).distance(whole.point_at(along));
+
+        assert!(off < EXACT * size, "{case}: {off} off at {share}");
+    }
 }
 
 #[test]
-fn opening_a_closed_fit_spline_keeps_the_handles_left_on_it() {
+fn a_closed_fit_spline_trimmed_open_keeps_exactly_the_curve_left_across_its_seam_or_not() {
+    for spacing in [FitSpacing::Centripetal, FitSpacing::Even] {
+        for (post_x, removed, across_seam) in
+            [(10.0, at(20.0, 0.0), true), (-10.0, at(-20.0, 0.0), false)]
+        {
+            let mut sketch = Sketch::new(Plane::XY);
+
+            let fit = closed_fit_loop(&mut sketch, spacing);
+            let points = points_of(&sketch, fit);
+            let post = upright(&mut sketch, post_x);
+            let whole = sketch.spline(fit).unwrap();
+
+            assert_eq!(sketch.trim(fit, removed), Ok(Trimmed::Opened));
+
+            let case = format!("{spacing:?} spline cut at x = {post_x}");
+            let (start, end) = ends(&sketch, fit);
+            let opened = sketch.spline(fit).unwrap();
+
+            assert!(!kind_of(&sketch, fit).is_closed(), "{case}");
+            assert!(!kind_of(&sketch, fit).passes_its_points(), "{case}");
+            assert_eq!(
+                distance_from(&opened, at(-20.0, 0.0)) < EXACT,
+                across_seam,
+                "{case}"
+            );
+
+            for point in [start, end] {
+                assert!(
+                    (sketch.point(point).unwrap().x - at(post_x, 0.0).x).abs() < 1e-7,
+                    "{case}"
+                );
+                assert!(has(&sketch, &Constraint::Coincident(point, post)), "{case}");
+            }
+            for point in points {
+                assert!(sketch.entity(point).is_none(), "{case}");
+            }
+
+            assert_cut_exactly_from(&sketch, fit, &whole, &case);
+            assert_solves_in_place(&sketch);
+        }
+    }
+}
+
+#[test]
+fn a_closed_fit_spline_opened_across_its_seam_turns_the_handles_left_on_it_into_tangents() {
     let mut sketch = Sketch::new(Plane::XY);
 
-    let fit = sketch.add_spline_of(
-        &[at(-20.0, 0.0), at(0.0, -20.0), at(20.0, 0.0), at(0.0, 20.0)],
-        SplineKind::fit(true),
-    );
+    let fit = closed_fit_loop(&mut sketch, FitSpacing::Centripetal);
     let points = points_of(&sketch, fit);
 
     let (kept, _) = sketch.add_spline_handle(fit, points[0]).unwrap();
     let (cut, _) = sketch.add_spline_handle(fit, points[2]).unwrap();
+    let held = sketch.point(points[0]).unwrap();
 
     upright(&mut sketch, 10.0);
 
+    let whole = sketch.spline(fit).unwrap();
+
     assert_eq!(sketch.trim(fit, at(20.0, 0.0)), Ok(Trimmed::Opened));
 
-    let handles = sketch.spline_handles(fit);
-
-    assert_eq!(handles.len(), 1);
-    assert_eq!(handles[0].anchor, points[0]);
-    assert!(has(
-        &sketch,
-        &Constraint::SplineHandle {
-            spline: fit,
-            line: kept
-        }
-    ));
+    assert!(!kind_of(&sketch, fit).passes_its_points());
+    assert!(sketch.spline_handles(fit).is_empty());
+    assert!(!points_of(&sketch, fit).contains(&points[0]));
+    assert_eq!(sketch.point(points[0]), Some(held));
+    assert!(has(&sketch, &Constraint::Coincident(points[0], fit)));
+    assert!(has(&sketch, &Constraint::Tangent(kept, fit)));
+    assert!(!has(&sketch, &Constraint::Tangent(cut, fit)));
     assert!(!has(
         &sketch,
         &Constraint::SplineHandle {
@@ -666,7 +723,9 @@ fn opening_a_closed_fit_spline_keeps_the_handles_left_on_it() {
             line: cut
         }
     ));
+    assert!(tangent_off(&sketch, fit, kept, points[0]) < EXACT);
 
+    assert_cut_exactly_from(&sketch, fit, &whole, "handled");
     assert_solves_in_place(&sketch);
 }
 

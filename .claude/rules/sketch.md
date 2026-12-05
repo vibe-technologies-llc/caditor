@@ -182,8 +182,7 @@ paths:
     copy a handle whose spline and line are both copied (`copy_handles`), exact since the
     interpolation is similarity-invariant; trim, split and break turn a handle whose anchor lies on
     a kept piece clear of the cuts (which become new end points) into a `Tangent` to that piece, the
-    anchor held on it, and drop the rest; opening a closed spline across its seam keeps a fit spline
-    and so keeps those handles.
+    anchor held on it, and drop the rest, opening a closed spline across its seam included.
 - Text (`text.rs`, `Sketch::texts`): a map of `Text` beside the entities, keyed by `EntityId`s from
   the same counter (`check_new_id` refuses one an entity, text or constraint holds), part of
   `same_geometry` and `heap_size`. A `Text` is its anchor (a point entity: `NotAPoint`,
@@ -425,10 +424,14 @@ relative to the extent.
     middle weight gives the new rho; its `Rho` dimension is dropped). A fit-point spline's piece is
     cut out of its drawn curve the same way (`exact_fit_piece`: handles included, since the drawn
     curve reads them) and becomes a control spline, its first or last fit point kept as the end it
-    still is and every fit point inside the stretch replaced by control points (a closed spline's
-    stretch must lie within one turn). A fit point inside the stretch and clear of its cuts that
-    carries a constraint or is used by another curve or a tangent handle stays, as a point held on
-    the piece by a `Coincident` (`fit_holds`, `Hold::On`), so its constraints and the curves ending
+    still is and every fit point inside the stretch replaced by control points. A closed one is cut
+    from the periodic spline its drawn curve clamps at the seam (`Sketch::closed_fit_periodic`, a
+    `Periodic` of the handled or plain layout's knots and solved control points, the one
+    `Sketch::spline` draws), unrolled over two turns (`Knotted::unrolled`, each knot past the
+    window a turn after the one a period back), so a stretch over the seam is as exact as one
+    within the turn. A fit point inside the stretch and clear of its cuts (a closed spline's fit
+    points a turn on when before the stretch) that carries a constraint or is used by another curve
+    or a tangent handle stays, as a point held on the piece by a `Coincident` (`fit_holds`, `Hold::On`), so its constraints and the curves ending
     on it keep working; it is no longer one of the curve's points, so it slides along the piece
     instead of shaping it. A handle whose anchor is such a point or a kept end becomes a `Tangent`
     between its line and the piece (`Hold::Tangent`; the `SplineHandle` goes, since a handle needs a
@@ -436,10 +439,10 @@ relative to the extent.
     at its anchor (`sketch-solver.md`). `place_spline` and `add_spline_piece` add the holds after
     placing the piece and `drop_released` keeps their points. A refit could not keep the shape: a
     fit spline's knots and parameters follow from its points, so no choice of points on the piece
-    reproduces its knots. Only where no exact piece exists (a closed spline's stretch over its seam)
-    is the piece a fit spline of the same spacing through the cut and the fit points inside the
-    stretch (a point within the tolerance of a cut gives way to it), its shape near the cut shifting
-    slightly. `NoPiece` refuses a stretch with no such spline.
+    reproduces its knots. Only where no exact piece exists (spans no spline kind holds) is the piece
+    a fit spline of the same spacing through the cut and the fit points inside the stretch (a point
+    within the tolerance of a cut gives way to it), its shape near the cut shifting slightly.
+    `NoPiece` refuses a stretch with no such spline.
   - On a trimmed spline `Equal` and `Rho` are dropped; a `Coincident` point or `Distance` (where it
     measures on the spline) stays on the piece it lies on, moves to the far piece or is dropped with
     a removed stretch; `Tangent`, `Curvature` and `Angle` joined at a removed end are dropped,

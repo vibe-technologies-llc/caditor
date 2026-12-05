@@ -3,8 +3,8 @@ use caditor_geometry::{Point2, larger};
 use crate::{
     banded::Banded,
     curve::{
-        BSpline, MAX_SPLINE_DEGREE, MIN_CLOSED_POINTS, basis_values, clamped_knots, periodic_knots,
-        periodic_through,
+        BSpline, MAX_SPLINE_DEGREE, MIN_CLOSED_POINTS, Periodic, basis_values, clamped_knots,
+        periodic_knots, periodic_through,
     },
     entity::{Entity, FitSpacing, SplineKind},
     fit::{averaged_knots, collocate},
@@ -133,6 +133,31 @@ impl Sketch {
             .collect::<Option<Vec<_>>>()?;
         FitLayout::of(&positions, *closed, *spacing)
     }
+
+    pub(crate) fn closed_fit_periodic(&self, spline: EntityId) -> Option<Periodic> {
+        let Some(Entity::Spline {
+            points,
+            kind:
+                SplineKind::Fit {
+                    closed: true,
+                    spacing,
+                },
+        }) = self.entity(spline)
+        else {
+            return None;
+        };
+        let positions = points
+            .iter()
+            .map(|point| self.point(*point))
+            .collect::<Option<Vec<_>>>()?;
+        let handles = self.spline_handles(spline);
+
+        let handled = (!handles.is_empty())
+            .then(|| self.handled_periodic(&positions, *spacing, &handles))
+            .flatten()
+            .filter(|periodic| periodic.clamped().is_some());
+        handled.or_else(|| closed_fit_periodic(&positions, *spacing))
+    }
 }
 
 impl BSpline {
@@ -148,10 +173,18 @@ impl BSpline {
     }
 
     pub fn interpolate_closed_centripetal(points: &[Point2]) -> Option<BSpline> {
-        let layout = FitLayout::closed(points, FitSpacing::Centripetal)?;
-        let control_points = fit_controls(points, true, FitSpacing::Centripetal, &layout)?;
-        BSpline::periodic_on(&control_points, MAX_SPLINE_DEGREE, layout.knots)
+        closed_fit_periodic(points, FitSpacing::Centripetal)?.clamped()
     }
+}
+
+pub(crate) fn closed_fit_periodic(points: &[Point2], spacing: FitSpacing) -> Option<Periodic> {
+    let layout = FitLayout::closed(points, spacing)?;
+    let controls = fit_controls(points, true, spacing, &layout)?;
+    Some(Periodic {
+        degree: layout.degree,
+        knots: layout.knots,
+        controls,
+    })
 }
 
 fn centripetal_parameters(points: &[Point2], closed: bool) -> Option<Vec<f64>> {

@@ -4,7 +4,7 @@ use caditor_geometry::{Point2, Vector2, larger};
 
 use crate::{
     constraint::Constraint,
-    curve::{BSpline, MAX_SPLINE_DEGREE, basis_derivatives, basis_values},
+    curve::{BSpline, MAX_SPLINE_DEGREE, Periodic, basis_derivatives, basis_values},
     entity::{Entity, FitSpacing, SplineKind},
     fit::averaged_knots,
     id::{ConstraintId, EntityId},
@@ -165,12 +165,22 @@ impl HandledLayout {
         Some(solved.iter().map(|[x, y]| Point2::new(*x, *y)).collect())
     }
 
-    pub fn curve(&self, points: &[Point2], reaches: &[(usize, Vector2)]) -> Option<BSpline> {
+    pub fn periodic(&self, points: &[Point2], reaches: &[(usize, Vector2)]) -> Option<Periodic> {
         let controls = self.controls(points, reaches)?;
 
+        self.closed.then(|| Periodic {
+            degree: self.degree,
+            knots: self.knots.clone(),
+            controls,
+        })
+    }
+
+    pub fn curve(&self, points: &[Point2], reaches: &[(usize, Vector2)]) -> Option<BSpline> {
         if self.closed {
-            return BSpline::periodic_clamped(self.degree, &self.knots, &self.wrapped(&controls)?);
+            return self.periodic(points, reaches)?.clamped();
         }
+
+        let controls = self.controls(points, reaches)?;
         Some(BSpline::from_parts(
             controls,
             self.degree,
@@ -390,7 +400,24 @@ impl Sketch {
         (closed, spacing): (bool, FitSpacing),
         handles: &[FitHandle],
     ) -> Option<BSpline> {
-        let reaches = handles
+        let reaches = self.handle_reaches(handles)?;
+        let handled: Vec<usize> = handles.iter().map(|handle| handle.index).collect();
+        HandledLayout::of(positions, closed, spacing, &handled)?.curve(positions, &reaches)
+    }
+
+    pub(crate) fn handled_periodic(
+        &self,
+        positions: &[Point2],
+        spacing: FitSpacing,
+        handles: &[FitHandle],
+    ) -> Option<Periodic> {
+        let reaches = self.handle_reaches(handles)?;
+        let handled: Vec<usize> = handles.iter().map(|handle| handle.index).collect();
+        HandledLayout::of(positions, true, spacing, &handled)?.periodic(positions, &reaches)
+    }
+
+    fn handle_reaches(&self, handles: &[FitHandle]) -> Option<Vec<(usize, Vector2)>> {
+        handles
             .iter()
             .map(|handle| {
                 Some((
@@ -398,9 +425,7 @@ impl Sketch {
                     self.point(handle.end)? - self.point(handle.anchor)?,
                 ))
             })
-            .collect::<Option<Vec<_>>>()?;
-        let handled: Vec<usize> = handles.iter().map(|handle| handle.index).collect();
-        HandledLayout::of(positions, closed, spacing, &handled)?.curve(positions, &reaches)
+            .collect()
     }
 
     pub fn spline_handle_reach(&self, spline: EntityId, point: EntityId) -> Option<Vector2> {

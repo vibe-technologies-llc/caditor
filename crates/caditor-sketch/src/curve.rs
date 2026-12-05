@@ -650,6 +650,30 @@ impl BSpline {
     }
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Periodic {
+    pub(crate) degree: usize,
+    pub(crate) knots: Vec<f64>,
+    pub(crate) controls: Vec<Point2>,
+}
+
+impl Periodic {
+    pub(crate) fn width(&self) -> Option<usize> {
+        self.knots.len().checked_sub(self.degree + 1)
+    }
+
+    pub(crate) fn wrapped(&self) -> Option<Vec<Point2>> {
+        let count = self.controls.len().max(1);
+        (0..self.width()?)
+            .map(|slot| self.controls.get(slot % count).copied())
+            .collect()
+    }
+
+    pub(crate) fn clamped(&self) -> Option<BSpline> {
+        BSpline::periodic_clamped(self.degree, &self.knots, &self.wrapped()?)
+    }
+}
+
 pub(crate) const MIN_CLOSED_POINTS: usize = 3;
 pub(crate) const CONIC_DEGREE: usize = 2;
 pub(crate) const CONIC_KNOTS: [f64; 6] = [0.0, 0.0, 0.0, 1.0, 1.0, 1.0];

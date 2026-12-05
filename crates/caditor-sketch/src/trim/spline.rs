@@ -4,7 +4,7 @@ use caditor_geometry::{Point2, Vector3, larger};
 
 use crate::{
     constraint::Constraint,
-    curve::{BSpline, Faceting, MAX_SPLINE_DEGREE, MIN_CLOSED_POINTS, conic_weight},
+    curve::{BSpline, Faceting, MAX_SPLINE_DEGREE, MIN_CLOSED_POINTS, Periodic, conic_weight},
     entity::{Entity, MIN_PIECE_POINTS, Role, SplineKind},
     id::{ConstraintId, EntityId},
     intersect::closest_spline_parameter,
@@ -144,6 +144,38 @@ impl Knotted {
             degree,
             knots,
             points: wrapped,
+        })
+    }
+
+    fn unrolled(periodic: &Periodic, turns: usize) -> Option<Self> {
+        let period = periodic.controls.len();
+        let width = periodic.width()?;
+        let added = period * turns.checked_sub(1)?;
+
+        if period == 0 || periodic.knots.len() < period {
+            return None;
+        }
+
+        let mut knots = periodic.knots.clone();
+
+        for index in knots.len()..knots.len() + added {
+            let turned = *knots.get(index - period)? + 1.0;
+
+            knots.push(turned);
+        }
+
+        let points = (0..width + added)
+            .map(|index| {
+                periodic
+                    .controls
+                    .get(index % period)
+                    .map(|point| point.extend(1.0))
+            })
+            .collect::<Option<Vec<_>>>()?;
+        Some(Self {
+            degree: periodic.degree,
+            knots,
+            points,
         })
     }
 
@@ -592,10 +624,14 @@ impl Sketch {
                     Some(1.0 / spans),
                 )
             }
+            SplineKind::Fit { closed: true, .. } => (
+                Knotted::unrolled(&self.closed_fit_periodic(curve)?, CLOSED_TURNS)?,
+                None,
+            ),
             SplineKind::Knotted { closed: false, .. }
             | SplineKind::Graded { closed: false, .. }
             | SplineKind::Conic { .. }
-            | SplineKind::Fit { .. } => (Knotted::of(&self.spline(curve)?), None),
+            | SplineKind::Fit { closed: false, .. } => (Knotted::of(&self.spline(curve)?), None),
         };
         Some(SplineSource {
             knotted,
@@ -639,10 +675,6 @@ impl Sketch {
         closed: bool,
         kept: Stretch,
     ) -> Option<Reshape> {
-        if closed && (kept.from < 0.0 || kept.to > 1.0) {
-            return None;
-        }
-
         let holds = self.fit_holds(curve, &source.points, closed, kept)?;
         let part = source.knotted.between(kept.from, kept.to)?;
         let kind = part.kind(None, false)?;
@@ -708,8 +740,13 @@ impl Sketch {
 
         for (index, (point, parameter)) in points.iter().zip(&layout.parameters).enumerate() {
             let position = self.point(*point)?;
+            let along = if closed && *parameter <= kept.from {
+                parameter + 1.0
+            } else {
+                *parameter
+            };
 
-            let inside = *parameter > kept.from && *parameter < kept.to && clear_of_cuts(position);
+            let inside = along > kept.from && along < kept.to && clear_of_cuts(position);
             let lines: Vec<EntityId> = handles
                 .iter()
                 .filter(|(_, anchor)| anchor == point)

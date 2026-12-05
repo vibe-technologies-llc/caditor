@@ -44,9 +44,8 @@ point takes one, and the curve stays smooth all the way round. Undo takes a hand
 
 Mirroring or patterning a spline together with its handles gives the copies handles of their own,
 so they keep the same shape. Trimming, splitting or breaking a spline turns a handle on a fit point still on a kept piece into a
-tangent between the handle line and that piece, and opening a closed spline by trimming across where
-its loop starts keeps the handles left on it. Splines drawn by control points and
-conics take no handles.
+tangent between the handle line and that piece, a closed spline opened by trimming included.
+Splines drawn by control points and conics take no handles.
 
 ## Adding control points
 
