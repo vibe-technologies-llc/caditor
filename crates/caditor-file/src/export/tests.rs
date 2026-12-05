@@ -3141,7 +3141,7 @@ fn detail_views_are_written_clipped_with_their_circles_and_labels() {
             .iter()
             .find(|lines| lines.view == placed.view)
             .unwrap();
-        caditor_document::drawn_hatching(section, placed).len()
+        caditor_document::drawn_hatching(section, placed, &plan.value_gaps()).len()
     };
     let label = drawing.details[0].label_at(plan.scale.factor());
 

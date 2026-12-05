@@ -315,9 +315,12 @@ pub(super) fn sheet_figure(
             figure.push(Layer::Visible, Shape::Line(from, to));
         }
     }
+
+    let gaps = plan.value_gaps();
+
     for view in views {
         exported.views += 1;
-        for (from, to) in drawn_hatching(view.lines, &view.placed) {
+        for (from, to) in drawn_hatching(view.lines, &view.placed, &gaps) {
             exported.hatching += 1;
             figure.push(Layer::Hatching, Shape::Line(from, to));
         }

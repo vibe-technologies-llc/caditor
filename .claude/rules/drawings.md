@@ -242,10 +242,26 @@ SVG or DXF. It is model content, worked out from the kernel's hidden lines, neve
   arc it sees (`SeenEdge::seen_arc`, the `ArcSpan` in `DimensionGeometry::Radial`). Each try is a
   `Clash`: clear, on a line only, or on a text; the least is kept, the earliest among equals with
   the placed layout first, so a value goes over a line rather than another text and stays as
-  placed when nothing does better; nothing is left out. Section hatching is not avoided. A
-  dimension with a `text_offset` (not zero) is placed by hand and never moved, though later ones
-  dodge it; a lost dimension's `?` stands at its place and is dodged. The marks and texts hold the
-  chosen layout, so bounds, picking and export follow.
+  placed when nothing does better; nothing is left out. Section hatching is not avoided (it is
+  broken instead, below). A dimension with a `text_offset` (not zero) is placed by hand and never
+  moved, though later ones dodge it; a lost dimension's `?` stands at its place and is dodged. The
+  marks and texts hold the chosen layout, so bounds, picking and export follow.
+- Lines are broken round values once the whole layout has settled (ISO 129-1 interrupts a line
+  rather than cross a value, ISO 128-50 stops hatching round inscriptions), so the dodge search
+  above is unchanged and always works on whole marks. `SheetPlan::value_gaps` gathers a
+  `ValueGaps` (`drawing_clearance.rs`): every text of every annotation the export writes (all but
+  the lost ones, a note always), each as its own rotated box grown by the same margin as the
+  clearance, indexed in `LINE_CELL` cells over the sheet so a line tests only the boxes in the
+  cells it passes through (the hatching tally test). `annotate` ends with
+  `break_lines_at_values`: each laid dimension's lines and arcs (extension lines, dimension line,
+  leader, an angle's arc; `Laid` keeps them apart from its `arrows`, which come last in `marks`)
+  are cut where they enter another annotation's box, exactly (segment clipping in the box's
+  frame; an arc at its crossings with the box's sides) into the pieces outside it, a mark crossing
+  nothing kept bit for bit. A dimension's own value never breaks its own marks (it stands lifted
+  over its line by design), arrowheads are never broken, nor are centre marks, notes' and
+  callouts' leaders or a lost dimension. `drawn_hatching` takes the gaps and cuts every hatch line
+  the same way, round every box whatever its owner; export and the canvas build them once per
+  sheet or frame. Picking, bounds and the DXF dimension block follow the broken marks.
 - `annotate_holding` takes the `ValuePlaces` an earlier layout chose and returns this one's; a
   held dodge is tried right after the placed layout, so it stays while nothing is better. The
   sheet canvas passes each frame's choice to the next while it shows a drag or a tool's preview
@@ -334,7 +350,8 @@ SVG or DXF. It is model content, worked out from the kernel's hidden lines, neve
 - `hatch_lines(region, placed)` works on the sheet: lines at the region's angle `HATCH_SPACING`
   (2.5 mm) apart on the sheet whatever the scale (fewer, wider apart, past `MOST_HATCH_LINES`),
   each scan line cut even-odd against the boundary segments (half-open crossings, so a vertex
-  counts once). Export and the preview both call it.
+  counts once). Export and the preview both call it through `drawn_hatching(lines, placed, gaps)`,
+  which clips to a detail's circle and breaks the lines round the plan's `ValueGaps`.
 
 ## Sheet (`drawing_sheet.rs`)
 
@@ -445,7 +462,8 @@ SVG or DXF. It is model content, worked out from the kernel's hidden lines, neve
 - `export_sheet(path, plan, views, hidden_lines, format, cancel)` builds one `Figure` at the sheet's
   real size from the same `SheetPlan` the app shows, so views placed by hand are written where the
   sheet shows them: view pieces on `Layer::Visible` and `Layer::Hidden`, hatch lines
-  (`drawn_hatching`, clipped to a detail's circle) on `Layer::Hatching`, cutting chain lines on
+  (`drawn_hatching`, clipped to a detail's circle and broken round the values) on
+  `Layer::Hatching`, cutting chain lines on
   `Layer::Cutting` with their thick ends on `Visible`, frame, marks (arrows included) and title
   block on `Layer::Frame`, and the plan's annotations on `Layer::Annotation` ("Annotations", 0.25
   mm): a dimension as one `Shape::Dimension` (a DXF `DIMENSION` with its own block, a
@@ -505,7 +523,8 @@ SVG or DXF. It is model content, worked out from the kernel's hidden lines, neve
   detail takes brings none of them back. A note being edited belongs to the drawing it was
   opened on and closes when another is shown.
 - `sheet_canvas.rs` paints the plan in theme tokens (paper `raised`, lines `text`, hidden lines
-  and hatching `text_muted`, hidden dashed, cutting lines chained with thick ends), fitted to the
+  and hatching `text_muted`, hidden dashed, cutting lines chained with thick ends; hatching broken
+  round the plan's `value_gaps`, built once per frame), fitted to the
   space it is given whole: `zoom_delta` (pinch, Ctrl and scroll) zooms about the pointer
   (`SheetCamera::zoom_about`), the Zoom in, Zoom out and Fit buttons zoom about the middle, each
   zoom button disabled at its bound (`LEAST_ZOOM`, `MOST_ZOOM`) and followed by a muted percentage.

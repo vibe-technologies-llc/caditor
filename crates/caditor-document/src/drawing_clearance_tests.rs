@@ -1,14 +1,17 @@
-use std::collections::BTreeMap;
+use std::{
+    collections::BTreeMap,
+    f64::consts::{FRAC_PI_2, FRAC_PI_4, PI},
+};
 
-use caditor_geometry::{Aabb2, Point2};
+use caditor_geometry::{Aabb2, Point2, Vector2};
 use caditor_kernel::{Curve2, EdgeName, Interval, Line2, ViewPiece, ViewSource};
 
 use crate::{
-    combine_tests::block,
-    drawing_clearance::LABEL_CLEARANCE,
+    combine_tests::{block, evaluate},
+    drawing_clearance::{LABEL_CLEARANCE, ValueGaps},
     drawing_dimensions_tests::{
         annotated, clearance, dimension, edge_along, edge_where, front, front_only, gap_between,
-        laid_of, length_of, lines_of, near, value_of,
+        laid_of, length_of, linear_broken_by_others, lines_of, near, value_of,
     },
     tally, *,
 };
@@ -213,7 +216,11 @@ fn a_value_with_no_clear_place_keeps_the_layout_the_user_gave_it() {
 
     assert!(gap_between(laid_note(&plan, 2), value_of(&plan, 1)) < clearance());
     assert!(gap_between(value_of(&plan, 0), value_of(&plan, 1)) < clearance());
-    assert_eq!(laid_of(&plan, 1), laid_of(&unmoved, 1));
+    assert_eq!(laid_of(&plan, 1).texts, laid_of(&unmoved, 1).texts);
+    assert_eq!(
+        laid_of(&plan, 1).marks,
+        linear_broken_by_others(&plan, 1, &laid_of(&unmoved, 1).marks)
+    );
 }
 
 #[test]
@@ -380,4 +387,400 @@ fn a_dimension_dragged_across_a_neighbour_keeps_its_dodge_rather_than_flip_back_
     assert!(held.first().is_some_and(|first| near(*first, placed)));
     assert!(held.last().is_some_and(|last| near(*last, placed)));
     assert!(held.len() >= 3, "{held:?}");
+}
+
+fn grown(text: &SheetText) -> Aabb2 {
+    let reach = text_box(text);
+    Aabb2::from_point(reach.min() - Vector2::splat(margin()))
+        .including(reach.max() + Vector2::splat(margin()))
+}
+
+fn enters((from, to): (Point2, Point2), around: Aabb2) -> bool {
+    let inner = (
+        around.min() + Vector2::splat(1e-6),
+        around.max() - Vector2::splat(1e-6),
+    );
+    let along = to - from;
+    let mut span: (f64, f64) = (0.0, 1.0);
+
+    for (start, step, (least, most)) in [
+        (from.x, along.x, (inner.0.x, inner.1.x)),
+        (from.y, along.y, (inner.0.y, inner.1.y)),
+    ] {
+        if step == 0.0 {
+            if start <= least || start >= most {
+                return false;
+            }
+            continue;
+        }
+
+        let (first, second) = ((least - start) / step, (most - start) / step);
+
+        span = (span.0.max(first.min(second)), span.1.min(first.max(second)));
+    }
+    span.0 < span.1
+}
+
+fn lines_at_height(laid: &SheetAnnotation, height: f64) -> Vec<(Point2, Point2)> {
+    laid.marks
+        .iter()
+        .filter_map(|mark| match *mark {
+            SheetMark::Line(from, to) if near(from.y, height) && near(to.y, height) => {
+                Some((from, to))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn bar_and_post() -> (Drawing, ViewLines, [DrawingDimension; 2]) {
+    let (drawing, lines) = blocks_drawing(&[standing(0.0, 40.0, 4.0), standing(60.0, 64.0, 30.0)]);
+
+    let bar_top = edge_along(&lines, 4.0, (0.0, 40.0));
+    let post_side = upright_edge(&lines, 60.0, (0.0, 30.0));
+
+    let measures = [
+        dimension(0, length_of(bar_top), Point2::new(20.0, 30.0 - 2.8)),
+        dimension(1, length_of(post_side), Point2::new(-10.0, 15.0)),
+    ];
+    (drawing, lines, measures)
+}
+
+#[test]
+fn a_later_dimensions_extension_line_through_an_earlier_value_is_broken_round_it() {
+    let (mut drawing, lines, [bar, post]) = bar_and_post();
+
+    drawing.dimensions = vec![bar, post];
+
+    let mut only_bar = drawing.clone();
+    let mut only_post = drawing.clone();
+
+    only_bar.dimensions.remove(1);
+    only_post.dimensions.remove(0);
+
+    let plan = annotated(&drawing, &lines);
+    let bar_alone = annotated(&only_bar, &lines);
+    let post_alone = annotated(&only_post, &lines);
+    let placed = *plan.placed(front(StandardView::Front)).unwrap();
+
+    let level = placed.on_sheet(Point2::new(0.0, 30.0)).y;
+    let around = grown(value_of(&plan, 0));
+    let whole = lines_at_height(laid_of(&post_alone, 1), level);
+    let broken = lines_at_height(laid_of(&plan, 1), level);
+
+    let [(start, end)] = whole[..] else {
+        panic!("one extension line at the post's top: {whole:?}");
+    };
+    let [first, second] = broken[..] else {
+        panic!("the extension line in two pieces: {broken:?}");
+    };
+    let ends = |piece: (Point2, Point2)| [piece.0.x, piece.1.x];
+    let gap_sides = [around.min().x, around.max().x];
+
+    assert!(enters((start, end), around));
+    assert!(around.min().y < level && around.max().y > level);
+    assert!(!enters(first, around) && !enters(second, around));
+    assert_eq!((first.0, second.1), (start, end));
+    assert!(gap_sides.iter().all(|side| {
+        ends(first)
+            .iter()
+            .chain(&ends(second))
+            .any(|x| near(*x, *side))
+    }));
+    assert_eq!(
+        laid_of(&plan, 1).marks.len(),
+        laid_of(&post_alone, 1).marks.len() + 1
+    );
+    assert_eq!(laid_of(&plan, 1).texts, laid_of(&post_alone, 1).texts);
+    assert_eq!(laid_of(&plan, 0), laid_of(&bar_alone, 0));
+}
+
+#[test]
+fn a_value_nothing_else_crosses_leaves_every_mark_as_laid_out_even_over_its_own_lines() {
+    let (mut drawing, lines, [bar, post]) = bar_and_post();
+    let low_bar = DrawingDimension {
+        place: Point2::new(20.0, 9.0),
+        ..bar
+    };
+    let far_post = DrawingDimension {
+        place: Point2::new(80.0, 15.0),
+        ..post
+    };
+
+    drawing.dimensions = vec![low_bar, far_post];
+
+    let mut only_bar = drawing.clone();
+    let mut only_post = drawing.clone();
+    let mut slid_over_its_end = only_bar.clone();
+
+    only_bar.dimensions.remove(1);
+    only_post.dimensions.remove(0);
+    slid_over_its_end.dimensions[0].text_offset = -20.0;
+
+    let plan = annotated(&drawing, &lines);
+    let slid = annotated(&slid_over_its_end, &lines);
+    let placed = *slid.placed(front(StandardView::Front)).unwrap();
+
+    let own_end = placed.on_sheet(Point2::new(0.0, 9.0));
+    let around = grown(value_of(&slid, 0));
+
+    assert_eq!(laid_of(&plan, 0), laid_of(&annotated(&only_bar, &lines), 0));
+    assert_eq!(
+        laid_of(&plan, 1),
+        laid_of(&annotated(&only_post, &lines), 1)
+    );
+    assert!(around.contains(own_end + Vector2::new(0.0, 1.0)));
+    assert_eq!(laid_of(&slid, 0).marks, laid_of(&plan, 0).marks);
+}
+
+fn gap_note(at: Point2, angle: f64) -> SheetAnnotation {
+    SheetAnnotation {
+        annotation: Annotation::Note(AnnotationId::from_raw(0)),
+        marks: Vec::new(),
+        texts: vec![SheetText {
+            at,
+            height: NOTE_TEXT_HEIGHT,
+            content: "Gap".into(),
+            anchor: TextAnchor::Middle,
+            angle,
+        }],
+        measure: None,
+        problem: None,
+    }
+}
+
+fn local_to(text: &SheetText, point: Point2) -> (Vector2, Vector2) {
+    let along = Vector2::from_angle(text.angle);
+    let [low, _, high, _] = text_corners(text);
+
+    let span = high - low;
+
+    let half = Vector2::new(span.dot(along).abs(), span.dot(along.perp()).abs()) / 2.0
+        + Vector2::splat(margin());
+    let offset = point - (low + high) / 2.0;
+    (
+        Vector2::new(offset.dot(along), offset.dot(along.perp())),
+        half,
+    )
+}
+
+fn strictly_inside(text: &SheetText, point: Point2) -> bool {
+    let (local, half) = local_to(text, point);
+    local.x.abs() < half.x - 1e-6 && local.y.abs() < half.y - 1e-6
+}
+
+fn on_rim(text: &SheetText, point: Point2) -> bool {
+    let (local, half) = local_to(text, point);
+
+    let within = local.x.abs() <= half.x + 1e-9 && local.y.abs() <= half.y + 1e-9;
+    within && (near(local.x.abs(), half.x) || near(local.y.abs(), half.y))
+}
+
+#[test]
+fn a_line_or_arc_through_a_turned_value_is_broken_at_its_grown_box() {
+    let note = gap_note(Point2::new(100.0, 100.0), PI / 6.0);
+    let text = note.texts[0].clone();
+    let gaps = ValueGaps::of(&[note], (Point2::splat(-1000.0), Point2::splat(1000.0)));
+
+    let line = SheetMark::Line(Point2::new(80.0, 95.0), Point2::new(120.0, 105.0));
+    let arc = SheetMark::Arc {
+        center: Point2::new(100.0, 80.0),
+        radius: 20.0,
+        start: FRAC_PI_4,
+        end: 3.0 * FRAC_PI_4,
+    };
+    let missed = SheetMark::Line(Point2::new(80.0, 60.0), Point2::new(120.0, 60.0));
+
+    let line_pieces = gaps.broken(line, None);
+    let arc_pieces = gaps.broken(arc, None);
+
+    assert_eq!(gaps.broken(missed, None), vec![missed]);
+    assert_eq!(
+        gaps.broken(line, Some(Annotation::Note(AnnotationId::from_raw(0)))),
+        vec![line]
+    );
+
+    let [
+        SheetMark::Line(first_from, first_to),
+        SheetMark::Line(second_from, second_to),
+    ] = line_pieces[..]
+    else {
+        panic!("the line in two pieces: {line_pieces:?}");
+    };
+
+    assert_eq!(
+        (first_from, second_to),
+        (Point2::new(80.0, 95.0), Point2::new(120.0, 105.0))
+    );
+    assert!(on_rim(&text, first_to) && on_rim(&text, second_from));
+
+    for step in 0..=100 {
+        let share = f64::from(step) / 100.0;
+
+        assert!(!strictly_inside(&text, first_from.lerp(first_to, share)));
+        assert!(!strictly_inside(&text, second_from.lerp(second_to, share)));
+    }
+
+    let [
+        SheetMark::Arc {
+            start: first_start,
+            end: first_end,
+            ..
+        },
+        SheetMark::Arc {
+            start: second_start,
+            end: second_end,
+            ..
+        },
+    ] = arc_pieces[..]
+    else {
+        panic!("the arc in two pieces: {arc_pieces:?}");
+    };
+    let on_arc = |angle: f64| Point2::new(100.0, 80.0) + Vector2::from_angle(angle) * 20.0;
+
+    assert_eq!((first_start, second_end), (FRAC_PI_4, 3.0 * FRAC_PI_4));
+    assert!(first_end < FRAC_PI_2 + PI / 6.0 && second_start > first_end);
+    assert!(on_rim(&text, on_arc(first_end)) && on_rim(&text, on_arc(second_start)));
+    for step in 0..=100 {
+        let share = f64::from(step) / 100.0;
+
+        assert!(!strictly_inside(
+            &text,
+            on_arc(first_start + (first_end - first_start) * share)
+        ));
+        assert!(!strictly_inside(
+            &text,
+            on_arc(second_start + (second_end - second_start) * share)
+        ));
+    }
+}
+
+struct Sectioned {
+    drawing: Drawing,
+    front: ViewLines,
+    section: ViewLines,
+}
+
+fn sectioned_block() -> Sectioned {
+    let mut document = Document::default();
+
+    let mut transaction = document.transaction("Build");
+
+    let body = block(&mut transaction, "Block", (0.0, 0.0), (40.0, 40.0), "30 mm");
+
+    document.apply(transaction.finish()).unwrap();
+
+    let mut drawing = front_only(Drawing::new(DrawingId::from_raw(0), "Drawing 1".into()));
+
+    drawing.bodies = vec![body];
+    drawing.scale = DrawingScale::Ratio(ScaleRatio::new(1, 1));
+    drawing.sections = vec![SectionView {
+        letter: 'A',
+        parent: StandardView::Front,
+        plane: SectionPlane::Yz,
+        place: SectionPlace::Centre,
+        reversed: false,
+    }];
+
+    let evaluation = evaluate(&document, &mut Recompute::default());
+    let bodies = drawn_bodies(&document, &evaluation, &drawing);
+
+    let front = drawing_view(StandardView::Front, &bodies.solids()).unwrap();
+    let section = section_view(
+        &drawing.sections[0],
+        ResolvedPlace::Centre,
+        &bodies.solids(),
+    )
+    .unwrap();
+    Sectioned {
+        drawing,
+        front,
+        section,
+    }
+}
+
+fn sectioned_plan(sectioned: &Sectioned) -> SheetPlan {
+    let section_view = DrawnView::Section('A');
+    let extents = BTreeMap::from([
+        (front(StandardView::Front), sectioned.front.bounds.unwrap()),
+        (section_view, sectioned.section.bounds.unwrap()),
+    ]);
+    let cuts = BTreeMap::from([('A', sectioned.section.section.as_ref().unwrap().cutting)]);
+    let drawn = DrawnLines::from([
+        (front(StandardView::Front), &sectioned.front),
+        (section_view, &sectioned.section),
+    ]);
+
+    let mut plan = lay_out_sheet(&sectioned.drawing, &TitleFields::default(), &extents, &cuts);
+
+    plan.annotate(&sectioned.drawing, &drawn, &CalloutTexts::new());
+    plan
+}
+
+#[test]
+fn section_hatching_under_a_value_stops_round_it() {
+    let mut sectioned = sectioned_block();
+
+    let bounds = sectioned.section.bounds.unwrap();
+    let top = bounds.max().y;
+
+    let top_edge = edge_where(&sectioned.section, |start, end| {
+        near(start.y, top) && near(end.y, top)
+    });
+
+    sectioned.drawing.dimensions = vec![DrawingDimension {
+        view: DrawnView::Section('A'),
+        ..dimension(0, length_of(top_edge), bounds.center())
+    }];
+
+    let plan = sectioned_plan(&sectioned);
+    let placed = *plan.placed(DrawnView::Section('A')).unwrap();
+
+    let around = grown(value_of(&plan, 0));
+    let everywhere = drawn_hatching(&sectioned.section, &placed, &ValueGaps::default());
+    let gapped = drawn_hatching(&sectioned.section, &placed, &plan.value_gaps());
+
+    assert!(laid_of(&plan, 0).problem.is_none());
+    assert!(everywhere.iter().any(|segment| enters(*segment, around)));
+    assert!(gapped.len() > everywhere.len());
+    assert!(gapped.iter().all(|segment| !enters(*segment, around)));
+}
+
+#[test]
+fn hatching_tests_only_the_values_near_each_of_its_lines() {
+    let mut sectioned = sectioned_block();
+
+    let plain = sectioned_plan(&sectioned);
+    let placed = *plain.placed(DrawnView::Section('A')).unwrap();
+    let far = plain.view_area.min() + Vector2::new(10.0, 10.0);
+
+    let notes = |count: u64| -> Vec<DrawingNote> {
+        (0..count)
+            .map(|index| {
+                note_at(
+                    index,
+                    "Far",
+                    &plain,
+                    far + Vector2::new(15.0 * (index % 10) as f64, 6.0 * (index / 10) as f64),
+                )
+            })
+            .collect()
+    };
+
+    sectioned.drawing.notes = notes(20);
+
+    let some = sectioned_plan(&sectioned);
+
+    sectioned.drawing.notes = notes(40);
+
+    let more = sectioned_plan(&sectioned);
+
+    let (with_some, tested) =
+        tally::measure(|| drawn_hatching(&sectioned.section, &placed, &some.value_gaps()));
+    let (with_more, tested_again) =
+        tally::measure(|| drawn_hatching(&sectioned.section, &placed, &more.value_gaps()));
+
+    assert_eq!(more.annotations.len(), 40);
+    assert_eq!(with_some, with_more);
+    assert_eq!(tested, tested_again);
 }

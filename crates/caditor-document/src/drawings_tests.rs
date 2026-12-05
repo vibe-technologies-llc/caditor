@@ -1238,7 +1238,7 @@ fn a_detail_of_a_section_keeps_its_hatching_inside_the_circle() {
 
     let disc = lines.clip.unwrap().scaled_onto(&placed);
     let whole = hatch_lines(&lines.hatching()[0], &placed);
-    let clipped = drawn_hatching(&lines, &placed);
+    let clipped = drawn_hatching(&lines, &placed, &ValueGaps::default());
 
     assert!(!lines.hatching().is_empty());
     assert!(lines.section.is_some());
@@ -1251,7 +1251,7 @@ fn a_detail_of_a_section_keeps_its_hatching_inside_the_circle() {
     }
 
     assert_eq!(
-        drawn_hatching(&cut, &placed).len(),
+        drawn_hatching(&cut, &placed, &ValueGaps::default()).len(),
         hatch_lines(&cut.hatching()[0], &placed).len()
     );
 }

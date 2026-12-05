@@ -3,7 +3,7 @@ use std::{borrow::Cow, f64::consts::TAU};
 use caditor_document::{
     Annotation, Drawing, DrawnView, EditError, LinePick, MAX_DETAIL_EXTENT, MIN_DETAIL_RADIUS,
     PlacedView, SheetAnnotation, SheetMark, SheetPlan, SheetText, TextAnchor, Transaction,
-    ValuePlaces, ViewLines, ViewMovement, drawn_hatching, seen_line,
+    ValueGaps, ValuePlaces, ViewLines, ViewMovement, drawn_hatching, seen_line,
 };
 use caditor_geometry::{Point2, Vector2};
 use caditor_kernel::{Curve2, Interval, ViewPiece, Visibility};
@@ -670,10 +670,16 @@ struct Paint<'a> {
 }
 
 impl Paint<'_> {
-    fn view_lines(&self, placed: &PlacedView, lines: &ViewLines, hidden_lines: bool) {
+    fn view_lines(
+        &self,
+        placed: &PlacedView,
+        lines: &ViewLines,
+        hidden_lines: bool,
+        gaps: &ValueGaps,
+    ) {
         let (mapping, tokens) = (self.mapping, self.tokens);
 
-        for (from, to) in drawn_hatching(lines, placed) {
+        for (from, to) in drawn_hatching(lines, placed, gaps) {
             self.painter.line_segment(
                 [mapping.screen(from), mapping.screen(to)],
                 Stroke::new(THIN_WIDTH, tokens.text_muted),
@@ -764,9 +770,12 @@ impl Paint<'_> {
                 );
             }
         }
+
+        let gaps = plan.value_gaps();
+
         for placed in &plan.views {
             if let Some((_, lines)) = views.finished().find(|(view, _)| *view == placed.view) {
-                self.view_lines(placed, lines, hidden_lines);
+                self.view_lines(placed, lines, hidden_lines, &gaps);
             }
         }
         for laid in &plan.annotations {

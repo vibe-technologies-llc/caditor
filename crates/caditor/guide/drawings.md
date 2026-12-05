@@ -121,6 +121,13 @@ stays as placed. A value you moved with **Value along** always stays where you p
 drag a dimension or a view, a value that has stepped aside stays on that side while it is still
 clear, so it does not flick back and forth as you pass a neighbour.
 
+Lines still crossing a value once every dimension has its place stop short of it, a little clear
+on each side, as ISO 129-1 and ISO 128-50 ask: a dimension's line or extension lines running
+through another dimension's value, a note or a callout are drawn in two pieces round it, and
+section hatching stops round every value, note and callout standing on it. A dimension's own value
+never breaks its own lines, and arrowheads are always drawn whole. The gaps are the same on the
+sheet, in the preview and in the exported PDF, SVG and DXF.
+
 {command:model.drawing_dimension} (or **Add a dimension** above the sheet) dimensions edges of a
 front, top, right, left, section or detail view; the isometric view is not drawn true to size, so
 nothing is measured in it. Click an edge, then a second one, then where the dimension line stands:

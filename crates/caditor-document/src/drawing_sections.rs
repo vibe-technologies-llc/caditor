@@ -12,6 +12,7 @@ use caditor_kernel::{
 
 use crate::{
     document::FeatureId,
+    drawing_clearance::ValueGaps,
     drawing_sheet::PlacedView,
     drawing_views::{
         DrawingViewError, HatchRegion, SectionLines, ViewLines, lines_seen, scene_extent,
@@ -251,7 +252,11 @@ pub fn hatch_lines(region: &HatchRegion, placed: &PlacedView) -> Vec<(Point2, Po
     lines
 }
 
-pub fn drawn_hatching(lines: &ViewLines, placed: &PlacedView) -> Vec<(Point2, Point2)> {
+pub fn drawn_hatching(
+    lines: &ViewLines,
+    placed: &PlacedView,
+    gaps: &ValueGaps,
+) -> Vec<(Point2, Point2)> {
     let clip = lines.clip.map(|disc| disc.scaled_onto(placed));
     lines
         .hatching()
@@ -261,5 +266,6 @@ pub fn drawn_hatching(lines: &ViewLines, placed: &PlacedView) -> Vec<(Point2, Po
             Some(disc) => disc.clip_segment(from, to),
             None => Some((from, to)),
         })
+        .flat_map(|segment| gaps.segment_pieces(segment, None))
         .collect()
 }

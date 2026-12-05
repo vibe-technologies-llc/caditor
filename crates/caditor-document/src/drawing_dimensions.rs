@@ -1070,7 +1070,8 @@ impl ValueLines {
 }
 
 struct Laid {
-    marks: Vec<SheetMark>,
+    lines: Vec<SheetMark>,
+    arrows: Vec<SheetMark>,
     texts: Vec<SheetText>,
     measure: SheetMeasure,
 }
@@ -1146,7 +1147,7 @@ fn linear_on_sheet(
     let (start, end) = (foot(first), foot(second));
 
     let span = (end - start).try_normalize()?;
-    let mut marks = Vec::new();
+    let mut lines = Vec::new();
 
     for (point, on_line) in [(first, start), (second, end)] {
         let reach = level - point.dot(normal);
@@ -1155,7 +1156,7 @@ fn linear_on_sheet(
             let outward = if reach >= 0.0 { normal } else { -normal };
             let (from, to) = extension_line(point, on_line, outward, height);
 
-            marks.push(SheetMark::Line(from, to));
+            lines.push(SheetMark::Line(from, to));
         }
     }
 
@@ -1172,14 +1173,18 @@ fn linear_on_sheet(
         dodge.value_end(SpanEnd::reading(span, rightward)),
     );
 
-    marks.extend(lines_of(layout.straight(start, span, height)));
+    let straight = layout.straight(start, span, height);
+    let (line, arrows) = straight.split_first()?;
+
+    lines.push(SheetMark::Line(line.0, line.1));
 
     let at = start
         + span * dodge.along_span(&layout, width, height)
         + text_along * text_offset
         + text_along.perp() * TEXT_LIFT * height;
     Some(Laid {
-        marks,
+        lines,
+        arrows: lines_of(arrows.iter().copied()),
         texts: value.texts(at, angle),
         measure: SheetMeasure::Linear {
             first,
@@ -1224,28 +1229,30 @@ fn radial_on_sheet(
     } else {
         (-toward, (ARROW_LENGTH + ARROW_STUB) * height)
     };
-    let mut marks = Vec::new();
+    let mut lines = Vec::new();
+    let mut arrows = Vec::new();
 
     let measure = if diameter {
         let far = centre - toward * radius;
 
-        marks.push(SheetMark::Line(far - toward * stub, reach));
-        marks.extend(lines_of(arrowhead(far, -outward, height)));
+        lines.push(SheetMark::Line(far - toward * stub, reach));
+        arrows.extend(lines_of(arrowhead(far, -outward, height)));
         SheetMeasure::Diameter {
             near: on_curve,
             far,
         }
     } else {
-        marks.push(SheetMark::Line(centre, reach));
+        lines.push(SheetMark::Line(centre, reach));
         SheetMeasure::Radius {
             center: centre,
             on_curve,
         }
     };
 
-    marks.extend(lines_of(arrowhead(on_curve, outward, height)));
+    arrows.extend(lines_of(arrowhead(on_curve, outward, height)));
     Some(Laid {
-        marks,
+        lines,
+        arrows,
         texts: value.texts(at, 0.0),
         measure,
     })
@@ -1281,7 +1288,7 @@ fn angle_on_sheet(
     let middle = start + (dodge.along_span(&layout, width, height) + text_offset) / radius;
     let (from_angle, to_angle) = layout.swept(radius, start);
 
-    let mut marks = vec![SheetMark::Arc {
+    let mut lines = vec![SheetMark::Arc {
         center: vertex,
         radius,
         start: from_angle,
@@ -1293,12 +1300,12 @@ fn angle_on_sheet(
         let at = |distance: f64| vertex + ray.direction * distance;
 
         if radius > high + EXTENSION_GAP * height {
-            marks.push(SheetMark::Line(
+            lines.push(SheetMark::Line(
                 at(high + EXTENSION_GAP * height),
                 at(radius + EXTENSION_OVERSHOOT * height),
             ));
         } else if radius < low - EXTENSION_GAP * height {
-            marks.push(SheetMark::Line(
+            lines.push(SheetMark::Line(
                 at(radius - EXTENSION_OVERSHOOT * height),
                 at(low - EXTENSION_GAP * height),
             ));
@@ -1308,9 +1315,9 @@ fn angle_on_sheet(
     let from = arc_point(vertex, radius, start);
     let to = arc_point(vertex, radius, end);
 
-    marks.extend(lines_of(layout.arc_arrows(vertex, radius, start, height)));
     Laid {
-        marks,
+        lines,
+        arrows: lines_of(layout.arc_arrows(vertex, radius, start, height)),
         texts: value.texts(
             arc_point(vertex, radius + TEXT_LIFT * height, middle),
             readable_angle(middle - FRAC_PI_2),
@@ -1502,12 +1509,18 @@ pub fn dimension_problem(
     ))
 }
 
+struct LaidDimension {
+    laid: SheetAnnotation,
+    dodge: Dodge,
+    lines: usize,
+}
+
 fn sheet_dimension(
     drawing: &Drawing,
     dimension: &DrawingDimension,
     (plan, lines): (&SheetPlan, &DrawnLines<'_>),
     keeping: (&Clearance, Option<Dodge>),
-) -> Option<(SheetAnnotation, Dodge)> {
+) -> Option<LaidDimension> {
     let placed = plan.placed(dimension.view)?;
     let outcome = dimension_problem(drawing, dimension, lines)?;
 
@@ -1516,17 +1529,22 @@ fn sheet_dimension(
     });
 
     Some(match laid {
-        Ok((laid, dodge)) => (
-            SheetAnnotation {
+        Ok((laid, dodge)) => LaidDimension {
+            lines: laid.lines.len(),
+            laid: SheetAnnotation {
                 annotation: Annotation::Dimension(dimension.id),
-                marks: laid.marks,
+                marks: laid.lines.into_iter().chain(laid.arrows).collect(),
                 texts: laid.texts,
                 measure: Some(laid.measure),
                 problem: None,
             },
             dodge,
-        ),
-        Err(problem) => (broken_dimension(dimension, placed, problem), Dodge::Kept),
+        },
+        Err(problem) => LaidDimension {
+            laid: broken_dimension(dimension, placed, problem),
+            dodge: Dodge::Kept,
+            lines: 0,
+        },
     })
 }
 
@@ -1652,18 +1670,20 @@ impl SheetPlan {
         by_id.sort_by_key(|dimension| dimension.id);
 
         let mut laid_dimensions = BTreeMap::new();
+        let mut breakable = BTreeMap::new();
         let mut chosen = ValuePlaces::default();
 
         for dimension in by_id {
             let keeping = (&clearance, held.held(dimension.id));
 
-            if let Some((laid, dodge)) =
+            if let Some(LaidDimension { laid, dodge, lines }) =
                 sheet_dimension(drawing, dimension, (&*self, lines), keeping)
             {
                 clearance.add(&laid);
                 if dodge != Dodge::Kept {
                     chosen.0.insert(dimension.id, dodge);
                 }
+                breakable.insert(dimension.id, lines);
                 laid_dimensions.insert(dimension.id, laid);
             }
         }
@@ -1680,7 +1700,31 @@ impl SheetPlan {
             .chain(notes)
             .chain(laid_callouts)
             .collect();
+        self.break_lines_at_values(&breakable);
         chosen
+    }
+
+    fn break_lines_at_values(&mut self, breakable: &BTreeMap<AnnotationId, usize>) {
+        let gaps = self.value_gaps();
+
+        for laid in &mut self.annotations {
+            let Annotation::Dimension(id) = laid.annotation else {
+                continue;
+            };
+            let Some(lines) = breakable.get(&id) else {
+                continue;
+            };
+
+            let arrows = laid.marks.split_off((*lines).min(laid.marks.len()));
+            let broken = laid
+                .marks
+                .iter()
+                .flat_map(|mark| gaps.broken(*mark, Some(laid.annotation)))
+                .chain(arrows)
+                .collect();
+
+            laid.marks = broken;
+        }
     }
 
     pub fn annotation(&self, annotation: Annotation) -> Option<&SheetAnnotation> {

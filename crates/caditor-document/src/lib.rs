@@ -160,6 +160,7 @@ pub use crate::{
         CENTRE_OVERSHOOT, CentreGeometry, centre_geometry, centre_problem, centre_target_at,
         centre_targets, new_centres, pick_centre,
     },
+    drawing_clearance::ValueGaps,
     drawing_details::detail_view,
     drawing_dimensions::{
         AngleRay, AnnotationProblem, ArcSpan, DEVIATION_TEXT_HEIGHT, DIMENSION_TEXT_HEIGHT,

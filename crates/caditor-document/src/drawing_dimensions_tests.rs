@@ -1200,6 +1200,24 @@ pub(crate) fn gap_between(first: &SheetText, second: &SheetText) -> f64 {
         .max_element()
 }
 
+const LINEAR_ARROW_LINES: usize = 4;
+
+pub(crate) fn linear_broken_by_others(
+    plan: &SheetPlan,
+    id: u64,
+    marks: &[SheetMark],
+) -> Vec<SheetMark> {
+    let gaps = plan.value_gaps();
+    let own = Annotation::Dimension(AnnotationId::from_raw(id));
+    let (lines, arrows) = marks.split_at(marks.len() - LINEAR_ARROW_LINES);
+
+    lines
+        .iter()
+        .flat_map(|mark| gaps.broken(*mark, Some(own)))
+        .chain(arrows.iter().copied())
+        .collect()
+}
+
 pub(crate) fn clearance() -> f64 {
     LABEL_CLEARANCE * DIMENSION_TEXT_HEIGHT
 }
@@ -1239,7 +1257,14 @@ fn parallel_dimensions_whose_values_would_overlap_slide_the_later_value_clear_al
     assert!(gap_between(first, second) >= clearance() - 1e-9);
     assert_eq!(second.at.y, would.at.y);
     assert!(second.at.x > would.at.x);
-    assert_eq!(laid_of(&plan, 1).marks, laid_of(&unmoved, 1).marks);
+    assert_eq!(
+        laid_of(&plan, 1).marks,
+        linear_broken_by_others(&plan, 1, &laid_of(&unmoved, 1).marks)
+    );
+    assert_eq!(
+        laid_of(&plan, 1).marks.len(),
+        laid_of(&unmoved, 1).marks.len() + 1
+    );
     assert_eq!(laid_of(&plan, 1).measure, laid_of(&unmoved, 1).measure);
     assert_eq!(
         plan.annotation_at(second.at, 0.1),
@@ -1284,7 +1309,11 @@ fn a_value_moved_along_by_hand_stays_where_it_was_put_even_on_another() {
     let plan = annotated(&drawing, &lines);
     let unmoved = annotated(&without_first(&drawing), &lines);
 
-    assert_eq!(laid_of(&plan, 1), laid_of(&unmoved, 1));
+    assert_eq!(laid_of(&plan, 1).texts, laid_of(&unmoved, 1).texts);
+    assert_eq!(
+        laid_of(&plan, 1).marks,
+        linear_broken_by_others(&plan, 1, &laid_of(&unmoved, 1).marks)
+    );
     assert!(gap_between(value_of(&plan, 0), value_of(&plan, 1)) < clearance());
 }
 

@@ -10,6 +10,7 @@ use crate::{
         DIMENSION_TEXT_HEIGHT, DrawnLines, SheetAnnotation, arc_point, text_corners,
     },
     drawing_sheet::{PlacedView, SheetMark, SheetPlan, SheetText},
+    drawings::Annotation,
     tally,
 };
 
@@ -20,6 +21,7 @@ const LINE_CHORD: f64 = 0.1;
 const LINE_ANGLE: f64 = PI / 18.0;
 const MARK_STEP: f64 = PI / 16.0;
 const DEGENERATE: f64 = 1e-9;
+const SHORTEST_PIECE: f64 = 1e-6;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Clash {
@@ -129,7 +131,13 @@ fn cells_along((from, to): Segment) -> Vec<CellKey> {
     cells
 }
 
-fn clipped((from, to): Segment, (low, high): (Point2, Point2)) -> Option<Segment> {
+fn clipped((from, to): Segment, reach: (Point2, Point2)) -> Option<Segment> {
+    let along = to - from;
+
+    clip_span((from, to), reach).map(|(enter, leave)| (from + along * enter, from + along * leave))
+}
+
+fn clip_span((from, to): Segment, (low, high): (Point2, Point2)) -> Option<(f64, f64)> {
     let along = to - from;
     let mut enter: f64 = 0.0;
     let mut leave: f64 = 1.0;
@@ -154,9 +162,10 @@ fn clipped((from, to): Segment, (low, high): (Point2, Point2)) -> Option<Segment
             return None;
         }
     }
-    Some((from + along * enter, from + along * leave))
+    Some((enter, leave))
 }
 
+#[derive(Clone, Copy, Debug)]
 struct TextBox {
     centre: Point2,
     along: Vector2,
@@ -192,8 +201,61 @@ impl TextBox {
         (self.centre - extent, self.centre + extent)
     }
 
-    fn crossed(&self, (from, to): Segment) -> bool {
-        clipped((self.local(from), self.local(to)), (-self.half, self.half)).is_some()
+    fn crossed(&self, segment: Segment) -> bool {
+        self.span_inside(segment).is_some()
+    }
+
+    fn span_inside(&self, (from, to): Segment) -> Option<(f64, f64)> {
+        clip_span((self.local(from), self.local(to)), (-self.half, self.half))
+    }
+
+    fn holds(&self, point: Point2) -> bool {
+        let local = self.local(point);
+        local.x.abs() <= self.half.x && local.y.abs() <= self.half.y
+    }
+
+    fn arc_inside(
+        &self,
+        center: Point2,
+        radius: f64,
+        (start, sweep): (f64, f64),
+    ) -> Vec<(f64, f64)> {
+        let centre = self.local(center);
+        let turn = self.along.y.atan2(self.along.x);
+
+        let across = [-self.half.x, self.half.x]
+            .into_iter()
+            .map(|side| (side - centre.x) / radius)
+            .filter(|share| share.abs() <= 1.0)
+            .flat_map(|share| {
+                let angle = share.acos();
+                [angle, -angle]
+            });
+        let up = [-self.half.y, self.half.y]
+            .into_iter()
+            .map(|side| (side - centre.y) / radius)
+            .filter(|share| share.abs() <= 1.0)
+            .flat_map(|share| {
+                let angle = share.asin();
+                [angle, PI - angle]
+            });
+
+        let mut breaks: Vec<f64> = across
+            .chain(up)
+            .map(|angle| (angle + turn - start).rem_euclid(TAU))
+            .filter(|along| *along > 0.0 && *along < sweep)
+            .chain([0.0, sweep])
+            .collect();
+
+        breaks.sort_by(f64::total_cmp);
+        breaks
+            .windows(2)
+            .filter_map(|pair| match pair {
+                [from, to] if to > from => Some((*from, *to)),
+                _ => None,
+            })
+            .filter(|(from, to)| self.holds(arc_point(center, radius, start + (from + to) / 2.0)))
+            .collect()
     }
 }
 
@@ -272,6 +334,226 @@ fn piece_segments(piece: &ViewPiece, placed: &PlacedView) -> Vec<Segment> {
     }
 }
 
+fn outside(mut inside: Vec<(f64, f64)>, total: f64) -> Vec<(f64, f64)> {
+    inside.sort_by(|left, right| left.0.total_cmp(&right.0));
+
+    let mut kept = Vec::new();
+    let mut from: f64 = 0.0;
+
+    for (enter, leave) in inside {
+        if enter > from {
+            kept.push((from, enter));
+        }
+        from = from.max(leave);
+    }
+    if total > from {
+        kept.push((from, total));
+    }
+    kept
+}
+
+fn overlapping((low, high): (Point2, Point2), (least, most): (Point2, Point2)) -> bool {
+    low.x <= most.x && least.x <= high.x && low.y <= most.y && least.y <= high.y
+}
+
+fn sheet_reach(plan: &SheetPlan) -> (Point2, Point2) {
+    let margin = Vector2::splat(SheetLines::cell_size());
+    (
+        Point2::ZERO - margin,
+        Point2::new(plan.width, plan.height) + margin,
+    )
+}
+
+fn stands(laid: &SheetAnnotation) -> bool {
+    laid.problem.is_none() || matches!(laid.annotation, Annotation::Note(_))
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ValueGaps {
+    reach: Option<(Point2, Point2)>,
+    boxes: Vec<(Annotation, TextBox)>,
+    cells: AHashMap<CellKey, Vec<usize>>,
+}
+
+impl ValueGaps {
+    pub(crate) fn of(annotations: &[SheetAnnotation], sheet: (Point2, Point2)) -> Self {
+        let mut gaps = Self::default();
+
+        for laid in annotations.iter().filter(|laid| stands(laid)) {
+            for text in &laid.texts {
+                gaps.add(laid.annotation, TextBox::of(text), sheet);
+            }
+        }
+        gaps
+    }
+
+    fn add(&mut self, owner: Annotation, around: TextBox, sheet: (Point2, Point2)) {
+        let (low, high) = around.reach();
+
+        if !(low.is_finite() && high.is_finite()) {
+            return;
+        }
+
+        let (low, high) = (low.max(sheet.0), high.min(sheet.1));
+
+        if low.x > high.x || low.y > high.y {
+            return;
+        }
+
+        let index = self.boxes.len();
+        let rows = SheetLines::cell_of(low.y)..=SheetLines::cell_of(high.y);
+
+        for column in SheetLines::cell_of(low.x)..=SheetLines::cell_of(high.x) {
+            for row in rows.clone() {
+                self.cells.entry((column, row)).or_default().push(index);
+            }
+        }
+        self.reach = Some(match self.reach {
+            Some((least, most)) => (least.min(low), most.max(high)),
+            None => (low, high),
+        });
+        self.boxes.push((owner, around));
+    }
+
+    fn near(&self, (from, to): Segment) -> Vec<usize> {
+        let Some(reach) = self.reach else {
+            return Vec::new();
+        };
+
+        if !(from.is_finite() && to.is_finite()) {
+            return Vec::new();
+        }
+
+        let Some(inside) = clipped((from, to), reach) else {
+            return Vec::new();
+        };
+
+        let mut near: Vec<usize> = cells_along(inside)
+            .into_iter()
+            .filter_map(|cell| self.cells.get(&cell))
+            .flatten()
+            .copied()
+            .collect();
+
+        near.sort_unstable();
+        near.dedup();
+        near
+    }
+
+    pub(crate) fn segment_pieces(
+        &self,
+        (from, to): Segment,
+        except: Option<Annotation>,
+    ) -> Vec<Segment> {
+        let length = from.distance(to);
+
+        let inside: Vec<(f64, f64)> = self
+            .near((from, to))
+            .into_iter()
+            .filter_map(|index| self.boxes.get(index))
+            .filter(|(owner, _)| Some(*owner) != except)
+            .filter_map(|(_, around)| {
+                tally::add(1);
+                around.span_inside((from, to))
+            })
+            .filter(|(enter, leave)| (leave - enter) * length > SHORTEST_PIECE)
+            .collect();
+
+        if inside.is_empty() {
+            return vec![(from, to)];
+        }
+
+        let at = |share: f64| {
+            if share <= 0.0 {
+                from
+            } else if share >= 1.0 {
+                to
+            } else {
+                from + (to - from) * share
+            }
+        };
+        outside(inside, 1.0)
+            .into_iter()
+            .filter(|(enter, leave)| (leave - enter) * length > SHORTEST_PIECE)
+            .map(|(enter, leave)| (at(enter), at(leave)))
+            .collect()
+    }
+
+    fn arc_pieces(
+        &self,
+        center: Point2,
+        radius: f64,
+        (start, end): (f64, f64),
+        except: Option<Annotation>,
+    ) -> Vec<(f64, f64)> {
+        let sweep = end - start;
+        let whole = vec![(start, end)];
+
+        if !(center.is_finite() && radius > 0.0 && sweep > 0.0 && sweep.is_finite()) {
+            return whole;
+        }
+
+        let circle = (
+            center - Vector2::splat(radius),
+            center + Vector2::splat(radius),
+        );
+        let inside: Vec<(f64, f64)> = self
+            .boxes
+            .iter()
+            .filter(|(owner, around)| Some(*owner) != except && overlapping(around.reach(), circle))
+            .flat_map(|(_, around)| {
+                tally::add(1);
+                around.arc_inside(center, radius, (start, sweep))
+            })
+            .filter(|(enter, leave)| (leave - enter) * radius > SHORTEST_PIECE)
+            .collect();
+
+        if inside.is_empty() {
+            return whole;
+        }
+        outside(inside, sweep)
+            .into_iter()
+            .filter(|(enter, leave)| (leave - enter) * radius > SHORTEST_PIECE)
+            .map(|(enter, leave)| {
+                let last = if leave >= sweep { end } else { start + leave };
+                (start + enter, last)
+            })
+            .collect()
+    }
+
+    pub(crate) fn broken(&self, mark: SheetMark, except: Option<Annotation>) -> Vec<SheetMark> {
+        match mark {
+            SheetMark::Line(from, to) => self
+                .segment_pieces((from, to), except)
+                .into_iter()
+                .map(|(from, to)| SheetMark::Line(from, to))
+                .collect(),
+            SheetMark::Arc {
+                center,
+                radius,
+                start,
+                end,
+            } => self
+                .arc_pieces(center, radius, (start, end), except)
+                .into_iter()
+                .map(|(start, end)| SheetMark::Arc {
+                    center,
+                    radius,
+                    start,
+                    end,
+                })
+                .collect(),
+            SheetMark::Circle { .. } => vec![mark],
+        }
+    }
+}
+
+impl SheetPlan {
+    pub fn value_gaps(&self) -> ValueGaps {
+        ValueGaps::of(&self.annotations, sheet_reach(self))
+    }
+}
+
 pub(crate) struct Clearance {
     labels: Obstacles,
     lines: SheetLines,
@@ -279,13 +561,9 @@ pub(crate) struct Clearance {
 
 impl Clearance {
     pub(crate) fn of_sheet(plan: &SheetPlan, lines: &DrawnLines<'_>, hidden: bool) -> Self {
-        let margin = Vector2::splat(SheetLines::cell_size());
         let mut clearance = Self {
             labels: Obstacles::new(LABEL_CELL * DIMENSION_TEXT_HEIGHT),
-            lines: SheetLines::new((
-                Point2::ZERO - margin,
-                Point2::new(plan.width, plan.height) + margin,
-            )),
+            lines: SheetLines::new(sheet_reach(plan)),
         };
 
         for placed in &plan.views {
