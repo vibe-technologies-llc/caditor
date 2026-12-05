@@ -39,7 +39,7 @@ use std::{
 };
 
 use caditor_expression::{EvalError, ParameterId, Quantity};
-use caditor_geometry::{Point2, larger};
+use caditor_geometry::{Point2, Vector2, larger};
 
 pub(crate) use crate::solve::{
     ellipse::ellipse_gap,
@@ -72,6 +72,8 @@ use crate::{
 
 const SPACING_ROUNDS: usize = 8;
 const KNOT_SETTLING: f64 = 1e-10;
+const STEADY_RATIO: f64 = 0.9;
+const STEADY_TURN: f64 = 0.1;
 const DISTANCE_SETTLING: f64 = 1e-6;
 const PARAMETER_ROUNDS: usize = 16;
 const CONVERGING_SHARE: f64 = 0.5;
@@ -115,6 +117,76 @@ fn respaced(sketch: &Sketch, system: &System, values: &[f64]) -> Option<Sketch> 
             },
         )
         .then_some(moved)
+}
+
+fn spaced_fit_points(sketch: &Sketch) -> BTreeSet<EntityId> {
+    sketch
+        .entities()
+        .filter_map(|(_, entity)| match entity {
+            Entity::Spline { points, kind } if kind.is_centripetal() => Some(points),
+            _ => None,
+        })
+        .flatten()
+        .copied()
+        .collect()
+}
+
+#[derive(Default)]
+struct Respacing {
+    last_steps: Option<Vec<Vector2>>,
+}
+
+impl Respacing {
+    fn next_start(&mut self, start: &Sketch, mut solved: Sketch) -> Sketch {
+        let points = spaced_fit_points(start);
+        let steps: Option<Vec<Vector2>> = points
+            .iter()
+            .map(|point| Some(solved.point(*point)? - start.point(*point)?))
+            .collect();
+
+        let Some(steps) = steps else {
+            self.last_steps = None;
+            return solved;
+        };
+        let Some(last_steps) = self.last_steps.replace(steps.clone()) else {
+            return solved;
+        };
+
+        let Some(ratio) = steady_ratio(&last_steps, &steps) else {
+            return solved;
+        };
+
+        let remaining = ratio / (1.0 - ratio);
+
+        for (point, step) in points.iter().zip(&steps) {
+            if let Some(at) = solved.point(*point) {
+                solved.set_point(*point, at + *step * remaining);
+            }
+        }
+        self.last_steps = None;
+        solved
+    }
+}
+
+fn steady_ratio(last_steps: &[Vector2], steps: &[Vector2]) -> Option<f64> {
+    let dot = |first: &[Vector2], second: &[Vector2]| -> f64 {
+        first
+            .iter()
+            .zip(second)
+            .map(|(first, second)| first.dot(*second))
+            .sum()
+    };
+
+    let ratio = dot(steps, last_steps) / dot(last_steps, last_steps);
+    let turned: f64 = steps
+        .iter()
+        .zip(last_steps)
+        .map(|(step, last)| (*step - *last * ratio).length_squared())
+        .sum();
+
+    let contracting = ratio > 0.0 && ratio <= STEADY_RATIO;
+    let steady = turned <= STEADY_TURN * STEADY_TURN * dot(steps, steps);
+    (contracting && steady).then_some(ratio)
 }
 
 struct Unsettled {
@@ -552,6 +624,7 @@ impl Sketch {
         let mut round = 0;
         let mut reparameterised = 0;
         let mut misses = Vec::new();
+        let mut respacing = Respacing::default();
         loop {
             let mut system = System::build(&current, &dimensions)?;
 
@@ -682,7 +755,7 @@ impl Sketch {
             if round < SPACING_ROUNDS
                 && let Some(respaced) = respaced(&current, &system, &values)
             {
-                current = Cow::Owned(respaced);
+                current = Cow::Owned(respacing.next_start(&current, respaced));
                 round += 1;
                 continue;
             }

@@ -249,7 +249,6 @@ fn a_closed_spline_doubling_back_along_a_segment_keeps_its_contacts_when_solved_
 }
 
 #[test]
-#[ignore = "still moves by 0.14 mm, a known failure in docs/BUGS.md"]
 fn a_closed_spline_tangent_to_a_line_at_a_fit_point_held_on_it_stays_put_when_solved_again() {
     replay_case(306204, |_, input| {
         closed_spline_through_one_point_twice_stays_put(input)

@@ -115,18 +115,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Sketch solver
 
-- [medium · hard] A sketch with a closed centripetal spline tangent to a line at one of its fit
-  points held on that line moves by 0.14 mm when solved again from its own result (seed 306204 of
-  `a_solved_sketch_does_not_move_when_solved_again`, kept as the ignored
-  `a_closed_spline_tangent_to_a_line_at_a_fit_point_held_on_it_stays_put_when_solved_again`). The
-  spline passes through a point coincident with the origin and is tangent to the vertical axis, so
-  the contact falls on that fit point and the tangency is a double root: at the solution the
-  contact's row is the sum of the point's interpolation row and its coincidence. Each spacing round
-  starts a few 1e-7 mm off, Gauss-Newton stops with a residual of 2e-7 shared among those three
-  rows, and the retry perturbed by 1e-3 lands 0.01 mm away. Holding the tangent at the fit point
-  itself, as a spline's end on a line already is (`Joints::spline_end_on`), would remove the double
-  root, but needs the origin counted as a point on the axes and a form at a fixed parameter. The
-  spline also passes one point twice; the cause found does not involve it.
 - [low · hard] A sketch with a closed degree-one spline (a polygon of its control points) and a
   `Distance` dimension from it to another curve moves by 0.4 mm when solved again from its own
   result (seed 1555 of `a_solved_sketch_of_splines_of_chosen_degrees_does_not_move_when_solved_again`

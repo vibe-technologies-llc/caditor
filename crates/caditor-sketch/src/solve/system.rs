@@ -41,6 +41,7 @@ pub(crate) struct System {
     pub spans_at_variable: BTreeMap<usize, Vec<usize>>,
     pub splines: BTreeMap<EntityId, Arc<SplineHandle>>,
     pub hidden: BTreeMap<EntityId, Vec<usize>>,
+    pub fit_parameters: BTreeMap<EntityId, Vec<f64>>,
     pub targets: BTreeMap<ConstraintId, Vec<usize>>,
     pub handle_forms: BTreeMap<ConstraintId, Vec<Form>>,
     pub rhos: BTreeMap<EntityId, f64>,
@@ -117,6 +118,7 @@ impl System {
             spans_at_variable: BTreeMap::new(),
             splines: BTreeMap::new(),
             hidden: BTreeMap::new(),
+            fit_parameters: BTreeMap::new(),
             targets: BTreeMap::new(),
             handle_forms: BTreeMap::new(),
             rhos: sketch
@@ -1397,6 +1399,15 @@ impl Joints {
 
         if let Some(on_curve) = self.on_curve.get(&curve) {
             points.extend(on_curve);
+        }
+        points
+    }
+
+    pub(super) fn points_lying_on(&self, sketch: &Sketch, line: EntityId) -> BTreeSet<EntityId> {
+        let mut points = self.points_on(sketch, line);
+
+        if line.is_reference() && sketch.role(line) == Some(Role::Line) {
+            points.insert(EntityId::ORIGIN);
         }
         points
     }

@@ -888,3 +888,76 @@ fn a_line_tangent_where_it_ends_on_a_point_held_on_a_spline_takes_one_freedom_an
         assert!(moved < EXACT, "{point:?} moved by {moved}");
     }
 }
+
+fn closed_spline_through_the_origin(lowest: f64) -> (Sketch, EntityId) {
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let spline = sketch.add_spline_of(
+        &[
+            Point2::new(0.0, 0.0),
+            Point2::new(12.0, 7.0),
+            Point2::new(20.0, 0.0),
+            Point2::new(12.0, lowest),
+        ],
+        SplineKind::fit(true),
+    );
+    let on_origin = points_of(&sketch, spline)[0];
+
+    sketch
+        .add_constraint(Constraint::Coincident(on_origin, EntityId::ORIGIN))
+        .unwrap();
+    (sketch, spline)
+}
+
+fn sine_to_the_vertical_axis_at_the_origin(solved: &Solved, spline: EntityId) -> f64 {
+    let curve = solved.geometry.spline(spline).unwrap();
+    let [tangent, _] = curve.derivatives(0.0);
+
+    tangent.normalize().x
+}
+
+#[test]
+fn a_closed_spline_tangent_to_an_axis_at_its_fit_point_on_the_origin_takes_one_freedom() {
+    let (mut sketch, spline) = closed_spline_through_the_origin(-7.0);
+
+    let untouched = solve(&sketch).unwrap().solution.degrees_of_freedom();
+
+    sketch
+        .add_constraint(Constraint::Tangent(spline, EntityId::VERTICAL_AXIS))
+        .unwrap();
+
+    let solved = solve(&sketch).unwrap();
+
+    assert_eq!(solved.solution.degrees_of_freedom() + 1, untouched);
+    assert!(solved.solution.redundancies().is_empty());
+    assert!(sine_to_the_vertical_axis_at_the_origin(&solved, spline).abs() < EXACT);
+
+    for point in points_of(&sketch, spline) {
+        let moved = solved
+            .geometry
+            .point(point)
+            .unwrap()
+            .distance(sketch.point(point).unwrap());
+
+        assert!(moved < EXACT, "{point:?} moved by {moved}");
+    }
+
+    solves_again_in_place(&sketch);
+}
+
+#[test]
+fn a_closed_spline_nearly_tangent_at_its_fit_point_on_an_axis_turns_tangent_there_and_stays_put() {
+    let (mut sketch, spline) = closed_spline_through_the_origin(-7.05);
+
+    sketch
+        .add_constraint(Constraint::Tangent(spline, EntityId::VERTICAL_AXIS))
+        .unwrap();
+
+    let solved = solve(&sketch).unwrap();
+    let sine = sine_to_the_vertical_axis_at_the_origin(&solved, spline);
+
+    assert!(solved.solution.redundancies().is_empty());
+    assert!(sine.abs() < EXACT, "{sine}");
+
+    solves_again_in_place(&sketch);
+}

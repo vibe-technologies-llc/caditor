@@ -14,8 +14,8 @@ use crate::{
     sketch::{Sketch, SketchError},
     solve::{
         equation::{
-            CircleHandle, Context, Equation, Form, LengthOf, LineHandle, PointHandle,
-            SplineEndHandle, SplineHandle, fallback_direction,
+            CircleHandle, Context, Equation, Form, LengthOf, LineHandle, ParameterHandle,
+            PointHandle, SplineEndHandle, SplineHandle, fallback_direction,
         },
         pair::{Course, closest_pair, curve_pair_gap, is_elliptic_pair},
         system::{Joints, System, scale_of},
@@ -29,6 +29,13 @@ const TIE: f64 = 1e-9;
 const SETTLED_AT_END: f64 = 1e-9;
 const ROUNDING_STEP: f64 = 1e-12;
 const HELD_CONTACT_SINE: f64 = 1e-4;
+const HELD_TURN_GAP: f64 = 1e-4;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum HeldContact {
+    Coincidence(ConstraintId),
+    FitPoint(f64),
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Wanted {
@@ -144,13 +151,13 @@ impl System {
         joints: &Joints,
         spline: EntityId,
         line: EntityId,
-    ) -> Result<Option<ConstraintId>, SketchError> {
+    ) -> Result<Option<HeldContact>, SketchError> {
         if sketch.role(line) != Some(Role::Line) {
             return Ok(None);
         }
 
         let on_line: Vec<EntityId> = joints
-            .points_on(sketch, line)
+            .points_lying_on(sketch, line)
             .into_iter()
             .map(|point| joints.class(point))
             .collect();
@@ -162,24 +169,59 @@ impl System {
         };
         let curve = self.curve(sketch, spline)?;
 
+        let runs_along = |parameter: f64| {
+            let [tangent, _] = curve.derivatives(parameter);
+            tangent
+                .try_normalize()
+                .is_some_and(|tangent| along.perp_dot(tangent).abs() <= HELD_CONTACT_SINE)
+        };
+
         for (point, holder) in joints.holders_on(spline) {
             if !on_line.contains(&joints.class(point)) {
                 continue;
             }
 
             let at = self.point(point)?.at(&self.values);
-            let parameter = self.closest_parameter(sketch, spline, at)?;
-            let [tangent, _] = curve.derivatives(parameter);
 
-            let runs_along = tangent
-                .try_normalize()
-                .is_some_and(|tangent| along.perp_dot(tangent).abs() <= HELD_CONTACT_SINE);
-
-            if runs_along {
-                return Ok(Some(holder));
+            if runs_along(self.closest_parameter(sketch, spline, at)?) {
+                return Ok(Some(HeldContact::Coincidence(holder)));
             }
         }
-        Ok(None)
+
+        let fit_points = match sketch.entity(spline) {
+            Some(Entity::Spline {
+                points,
+                kind: SplineKind::Fit { .. },
+            }) => points.as_slice(),
+            _ => &[],
+        };
+        let fit_parameters = self
+            .fit_parameters
+            .get(&spline)
+            .map_or(&[][..], Vec::as_slice);
+
+        let closest_turn_gap = HELD_TURN_GAP
+            * scale_of(
+                curve
+                    .control_points()
+                    .iter()
+                    .flat_map(|point| [point.x, point.y]),
+            );
+        let meets_at_its_turn = |parameter: f64| {
+            let [tangent, bend] = curve.derivatives(parameter);
+
+            let (slope, curving) = (along.perp_dot(tangent), along.perp_dot(bend));
+            slope * slope <= 2.0 * closest_turn_gap * curving.abs()
+        };
+
+        Ok(fit_points
+            .iter()
+            .zip(fit_parameters)
+            .find(|(point, parameter)| {
+                on_line.contains(&joints.class(**point))
+                    && (runs_along(**parameter) || meets_at_its_turn(**parameter))
+            })
+            .map(|(_, parameter)| HeldContact::FitPoint(*parameter)))
     }
 
     fn touching_start(
@@ -304,12 +346,17 @@ impl System {
             }]);
         }
 
-        if let Some(holder) = self.held_contact(sketch, joints, spline, other)? {
-            let parameter = self.parameter_of(holder)?;
+        if let Some(contact) = self.held_contact(sketch, joints, spline, other)? {
+            let parameter = match contact {
+                HeldContact::Coincidence(holder) => {
+                    ParameterHandle::Variable(self.parameter_of(holder)?)
+                }
+                HeldContact::FitPoint(parameter) => ParameterHandle::Fixed(parameter),
+            };
             let curve = self.curve(sketch, spline)?;
             let line = self.line(sketch, other)?;
 
-            let start = self.values.get(parameter).copied().unwrap_or(0.0);
+            let start = parameter.at(&self.values);
             let along = self.initial_direction(line.start, line.end);
 
             return Ok(vec![Form::SplineAlongLine {
@@ -376,7 +423,7 @@ impl System {
                 },
                 Form::SplineAlongLine {
                     spline: handle,
-                    parameter,
+                    parameter: ParameterHandle::Variable(parameter),
                     line,
                     fallback: tangent_fallback,
                 },
@@ -554,6 +601,7 @@ impl System {
             }
         }
         self.hidden.insert(id, hidden);
+        self.fit_parameters.insert(id, layout.parameters.clone());
 
         let handle = if closed {
             periodic_handle(&controls, MAX_SPLINE_DEGREE, layout.knots)
@@ -646,6 +694,7 @@ impl System {
             controls.push(PointHandle::Variable(variable));
         }
         self.hidden.insert(id, hidden);
+        self.fit_parameters.insert(id, layout.parameters.clone());
 
         let handle = SplineHandle {
             points: layout.wrapped(&controls)?,

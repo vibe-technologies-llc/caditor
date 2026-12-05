@@ -46,6 +46,27 @@ pub(crate) fn fallback_direction(vector: Vector2) -> Vector2 {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum ParameterHandle {
+    Variable(usize),
+    Fixed(f64),
+}
+
+impl ParameterHandle {
+    pub fn at(self, values: &[f64]) -> f64 {
+        match self {
+            Self::Variable(index) => value(values, index),
+            Self::Fixed(parameter) => parameter,
+        }
+    }
+
+    fn push(self, gradient: &mut Gradient, partial: f64) {
+        if let Self::Variable(index) = self {
+            gradient.push((index, partial));
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum PointHandle {
     Variable(usize),
     Fixed(Point2),
@@ -470,7 +491,10 @@ impl Heading {
 
 impl SplineHandle {
     fn at(&self, values: &[f64], parameter: usize) -> SplineAt {
-        let parameter = value(values, parameter);
+        self.at_parameter(value(values, parameter), values)
+    }
+
+    fn at_parameter(&self, parameter: f64, values: &[f64]) -> SplineAt {
         let [(first, weights), (_, slopes), (_, bends)] = self.basis(parameter);
         let combine = |weights: &[f64]| {
             weights
@@ -843,7 +867,7 @@ pub(crate) enum Form {
     },
     SplineAlongLine {
         spline: Arc<SplineHandle>,
-        parameter: usize,
+        parameter: ParameterHandle,
         line: LineHandle,
         fallback: Vector2,
     },
@@ -1497,7 +1521,7 @@ impl Form {
                 line,
                 fallback,
             } => {
-                let at = spline.at(values, parameter);
+                let at = spline.at_parameter(parameter.at(values), values);
                 let first = line.direction(values, context);
                 let second = at.heading(fallback, context);
                 let scale = context.scale;
@@ -1510,7 +1534,7 @@ impl Form {
                 let turning = second.back(first.unit.perp() * scale);
 
                 spline.push_tangent(&at, gradient, turning);
-                gradient.push((parameter, turning.dot(at.bend)));
+                parameter.push(gradient, turning.dot(at.bend));
                 first.unit.perp_dot(second.vector()) * scale
             }
             Self::SplineOnCircle {
@@ -2590,7 +2614,13 @@ mod tests {
             Form::SameLength(LengthOf::Line(line(0, 14)), LengthOf::Spline(spline(2, 4))),
             Form::SplineAlongLine {
                 spline: spline(0, 6),
-                parameter: 17,
+                parameter: ParameterHandle::Variable(17),
+                line: line(12, 14),
+                fallback: Vector2::X,
+            },
+            Form::SplineAlongLine {
+                spline: spline(0, 6),
+                parameter: ParameterHandle::Fixed(0.375),
                 line: line(12, 14),
                 fallback: Vector2::X,
             },

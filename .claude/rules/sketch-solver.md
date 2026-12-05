@@ -173,6 +173,18 @@ paths:
   the coincidence's, so the tangent took no freedom. Otherwise, as a line from a point on an
   S-curve tangent to another bump, it keeps its own contact; the branch comes from the starting
   geometry, so a solve never flips it. Trim turns a cut fit spline's handle into such a tangent.
+- Likewise a line tangent to a fit spline at one of its fit points lying on the line (an end of the
+  line, a point held on it, or the origin on either axis: `Joints::points_lying_on`) is the
+  spline's tangent along the line at that fit point's own parameter in the round's layout
+  (`System::fit_parameters`; `SplineAlongLine` takes a `ParameterHandle`, a variable or a fixed
+  value), where the fit point's `Form::Through` rows already hold it on the curve. It applies when
+  the spline runs along the line there at the start (`HELD_CONTACT_SINE`) or when the nearest turn
+  of its distance from the line, `slope² / (2 |curving|)` across the line at the fit point, lies
+  within `HELD_TURN_GAP` of the spline's scale: a contact of its own converging onto the fit point
+  is a double root, its row the sum of the point's interpolation row and its coincidence, so
+  Gauss-Newton creeps onto it over the spacing rounds and stops about 1e-3 rad off, then creeps
+  again when solved from its own result. A spline crossing the line at the fit point and touching
+  it elsewhere keeps its own contact.
 
 ## Splines (`solve/spline.rs`)
 
@@ -210,6 +222,15 @@ paths:
   `SPACING_ROUNDS`, the last system finishing the solve. A part failing with its fit points stiff
   solves again from the round's start with only dragged points stiff (`solve_again_from`) before
   it is diagnosed. A point on the spline then lies on the drawn curve.
+- The rounds are a fixed-point iteration, and some settle slowly: a tangent held at a fit point
+  turns with the knots of the chords beside it, so each round restoring it moves the fit points
+  about half as far as the round before, and eight rounds left tens of micrometres for the next
+  solve to move. So when two consecutive rounds moved the centripetal fit points in nearly the
+  same direction (the second off the first's multiple by at most `STEADY_TURN` of its length) by
+  a ratio up to `STEADY_RATIO`, the next round starts from the fit points carried on by the
+  geometric remainder of the last step, `ratio / (1 − ratio)` of it (Aitken's extrapolation,
+  `Respacing::next_start`), and the ratio is measured afresh over the next two rounds. Only fit
+  points move; the round's solve restores whatever the extrapolation strained.
 - A spline's ends (`SplineEnd`) take their legs from the handle (`end_legs`), so tangent or
   curvature at a fit-point spline's end uses its hidden control points and a conic's end curvature
   its weights (`end_factor` of the knots at that end, times `w_end w_after / w_next²`). Closed
