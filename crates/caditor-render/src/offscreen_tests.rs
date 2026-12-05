@@ -19,8 +19,8 @@ use crate::{
     pictures::{PictureTexture, ScenePicture},
     runs::{PolylineRun, PolylineSource, RunPolyline},
     scene::{
-        Batch, Color, CutFace, Fill, Grid, Layer, Line, Marker, PickId, PickResult, Reflection,
-        Scene, SectionPlane, Stroke, StrokeKind, ViewportRect,
+        Batch, Color, CutFace, Fill, Grid, Layer, Line, LitPick, LitPicks, Marker, PickId,
+        PickResult, Reflection, Scene, SectionPlane, Stroke, StrokeKind, ViewportRect,
     },
     settings::{Msaa, Shading},
     silhouette::Silhouette,
@@ -137,6 +137,7 @@ fn scene() -> Scene {
         grid: None,
         pictures: Vec::new(),
         batch_bounds: Default::default(),
+        lit: LitPicks::default(),
         batches: vec![Arc::new(Batch {
             lines: vec![Line {
                 start: Point3::new(-20.0, 0.0, 0.0),
@@ -166,6 +167,7 @@ fn scene() -> Scene {
                 pick: PickId::from_index(2),
             }],
             runs: Vec::new(),
+            lit_by_pick: false,
         })],
     }
 }
@@ -1189,6 +1191,7 @@ fn the_front_layer_draws_and_picks_over_faces_in_front_of_it() {
         grid: None,
         pictures: Vec::new(),
         batch_bounds: Default::default(),
+        lit: LitPicks::default(),
         batches: vec![Arc::new(Batch {
             lines: vec![Line {
                 start: Point3::new(-50.0, 0.0, 0.0),
@@ -1208,6 +1211,7 @@ fn the_front_layer_draws_and_picks_over_faces_in_front_of_it() {
             }],
             fills: vec![square_fill(-5.0, 10.0, Layer::Front, 2)],
             runs: Vec::new(),
+            lit_by_pick: false,
         })],
     };
     let viewpoint = Viewpoint::looking_from(Vector3::Z, Point3::ZERO, 150.0).unwrap();
@@ -3923,6 +3927,7 @@ fn large_scene() -> Scene {
             markers,
             fills,
             runs: Vec::new(),
+            lit_by_pick: false,
         })],
         ..Scene::default()
     }
@@ -4556,6 +4561,8 @@ fn an_unchanged_scene_is_uploaded_and_drawn_once_and_the_camera_moves_without_up
             sorts: 1,
             pipeline_builds: 0,
             view_passes: 1,
+            restyled_rows: 0,
+            restyled_markers: 0,
         }
     );
     assert_eq!(
@@ -4565,6 +4572,8 @@ fn an_unchanged_scene_is_uploaded_and_drawn_once_and_the_camera_moves_without_up
             sorts: 2,
             pipeline_builds: 0,
             view_passes: 2,
+            restyled_rows: 0,
+            restyled_markers: 0,
         }
     );
     assert_eq!(idle.pixels, first.pixels);
@@ -4684,6 +4693,294 @@ fn batches_are_kept_by_identity_so_one_coming_or_going_uploads_only_itself() {
             .zip([&fourth, &first, &third])
             .all(|(uploaded, batch)| Arc::ptr_eq(uploaded.as_ref().unwrap(), batch))
     );
+}
+
+const REST_COLOR: Color = Color::from_rgb8(200, 200, 200);
+const HOVERED_COLOR: Color = Color::from_rgb8(255, 160, 0);
+const SELECTED_COLOR: Color = Color::from_rgb8(40, 140, 255);
+
+fn picked(index: usize) -> Option<PickId> {
+    PickId::from_index(index)
+}
+
+fn path(points: &[[f64; 2]], pick: Option<PickId>, stroke: StrokeKind) -> Vec<Line> {
+    let mut along = 0.0;
+    points
+        .windows(2)
+        .map(|pair| {
+            let [start, end] = [pair[0], pair[1]].map(|[x, y]| Point3::new(x, y, 0.0));
+
+            let line = Line {
+                start,
+                end,
+                color: REST_COLOR,
+                width: 2.0,
+                layer: Layer::Model,
+                pick,
+                stroke: stroke.at(along as f32),
+            };
+
+            along += start.distance(end);
+            line
+        })
+        .collect()
+}
+
+fn point_mark(at: [f64; 2], pick: Option<PickId>, color: Color, diameter: f32) -> Marker {
+    Marker {
+        position: Point3::new(at[0], at[1], 0.0),
+        color,
+        diameter,
+        layer: Layer::Model,
+        pick,
+    }
+}
+
+fn sketch_like_batch() -> Batch {
+    let square = [
+        [-30.0, -30.0],
+        [-10.0, -30.0],
+        [-10.0, -10.0],
+        [-30.0, -10.0],
+    ];
+    let sides = (0..4).flat_map(|side| {
+        path(
+            &[square[side], square[(side + 1) % 4]],
+            picked(side),
+            StrokeKind::Solid,
+        )
+    });
+    let first_curve = path(
+        &[[-10.0, -10.0], [10.0, -10.0], [20.0, 0.0]],
+        picked(4),
+        StrokeKind::Solid,
+    );
+    let second_curve = path(
+        &[[20.0, 0.0], [20.0, 20.0], [0.0, 25.0]],
+        picked(5),
+        StrokeKind::Solid,
+    );
+    let construction = path(
+        &[[-30.0, 20.0], [-5.0, 30.0], [10.0, 30.0]],
+        picked(6),
+        StrokeKind::Dashed,
+    );
+    let polygon = path(&[[-30.0, 0.0], [-20.0, 12.0]], None, StrokeKind::Dashed);
+    Batch {
+        lines: sides
+            .chain(first_curve)
+            .chain(second_curve)
+            .chain(construction)
+            .chain(polygon)
+            .collect(),
+        markers: vec![
+            point_mark([25.0, -25.0], picked(7), REST_COLOR, 7.0),
+            point_mark([30.0, 25.0], picked(8), REST_COLOR, 7.0),
+            point_mark([30.0, 25.0], None, Color::from_rgb8(20, 20, 20), 3.0),
+        ],
+        lit_by_pick: true,
+        ..Batch::default()
+    }
+}
+
+fn styled_as_lit(batch: &Batch, lit: &LitPicks) -> Scene {
+    Scene {
+        batches: vec![Arc::new(Batch {
+            lines: batch.lit_lines(lit).collect(),
+            markers: batch.lit_markers(lit).collect(),
+            lit_by_pick: false,
+            ..Batch::default()
+        })],
+        ..Scene::default()
+    }
+}
+
+fn lit(picks: &[(usize, Color, f32)]) -> LitPicks {
+    LitPicks::new(
+        picks
+            .iter()
+            .filter_map(|(index, color, widening)| {
+                Some(LitPick {
+                    pick: picked(*index)?,
+                    color: *color,
+                    widening: *widening,
+                })
+            })
+            .collect(),
+    )
+}
+
+#[test]
+fn a_batch_lit_by_pick_draws_and_picks_exactly_as_one_drawn_in_its_lit_styles() {
+    let Some((device, queue)) = gpu() else {
+        return;
+    };
+    let batch = Arc::new(sketch_like_batch());
+    let lit = lit(&[
+        (0, SELECTED_COLOR, 3.0),
+        (4, HOVERED_COLOR, 1.5),
+        (6, HOVERED_COLOR, 1.5),
+        (8, SELECTED_COLOR, 6.0),
+    ]);
+    let at_rest = Scene {
+        batches: vec![Arc::clone(&batch)],
+        ..Scene::default()
+    };
+
+    let restyled = Scene {
+        lit: lit.clone(),
+        ..at_rest.clone()
+    };
+    let expected = styled_as_lit(&batch, &lit);
+    let views = [
+        looking_down(110.0, f64::from(SIZE), f64::from(SIZE)),
+        View::new(
+            Viewpoint::looking_from(Vector3::new(0.8, -1.0, 0.9), Point3::ZERO, 110.0).unwrap(),
+            f64::from(SIZE),
+            f64::from(SIZE),
+        ),
+    ];
+
+    for view in &views {
+        let beside_curve = view.project(Point3::new(0.0, -8.6, 0.0)).unwrap();
+        let mut renderer = viewport_renderer(&device, 4);
+
+        let mut draw = |scene: &Scene| {
+            render_with(
+                &mut renderer,
+                &device,
+                &queue,
+                &full_frame(view, scene, beside_curve),
+            )
+        };
+
+        let rest = draw(&at_rest);
+        let lit_in_place = draw(&restyled);
+        let back_at_rest = draw(&at_rest);
+        let drawn_lit = render(&device, &queue, view, &expected, beside_curve);
+        let drawn_at_rest = render(&device, &queue, view, &at_rest, beside_curve);
+        let lit_at_once = render(&device, &queue, view, &restyled, beside_curve);
+
+        assert_eq!(unequal_pixels(&lit_in_place, &drawn_lit), 0);
+        assert_eq!(unequal_pixels(&lit_at_once, &drawn_lit), 0);
+        assert_eq!(lit_in_place.pick, drawn_lit.pick);
+        assert_eq!(unequal_pixels(&rest, &drawn_at_rest), 0);
+        assert_eq!(unequal_pixels(&back_at_rest, &rest), 0);
+        assert_eq!(back_at_rest.pick, rest.pick);
+        assert!(unequal_pixels(&lit_in_place, &rest) > 0);
+        assert_eq!(renderer.work().uploads, 1);
+    }
+
+    assert_eq!(
+        restyled
+            .lines()
+            .filter(|line| line.color == HOVERED_COLOR)
+            .count(),
+        4
+    );
+    assert!(
+        restyled
+            .markers()
+            .any(|marker| marker.diameter == 13.0 && marker.color == SELECTED_COLOR)
+    );
+}
+
+fn unequal_pixels(a: &Rendered, b: &Rendered) -> usize {
+    a.pixels
+        .chunks(4)
+        .zip(b.pixels.chunks(4))
+        .filter(|(a, b)| a != b)
+        .count()
+}
+
+fn many_entities(count: usize) -> Arc<Batch> {
+    let columns = 50;
+    Arc::new(Batch {
+        lines: (0..count)
+            .flat_map(|index| {
+                let x = (index % columns) as f64 * 2.0 - 50.0;
+                let y = (index / columns) as f64 * 2.0 - 40.0;
+                path(
+                    &[[x, y], [x + 0.6, y + 0.4], [x + 1.2, y]],
+                    picked(index),
+                    StrokeKind::Solid,
+                )
+            })
+            .collect(),
+        markers: (0..count)
+            .step_by(4)
+            .map(|index| {
+                let x = (index % columns) as f64 * 2.0 - 50.0;
+                let y = (index / columns) as f64 * 2.0 - 40.0;
+                point_mark([x, y], picked(count + index), REST_COLOR, 5.0)
+            })
+            .collect(),
+        lit_by_pick: true,
+        ..Batch::default()
+    })
+}
+
+#[test]
+fn a_hover_or_selection_restyles_only_the_rows_and_marks_whose_light_changed() {
+    let Some((device, queue)) = gpu() else {
+        return;
+    };
+    let count = 2_000;
+    let batch = many_entities(count);
+    let view = looking_down(120.0, f64::from(SIZE), f64::from(SIZE));
+    let middle = DVec2::splat(f64::from(SIZE) / 2.0);
+    let with = |lit: LitPicks| Scene {
+        batches: vec![Arc::clone(&batch)],
+        lit,
+        ..Scene::default()
+    };
+    let hovered = |index: usize| (index, HOVERED_COLOR, 1.5);
+    let selection: Vec<(usize, Color, f32)> = (0..40)
+        .map(|step| (step * 47 + 3, SELECTED_COLOR, 3.0))
+        .collect();
+
+    let selected_and_hovered: Vec<(usize, Color, f32)> =
+        selection.iter().copied().chain([hovered(11)]).collect();
+    let mut renderer = viewport_renderer(&device, 4);
+
+    let mut draw = |scene: &Scene| {
+        let drawn = render_with(
+            &mut renderer,
+            &device,
+            &queue,
+            &full_frame(&view, scene, middle),
+        );
+        let work = renderer.work();
+        (drawn, (work.restyled_rows, work.restyled_markers))
+    };
+
+    let (rest, at_rest) = draw(&with(LitPicks::default()));
+    let (_, one_hovered) = draw(&with(lit(&[hovered(10)])));
+    let next = with(lit(&[hovered(11)]));
+    let (_, hover_moved) = draw(&next);
+    let (_, unchanged) = draw(&next);
+    let selected = with(lit(&selected_and_hovered));
+    let (drawn_selected, selection_made) = draw(&selected);
+    let (_, mark_lit) = draw(&with(lit(&[hovered(count + 8)])));
+    let (cleared, all_cleared) = draw(&with(LitPicks::default()));
+    let fresh_selected = render(
+        &device,
+        &queue,
+        &view,
+        &styled_as_lit(&batch, &lit(&selected_and_hovered)),
+        middle,
+    );
+
+    assert_eq!(at_rest, (0, 0));
+    assert_eq!(one_hovered, (1, 0));
+    assert_eq!(hover_moved, (3, 0));
+    assert_eq!(unchanged, hover_moved);
+    assert_eq!(selection_made, (3 + 40, 0));
+    assert_eq!(mark_lit, (3 + 40 + 41, 1));
+    assert_eq!(all_cleared, (3 + 40 + 41, 2));
+    assert_eq!(renderer.work().uploads, 1);
+    assert_eq!(unequal_pixels(&drawn_selected, &fresh_selected), 0);
+    assert_eq!(unequal_pixels(&cleared, &rest), 0);
 }
 
 fn line_batch(y: f64, color: Color, pick: usize, segments: usize) -> Arc<Batch> {
@@ -4987,6 +5284,8 @@ fn translucent_fills_are_ordered_again_when_the_view_turns_over() {
             sorts: 2,
             pipeline_builds: 0,
             view_passes: 2,
+            restyled_rows: 0,
+            restyled_markers: 0,
         }
     );
     assert_eq!(above_draws, vec![(0, 6..12), (0, 0..6)]);

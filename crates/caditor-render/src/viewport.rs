@@ -16,7 +16,7 @@ use crate::{
         EnvironmentBound, Ground, LightFrame, LightPass, LightPassReady, LightUniform, PEEL_LAYERS,
         SHADOW_MAP_SIDE, depth_pipeline, peel_pipeline, shadow_pipeline,
     },
-    lines::{LINE_POINT_SLOTS, LINE_POINT_STRIDE, LineStrips, line_instances},
+    lines::{LINE_POINT_SLOTS, LINE_POINT_STRIDE, LineStrips, PickedRow, Rows, line_instances},
     mesh::{MESH_VERTEX_STRIDE, MeshCache, MeshPool, StyleLayout, UploadBudget, pack_color},
     occlusion::{
         MOST_PIXELS, Occlusion, OcclusionLayouts, OcclusionPasses, OcclusionReady,
@@ -26,8 +26,8 @@ use crate::{
     picking::{self, PickPrepared, PickTargets, PickWindow, Picking},
     pictures::PictureCache,
     scene::{
-        Batch, Color, CutFace, Fill, Grid, Layer, Line, MAX_SECTION_PLANES, Marker, PickId,
-        Reflection, Scene, SectionPlane, ViewportRect, section_slack,
+        Batch, Color, CutFace, Fill, Grid, Layer, Line, LitPick, LitPicks, MAX_SECTION_PLANES,
+        Marker, PickId, Reflection, Scene, SectionPlane, ViewportRect, section_slack, widest,
     },
     settings::Shading,
     silhouette::{SILHOUETTE_STRIDE, SilhouetteCache},
@@ -582,6 +582,7 @@ struct GpuBatch {
     levels: Vec<LineLevel>,
     level: usize,
     bounds: Option<BatchBounds>,
+    restyle: Option<Restyle>,
     marker_count: u32,
     shown_markers: u32,
     fill_vertices: u32,
@@ -605,6 +606,7 @@ impl GpuBatch {
             levels: Vec::new(),
             level: 0,
             bounds: None,
+            restyle: None,
             marker_count: 0,
             shown_markers: 0,
             fill_vertices: 0,
@@ -642,14 +644,14 @@ impl GpuBatch {
         let largest_side = device.limits().max_texture_dimension_2d;
         let lines = batch_lines(batch);
 
-        let strips = LineStrips::of(&lines, largest_side);
+        let strips = LineStrips::of(&lines, largest_side, Rows::of(batch.lit_by_pick));
 
         self.bounds = BatchBounds::of(batch, &lines);
 
         let coarser = coarser_lines(&strips, self.bounds.map_or(0.0, |bounds| bounds.size));
         let coarser_strips: Vec<(f64, LineStrips<'_>)> = coarser
             .iter()
-            .map(|(share, lines)| (*share, LineStrips::of(lines, largest_side)))
+            .map(|(share, lines)| (*share, strips.coarser(lines)))
             .collect();
         let full_points = if lines.is_empty() {
             0
@@ -720,6 +722,16 @@ impl GpuBatch {
             },
         ));
         self.shown_markers = count(shown_markers).min(self.marker_count);
+        self.restyle = batch
+            .lit_by_pick
+            .then(|| {
+                Restyle::of(
+                    strips.picked_rows(),
+                    picked_markers(&batch.markers, self.shown_markers),
+                    self.bounds.map_or(0.0, |bounds| bounds.reach_points),
+                )
+            })
+            .flatten();
 
         let (groups, spans) = grouped_fill_spans(&batch.fills, slot);
         let ordered: Vec<&Fill> = FillGroup::ORDER
@@ -777,6 +789,80 @@ impl GpuBatch {
 
         self.shown = Some(Arc::clone(batch));
         self.anchor = anchor;
+    }
+
+    fn restyle(&mut self, queue: &wgpu::Queue, staging: &mut Bytes, lit: &LitPicks) -> Restyled {
+        let Some(restyle) = &mut self.restyle else {
+            return Restyled::default();
+        };
+        let wanted = lit.within(restyle.first, restyle.last);
+
+        if wanted == restyle.applied.as_slice() {
+            return Restyled::default();
+        }
+
+        let mut rows: Vec<(u32, StyleTexel)> = Vec::new();
+        let mut markers: Vec<(u32, (usize, Option<LitPick>))> = Vec::new();
+
+        for (pick, lit) in changed_picks(&restyle.applied, wanted) {
+            rows.extend(
+                restyle
+                    .rows_of(pick)
+                    .iter()
+                    .map(|row| (row.row, restyled_texel(row.texel, lit))),
+            );
+            markers.extend(
+                restyle
+                    .markers_of(pick)
+                    .iter()
+                    .filter(|marker| marker.slot < self.marker_count)
+                    .map(|marker| (marker.slot, (marker.index, lit))),
+            );
+        }
+        rows.sort_unstable_by_key(|(row, _)| *row);
+        markers.sort_unstable_by_key(|(slot, _)| *slot);
+
+        if let Some(points) = &self.lines {
+            for run in rows.chunk_by(|before, after| after.0 == before.0 + 1) {
+                let texels: Vec<StyleTexel> = run.iter().map(|(_, texel)| *texel).collect();
+
+                if let Some((row, _)) = run.first() {
+                    points.write_styles(queue, staging, u64::from(*row), &texels);
+                }
+            }
+        }
+        if let (Some(buffer), Some(batch)) = (&self.markers, &self.shown) {
+            for run in markers.chunk_by(|before, after| after.0 == before.0 + 1) {
+                let Some((slot, _)) = run.first() else {
+                    continue;
+                };
+                let records = run.iter().filter_map(|(_, (index, lit))| {
+                    let marker = batch.markers.get(*index)?.clone();
+                    let marker = match lit {
+                        Some(lit) => lit.marker(marker),
+                        None => marker,
+                    };
+                    Some(marker_record(&marker, self.anchor))
+                });
+
+                gpu::write_records(
+                    queue,
+                    buffer.buffer(),
+                    u64::from(*slot) * MARKER_STRIDE,
+                    run.len(),
+                    records,
+                );
+            }
+        }
+
+        restyle.applied = wanted.to_vec();
+        if let Some(bounds) = &mut self.bounds {
+            bounds.reach_points = restyle.reach_points + f64::from(widest(wanted)) * 0.5;
+        }
+        Restyled {
+            rows: rows.len(),
+            markers: markers.len(),
+        }
     }
 
     fn draw_all_lines<'a>(&'a self, pass: &mut wgpu::RenderPass<'_>, lines: &mut LineBinding<'a>) {
@@ -894,6 +980,124 @@ impl GpuBatch {
             .saturating_add((batch.markers.len() as u64).saturating_mul(MARKER_STRIDE))
             .saturating_add(fill_vertices.saturating_mul(FILL_VERTEX_STRIDE))
             .max(1)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct PickedMarker {
+    pick: u32,
+    slot: u32,
+    index: usize,
+}
+
+struct Restyle {
+    rows: Vec<PickedRow>,
+    markers: Vec<PickedMarker>,
+    first: PickId,
+    last: PickId,
+    reach_points: f64,
+    applied: Vec<LitPick>,
+}
+
+impl Restyle {
+    fn of(rows: Vec<PickedRow>, markers: Vec<PickedMarker>, reach_points: f64) -> Option<Self> {
+        let picks = || {
+            rows.iter()
+                .map(|row| row.pick)
+                .chain(markers.iter().map(|marker| marker.pick))
+        };
+        let first = PickId::from_raw(picks().min()?)?;
+        let last = PickId::from_raw(picks().max()?)?;
+        Some(Self {
+            rows,
+            markers,
+            first,
+            last,
+            reach_points,
+            applied: Vec::new(),
+        })
+    }
+
+    fn rows_of(&self, pick: u32) -> &[PickedRow] {
+        let from = self.rows.partition_point(|row| row.pick < pick);
+        let to = self.rows.partition_point(|row| row.pick <= pick);
+        self.rows.get(from..to.max(from)).unwrap_or_default()
+    }
+
+    fn markers_of(&self, pick: u32) -> &[PickedMarker] {
+        let from = self.markers.partition_point(|marker| marker.pick < pick);
+        let to = self.markers.partition_point(|marker| marker.pick <= pick);
+        self.markers.get(from..to.max(from)).unwrap_or_default()
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Restyled {
+    rows: usize,
+    markers: usize,
+}
+
+impl Restyled {
+    fn any(self) -> bool {
+        self.rows > 0 || self.markers > 0
+    }
+}
+
+fn picked_markers(markers: &[Marker], shown: u32) -> Vec<PickedMarker> {
+    let mut picked: Vec<PickedMarker> = markers
+        .iter()
+        .enumerate()
+        .filter(|(_, marker)| marker.color.alpha > 0.0)
+        .zip(0..shown)
+        .filter_map(|((index, marker), slot)| {
+            Some(PickedMarker {
+                pick: PickId::raw(Some(marker.pick?)),
+                slot,
+                index,
+            })
+        })
+        .collect();
+
+    picked.sort_unstable_by_key(|marker| (marker.pick, marker.slot));
+    picked
+}
+
+fn changed_picks<'a>(
+    applied: &'a [LitPick],
+    wanted: &'a [LitPick],
+) -> impl Iterator<Item = (u32, Option<LitPick>)> + 'a {
+    let raw = |lit: &LitPick| PickId::raw(Some(lit.pick));
+    let dropped = applied
+        .iter()
+        .filter(|before| {
+            wanted
+                .binary_search_by_key(&before.pick, |lit| lit.pick)
+                .is_err()
+        })
+        .map(move |before| (raw(before), None));
+    let lit = wanted
+        .iter()
+        .filter(|after| {
+            applied
+                .binary_search_by_key(&after.pick, |lit| lit.pick)
+                .ok()
+                .and_then(|at| applied.get(at))
+                != Some(*after)
+        })
+        .map(move |after| (raw(after), Some(*after)));
+    dropped.chain(lit)
+}
+
+fn restyled_texel(base: StyleTexel, lit: Option<LitPick>) -> StyleTexel {
+    let [_, width, flags, spare] = base;
+    match lit {
+        Some(lit) => [
+            pack_color(lit.color),
+            (f32::from_bits(width) + lit.widening).to_bits(),
+            flags,
+            spare,
+        ],
+        None => base,
     }
 }
 
@@ -1162,6 +1366,7 @@ pub struct ViewportRenderer {
     grid_uniform: Uniform,
     quad_indices: QuadIndices,
     batches: Vec<GpuBatch>,
+    lit: LitPicks,
     batches_waiting: usize,
     batches_left_out: usize,
     upload_stopped: bool,
@@ -1259,6 +1464,7 @@ impl ViewportRenderer {
             grid_layout,
             styles_layout,
             batches: Vec::new(),
+            lit: LitPicks::default(),
             batches_waiting: 0,
             batches_left_out: 0,
             upload_stopped: false,
@@ -1601,6 +1807,7 @@ impl ViewportRenderer {
             grid_uniform: Uniform::new(device, &self.grid_layout, "grid", GRID_UNIFORM_SIZE),
             quad_indices: self.quad_indices.clone(),
             batches: Vec::new(),
+            lit: LitPicks::default(),
             batches_waiting: 0,
             batches_left_out: 0,
             upload_stopped: false,
@@ -2276,6 +2483,9 @@ impl ViewportRenderer {
             self.upload_batches(device, queue, &scene.batches, (anchor, batch_budget));
 
         faults.batches = refused_batches;
+
+        let restyled = self.restyle_batches(queue, &scene.lit, batches_changed);
+
         for batch in &mut self.batches {
             batch.choose_level(view);
         }
@@ -2283,7 +2493,7 @@ impl ViewportRenderer {
         let reordered = self.order_fills(Facing::of(view), batches_changed);
         Prepared {
             faults,
-            changed: changed || batches_changed || reordered,
+            changed: changed || batches_changed || restyled || reordered,
         }
     }
 
@@ -2499,6 +2709,27 @@ impl ViewportRenderer {
         (changed, refused)
     }
 
+    fn restyle_batches(&mut self, queue: &wgpu::Queue, lit: &LitPicks, uploaded: bool) -> bool {
+        if !uploaded && self.lit.is(lit) {
+            return false;
+        }
+        self.lit = lit.clone();
+
+        let mut restyled = false;
+
+        for batch in &mut self.batches {
+            let work = batch.restyle(queue, &mut self.staging, lit);
+
+            restyled |= work.any();
+            #[cfg(test)]
+            {
+                self.work.restyled_rows += work.rows;
+                self.work.restyled_markers += work.markers;
+            }
+        }
+        restyled
+    }
+
     fn shown_keys(&self) -> Vec<Option<usize>> {
         self.batches
             .iter()
@@ -2615,6 +2846,8 @@ pub struct Work {
     pub sorts: usize,
     pub pipeline_builds: usize,
     pub view_passes: usize,
+    pub restyled_rows: usize,
+    pub restyled_markers: usize,
 }
 
 #[derive(Debug, Default)]

@@ -278,6 +278,7 @@ pub struct Batch {
     pub runs: Vec<PolylineRun>,
     pub markers: Vec<Marker>,
     pub fills: Vec<Fill>,
+    pub lit_by_pick: bool,
 }
 
 impl Batch {
@@ -313,6 +314,106 @@ impl Batch {
                 .map(PolylineRun::segment_count)
                 .sum::<usize>()
     }
+
+    pub fn lit_lines<'a>(&'a self, lit: &'a LitPicks) -> impl Iterator<Item = Line> + 'a {
+        self.all_lines().map(move |line| match self.lit_by_pick {
+            true => lit.line(line),
+            false => line,
+        })
+    }
+
+    pub fn lit_markers<'a>(&'a self, lit: &'a LitPicks) -> impl Iterator<Item = Marker> + 'a {
+        self.markers
+            .iter()
+            .map(move |marker| match self.lit_by_pick {
+                true => lit.marker(marker.clone()),
+                false => marker.clone(),
+            })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LitPick {
+    pub pick: PickId,
+    pub color: Color,
+    pub widening: f32,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct LitPicks(Arc<[LitPick]>);
+
+impl LitPicks {
+    pub fn new(mut picks: Vec<LitPick>) -> Self {
+        picks.sort_by_key(|lit| lit.pick);
+        picks.dedup_by_key(|lit| lit.pick);
+        Self(picks.into())
+    }
+
+    pub fn as_slice(&self) -> &[LitPick] {
+        &self.0
+    }
+
+    pub fn of(&self, pick: Option<PickId>) -> Option<&LitPick> {
+        let pick = pick?;
+        let at = self.0.binary_search_by_key(&pick, |lit| lit.pick).ok()?;
+        self.0.get(at)
+    }
+
+    pub(crate) fn within(&self, first: PickId, last: PickId) -> &[LitPick] {
+        let from = self.0.partition_point(|lit| lit.pick < first);
+        let to = self.0.partition_point(|lit| lit.pick <= last);
+        self.0.get(from..to.max(from)).unwrap_or_default()
+    }
+
+    pub(crate) fn widest(&self) -> f32 {
+        widest(&self.0)
+    }
+
+    pub(crate) fn is(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+
+    pub fn line(&self, line: Line) -> Line {
+        match self.of(line.pick).filter(|_| line.color.alpha > 0.0) {
+            Some(lit) => lit.line(line),
+            None => line,
+        }
+    }
+
+    pub fn marker(&self, marker: Marker) -> Marker {
+        match self.of(marker.pick).filter(|_| marker.color.alpha > 0.0) {
+            Some(lit) => lit.marker(marker),
+            None => marker,
+        }
+    }
+}
+
+impl LitPick {
+    pub(crate) fn line(&self, line: Line) -> Line {
+        Line {
+            color: self.color,
+            width: line.width + self.widening,
+            ..line
+        }
+    }
+
+    pub(crate) fn marker(&self, marker: Marker) -> Marker {
+        Marker {
+            color: self.color,
+            diameter: marker.diameter + self.widening,
+            ..marker
+        }
+    }
+}
+
+impl PartialEq for LitPicks {
+    fn eq(&self, other: &Self) -> bool {
+        self.is(other) || self.0 == other.0
+    }
+}
+
+pub(crate) fn widest(lit: &[LitPick]) -> f32 {
+    lit.iter().map(|lit| lit.widening).fold(0.0_f32, f32::max)
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -335,6 +436,7 @@ pub struct Scene {
     pub backdrop: Option<Backdrop>,
     pub section: Vec<SectionPlane>,
     pub batches: Vec<Arc<Batch>>,
+    pub lit: LitPicks,
     pub grid: Option<Grid>,
     pub pictures: Vec<ScenePicture>,
     pub batch_bounds: KeptBatchBounds,
@@ -369,11 +471,15 @@ impl Reflection {
 
 impl Scene {
     pub fn lines(&self) -> impl Iterator<Item = Line> + '_ {
-        self.batches.iter().flat_map(|batch| batch.all_lines())
+        self.batches
+            .iter()
+            .flat_map(|batch| batch.lit_lines(&self.lit))
     }
 
-    pub fn markers(&self) -> impl Iterator<Item = &Marker> {
-        self.batches.iter().flat_map(|batch| batch.markers.iter())
+    pub fn markers(&self) -> impl Iterator<Item = Marker> + '_ {
+        self.batches
+            .iter()
+            .flat_map(|batch| batch.lit_markers(&self.lit))
     }
 
     pub fn fills(&self) -> impl Iterator<Item = &Fill> {

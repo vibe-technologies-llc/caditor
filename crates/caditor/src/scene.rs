@@ -13,9 +13,9 @@ use caditor_document::{
 use caditor_geometry::{Aabb, Plane, Point2, Point3, Ray, RigidTransform};
 use caditor_kernel::{EdgeName, RegionKey, RegionMesh, RegionReference};
 use caditor_render::{
-    Batch, Color, FaceStyle, Fill, Grid, Layer, Line, Marker, MeshInstance, PickHit, PickId,
-    PickResult, PictureTexture, PolylineRun, Reflection, RunPolyline, Scene, ScenePicture,
-    ShadedMesh, Silhouette, Stroke, StrokeKind, SurfaceFinish,
+    Batch, Color, FaceStyle, Fill, Grid, Layer, Line, LitPick, LitPicks, Marker, MeshInstance,
+    PickHit, PickId, PickResult, PictureTexture, PolylineRun, Reflection, RunPolyline, Scene,
+    ScenePicture, ShadedMesh, Silhouette, Stroke, StrokeKind, SurfaceFinish,
 };
 use caditor_sketch::{
     Constraint, ConstraintId, Entity, EntityId, EntityState, Faceting, Reference, Sketch,
@@ -317,12 +317,16 @@ impl Highlight<'_> {
     }
 
     fn color(&self, highlights: &Highlights, pickable: Pickable, base: Color) -> Color {
+        self.lit_color(highlights, pickable).unwrap_or(base)
+    }
+
+    fn lit_color(&self, highlights: &Highlights, pickable: Pickable) -> Option<Color> {
         let hovered = self.is_hovered(pickable);
         match (self.selection.contains(pickable), hovered) {
-            (true, true) => highlights.hovered_selected,
-            (true, false) => highlights.selected,
-            (false, true) => highlights.hovered,
-            (false, false) => base,
+            (true, true) => Some(highlights.hovered_selected),
+            (true, false) => Some(highlights.selected),
+            (false, true) => Some(highlights.hovered),
+            (false, false) => None,
         }
     }
 
@@ -664,11 +668,77 @@ struct DrawnPart<Look> {
     lit: PartLit,
     picks: Arc<PickBlock>,
     batch: Option<Arc<Batch>>,
+    targets: Arc<[LitTarget]>,
 }
 
 struct Drawing {
     picks: PickBlock,
     batch: Batch,
+    targets: Vec<LitTarget>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Lights {
+    Curve,
+    Point,
+}
+
+impl Lights {
+    fn widening(self) -> f32 {
+        match self {
+            Self::Curve => HIGHLIGHT_EXTRA_WIDTH,
+            Self::Point => HIGHLIGHT_EXTRA_DIAMETER,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct LitTarget {
+    entity: EntityId,
+    pick: PickId,
+    lights: Lights,
+}
+
+fn sketch_lit_picks(
+    (highlight, palette): (&Highlight<'_>, &ScenePalette),
+    feature: FeatureId,
+    lit: &PartLit,
+    targets: &[LitTarget],
+) -> Vec<LitPick> {
+    let target = |entity: EntityId| {
+        targets
+            .binary_search_by_key(&entity, |target| target.entity)
+            .ok()
+            .and_then(|at| targets.get(at))
+    };
+    let chosen: Vec<&LitTarget> = match lit.chosen {
+        true => targets.iter().collect(),
+        false => lit
+            .selected
+            .iter()
+            .chain(&lit.hovered)
+            .filter_map(|pickable| match pickable {
+                Pickable::SketchEntity { entity, .. } => target(*entity),
+                _ => None,
+            })
+            .collect(),
+    };
+    chosen
+        .into_iter()
+        .filter_map(|target| {
+            let pickable = Pickable::SketchEntity {
+                feature,
+                entity: target.entity,
+            };
+            let color = highlight.lit_color(&palette.lines, pickable)?;
+            let emphasis = highlight.emphasis(pickable, palette.selection_widening);
+            Some(LitPick {
+                pick: target.pick,
+                color,
+                widening: emphasis * target.lights.widening(),
+            })
+        })
+        .collect()
 }
 
 impl Parts {
@@ -687,7 +757,10 @@ impl Parts {
             ),
             Some(_) | None => (self.picks_for(room), None),
         };
-        let drawing = draw(picks);
+        let mut drawing = draw(picks);
+
+        drawing.targets.sort_unstable_by_key(|target| target.entity);
+
         let batch = finished(drawing.batch);
         DrawnPart {
             look,
@@ -697,6 +770,7 @@ impl Parts {
                 Some(earlier) if batch.as_ref() == Some(&earlier) => Some(earlier),
                 Some(_) | None => batch,
             },
+            targets: drawing.targets.into(),
         }
     }
 }
@@ -1209,6 +1283,7 @@ pub fn build_keeping(
     builder.parts_after = builder.picks.entries.len();
 
     let palette_key = std::ptr::from_ref(palette).addr();
+    let mut lit_picks: Vec<LitPick> = Vec::new();
     let mut previous_shapes = std::mem::take(&mut shapes.sketches);
     let mut previous_sketches = std::mem::take(&mut parts.sketches);
 
@@ -1230,15 +1305,28 @@ pub fn build_keeping(
                 lit_parts.of_part(highlight, PartKey::Sketch(feature.id()))
             }
         };
+        let unpicked_lit = match presence {
+            Presence::Projectable => PartLit {
+                chosen: lit.chosen,
+                ..PartLit::default()
+            },
+            Presence::Background | Presence::Normal | Presence::Edited => PartLit::default(),
+        };
         let drawn = look.shapes.clone();
 
         let part = parts.keep(
             previous_sketches.remove(&feature.id()),
-            (look, lit),
+            (look, unpicked_lit),
             drawn.0.len(),
             |picks| builder.sketch_part(feature.id(), (&drawn.0, presence), picks),
         );
 
+        lit_picks.extend(sketch_lit_picks(
+            (highlight, palette),
+            feature.id(),
+            &lit,
+            &part.targets,
+        ));
         builder.add_drawn(&part, PartListing::Amid);
         parts.sketches.insert(feature.id(), part);
     }
@@ -1454,6 +1542,7 @@ pub fn build_keeping(
             batches: iter::once(Arc::new(builder.scene))
                 .chain(builder.part_batches)
                 .collect(),
+            lit: LitPicks::new(lit_picks),
             grid: (!bare).then_some(Grid {
                 plane: grid_plane,
                 color: palette.grid,
@@ -1770,10 +1859,13 @@ impl<'a> Builder<'a> {
     ) -> Drawing {
         let mut part = self.part_builder(picks);
 
-        part.sketch(feature, shapes, presence);
+        let targets = part.sketch(feature, shapes, presence);
+
+        part.scene.lit_by_pick = true;
         Drawing {
             picks: part.picks,
             batch: part.scene,
+            targets,
         }
     }
 
@@ -1798,6 +1890,7 @@ impl<'a> Builder<'a> {
         Drawing {
             picks: part.picks,
             batch: part.scene,
+            targets: Vec::new(),
         }
     }
 
@@ -3342,8 +3435,15 @@ impl<'a> Builder<'a> {
         });
     }
 
-    fn sketch(&mut self, feature: FeatureId, shapes: &[SketchShape], presence: Presence) {
+    fn sketch(
+        &mut self,
+        feature: FeatureId,
+        shapes: &[SketchShape],
+        presence: Presence,
+    ) -> Vec<LitTarget> {
         let layer = presence.layer();
+        let mut targets = Vec::new();
+
         for shape in shapes {
             let pickable = Pickable::SketchEntity {
                 feature,
@@ -3351,32 +3451,34 @@ impl<'a> Builder<'a> {
             };
             let (state, emphasis, pickable) = match presence {
                 Presence::Background => (SketchState::Background, 0.0, None),
-                Presence::Projectable => (
-                    SketchState::Background,
-                    self.emphasis(pickable),
-                    (!shape.entity.is_reference()).then_some(pickable),
-                ),
-                Presence::Normal | Presence::Edited => {
-                    (shape.state, self.emphasis(pickable), Some(pickable))
+                Presence::Projectable if shape.entity.is_reference() => {
+                    (SketchState::Background, self.emphasis(pickable), None)
                 }
+                Presence::Projectable => (SketchState::Background, 0.0, Some(pickable)),
+                Presence::Normal | Presence::Edited => (shape.state, 0.0, Some(pickable)),
             };
             let look = self.palette.look(state);
-            let color = |base: Color| match pickable {
-                Some(pickable) => self.highlight.color(&self.palette.lines, pickable, base),
-                None => base,
+            let mut target = |pick: Option<PickId>, lights: Lights| {
+                if let Some(pick) = pick {
+                    targets.push(LitTarget {
+                        entity: shape.entity,
+                        pick,
+                        lights,
+                    });
+                }
+                pick
             };
             match &shape.outline {
                 Outline::Point(position) => {
-                    let color = color(look.point);
+                    let pick = pickable
+                        .and_then(|pickable| self.picks.register(pickable, PickPriority::Point));
 
                     self.scene.markers.push(Marker {
                         position: *position,
-                        color,
+                        color: look.point,
                         diameter: self.palette.point_diameter + emphasis * HIGHLIGHT_EXTRA_DIAMETER,
                         layer,
-                        pick: pickable.and_then(|pickable| {
-                            self.picks.register(pickable, PickPriority::Point)
-                        }),
+                        pick: target(pick, Lights::Point),
                     });
                     if look.fill == PointFill::Hollow {
                         self.scene.markers.push(Marker {
@@ -3403,16 +3505,16 @@ impl<'a> Builder<'a> {
                             }));
                     }
 
-                    let color = color(look.curve);
                     let width =
                         self.palette.curve_width(look.weight) + emphasis * HIGHLIGHT_EXTRA_WIDTH;
                     let pick = pickable
                         .and_then(|pickable| self.picks.register(pickable, PickPriority::Curve));
+                    let pick = target(pick, Lights::Curve);
 
                     self.scene.lines.extend(segments.iter().map(|segment| Line {
                         start: segment.start,
                         end: segment.end,
-                        color,
+                        color: look.curve,
                         width,
                         layer,
                         pick,
@@ -3421,6 +3523,7 @@ impl<'a> Builder<'a> {
                 }
             }
         }
+        targets
     }
 }
 
@@ -4372,6 +4475,146 @@ mod tests {
 
     fn picks_of(built: &BuiltScene) -> Vec<Pickable> {
         built.picks.pickables().collect()
+    }
+
+    fn sketch_batch(built: &BuiltScene) -> Arc<Batch> {
+        built
+            .scene
+            .batches
+            .iter()
+            .find(|batch| batch.lit_by_pick)
+            .cloned()
+            .unwrap()
+    }
+
+    #[test]
+    fn a_hover_or_selection_on_a_large_sketch_lights_only_its_entities_and_keeps_the_sketch_drawn()
+    {
+        let (document, feature) =
+            crate::viewport::timing::sketch_document(crate::viewport::timing::large_sketch());
+        let evaluation = Evaluation::default();
+        let mut shapes = SketchShapes::new(Faceting::within(FACETING));
+        let mut parts = Parts::default();
+
+        let sketch = document
+            .feature(feature)
+            .and_then(|feature| feature.kind.sketch())
+            .unwrap();
+        let of_kind = |point: bool| {
+            sketch
+                .entities()
+                .filter(move |(_, entity)| matches!(entity, Entity::Point(_)) == point)
+                .map(move |(entity, _)| Pickable::SketchEntity { feature, entity })
+        };
+        let line = of_kind(false).next().unwrap();
+        let point = of_kind(true).nth(5).unwrap();
+        let chosen: Vec<Pickable> = of_kind(false).step_by(97).take(40).collect();
+        let mut selection = Selection::default();
+        let mut build = |selection: &Selection, hovered: &[Pickable]| {
+            build_keeping(
+                &Sources {
+                    document: &document,
+                    evaluation: &evaluation,
+                    bodies: &BodyMeshes::default(),
+                    sketches: &DisplayedSketches::default(),
+                    style: DisplayStyle::default(),
+                    aids: ViewAids::default(),
+                    analyses: &Analyses::default(),
+                    contrast: Contrast::default(),
+                    canvas: Canvas::default(),
+                    draft: None,
+                    pictures: None,
+                    isolated: None,
+                },
+                &Highlight {
+                    selection,
+                    hovered,
+                    chosen_rows: &[],
+                    ghosts: &[],
+                },
+                Context::default(),
+                (&mut shapes, &mut parts),
+            )
+        };
+
+        let rest = build(&selection, &[]);
+        let hovered = build(&selection, &[line]);
+
+        selection.extend(chosen.iter().copied());
+
+        let selected = build(&selection, &[point]);
+        let lit_entities = |built: &BuiltScene| {
+            built
+                .scene
+                .lit
+                .as_slice()
+                .iter()
+                .map(|lit| {
+                    (
+                        rest.picks.resolve(lit.pick).map(|(pickable, _)| pickable),
+                        lit.color,
+                        lit.widening,
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        let lines_of = |built: &BuiltScene, pickable: Pickable| {
+            let pick = rest.picks.id_of(pickable);
+            built
+                .scene
+                .lines()
+                .filter(|line| line.pick.is_some() && line.pick == pick)
+                .map(|line| (line.color, line.width))
+                .collect::<Vec<_>>()
+        };
+        let hovered_point = selected
+            .scene
+            .markers()
+            .find(|marker| marker.pick == rest.picks.id_of(point))
+            .unwrap();
+        let mut expected_selection: Vec<(Option<Pickable>, Color, f32)> = chosen
+            .iter()
+            .map(|pickable| {
+                (
+                    Some(*pickable),
+                    STANDARD.lines.selected,
+                    STANDARD.selection_widening * HIGHLIGHT_EXTRA_WIDTH,
+                )
+            })
+            .chain([(
+                Some(point),
+                STANDARD.lines.hovered,
+                HIGHLIGHT_EXTRA_DIAMETER,
+            )])
+            .collect();
+
+        expected_selection.sort_by_key(|(pickable, ..)| rest.picks.id_of(pickable.unwrap()));
+
+        assert!(sketch.entities().count() > 70_000);
+        assert!(Arc::ptr_eq(&sketch_batch(&rest), &sketch_batch(&hovered)));
+        assert!(Arc::ptr_eq(&sketch_batch(&rest), &sketch_batch(&selected)));
+        assert!(rest.picks == hovered.picks && rest.picks == selected.picks);
+        assert!(rest.scene.lit.as_slice().is_empty());
+        assert_eq!(
+            lit_entities(&hovered),
+            vec![(Some(line), STANDARD.lines.hovered, HIGHLIGHT_EXTRA_WIDTH)]
+        );
+        assert_eq!(lit_entities(&selected), expected_selection);
+        assert!(lines_of(&hovered, line).iter().all(|lit| *lit
+            == (
+                STANDARD.lines.hovered,
+                STANDARD.curve_width + HIGHLIGHT_EXTRA_WIDTH
+            )));
+        assert!(
+            lines_of(&rest, line)
+                .iter()
+                .all(|rest| rest.1 == STANDARD.curve_width)
+        );
+        assert_eq!(hovered_point.color, STANDARD.lines.hovered);
+        assert_eq!(
+            hovered_point.diameter,
+            STANDARD.point_diameter + HIGHLIGHT_EXTRA_DIAMETER
+        );
     }
 
     fn line_color(built: &BuiltScene, pickable: Pickable) -> Color {

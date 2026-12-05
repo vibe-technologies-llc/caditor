@@ -434,8 +434,8 @@ paths:
   one style (colour, width, layer, stroke flags and kind) where one ends at the next one's start
   form a strip sharing its inner points, and a strip of three or more whose last end meets its first
   start is closed. A point record holds position, distance along, pick id and a style-index word
-  with two bits: `DRAWN` (a segment starts here) and `LINKED` (a segment of the strip, drawn or not,
-  starts here). Each instance reads four consecutive points through the one buffer bound at four
+  with three bits: `DRAWN` (a segment starts here), `LINKED` (a segment of the strip, drawn or not,
+  starts here) and `RESTYLED` (below). Each instance reads four consecutive points through the one buffer bound at four
   offsets (`LINE_POINT_SLOTS`: previous, start, end, next); an instance whose start is not `DRAWN`
   collapses. Between a padding point at each end of the buffer, an open strip of n segments costs
   n + 1 points, a closed one n + 3 (its last segment's start before it and its second point after
@@ -443,6 +443,25 @@ paths:
   texture per batch (`StyleTable`, `styles.rs`, laid out by `StyleLayout`, bound as group 1 for the
   line pipelines); a batch with more styles than fit draws only the lines before the first that
   does not.
+- A batch `lit_by_pick` (the app's sketches) gives each shown line with a pick id a style row of its
+  own (`Rows::PerPick`, one per style and pick; unpicked and hidden lines share rows by style) and
+  marks its points `RESTYLED`, while its strips still form by style alone and a closed strip's
+  closing point carries its first line's row. `vs_line` joins two `RESTYLED` neighbours only where
+  their style texels are equal (`same_look`), so a strip whose looks differ draws exactly as the
+  strips it would split into. `Scene::lit` (`LitPicks`, sorted by pick id) restyles the shown
+  lines and markers of such batches carrying a lit pick: its colour, and the width or diameter
+  widened by its `widening`. After the uploads of a frame in which the lit list or the batches
+  changed (`restyle_batches`), each batch's `Restyle` (its picked rows and shown markers sorted by
+  pick, and the lit picks it last applied in its pick range) finds the picks whose light changed
+  and writes only their rows, one texture write per run of consecutive rows into its own or its
+  slab's style table, and their marker records; the culling reach takes half the widest widening
+  lit in the batch, and the kept view redraws. Geometry never uploads again for a hover or
+  selection (`a_hover_or_selection_restyles_only_the_rows_and_marks_whose_light_changed`), and the
+  result draws and picks exactly as the batch drawn in its lit styles
+  (`a_batch_lit_by_pick_draws_and_picks_exactly_as_one_drawn_in_its_lit_styles`), except that a
+  closed strip keeps the join where it closes when another of its lines is lit. `Scene::lines`,
+  `Scene::markers` and the pick through (`through.rs`) read the lit styles. Coarser levels take
+  the full level's rows (`LineStrips::coarser`), never numbering their own.
 - A batch holds `Line`s (88 bytes a segment) and `PolylineRun`s (`runs.rs`): polylines read through
   a shared `Arc<dyn PolylineSource>` (index lists over positions, as `MeshSource` is for meshes),
   each with one `RunPolyline` style (polyline index, colour, width, pick, `StrokeKind`; 32 bytes,

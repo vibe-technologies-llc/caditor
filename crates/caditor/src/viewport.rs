@@ -9116,7 +9116,7 @@ mod tests {
     use caditor_document::{Document, Edit};
     use caditor_file::StorageConfig;
     use caditor_kernel::Accuracy;
-    use caditor_render::{Batch, Line, PickHit, PickId};
+    use caditor_render::{Batch, Line, LitPick, LitPicks, PickHit, PickId};
     use caditor_sketch::Sketch;
     use egui::pos2;
 
@@ -9350,6 +9350,7 @@ mod tests {
     struct Drawn {
         generation: u64,
         base: Vec<Arc<Batch>>,
+        lit: LitPicks,
         picks: Arc<PickTable>,
         overlay: Option<Arc<Batch>>,
         picked: bool,
@@ -9378,7 +9379,7 @@ mod tests {
             let pick = self.picks.id_of(pickable);
             self.base
                 .iter()
-                .flat_map(|batch| batch.all_lines())
+                .flat_map(|batch| batch.lit_lines(&self.lit))
                 .filter(|line| line.pick.is_some() && line.pick == pick)
                 .collect()
         }
@@ -9400,6 +9401,7 @@ mod tests {
                 })
                 .cloned()
                 .collect(),
+            lit: built.scene.lit.clone(),
             picks: Arc::clone(&built.picks),
             overlay,
             picked: false,
@@ -9597,16 +9599,31 @@ mod tests {
         assert_eq!(faceted_when_shown, 2);
         assert_eq!(faceted_when_hovered, faceted_when_shown);
         assert_eq!(pick_ids(&hovered), pick_ids(&shown));
-        assert!(!Arc::ptr_eq(
-            &batch_drawing(&hovered, first_line),
-            &batch_drawing(&shown, first_line)
-        ));
-        assert!(Arc::ptr_eq(
-            &batch_drawing(&hovered, second_line),
-            &batch_drawing(&shown, second_line)
-        ));
-        assert_eq!(kept_batches(&shown, &hovered), 3);
-        assert_eq!(kept_batches(&hovered, &selected), 2);
+        assert_eq!(pick_ids(&selected), pick_ids(&shown));
+        assert!([first_line, second_line].into_iter().all(|line| {
+            [&hovered, &selected]
+                .into_iter()
+                .all(|built| Arc::ptr_eq(&batch_drawing(built, line), &batch_drawing(&shown, line)))
+        }));
+        assert!(shown.scene.lit.as_slice().is_empty());
+        assert_eq!(
+            hovered.scene.lit.as_slice(),
+            &[LitPick {
+                pick: hovered.picks.id_of(first_line).unwrap(),
+                color: crate::scene_palette::STANDARD.lines.hovered,
+                widening: 1.5,
+            }]
+        );
+        assert_eq!(
+            selected.scene.lit.as_slice(),
+            &[LitPick {
+                pick: selected.picks.id_of(second_line).unwrap(),
+                color: crate::scene_palette::STANDARD.lines.selected,
+                widening: crate::scene_palette::STANDARD.selection_widening * 1.5,
+            }]
+        );
+        assert_eq!(kept_batches(&shown, &hovered), 4);
+        assert_eq!(kept_batches(&hovered, &selected), 4);
         assert_eq!(faceted_when_changed, faceted_when_shown + 1);
         assert_eq!(
             sketch_pick_ids(&changed, second),
@@ -9618,7 +9635,7 @@ mod tests {
         ));
         assert_eq!(faceted_when_entered, faceted_when_changed);
         assert_eq!(entered.scene.batches.len(), 1 + 2 + 1);
-        assert_eq!(kept_batches(&entered, &hovered_while_editing), 2);
+        assert_eq!(kept_batches(&entered, &hovered_while_editing), 3);
         assert!(hovered_while_editing.scene.batches.iter().any(|batch| {
             entered.scene.batches[1..]
                 .iter()

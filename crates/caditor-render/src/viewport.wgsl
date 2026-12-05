@@ -116,7 +116,8 @@ const FINISH_PRESENT: u32 = 0x10000u;
 const FINISH_LEVEL: u32 = 255u;
 const DRAWN: u32 = 0x80000000u;
 const LINKED: u32 = 0x40000000u;
-const STYLE_INDEX: u32 = 0x3fffffffu;
+const RESTYLED: u32 = 0x20000000u;
+const STYLE_INDEX: u32 = 0x1fffffffu;
 const START_ROUND: u32 = 1u;
 const END_ROUND: u32 = 2u;
 const START_JOINED: u32 = 4u;
@@ -505,6 +506,17 @@ fn joined_neighbour(linked: bool, far: vec3<f32>, joint: vec2<f32>) -> vec2<f32>
     return select(vec2<f32>(0.0), toward, length(toward) > MIN_JOINED_PIXELS);
 }
 
+fn same_look(word: u32, other: u32) -> bool {
+    if ((word | other) & RESTYLED) == 0u {
+        return true;
+    }
+    return all(style_texel(word & STYLE_INDEX) == style_texel(other & STYLE_INDEX));
+}
+
+fn joins_through(word: u32, neighbour: u32) -> bool {
+    return (neighbour & LINKED) != 0u && same_look(word, neighbour);
+}
+
 fn line_joins(line: LineInstance, start: vec3<f32>, end: vec3<f32>) -> Joins {
     var joins = unjoined();
     if !finishes_strokes() || !is_beyond_near(start) || !is_beyond_near(end) {
@@ -515,8 +527,8 @@ fn line_joins(line: LineInstance, start: vec3<f32>, end: vec3<f32>) -> Joins {
     if length(end_pixels - start_pixels) <= MIN_JOINED_PIXELS {
         return joins;
     }
-    joins.previous = joined_neighbour((line.previous_word & LINKED) != 0u, from_anchor(line.previous), start_pixels);
-    joins.next = joined_neighbour((line.end_word & LINKED) != 0u, from_anchor(line.next), end_pixels);
+    joins.previous = joined_neighbour(joins_through(line.word, line.previous_word), from_anchor(line.previous), start_pixels);
+    joins.next = joined_neighbour(joins_through(line.word, line.end_word), from_anchor(line.next), end_pixels);
     joins.ends = select(0u, START_JOINED, any(joins.previous != vec2<f32>(0.0))) | select(0u, END_JOINED, any(joins.next != vec2<f32>(0.0)));
     return joins;
 }

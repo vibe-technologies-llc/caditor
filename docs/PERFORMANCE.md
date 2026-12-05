@@ -84,12 +84,9 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Interface
 
-- [low · hard] Each sketch is a kept part (`app.md`), but within one sketch a hover or selection
-  change restyles and uploads the whole sketch, about 1.9 ms to rebuild on the 24,000-curve
-  `large_sketch` in a release build (`frame_costs_on_a_large_sketch_and_a_large_model`), and each
-  drag solution refacets the dragged sketch whole. Hovered and selected
-  entities drawn as a small batch over the kept one would limit a hover to what it lights, once
-  lines of equal depth drawn twice are settled.
+- [low · hard] Each sketch is a kept part restyled in place by a hover or selection (`app.md`,
+  `render.md`), but each drag solution refacets and uploads the dragged sketch whole, and a hover
+  of one of its closed regions restyles that sketch's regions part whole.
 - [medium · hard] A still frame of a large assembly is bound by its edges on the GPU: on the VZ330
   (3,977 bodies, 17.8 million triangles, 5.8 million edge segments, fitted at 1920×1080, 4x, RX
   9070 XT) a frame turning a little takes 21 to 25 ms on the GPU (8 to 10 without edges, 3 to 4

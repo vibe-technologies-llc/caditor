@@ -90,6 +90,23 @@ impl LinePoints {
         }
     }
 
+    pub(crate) fn write_styles(
+        &self,
+        queue: &wgpu::Queue,
+        staging: &mut Bytes,
+        row: u64,
+        texels: &[StyleTexel],
+    ) {
+        match self {
+            Self::Own { styles, .. } => styles.write_run(queue, staging, row, texels),
+            Self::Packed(span) => {
+                span.contents()
+                    .styles
+                    .write_run(queue, staging, span.start(STYLES) + row, texels);
+            }
+        }
+    }
+
     #[cfg(test)]
     pub(crate) fn is_packed(&self) -> bool {
         matches!(self, Self::Packed(_))

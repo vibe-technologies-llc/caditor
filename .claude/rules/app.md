@@ -107,13 +107,22 @@ paths:
   bodies come, go or change
   (`each_body_draws_its_own_batch_and_a_hover_or_a_hidden_body_moves_no_other_pick_id`).
 - Each drawn sketch is kept the same way (`Parts::keep`, a `DrawnPart`): its curves and points in a
-  batch and block of their own, keyed by a `SketchLook` (its faceted shapes' `Arc`, `Presence`,
-  control polygons, palette) and `PartLit`; a background sketch while another is edited takes no
-  highlight, so it is never restyled. Its closed regions are a second part (`RegionsLook`: the
-  sketch's `SketchSource`, whether the regions were found, pickability, layer, palette). So a drag
-  solution, an edit, an evaluation or a hover touching one sketch refacets, restyles and uploads
-  that sketch alone
-  (`each_sketch_draws_its_own_batch_and_a_change_to_one_refacets_and_uploads_only_it`).
+  batch and block of their own, drawn at rest and keyed by a `SketchLook` (its faceted shapes'
+  `Arc`, `Presence`, control polygons, palette) alone, plus, for a projectable sketch, whether its
+  row is chosen (its reference shapes take no pick, so they widen in the batch itself). The batch is
+  `lit_by_pick`: hover and selection reach it through the scene's `LitPicks`, which
+  `sketch_lit_picks` works out from the part's `LitTarget`s (each picked entity's pick id, sorted by
+  entity) for the hovered and selected entities alone, or every target while the sketch's row is
+  chosen: the highlight colour and a widening of the `emphasis` times `HIGHLIGHT_EXTRA_WIDTH` for a
+  curve or `HIGHLIGHT_EXTRA_DIAMETER` for a point, which the renderer applies to that batch's style
+  rows and marks in place (`render.md`). So a hover or selection change on a sketch of any size
+  draws, uploads and moves the pick ids of nothing in it, and costs the lit entities alone
+  (`a_hover_or_selection_on_a_large_sketch_lights_only_its_entities_and_keeps_the_sketch_drawn`);
+  a background sketch while another is edited takes no highlight. Its closed regions are a second
+  part (`RegionsLook`: the sketch's `SketchSource`, whether the regions were found, pickability,
+  layer, palette), still keyed by its `PartLit`, so a region's hover restyles the regions part
+  whole. A drag solution, an edit or an evaluation touching one sketch refacets and uploads that
+  sketch alone (`each_sketch_draws_its_own_batch_and_a_change_to_one_refacets_and_uploads_only_it`).
 - Batch order: the scene's own (references, datums, threads, the open feature), the sketches', the
   bodies' in body order, the regions', the overlay. Pickables are listed in the order they were
   before parts existed, which the highlight commands step through: the own block's references and

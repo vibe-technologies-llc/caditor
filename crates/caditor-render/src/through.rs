@@ -133,12 +133,18 @@ impl Scene {
 
         let reachable = self.reachable_batches(&probe);
 
-        for line in reachable.iter().flat_map(|batch| batch.all_lines()) {
+        for line in reachable
+            .iter()
+            .flat_map(|batch| batch.lit_lines(&self.lit))
+        {
             if let Some(id) = line.pick {
                 probe.segment(id, [line.start, line.end], line.width, line.layer);
             }
         }
-        for marker in reachable.iter().flat_map(|batch| &batch.markers) {
+        for marker in reachable
+            .iter()
+            .flat_map(|batch| batch.lit_markers(&self.lit))
+        {
             if let Some(id) = marker.pick {
                 probe.point(id, marker.position, marker.diameter, marker.layer);
             }
@@ -166,9 +172,17 @@ impl Scene {
             .of(&self.batches)
             .into_iter()
             .zip(&self.batches)
-            .filter(|(bounds, _)| {
+            .filter(|(bounds, batch)| {
+                let widened = match batch.lit_by_pick {
+                    true => f64::from(self.lit.widest()) * 0.5,
+                    false => 0.0,
+                };
                 bounds.as_ref().is_some_and(|bounds| {
-                    !bounds.is_out_of_reach(probe.view, probe.cursor, probe.pixels_per_point)
+                    !bounds.widened(widened).is_out_of_reach(
+                        probe.view,
+                        probe.cursor,
+                        probe.pixels_per_point,
+                    )
                 })
             })
             .map(|(_, batch)| &**batch)
@@ -621,6 +635,7 @@ mod tests {
                     Some(id(7)),
                 )],
                 runs: Vec::new(),
+                lit_by_pick: false,
             })],
             ..Scene::default()
         }
@@ -802,6 +817,7 @@ mod tests {
                 Some(id(31)),
             )],
             runs: Vec::new(),
+            lit_by_pick: false,
         })];
         Arc::make_mut(&mut scene.batches[0]).markers.push(Marker {
             position: Point3::new(0.0, 0.0, -50.0),
@@ -886,6 +902,7 @@ mod tests {
                 slab(centre, -4.0, Layer::Reference, first + 6),
             ],
             runs: Vec::new(),
+            lit_by_pick: false,
         })
     }
 

@@ -17,6 +17,11 @@ use crate::{
 const REACH_MARGIN_PIXELS: f64 = 1.0;
 
 impl BatchBounds {
+    pub(crate) fn widened(mut self, points: f64) -> Self {
+        self.reach_points += points;
+        self
+    }
+
     pub(crate) fn is_out_of_reach(
         &self,
         view: &View,

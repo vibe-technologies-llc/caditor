@@ -62,9 +62,9 @@ pub use crate::{
     pictures::{MAX_PICTURE_TEXTURE_SIDE, PictureTexture, ScenePicture},
     runs::{PolylineRun, PolylineSource, RunPolyline},
     scene::{
-        Backdrop, Batch, Color, CutFace, Fill, Grid, Layer, Line, MAX_SECTION_PLANES, Marker,
-        PickHit, PickId, PickResult, Reflection, Scene, SectionPlane, Stroke, StrokeKind,
-        ViewportRect, is_cut_away, kept_span, section_slack,
+        Backdrop, Batch, Color, CutFace, Fill, Grid, Layer, Line, LitPick, LitPicks,
+        MAX_SECTION_PLANES, Marker, PickHit, PickId, PickResult, Reflection, Scene, SectionPlane,
+        Stroke, StrokeKind, ViewportRect, is_cut_away, kept_span, section_slack,
     },
     settings::{AdapterPreference, GraphicsInfo, GraphicsSettings, Msaa, Shading},
     silhouette::Silhouette,
