@@ -6,6 +6,7 @@ use super::{
     OFFSET_TOLERANCE, Offsets, ShellError,
     collapse::{Collapses, coedge_faces, loop_edges},
     edge::{offset_edge, pulled_back, reverses},
+    merge::{MergeFailure, MergedFaces, merged_faces},
     split::{Cluster, Split, split_vertex, stranded},
 };
 use crate::{
@@ -14,6 +15,7 @@ use crate::{
     interrupt,
     naming::{EdgeName, FaceName, FaceOrigin},
     surface::Surface,
+    tolerance::LINEAR_RESOLUTION,
     topology::{CoedgeId, EdgeId, Face, FaceId, Solid, VertexId},
 };
 
@@ -796,6 +798,88 @@ fn joints(clusters: &Clusters, bands: &[Band]) -> BTreeMap<VertexId, BTreeSet<Fa
     joints
 }
 
+fn coplanar(first: &Plane, second: &Plane) -> bool {
+    first.normal().cross(second.normal()).length() <= PARALLEL
+        && first.signed_distance(second.origin()).abs() <= LINEAR_RESOLUTION
+}
+
+fn flat(solid: &Solid, face: FaceId) -> Option<Plane> {
+    match solid.face(face)?.surface() {
+        Surface::Plane(plane) => Some(*plane.frame()),
+        _ => None,
+    }
+}
+
+fn lies_on_another_face(solid: &Solid, edge: EdgeId, around: &BTreeSet<FaceId>) -> bool {
+    let Some(definition) = solid.edge(edge) else {
+        return false;
+    };
+
+    if !matches!(definition.curve(), Curve::Line(_)) {
+        return false;
+    }
+
+    let ends: Vec<Point3> = [definition.start(), definition.end()]
+        .into_iter()
+        .filter_map(|vertex| Some(solid.vertex(vertex)?.point()))
+        .collect();
+    let own = coedge_faces(solid, edge);
+    let own_planes: Vec<Plane> = own.iter().filter_map(|face| flat(solid, *face)).collect();
+
+    around
+        .iter()
+        .filter(|face| !own.contains(face))
+        .filter_map(|face| flat(solid, *face))
+        .any(|plane| {
+            let holds = ends
+                .iter()
+                .all(|point| plane.signed_distance(*point).abs() <= LINEAR_RESOLUTION);
+            holds && own_planes.iter().all(|other| !coplanar(other, &plane))
+        })
+}
+
+fn rerouted_at(solid: &Solid, vertex: VertexId, rerouted: &BTreeSet<EdgeId>) -> BTreeSet<EdgeId> {
+    let edges = edges_at(solid);
+    let around = faces_at(solid);
+    let mut reached = BTreeSet::from([vertex]);
+    let mut frontier = vec![vertex];
+
+    while let Some(at) = frontier.pop() {
+        let along = edges
+            .get(&at)
+            .into_iter()
+            .flatten()
+            .filter(|edge| rerouted.contains(*edge))
+            .filter_map(|edge| solid.edge(*edge));
+
+        for edge in along {
+            for end in [edge.start(), edge.end()] {
+                if reached.insert(end) {
+                    frontier.push(end);
+                }
+            }
+        }
+    }
+
+    let mut found = BTreeSet::new();
+
+    for at in &reached {
+        let Some(faces) = around.get(at) else {
+            continue;
+        };
+
+        found.extend(
+            edges
+                .get(at)
+                .into_iter()
+                .flatten()
+                .filter(|edge| !rerouted.contains(*edge))
+                .filter(|edge| lies_on_another_face(solid, **edge, faces)),
+        );
+    }
+    found
+}
+
 fn signed_area(polygon: &[Point2]) -> f64 {
     let count = polygon.len();
     (0..count)
@@ -818,7 +902,39 @@ struct Layout {
 
 impl Layout {
     fn new(offsets: &Offsets<'_>, collapses: &Collapses) -> Result<Self, ShellError> {
-        let vanishing = collapses.vanishing_edges(offsets.solid);
+        let mut rerouted = BTreeSet::new();
+
+        let (refused, mut at) = match Self::routed(offsets, collapses, &rerouted) {
+            Err(ShellError::Corner(vertex)) => (ShellError::Corner(vertex), vertex),
+            routed => return routed,
+        };
+
+        loop {
+            let more = rerouted_at(offsets.solid, at, &rerouted);
+
+            if more.is_empty() {
+                return Err(refused);
+            }
+
+            rerouted.extend(more);
+            match Self::routed(offsets, collapses, &rerouted) {
+                Ok(layout) => return Ok(layout),
+                Err(ShellError::Corner(vertex)) => at = vertex,
+                Err(cancelled @ ShellError::Cancelled(_)) => return Err(cancelled),
+                Err(_) => return Err(refused),
+            }
+        }
+    }
+
+    fn routed(
+        offsets: &Offsets<'_>,
+        collapses: &Collapses,
+        rerouted: &BTreeSet<EdgeId>,
+    ) -> Result<Self, ShellError> {
+        let mut vanishing = collapses.vanishing_edges(offsets.solid);
+
+        vanishing.extend(rerouted.iter().copied());
+
         let bands = bands(offsets.solid, collapses, &vanishing)?;
         let mut clusters = Clusters::new(offsets.solid, &vanishing);
 
@@ -1772,6 +1888,12 @@ fn inner_solid_collapsing(
         ));
     }
 
+    let seams: Vec<[FaceId; 2]> = layout
+        .corners
+        .splits
+        .values()
+        .flat_map(|split| split.seams.iter().copied())
+        .collect();
     let mut plan = layout.plan;
 
     for (id, face) in faces {
@@ -1794,8 +1916,96 @@ fn inner_solid_collapsing(
         },
         PlanError::Unassembled => ShellError::walls_at([]),
     })?;
+    let merged = merged_seams(offsets, naming, built, &seams)?;
     Ok(Inner {
-        solid: naming.edges_renamed(built),
+        solid: naming.edges_renamed(merged),
         dropped: collapses.faces(),
+    })
+}
+
+fn seam_faces(
+    offsets: &Offsets<'_>,
+    naming: Naming,
+    built: &Solid,
+    seam: &[FaceId; 2],
+) -> Result<BTreeSet<FaceId>, ShellError> {
+    let mut matching = BTreeSet::new();
+
+    for face in seam {
+        let definition = offsets
+            .solid
+            .face(*face)
+            .ok_or(ShellError::MissingFace(*face))?;
+        let (name, _) = naming.name(definition);
+        let surface = offsets.surface(*face)?;
+
+        matching.extend(
+            built
+                .faces()
+                .filter(|(_, made)| {
+                    made.name() == name && made.surface().same_surface(&surface).is_some()
+                })
+                .map(|(id, _)| id),
+        );
+    }
+    Ok(matching)
+}
+
+fn merged_seams(
+    offsets: &Offsets<'_>,
+    naming: Naming,
+    built: Solid,
+    seams: &[[FaceId; 2]],
+) -> Result<Solid, ShellError> {
+    let mut roots: BTreeMap<FaceId, FaceId> = BTreeMap::new();
+    let root = |roots: &BTreeMap<FaceId, FaceId>, mut face: FaceId| {
+        while let Some(parent) = roots.get(&face).copied().filter(|parent| *parent != face) {
+            face = parent;
+        }
+        face
+    };
+
+    for seam in seams {
+        let matching = seam_faces(offsets, naming, &built, seam)?;
+
+        for (edge, _) in built.edges() {
+            let [first, second] = coedge_faces(&built, edge)[..] else {
+                continue;
+            };
+
+            if first != second && matching.contains(&first) && matching.contains(&second) {
+                let (a, b) = (root(&roots, first), root(&roots, second));
+
+                roots.insert(a.max(b), a.min(b));
+                roots.entry(a.min(b)).or_insert(a.min(b));
+            }
+        }
+    }
+
+    let mut grouped: BTreeMap<FaceId, BTreeSet<FaceId>> = BTreeMap::new();
+
+    for face in roots.keys() {
+        grouped
+            .entry(root(&roots, *face))
+            .or_default()
+            .insert(*face);
+    }
+
+    let name = |face: &FaceId| built.face(*face).map(|definition| definition.name());
+    let groups: Vec<MergedFaces> = grouped
+        .into_values()
+        .filter(|faces| faces.len() > 1)
+        .filter_map(|faces| {
+            let keeper = *faces.iter().min_by_key(|face| (name(face), **face))?;
+            Some(MergedFaces { keeper, faces })
+        })
+        .collect();
+
+    if groups.is_empty() {
+        return Ok(built);
+    }
+    merged_faces(&built, &groups).map_err(|failure| match failure {
+        MergeFailure::Cancelled(interrupted) => ShellError::Cancelled(interrupted),
+        MergeFailure::Unmergeable => ShellError::walls_at(seams.iter().flatten().copied()),
     })
 }

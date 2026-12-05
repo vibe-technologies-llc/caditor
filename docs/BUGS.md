@@ -62,23 +62,10 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   plugs 5e-6 off at every angle and for walls just clear of the bore's. A
   combine failing `NonManifold` names no place, whatever the reason, since
   `CombineCause::Edgewise` drops the kernel's `BooleanSite`.
-- [medium · hard] Shell cannot split a corner whose offsets do not meet when its convex and concave
-  edges alternate (two ridges of different slopes crossing) or one convex edge meets concave ones (a
-  cavity whose ridge runs over its inside corner): the offset there joins faces the body keeps
-  apart, or runs an edge between another pair of faces, which splitting the corner into several
-  cannot give. Corners of more than `MAX_SPLIT_FACES` (24) faces are not split either. All are
-  refused as `Corner` (`shell::tests::a_corner_where_ridges_and_valleys_alternate_is_named`,
-  `a_cavity_whose_ridge_runs_over_its_inside_corner_is_named`). In the cavity, roofs sloping 3/5
-  and 3/7 put the offset ridge 0.076 of the thickness to the front of the wall below it, so the
-  ridge runs on straight past the corner and that wall's top edge now meets the back roof: the
-  edge between the front roof and the wall has to become a ridge piece plus a new edge between the
-  wall and the back roof. A mirrored `ConvexButFold` (concave but one convex edge, residual signs
-  flipped) was tried and finds no triangulation of that cycle, as expected. Between the crossing
-  ridges, the lower one stops short on the higher roof, and the two faces of that roof's plane
-  that the lower roof kept apart (touching only at the vertex) become one face. Both need the
-  corner rebuilt from the arrangement of its offset planes under its own union and intersection
-  formula (convex edges intersect, concave ones unite), with an edge allowed to change its pair of
-  faces and faces of one plane allowed to merge; the plan builds one face per original face.
+- [medium · hard] Shell still refuses as `Corner` a corner whose offsets do not meet when it has more
+  than `MAX_SPLIT_FACES` (24) faces, when its mix of convex and concave edges reads as no formula
+  using each of its planes once (`formula::Arrangement`, `kernel-operations.md`), or when more than
+  `MOST_CHORDS` (10) pairs of its faces share a plane (`split/glued.rs`).
 - [low · hard] A pocket a little wider than twice a chamfer's size keeps a sliver of each wall, and
   chamfering its twelve edges bevels only the sliver's rim: the top's edges along the corner bevels
   stay sharp, so the result jumps when the walls are used up exactly (a 4.01 mm pocket chamfered

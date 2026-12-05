@@ -6,6 +6,9 @@ mod draft;
 #[cfg(test)]
 mod draft_tests;
 mod edge;
+mod formula;
+#[cfg(test)]
+mod formula_tests;
 mod inner;
 mod merge;
 mod moving;

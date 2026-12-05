@@ -933,8 +933,24 @@ paths:
     chamfer, stacked onto the closing side beside it), else across every edge whose ends lie in
     one cluster;
   - a vertex of four to `MAX_SPLIT_FACES` (24) faces whose offsets do not meet is split along a
-    triangulation of its cycle of faces (`split.rs`) when its edges are all convex, all concave, or
-    convex but for one concave edge; other corners are `Corner`. The triangulation is searched by
+    triangulation of its cycle of faces (`split.rs`). When its edges are all convex, all concave,
+    or convex but for one concave edge, a triangle's point must lie inside (convex) or outside
+    (concave) every other face's offset as `Shape` says. Any other mix is read as a formula over
+    the faces' planes (`formula.rs`, `Arrangement`), faces on one plane (pieces a boolean left
+    touching only at the vertex) counting as one plane: convex edges intersect and concave ones
+    unite, the planes parted first into the groups the concave edges join (intersected), each
+    group into the groups its convex edges join (united), alternating, each plane once; a cycle
+    no such formula reads, or naming one pair of planes both ways, is `Corner`. A triangle's point
+    is kept when, with the other planes on the side their residual puts them (either side within
+    `OFFSET_TOLERANCE`), the formula turns on each of its three planes. Faces of one plane may join
+    across the corner: each set of non-crossing chords between them, fewest first
+    (`split/glued.rs`), cuts the cycle into rings, the faces a chord joins glued into one slot; a
+    ring of three or more slots is triangulated as before, a ring of two is a stretch of the edge
+    between their planes, its point the cluster centre's foot on that line, kept by the same
+    test. Chords become seam edges, and the built inner solid merges the faces across them
+    (`merge.rs`, keeping the smallest name) and joins the edge pieces the seams parted: of two
+    crossing gable ridges of different slopes the higher runs on through the crossing, the lower
+    stops on the higher's roof, whose two faces there become one. The triangulation is searched by
     dynamic programming over the cycle (`Search`, each triangle's point and each diagonal memoised),
     taking the valid one with the fewest diagonals between coincident split points, ties to the
     earliest apex: otherwise a corner where a whole top closes could map both ends of a ridge to
@@ -954,7 +970,16 @@ paths:
     strictly inside each face that shrank away there, and at least one beyond an opened face
     offset outward: a top closing between converging rim chamfers becomes a roof whose ridge or
     apex alone pokes through the opening, its corners below it. A top whose roof stays below the
-    opened face cannot open and is refused.
+    opened face cannot open and is refused;
+  - a layout refused as `Corner` is built again with every straight edge at that corner (and at
+    the far ends of edges already rerouted) lying on the plane of another face there, a plane
+    neither of its own faces has, rerouted (`Layout::new`, `rerouted_at`): it ties its ends into
+    one cluster as a vanishing edge does, so the cluster's split can give its offset another pair
+    of faces. A cavity whose ridge runs along a wall's top over its inside corner grows its ridge
+    in front of that wall, so the wall's top edge becomes the ridge running on past the corner
+    plus a new edge between the wall and the back roof, and its far corner splits with a new edge
+    between the back roof and the end wall. Rerouting is tried only after a refusal, and when it
+    fails too the first `Corner` is reported.
 - An opened face with no smooth edge to a closed face is offset outward by the largest thickness
   (`Walls::reach`), so the inner solid passes through it and the body needs room only across its
   walls; the attempt counts only when every

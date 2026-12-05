@@ -562,11 +562,58 @@ fn a_saddle_corner_whose_walls_do_not_meet_becomes_an_edge() {
     check("saddle", &result, volume(&roofed) - volume(&cavity));
 }
 
+fn walls_lie_at_the_thickness(original: &Solid, result: &Solid, open: &[FaceId], thickness: f64) {
+    let opened: Vec<FaceName> = open
+        .iter()
+        .map(|face| FaceName::shell(70, original.face(*face).unwrap().name()))
+        .collect();
+
+    for (_, wall) in result.faces() {
+        if wall.origin() != Some(FaceOrigin::Shell { feature: 70 }) || opened.contains(&wall.name())
+        {
+            continue;
+        }
+
+        let Surface::Plane(made) = wall.surface() else {
+            panic!("the walls are flat")
+        };
+        let gap = original
+            .faces()
+            .filter(|(_, source)| FaceName::shell(70, source.name()) == wall.name())
+            .filter_map(|(_, source)| {
+                let Surface::Plane(plane) = source.surface() else {
+                    return None;
+                };
+                let outward = plane.frame().normal() * source.sense().sign();
+                (made.frame().normal().cross(outward).length() < 1e-9)
+                    .then(|| (made.frame().origin() - plane.frame().origin()).dot(outward))
+            })
+            .min_by(|a, b| (a + thickness).abs().total_cmp(&(b + thickness).abs()))
+            .expect("every wall comes from a face of the body parallel to it");
+
+        assert!(
+            (gap + thickness).abs() < 1e-9,
+            "a wall lies {gap} from its face"
+        );
+    }
+}
+
+fn runs_through(solid: &Solid, points: [Point3; 2]) -> bool {
+    solid.edges().any(|(_, edge)| {
+        points.iter().all(|point| {
+            let curve = edge.curve();
+            let foot = curve.point(curve.closest_parameter(*point, edge.interval()));
+            foot.distance(*point) < 1e-6
+        })
+    })
+}
+
 #[test]
-fn a_cavity_whose_ridge_runs_over_its_inside_corner_is_named() {
+fn a_cavity_whose_ridge_runs_over_its_inside_corner_carries_the_ridge_past_it() {
+    let roof = [(-1.0, 5.0), (4.0, 8.0), (11.0, 5.0)];
     let roofed = boolean(
         &l_shape(0.0, 10.0),
-        &gable([(-1.0, 5.0), (4.0, 8.0), (11.0, 5.0)], 2),
+        &gable(roof, 2),
         BooleanOperation::Intersection,
     )
     .unwrap();
@@ -578,54 +625,175 @@ fn a_cavity_whose_ridge_runs_over_its_inside_corner_is_named() {
         BooleanOperation::Difference,
     )
     .unwrap();
-    let saddle = hollow
-        .vertices()
-        .find(|(_, vertex)| vertex.point().distance(Point3::new(14.0, 14.0, 18.0)) < 1e-9)
-        .map(|(id, _)| id)
-        .expect("the cavity's ridge meets its inside corner");
 
-    assert_eq!(shell(&hollow, &[], 0.5, 1), Err(ShellError::Corner(saddle)));
+    assert!(
+        hollow
+            .vertices()
+            .any(|(_, vertex)| vertex.point().distance(Point3::new(14.0, 14.0, 18.0)) < 1e-9),
+        "the cavity's ridge meets its inside corner"
+    );
+
+    let thickness = 0.5;
+    let result = run(&hollow, &[], thickness);
+
+    let [left, ridge, right] = roof;
+
+    let (up_left, up_right) = (
+        lowered(left, ridge, -thickness),
+        lowered(ridge, right, -thickness),
+    );
+
+    let top = meeting(up_left, up_right);
+    let raised_roof = [
+        (-1.0, height_at(up_left, -1.0)),
+        (top.x, top.y),
+        (11.0, height_at(up_right, 11.0)),
+    ];
+    let below = RigidTransform::translation(Vector3::new(0.0, 0.0, -thickness)).unwrap();
+
+    let grown = boolean(
+        &l_shape(-thickness, 20.0).transformed(&below).unwrap(),
+        &gable(raised_roof, 3),
+        BooleanOperation::Intersection,
+    )
+    .unwrap();
+    let inner = 29.0_f64.powi(3) - volume(&grown);
+
+    check("cavity", &result, volume(&hollow) - inner);
+    walls_lie_at_the_thickness(&hollow, &result, &[], thickness);
+
+    let along_ridge = |x: f64| Point3::new(x, 10.0 + top.x, 10.0 + top.y);
+
+    assert!(
+        top.x < 4.0,
+        "the grown ridge lies in front of the wall below it"
+    );
+    assert!(
+        runs_through(&result, [along_ridge(12.0), along_ridge(19.0)]),
+        "the ridge runs on past the inside corner"
+    );
+}
+
+fn crossed_gable(plane: Plane, shoulder: f64, entity: u64) -> Solid {
+    crossed_profile(
+        plane,
+        [(0.0, shoulder), (5.0, 9.0), (10.0, shoulder)],
+        20.0,
+        entity,
+    )
+}
+
+fn crossed_profile(plane: Plane, roof: [(f64, f64); 3], length: f64, entity: u64) -> Solid {
+    let [left, ridge, right] = roof;
+
+    let regions = Profile::new(&polygon(&[
+        (left.0, 0.0),
+        (right.0, 0.0),
+        right,
+        ridge,
+        left,
+    ]))
+    .unwrap()
+    .select(&Selection::EvenDepth)
+    .unwrap();
+    extrude(
+        &plane,
+        &regions,
+        LinearExtent::one_side(length).unwrap(),
+        entity,
+    )
+    .unwrap()
+}
+
+fn shrunk(shoulder: f64, thickness: f64) -> [(f64, f64); 3] {
+    let (left, right) = (
+        lowered((0.0, shoulder), (5.0, 9.0), thickness),
+        lowered((5.0, 9.0), (10.0, shoulder), thickness),
+    );
+
+    let top = meeting(left, right);
+    let (near, far) = (thickness, 10.0 - thickness);
+    [
+        (near, height_at(left, near)),
+        (top.x, top.y),
+        (far, height_at(right, far)),
+    ]
 }
 
 #[test]
-fn a_corner_where_ridges_and_valleys_alternate_is_named() {
-    let gable_along = |plane: Plane, shoulder: f64, entity: u64, offset: Vector3| {
-        let regions = Profile::new(&polygon(&[
-            (0.0, 0.0),
-            (10.0, 0.0),
-            (10.0, shoulder),
-            (5.0, 9.0),
-            (0.0, shoulder),
-        ]))
-        .unwrap()
-        .select(&Selection::EvenDepth)
-        .unwrap();
-        extrude(
-            &plane,
-            &regions,
-            LinearExtent::one_side(20.0).unwrap(),
-            entity,
-        )
-        .unwrap()
-        .transformed(&RigidTransform::translation(offset).unwrap())
-        .unwrap()
+fn crossing_ridges_shell_with_the_lower_ridge_stopping_on_the_higher_roof() {
+    let moved = |solid: Solid, offset: Vector3| {
+        solid
+            .transformed(&RigidTransform::translation(offset).unwrap())
+            .unwrap()
     };
     let crossed = boolean(
-        &gable_along(Plane::XZ, 6.0, 2, Vector3::new(0.0, 15.0, 0.0)),
-        &gable_along(Plane::YZ, 5.0, 3, Vector3::new(-5.0, 0.0, 0.0)),
+        &moved(
+            crossed_gable(Plane::XZ, 6.0, 2),
+            Vector3::new(0.0, 15.0, 0.0),
+        ),
+        &moved(
+            crossed_gable(Plane::YZ, 5.0, 3),
+            Vector3::new(-5.0, 0.0, 0.0),
+        ),
         BooleanOperation::Union,
     )
     .unwrap();
-    let top = crossed
-        .vertices()
-        .find(|(_, vertex)| vertex.point().distance(Point3::new(5.0, 5.0, 9.0)) < 1e-9)
-        .map(|(id, _)| id)
-        .expect("the ridges cross");
+
+    assert!(
+        crossed
+            .vertices()
+            .any(|(_, vertex)| vertex.point().distance(Point3::new(5.0, 5.0, 9.0)) < 1e-9),
+        "the ridges cross"
+    );
+
     let floor = face_facing(&crossed, Vector3::NEG_Z, Point3::ZERO);
+    let thickness = 0.5;
+
+    let result = run(&crossed, &[floor], thickness);
+
+    let (along, across) = (shrunk(6.0, thickness), shrunk(5.0, thickness));
+
+    let cavity = boolean(
+        &moved(
+            crossed_profile(Plane::XZ, along, 19.0, 4),
+            Vector3::new(0.0, 14.5, 0.0),
+        ),
+        &moved(
+            crossed_profile(Plane::YZ, across, 19.0, 5),
+            Vector3::new(-4.5, 0.0, 0.0),
+        ),
+        BooleanOperation::Union,
+    )
+    .unwrap();
+
+    check("crossed", &result, volume(&crossed) - volume(&cavity));
+    walls_lie_at_the_thickness(&crossed, &result, &[floor], thickness);
+
+    let [_, higher, _] = along;
+    let [_, lower, _] = across;
+
+    assert!(lower.1 < higher.1, "the steeper roofs' ridge sinks further");
+
+    let on_ridge = |y: f64| Point3::new(5.0, y, higher.1);
+
+    assert!(
+        runs_through(&result, [on_ridge(3.0), on_ridge(7.0)]),
+        "the higher ridge runs on through the crossing"
+    );
+
+    let slope = Vector3::new(0.6, 0.0, 1.0).normalize();
+    let roof = face_facing(&crossed, slope, Point3::new(5.0, 5.0, 9.0));
+    let name = FaceName::shell(70, crossed.face(roof).unwrap().name());
+
+    let walls = result
+        .faces()
+        .filter(|(_, face)| face.name() == name)
+        .count();
 
     assert_eq!(
-        shell(&crossed, &[floor], 0.5, 1),
-        Err(ShellError::Corner(top))
+        walls, 1,
+        "the higher roof's faces beside the crossing become one"
     );
 }
 

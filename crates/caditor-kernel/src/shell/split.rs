@@ -1,3 +1,5 @@
+mod glued;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use caditor_geometry::Point3;
@@ -5,6 +7,7 @@ use caditor_geometry::Point3;
 use super::{
     OFFSET_TOLERANCE, Offsets,
     edge::follows,
+    formula::Arrangement,
     inner::{offset_vertex, outward_normal},
 };
 use crate::{
@@ -199,8 +202,8 @@ impl Around {
         Some(convex)
     }
 
-    fn shape(&self, solid: &Solid) -> Option<Shape> {
-        let convex = self.convexities(solid)?;
+    fn shape(&self, offsets: &Offsets<'_>) -> Option<Shape> {
+        let convex = self.convexities(offsets.solid)?;
         let folds: Vec<usize> = (0..convex.len())
             .filter(|index| convex.get(*index) == Some(&false))
             .collect();
@@ -208,22 +211,23 @@ impl Around {
             [] => Some(Shape::Convex),
             [fold] => Some(Shape::ConvexButFold([fold, (fold + 1) % self.count()])),
             _ if folds.len() == convex.len() => Some(Shape::Concave),
-            _ => None,
+            _ => Arrangement::of(offsets, &self.faces, &convex).map(Shape::Mixed),
         }
     }
 }
 
 type Triangle = [usize; 3];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 enum Shape {
     Convex,
     Concave,
     ConvexButFold([usize; 2]),
+    Mixed(Arrangement),
 }
 
 impl Shape {
-    fn keeps(self, corner: &Triangle, others: &BTreeMap<usize, f64>) -> bool {
+    fn keeps(&self, corner: &Triangle, others: &BTreeMap<usize, f64>) -> bool {
         let inside = |residual: f64| residual <= OFFSET_TOLERANCE;
         let outside = |residual: f64| residual >= -OFFSET_TOLERANCE;
         match self {
@@ -247,6 +251,7 @@ impl Shape {
                 };
                 rest && exposed
             }
+            Self::Mixed(_) => false,
         }
     }
 }
@@ -256,6 +261,7 @@ pub(super) struct Split {
     pub ends: BTreeMap<Spoke, usize>,
     pub detours: BTreeMap<(FaceId, VertexId), Vec<PlanCoedge>>,
     pub inner: Option<(FaceId, Vec<PlanCoedge>)>,
+    pub seams: Vec<[FaceId; 2]>,
 }
 
 struct Candidate {
@@ -295,7 +301,7 @@ impl Candidate {
 struct Corners<'a> {
     offsets: &'a Offsets<'a>,
     around: &'a Around,
-    shape: Shape,
+    shape: &'a Shape,
     start: Point3,
     solved: BTreeMap<Triangle, Option<Point3>>,
 }
@@ -309,6 +315,9 @@ impl Corners<'_> {
 
         if faces.len() != triangle.len() {
             return None;
+        }
+        if let Shape::Mixed(arrangement) = self.shape {
+            return arrangement.vertex(self.offsets, &faces, self.start);
         }
 
         let point = offset_vertex(self.offsets, &faces, &[], self.start)?;
@@ -653,7 +662,7 @@ pub(super) fn stranded(offsets: &Offsets<'_>, cluster: &Cluster<'_>) -> BTreeSet
     };
     let count = around.count();
 
-    let Some(shape) = around.shape(solid) else {
+    let Some(shape) = around.shape(offsets) else {
         return BTreeSet::new();
     };
 
@@ -664,7 +673,7 @@ pub(super) fn stranded(offsets: &Offsets<'_>, cluster: &Cluster<'_>) -> BTreeSet
     let mut corners = Corners {
         offsets,
         around: &around,
-        shape,
+        shape: &shape,
         start: centre(solid, cluster),
         solved: BTreeMap::new(),
     };
@@ -705,10 +714,11 @@ pub(super) fn split_vertex(
         return None;
     }
 
+    let shape = around.shape(offsets)?;
     let mut corners = Corners {
         offsets,
         around: &around,
-        shape: around.shape(solid)?,
+        shape: &shape,
         start,
         solved: BTreeMap::new(),
     };
@@ -721,10 +731,12 @@ pub(super) fn split_vertex(
     };
     let inner = around.inner.is_some();
 
-    let chosen = if inner {
-        search.star(count)?
-    } else {
-        search.fewest_merges(count)?
+    let chosen = match &shape {
+        Shape::Mixed(arrangement) if !inner && arrangement.repeats_a_plane() => {
+            glued::candidate(offsets, &around, &shape, arrangement, start)?
+        }
+        _ if inner => search.star(count)?,
+        _ => search.fewest_merges(count)?,
     };
     let mut merged: Vec<usize> = (0..chosen.points.len()).collect();
 
@@ -776,6 +788,7 @@ pub(super) fn split_vertex(
             .map_or(FaceName::NONE, |face| face.name())
     };
     let mut diagonals: BTreeMap<(usize, usize), Option<(usize, usize)>> = BTreeMap::new();
+    let mut seams = Vec::new();
 
     for (a, b, first, second) in chosen.diagonals(count, inner) {
         if corners.get(first)? == corners.get(second)? {
@@ -792,6 +805,10 @@ pub(super) fn split_vertex(
             .ok()?;
 
         diagonals.insert((a, b), Some((edge, first)));
+
+        if let Some(pair) = seam(&shape, &around, a, b) {
+            seams.push(pair);
+        }
     }
 
     let walk = |corner: usize, from: (usize, usize), until: Option<usize>| {
@@ -868,5 +885,14 @@ pub(super) fn split_vertex(
         ends,
         detours,
         inner,
+        seams,
     })
+}
+
+fn seam(shape: &Shape, around: &Around, a: usize, b: usize) -> Option<[FaceId; 2]> {
+    let Shape::Mixed(arrangement) = shape else {
+        return None;
+    };
+    let (first, second) = (around.face(a)?, around.face(b)?);
+    (arrangement.class(first)? == arrangement.class(second)?).then_some([first, second])
 }
