@@ -3489,3 +3489,32 @@ fn cylinders_whose_bottom_rims_cross_within_the_resolution_on_both_bottoms_combi
         (post_volume, post_volume),
     );
 }
+
+#[test]
+fn hollow_cuboids_whose_void_corner_lies_within_the_resolution_of_the_others_face_combine() {
+    let hollow = crate::fixtures::hollow_cuboid(10.0, 4.0);
+    let hollow_volume = 1000.0 - 64.0;
+    let axis = Vector3::new(
+        -0.26646681148484097,
+        -0.6045484154137368,
+        -0.4722815258901225,
+    );
+    let offset = (
+        -0.26641117840782425,
+        -0.3831865651993593,
+        0.1573906720648951,
+    );
+
+    let turned = moved(rotated(hollow.clone(), axis, 5.157960910848733), offset);
+
+    check_every_operation(
+        "hollow cuboids",
+        &hollow,
+        &turned,
+        (hollow_volume, hollow_volume),
+    );
+
+    let union = run(&hollow, &turned, BooleanOperation::Union);
+
+    assert_eq!(union.shells().count(), 3);
+}

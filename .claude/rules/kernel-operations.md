@@ -540,6 +540,16 @@ paths:
 - `Intersection`, `Split`, `Ambiguous`, `Open` and `NonManifold` carry a boxed `BooleanSite`: the
   input faces of each operand involved and a model point. The innermost step that knows a point
   sets it and outer steps only fill what is empty (`or_faces`, `or_point`).
+- Before healing, a kept shell (faces joined through the pieces they share) whose pieces all lie
+  within a box `SPECK` (four resolutions) across is dropped whole (`without_specks`), unless one of
+  its faces lies on a surface closed both ways (a sphere, a torus), where a face bounded only by tiny
+  loops could be all of the surface but a speck. It bounds nothing the kernel can hold, and dropped
+  whole it leaves every other edge with its two uses. A hollow cuboid's void corner 8.2e-7 inside a
+  face of a turned copy (survey seed 3717) has the face crossing the void's three edges there
+  1.2e-6 to 1.7e-6 from the corner, and the corner lies within the resolution of two of the
+  sections across the void's faces, so those split at it, their pieces from the crossings joined
+  the void's own edge pieces, and the tip left in the union was two faces enclosing no volume
+  (`Invalid`). If nothing else is kept, the result is `Empty`.
 - Healing: adjacent faces on the same surface with the same orientation are merged by retracing
   without the edges between them (left apart when that fails, as for a ring around a periodic
   surface), their refitted pcurves untangled and sharpened as a split face's are, since a sliver

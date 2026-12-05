@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use caditor_geometry::{Aabb2, Point3};
+use caditor_geometry::{Aabb, Aabb2, Point3};
 
 use crate::{
     boolean::{
@@ -20,6 +20,7 @@ use crate::{
 
 const PARAMETER_MATCH: f64 = 1e-9;
 const PERIOD_SLACK: f64 = 1e-9;
+const SPECK: f64 = 4.0 * TOLERANCE;
 
 pub(super) type Uses = BTreeMap<usize, Vec<(usize, Sense)>>;
 
@@ -159,10 +160,93 @@ pub(super) fn heal(
     part_seams(arrangement, &mut kept)?;
     check_closed(arrangement, &kept)?;
 
+    let kept = without_specks(arrangement, kept);
+
+    if kept.is_empty() {
+        return Err(BooleanError::Empty);
+    }
+
     let mut faces = merge_faces(arrangement, kept)?;
 
     heal_edges(arrangement, &mut faces)?;
     Ok(faces)
+}
+
+fn join_shells(parents: &mut [usize], first: usize, second: usize) {
+    let (a, b) = (root(parents, first), root(parents, second));
+    if let Some(slot) = parents.get_mut(a.max(b)) {
+        *slot = a.min(b);
+    }
+}
+
+fn without_specks(arrangement: &Arrangement, faces: Vec<KeptFace>) -> Vec<KeptFace> {
+    let mut parents: Vec<usize> = (0..faces.len()).collect();
+
+    for list in uses(&faces).values() {
+        for pair in list.windows(2) {
+            if let [(first, _), (second, _)] = pair {
+                join_shells(&mut parents, *first, *second);
+            }
+        }
+    }
+
+    let mut shells: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+
+    for index in 0..faces.len() {
+        shells.entry(root(&parents, index)).or_default().push(index);
+    }
+
+    let specks: BTreeSet<usize> = shells
+        .into_values()
+        .filter(|members| is_speck(arrangement, &faces, members))
+        .flatten()
+        .collect();
+
+    if specks.is_empty() {
+        return faces;
+    }
+    faces
+        .into_iter()
+        .enumerate()
+        .filter(|(index, _)| !specks.contains(index))
+        .map(|(_, face)| face)
+        .collect()
+}
+
+fn is_speck(arrangement: &Arrangement, faces: &[KeptFace], members: &[usize]) -> bool {
+    let shell: Vec<&KeptFace> = members
+        .iter()
+        .filter_map(|index| faces.get(*index))
+        .collect();
+
+    if shell.iter().any(|face| encloses(&face.surface)) {
+        return false;
+    }
+
+    let mut bounds: Option<Aabb> = None;
+
+    for coedge in shell
+        .iter()
+        .flat_map(|face| &face.fragment.loops)
+        .flat_map(|traced| &traced.coedges)
+    {
+        let Some((curve, data)) = arrangement.curve(coedge.half_edge.piece) else {
+            continue;
+        };
+
+        let piece = curve.bounding_box(data.interval);
+        let grown = bounds.map_or(piece, |bounds| bounds.union(piece));
+
+        if grown.diagonal() > SPECK {
+            return false;
+        }
+        bounds = Some(grown);
+    }
+    bounds.is_some()
+}
+
+fn encloses(surface: &Surface) -> bool {
+    surface.u_period().is_some() && (surface.v_period().is_some() || surface.poles().len() == 2)
 }
 
 fn continuous(first: &KeptFace, second: &KeptFace) -> bool {
