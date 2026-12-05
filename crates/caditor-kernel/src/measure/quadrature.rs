@@ -7,38 +7,68 @@ use crate::{interval::Interval, tally};
 pub(crate) const COMPONENTS: usize = 11;
 pub(crate) type Values = [f64; COMPONENTS];
 
-const KRONROD_NODES: [f64; 8] = [
-    0.991_455_371_120_812_6,
-    0.949_107_912_342_758_5,
-    0.864_864_423_359_769_1,
-    0.741_531_185_599_394_5,
-    0.586_087_235_467_691_1,
-    0.405_845_151_377_397_2,
-    0.207_784_955_007_898_48,
-    0.0,
-];
-const KRONROD_WEIGHTS: [f64; 8] = [
-    0.022_935_322_010_529_224,
-    0.063_092_092_629_978_56,
-    0.104_790_010_322_250_19,
-    0.140_653_259_715_525_92,
-    0.169_004_726_639_267_9,
-    0.190_350_578_064_785_42,
-    0.204_432_940_075_298_89,
-    0.209_482_141_084_727_82,
-];
-const GAUSS_WEIGHTS: [f64; 8] = [
-    0.0,
-    0.129_484_966_168_869_7,
-    0.0,
-    0.279_705_391_489_276_64,
-    0.0,
-    0.381_830_050_505_118_9,
-    0.0,
-    0.417_959_183_673_469_4,
-];
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Kronrod {
+    nodes: &'static [f64],
+    weights: &'static [f64],
+    gauss_weights: &'static [f64],
+}
+
+impl Kronrod {
+    pub(crate) const fn evaluations(&self) -> usize {
+        (2 * self.nodes.len()).saturating_sub(1)
+    }
+}
+
+pub(crate) const KRONROD_15: Kronrod = Kronrod {
+    nodes: &[
+        0.991_455_371_120_812_6,
+        0.949_107_912_342_758_5,
+        0.864_864_423_359_769_1,
+        0.741_531_185_599_394_5,
+        0.586_087_235_467_691_1,
+        0.405_845_151_377_397_2,
+        0.207_784_955_007_898_48,
+        0.0,
+    ],
+    weights: &[
+        0.022_935_322_010_529_224,
+        0.063_092_092_629_978_56,
+        0.104_790_010_322_250_19,
+        0.140_653_259_715_525_92,
+        0.169_004_726_639_267_9,
+        0.190_350_578_064_785_42,
+        0.204_432_940_075_298_89,
+        0.209_482_141_084_727_82,
+    ],
+    gauss_weights: &[
+        0.0,
+        0.129_484_966_168_869_7,
+        0.0,
+        0.279_705_391_489_276_64,
+        0.0,
+        0.381_830_050_505_118_9,
+        0.0,
+        0.417_959_183_673_469_4,
+    ],
+};
+pub(crate) const KRONROD_7: Kronrod = Kronrod {
+    nodes: &[
+        0.960_491_268_708_020_3,
+        0.774_596_669_241_483_4,
+        0.434_243_749_346_802_56,
+        0.0,
+    ],
+    weights: &[
+        0.104_656_226_026_467_27,
+        0.268_488_089_868_333_44,
+        0.401_397_414_775_962_2,
+        0.450_916_538_658_474_14,
+    ],
+    gauss_weights: &[0.0, 0.555_555_555_555_555_6, 0.0, 0.888_888_888_888_888_8],
+};
 const MAX_DEPTH: usize = 30;
-pub(crate) const KRONROD_EVALUATIONS: usize = 15;
+pub(crate) const KRONROD_EVALUATIONS: usize = KRONROD_15.evaluations();
 const MAX_STEPS: usize = 4096;
 const SLIVER: f64 = 1e-9;
 const PARAMETER_ROUNDING: f64 = 8.0 * f64::EPSILON;
@@ -127,7 +157,11 @@ struct Estimate {
     rounding: Values,
 }
 
-fn estimate(piece: Interval, integrand: &mut impl FnMut(f64) -> Values) -> Estimate {
+fn estimate(
+    rule: &Kronrod,
+    piece: Interval,
+    integrand: &mut impl FnMut(f64) -> Values,
+) -> Estimate {
     let half = 0.5 * piece.length();
     let middle = piece.middle();
     let mut kronrod = [0.0; COMPONENTS];
@@ -136,8 +170,11 @@ fn estimate(piece: Interval, integrand: &mut impl FnMut(f64) -> Values) -> Estim
     let mut least = [f64::INFINITY; COMPONENTS];
     let mut most = [f64::NEG_INFINITY; COMPONENTS];
 
-    for ((node, kronrod_weight), gauss_weight) in
-        KRONROD_NODES.iter().zip(KRONROD_WEIGHTS).zip(GAUSS_WEIGHTS)
+    for ((node, kronrod_weight), gauss_weight) in rule
+        .nodes
+        .iter()
+        .zip(rule.weights.iter().copied())
+        .zip(rule.gauss_weights.iter().copied())
     {
         let mut take = |values: Values| {
             add(&mut kronrod, &values, kronrod_weight);
@@ -178,6 +215,16 @@ pub(crate) fn integrate(
     pieces: impl IntoIterator<Item = Interval>,
     tolerance: &Tolerance,
     budget: &Budget,
+    integrand: impl FnMut(f64) -> Values,
+) -> Quadrature {
+    integrate_by(&KRONROD_15, pieces, tolerance, budget, integrand)
+}
+
+pub(crate) fn integrate_by(
+    rule: &Kronrod,
+    pieces: impl IntoIterator<Item = Interval>,
+    tolerance: &Tolerance,
+    budget: &Budget,
     mut integrand: impl FnMut(f64) -> Values,
 ) -> Quadrature {
     let mut values = [0.0; COMPONENTS];
@@ -192,14 +239,14 @@ pub(crate) fn integrate(
     let mut peak_density: Values = [0.0; COMPONENTS];
 
     while let Some((piece, depth)) = pending.pop() {
-        if !budget.spend(KRONROD_EVALUATIONS) {
+        if !budget.spend(rule.evaluations()) {
             return Quadrature {
                 values,
                 converged: false,
             };
         }
 
-        let found = estimate(piece, &mut integrand);
+        let found = estimate(rule, piece, &mut integrand);
         let finite = found.kronrod.iter().all(|value| value.is_finite());
 
         if !finite {

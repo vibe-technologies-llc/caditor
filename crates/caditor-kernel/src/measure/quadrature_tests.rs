@@ -1,7 +1,10 @@
 use caditor_geometry::{Maths, Vector3};
 
-use super::quadrature::{QUARTIC_RULE, gauss_legendre, mean_length};
-use crate::numeric::GAUSS_LEGENDRE;
+use super::quadrature::{
+    Budget, COMPONENTS, KRONROD_7, KRONROD_15, Kronrod, QUARTIC_RULE, Quadrature, Tolerance,
+    gauss_legendre, integrate_by, mean_length,
+};
+use crate::{interval::Interval, numeric::GAUSS_LEGENDRE};
 
 const EXACT: f64 = 1e-14;
 
@@ -132,4 +135,54 @@ fn the_mean_length_of_a_normal_along_its_own_line_is_exact() {
     );
     assert_mean_length(Vector3::ZERO, Vector3::new(0.0, 0.0, -2.0), 1.0);
     assert_mean_length(Vector3::ZERO, Vector3::ZERO, 0.0);
+}
+
+fn monomial_estimate(rule: &Kronrod, power: usize, floor: f64) -> Quadrature {
+    let tolerance = Tolerance {
+        relative: 0.0,
+        scales: [1.0; COMPONENTS],
+        floor: [floor; COMPONENTS],
+        noise: 0.0,
+    };
+    let budget = Budget::new(rule.evaluations());
+    integrate_by(rule, Interval::new(-1.0, 1.0), &tolerance, &budget, |at| {
+        [at.powi(power as i32); COMPONENTS]
+    })
+}
+
+#[test]
+fn kronrod_pairs_settle_at_once_where_their_gauss_rule_is_exact_and_are_exact_beyond() {
+    for (rule, gauss_points) in [(KRONROD_7, 3), (KRONROD_15, 7)] {
+        assert_eq!(rule.evaluations(), 2 * gauss_points + 1);
+
+        for power in 0..2 * gauss_points {
+            let found = monomial_estimate(&rule, power, EXACT);
+
+            assert!(found.converged, "{gauss_points} points on x^{power}");
+            assert!(
+                found
+                    .values
+                    .iter()
+                    .all(|value| (value - monomial_integral(power)).abs() <= EXACT),
+                "{gauss_points} points on x^{power}: {:?}",
+                found.values
+            );
+        }
+
+        assert!(!monomial_estimate(&rule, 2 * gauss_points, EXACT).converged);
+
+        for power in 2 * gauss_points..3 * gauss_points + 2 {
+            let found = monomial_estimate(&rule, power, 1.0);
+
+            assert!(
+                found
+                    .values
+                    .iter()
+                    .all(|value| (value - monomial_integral(power)).abs() <= EXACT),
+                "{} points on x^{power}: {:?}",
+                rule.evaluations(),
+                found.values
+            );
+        }
+    }
 }

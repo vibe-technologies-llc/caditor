@@ -259,7 +259,7 @@ fn a_threaded_m4_shaft_measures_exactly_in_few_evaluations() {
 
     let expected =
         PI * radius * radius * length - groove_per_length(&form, form.root_radius, radius) * length;
-    let found = measured_exactly("M4x20", &threaded, 650_000);
+    let found = measured_exactly("M4x20", &threaded, 350_000);
 
     assert_close("M4x20", found.volume, expected, THREAD_REFERENCE);
 }

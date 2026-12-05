@@ -408,7 +408,14 @@ paths:
   5e-11 of its volume, so neighbours may strip in different directions. The boundary integral is
   adaptive Gauss–Kronrod (`quadrature.rs`, 15 points, bisecting until the 7-point error is within a
   relative tolerance of its own magnitude or an absolute floor scaled to the body), and so is a
-  strip across a direction where the surface is not polynomial; both are broken at quarter turns,
+  strip across a direction where the surface is not polynomial. Along an intersection curve the
+  boundary takes the 7-point pair instead (`KRONROD_7`, Kronrod's extension of 3-point Gauss, the
+  same tests on its 3-point error): each marched piece is a short Hermite cubic, on which the
+  3-point error already meets the tolerance, so a piece settles at 7 evaluations, and a strip at
+  each, instead of 15. On the M4×20 shaft every crest-edge piece settles at once and its volume is
+  unchanged to the last digit; the lenses of a sphere in a torus's inner equator
+  (`boolean/tests.rs`) come out at most 2e-14 mm³ from the 15-point ones, inside the boundary
+  floor, in about half the evaluations. Either integral is broken at quarter turns,
   curve and surface knots and where a boundary crosses a knot line, so each piece is smooth. A
   boundary running along a knot line within `KINK_SLACK` (a pipe's seam on its periodic knot)
   crosses nothing, and breaks within `SLIVER` (1e-9 of the range) of an end or of each other merge,
@@ -450,8 +457,8 @@ paths:
   over less than 1e-9 of its parameter there, and those pieces bisected to the parameter's last
   bit, spent the budget and left the lens to its mesh. Every evaluation is counted in the `tally`:
   `measure/swept_tests.rs` holds a 1 mm round pipe along three helix turns to 800 thousand (about
-  751), along three turns of a flat spiral to 1.6 million (1.5) and a threaded M4×20 shaft to 650
-  thousand (615), none meshed, the pipes' volumes within 1e-6 of their analytic ones (the path's own
+  751), along three turns of a flat spiral to 1.6 million (1.5) and a threaded M4×20 shaft to 350
+  thousand (317), none meshed, the pipes' volumes within 1e-6 of their analytic ones (the path's own
   approximation) and their volumes and areas within 1e-10 of a tensor Gauss rule over their faces'
   knot cells, the shaft within 1e-6 of the analytic groove. `mass_properties_tessellating` takes a
   sampling tolerance and tessellates only when some face does not converge (failure is

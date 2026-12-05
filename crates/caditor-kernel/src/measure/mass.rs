@@ -5,8 +5,8 @@ use caditor_geometry::{Aabb, Point2, Point3, Vector2, Vector3};
 use super::{
     MeasureError,
     quadrature::{
-        self, Budget, COMPONENTS, KRONROD_EVALUATIONS, QUARTIC_RULE, Quadrature, Tolerance, Values,
-        scaled,
+        self, Budget, COMPONENTS, KRONROD_7, KRONROD_15, KRONROD_EVALUATIONS, QUARTIC_RULE,
+        Quadrature, Tolerance, Values, scaled,
     },
 };
 use crate::{
@@ -426,7 +426,12 @@ fn boundary_integral(
 
     let mut strips_converged = true;
 
-    let found = quadrature::integrate(
+    let rule = match curve {
+        Curve::Intersection(_) => &KRONROD_7,
+        Curve::Line(_) | Curve::Circle(_) | Curve::Ellipse(_) | Curve::BSpline(_) => &KRONROD_15,
+    };
+    let found = quadrature::integrate_by(
+        rule,
         quadrature::pieces(range, breaks),
         &frame.boundary,
         budget,
