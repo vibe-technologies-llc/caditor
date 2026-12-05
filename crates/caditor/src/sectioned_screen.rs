@@ -19,6 +19,10 @@ impl<S: Screen> Screen for SectionedScreen<'_, S> {
         self.screen.to_sketch(point)
     }
 
+    fn reach_on_sketch(&self, centre: Vector2, radius: f64) -> Option<(Point2, Point2)> {
+        self.screen.reach_on_sketch(centre, radius)
+    }
+
     fn is_shown(&self, point: Point2) -> bool {
         !is_cut_away(self.section, self.plane.to_world(point), self.slack)
     }

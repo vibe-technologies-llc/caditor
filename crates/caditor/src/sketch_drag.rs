@@ -18,6 +18,7 @@ use crate::{
     inference::Inferences,
     sketch_handles::wrapped,
     snap::{self, HELD_POINT_PULL, Hold, POINT_TOLERANCE, Pointer, Screen, Target},
+    snap_index::SnapIndex,
     tracking::{self, Acquired, Landing, ShownOutlines, Tracks},
 };
 
@@ -283,7 +284,7 @@ impl Grab {
     pub fn follow(
         &mut self,
         cursor: Point2,
-        snapping: Option<(&Sketch, &impl Screen)>,
+        snapping: Option<(&Sketch, Option<&SnapIndex>, &impl Screen)>,
         hold: Option<Hold>,
         grid: Option<f64>,
     ) -> Option<DragCommand> {
@@ -297,10 +298,10 @@ impl Grab {
         }
 
         let offset = cursor - self.from;
-        let landed = snapping.and_then(|(sketch, screen)| {
+        let landed = snapping.and_then(|(sketch, index, screen)| {
             Some((
                 sketch,
-                self.snapper_landing(sketch, screen, offset, hold, grid)?,
+                self.snapper_landing((sketch, index), screen, offset, hold, grid)?,
             ))
         });
 
@@ -338,7 +339,7 @@ impl Grab {
 
     fn snapper_landing(
         &self,
-        sketch: &Sketch,
+        (sketch, index): (&Sketch, Option<&SnapIndex>),
         screen: &impl Screen,
         offset: Vector2,
         hold: Option<Hold>,
@@ -356,7 +357,7 @@ impl Grab {
 
         let by_handle = pointer_at(from).and_then(|pointer| {
             let landing = tracking::land(
-                sketch,
+                (sketch, index),
                 screen,
                 pointer,
                 (&self.acquired, &ignored),
@@ -388,18 +389,25 @@ impl Grab {
             .collect();
         let moving: BTreeSet<EntityId> = ignored.iter().copied().collect();
 
-        let by_other =
-            snap::nearest_moved(sketch, screen, &moved, &moving, reach, hold, self.inferred)
-                .and_then(|(point, snapped)| {
-                    let (_, original) = points.iter().find(|(each, _)| *each == point)?;
-                    let landing = Landing {
-                        position: snapped.position,
-                        target: Some(snapped.target),
-                        tracks: Tracks::default(),
-                        on_grid: false,
-                    };
-                    Some((point, *original, landing))
-                });
+        let by_other = snap::nearest_moved(
+            (sketch, index),
+            screen,
+            &moved,
+            &moving,
+            reach,
+            hold,
+            self.inferred,
+        )
+        .and_then(|(point, snapped)| {
+            let (_, original) = points.iter().find(|(each, _)| *each == point)?;
+            let landing = Landing {
+                position: snapped.position,
+                target: Some(snapped.target),
+                tracks: Tracks::default(),
+                on_grid: false,
+            };
+            Some((point, *original, landing))
+        });
         by_other
             .or_else(|| by_handle.map(|(_, landing)| (handle, from, landing)))
             .or_else(|| {
@@ -418,14 +426,14 @@ impl Grab {
         &mut self,
         (circle, centre, radius): (EntityId, Point2, f64),
         cursor: Point2,
-        snapping: Option<(&Sketch, &impl Screen)>,
+        snapping: Option<(&Sketch, Option<&SnapIndex>, &impl Screen)>,
         hold: Option<Hold>,
     ) -> Option<DragCommand> {
         let wanted = self.cursor_radius(centre, radius, cursor);
 
         self.guides = Vec::new();
         self.outlines.keep_none();
-        self.landing = snapping.and_then(|(sketch, screen)| {
+        self.landing = snapping.and_then(|(sketch, index, screen)| {
             let Some(Entity::Circle { center, .. }) = sketch.entity(circle) else {
                 return None;
             };
@@ -444,7 +452,7 @@ impl Grab {
             };
 
             let snapped = snap::point_within(
-                sketch,
+                (sketch, index),
                 screen,
                 pointer,
                 &[*center],
@@ -1765,7 +1773,7 @@ mod tests {
 
         let Some(DragCommand::Move { drags, .. }) = grab.follow(
             Point2::new(30.05, 40.02),
-            Some((&sketch, &Scaled(10.0))),
+            Some((&sketch, None, &Scaled(10.0))),
             None,
             None,
         ) else {
@@ -1789,7 +1797,7 @@ mod tests {
 
         let Some(DragCommand::Move { drags, .. }) = grab.follow(
             Point2::new(60.0, 0.0),
-            Some((&sketch, &Scaled(10.0))),
+            Some((&sketch, None, &Scaled(10.0))),
             None,
             None,
         ) else {
@@ -1812,9 +1820,12 @@ mod tests {
         let mut grab = Grab::of(&sketch, feature(), circle, &[], Point2::new(1001.0, 0.0)).unwrap();
         let screen = Scaled(10.0);
 
-        let Some(DragCommand::Move { drags, .. }) =
-            grab.follow(Point2::new(2.05, 0.0), Some((&sketch, &screen)), None, None)
-        else {
+        let Some(DragCommand::Move { drags, .. }) = grab.follow(
+            Point2::new(2.05, 0.0),
+            Some((&sketch, None, &screen)),
+            None,
+            None,
+        ) else {
             panic!("the radius is dragged");
         };
 
@@ -2182,7 +2193,7 @@ mod tests {
 
         let command = grab.follow(
             Point2::new(1.0, 5.05),
-            Some((&sketch, &Scaled(10.0))),
+            Some((&sketch, None, &Scaled(10.0))),
             None,
             None,
         );
@@ -2644,7 +2655,7 @@ mod tests {
 
         for step in 1..=10 {
             let cursor = Point2::new(4.0 + 0.15 * f64::from(step), 3.0);
-            let command = grab.follow(cursor, Some((&sketch, &Scaled(10.0))), None, None);
+            let command = grab.follow(cursor, Some((&sketch, None, &Scaled(10.0))), None, None);
 
             assert_eq!(
                 command,
@@ -2740,7 +2751,7 @@ mod tests {
 
         let command = grab.follow(
             Point2::new(10.3, 9.8),
-            Some((&sketch, &Scaled(10.0))),
+            Some((&sketch, None, &Scaled(10.0))),
             None,
             None,
         );
@@ -2787,7 +2798,7 @@ mod tests {
 
         let Some(DragCommand::Move { drags, .. }) = grab.follow(
             Point2::new(28.05, 20.02),
-            Some((&sketch, &Scaled(10.0))),
+            Some((&sketch, None, &Scaled(10.0))),
             None,
             None,
         ) else {
@@ -2833,7 +2844,7 @@ mod tests {
 
         let Some(DragCommand::Move { drags, .. }) = grab.follow(
             Point2::new(21.05, 20.02),
-            Some((&sketch, &Scaled(10.0))),
+            Some((&sketch, None, &Scaled(10.0))),
             None,
             None,
         ) else {
@@ -2881,7 +2892,7 @@ mod tests {
 
         grab.follow(
             Point2::new(21.0, 20.0),
-            Some((&sketch, &screen)),
+            Some((&sketch, None, &screen)),
             None,
             None,
         );
@@ -2916,7 +2927,7 @@ mod tests {
 
         grab.follow(
             Point2::new(21.0, 20.0),
-            Some((&sketch, &screen)),
+            Some((&sketch, None, &screen)),
             None,
             None,
         );
@@ -2946,7 +2957,7 @@ mod tests {
 
         grab.follow(
             Point2::new(20.0, 10.2),
-            Some((&sketch, &Scaled(10.0))),
+            Some((&sketch, None, &Scaled(10.0))),
             None,
             None,
         );
@@ -2978,7 +2989,7 @@ mod tests {
 
         free.follow(
             Point2::new(20.0, 10.2),
-            None::<(&Sketch, &Scaled)>,
+            None::<(&Sketch, Option<&SnapIndex>, &Scaled)>,
             None,
             None,
         );
@@ -2998,7 +3009,7 @@ mod tests {
 
         grab.follow(
             Point2::new(11.2, 9.3),
-            Some((&sketch, &Scaled(10.0))),
+            Some((&sketch, None, &Scaled(10.0))),
             Some(hold),
             None,
         );

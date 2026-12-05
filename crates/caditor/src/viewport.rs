@@ -94,6 +94,7 @@ use crate::{
     sketch_placement::{DatumTarget, FaceChoice},
     sketch_status, sketch_toolbar, sketch_tools,
     snap::{Accept, Hold, Pointer, Screen, Target},
+    snap_index::{self, SnapIndex},
     snapshot, solid_tools, split_face_tools,
     start_card::{self, Start, StartCard},
     symmetric_drawing::{self, Mirror, Symmetry},
@@ -284,6 +285,10 @@ impl Screen for SketchScreen {
         let ray = self.view.ray_through(point * self.pixels_per_point)?;
         let distance = ray.intersect_plane(&self.plane)?;
         within_reach(self.plane.to_local(ray.at(distance)))
+    }
+
+    fn reach_on_sketch(&self, centre: Vector2, radius: f64) -> Option<(Point2, Point2)> {
+        snap_index::reach_through_corners(self, centre, radius)
     }
 }
 
@@ -3149,7 +3154,7 @@ impl ViewportState {
             Some(PrimaryDrag::Grab(grab)) => {
                 let snapping = grab_snapping
                     .as_ref()
-                    .map(|(sketch, screen)| (&**sketch, screen));
+                    .map(|(sketch, index, screen)| (&**sketch, index.as_deref(), screen));
                 if let Some(command) =
                     sketch_cursor.and_then(|at| grab.follow(at, snapping, hold, grid))
                 {
@@ -3661,7 +3666,7 @@ impl ViewportState {
         &self,
         model: &'a Model,
         feature: FeatureId,
-    ) -> Option<(Displayed<'a>, SketchScreen)> {
+    ) -> Option<(Displayed<'a>, Option<Arc<SnapIndex>>, SketchScreen)> {
         if self.placing_freely || !(self.snapping || self.snap_held) {
             return None;
         }
@@ -3669,7 +3674,7 @@ impl ViewportState {
         let owner = model.document().feature(feature)?;
         let sketch = model.displayed_sketch(owner)?;
         let screen = self.sketch_screen(sketch.plane())?;
-        Some((sketch, screen))
+        Some((sketch, model.displayed_snap_index(owner), screen))
     }
 
     fn snap_grid_spacing(&self) -> Option<f64> {
@@ -4098,7 +4103,14 @@ impl ViewportState {
                     pixels_per_point: scale,
                 };
 
-                self.drawing.hover(&sketch, &screen, pointer);
+                let index = editing
+                    .feature()
+                    .filter(|_| self.drawing.is_active())
+                    .and_then(|feature| model.document().feature(feature))
+                    .and_then(|feature| model.displayed_snap_index(feature));
+
+                self.drawing
+                    .hover((&sketch, index.as_deref()), &screen, pointer);
                 self.body_hovered = self.body_hover(editing, &sketch, &screen, pointer);
                 self.trimming.hover(&sketch, &screen, pointer);
 

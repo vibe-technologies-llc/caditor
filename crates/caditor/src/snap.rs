@@ -13,6 +13,7 @@ use caditor_sketch::{
 use crate::{
     body_snap::{BodySnaps, BodyTarget},
     inference::{Inference, Inferences},
+    snap_index::{Scope, SnapIndex},
 };
 
 pub const POINT_TOLERANCE: f64 = 8.0;
@@ -40,6 +41,10 @@ pub trait Screen {
 
     fn kept(&self, from: Point2, to: Point2) -> Option<(Point2, Point2)> {
         Some((from, to))
+    }
+
+    fn reach_on_sketch(&self, _centre: Vector2, _radius: f64) -> Option<(Point2, Point2)> {
+        None
     }
 }
 
@@ -377,6 +382,7 @@ pub fn resolve(
         extended,
         ignored,
         bodies: None,
+        index: None,
         inferred: Inferences::default(),
     };
     resolve_inferring(sketch, screen, pointer, lookup)
@@ -393,15 +399,17 @@ pub fn resolve_inferring(
         accept,
         extended,
         ignored,
+        index,
         inferred,
         ..
     } = lookup;
+    let scope = Scope::around(index, sketch, screen, [(pointer.screen, SCOPE_REACH)]);
 
     let nearest = |candidates: Vec<Snapped>, tolerance: f64| {
         nearest_within(candidates, screen, pointer, ignored, inferred, tolerance)
             .map(|(_, candidate)| candidate)
     };
-    let near_curves = LazyCell::new(|| curves(sketch, pointer.sketch));
+    let near_curves = LazyCell::new(|| curves(sketch, &scope, pointer.sketch));
     let crossings_near = LazyCell::new(|| {
         if inferred.allows(Inference::Intersection) {
             intersections(sketch, near_curves.as_slice(), screen, pointer, ignored)
@@ -410,18 +418,18 @@ pub fn resolve_inferring(
         }
     });
     nearest(pending_snaps(pending), POINT_TOLERANCE)
-        .or_else(|| nearest(accepted_points(sketch, accept), POINT_TOLERANCE))
+        .or_else(|| nearest(accepted_points(sketch, &scope, accept), POINT_TOLERANCE))
         .or_else(|| match accept {
-            Accept::Anything => nearest(midpoints(sketch), POINT_TOLERANCE)
+            Accept::Anything => nearest(midpoints(sketch, &scope), POINT_TOLERANCE)
                 .or_else(|| {
                     nearest(
-                        centres(sketch, &|id| ignored.contains(&id)),
+                        scope.centres(sketch, &|id| ignored.contains(&id)),
                         POINT_TOLERANCE,
                     )
                 })
                 .or_else(|| nearest(crossings_near.to_vec(), POINT_TOLERANCE))
-                .or_else(|| nearest(quadrants(sketch), POINT_TOLERANCE))
-                .or_else(|| nearest(axis_ends(sketch), POINT_TOLERANCE)),
+                .or_else(|| nearest(quadrants(sketch, &scope), POINT_TOLERANCE))
+                .or_else(|| nearest(axis_ends(sketch, &scope), POINT_TOLERANCE)),
             Accept::Points | Accept::OnCircle { .. } => None,
         })
         .or_else(|| match accept {
@@ -438,12 +446,12 @@ pub fn resolve_inferring(
                             .collect::<Vec<_>>()
                     };
                     nearest(
-                        along(accepted_points(sketch, accept)),
+                        along(accepted_points(sketch, &scope, accept)),
                         POINT_PULL_ALONG_CURVE,
                     )
-                    .or_else(|| nearest(along(midpoints(sketch)), POINT_PULL_ALONG_CURVE))
+                    .or_else(|| nearest(along(midpoints(sketch, &scope)), POINT_PULL_ALONG_CURVE))
                     .or_else(|| nearest(along(crossings_near.to_vec()), POINT_PULL_ALONG_CURVE))
-                    .or_else(|| nearest(along(quadrants(sketch)), POINT_PULL_ALONG_CURVE))
+                    .or_else(|| nearest(along(quadrants(sketch, &scope)), POINT_PULL_ALONG_CURVE))
                     .unwrap_or(on_curve)
                 })
                 .or_else(|| {
@@ -454,7 +462,7 @@ pub fn resolve_inferring(
                 }),
             Accept::Points => None,
             Accept::OnCircle { center, radius } => {
-                nearest(crossings(sketch, center, radius), CURVE_TOLERANCE)
+                nearest(crossings(sketch, &scope, center, radius), CURVE_TOLERANCE)
             }
         })
 }
@@ -466,6 +474,7 @@ pub struct Lookup<'a> {
     pub extended: &'a [EntityId],
     pub ignored: &'a [EntityId],
     pub bodies: Option<&'a BodySnaps>,
+    pub index: Option<&'a SnapIndex>,
     pub inferred: Inferences,
 }
 
@@ -488,6 +497,12 @@ pub fn held(
     grid: Option<f64>,
 ) -> Option<Held> {
     let crossing = grid.and_then(|spacing| grid_crossing(spacing, screen, pointer));
+    let scope = Scope::around(
+        lookup.index,
+        sketch,
+        screen,
+        [(pointer.screen, SCOPE_REACH)],
+    );
     let pull = |widest: f64| crossing.map_or(widest, |(offset, _)| widest.min(offset));
     let nearest = |candidates: Vec<Snapped>, tolerance: f64| {
         nearest_within(
@@ -502,14 +517,14 @@ pub fn held(
     };
     let mut point_like = pending_snaps(lookup.pending);
 
-    point_like.extend(accepted_points(sketch, lookup.accept));
+    point_like.extend(accepted_points(sketch, &scope, lookup.accept));
 
     let curve_like = match lookup.accept {
         Accept::Anything => {
-            point_like.extend(midpoints(sketch));
-            point_like.extend(centres(sketch, &|id| lookup.ignored.contains(&id)));
+            point_like.extend(midpoints(sketch, &scope));
+            point_like.extend(scope.centres(sketch, &|id| lookup.ignored.contains(&id)));
 
-            let mut curve_like = curves(sketch, pointer.sketch);
+            let mut curve_like = curves(sketch, &scope, pointer.sketch);
 
             if lookup.inferred.allows(Inference::Intersection) {
                 point_like.extend(intersections(
@@ -520,13 +535,13 @@ pub fn held(
                     lookup.ignored,
                 ));
             }
-            point_like.extend(quadrants(sketch));
-            point_like.extend(axis_ends(sketch));
+            point_like.extend(quadrants(sketch, &scope));
+            point_like.extend(axis_ends(sketch, &scope));
             curve_like.extend(extensions(sketch, lookup.extended, pointer.sketch));
             curve_like
         }
         Accept::Points => Vec::new(),
-        Accept::OnCircle { center, radius } => crossings(sketch, center, radius),
+        Accept::OnCircle { center, radius } => crossings(sketch, &scope, center, radius),
     };
     let on_grid = |snapped: Snapped| {
         let combined = grid
@@ -642,12 +657,12 @@ fn pending_snaps(pending: &[(usize, Point2)]) -> Vec<Snapped> {
         .collect()
 }
 
-fn accepted_points(sketch: &Sketch, accept: Accept) -> Vec<Snapped> {
-    points_where(sketch, &|position| accept.at(position))
+fn accepted_points(sketch: &Sketch, scope: &Scope, accept: Accept) -> Vec<Snapped> {
+    points_where(sketch, scope, &|position| accept.at(position))
 }
 
 pub fn point_within(
-    sketch: &Sketch,
+    (sketch, index): (&Sketch, Option<&SnapIndex>),
     screen: &impl Screen,
     pointer: Pointer,
     ignored: &[EntityId],
@@ -655,8 +670,9 @@ pub fn point_within(
     tolerance: f64,
     wanted: &impl Fn(Point2) -> bool,
 ) -> Option<Snapped> {
+    let scope = Scope::around(index, sketch, screen, [(pointer.screen, tolerance)]);
     nearest_within(
-        points_where(sketch, wanted),
+        points_where(sketch, &scope, wanted),
         screen,
         pointer,
         ignored,
@@ -692,26 +708,28 @@ pub fn on_circle(center: Point2, radius: f64, point: Point2) -> bool {
 }
 
 pub fn points(sketch: &Sketch) -> Vec<Snapped> {
-    points_where(sketch, &|_| true)
+    points_where(sketch, &Scope::whole(), &|_| true)
 }
 
-fn points_where(sketch: &Sketch, wanted: &impl Fn(Point2) -> bool) -> Vec<Snapped> {
+fn points_where(sketch: &Sketch, scope: &Scope, wanted: &impl Fn(Point2) -> bool) -> Vec<Snapped> {
     let origin = Snapped {
         position: Point2::ZERO,
         target: Target::Point(EntityId::ORIGIN),
     };
-    let drawn = sketch.entities().filter_map(|(id, entity)| match entity {
-        Entity::Point(position) => Some(Snapped {
-            position: *position,
-            target: Target::Point(id),
-        }),
-        Entity::Line { .. }
-        | Entity::Circle { .. }
-        | Entity::Arc { .. }
-        | Entity::Spline { .. }
-        | Entity::Ellipse { .. }
-        | Entity::EllipticalArc { .. } => None,
-    });
+    let drawn = scope
+        .entities(sketch)
+        .filter_map(|(id, entity)| match entity {
+            Entity::Point(position) => Some(Snapped {
+                position: *position,
+                target: Target::Point(id),
+            }),
+            Entity::Line { .. }
+            | Entity::Circle { .. }
+            | Entity::Arc { .. }
+            | Entity::Spline { .. }
+            | Entity::Ellipse { .. }
+            | Entity::EllipticalArc { .. } => None,
+        });
     std::iter::once(origin)
         .chain(drawn)
         .filter(|snapped| wanted(snapped.position))
@@ -720,6 +738,7 @@ fn points_where(sketch: &Sketch, wanted: &impl Fn(Point2) -> bool) -> Vec<Snappe
 
 const NEAR_CURVE_PIXELS: f64 = 4.0 * POINT_TOLERANCE;
 const MAX_CROSSING_CURVES: usize = 12;
+pub const SCOPE_REACH: f64 = NEAR_CURVE_PIXELS;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Geometry {
@@ -892,13 +911,17 @@ fn middle(sketch: &Sketch, id: EntityId, entity: &Entity) -> Option<Point2> {
     }
 }
 
-fn midpoints(sketch: &Sketch) -> Vec<Snapped> {
-    midpoints_where(sketch, &|_| true)
+fn midpoints(sketch: &Sketch, scope: &Scope) -> Vec<Snapped> {
+    midpoints_where(sketch, scope, &|_| true)
 }
 
-fn midpoints_where(sketch: &Sketch, wanted: &impl Fn(Point2) -> bool) -> Vec<Snapped> {
-    sketch
-        .entities()
+fn midpoints_where(
+    sketch: &Sketch,
+    scope: &Scope,
+    wanted: &impl Fn(Point2) -> bool,
+) -> Vec<Snapped> {
+    scope
+        .entities(sketch)
         .filter_map(|(id, entity)| {
             let position = middle(sketch, id, entity).filter(|position| wanted(*position))?;
             Some(Snapped {
@@ -932,13 +955,17 @@ fn quadrant_points(sketch: &Sketch, curve: EntityId) -> Vec<(Side, Point2)> {
         .collect()
 }
 
-fn quadrants(sketch: &Sketch) -> Vec<Snapped> {
-    quadrants_where(sketch, &|_| true)
+fn quadrants(sketch: &Sketch, scope: &Scope) -> Vec<Snapped> {
+    quadrants_where(sketch, scope, &|_| true)
 }
 
-fn quadrants_where(sketch: &Sketch, wanted: &impl Fn(Point2) -> bool) -> Vec<Snapped> {
-    sketch
-        .entities()
+fn quadrants_where(
+    sketch: &Sketch,
+    scope: &Scope,
+    wanted: &impl Fn(Point2) -> bool,
+) -> Vec<Snapped> {
+    scope
+        .entities(sketch)
         .flat_map(|(curve, entity)| {
             let (Entity::Circle { center, .. } | Entity::Arc { center, .. }) = *entity else {
                 return Vec::new();
@@ -974,13 +1001,17 @@ fn axis_end_points(sketch: &Sketch, curve: EntityId) -> Vec<(EllipseEnd, Point2)
     .collect()
 }
 
-fn axis_ends(sketch: &Sketch) -> Vec<Snapped> {
-    axis_ends_where(sketch, &|_| true)
+fn axis_ends(sketch: &Sketch, scope: &Scope) -> Vec<Snapped> {
+    axis_ends_where(sketch, scope, &|_| true)
 }
 
-fn axis_ends_where(sketch: &Sketch, wanted: &impl Fn(Point2) -> bool) -> Vec<Snapped> {
-    sketch
-        .entities()
+fn axis_ends_where(
+    sketch: &Sketch,
+    scope: &Scope,
+    wanted: &impl Fn(Point2) -> bool,
+) -> Vec<Snapped> {
+    scope
+        .entities(sketch)
         .flat_map(|(curve, entity)| {
             let (Entity::Ellipse { center, major, .. }
             | Entity::EllipticalArc { center, major, .. }) = *entity
@@ -1057,14 +1088,15 @@ pub fn position_of(
 }
 
 pub fn tangents_from(
-    sketch: &Sketch,
+    (sketch, index): (&Sketch, Option<&SnapIndex>),
     screen: &impl Screen,
     pointer: Pointer,
     from: Point2,
 ) -> Option<Snapped> {
+    let scope = Scope::around(index, sketch, screen, [(pointer.screen, POINT_TOLERANCE)]);
     let pointed = |at: Point2| Some(screen.to_screen(at)?.distance(pointer.screen));
-    let round = sketch
-        .entities()
+    let round = scope
+        .entities(sketch)
         .filter_map(|(curve, entity)| {
             let arc = match entity {
                 Entity::Circle { .. } => None,
@@ -1087,8 +1119,8 @@ pub fn tangents_from(
                     target: Target::Tangent(curve),
                 })
         });
-    let elliptic = sketch
-        .entities()
+    let elliptic = scope
+        .entities(sketch)
         .filter_map(|(curve, _)| Some((curve, sketch.ellipse(curve)?)))
         .flat_map(|(curve, ellipse)| {
             touching_ellipse(from, &ellipse)
@@ -1146,13 +1178,14 @@ const TANGENT_CLEARANCE: f64 = 1e-6;
 const MIN_TANGENT_RADIUS: f64 = 1e-6;
 
 pub fn circle_tangents_from(
-    sketch: &Sketch,
+    (sketch, index): (&Sketch, Option<&SnapIndex>),
     screen: &impl Screen,
     pointer: Pointer,
     center: Point2,
     tolerance: f64,
 ) -> Option<Snapped> {
-    curves(sketch, pointer.sketch)
+    let scope = Scope::around(index, sketch, screen, [(pointer.screen, tolerance)]);
+    curves(sketch, &scope, pointer.sketch)
         .into_iter()
         .filter_map(|candidate| {
             let Target::Curve(curve) = candidate.target else {
@@ -1338,7 +1371,27 @@ pub fn outline_through(sketch: &Sketch, piece: EntityId) -> Option<Vec<EntityId>
     )
 }
 
-fn centres(sketch: &Sketch, moving: &impl Fn(EntityId) -> bool) -> Vec<Snapped> {
+#[derive(Clone, Debug, PartialEq)]
+pub struct OutlineCentre {
+    pub snapped: Snapped,
+    members: Vec<EntityId>,
+}
+
+impl OutlineCentre {
+    pub fn moves(&self, moving: &impl Fn(EntityId) -> bool) -> bool {
+        self.members.iter().copied().any(moving)
+    }
+}
+
+pub fn centres(sketch: &Sketch, moving: &impl Fn(EntityId) -> bool) -> Vec<Snapped> {
+    outline_centres(sketch)
+        .into_iter()
+        .filter(|centre| !centre.moves(moving))
+        .map(|centre| centre.snapped)
+        .collect()
+}
+
+pub fn outline_centres(sketch: &Sketch) -> Vec<OutlineCentre> {
     let lines = outline_pieces(sketch);
     let tolerance = joined_tolerance(&lines);
 
@@ -1358,42 +1411,43 @@ fn centres(sketch: &Sketch, moving: &impl Fn(EntityId) -> bool) -> Vec<Snapped> 
             continue;
         };
 
-        if moves(&lines, &outline, moving) {
-            continue;
-        }
-        if outline.len().is_multiple_of(2) {
-            found.extend(symmetric_centre(&lines, &outline, tolerance).map(
-                |(position, corners)| Snapped {
-                    position,
-                    target: Target::Centre {
-                        outline: id,
-                        corners,
-                    },
+        let snapped = if outline.len().is_multiple_of(2) {
+            symmetric_centre(&lines, &outline, tolerance).map(|(position, corners)| Snapped {
+                position,
+                target: Target::Centre {
+                    outline: id,
+                    corners,
                 },
-            ));
+            })
         } else {
-            found.extend(centroid(&lines, &outline).map(|position| Snapped {
+            centroid(&lines, &outline).map(|position| Snapped {
                 position,
                 target: Target::Centroid(id),
-            }));
-        }
+            })
+        };
+
+        found.extend(snapped.map(|snapped| OutlineCentre {
+            snapped,
+            members: members(&lines, &outline),
+        }));
     }
     found
 }
 
-fn moves(lines: &[OutlineLine], steps: &[OutlineStep], moving: &impl Fn(EntityId) -> bool) -> bool {
+fn members(lines: &[OutlineLine], steps: &[OutlineStep]) -> Vec<EntityId> {
     steps
         .iter()
         .filter_map(|step| lines.get(step.piece))
-        .any(|piece| {
-            [piece.id, piece.start.0, piece.end.0]
-                .into_iter()
-                .any(moving)
-        })
+        .flat_map(|piece| [piece.id, piece.start.0, piece.end.0])
+        .collect()
+}
+
+fn moves(lines: &[OutlineLine], steps: &[OutlineStep], moving: &impl Fn(EntityId) -> bool) -> bool {
+    members(lines, steps).into_iter().any(moving)
 }
 
 pub fn nearest_moved(
-    sketch: &Sketch,
+    (sketch, index): (&Sketch, Option<&SnapIndex>),
     screen: &impl Screen,
     moved: &[(EntityId, Pointer)],
     moving: &BTreeSet<EntityId>,
@@ -1411,6 +1465,7 @@ pub fn nearest_moved(
     };
     let mut cells: BTreeMap<_, Vec<_>> = BTreeMap::new();
     let mut window = (Vector2::INFINITY, Vector2::NEG_INFINITY);
+    let mut discs = Vec::with_capacity(moved.len());
     let grid = hold.and_then(|hold| hold.grid);
 
     for (point, pointer) in moved {
@@ -1424,6 +1479,7 @@ pub fn nearest_moved(
             .or_default()
             .push((*point, at, within));
         window = (window.0.min(at - within), window.1.max(at + within));
+        discs.push((at, within));
     }
 
     let is_moving = |id: EntityId| moving.contains(&id);
@@ -1433,12 +1489,13 @@ pub fn nearest_moved(
             .is_some_and(|at| !at.cmplt(window.0).any() && !at.cmpgt(window.1).any())
     };
 
-    let targets = points_where(sketch, &on_screen)
+    let scope = Scope::around(index, sketch, screen, discs);
+    let targets = points_where(sketch, &scope, &on_screen)
         .into_iter()
-        .chain(midpoints_where(sketch, &on_screen))
-        .chain(centres(sketch, &is_moving))
-        .chain(quadrants_where(sketch, &on_screen))
-        .chain(axis_ends_where(sketch, &on_screen))
+        .chain(midpoints_where(sketch, &scope, &on_screen))
+        .chain(scope.centres(sketch, &is_moving))
+        .chain(quadrants_where(sketch, &scope, &on_screen))
+        .chain(axis_ends_where(sketch, &scope, &on_screen))
         .filter(|candidate| inferred.allows_target(candidate.target))
         .filter(|candidate| !candidate.target.involved().any(is_moving));
     let mut nearest: Option<(f64, EntityId, Snapped)> = None;
@@ -1650,7 +1707,7 @@ fn symmetric_centre(
     (symmetric && spread).then_some((centre, (first.0, opposite.0)))
 }
 
-fn curves(sketch: &Sketch, at: Point2) -> Vec<Snapped> {
+fn curves(sketch: &Sketch, scope: &Scope, at: Point2) -> Vec<Snapped> {
     let axes = [
         Snapped {
             position: Point2::new(at.x, 0.0),
@@ -1661,7 +1718,7 @@ fn curves(sketch: &Sketch, at: Point2) -> Vec<Snapped> {
             target: Target::Curve(EntityId::VERTICAL_AXIS),
         },
     ];
-    let drawn = sketch.entities().filter_map(|(id, entity)| {
+    let drawn = scope.entities(sketch).filter_map(|(id, entity)| {
         Some(Snapped {
             position: closest_on(sketch, id, entity, at)?,
             target: Target::Curve(id),
@@ -1742,7 +1799,7 @@ fn closest_on(sketch: &Sketch, id: EntityId, entity: &Entity, at: Point2) -> Opt
     }
 }
 
-fn crossings(sketch: &Sketch, center: Point2, radius: f64) -> Vec<Snapped> {
+fn crossings(sketch: &Sketch, scope: &Scope, center: Point2, radius: f64) -> Vec<Snapped> {
     let axes = [
         (EntityId::HORIZONTAL_AXIS, Point2::ZERO, Point2::X),
         (EntityId::VERTICAL_AXIS, Point2::ZERO, Point2::Y),
@@ -1756,7 +1813,7 @@ fn crossings(sketch: &Sketch, center: Point2, radius: f64) -> Vec<Snapped> {
                 target: Target::Curve(axis),
             })
     });
-    let drawn = sketch.entities().flat_map(|(id, entity)| {
+    let drawn = scope.entities(sketch).flat_map(|(id, entity)| {
         crossings_with(sketch, id, entity, center, radius)
             .into_iter()
             .map(move |position| Snapped {
@@ -2026,6 +2083,7 @@ pub mod tests {
             extended: &[],
             ignored: &[],
             bodies: None,
+            index: None,
             inferred: Inferences::default(),
         };
         held(sketch, &Scaled(10.0), pointer_at(at), lookup, grid)
@@ -2162,6 +2220,7 @@ pub mod tests {
             extended: &[],
             ignored: &[],
             bodies: None,
+            index: None,
             inferred: Inferences::default(),
         };
         let Some(Held::Target(snapped)) = held(
@@ -2197,6 +2256,7 @@ pub mod tests {
             extended: &[],
             ignored: &ignored,
             bodies: None,
+            index: None,
             inferred: Inferences::default(),
         };
         let screen = Scaled(10.0);
@@ -2286,6 +2346,7 @@ pub mod tests {
                 extended: &[],
                 ignored: &[],
                 bodies: None,
+                index: None,
                 inferred,
             };
             resolve_inferring(&sketch, &Scaled(10.0), pointer_at(at), lookup)
@@ -2577,7 +2638,7 @@ pub mod tests {
         let moving = BTreeSet::from([start, end, line]);
 
         let found = nearest_moved(
-            &sketch,
+            (&sketch, None),
             &screen,
             &[
                 (start, pointer_at(Point2::new(0.3, 0.0))),
@@ -2589,7 +2650,7 @@ pub mod tests {
             Inferences::default(),
         );
         let far = nearest_moved(
-            &sketch,
+            (&sketch, None),
             &screen,
             &[(end, pointer_at(Point2::new(31.0, 20.0)))],
             &moving,
@@ -2598,7 +2659,7 @@ pub mod tests {
             Inferences::default(),
         );
         let only_itself = nearest_moved(
-            &sketch,
+            (&sketch, None),
             &screen,
             &[(lone, pointer_at(Point2::new(30.05, 20.0)))],
             &BTreeSet::from([lone]),
@@ -2659,7 +2720,7 @@ pub mod tests {
             let reach = POINT_TOLERANCE;
 
             let indexed = nearest_moved(
-                &sketch,
+                (&sketch, None),
                 &screen,
                 &moved,
                 &moving,
@@ -2669,10 +2730,10 @@ pub mod tests {
             );
             let scanned = points(&sketch)
                 .into_iter()
-                .chain(midpoints(&sketch))
+                .chain(midpoints(&sketch, &Scope::whole()))
                 .chain(centres(&sketch, &|_| false))
-                .chain(quadrants(&sketch))
-                .chain(axis_ends(&sketch))
+                .chain(quadrants(&sketch, &Scope::whole()))
+                .chain(axis_ends(&sketch, &Scope::whole()))
                 .flat_map(|target| {
                     let at = screen.to_screen(target.position).unwrap();
                     moved.iter().map(move |(point, pointer)| {
@@ -3242,7 +3303,7 @@ pub mod tests {
         let expected = Point2::new(5.0, 75.0_f64.sqrt());
 
         let touch = tangents_from(
-            &sketch,
+            (&sketch, None),
             &Scaled(10.0),
             pointer_at(expected + Vector2::new(0.3, 0.2)),
             from,
@@ -3254,7 +3315,7 @@ pub mod tests {
         assert!((touch.position - from).dot(touch.position).abs() < 1e-9);
 
         let inside = tangents_from(
-            &sketch,
+            (&sketch, None),
             &Scaled(10.0),
             pointer_at(expected),
             Point2::new(1.0, 0.0),
@@ -3263,7 +3324,7 @@ pub mod tests {
         assert_eq!(inside, None);
 
         let far = tangents_from(
-            &sketch,
+            (&sketch, None),
             &Scaled(10.0),
             pointer_at(Point2::new(5.0, 6.0)),
             from,
@@ -3443,7 +3504,7 @@ pub mod tests {
         for _ in 0..REPEATS {
             found += usize::from(
                 nearest_moved(
-                    &sketch,
+                    (&sketch, None),
                     &screen,
                     &moved,
                     &moving,
@@ -3465,7 +3526,7 @@ pub mod tests {
 
         for _ in 0..REPEATS {
             nearest_moved(
-                &sketch,
+                (&sketch, None),
                 &screen,
                 few,
                 &moving,

@@ -101,17 +101,16 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   silhouettes have no coarser level for bodies a few pixels across, where 1.9 million of the shown
   segments lie in 3,006 batches under 8 pixels. Levels laid out so that neighbouring batches draw
   as one, and a coarser mesh without a silhouette for bodies small on screen, would cut the rest.
-- [low · hard] Snapping projects every point and curve of the sketch on every hover frame
-  (`snap.rs`), a cost linear in the sketch that is most of the frame for tens of thousands of lines,
-  mostly walking the entities, and a line or slot end walks every line once more to find the nearest
-  for parallel and perpendicular inference (`drawing::nearest_lines`: one allocation-free pass, but
-  still 4.6 ms for 30,000 lines in release, against 5.2 ms before); a drag of several points still
-  walks every entity for the moving point nearest one (`snap::nearest_moved`), which builds no
-  target off screen of the moved points (centres aside) but cannot skip an entity without a
-  screen-space index. The body items are bounded (`body_snap.rs` `Bounds`, 83 µs against 677 µs for 200
-  bodies of 100 edges each) but a body or arc edge crossing the camera's near plane is scanned
-  whole. A screen-space index of the sketch would need the preimage of the snap radius on the
-  sketch plane, unbounded near the horizon.
+- [low · hard] Snapping visits only the entities near the pointer (`snap_index.rs`), but the index
+  is built by a pass over the whole sketch (bounds, the outline search for centres) each time the
+  displayed sketch changes: once per committed shape, and once per solved sketch a drag shows, one
+  pass in place of the several walks a frame took before but still linear in the sketch. The
+  nearest lines for parallel and perpendicular inference reach `NEARBY_REACH` (400 points) round
+  the pointer and the start, so at a view showing the whole sketch they visit about everything on
+  screen. A hover over a point still walks the entities for the lines ending there
+  (`tracking::lines_ending_at`), and a line started on a point for an arc ending there
+  (`drawing::round_under`), without projecting them. The body items are bounded (`body_snap.rs`
+  `Bounds`) but a body or arc edge crossing the camera's near plane is scanned whole.
 
 
 ## Memory

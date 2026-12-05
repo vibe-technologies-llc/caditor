@@ -30,6 +30,7 @@ use crate::{
     size_steps::SizeSteps,
     sketch_tools,
     snap::{self, Accept, Held, Hold, Lookup, ON_THE_GRID, Pointer, Screen, Snapped, Target},
+    snap_index::{Scope, SnapIndex},
     symmetric_drawing,
     tracking::{self, Acquired, ShownOutlines, Tracked, Tracks},
     typed_point::{Measured, Placed, Reach, SizeTarget, TypedDimension, WidthTarget},
@@ -1413,7 +1414,7 @@ impl Drawing {
     fn place_held(
         &self,
         shape: Shape,
-        sketch: &Sketch,
+        (sketch, index): (&Sketch, Option<&SnapIndex>),
         screen: &impl Screen,
         pointer: Pointer,
         hold: Hold,
@@ -1425,6 +1426,7 @@ impl Drawing {
             extended: self.acquired.lines(),
             ignored: &[],
             bodies: self.offers_bodies(shape).then_some(&*self.bodies),
+            index,
             inferred: self.inferred,
         };
         match snap::held(sketch, screen, pointer, lookup, hold.grid) {
@@ -1441,21 +1443,26 @@ impl Drawing {
                     let pull = grid_distance.map_or(snap::HELD_CURVE_PULL, |offset| {
                         snap::HELD_CURVE_PULL.min(offset)
                     });
-                    let tangent =
-                        snap::circle_tangents_from(sketch, screen, pointer, center.position, pull)
-                            .or_else(|| {
-                                self.offers_bodies(shape)
-                                    .then(|| {
-                                        self.bodies.edge_tangent_within(
-                                            screen,
-                                            pointer,
-                                            center.position,
-                                            self.inferred,
-                                            pull,
-                                        )
-                                    })
-                                    .flatten()
-                            });
+                    let tangent = snap::circle_tangents_from(
+                        (sketch, index),
+                        screen,
+                        pointer,
+                        center.position,
+                        pull,
+                    )
+                    .or_else(|| {
+                        self.offers_bodies(shape)
+                            .then(|| {
+                                self.bodies.edge_tangent_within(
+                                    screen,
+                                    pointer,
+                                    center.position,
+                                    self.inferred,
+                                    pull,
+                                )
+                            })
+                            .flatten()
+                    });
                     if let Some(snapped) = tangent {
                         return Placement::snapped(snapped);
                     }
@@ -1495,7 +1502,12 @@ impl Drawing {
         direction.filter(|direction| self.inferred.allows_direction(*direction))
     }
 
-    pub fn hover(&mut self, sketch: &Sketch, screen: &impl Screen, pointer: Option<Pointer>) {
+    pub fn hover(
+        &mut self,
+        (sketch, index): (&Sketch, Option<&SnapIndex>),
+        screen: &impl Screen,
+        pointer: Option<Pointer>,
+    ) {
         self.end_typed_preview();
 
         let Some((_, shape)) = self.current() else {
@@ -1506,7 +1518,7 @@ impl Drawing {
         if self.scrub.is_some() {
             return;
         }
-        self.hover = pointer.map(|pointer| self.place(shape, sketch, screen, pointer));
+        self.hover = pointer.map(|pointer| self.place(shape, (sketch, index), screen, pointer));
 
         let headed = self
             .active_heading()
@@ -3385,7 +3397,7 @@ impl Drawing {
     fn place(
         &self,
         shape: Shape,
-        sketch: &Sketch,
+        (sketch, index): (&Sketch, Option<&SnapIndex>),
         screen: &impl Screen,
         pointer: Pointer,
     ) -> Placement {
@@ -3399,10 +3411,10 @@ impl Drawing {
             return self.in_round_steps(shape, Placement::free(pointer.sketch), screen);
         }
         if let Some(hold) = self.hold {
-            return self.place_held(shape, sketch, screen, pointer, hold);
+            return self.place_held(shape, (sketch, index), screen, pointer, hold);
         }
 
-        let placement = self.place_inferring(shape, sketch, screen, pointer);
+        let placement = self.place_inferring(shape, (sketch, index), screen, pointer);
 
         self.in_round_steps(shape, placement, screen)
     }
@@ -3480,7 +3492,7 @@ impl Drawing {
     fn place_inferring(
         &self,
         shape: Shape,
-        sketch: &Sketch,
+        (sketch, index): (&Sketch, Option<&SnapIndex>),
         screen: &impl Screen,
         pointer: Pointer,
     ) -> Placement {
@@ -3493,6 +3505,7 @@ impl Drawing {
             extended: self.acquired.lines(),
             ignored: &[],
             bodies: None,
+            index,
             inferred: self.inferred,
         };
         let resolved = snap::resolve_inferring(sketch, screen, pointer, lookup);
@@ -3508,13 +3521,13 @@ impl Drawing {
         };
         let touching = match (shape, self.placed.as_slice()) {
             (Shape::Line(_), &[start]) if self.inferred.allows(Inference::Tangent) => {
-                snap::tangents_from(sketch, screen, pointer, start.position)
+                snap::tangents_from((sketch, index), screen, pointer, start.position)
             }
             (Shape::Circle(CircleMode::Center), &[center])
                 if self.inferred.allows(Inference::Tangent) =>
             {
                 snap::circle_tangents_from(
-                    sketch,
+                    (sketch, index),
                     screen,
                     pointer,
                     center.position,
@@ -3611,7 +3624,7 @@ impl Drawing {
         };
 
         let nearby = nearest_lines(
-            sketch,
+            (sketch, index),
             screen,
             pointer.screen,
             screen.to_screen(start.position),
@@ -3757,15 +3770,23 @@ fn round_under(sketch: &Sketch, start: Placement) -> Option<(EntityId, Point2)> 
 const BOX_BOUND_SLACK: f64 = 1e-9;
 
 fn nearest_lines(
-    sketch: &Sketch,
+    (sketch, index): (&Sketch, Option<&SnapIndex>),
     screen: &impl Screen,
     pointer: Vector2,
     start: Option<Vector2>,
     continued: Option<EntityId>,
 ) -> Vec<NearbyLine> {
     let mut nearest: Vec<NearbyLine> = Vec::with_capacity(NEARBY_LINES + 1);
+    let probes = std::iter::once(pointer).chain(start);
+    let scope = Scope::around(
+        index,
+        sketch,
+        screen,
+        probes.map(|probe| (probe, NEARBY_REACH)),
+    )
+    .with_lines_ending_at(continued);
 
-    for (line, entity) in sketch.entities() {
+    for (line, entity) in scope.entities(sketch) {
         let Entity::Line {
             start: first,
             end: last,
@@ -5103,8 +5124,15 @@ impl<'a> Draft<'a> {
 
 #[cfg(test)]
 mod tests {
+    use caditor_geometry::{Plane, Point3, Vector3};
+    use caditor_render::{View, Viewpoint};
+
     use super::*;
-    use crate::snap::tests::Scaled;
+    use crate::{
+        snap::tests::Scaled,
+        snap_index::tests::{Counted, Random, assorted, pointers, screens},
+        viewport::SketchScreen,
+    };
 
     fn pointer(sketch: Point2) -> Pointer {
         Pointer {
@@ -5195,7 +5223,7 @@ mod tests {
                 .get(5)
                 .and_then(|line| sketch.entity(*line)?.points().first().copied());
 
-            let kept = nearest_lines(&sketch, &screen, pointer, start, continued);
+            let kept = nearest_lines((&sketch, None), &screen, pointer, start, continued);
 
             assert_eq!(
                 kept,
@@ -5203,6 +5231,129 @@ mod tests {
             );
             assert_eq!(kept.len(), NEARBY_LINES);
         }
+    }
+
+    #[test]
+    fn the_nearest_lines_found_through_the_index_are_those_of_every_line_from_every_view() {
+        let sketch = assorted(9);
+        let index = SnapIndex::of(&sketch);
+        let mut random = Random(17);
+        let ends: Vec<EntityId> = sketch
+            .entities()
+            .filter_map(|(_, entity)| match entity {
+                Entity::Line { start, .. } => Some(*start),
+                _ => None,
+            })
+            .collect();
+        let mut kept = 0;
+
+        for screen in screens(Point3::new(50.0, 50.0, 0.0), 160.0) {
+            let spots = pointers(&screen, &sketch, &mut random);
+
+            for (pointer, from) in spots.iter().zip(spots.iter().rev()) {
+                let continued = ends
+                    .get(random.next(0.0, ends.len() as f64) as usize)
+                    .copied();
+
+                for start in [None, Some(from.screen)] {
+                    let indexed = nearest_lines(
+                        (&sketch, Some(&index)),
+                        &screen,
+                        pointer.screen,
+                        start,
+                        continued,
+                    );
+
+                    kept += indexed.len();
+
+                    assert_eq!(
+                        indexed,
+                        nearest_lines((&sketch, None), &screen, pointer.screen, start, continued)
+                    );
+                }
+            }
+        }
+
+        assert!(kept > 1000);
+    }
+
+    #[test]
+    fn the_nearest_lines_on_a_large_sketch_visit_only_what_lies_within_reach() {
+        let sketch = crate::viewport::timing::large_sketch();
+        let index = SnapIndex::of(&sketch);
+        let viewpoint =
+            Viewpoint::looking_from(Vector3::Z, Point3::new(300.0, 200.0, 0.0), 120.0).unwrap();
+        let screen = SketchScreen::new(View::new(viewpoint, 1600.0, 1000.0), Plane::XY, 1.0);
+        let counted = Counted::new(&screen);
+        let (pointer, start) = (Vector2::new(800.0, 500.0), Vector2::new(700.0, 560.0));
+
+        let scope = Scope::around(
+            Some(&index),
+            &sketch,
+            &screen,
+            [pointer, start].map(|probe| (probe, NEARBY_REACH)),
+        );
+        let indexed = nearest_lines(
+            (&sketch, Some(&index)),
+            &counted,
+            pointer,
+            Some(start),
+            None,
+        );
+        let indexed_projections = counted.taken();
+        let walked = nearest_lines((&sketch, None), &counted, pointer, Some(start), None);
+        let walked_projections = counted.taken();
+
+        assert_eq!(indexed, walked);
+        assert_eq!(indexed.len(), NEARBY_LINES);
+        assert!(
+            scope.visited(&sketch) < sketch.entities().len() / 10,
+            "{} visited",
+            scope.visited(&sketch)
+        );
+        assert!(indexed_projections < walked_projections / 10);
+    }
+
+    #[test]
+    fn a_line_end_hovered_through_the_index_lands_where_the_whole_walk_puts_it() {
+        let sketch = assorted(13);
+        let index = SnapIndex::of(&sketch);
+        let mut random = Random(23);
+        let start = sketch
+            .entities()
+            .find_map(|(id, entity)| match entity {
+                Entity::Point(at) => Some(Snapped {
+                    position: *at,
+                    target: Target::Point(id),
+                }),
+                _ => None,
+            })
+            .unwrap();
+        let mut snapped = 0;
+
+        for hold in [None, Some(Hold { grid: Some(5.0) })] {
+            for screen in screens(Point3::new(50.0, 50.0, 0.0), 160.0) {
+                let mut indexed = drawing_a_line(&sketch, Placement::snapped(start));
+                let mut walked = drawing_a_line(&sketch, Placement::snapped(start));
+
+                indexed.hold_snap(hold);
+                walked.hold_snap(hold);
+                for pointer in pointers(&screen, &sketch, &mut random) {
+                    indexed.hover((&sketch, Some(&index)), &screen, Some(pointer));
+                    walked.hover((&sketch, None), &screen, Some(pointer));
+
+                    snapped += usize::from(
+                        indexed
+                            .hover
+                            .is_some_and(|placement| placement.snap != Snap::Free),
+                    );
+
+                    assert_eq!(indexed.hover, walked.hover);
+                }
+            }
+        }
+
+        assert!(snapped > 500, "{snapped} snapped");
     }
 
     #[test]
@@ -5217,7 +5368,7 @@ mod tests {
         let started = std::time::Instant::now();
 
         for _ in 0..REPEATS {
-            nearest_lines(&sketch, &screen, pointer, None, None);
+            nearest_lines((&sketch, None), &screen, pointer, None, None);
         }
         eprintln!("nearest_lines: {:?} per call", started.elapsed() / REPEATS);
     }
@@ -5232,7 +5383,7 @@ mod tests {
         let screen = Scaled(10.0);
         let pointer = screen.to_screen(Point2::new(5.0, 0.0)).unwrap();
 
-        let kept: Vec<EntityId> = nearest_lines(&sketch, &screen, pointer, None, None)
+        let kept: Vec<EntityId> = nearest_lines((&sketch, None), &screen, pointer, None, None)
             .iter()
             .map(|nearby| nearby.line)
             .collect();
@@ -5272,7 +5423,7 @@ mod tests {
         let screen = Scaled(10.0);
         let pointer = screen.to_screen(Point2::new(5.0, 0.0)).unwrap();
 
-        let kept = nearest_lines(&sketch, &screen, pointer, None, None);
+        let kept = nearest_lines((&sketch, None), &screen, pointer, None, None);
 
         assert_eq!(
             kept.iter().map(|nearby| nearby.line).collect::<Vec<_>>(),
@@ -5425,11 +5576,19 @@ mod tests {
         };
         let screen = Scaled(10.0);
 
-        drawing.hover(&sketch, &screen, Some(pointer(Point2::new(40.0, 10.8))));
+        drawing.hover(
+            (&sketch, None),
+            &screen,
+            Some(pointer(Point2::new(40.0, 10.8))),
+        );
 
         assert_eq!(drawing.snap_entities(), vec![lone]);
 
-        drawing.hover(&sketch, &screen, Some(pointer(Point2::new(30.0, 10.4))));
+        drawing.hover(
+            (&sketch, None),
+            &screen,
+            Some(pointer(Point2::new(30.0, 10.4))),
+        );
 
         assert_eq!(
             drawing.hover.map(|hover| hover.snap),
@@ -5437,7 +5596,11 @@ mod tests {
         );
         assert_eq!(drawing.snap_label(&sketch).as_deref(), Some("Horizontal"));
 
-        drawing.hover(&sketch, &screen, Some(pointer(Point2::new(10.3, 10.2))));
+        drawing.hover(
+            (&sketch, None),
+            &screen,
+            Some(pointer(Point2::new(10.3, 10.2))),
+        );
 
         assert_eq!(drawing.snap_label(&sketch).as_deref(), Some("Stop here"));
 
@@ -5475,7 +5638,7 @@ mod tests {
             sketch: at,
         };
 
-        drawing.hover(sketch, screen, Some(pointer));
+        drawing.hover((sketch, None), screen, Some(pointer));
         drawing.hover
     }
 

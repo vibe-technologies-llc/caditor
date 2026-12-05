@@ -233,6 +233,7 @@ mod sketch_toolbar;
 mod sketch_tools;
 mod slicer;
 mod snap;
+mod snap_index;
 mod snapshot;
 mod solid_panel;
 mod solid_tools;

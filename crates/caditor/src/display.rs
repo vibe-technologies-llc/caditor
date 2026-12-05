@@ -4,7 +4,7 @@ use caditor_document::{Evaluation, Feature, FeatureId, FeatureResult, FeatureSta
 use caditor_geometry::Aabb;
 use caditor_sketch::Sketch;
 
-use crate::{bodies::BodyMeshing, drag_solver::SketchDragging};
+use crate::{bodies::BodyMeshing, drag_solver::SketchDragging, snap_index::SnapIndex};
 
 #[derive(Default)]
 pub struct Display {
@@ -49,9 +49,12 @@ pub struct DisplayedSketches {
     dragged: Option<Dragged>,
     shown: RefCell<BTreeMap<FeatureId, Shown>>,
     bounds: RefCell<BTreeMap<FeatureId, Option<Aabb>>>,
+    indexes: RefCell<BTreeMap<FeatureId, Arc<SnapIndex>>>,
     generation: u64,
     #[cfg(test)]
     merges: std::cell::Cell<usize>,
+    #[cfg(test)]
+    indexed: std::cell::Cell<usize>,
 }
 
 impl DisplayedSketches {
@@ -66,11 +69,13 @@ impl DisplayedSketches {
     pub fn forget(&mut self) {
         self.shown.get_mut().clear();
         self.bounds.get_mut().clear();
+        self.indexes.get_mut().clear();
         self.changed();
     }
 
     pub fn show_dragged(&mut self, feature: FeatureId, sketch: Arc<Sketch>) {
         self.bounds.get_mut().remove(&feature);
+        self.indexes.get_mut().remove(&feature);
         self.changed();
         self.dragged = Some(Dragged {
             feature,
@@ -95,6 +100,7 @@ impl DisplayedSketches {
     pub fn stop_showing_dragged(&mut self) {
         if let Some(dragged) = self.dragged.take() {
             self.bounds.get_mut().remove(&dragged.feature);
+            self.indexes.get_mut().remove(&dragged.feature);
             self.changed();
         }
     }
@@ -180,6 +186,32 @@ impl DisplayedSketches {
             memo.insert(feature.id(), measured);
         }
         measured
+    }
+
+    pub fn snap_index(&self, evaluation: &Evaluation, feature: &Feature) -> Option<Arc<SnapIndex>> {
+        let known = self
+            .indexes
+            .try_borrow()
+            .ok()
+            .and_then(|indexes| indexes.get(&feature.id()).cloned());
+
+        if let Some(known) = known {
+            return Some(known);
+        }
+
+        let built = Arc::new(SnapIndex::of(&*self.get(evaluation, feature)?));
+
+        if let Ok(mut memo) = self.indexes.try_borrow_mut() {
+            memo.insert(feature.id(), Arc::clone(&built));
+        }
+        #[cfg(test)]
+        self.indexed.set(self.indexed.get() + 1);
+        Some(built)
+    }
+
+    #[cfg(test)]
+    pub fn indexed(&self) -> usize {
+        self.indexed.get()
     }
 
     fn show(&self, definition: &Sketch, solved: Option<&Sketch>) -> Shown {
@@ -384,6 +416,41 @@ mod tests {
         sketches.bounds(&evaluation, owner, measure);
 
         assert_eq!(measured.get(), 2);
+    }
+
+    #[test]
+    fn a_sketch_is_indexed_for_snapping_once_until_what_is_shown_changes() {
+        let (document, feature, evaluation) = sketched();
+        let mut sketches = DisplayedSketches::default();
+
+        let owner = document.feature(feature).unwrap();
+        let mut dragged = solved(&evaluation, feature).clone();
+
+        dragged.add_point(Point2::new(5.0, 5.0));
+
+        let first = sketches.snap_index(&evaluation, owner).unwrap();
+        let again = sketches.snap_index(&evaluation, owner).unwrap();
+
+        assert!(Arc::ptr_eq(&first, &again));
+        assert_eq!(sketches.indexed(), 1);
+
+        sketches.show_dragged(feature, Arc::new(dragged));
+
+        let while_dragged = sketches.snap_index(&evaluation, owner).unwrap();
+
+        assert!(!Arc::ptr_eq(&first, &while_dragged));
+        assert_eq!(sketches.indexed(), 2);
+
+        sketches.stop_showing_dragged();
+        sketches.snap_index(&evaluation, owner);
+        sketches.snap_index(&evaluation, owner);
+
+        assert_eq!(sketches.indexed(), 3);
+
+        sketches.forget();
+        sketches.snap_index(&evaluation, owner);
+
+        assert_eq!(sketches.indexed(), 4);
     }
 
     #[test]

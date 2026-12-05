@@ -8,6 +8,7 @@ use crate::{
         self, Accept, Held, Hold, Lookup, NOT_KEPT_THERE, ON_THE_GRID, Pointer, Screen, Snapped,
         Target,
     },
+    snap_index::SnapIndex,
     trimming,
 };
 
@@ -648,7 +649,7 @@ impl Landing {
 }
 
 pub fn land(
-    sketch: &Sketch,
+    (sketch, index): (&Sketch, Option<&SnapIndex>),
     screen: &impl Screen,
     pointer: Pointer,
     (acquired, ignored): (&Acquired, &[EntityId]),
@@ -663,6 +664,7 @@ pub fn land(
             extended: acquired.lines(),
             ignored,
             bodies,
+            index,
             inferred,
         };
 
@@ -670,7 +672,7 @@ pub fn land(
     }
 
     let landing = land_freely(
-        (sketch, bodies),
+        (sketch, bodies, index),
         screen,
         pointer,
         acquired,
@@ -728,7 +730,7 @@ fn onto_body(
 }
 
 fn land_freely(
-    (sketch, bodies): (&Sketch, Option<&BodySnaps>),
+    (sketch, bodies, index): (&Sketch, Option<&BodySnaps>, Option<&SnapIndex>),
     screen: &impl Screen,
     pointer: Pointer,
     acquired: &Acquired,
@@ -741,6 +743,7 @@ fn land_freely(
         extended: acquired.lines(),
         ignored,
         bodies: None,
+        index,
         inferred,
     };
     let snapped = snap::resolve_inferring(sketch, screen, pointer, lookup);

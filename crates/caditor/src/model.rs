@@ -53,6 +53,7 @@ use crate::{
     selection::{Pickable, SelectionFilter, SketchSelectionFilter},
     sketch_drag, sketch_toolbar,
     sketch_tools::{EnteredDimension, Measuring},
+    snap_index::SnapIndex,
     units::{AngleUnit, LengthUnit, NumberFormat, Units},
     visibility::PrincipalView,
     widgets::Tone,
@@ -858,6 +859,10 @@ impl Model {
 
     pub fn displayed_sketch<'a>(&'a self, feature: &'a Feature) -> Option<Displayed<'a>> {
         self.display.sketches.get(&self.evaluation, feature)
+    }
+
+    pub fn displayed_snap_index(&self, feature: &Feature) -> Option<Arc<SnapIndex>> {
+        self.display.sketches.snap_index(&self.evaluation, feature)
     }
 
     pub fn bodies_pending(&self) -> bool {

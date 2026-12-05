@@ -17,6 +17,7 @@ paths:
   - "crates/caditor/src/shapes.rs"
   - "crates/caditor/src/shape_modes.rs"
   - "crates/caditor/src/snap.rs"
+  - "crates/caditor/src/snap_index.rs"
   - "crates/caditor/src/size_steps.rs"
   - "crates/caditor/src/inference.rs"
   - "crates/caditor/src/body_snap.rs"
@@ -815,6 +816,33 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   A major axis end is held by a `Symmetric` of the axis point and the new point about the centre; a
   minor axis end by a `Coincident` with the ellipse plus `OnMinorAxis`, so it follows the axis as
   the ellipse turns.
+- Snapping visits only the entities near the pointer through `SnapIndex` (`snap_index.rs`), built
+  from the displayed sketch the first time a drawing tool or a grab asks for it and kept beside it
+  (`DisplayedSketches::snap_index`, `Model::displayed_snap_index`, dropped with the bounds memo: on
+  `forget` and whenever a dragged sketch is shown or stops being shown, so a drag builds one per
+  solved sketch it shows). It holds each entity's sketch-plane bounds, padded by `BOUND_SLACK`, in
+  a uniform grid of about one cell per entity (a line's ends, a circle's or arc's whole circle, an
+  ellipse's exact box, a spline's control points while its weights are positive; an entity with no
+  bounds, or covering more than `WIDEST_ITEM_CELLS` cells, is visited by every query), every centre
+  `snap::outline_centres` finds with the pieces and corners that drop it when they move (so no
+  outline search runs per hover), and the lines ending at each point. `Scope::around` takes discs
+  on screen, asks the screen for the sketch-plane box holding each one's preimage
+  (`Screen::reach_on_sketch`; `SketchScreen` unprojects the corners of the square round the disc,
+  exact because a perspective or parallel map takes a square lying wholly on the plane's side of
+  the horizon onto the convex quadrilateral of its corners' images), and lists the entities and
+  centres in the cells it touches in id order, so the candidates and their ties are the whole
+  walk's. Every candidate a snap measures lies on its entity, so an entity whose bounds miss the
+  box is never within reach: resolve and held take one disc of `SCOPE_REACH` (the crossing
+  search's `NEAR_CURVE_PIXELS`, at least every pull), the tangent snaps and `point_within` their
+  tolerance, `nearest_moved` each moved point's own reach. The scope is the whole sketch without
+  an index, with one built for another sketch (`SnapIndex::fits`: entity count and `next_id`), when
+  a corner's ray misses the plane or lands beyond `MAX_LENGTH` (the disc reaches the horizon), and
+  when the box covers more than `MOST_COVERED_SHARE` of the cells. Tests in `snap_index.rs` and
+  `drawing.rs` compare every snap, the nearest lines and a line end's whole placement with and
+  without the index over seven views (one near the horizon, one from under the plane, one
+  parallel) and degenerate sketches, and bound the entities visited and points projected on
+  `viewport::timing::large_sketch` (73,000 entities): a hover visits about 40, a drag of 40 points
+  about 400, the nearest lines about 500, and a disc reaching the horizon the whole sketch.
 - A line's end within `POINT_TOLERANCE` of where a line from its start would touch a circle, arc,
   ellipse or elliptical arc (`snap::tangents_from`) lands there (`Target::Tangent`): a `Coincident` and
   a `Tangent`. It wins over curve snaps, not over point-like ones (`Target::is_point_like`). A line
@@ -846,8 +874,9 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   (`Snap::Aligned`), so a long line's end is never dragged further from the pointer than a point
   snap reaches. Horizontal and vertical win whenever either applies;
   otherwise parallel or perpendicular to one of the `NEARBY_LINES` lines nearest on screen
-  (construction included, `drawing::guides`, which keeps them in one pass over the sketch's lines
-  through a sorted list of that many, a tie kept to the earlier line, a line skipped once its screen box lies clearly farther than the last kept, `drawing::nearest_lines`).
+  (construction included, `drawing::guides`, which keeps them in one pass over the lines the snap
+  index finds within `NEARBY_REACH` of the pointer or the start, and those ending at the point
+  continued from, through a sorted list of that many, a tie kept to the earlier line, a line skipped once its screen box lies clearly farther than the last kept, `drawing::nearest_lines`).
   A line shorter than `MIN_REFERENCED_LENGTH` on screen or further than `NEARBY_REACH` from both the
   pointer and the start is never a reference (the line continued from always is), so a traced
   outline of thousands of short pieces offers no direction to each of them. A line is never inferred parallel to a line through its
