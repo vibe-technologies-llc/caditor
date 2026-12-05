@@ -5,7 +5,12 @@ use caditor_geometry::{Plane, Point2, Point3, Vector3};
 use caditor_kernel::{FaceName, FaceReference, SamplingTolerance, Solid, Surface};
 use caditor_sketch::Sketch;
 
-use crate::{recompute::FeatureResult, shell::ShellRecipe, solid::SolidResult, *};
+use crate::{
+    recompute::FeatureResult,
+    shell::{ShellCause, ShellRecipe},
+    solid::SolidResult,
+    *,
+};
 
 fn rectangle(min: (f64, f64), max: (f64, f64)) -> Sketch {
     let mut sketch = Sketch::new(Plane::XY);
@@ -313,7 +318,7 @@ fn gable(plane: Plane, shoulder: f64) -> Sketch {
 }
 
 #[test]
-fn a_corner_whose_walls_cannot_meet_is_named_by_its_faces() {
+fn crossing_gables_shell_with_the_lower_ridge_stopping_on_the_higher_roof() {
     let mut document = Document::default();
 
     let mut transaction = document.transaction("Build");
@@ -356,6 +361,7 @@ fn a_corner_whose_walls_cannot_meet_is_named_by_its_faces() {
     let mut engine = Recompute::default();
 
     let evaluation = evaluate(&document, &mut engine);
+    let solid = volume(&evaluation, hall);
     let body = evaluation.body(hall).unwrap();
     let (floor, _) = body
         .faces()
@@ -381,16 +387,31 @@ fn a_corner_whose_walls_cannot_meet_is_named_by_its_faces() {
 
     document.apply(transaction.finish()).unwrap();
 
-    let evaluation = evaluate(&document, &mut engine);
-    let error = failure(&evaluation, shell);
+    let shelled = evaluate(&document, &mut engine);
+    let walls = volume(&shelled, hall);
+
+    assert_eq!(shelled.failed_count(), 0);
+    assert!(matches!(
+        shelled.feature(shell).unwrap().state,
+        FeatureState::UpToDate
+    ));
+    assert!(walls > 0.0 && walls < solid);
+}
+
+#[test]
+fn a_corner_whose_walls_cannot_meet_names_the_body_and_corner_and_asks_to_change_the_thickness() {
+    let cause = ShellCause::Corner {
+        body: "Hall".to_owned(),
+        corner: "the corner where Hall side from Line 8 and Wing side from Line 11 meet".to_owned(),
+    };
 
     assert_eq!(
-        error.reason(),
-        "The walls of the body of Hall cannot meet at the corner where Hall side from Line 8, \
-         Hall side from Line 11, Wing side from Line 8 and Wing side from Line 11 meet."
+        cause.reason(),
+        "The walls of the body of Hall cannot meet at the corner where Hall side from Line 8 and \
+         Wing side from Line 11 meet."
     );
     assert_eq!(
-        error.remedy(),
+        cause.remedy(),
         "Change the thickness, or open one of the faces at that corner."
     );
 }
