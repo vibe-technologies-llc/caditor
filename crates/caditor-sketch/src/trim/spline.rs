@@ -419,6 +419,7 @@ impl Part {
             spans,
             closed: false,
         })
+        .filter(SplineKind::knots_stay_apart)
     }
 
     fn kind(&self, width: Option<f64>, rational: bool) -> Option<SplineKind> {
@@ -473,7 +474,8 @@ impl Part {
             return Some(SplineKind::Knotted {
                 spans: spans.iter().map(|span| span / total).collect(),
                 closed: false,
-            });
+            })
+            .filter(SplineKind::knots_stay_apart);
         }
 
         let (lead, trail) = (lead / unit, trail / unit);

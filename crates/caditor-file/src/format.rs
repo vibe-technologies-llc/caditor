@@ -11074,12 +11074,20 @@ pub(crate) fn restore_sketch(
         };
         let label = format!("{} {}", entity.kind_name(), record.id);
         let id = EntityId::from_raw(record.id);
+        let (entity, respaced) = with_knot_spans_apart(entity);
 
         if let Err(error) = sketch.insert_entity(id, entity) {
             issues.push(format!(
                 "In “{feature}”, {label} was left out because {error}."
             ));
             continue;
+        }
+        if respaced {
+            issues.push(format!(
+                "In “{feature}”, the knot spans of {label} differed so much in length that the \
+                 shortest vanished beside the longest, so they were spaced out again and its \
+                 shape may have changed."
+            ));
         }
         if record.construction
             && let Err(error) = sketch.set_construction(id, true)
@@ -11326,6 +11334,23 @@ fn restore_sketch_text(
             "In “{feature}”, {label} (“{}”) was left out because {error}.",
             record.content
         ));
+    }
+}
+
+fn with_knot_spans_apart(entity: Entity) -> (Entity, bool) {
+    match entity {
+        Entity::Spline { points, kind } => {
+            let respaced = !kind.knots_stay_apart();
+            let apart = kind.with_spans_apart();
+            (
+                Entity::Spline {
+                    points,
+                    kind: apart,
+                },
+                respaced,
+            )
+        }
+        other => (other, false),
     }
 }
 

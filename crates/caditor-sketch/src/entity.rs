@@ -1,7 +1,7 @@
 use caditor_geometry::Point2;
 
 use crate::{
-    curve::{CONIC_DEGREE, MIN_CLOSED_POINTS},
+    curve::{CONIC_DEGREE, MIN_CLOSED_POINTS, graded_knots, looped_knots, span_knots},
     id::EntityId,
 };
 
@@ -212,6 +212,7 @@ pub const MIN_PIECE_POINTS: usize = 5;
 pub const MIN_DEGREE: usize = 1;
 pub const MAX_DEGREE: usize = 25;
 pub const CUBIC_DEGREE: usize = 3;
+const SHORTEST_RESPACED_SPAN: f64 = 1e-12;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FitSpacing {
@@ -390,7 +391,8 @@ impl SplineKind {
         {
             return None;
         }
-        Some(if degree == CUBIC_DEGREE {
+
+        let kind = if degree == CUBIC_DEGREE {
             Self::Knotted {
                 spans,
                 closed: true,
@@ -401,7 +403,8 @@ impl SplineKind {
                 spans,
                 closed: true,
             }
-        })
+        };
+        kind.knots_stay_apart().then_some(kind)
     }
 
     pub fn drawn(degree: usize, points: usize) -> Self {
@@ -447,4 +450,76 @@ impl SplineKind {
     pub fn spans_are_valid(spans: &[f64]) -> bool {
         spans.len() >= 2 && spans.iter().all(|span| Self::end_span_is_valid(*span))
     }
+
+    pub fn knots_stay_apart(&self) -> bool {
+        match self {
+            Self::Knotted {
+                spans,
+                closed: false,
+            } => span_knots(spans).is_some(),
+            Self::Knotted {
+                spans,
+                closed: true,
+            } => looped_knots(CUBIC_DEGREE, spans).is_some(),
+            Self::Graded {
+                degree,
+                spans,
+                closed: false,
+            } => graded_knots(*degree, spans).is_some(),
+            Self::Graded {
+                degree,
+                spans,
+                closed: true,
+            } => looped_knots(*degree, spans).is_some(),
+            Self::Control { .. } | Self::Fit { .. } | Self::Piece { .. } | Self::Conic { .. } => {
+                true
+            }
+        }
+    }
+
+    pub fn with_spans_apart(&self) -> Self {
+        let (Self::Knotted { spans, .. } | Self::Graded { spans, .. }) = self else {
+            return self.clone();
+        };
+
+        if self.knots_stay_apart() || !spans.iter().all(|span| Self::end_span_is_valid(*span)) {
+            return self.clone();
+        }
+
+        let raised = self.respaced(raised_spans(spans));
+
+        if raised.knots_stay_apart() {
+            raised
+        } else {
+            self.respaced(vec![1.0 / spans.len() as f64; spans.len()])
+        }
+    }
+
+    fn respaced(&self, spans: Vec<f64>) -> Self {
+        match self {
+            Self::Knotted { closed, .. } => Self::Knotted {
+                spans,
+                closed: *closed,
+            },
+            Self::Graded { degree, closed, .. } => Self::Graded {
+                degree: *degree,
+                spans,
+                closed: *closed,
+            },
+            Self::Control { .. } | Self::Fit { .. } | Self::Piece { .. } | Self::Conic { .. } => {
+                self.clone()
+            }
+        }
+    }
+}
+
+fn raised_spans(spans: &[f64]) -> Vec<f64> {
+    let longest = spans.iter().copied().fold(0.0, f64::max);
+    let raised: Vec<f64> = spans
+        .iter()
+        .map(|span| (span / longest).max(SHORTEST_RESPACED_SPAN))
+        .collect();
+    let total: f64 = raised.iter().sum();
+
+    raised.iter().map(|span| span / total).collect()
 }

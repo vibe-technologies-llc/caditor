@@ -60,7 +60,9 @@ and a new `Edit` or `FeatureKind` fails to compile in one place (`ci.md`).
   inserted again and again at one spot narrow a span to about 1e-17 of the spline before insertion
   is refused, and trim takes its spans from knots already apart. Spans across f64's whole range
   lose the short ones in the knots' sums, which on a closed cubic puts four knots on one value, a
-  curve `BSpline::looped` refuses and no sketch edit makes (`docs/BUGS.md` has the file side).
+  curve no sketch edit makes and a sketch refuses (`CollapsingKnotSpans`, `sketch.md`); a draw
+  within the bound whose knots still collapse (a closed spline's short span shifted by a turn) is
+  refused when inserted, like an invalid one.
   Invalid draws (negative, zero, NaN, infinite) are kept as drawn, so refusals stay covered.
   `every_knotted_spline_drawn_has_spans_a_sketch_can_hold` holds the bound, and
   `a_closed_knotted_spline_held_from_a_corner_of_a_polygon_stays_put_when_solved_again` replays

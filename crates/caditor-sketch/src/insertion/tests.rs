@@ -636,3 +636,184 @@ fn a_closed_spline_with_spans_that_do_not_fit_its_points_is_refused_in_words() {
     );
     assert!(sketch.spline(id).is_some());
 }
+
+fn spans_of(sketch: &Sketch, spline: EntityId) -> Vec<f64> {
+    match kind_of(sketch, spline) {
+        SplineKind::Knotted { spans, .. } | SplineKind::Graded { spans, .. } => spans,
+        other => panic!("expected a spline with spans, found {other:?}"),
+    }
+}
+
+#[test]
+fn a_spline_whose_knot_spans_vanish_beside_each_other_is_refused_in_words() {
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let open: Vec<EntityId> = long_wave()
+        .into_iter()
+        .map(|position| sketch.add_point(position))
+        .collect();
+    let looped: Vec<EntityId> = closed_loop()
+        .into_iter()
+        .map(|position| sketch.add_point(position))
+        .collect();
+
+    let refused = [
+        (
+            &open,
+            SplineKind::Knotted {
+                spans: vec![1.0, 1e-17, 1.0, 1.0],
+                closed: false,
+            },
+        ),
+        (
+            &open,
+            SplineKind::Knotted {
+                spans: vec![1e308, 1e308, 1.0, 1.0],
+                closed: false,
+            },
+        ),
+        (
+            &looped,
+            SplineKind::Knotted {
+                spans: vec![5.7e192, 2.5e-60, 1.3e109, 9e-111, 1.0],
+                closed: true,
+            },
+        ),
+        (
+            &looped,
+            SplineKind::Knotted {
+                spans: vec![1e-17, 1.0, 1.0, 1.0, 1.0],
+                closed: true,
+            },
+        ),
+        (
+            &open,
+            SplineKind::Graded {
+                degree: 2,
+                spans: vec![1.0, 1.0, 1e-17, 1.0, 1.0],
+                closed: false,
+            },
+        ),
+        (
+            &looped,
+            SplineKind::Graded {
+                degree: 4,
+                spans: vec![1.0, 1e-300, 1e300, 1.0, 1.0],
+                closed: true,
+            },
+        ),
+    ];
+
+    for (index, (points, kind)) in refused.into_iter().enumerate() {
+        let id = EntityId::from_raw(100 + index as u64);
+        let spline = |kind| Entity::Spline {
+            points: points.clone(),
+            kind,
+        };
+        let apart = kind.with_spans_apart();
+
+        assert!(!kind.knots_stay_apart(), "{kind:?}");
+        assert!(apart.knots_stay_apart(), "{apart:?}");
+        assert_eq!(
+            sketch.insert_entity(id, spline(kind.clone())),
+            Err(SketchError::CollapsingKnotSpans),
+            "{kind:?}"
+        );
+
+        sketch.insert_entity(id, spline(apart)).unwrap();
+
+        assert!(sketch.spline(id).is_some());
+    }
+
+    assert_eq!(
+        SketchError::CollapsingKnotSpans.to_string(),
+        "the knot spans of a spline differ so much in length that the shortest vanish beside the \
+         longest"
+    );
+    assert_eq!(SplineKind::looped(3, vec![1e-17, 1.0, 1.0, 1.0, 1.0]), None);
+    assert!(SplineKind::looped(3, vec![1e-9, 1.0, 1.0, 1.0, 1.0]).is_some());
+}
+
+#[test]
+fn a_spline_with_spans_apart_or_spans_of_no_length_is_not_respaced() {
+    let kept = [
+        SplineKind::Knotted {
+            spans: vec![1.0, 1e-15, 1.0, 1.0],
+            closed: false,
+        },
+        SplineKind::Knotted {
+            spans: vec![1.0, 0.0, 1.0, 1.0],
+            closed: false,
+        },
+        SplineKind::Graded {
+            degree: 4,
+            spans: vec![1.0, f64::NAN, 1e300, 1.0, 1.0],
+            closed: true,
+        },
+        SplineKind::Control { closed: true },
+    ];
+
+    for kind in kept {
+        assert_eq!(
+            format!("{:?}", kind.with_spans_apart()),
+            format!("{kind:?}")
+        );
+    }
+}
+
+#[test]
+fn a_spline_respaced_keeps_its_longer_spans_in_proportion() {
+    let collapsing = SplineKind::Knotted {
+        spans: vec![2.0, 1e-30, 4.0, 2.0],
+        closed: false,
+    };
+
+    let SplineKind::Knotted { spans, closed } = collapsing.with_spans_apart() else {
+        panic!("respacing changed the kind");
+    };
+
+    assert!(!closed);
+    assert_eq!(spans.len(), 4);
+    assert!((spans.iter().sum::<f64>() - 1.0).abs() < 1e-15);
+    assert!((spans[2] / spans[0] - 2.0).abs() < 1e-12);
+    assert!((spans[3] / spans[0] - 1.0).abs() < 1e-12);
+    assert!(spans[1] > 0.0 && spans[1] < 1e-11);
+}
+
+#[test]
+fn points_added_again_and_again_at_one_spot_leave_spans_a_sketch_holds() {
+    for (closed, at) in [
+        (false, 0.37),
+        (false, 0.001),
+        (false, 0.999),
+        (true, 0.37),
+        (true, 0.0005),
+        (true, 0.9995),
+    ] {
+        let mut sketch = Sketch::new(Plane::XY);
+
+        let spline = if closed {
+            sketch.add_spline_of(&closed_loop(), SplineKind::Control { closed: true })
+        } else {
+            sketch.add_spline(&long_wave())
+        };
+        let before = sketch.spline(spline).unwrap();
+        let near = before.point_at(at);
+        let mut added = 0;
+
+        while sketch.insert_control_point(spline, Some(near)).is_ok() {
+            added += 1;
+
+            assert!(added < 200, "points were added without end at {at}");
+        }
+
+        let spans = spans_of(&sketch, spline);
+        let shortest = spans.iter().copied().fold(f64::INFINITY, f64::min);
+
+        assert!(added > 5);
+        assert!(shortest < 1e-14, "the shortest span is {shortest} at {at}");
+        assert!(kind_of(&sketch, spline).knots_stay_apart());
+
+        assert_same_curve(&before, &sketch.spline(spline).unwrap());
+    }
+}

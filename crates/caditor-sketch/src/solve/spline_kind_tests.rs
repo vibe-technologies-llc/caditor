@@ -1259,3 +1259,27 @@ fn a_closed_spline_nearly_tangent_at_its_fit_point_on_an_axis_turns_tangent_ther
 
     solves_again_in_place(&sketch);
 }
+
+#[test]
+fn a_spline_added_with_knot_spans_that_vanish_beside_each_other_is_refused_by_solving() {
+    let mut sketch = Sketch::new(Plane::XY);
+
+    sketch.add_spline_of(
+        &[
+            Point2::new(0.0, 0.0),
+            Point2::new(30.0, -10.0),
+            Point2::new(60.0, 10.0),
+            Point2::new(40.0, 40.0),
+            Point2::new(5.0, 30.0),
+        ],
+        SplineKind::Knotted {
+            spans: vec![5.7e192, 2.5e-60, 1.3e109, 9e-111, 1.0],
+            closed: true,
+        },
+    );
+
+    assert_eq!(
+        solve(&sketch).map(|_| ()),
+        Err(SketchError::CollapsingKnotSpans)
+    );
+}

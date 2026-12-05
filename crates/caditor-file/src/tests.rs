@@ -2657,6 +2657,110 @@ fn a_closed_spline_of_a_chosen_degree_round_trips_and_older_readers_report_it() 
 }
 
 #[test]
+fn a_file_storing_knot_spans_that_vanish_beside_each_other_loads_them_spaced_out_again() {
+    let mut document = Document::default();
+
+    let mut transaction = document.transaction("Splines");
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let open: Vec<EntityId> = (0..7)
+        .map(|index| sketch.add_point(Point2::new(f64::from(index) * 10.0, f64::from(index % 2))))
+        .collect();
+    let looped: Vec<EntityId> = [
+        (0.0, 0.0),
+        (30.0, -10.0),
+        (60.0, 10.0),
+        (40.0, 40.0),
+        (5.0, 30.0),
+    ]
+    .into_iter()
+    .map(|(x, y)| sketch.add_point(Point2::new(x, y)))
+    .collect();
+
+    let splines = [
+        (
+            open.clone(),
+            SplineKind::Knotted {
+                spans: vec![0.25; 4],
+                closed: false,
+            },
+        ),
+        (
+            looped,
+            SplineKind::Knotted {
+                spans: vec![0.2; 5],
+                closed: true,
+            },
+        ),
+        (
+            open,
+            SplineKind::Graded {
+                degree: 2,
+                spans: vec![0.125; 5],
+                closed: false,
+            },
+        ),
+    ]
+    .map(|(points, kind)| {
+        let id = EntityId::from_raw(sketch.next_id());
+
+        sketch
+            .insert_entity(id, Entity::Spline { points, kind })
+            .unwrap();
+        id
+    });
+
+    transaction.add_feature("Curves", FeatureKind::from(sketch));
+    document.apply(transaction.finish()).unwrap();
+
+    let text = encode(&document).unwrap();
+    let collapsing = text
+        .replace(
+            "\"spans\":[0.25,0.25,0.25,0.25]",
+            "\"spans\":[1.0,1e-17,1.0,1.0]",
+        )
+        .replace(
+            "\"spans\":[0.2,0.2,0.2,0.2,0.2]",
+            "\"spans\":[5.7e192,2.5e-60,1.3e109,9e-111,1.0]",
+        )
+        .replace(
+            "\"spans\":[0.125,0.125,0.125,0.125,0.125]",
+            "\"spans\":[1e308,1e308,1.0,1.0,1.0]",
+        );
+
+    assert!(!collapsing.contains("0.125,"), "{collapsing}");
+
+    let loaded = decode_text(&collapsing);
+    let sketch = loaded
+        .document
+        .features()
+        .find_map(|feature| feature.kind.sketch())
+        .unwrap();
+
+    assert_eq!(
+        loaded.issues,
+        splines.map(|spline| format!(
+            "In “Curves”, the knot spans of {} differed so much in length that the shortest \
+             vanished beside the longest, so they were spaced out again and its shape may have \
+             changed.",
+            sketch.entity_label(spline)
+        ))
+    );
+
+    for spline in splines {
+        let kind = sketch.entity(spline).and_then(Entity::spline_kind).unwrap();
+
+        assert!(kind.knots_stay_apart(), "{kind:?}");
+        assert!(sketch.spline(spline).is_some());
+    }
+
+    let again = decode_text(&encode(&loaded.document).unwrap());
+
+    assert_eq!(again.issues, Vec::<String>::new());
+    assert_eq!(again.document, loaded.document);
+}
+
+#[test]
 fn sketch_texts_round_trip_and_older_readers_report_them() {
     let mut document = Document::default();
 

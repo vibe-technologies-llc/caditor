@@ -910,12 +910,20 @@ pub(crate) fn graded_knots(degree: usize, spans: &[f64]) -> Option<Vec<f64>> {
             *reached += span;
             Some(*reached / total)
         });
-    Some(
-        std::iter::repeat_n(0.0, degree + 1)
-            .chain(inner)
-            .chain(std::iter::repeat_n(1.0, degree + 1))
-            .collect(),
-    )
+    let knots: Vec<f64> = std::iter::repeat_n(0.0, degree + 1)
+        .chain(inner)
+        .chain(std::iter::repeat_n(1.0, degree + 1))
+        .collect();
+    let spanned = knots.get(degree..knots.len().saturating_sub(degree))?;
+
+    rising(spanned).then_some(knots)
+}
+
+fn rising(knots: &[f64]) -> bool {
+    knots.windows(2).all(|pair| match *pair {
+        [low, high] => low < high,
+        _ => false,
+    })
 }
 
 pub(crate) fn looped_knots(degree: usize, spans: &[f64]) -> Option<Vec<f64>> {
@@ -940,12 +948,15 @@ pub(crate) fn looped_knots(degree: usize, spans: &[f64]) -> Option<Vec<f64>> {
         .collect();
     let degree = isize::try_from(degree).ok()?;
     let looped = isize::try_from(count).ok()?;
-    (-degree..=looped + degree)
+
+    let knots: Vec<f64> = (-degree..=looped + degree)
         .map(|index| {
             let within = usize::try_from(index.rem_euclid(looped)).ok()?;
             Some(starts.get(within)? + index.div_euclid(looped) as f64)
         })
-        .collect()
+        .collect::<Option<_>>()?;
+
+    rising(&knots).then_some(knots)
 }
 
 pub(crate) fn piece_knots(count: usize, lead: f64, trail: f64) -> Option<(usize, Vec<f64>)> {

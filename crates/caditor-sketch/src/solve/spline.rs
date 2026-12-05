@@ -687,6 +687,11 @@ impl System {
             let Entity::Spline { points, kind } = entity else {
                 continue;
             };
+
+            if !kind.knots_stay_apart() {
+                return Err(SketchError::CollapsingKnotSpans);
+            }
+
             let handles = points
                 .iter()
                 .map(|point| self.point(*point))

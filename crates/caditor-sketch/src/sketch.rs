@@ -151,6 +151,11 @@ pub enum SketchError {
     InvalidGradedSpans,
     #[error("a spline of a chosen degree has as many control points as spans plus its degree")]
     GradedSpanCount,
+    #[error(
+        "the knot spans of a spline differ so much in length that the shortest vanish beside the \
+         longest"
+    )]
+    CollapsingKnotSpans,
     #[error("{label} cannot be cut at that point into pieces that keep its shape")]
     NoExactPiece { entity: EntityId, label: String },
     #[error("it uses {label} twice")]
@@ -2476,6 +2481,9 @@ impl Sketch {
                 ref kind,
             } if points.len() < kind.fewest_points() => {
                 return Err(SketchError::TooFewClosedPoints);
+            }
+            Entity::Spline { ref kind, .. } if !kind.knots_stay_apart() => {
+                return Err(SketchError::CollapsingKnotSpans);
             }
             Entity::Spline {
                 kind: SplineKind::Conic { rho },
