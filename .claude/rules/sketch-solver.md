@@ -267,15 +267,28 @@ paths:
 - A degree-one spline is a polyline whose corners (its ends included) are its control points: there
   the distance to anything turns with no stationary point and the tangent jumps. So the starts
   also sample its knots (`corners_of`), a corner counts as stationary, and among starts equally
-  near a corner wins (a side parallel to a line ties with its ends). A `Distance` from such a
-  spline to a point, line or circle starting at a corner takes no parameter: it is the plain
-  distance from that control point (`HeldCorner` in `System::corners`, as `PointDistance`,
-  `LineDistance` or `CircleDistance`), re-measured after the solve like a parameter's. The
-  tangency forms there would square the side after the corner to the gap, turning a polygon
-  already at its distance by tens of millimetres, and solved again from its own result a start on
-  the far corner of the side the first solve squared took the next side's tangent and turned it
-  again. A point distance of zero is a point on the spline and keeps its parameter, and a tangent
-  keeps its forms.
+  near a corner wins (a side parallel to a line ties with its ends). A corner is a start where it
+  is an extremum of the samples within `TIE` of the polygon's size (`is_extremum`'s slack): along
+  a side lying on or parallel to a slanted line the distances differ by rounding alone, and an
+  exact comparison left neither end of that side a start, so the gap was measured from another
+  corner and solving moved the polygon by millimetres. A `Distance` from such a spline to a
+  point, line or circle starting at a corner takes no parameter: it is the plain distance from
+  that control point (`HeldCorner` in `System::corners`, as `PointDistance`, `LineDistance` or
+  `CircleDistance`), re-measured after the solve like a parameter's. The tangency forms there
+  would square the side after the corner to the gap, turning a polygon already at its distance by
+  tens of millimetres, and solved again from its own result a start on the far corner of the side
+  the first solve squared took the next side's tangent and turned it again. A point distance of
+  zero is a point on the spline and keeps its parameter.
+- A `Tangent` between a degree-one spline and a line lays a side along the line, collinear: it
+  takes no parameter but the side at the touching start's corner most nearly along the line
+  (`HeldSide` in `System::sides`, the side's two control points `OnLine`), unless the spline ends
+  on the line or a point held on both makes it a held contact. The tangency forms at a corner took
+  the tangent of the side after it, so a polygon with a side already on the line was turned by 10
+  to 22 mm whenever the start fell on that side's far corner (the closing side of a closed
+  polygon, whose far corner is parameter 0); and on a side the parameter is free along it, a
+  freedom no geometry has, so the tangent took one freedom where a side on a line takes two. A
+  tangent to a circle keeps its forms: the circle touches a side inside it, where the polygon is
+  smooth.
 - A parameter is a variable the solve may slide along its curve, so it can settle at a stationary
   point other than the one the dimension means (the far bulge of a closed spline instead of the
   nearest). After a solve, a distance from a spline, a tangent between a spline and a line or

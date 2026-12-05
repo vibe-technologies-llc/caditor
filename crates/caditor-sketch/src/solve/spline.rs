@@ -50,7 +50,87 @@ pub(crate) struct HeldCorner {
     other: EntityId,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct HeldSide {
+    ends: (PointHandle, PointHandle),
+    line: EntityId,
+}
+
 impl System {
+    pub(super) fn held_side(
+        &self,
+        sketch: &Sketch,
+        joints: &OnceCell<Joints>,
+        constraint: &Constraint,
+    ) -> Result<Option<HeldSide>, SketchError> {
+        let Constraint::Tangent(a, b) = *constraint else {
+            return Ok(None);
+        };
+
+        let (spline, line) = match (sketch.role(a), sketch.role(b)) {
+            (Some(Role::Spline), Some(Role::Line)) => (a, b),
+            (Some(Role::Line), Some(Role::Spline)) => (b, a),
+            _ => return Ok(None),
+        };
+        let Some(handle) = self
+            .splines
+            .get(&spline)
+            .filter(|handle| handle.degree == POLYGON_DEGREE)
+        else {
+            return Ok(None);
+        };
+
+        let joints = joints.get_or_init(|| Joints::of(sketch));
+
+        if joints.spline_end_on(sketch, spline, line).is_some()
+            || self.held_contact(sketch, joints, spline, line)?.is_some()
+        {
+            return Ok(None);
+        }
+
+        let Some(corner) = corner_at(handle, self.touching_start(sketch, spline, line)?) else {
+            return Ok(None);
+        };
+        let values = &self.values;
+        let held = self.line(sketch, line)?;
+
+        let Some(along) = (held.end.at(values) - held.start.at(values)).try_normalize() else {
+            return Ok(None);
+        };
+        let sine = |(from, to): (PointHandle, PointHandle)| {
+            (to.at(values) - from.at(values))
+                .try_normalize()
+                .map(|direction| along.perp_dot(direction).abs())
+        };
+
+        Ok(handle
+            .points
+            .windows(2)
+            .filter_map(|pair| match *pair {
+                [from, to] if from == corner || to == corner => Some((from, to)),
+                _ => None,
+            })
+            .filter_map(|side| Some((side, sine(side)?)))
+            .min_by(|(_, first), (_, second)| first.total_cmp(second))
+            .map(|(ends, _)| HeldSide { ends, line }))
+    }
+
+    pub(super) fn side_on_line(
+        &self,
+        sketch: &Sketch,
+        HeldSide {
+            ends: (from, to),
+            line,
+        }: HeldSide,
+    ) -> Result<Vec<Form>, SketchError> {
+        let line = self.line(sketch, line)?;
+
+        Ok([from, to]
+            .into_iter()
+            .map(|point| Form::OnLine { point, line })
+            .collect())
+    }
+
     pub(super) fn held_corner(
         &self,
         sketch: &Sketch,
@@ -1287,15 +1367,21 @@ fn start_on(
     let candidates: Vec<Candidate> = samples
         .iter()
         .enumerate()
-        .filter(|(index, (_, at))| {
+        .filter(|(index, (parameter, at))| {
             let before = index
                 .checked_sub(1)
                 .and_then(|previous| samples.get(previous));
             let after = samples.get(index + 1);
+            let slack = if corners.contains(parameter) {
+                TIE * size
+            } else {
+                0.0
+            };
             is_extremum(
                 before.map(|sample| sample.1),
                 *at,
                 after.map(|sample| sample.1),
+                slack,
             )
         })
         .flat_map(|(_, (parameter, _))| {
@@ -1379,9 +1465,12 @@ fn polygon_size(curve: &BSpline) -> f64 {
     low.zip(high).map_or(0.0, |(low, high)| low.distance(high))
 }
 
-fn is_extremum(before: Option<f64>, at: f64, after: Option<f64>) -> bool {
-    let highest = before.is_none_or(|value| at >= value) && after.is_none_or(|value| at >= value);
-    let lowest = before.is_none_or(|value| at <= value) && after.is_none_or(|value| at <= value);
+fn is_extremum(before: Option<f64>, at: f64, after: Option<f64>, slack: f64) -> bool {
+    let above = |value: f64| at >= value - slack;
+    let below = |value: f64| at <= value + slack;
+
+    let highest = before.is_none_or(above) && after.is_none_or(above);
+    let lowest = before.is_none_or(below) && after.is_none_or(below);
     highest || lowest
 }
 

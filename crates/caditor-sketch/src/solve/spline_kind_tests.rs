@@ -1,7 +1,7 @@
 use std::f64::consts::TAU;
 
 use caditor_expression::{EvalError, Expression, ParameterId, Quantity, Unit};
-use caditor_geometry::{Plane, Point2};
+use caditor_geometry::{Plane, Point2, Vector2};
 
 use crate::{
     BSpline, Constraint, Drag, Entity, EntityId, EntityState, FitSpacing, Sketch, SketchError,
@@ -574,22 +574,73 @@ fn polygon_kinds() -> [SplineKind; 3] {
     ]
 }
 
-fn polygon_dimensioned_from(
-    kind: SplineKind,
-    other: impl FnOnce(&mut Sketch) -> EntityId,
-    value: f64,
-) -> (Sketch, Constraint) {
-    let mut sketch = Sketch::new(Plane::XY);
-
-    let points = [
+fn polygon_corners() -> [Point2; 4] {
+    [
         Point2::new(10.0, 5.0),
         Point2::new(12.0, 15.0),
         Point2::new(0.0, 14.0),
         Point2::new(0.0, 5.0),
     ]
-    .map(|position| sketch.add_point(position))
-    .to_vec();
+}
+
+fn polygon_of(kind: SplineKind) -> (Sketch, EntityId) {
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let points = polygon_corners()
+        .map(|position| sketch.add_point(position))
+        .to_vec();
     let spline = sketch.insert(Entity::Spline { points, kind }).unwrap();
+    (sketch, spline)
+}
+
+fn polygon_sides(kind: &SplineKind) -> Vec<(Point2, Point2)> {
+    let corners = polygon_corners();
+    let closed = matches!(kind, SplineKind::Graded { closed: true, .. });
+
+    let count = if closed {
+        corners.len()
+    } else {
+        corners.len() - 1
+    };
+    (0..count)
+        .map(|index| (corners[index], corners[(index + 1) % corners.len()]))
+        .collect()
+}
+
+fn outward_of_polygon(from: Point2, to: Point2) -> Vector2 {
+    let corners = polygon_corners();
+    let centre = corners.iter().sum::<Point2>() / corners.len() as f64;
+
+    let normal = (to - from).normalize().perp();
+    if normal.dot(from - centre) < 0.0 {
+        -normal
+    } else {
+        normal
+    }
+}
+
+fn distance_from_line(sketch: &Sketch, line: EntityId, at: Point2) -> f64 {
+    let (start, end) = sketch.line_endpoints(line).unwrap();
+
+    (end - start).normalize().perp_dot(at - start).abs()
+}
+
+fn solved_twice(sketch: &Sketch) -> (Solved, Solved) {
+    let solved = solve(sketch).unwrap();
+    let again = solved
+        .geometry
+        .solve_from(&no_parameters, &|| false, &[], Some(&solved.memo))
+        .unwrap();
+    (solved, again)
+}
+
+fn polygon_dimensioned_from(
+    kind: SplineKind,
+    other: impl FnOnce(&mut Sketch) -> EntityId,
+    value: f64,
+) -> (Sketch, Constraint) {
+    let (mut sketch, spline) = polygon_of(kind);
+
     let other = other(&mut sketch);
 
     let gap = sketch
@@ -663,6 +714,119 @@ fn a_polygon_spline_short_of_its_distance_from_a_line_moves_its_corner_out_alone
         assert!((solved.geometry.measured(&constraint).unwrap() - 4.0).abs() < EXACT);
         assert!(shift_between(&sketch, &solved.geometry) <= short);
         assert!(shift_between(&solved.geometry, &again.geometry) < EXACT);
+    }
+}
+
+#[test]
+fn a_polygon_spline_tangent_to_a_line_along_a_side_is_not_moved_by_solving() {
+    for kind in polygon_kinds() {
+        for (from, to) in polygon_sides(&kind) {
+            for flipped in [false, true] {
+                let (mut sketch, spline) = polygon_of(kind.clone());
+
+                let (start, end) = if flipped { (to, from) } else { (from, to) };
+
+                let line = sketch.add_line(start - (end - start) * 0.5, end + (end - start) * 0.5);
+                let untouched = solve(&sketch).unwrap().solution.degrees_of_freedom();
+
+                sketch
+                    .add_constraint(if flipped {
+                        Constraint::Tangent(line, spline)
+                    } else {
+                        Constraint::Tangent(spline, line)
+                    })
+                    .unwrap();
+
+                let (solved, again) = solved_twice(&sketch);
+
+                assert_eq!(solved.solution.degrees_of_freedom() + 2, untouched);
+                assert!(solved.solution.redundancies().is_empty());
+                assert!(shift_between(&sketch, &solved.geometry) < EXACT);
+                assert!(shift_between(&solved.geometry, &again.geometry) < EXACT);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_polygon_spline_nearly_along_a_line_lays_that_side_on_it_and_stays_put() {
+    for kind in polygon_kinds() {
+        for (index, (from, to)) in polygon_sides(&kind).into_iter().enumerate() {
+            let (mut sketch, spline) = polygon_of(kind.clone());
+
+            let middle = from.midpoint(to);
+            let along = Vector2::from_angle(0.03).rotate(to - from);
+
+            let line = sketch.add_line(middle - along, middle + along);
+            let ends = [index, (index + 1) % polygon_corners().len()]
+                .map(|corner| points_of(&sketch, spline)[corner]);
+
+            sketch
+                .add_constraint(Constraint::Tangent(spline, line))
+                .unwrap();
+
+            let (solved, again) = solved_twice(&sketch);
+
+            for end in ends {
+                let at = solved.geometry.point(end).unwrap();
+
+                assert!(distance_from_line(&solved.geometry, line, at) < EXACT);
+            }
+
+            assert!(shift_between(&sketch, &solved.geometry) < 1.0);
+            assert!(shift_between(&solved.geometry, &again.geometry) < EXACT);
+        }
+    }
+}
+
+#[test]
+fn a_polygon_spline_tangent_to_a_circle_on_a_side_is_not_moved_by_solving() {
+    for kind in polygon_kinds() {
+        for (from, to) in polygon_sides(&kind) {
+            for share in [0.2, 0.5, 0.9] {
+                let (mut sketch, spline) = polygon_of(kind.clone());
+
+                let touching = from + (to - from) * share;
+                let center = sketch.add_point(touching + outward_of_polygon(from, to) * 1.5);
+                let circle = sketch
+                    .insert(Entity::Circle {
+                        center,
+                        radius: 1.5,
+                    })
+                    .unwrap();
+
+                sketch
+                    .add_constraint(Constraint::Tangent(spline, circle))
+                    .unwrap();
+
+                let (solved, again) = solved_twice(&sketch);
+
+                assert!(solved.solution.redundancies().is_empty());
+                assert!(shift_between(&sketch, &solved.geometry) < EXACT);
+                assert!(shift_between(&solved.geometry, &again.geometry) < EXACT);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_polygon_spline_at_its_distance_from_a_line_beside_a_slanted_side_is_not_moved_by_solving() {
+    for kind in polygon_kinds() {
+        for (from, to) in polygon_sides(&kind) {
+            let offset = outward_of_polygon(from, to) * 5.0;
+
+            let (sketch, constraint) = polygon_dimensioned_from(
+                kind.clone(),
+                |sketch| sketch.add_line(from + offset, to + offset),
+                5.0,
+            );
+
+            let (solved, again) = solved_twice(&sketch);
+
+            assert!((sketch.measured(&constraint).unwrap() - 5.0).abs() < EXACT);
+            assert!(shift_between(&sketch, &solved.geometry) < EXACT);
+            assert!(shift_between(&solved.geometry, &again.geometry) < EXACT);
+        }
     }
 }
 

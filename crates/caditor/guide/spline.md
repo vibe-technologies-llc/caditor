@@ -89,7 +89,9 @@ open or closed, or sets one with `spline_degree`. Trimming, extending, adding co
 extruding keep the degree, and trimming a closed spline opens it into a spline of the same degree.
 A distance from a spline of degree one to a point, line or circle measures from its nearest corner,
 and solving moves that corner to the distance rather than turning a side to face what it is
-measured from.
+measured from. A tangent between a spline of degree one and a line lays one of its sides along the
+line (of the two sides at its corner nearest the line, the one closer to its direction) and so
+takes two degrees of freedom; a tangent to a circle touches a side.
 
 A spline drawn by control points shows its control polygon dashed while its sketch is edited;
 {command:view.toggle_control_polygons} hides or shows it. A spline through fit points shows none,

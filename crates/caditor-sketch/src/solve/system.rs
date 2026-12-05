@@ -19,7 +19,7 @@ use crate::{
             RadiusHandle, SplineHandle, fallback_direction, value,
         },
         numeric::Component,
-        spline::{HeldCorner, not_joined},
+        spline::{HeldCorner, HeldSide, not_joined},
     },
     text::TextSize,
 };
@@ -35,6 +35,7 @@ pub(crate) struct System {
     pub radius_variables: BTreeSet<usize>,
     pub parameters: BTreeMap<ConstraintId, Vec<usize>>,
     pub corners: BTreeMap<ConstraintId, HeldCorner>,
+    pub sides: BTreeMap<ConstraintId, HeldSide>,
     pub parameter_variables: BTreeSet<usize>,
     pub wrapping_parameters: BTreeSet<usize>,
     pub entity_variables: BTreeMap<EntityId, Vec<usize>>,
@@ -113,6 +114,7 @@ impl System {
             fixed_radii,
             parameters: BTreeMap::new(),
             corners: BTreeMap::new(),
+            sides: BTreeMap::new(),
             parameter_variables: BTreeSet::new(),
             wrapping_parameters: BTreeSet::new(),
             entity_variables: BTreeMap::new(),
@@ -198,6 +200,10 @@ impl System {
         for (id, constraint) in sketch.active_constraints() {
             if let Some(held) = system.held_corner(sketch, constraint, dimensions.dimension(id))? {
                 system.corners.insert(id, held);
+                continue;
+            }
+            if let Some(held) = system.held_side(sketch, &joints, constraint)? {
+                system.sides.insert(id, held);
                 continue;
             }
 
@@ -602,6 +608,10 @@ impl System {
             first: sketch.entity_label(a),
             second: sketch.entity_label(b),
         };
+
+        if let Some(held) = self.sides.get(&id) {
+            return self.side_on_line(sketch, *held);
+        }
         Ok(match *constraint {
             Constraint::Coincident(a, b) => match (role(a)?, role(b)?) {
                 (Role::Point, Role::Point) => {
