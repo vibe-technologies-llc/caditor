@@ -54,6 +54,17 @@ and a new `Edit` or `FeatureKind` fails to compile in one place (`ci.md`).
   them. `regraded` gives those sketches splines of random degrees, open and closed, after they are drawn (so the
   pinned seeds keep their meaning), and a solved one must stay put too; one test holds
   `caditor_sketch::MAX_DEGREE` equal to the kernel's `MAX_SPLINE_DEGREE`.
+- `sketch.rs` draws each span of a knotted spline from eight bytes and keeps a valid draw to one of
+  53 binades below 2 (`knot_span`: its mantissa kept, its exponent taken modulo
+  `SPAN_BINADES`), so spans differ by less than 2^53, the range a sketch holds: control points
+  inserted again and again at one spot narrow a span to about 1e-17 of the spline before insertion
+  is refused, and trim takes its spans from knots already apart. Spans across f64's whole range
+  lose the short ones in the knots' sums, which on a closed cubic puts four knots on one value, a
+  curve `BSpline::looped` refuses and no sketch edit makes (`docs/BUGS.md` has the file side).
+  Invalid draws (negative, zero, NaN, infinite) are kept as drawn, so refusals stay covered.
+  `every_knotted_spline_drawn_has_spans_a_sketch_can_hold` holds the bound, and
+  `a_closed_knotted_spline_held_from_a_corner_of_a_polygon_stays_put_when_solved_again` replays
+  seed 9747 of the graded suite, whose spans of 9e-111 to 5.7e192 the bound brings within it.
 - `sketch_tests.rs` also runs the `sketch_edit` fuzz target's check over seeded cases: a refused
   edit leaves the sketch as it was and an applied one keeps its use counts equal to a count from
   scratch, with at least `FEWEST_EDITS_APPLIED` applied edits of every `EditKind`.

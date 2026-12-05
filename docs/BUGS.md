@@ -124,11 +124,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Sketch solver
 
-- [low · hard] A closed knotted spline whose spans run from 9e-111 to 5.7e192, held 11.5 mm from
-  a point that is also a control point of an open degree-one spline, moves by 9.8 mm when solved
-  again from its own result (seed 9747 of
-  `a_solved_sketch_of_splines_of_chosen_degrees_does_not_move_when_solved_again`, so
-  `CADITOR_CASES` stays under it). The cause was not worked out.
 - [low · hard] An open centripetal fit spline through three coincident points and a fourth, held a
   distance from a line, still moves by up to 1e-4 mm when solved again from its own result for
   about one rounding in fifty of its inputs by up to three ulps
@@ -141,6 +136,20 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   which the re-measurement accepts, and the second solve starts its contact there. In the worst
   cases the first solve also stops with the interpolation rows at the tolerance (1.5e-10), which
   leaves the solved curve 1e-7 mm from the drawn one.
+- [low · hard] A closed evenly spaced fit spline through `[a, b, a, c, c]`, a point on it fixed
+  and an arc held a vertical distance from `c`, moves by 2.2 µm when solved again from its own
+  result (seed 58798 of `a_solved_sketch_does_not_move_when_solved_again` and of
+  `a_solved_sketch_of_splines_of_chosen_degrees_does_not_move_when_solved_again`, the first failure
+  of either up to 100,000 cases, so `CADITOR_CASES` stays under it). Without the arc's distance, or
+  with either repeated point once, it stays put. The cause was not worked out.
+- [low · medium] A knotted or graded spline's spans are checked only to be finite and above zero
+  (`SplineKind::spans_are_valid`), so a file caditor did not write can hold spans so far apart that
+  the knots' sums lose the short ones or run past f64's range: spans of 5.7e192, 2.5e-60, 1.3e109
+  and 9e-111 on a closed cubic put four knots on one value, `BSpline::looped` refuses the curve,
+  yet the solver solves a distance to it and moves it by 9.8 mm when solved again. caditor's own
+  edits never make such spans (nested insertions at one spot stop at a span of about 1e-17 of the
+  spline, `checks.md`). Refusing them takes a check of the sums where spans enter, its own error
+  and a respacing of such spans on loading.
 
 ## STEP import
 

@@ -13,6 +13,10 @@ const MOST_CONSTRAINTS: usize = 12;
 const MOST_SPLINE_POINTS: usize = 5;
 const MOST_CORNERS: usize = 5;
 pub(crate) const STRANGE_LENGTHS: [f64; 4] = [0.0, -1.0, 1e-9, 2e6];
+const SPAN_BINADES: u64 = 53;
+const EXPONENT_BIAS: u64 = 1023;
+const EXPONENT_SHIFT: u32 = 52;
+const MANTISSA: u64 = (1 << EXPONENT_SHIFT) - 1;
 
 pub fn no_parameters(_: ParameterId) -> std::result::Result<Quantity, EvalError> {
     Err(EvalError::ParameterMissing)
@@ -38,6 +42,20 @@ fn point_id(input: &mut Unstructured, sketch: &mut Sketch) -> Result<EntityId> {
 fn insert(sketch: &mut Sketch, entity: Entity) -> Option<EntityId> {
     let id = EntityId::from_raw(sketch.next_id());
     sketch.insert_entity(id, entity).ok().map(|()| id)
+}
+
+fn knot_span(input: &mut Unstructured) -> Result<f64> {
+    let bits: u64 = input.arbitrary()?;
+    let drawn = f64::from_bits(bits);
+
+    if !(drawn.is_finite() && drawn > 0.0) {
+        return Ok(drawn);
+    }
+
+    let binade = (bits >> EXPONENT_SHIFT) % SPAN_BINADES;
+    Ok(f64::from_bits(
+        (bits & MANTISSA) | ((EXPONENT_BIAS - binade) << EXPONENT_SHIFT),
+    ))
 }
 
 fn shape(input: &mut Unstructured, sketch: &mut Sketch) -> Result<Option<EntityId>> {
@@ -96,7 +114,7 @@ fn shape(input: &mut Unstructured, sketch: &mut Sketch) -> Result<Option<EntityI
                     };
                     SplineKind::Knotted {
                         spans: (0..spans)
-                            .map(|_| input.arbitrary())
+                            .map(|_| knot_span(input))
                             .collect::<Result<_>>()?,
                         closed,
                     }

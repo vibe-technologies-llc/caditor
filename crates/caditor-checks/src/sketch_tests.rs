@@ -23,6 +23,9 @@ const EDITING_CASES: u64 = 1500;
 const FEWEST_EDITS_APPLIED: usize = 20;
 const SPLIT_SEARCH_WORK: usize = 4_000_000;
 const OFFSET_CROSSINGS_WORK: usize = 4_000_000;
+const MOST_SPAN_RATIO: f64 = 9_007_199_254_740_992.0;
+const KNOT_SPAN_CASES: u64 = 30_000;
+const FEWEST_KNOTTED: usize = 30;
 
 fn has_a_closed_spaced_spline_through_one_point_twice(sketch: &Sketch) -> bool {
     sketch.entities().any(|(_, entity)| match entity {
@@ -200,6 +203,60 @@ fn graded_stays_put(input: &mut Unstructured) {
 fn a_solved_sketch_of_splines_of_chosen_degrees_does_not_move_when_solved_again() {
     for_each_case("staying put with degrees", SOLVING_CASES, |_, input| {
         graded_stays_put(input)
+    });
+}
+
+fn knot_spans(sketch: &Sketch) -> Vec<(bool, Vec<f64>)> {
+    sketch
+        .entities()
+        .filter_map(|(_, entity)| match entity {
+            Entity::Spline {
+                kind: SplineKind::Knotted { spans, closed },
+                ..
+            } => Some((*closed, spans.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn every_knotted_spline_drawn_has_spans_a_sketch_can_hold() {
+    let mut knotted = 0;
+
+    for_each_case("knot spans", KNOT_SPAN_CASES, |_, input| {
+        let Ok(drawn) = sketch(input, Plane::XY) else {
+            return;
+        };
+
+        for (_, spans) in knot_spans(&drawn) {
+            let shortest = spans.iter().copied().fold(f64::INFINITY, f64::min);
+            let longest = spans.iter().copied().fold(0.0, f64::max);
+
+            assert!(
+                longest / shortest < MOST_SPAN_RATIO,
+                "knot spans {spans:?} differ more than a sketch's ever do"
+            );
+
+            knotted += 1;
+        }
+    });
+
+    assert!(
+        knotted >= FEWEST_KNOTTED,
+        "only {knotted} knotted splines drawn, so the generators no longer reach enough"
+    );
+}
+
+#[test]
+fn a_closed_knotted_spline_held_from_a_corner_of_a_polygon_stays_put_when_solved_again() {
+    replay_case(9747, |_, input| {
+        let drawn = sketch(input, Plane::XY).unwrap();
+
+        assert!(knot_spans(&drawn).iter().any(|(closed, _)| *closed));
+
+        let graded = regraded(input, &drawn).unwrap();
+
+        solved_stays_put(&graded);
     });
 }
 
