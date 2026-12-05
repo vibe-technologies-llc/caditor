@@ -105,14 +105,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   one split edge. Renaming cannot be migrated (the number is hashed into stored names and blend
   faces are named from it, `kernel-naming.md`); a fix carries the rank further rather than
   renumbering. Unreproduced in a real model.
-- [low · medium] The top rim of an upright 40×40×30 box whose vertical corners were filleted
-  2.0001 mm fails under a 2 mm rim fillet with a `Boolean` error (`Intersection`, `Unrefined` with
-  `TooManyNodes(65536)` near a corner of the top face), while corners of 2.0 and 2.0002 mm both
-  round. Reproduce with `with_rounded_corners(0.0, 2.0001, false)` from `blend/lofted_tests.rs` and
-  `blend(&body, &rim_at(&body, 30.0)[..1], fillet(2.0), 99)`. The exact swept path fails, and the
-  lofted retry is refused under `LEAST_OVERHANG`, so the first error is reported. A guess at the
-  cause: the revolved tool's profile ends 1e-4 mm from the corner's axis, so its nearly pointed face
-  meets the top plane where the intersection marcher cannot refine.
 - [low · hard] The top rim of a tapered box whose slanted corner edges were filleted exactly as
   large as the rim fillet (within about 1e-4 mm of it) is refused as `TooLarge`, where an upright
   box rounds it and each corner becomes a point of the top face

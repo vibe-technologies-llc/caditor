@@ -321,6 +321,19 @@ paths:
   `assemble.rs`. Candidates come from a tree of face boxes (`box_tree.rs`, also used by
   `find_crossing`). Face boxes (uv and the 3D box from it) are widened by `PCURVE_TOLERANCE`
   through the slowest surface speed, since pcurve samples can fall that far short of the edges.
+  A torus face is widened towards a row where its tube meets the axis (major radius at most the
+  minor, `Torus::rows_on_axis`) only when that row lies more than twice the widening away
+  (`AXIS_ROOM_TAKEN`), and otherwise not at all, so its window ends at its own row or keeps at
+  least half that row's ring: never near the axis, where the rows shrink to a point and the tube
+  crosses itself. A rim fillet of 2 mm over upright corners of 2.0001 mm makes a torus of major
+  radius 1e-4 tangent to the straight rim's cylinder along the joint, whose top row the widening
+  (5e-5 radians) took onto the axis; the tangent joint, marched from there, started with a tangent
+  of noise and its nodes strayed up to 2e-6 off the joint, where the surfaces touch within 1e-12,
+  so refining it never settled (`Unrefined`, `TooManyNodes`). Windows ending at a ring within a
+  few resolutions of the axis failed alike (1.0001 mm corners under 1 mm; 2.000002 mm corners with
+  the window stopped halfway to the axis, a ring of 1e-6), while one ending at the face's own row
+  or crossing well past the axis did not; corners from 2 to 2.01 mm all round
+  (`the_top_rim_of_an_upright_box_rounds_over_corners_a_hair_larger_than_the_fillet`).
 - Operands whose enclosing boxes (edges, vertices, plus the uv patch box of each doubly curved
   face) lie more than ten times the resolution apart skip the pipeline (`apart.rs`): a union is
   `Solid::beside`, a difference the first solid, an intersection `Empty`; only when the pipeline
@@ -692,7 +705,9 @@ paths:
   Corners as large as the fillet pin the ball centre at a point where the spine turns a corner with
   no axis to fan about, and stay `TooLarge`
   (`a_rim_fillet_as_large_as_the_corners_of_a_box_widening_upwards_is_too_large`); an upright box's
-  circular rim takes that size swept, its profile reaching the axis.
+  circular rim takes that size swept, its profile reaching the axis, and corners a hair larger
+  make a torus whose tube nearly meets its axis, which the boolean's face windows keep clear of
+  (Booleans, above).
 - The tool (`loft.rs`) is a prism of ruled B-spline faces through each section's outline: the chord
   between the feet overhanging both by `OVERHANG` of its length (crossing the faces transversally),
   an apex `APEX_REACH` out along the feet's normal bisector (into the body for a concave edge), and

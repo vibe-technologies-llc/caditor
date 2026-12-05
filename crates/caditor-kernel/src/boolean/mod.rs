@@ -19,7 +19,10 @@ mod trace;
 mod unreached;
 mod untangle;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    f64::consts::TAU,
+};
 
 use caditor_geometry::{Aabb, Aabb2, Point2, Point3};
 use thiserror::Error;
@@ -41,6 +44,7 @@ use crate::{
 
 const TOLERANCE: f64 = LINEAR_RESOLUTION;
 const MAX_WIDENING: f64 = 0.05;
+const AXIS_ROOM_TAKEN: f64 = 0.5;
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum BooleanOperation {
@@ -286,6 +290,7 @@ fn widened(surface: &Surface, uv: Aabb2) -> Aabb2 {
         margin(|speed| speed.0, size.x),
         margin(|speed| speed.1, size.y),
     );
+    let [below, above] = room_off_axis(surface, uv);
 
     let low = Point2::new(
         surface.u_period().map_or_else(
@@ -294,7 +299,7 @@ fn widened(surface: &Surface, uv: Aabb2) -> Aabb2 {
         ),
         surface.v_period().map_or_else(
             || surface.v_domain().clamp(uv.min().y - along_v),
-            |_| uv.min().y - along_v,
+            |_| uv.min().y - clear_of_axis(along_v, below),
         ),
     );
     let high = Point2::new(
@@ -304,10 +309,33 @@ fn widened(surface: &Surface, uv: Aabb2) -> Aabb2 {
         ),
         surface.v_period().map_or_else(
             || surface.v_domain().clamp(uv.max().y + along_v),
-            |_| uv.max().y + along_v,
+            |_| uv.max().y + clear_of_axis(along_v, above),
         ),
     );
     Aabb2::from_points([low, high]).unwrap_or(uv)
+}
+
+fn room_off_axis(surface: &Surface, uv: Aabb2) -> [f64; 2] {
+    let Some(rows) = (match surface {
+        Surface::Torus(torus) => torus.rows_on_axis(),
+        _ => None,
+    }) else {
+        return [f64::INFINITY; 2];
+    };
+    let room = |from: f64, outward: f64| {
+        rows.iter()
+            .map(|row| (outward * (row - from)).rem_euclid(TAU))
+            .fold(f64::INFINITY, f64::min)
+    };
+    [room(uv.min().y, -1.0), room(uv.max().y, 1.0)]
+}
+
+fn clear_of_axis(margin: f64, room: f64) -> f64 {
+    if margin <= AXIS_ROOM_TAKEN * room {
+        margin
+    } else {
+        0.0
+    }
 }
 
 fn uv_box(solid: &Solid, face: &Face) -> Option<Aabb2> {

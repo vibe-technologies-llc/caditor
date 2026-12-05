@@ -1,4 +1,4 @@
-use std::f64::consts::FRAC_PI_2;
+use std::f64::consts::{FRAC_PI_2, TAU};
 
 use caditor_geometry::{Maths, Plane, Point2, Point3, Vector3};
 
@@ -322,6 +322,14 @@ impl Torus {
 
     pub fn minor_radius(&self) -> f64 {
         self.minor_radius
+    }
+
+    pub(crate) fn rows_on_axis(&self) -> Option<[f64; 2]> {
+        let ratio = self.major_radius / self.minor_radius;
+        (ratio <= 1.0).then(|| {
+            let past_top = (-ratio).acos_libm();
+            [past_top, TAU - past_top]
+        })
     }
 
     pub(crate) fn evaluate(&self, u: f64, v: f64) -> SurfaceDerivatives {

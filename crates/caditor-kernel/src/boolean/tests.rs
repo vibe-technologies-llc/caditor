@@ -1,6 +1,6 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
-    f64::consts::PI,
+    f64::consts::{FRAC_PI_2, PI},
 };
 
 use caditor_geometry::{Maths, Plane, Point2, Point3, RigidTransform, Vector2, Vector3};
@@ -19,7 +19,7 @@ use crate::{
     naming::{EdgeName, FaceName},
     profile::{Profile, Selection},
     sense::Sense,
-    surface::{PlaneSurface, Surface},
+    surface::{PlaneSurface, Surface, Torus},
     test_support::{
         Random, assert_cancelled_anywhere, assert_watertight, cancelled_after, circle,
         polls_during, rectangle, spline,
@@ -3517,4 +3517,20 @@ fn hollow_cuboids_whose_void_corner_lies_within_the_resolution_of_the_others_fac
     let union = run(&hollow, &turned, BooleanOperation::Union);
 
     assert_eq!(union.shells().count(), 3);
+}
+
+#[test]
+fn a_torus_face_s_window_stops_at_its_row_when_the_axis_lies_within_twice_the_widening() {
+    let face = Aabb2::from_points([Point2::ZERO, Point2::new(FRAC_PI_2, FRAC_PI_2)]).unwrap();
+    let widening = PCURVE_TOLERANCE / 2.0;
+    let near: Surface = Torus::new(Plane::XY, 1e-4, 2.0).unwrap().into();
+    let clear: Surface = Torus::new(Plane::XY, 1e-3, 2.0).unwrap().into();
+
+    let near_window = widened(&near, face);
+    let clear_window = widened(&clear, face);
+
+    assert_eq!(near_window.max().y, FRAC_PI_2);
+    assert!((near_window.min().y + widening).abs() < 1e-12);
+    assert!((clear_window.max().y - FRAC_PI_2 - widening).abs() < 1e-12);
+    assert!((clear_window.min().y + widening).abs() < 1e-12);
 }

@@ -721,3 +721,50 @@ fn a_rim_fillet_no_smaller_than_the_rounded_corners_below_it_is_too_large() {
         );
     }
 }
+
+#[test]
+fn the_top_rim_of_an_upright_box_rounds_over_corners_a_hair_larger_than_the_fillet() {
+    for (corner, radius) in [
+        (2.000002, 2.0),
+        (2.00005, 2.0),
+        (2.0001, 2.0),
+        (2.00015, 2.0),
+        (2.0002, 2.0),
+        (1.0001, 1.0),
+    ] {
+        let name = format!("corners {corner}, fillet {radius}");
+        let body = with_rounded_corners(0.0, corner, false);
+        let top = rim_at(&body, 30.0);
+
+        let feet = feet_of(&body, &top);
+        let before = volume(&body);
+        let section = spandrel_leaning(radius, 0.0);
+        let length_of = |straight: bool| -> f64 {
+            top.iter()
+                .filter_map(|edge| body.edge(*edge))
+                .filter(|edge| matches!(edge.curve(), Curve::Line(_)) == straight)
+                .map(|edge| edge.curve().length(edge.interval()))
+                .sum()
+        };
+
+        let expected = section.area * (length_of(true) + length_of(false) - TAU * section.inward);
+
+        let rounded = run(&body, &top[..1], fillet(radius));
+        let removed = before - volume(&rounded);
+
+        assert_eq!(top.len(), 8, "{name}");
+
+        valid(&name, &rounded);
+        assert_tangent_to(&name, &rounded, &feet);
+
+        assert_eq!(
+            rounded.find_crossing(),
+            Ok(crate::CrossingCheck::Clear),
+            "{name}"
+        );
+        assert!(
+            (removed - expected).abs() < 0.005 * expected,
+            "{name}: removed {removed} where {expected} was expected"
+        );
+    }
+}
