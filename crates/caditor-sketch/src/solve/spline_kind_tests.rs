@@ -1283,3 +1283,57 @@ fn a_spline_added_with_knot_spans_that_vanish_beside_each_other_is_refused_by_so
         Err(SketchError::CollapsingKnotSpans)
     );
 }
+
+#[test]
+fn a_point_held_on_a_closed_spline_retracing_itself_stays_put_when_solved_again() {
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let start = sketch.add_point(Point2::new(11.999999, -4.50002));
+    let tip = sketch.add_point(Point2::new(10.5, -8.0));
+    let middle = sketch.add_point(Point2::new(-8.499999, -6.999999));
+    let centre = sketch.add_point(Point2::new(12.0, -11.999999));
+
+    let spline = sketch
+        .insert(Entity::Spline {
+            points: vec![middle, centre, middle, tip, tip],
+            kind: SplineKind::Fit {
+                closed: true,
+                spacing: FitSpacing::Even,
+            },
+        })
+        .unwrap();
+    let held = sketch.add_point(Point2::new(10.999999, 1.49998));
+    let end = sketch.add_point(Point2::new(-7.9999, 8.500001));
+    let arc = sketch
+        .insert(Entity::Arc {
+            center: centre,
+            start,
+            end,
+        })
+        .unwrap();
+
+    for constraint in [
+        Constraint::Coincident(held, spline),
+        Constraint::Fix {
+            point: held,
+            at: Point2::new(-8.9999, -1.5),
+        },
+        Constraint::VerticalDistance {
+            from: arc,
+            to: tip,
+            value: millimetres(0.99998),
+        },
+    ] {
+        sketch.add_constraint(constraint).unwrap();
+    }
+
+    let first = solve(&sketch).unwrap();
+    let again = first
+        .geometry
+        .solve_from(&no_parameters, &|| false, &[], Some(&first.memo))
+        .unwrap();
+
+    let shift = shift_between(&first.geometry, &again.geometry);
+
+    assert!(shift < EXACT, "moved by {shift} when solved again");
+}

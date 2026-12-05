@@ -193,6 +193,21 @@ impl Sketch {
             .min_by(|a, b| a.distance(held).total_cmp(&b.distance(held)))
     }
 
+    pub(crate) fn joint_of_crossing(&self, first: EntityId, second: EntityId) -> Option<EntityId> {
+        let ends = |line: EntityId| match self.entity(line)? {
+            Entity::Line { start, end } => Some([*start, *end]),
+            _ => None,
+        };
+
+        let (own, other) = (ends(first)?, ends(second)?);
+
+        let joint = own.into_iter().find(|end| other.contains(end))?;
+        let apart = carrier_of(self, first).is_some()
+            && carrier_of(self, second).is_some()
+            && shared_carrier(self, first, second).is_none();
+        apart.then_some(joint)
+    }
+
     pub fn middle_of(&self, curve: EntityId) -> Option<Point2> {
         match self.entity(curve)? {
             Entity::Line { .. } => {

@@ -1372,7 +1372,7 @@ fn start_on(
     let candidates: Vec<Candidate> = samples
         .iter()
         .enumerate()
-        .filter(|(index, (parameter, at))| {
+        .filter_map(|(index, (parameter, at))| {
             let before = index
                 .checked_sub(1)
                 .and_then(|previous| samples.get(previous));
@@ -1382,16 +1382,23 @@ fn start_on(
             } else {
                 0.0
             };
-            is_extremum(
+
+            let kind = extremum(
                 before.map(|sample| sample.1),
                 *at,
                 after.map(|sample| sample.1),
                 slack,
-            )
+            )?;
+            let bracket = Bracket {
+                low: before.map_or(*parameter, |sample| sample.0),
+                high: after.map_or(*parameter, |sample| sample.0),
+                kind,
+            };
+            Some((*parameter, bracket))
         })
-        .flat_map(|(_, (parameter, _))| {
-            let refined = refine(curve, *parameter, &slope);
-            [(*parameter, false)]
+        .flat_map(|(parameter, bracket)| {
+            let refined = refine(curve, parameter, bracket, &slope);
+            [(parameter, false)]
                 .into_iter()
                 .chain(refined.1.then_some(refined))
         })
@@ -1470,18 +1477,72 @@ fn polygon_size(curve: &BSpline) -> f64 {
     low.zip(high).map_or(0.0, |(low, high)| low.distance(high))
 }
 
-fn is_extremum(before: Option<f64>, at: f64, after: Option<f64>, slack: f64) -> bool {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Extremum {
+    Lowest,
+    Highest,
+    Level,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Bracket {
+    low: f64,
+    high: f64,
+    kind: Extremum,
+}
+
+impl Bracket {
+    fn towards(&self) -> Option<f64> {
+        match self.kind {
+            Extremum::Lowest => Some(1.0),
+            Extremum::Highest => Some(-1.0),
+            Extremum::Level => None,
+        }
+    }
+
+    fn narrow(&mut self, parameter: f64, value: f64) {
+        let Some(towards) = self.towards() else {
+            return;
+        };
+
+        if towards * value < 0.0 {
+            self.low = self.low.max(parameter);
+        } else if towards * value > 0.0 {
+            self.high = self.high.min(parameter);
+        }
+    }
+
+    fn admits(&self, parameter: f64, next: f64, derivative: f64) -> bool {
+        let inside = (self.low..=self.high).contains(&next);
+        let rounding = (next - parameter).abs() <= ROUNDING_STEP;
+
+        self.towards()
+            .is_none_or(|towards| towards * derivative > 0.0 && (inside || rounding))
+    }
+
+    fn middle(&self) -> f64 {
+        0.5 * (self.low + self.high)
+    }
+}
+
+fn extremum(before: Option<f64>, at: f64, after: Option<f64>, slack: f64) -> Option<Extremum> {
     let above = |value: f64| at >= value - slack;
     let below = |value: f64| at <= value + slack;
 
     let highest = before.is_none_or(above) && after.is_none_or(above);
     let lowest = before.is_none_or(below) && after.is_none_or(below);
-    highest || lowest
+    match (lowest, highest) {
+        (true, true) => Some(Extremum::Level),
+        (true, false) => Some(Extremum::Lowest),
+        (false, true) => Some(Extremum::Highest),
+        (false, false) => None,
+    }
 }
 
 fn refine(
     curve: &BSpline,
     start: f64,
+    mut bracket: Bracket,
     slope: impl Fn(Point2, Vector2, Vector2) -> (f64, f64),
 ) -> (f64, bool) {
     let mut parameter = start;
@@ -1498,14 +1559,19 @@ fn refine(
             break;
         }
 
-        let next = (parameter - step).clamp(0.0, 1.0);
+        bracket.narrow(parameter, value);
+
+        let newton = (parameter - step).clamp(0.0, 1.0);
+        let admitted = bracket.admits(parameter, newton, derivative);
+
+        let next = if admitted { newton } else { bracket.middle() };
         let moved = (next - parameter).abs();
 
         parameter = next;
 
         let cycling_in_rounding = moved <= ROUNDING_STEP && moved >= last_move;
 
-        if moved <= f64::EPSILON || cycling_in_rounding {
+        if admitted && (moved <= f64::EPSILON || cycling_in_rounding) {
             let inside = parameter > 0.0 && parameter < 1.0;
 
             return (parameter, inside || step.abs() <= SETTLED_AT_END);

@@ -43,7 +43,7 @@ fn across(sketch: &Sketch, constraint: &Constraint) -> Vector2 {
 
 fn is_hidden(sketch: &Sketch, target: &PointTarget) -> bool {
     match target {
-        PointTarget::Crossing(..) => true,
+        PointTarget::Crossing(first, second) => sketch.joint_of_crossing(*first, *second).is_none(),
         PointTarget::Middle(curve) => matches!(
             sketch.entity(*curve),
             Some(Entity::Arc { .. } | Entity::EllipticalArc { .. })
@@ -243,6 +243,10 @@ impl System {
                 }
             },
             PointTarget::Crossing(first, second) => {
+                if let Some(joint) = sketch.joint_of_crossing(*first, *second) {
+                    return Ok((weighed(vec![self.point(joint)?]), Vec::new()));
+                }
+
                 let point = hidden()?;
                 let mut parameters = self.parameters.get(&id).into_iter().flatten().copied();
                 let mut forms = Vec::new();

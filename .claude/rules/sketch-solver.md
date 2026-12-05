@@ -264,6 +264,19 @@ paths:
   `TIE`) one with a non-vanishing first derivative wins, and where it vanishes a tangency uses the
   second derivative, never a fixed fallback. A step pushing a parameter already at an end of its
   range further out is retaken with it held.
+- Each refinement stays between the samples beside the one it starts from (`Bracket`), on the
+  stationary point of that sample's kind: from a sample lower than both neighbours a Newton step is
+  taken only where the distance curves upward and lands inside the bracket, which the slope's sign
+  at each step narrows, else the step goes to the bracket's middle (the reverse from a higher
+  sample; from a level one plain Newton). A step within `ROUNDING_STEP` stays Newton's wherever it
+  lands, since there the slope's sign is rounding and narrowed the bracket to two floats that every
+  step then missed, so a refinement onto a spline's end never settled and a distance held there
+  moved by 30 µm when solved again. Settling counts only after a Newton step. Pure Newton
+  from a sample where the squared distance curves downward climbs to the stationary point beyond
+  it: on a closed fit spline retracing itself (`[a, b, a, c, c]`, evenly spaced) a point lying on
+  it 0.07 mm from `a` refined from both nearest samples to stationary points farther than the
+  samples, so the solve started at a sample 0.06 mm off and moved the spline by 2.2 µm when solved
+  again from its own result.
 - A degree-one spline is a polyline whose corners (its ends included) are its control points: there
   the distance to anything turns with no stationary point and the tangent jumps. So the starts
   also sample its knots (`corners_of`), a corner counts as stationary, and among starts equally
@@ -395,7 +408,11 @@ paths:
   started at the closest point, `target_parameter_start`), or the forms `Midpoint` uses
   (`middle_forms`, shared). It starts at `Sketch::target_position`, so a solve keeps the crossing
   the drawing chose; two variables and two equations, it adds no freedom while the curves cross at
-  an angle.
+  an angle. Two lines sharing an end and not lying on one line (`Sketch::joint_of_crossing`) cross
+  at that end, so their crossing is the shared point itself, with no hidden point: held on both
+  lines, the hidden point let the solve lay the lines along one another with it at the far end of
+  the shorter, a crossing `target_position` reads back as the shared end, so solved again the
+  sketch moved by up to 16 µm.
 - `HorizontalPoints` and `VerticalPoints` on a sketch point stay `Form::SameY` and `SameX`; on any
   other target they are `Form::Level` (`along · (point − target)`). `OnDirection` is
   `Form::OnDirection`: the offset from the target dotted with the line's unit direction (square)

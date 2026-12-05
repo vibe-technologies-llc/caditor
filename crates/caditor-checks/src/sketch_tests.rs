@@ -493,3 +493,21 @@ fn a_break_and_trims_among_offsets_of_offsets_of_a_fit_spline_replay_in_bounded_
         "{work} units to replay the edits"
     );
 }
+
+#[test]
+fn a_point_held_on_a_closed_spline_retracing_itself_stays_put_when_solved_again() {
+    replay_case(58798, |_, input| stays_put(input));
+    replay_case(58798, |_, input| graded_stays_put(input));
+}
+
+#[test]
+fn a_point_held_level_with_or_in_line_with_the_crossing_of_lines_sharing_an_end_stays_put() {
+    for seed in [136950, 156554] {
+        replay_case(seed, |_, input| stays_put(input));
+    }
+}
+
+#[test]
+fn a_distance_held_at_the_end_of_a_spline_through_a_repeated_last_point_stays_put() {
+    replay_case(28472, |_, input| stays_put(input));
+}

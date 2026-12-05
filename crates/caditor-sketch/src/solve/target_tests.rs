@@ -615,3 +615,56 @@ fn a_spline_ending_on_a_circle_crosses_it_at_that_end() {
         "{places:?} misses the end at {end}"
     );
 }
+
+#[test]
+fn a_crossing_of_lines_sharing_an_end_is_that_end_and_stays_put_when_solved_again() {
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let held = sketch.add_point(Point2::new(8.5, -10.5));
+    let corners: Vec<EntityId> = [
+        Point2::new(-11.5, 6.500001),
+        Point2::new(-10.0, 6.500001),
+        Point2::new(-10.0, 8.000002),
+        Point2::new(-11.5, 8.000002),
+    ]
+    .into_iter()
+    .map(|corner| sketch.add_point(corner))
+    .collect();
+    let sides: Vec<EntityId> = (0..corners.len())
+        .map(|index| {
+            let start = corners[index];
+            let end = corners[(index + 1) % corners.len()];
+
+            sketch.insert(Entity::Line { start, end }).unwrap()
+        })
+        .collect();
+
+    add(
+        &mut sketch,
+        Constraint::VerticalPoints(corners[0], PointTarget::Crossing(sides[1], sides[0])),
+    );
+    add(
+        &mut sketch,
+        Constraint::Distance {
+            from: held,
+            to: sides[3],
+            value: mm(7.49998),
+        },
+    );
+
+    let first = solve(&sketch).unwrap();
+    let again = first
+        .geometry
+        .solve_from(&no_parameters, &|| false, &[], Some(&first.memo))
+        .unwrap();
+
+    let shift = corners
+        .iter()
+        .chain([&held])
+        .map(|point| at(&first, *point).distance(at(&again, *point)))
+        .fold(0.0, f64::max);
+
+    assert_close(at(&first, corners[0]).x, at(&first, corners[1]).x);
+
+    assert!(shift < EXACT, "moved by {shift} when solved again");
+}
