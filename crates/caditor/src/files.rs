@@ -1443,6 +1443,11 @@ impl Files {
     }
 
     #[cfg(test)]
+    pub fn arranging(&self) -> Option<&Arranging> {
+        self.arranging.as_ref()
+    }
+
+    #[cfg(test)]
     pub fn is_opening(&self) -> bool {
         self.opening.is_some()
     }

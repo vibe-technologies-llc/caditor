@@ -93,10 +93,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Interface
 
-- [low · easy] The drawing import options dialog clones and arranges the whole drawing and counts
-  each layer's curves every frame (`import_options.rs:318`, `:403`, `:469`; `layer_curve_count` is
-  O(curves) per layer), so a DXF of hundreds of layers and tens of thousands of curves stutters on
-  every hover. Count once in `Arranging::new` and recompute on option changes.
 - [low · easy] An over-limit pattern's open panel draws its whole Instances grid, up to 100×100
   toggles with names and hovers each frame (`pattern_panel.rs:282`); the product limit holds only
   at recompute. Cap or skip the grid past the limit.

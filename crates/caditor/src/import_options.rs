@@ -5,7 +5,7 @@ use caditor_file::{
     Drawing, DrawingOptions, DrawingUnit, MAX_DRAWING_CURVES, MAX_SCALE, MIN_SCALE, Settings,
     UnitSource,
 };
-use caditor_geometry::Plane;
+use caditor_geometry::{Plane, Point2};
 use egui::{Id, Label, ScrollArea, Ui};
 
 use crate::{
@@ -192,6 +192,31 @@ pub enum ImportOptionsCommand {
     Cancel,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+struct ArrangedSummary {
+    bounds: Option<(Point2, Point2)>,
+    curves: usize,
+    empty: bool,
+}
+
+impl ArrangedSummary {
+    fn of(drawing: &Drawing, options: &DrawingOptions) -> Self {
+        let arranged = drawing.arranged(options);
+
+        Self {
+            bounds: arranged.bounds(),
+            curves: arranged.curve_count(),
+            empty: arranged.curves.is_empty(),
+        }
+    }
+}
+
+fn layer_curve_counts(drawing: &Drawing) -> Vec<usize> {
+    (0..drawing.layers.len())
+        .map(|layer| drawing.layer_curve_count(layer))
+        .collect()
+}
+
 #[derive(Debug)]
 pub struct Arranging {
     pub path: PathBuf,
@@ -199,6 +224,11 @@ pub struct Arranging {
     pub drawing: Drawing,
     pub arrangement: Arrangement,
     remembered: Option<UnitlessStart>,
+    summary: ArrangedSummary,
+    layer_curves: Vec<usize>,
+    chosen_curves: usize,
+    #[cfg(test)]
+    walks: usize,
 }
 
 impl Arranging {
@@ -209,6 +239,9 @@ impl Arranging {
         placement: StartingPlacement,
     ) -> Self {
         let arrangement = placement.arrangement(drawing.unit_source);
+        let summary = ArrangedSummary::of(&drawing, &arrangement.options);
+        let layer_curves = layer_curve_counts(&drawing);
+        let chosen_curves = drawing.chosen_curve_count(&arrangement.options.left_out_layers);
 
         Self {
             path,
@@ -216,7 +249,47 @@ impl Arranging {
             drawing,
             arrangement,
             remembered: placement.unitless,
+            summary,
+            layer_curves,
+            chosen_curves,
+            #[cfg(test)]
+            walks: 3,
         }
+    }
+
+    fn summarise(&mut self) {
+        self.summary = ArrangedSummary::of(&self.drawing, &self.arrangement.options);
+
+        #[cfg(test)]
+        {
+            self.walks += 1;
+        }
+    }
+
+    fn count_chosen(&mut self) {
+        self.chosen_curves = self
+            .drawing
+            .chosen_curve_count(&self.arrangement.options.left_out_layers);
+
+        #[cfg(test)]
+        {
+            self.walks += 1;
+        }
+    }
+
+    #[cfg(test)]
+    pub fn walks(&self) -> usize {
+        self.walks
+    }
+
+    #[cfg(test)]
+    pub fn follows_a_fresh_count(&self) -> bool {
+        self.summary == ArrangedSummary::of(&self.drawing, &self.arrangement.options)
+            && self.layer_curves == layer_curve_counts(&self.drawing)
+            && self.chosen_curves
+                == self
+                    .drawing
+                    .chosen_curve_count(&self.arrangement.options.left_out_layers)
     }
 
     pub fn placement(&self) -> StartingPlacement {
@@ -243,6 +316,7 @@ impl Arranging {
     pub fn perform(&mut self, command: ImportOptionsCommand) {
         let layers = self.drawing.layers.len();
         let Arrangement { options, plane } = &mut self.arrangement;
+
         match command {
             ImportOptionsCommand::Unit(unit) => options.unit = unit,
             ImportOptionsCommand::Scale(scale) => options.scale = scale,
@@ -265,6 +339,19 @@ impl Arranging {
                 options.left_out_layers = (0..layers).collect()
             }
             ImportOptionsCommand::Confirm | ImportOptionsCommand::Cancel => {}
+        }
+
+        match command {
+            ImportOptionsCommand::Unit(_)
+            | ImportOptionsCommand::Scale(_)
+            | ImportOptionsCommand::Recentre(_) => self.summarise(),
+            ImportOptionsCommand::Layer { .. } | ImportOptionsCommand::AllLayers(_) => {
+                self.summarise();
+                self.count_chosen();
+            }
+            ImportOptionsCommand::Plane(_)
+            | ImportOptionsCommand::Confirm
+            | ImportOptionsCommand::Cancel => {}
         }
     }
 }
@@ -315,7 +402,7 @@ pub fn dialog(
 
         let blocker = widgets::dialog_body(ui, |ui| {
             let Arrangement { options, plane } = &arranging.arrangement;
-            let arranged = arranging.drawing.arranged(options);
+            let summary = &arranging.summary;
 
             export::heading(ui, "Units");
 
@@ -386,21 +473,19 @@ pub fn dialog(
             ui.add_space(SPACE_M);
 
             let units = model.units();
-            let summary = match arranged.bounds() {
+            let message = match summary.bounds {
                 Some((low, high)) => format!(
                     "{} drawn, {} wide and {} high.",
-                    feature_tree::count(arranged.curve_count(), "curve", "curves"),
+                    feature_tree::count(summary.curves, "curve", "curves"),
                     units.measured_length(high.x - low.x),
                     units.measured_length(high.y - low.y),
                 ),
                 None => "The drawing is empty.".to_owned(),
             };
 
-            ui.label(widgets::muted(summary, ui));
+            ui.label(widgets::muted(message, ui));
 
-            let chosen = arranging
-                .drawing
-                .chosen_curve_count(&options.left_out_layers);
+            let chosen = arranging.chosen_curves;
 
             if chosen > MAX_DRAWING_CURVES {
                 widgets::callout(ui, Tone::Warning, |ui| {
@@ -410,7 +495,7 @@ pub fn dialog(
 
             if !options.is_valid() {
                 Some(ImportBlocked::NotAScale)
-            } else if arranged.curves.is_empty() {
+            } else if summary.empty {
                 Some(ImportBlocked::NoLayers)
             } else {
                 None
@@ -466,7 +551,11 @@ fn layers(ui: &mut Ui, arranging: &Arranging, command: &mut Option<ImportOptions
     widgets::card(ui, |ui| {
         ScrollArea::vertical().max_height(height).show(ui, |ui| {
             for (layer, name) in arranging.drawing.layers.iter().enumerate() {
-                let curves = arranging.drawing.layer_curve_count(layer);
+                let curves = arranging
+                    .layer_curves
+                    .get(layer)
+                    .copied()
+                    .unwrap_or_default();
                 let label = format!(
                     "{name} ({})",
                     feature_tree::count(curves, "curve", "curves")

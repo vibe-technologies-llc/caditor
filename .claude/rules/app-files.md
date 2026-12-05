@@ -500,7 +500,10 @@ paths:
   anything is planned: unit (`DrawingUnit`, as the file says by default, SI only), scale, centring
   on the origin, for a new sketch the plane (`Arrangement`), and for several layers which to import
   (Import disabled while none). It shows the resulting size and warns when the chosen layers pass
-  `MAX_DRAWING_CURVES` (`Drawing::chosen_curve_count`); Cancel adds nothing, a queue of dropped
+  `MAX_DRAWING_CURVES` (`Drawing::chosen_curve_count`); `Arranging` keeps the arranged drawing's
+  size, the chosen count and each layer's count, worked out in `Arranging::new` and again in
+  `perform` only for the option that changes them, so a frame walks no curves (a test tally,
+  `Arranging::walks`, pins it); Cancel adds nothing, a queue of dropped
   files waits behind it. The dialog starts from the centring and plane the last confirmed import
   used (`StartingPlacement`, `Files::import_placement`, kept in the preferences under
   `import.drawing.recentre` and `import.drawing.plane` through `PreferencesCommand::RememberImport`,

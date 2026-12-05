@@ -422,6 +422,71 @@ fn the_import_options_list_the_layers_and_leave_out_the_ones_unticked() {
 }
 
 #[test]
+fn the_import_options_count_the_drawing_again_only_when_an_option_changes_it() {
+    let dir = TempDir::new().unwrap();
+    let mut harness = Harness::with_directories(Some(dir.path()));
+    let plan = dir.path().join("plan.dxf");
+
+    write_drawing(
+        &plan,
+        Some(4),
+        "0\nLINE\n8\nWalls\n10\n0\n20\n0\n11\n40\n21\n0\n\
+         0\nLINE\n8\nWalls\n10\n0\n20\n5\n11\n40\n21\n5\n\
+         0\nCIRCLE\n8\nNotes\n10\n20\n20\n20\n40\n3\n",
+    );
+
+    harness.answer_dialog(Some(plan));
+    harness.command(FileCommand::Import { into: None });
+    harness.wait_for_import_options("plan.dxf");
+
+    let opened = harness.files.arranging().unwrap().walks();
+
+    harness.hover("Walls (2 curves)");
+    for _ in 0..10 {
+        harness.frame();
+    }
+
+    assert!(harness.shows("3 curves drawn, 40.000 mm wide and 23.000 mm high."));
+    assert_eq!(harness.files.arranging().unwrap().walks(), opened);
+
+    harness.command(FileCommand::ImportOptions(ImportOptionsCommand::Layer {
+        layer: 1,
+        included: false,
+    }));
+    harness.frame();
+
+    assert!(harness.shows("2 curves drawn, 40.000 mm wide and 5.000 mm high."));
+    assert!(harness.shows("Walls (2 curves)"));
+    assert!(harness.files.arranging().unwrap().follows_a_fresh_count());
+    assert_eq!(harness.files.arranging().unwrap().walks(), opened + 2);
+
+    harness.command(FileCommand::ImportOptions(ImportOptionsCommand::Unit(
+        DrawingUnit::Centimetres,
+    )));
+    harness.command(FileCommand::ImportOptions(ImportOptionsCommand::Scale(2.0)));
+    harness.command(FileCommand::ImportOptions(ImportOptionsCommand::Recentre(
+        true,
+    )));
+    harness.frame();
+
+    assert!(harness.shows("2 curves drawn, 800.000 mm wide and 100.000 mm high."));
+    assert!(harness.files.arranging().unwrap().follows_a_fresh_count());
+    assert_eq!(harness.files.arranging().unwrap().walks(), opened + 5);
+
+    harness.command(FileCommand::ImportOptions(ImportOptionsCommand::Plane(
+        PlaneChoice::Xz,
+    )));
+    harness.command(FileCommand::ImportOptions(ImportOptionsCommand::AllLayers(
+        false,
+    )));
+    harness.frame();
+
+    assert!(harness.shows("The drawing is empty."));
+    assert!(harness.files.arranging().unwrap().follows_a_fresh_count());
+    assert_eq!(harness.files.arranging().unwrap().walks(), opened + 7);
+}
+
+#[test]
 fn a_drawing_read_while_the_model_changes_is_placed_on_the_changed_model() {
     let dir = TempDir::new().unwrap();
     let mut harness = Harness::with_directories(Some(dir.path()));
