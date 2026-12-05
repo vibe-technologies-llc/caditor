@@ -130,6 +130,7 @@ fn past_apex(offsets: &Offsets<'_>, face: FaceId) -> Option<Collapse> {
 pub(super) struct Collapses {
     collapsing: BTreeMap<FaceId, Collapse>,
     deleted: BTreeSet<FaceId>,
+    seams: BTreeSet<EdgeId>,
 }
 
 impl Collapses {
@@ -150,7 +151,13 @@ impl Collapses {
         Self {
             collapsing: collapses,
             deleted: BTreeSet::new(),
+            seams: BTreeSet::new(),
         }
+    }
+
+    pub(super) fn closing_seams(mut self, seams: BTreeSet<EdgeId>) -> Self {
+        self.seams = seams;
+        self
     }
 
     pub(super) fn deleting(&mut self, deleted: BTreeMap<FaceId, BTreeSet<EdgeId>>) {
@@ -205,11 +212,12 @@ impl Collapses {
         solid
             .edges()
             .filter(|(id, edge)| {
-                coedge_faces(solid, *id).iter().any(|face| {
-                    self.collapsing
-                        .get(face)
-                        .is_some_and(|collapse| collapse.vanishes(*id, edge.curve()))
-                })
+                self.seams.contains(id)
+                    || coedge_faces(solid, *id).iter().any(|face| {
+                        self.collapsing
+                            .get(face)
+                            .is_some_and(|collapse| collapse.vanishes(*id, edge.curve()))
+                    })
             })
             .map(|(id, _)| id)
             .collect()

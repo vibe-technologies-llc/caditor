@@ -3,10 +3,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use caditor_geometry::{Plane, Point2, Point3, Vector3};
 
 use super::{
-    OFFSET_TOLERANCE, Offsets, ShellError,
+    NAMED_WALL_FACES, OFFSET_TOLERANCE, Offsets, ShellError,
     collapse::{Collapses, coedge_faces, loop_edges},
     edge::{offset_edge, pulled_back, reverses},
     merge::{MergeFailure, MergedFaces, merged_faces},
+    pinch::{OffsetCorners, Pinch, pinches, seamed},
     split::{Cluster, Split, split_vertex, stranded},
 };
 use crate::{
@@ -1118,6 +1119,22 @@ impl Layout {
     }
 }
 
+impl OffsetCorners for Layout {
+    fn corner(&self, vertex: VertexId) -> Option<Point3> {
+        self.plan
+            .point(*self.corners.points.get(&self.clusters.find(vertex))?)
+    }
+
+    fn end(&self, vertex: VertexId, edge: EdgeId) -> Option<Point3> {
+        self.plan
+            .point(self.corners.end(&self.clusters, vertex, edge)?)
+    }
+
+    fn vanishes(&self, edge: EdgeId) -> bool {
+        self.vanishing.contains(&edge)
+    }
+}
+
 struct Half {
     edge: EdgeId,
     face: FaceId,
@@ -1837,8 +1854,91 @@ fn narrow_to_ridge(
     Ok(())
 }
 
+pub(super) struct Unbuilt {
+    pub error: ShellError,
+    pub cut_through: BTreeSet<FaceId>,
+}
+
+impl From<ShellError> for Unbuilt {
+    fn from(error: ShellError) -> Self {
+        Self {
+            error,
+            cut_through: BTreeSet::new(),
+        }
+    }
+}
+
 pub(super) fn inner_solid(offsets: &Offsets<'_>, naming: Naming) -> Result<Inner, ShellError> {
-    inner_solid_collapsing(offsets, naming, Collapses::of(offsets))
+    inner_or_cut_through(offsets, naming).map_err(|unbuilt| unbuilt.error)
+}
+
+pub(super) fn inner_or_cut_through(
+    offsets: &Offsets<'_>,
+    naming: Naming,
+) -> Result<Inner, Unbuilt> {
+    let failure = match inner_solid_collapsing(offsets, naming, Collapses::of(offsets)) {
+        Err(error) if !matches!(error, ShellError::Cancelled(_)) => error,
+        built => return Ok(built?),
+    };
+    let pinches = settled_pinches(offsets)?;
+
+    let Some(first) = pinches.first() else {
+        return Err(failure.into());
+    };
+
+    if let Some(inner) = seamed_solid(offsets, naming, &pinches)? {
+        return Ok(inner);
+    }
+
+    let error = match failure {
+        ShellError::Walls { .. } => ShellError::walls_at(
+            first
+                .faces(offsets.solid)
+                .into_iter()
+                .take(NAMED_WALL_FACES),
+        ),
+        other => other,
+    };
+    Err(Unbuilt {
+        error,
+        cut_through: pinches
+            .iter()
+            .filter_map(|pinch| pinch.through(offsets.solid))
+            .collect(),
+    })
+}
+
+fn settled_pinches(offsets: &Offsets<'_>) -> Result<Vec<Pinch>, ShellError> {
+    let mut collapses = Collapses::of(offsets);
+
+    match settled_layout(offsets, &mut collapses) {
+        Ok(layout) => Ok(pinches(offsets, &collapses, &layout)),
+        Err(error @ ShellError::Cancelled(_)) => Err(error),
+        Err(_) => Ok(Vec::new()),
+    }
+}
+
+fn seamed_solid(
+    offsets: &Offsets<'_>,
+    naming: Naming,
+    pinches: &[Pinch],
+) -> Result<Option<Inner>, ShellError> {
+    let Some(seamed) = seamed(offsets.solid, pinches) else {
+        interrupt::check()?;
+        return Ok(None);
+    };
+    let moved = offsets.onto(&seamed.solid, &seamed.source);
+
+    let collapses = Collapses::of(&moved).closing_seams(seamed.seams.clone());
+
+    match inner_solid_collapsing(&moved, naming, collapses) {
+        Ok(inner) => Ok(Some(Inner {
+            dropped: seamed.dropped(&inner.dropped),
+            solid: inner.solid,
+        })),
+        Err(error @ ShellError::Cancelled(_)) => Err(error),
+        Err(_) => Ok(None),
+    }
 }
 
 pub(super) fn healed_solid(

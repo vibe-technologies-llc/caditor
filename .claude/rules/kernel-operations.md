@@ -21,7 +21,9 @@ paths:
 - `Plan::label` labels the faces added after it. When building fails, `ValidationError::faces` maps
   the error to its faces and the failure returns as `PlanError::Labelled` with their labels: the
   region's sketch entities for `extrude` and `revolve` (`SweepError::Invalid { entities }`), the
-  source face index for the shell's inner solid.
+  source face index for the shell's inner solid. A tessellation error naming a face or edge (a
+  boundary crossing itself, a point the triangulation cannot hold) maps to that face or the faces
+  of that edge. `Plan::build_placed` also returns the plan face each built face came from.
 - Revolve: a circle reaches the axis when its gap is within the revolve's tolerance, so a circle
   tangent to a slanted axis makes a horn torus with a pole, never a `Torus` with radii differing by
   rounding. An arc whose circle passes the axis but which stays clear of it by more than the
@@ -1031,6 +1033,30 @@ paths:
     plus a new edge between the wall and the back roof, and its far corner splits with a new edge
     between the back roof and the end wall. Rerouting is tried only after a refusal, and when it
     fails too the first `Corner` is reported.
+  - a settled layout whose inner solid cannot be built is searched for pinches (`pinch.rs`): a
+    corner of a flat one-loop face whose offset passes across a straight edge of the same face,
+    from one side of the edge's line to the other, its foot inside the edge both before and after
+    (`pinches`). That is where two crossing ridges or valleys of nearly equal height swap inside:
+    the lower ridge's ends stop on the higher one's roof, and as their walls sink at different
+    rates those ends pass through the other ridge. The body is rebuilt with each such edge cut
+    at the mean foot of the corners crossing it and a seam from each corner to the cut, parting
+    its face into pieces of one name and surface (`seamed`, through `Plan::build_placed` so each
+    piece maps back to its face), the offsets carried over (`Offsets::onto`) and the seams made
+    to vanish (`Collapses::closing_seams`). The corners and the cut then form one cluster split
+    as the crossing of equal ridges is: inside, the ridge that ends up higher runs on through the
+    crossing, the other ridge's roofs are each parted by it into two faces of one name, and the
+    pieces of the planes glued across merge. A seam cannot open a hole (an edge a face uses twice
+    is invalid), so a corner on an inner loop is never seamed. When the rebuilt body fails too, a
+    `Walls` refusal names the first pinch's faces: the crossed edge's two and those at its corner.
+- A pinch whose corners all lie on one face is the cavity dividing: a wall's offset (the floor of
+  a groove) passes the face beyond the crossed edge (the bottom), so the cavity splits into
+  chambers. `Hollowing::inner` then builds the inner solid again with that face offset outward as
+  an opened one is, and subtracts its wall back as a prism of its outline reaching from beyond the
+  opening to the thickness (`opening_behind`), named after the face, round after round while new
+  such faces appear. The face must be flat, closed, of no void, with every edge sharp and convex,
+  no face leaning over it and no smooth edge to a closed face (`walled_off`), where its wall
+  bounds the cavity across its whole outline. A block crossed by two V-grooves and shelled closed
+  thicker than the floor below them keeps one cavity per chamber.
 - An opened face with no smooth edge to a closed face is offset outward by the largest thickness
   (`Walls::reach`), so the inner solid passes through it and the body needs room only across its
   walls; the attempt counts only when every
@@ -1045,7 +1071,9 @@ paths:
   before building. An opened face the inner solid leaves where it is (walls outside) has no prism
   cutting into a wall, so it is not checked.
 - `ShellError::Walls` names the faces whose offsets failed to build or settle, up to
-  `NAMED_WALL_FACES`; a failure spread over more names none. When the outward attempt only fails to
+  `NAMED_WALL_FACES`; a failure spread over more names none. A face whose offset boundary crosses
+  itself is named, since validation blames the face a tessellation error names
+  (`ValidationError::faces`). When the outward attempt only fails to
   keep every wall and the inward one fails with an error naming its cause
   (`ShellError::names_the_cause`), that error is reported instead of `TooThick`.
 

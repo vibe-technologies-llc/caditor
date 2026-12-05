@@ -44,6 +44,10 @@ chamfer and the floor, closes up and leaves the cavity, its neighbours' walls me
 Several can close at once, so walls thicker than the chamfers around an opening may narrow the
 cavity to a ridge or a point that still reaches through the opening. When two such faces lie side
 by side and their neighbours cannot meet, the shell names them and asks for a smaller thickness.
+Where two ridges or grooves of nearly the same height cross, their walls may pass each other
+inside: the hollow then follows whichever ridge ends up higher straight through the crossing.
+Walls thicker than the material under a groove meet the floor's wall, so a closed shell's hollow
+divides into separate chambers there.
 
 To stiffen the walls of a shelled box, draw a line across it and add a [Rib](rib): it runs on
 to the walls and down to the floor by itself.

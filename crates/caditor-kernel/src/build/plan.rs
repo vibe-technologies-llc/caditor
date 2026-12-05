@@ -463,13 +463,17 @@ impl Plan {
         }
     }
 
-    pub fn build(mut self) -> Result<Solid, PlanError> {
+    pub fn build(self) -> Result<Solid, PlanError> {
+        self.build_placed().map(|(solid, _)| solid)
+    }
+
+    pub fn build_placed(mut self) -> Result<(Solid, BTreeMap<FaceId, usize>), PlanError> {
         self.merge_coincident_vertices();
         self.disambiguate();
         self.assemble().map_err(|culprit| self.blame(culprit))
     }
 
-    fn assemble(&self) -> Result<Solid, Culprit> {
+    fn assemble(&self) -> Result<(Solid, BTreeMap<FaceId, usize>), Culprit> {
         let mut builder = SolidBuilder::new();
         let used: BTreeSet<usize> = self
             .edges
@@ -551,14 +555,17 @@ impl Plan {
                 }
             }
         }
-        builder.build_blamed().map_err(|blamed| {
-            let faces = blamed
-                .faces
-                .iter()
-                .filter_map(|face| placed.get(face).copied())
-                .collect();
-            Culprit::at(blamed.error, faces)
-        })
+        match builder.build_blamed() {
+            Ok(solid) => Ok((solid, placed)),
+            Err(blamed) => {
+                let faces = blamed
+                    .faces
+                    .iter()
+                    .filter_map(|face| placed.get(face).copied())
+                    .collect();
+                Err(Culprit::at(blamed.error, faces))
+            }
+        }
     }
 
     fn add_loop(

@@ -17,6 +17,9 @@ mod moving_tests;
 mod offset;
 #[cfg(test)]
 mod offset_tests;
+mod pinch;
+#[cfg(test)]
+mod pinch_tests;
 mod replace;
 #[cfg(test)]
 mod replace_tests;
@@ -148,6 +151,7 @@ impl From<BooleanError> for ShellError {
     }
 }
 
+#[derive(Clone)]
 enum Motion {
     Rigid {
         forward: RigidTransform,
@@ -195,6 +199,7 @@ impl Motion {
     }
 }
 
+#[derive(Clone)]
 struct Motions {
     motions: Vec<Motion>,
     faces: BTreeMap<FaceId, usize>,
@@ -311,6 +316,43 @@ impl<'a> Offsets<'a> {
             settled: SETTLED_RESIDUAL,
             motions: None,
             squeezing: false,
+        }
+    }
+
+    fn onto<'b>(&self, solid: &'b Solid, source: &BTreeMap<FaceId, FaceId>) -> Offsets<'b> {
+        let motions = self.motions.as_ref().map(|motions| Motions {
+            motions: motions.motions.clone(),
+            faces: source
+                .iter()
+                .filter_map(|(piece, original)| Some((*piece, motions.of(*original)?)))
+                .collect(),
+        });
+        Offsets {
+            solid,
+            reach: self.reach,
+            distances: source
+                .iter()
+                .filter_map(|(piece, original)| Some((*piece, *self.distances.get(original)?)))
+                .collect(),
+            settled: self.settled,
+            motions,
+            squeezing: self.squeezing,
+        }
+    }
+
+    fn opened_through(&self, faces: &BTreeSet<FaceId>) -> Offsets<'a> {
+        let mut distances = self.distances.clone();
+
+        for face in faces {
+            distances.insert(*face, -self.reach);
+        }
+        Offsets {
+            solid: self.solid,
+            reach: self.reach,
+            distances,
+            settled: self.settled,
+            motions: self.motions.clone(),
+            squeezing: self.squeezing,
         }
     }
 
@@ -644,6 +686,37 @@ fn leaning_over(solid: &Solid, open: FaceId, opened: &[FaceId]) -> Option<FaceId
         })
 }
 
+fn convex_all_round(solid: &Solid, face: FaceId) -> bool {
+    let Some(definition) = solid.face(face) else {
+        return false;
+    };
+    definition
+        .loops()
+        .iter()
+        .filter_map(|id| solid.face_loop(*id))
+        .flat_map(|face_loop| face_loop.coedges())
+        .all(|coedge_id| {
+            let Some(coedge) = solid.coedge(*coedge_id) else {
+                return false;
+            };
+            let Some(edge) = solid.edge(coedge.edge()) else {
+                return false;
+            };
+            let beyond = edge_faces(solid, coedge.edge())
+                .into_iter()
+                .find(|other| *other != face);
+            let normals =
+                beyond.and_then(|beyond| normals_at_middle(solid, coedge.edge(), [face, beyond]));
+            let Some([own, other]) = normals else {
+                return false;
+            };
+
+            let along =
+                edge.curve().evaluate(edge.interval().middle()).first * coedge.sense().sign();
+            own.cross(other).dot(along) > SMOOTH_TOLERANCE
+        })
+}
+
 fn extendable(solid: &Solid, open: &[FaceId], voids: &BTreeSet<FaceId>) -> BTreeSet<FaceId> {
     let opened: BTreeSet<FaceId> = open.iter().copied().collect();
     let mut blocked = voids.clone();
@@ -702,6 +775,56 @@ struct Hollowing<'a> {
 }
 
 impl Hollowing<'_> {
+    fn walled_off(&self, offsets: &Offsets<'_>, face: FaceId) -> Result<bool, ShellError> {
+        let solid = offsets.solid;
+        let flat = solid
+            .face(face)
+            .is_some_and(|definition| matches!(definition.surface(), Surface::Plane(_)));
+        let alone = [face];
+
+        Ok(flat
+            && !self.open.contains(&face)
+            && offsets.distance(face) > 0.0
+            && extendable(solid, &alone, &BTreeSet::new()).contains(&face)
+            && leaning_over(solid, face, &alone).is_none()
+            && convex_all_round(solid, face)
+            && void_faces(solid, &alone)?.is_empty())
+    }
+
+    fn inner(&self, offsets: &Offsets<'_>) -> Result<(inner::Inner, BTreeSet<FaceId>), ShellError> {
+        let naming = inner::Naming::Shell(self.feature);
+        let mut through = BTreeSet::new();
+        let mut first = None;
+
+        loop {
+            let trial = offsets.opened_through(&through);
+
+            let inner::Unbuilt { error, cut_through } =
+                match inner::inner_or_cut_through(&trial, naming) {
+                    Ok(inner) => return Ok((inner, through)),
+                    Err(unbuilt) => unbuilt,
+                };
+
+            if matches!(error, ShellError::Cancelled(_)) {
+                return Err(error);
+            }
+
+            let failure = first.take().unwrap_or(error);
+            let mut more = false;
+
+            for face in cut_through {
+                if !through.contains(&face) && self.walled_off(offsets, face)? {
+                    through.insert(face);
+                    more = true;
+                }
+            }
+            if !more {
+                return Err(failure);
+            }
+            first = Some(failure);
+        }
+    }
+
     fn hollow(&self, offsets: &Offsets<'_>) -> Result<Hollowed, ShellError> {
         let open = self.open;
         let swept = open.iter().filter(|face| {
@@ -716,10 +839,19 @@ impl Hollowing<'_> {
             }
         }
 
-        let inner::Inner {
-            solid: mut inner,
-            dropped,
-        } = inner::inner_solid(offsets, inner::Naming::Shell(self.feature))?;
+        let (
+            inner::Inner {
+                solid: mut inner,
+                dropped,
+            },
+            through,
+        ) = self.inner(offsets)?;
+
+        for face in through {
+            let wall = opening_behind(offsets, face, OPENING_REACH * offsets.reach, self.feature)?;
+
+            inner = boolean(&inner, &wall, BooleanOperation::Difference)?;
+        }
 
         for face in open.iter().filter(|face| !offsets.is_outward(**face)) {
             let prism = if self.voids.contains(face) {

@@ -468,7 +468,7 @@ fn fillets_tighter_than_the_thickness_disappear_from_the_cavity() {
     );
 }
 
-fn lowered(from: (f64, f64), to: (f64, f64), by: f64) -> [Point2; 2] {
+pub(super) fn lowered(from: (f64, f64), to: (f64, f64), by: f64) -> [Point2; 2] {
     let (a, b) = (Point2::new(from.0, from.1), Point2::new(to.0, to.1));
 
     let along = (b - a).normalize();
@@ -476,11 +476,11 @@ fn lowered(from: (f64, f64), to: (f64, f64), by: f64) -> [Point2; 2] {
     [a - up * by, b - up * by]
 }
 
-fn height_at([a, b]: [Point2; 2], x: f64) -> f64 {
+pub(super) fn height_at([a, b]: [Point2; 2], x: f64) -> f64 {
     a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x)
 }
 
-fn meeting([a, b]: [Point2; 2], [c, d]: [Point2; 2]) -> Point2 {
+pub(super) fn meeting([a, b]: [Point2; 2], [c, d]: [Point2; 2]) -> Point2 {
     let (r, s) = (b - a, d - c);
     a + r * ((c - a).perp_dot(s) / r.perp_dot(s))
 }
@@ -562,7 +562,12 @@ fn a_saddle_corner_whose_walls_do_not_meet_becomes_an_edge() {
     check("saddle", &result, volume(&roofed) - volume(&cavity));
 }
 
-fn walls_lie_at_the_thickness(original: &Solid, result: &Solid, open: &[FaceId], thickness: f64) {
+pub(super) fn walls_lie_at_the_thickness(
+    original: &Solid,
+    result: &Solid,
+    open: &[FaceId],
+    thickness: f64,
+) {
     let opened: Vec<FaceName> = open
         .iter()
         .map(|face| FaceName::shell(70, original.face(*face).unwrap().name()))
@@ -598,7 +603,7 @@ fn walls_lie_at_the_thickness(original: &Solid, result: &Solid, open: &[FaceId],
     }
 }
 
-fn runs_through(solid: &Solid, points: [Point3; 2]) -> bool {
+pub(super) fn runs_through(solid: &Solid, points: [Point3; 2]) -> bool {
     solid.edges().any(|(_, edge)| {
         points.iter().all(|point| {
             let curve = edge.curve();

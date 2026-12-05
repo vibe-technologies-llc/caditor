@@ -146,12 +146,23 @@ impl ValidationError {
             | Self::EdgeSenses(edge)
             | Self::EdgeAcrossShells(edge)
             | Self::VertexOffEdge { edge, .. }
-            | Self::EdgeUseCount { edge, .. } => of_edge(*edge),
+            | Self::EdgeUseCount { edge, .. }
+            | Self::Tessellation(TessellationError::EdgeSampling(edge)) => of_edge(*edge),
+            Self::Tessellation(
+                TessellationError::Triangulation(face)
+                | TessellationError::SelfIntersectingBoundary(face)
+                | TessellationError::DuplicateBoundaryPoint(face)
+                | TessellationError::InvertedBoundary(face),
+            ) => vec![*face],
             Self::NoShells
             | Self::MissingEntity
             | Self::TooManyEntities
             | Self::UnusedVertex(_)
-            | Self::Tessellation(_)
+            | Self::Tessellation(
+                TessellationError::MissingEntity
+                | TessellationError::TooLarge
+                | TessellationError::Cancelled(_),
+            )
             | Self::Cancelled(_) => Vec::new(),
         };
 

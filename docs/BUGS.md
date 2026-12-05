@@ -69,11 +69,13 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   left beside them, more than `MAX_SPLIT_FACES` (64) faces, a cycle neither formula reads, and
   more than `MOST_CHORDS` (10) pairs of faces sharing a plane, no plausible part has been found
   to reach yet.
-- [medium · hard] Shell fails with an unnamed `Walls` error (no faces named) on two V-grooves
-  crossing at slightly different depths: a 20 by 20 by 10 block cut by a groove along x 6 wide at
-  z = 11 and 3 deep and one along y 4 wide at z = 11 and 2.8 deep, both centred, shelled open at the
-  bottom or closed at every thickness from 0.5 to 3; and on crossing gables whose ridges differ by
-  0.1 (shoulders 5 and 6, ridges 9 and 8.9, as in the crossing ridges test) from a thickness of 1.
+- [medium · hard] Shell refuses, as `Walls` naming the roofs, a cross gable ending inside the main
+  roof with its ridge just off the main ridge's height once their walls swap heights inside (main
+  gable 10 wide along y, shoulder 5, ridge 9; cross gable shoulder 6, ridge 8.9, from x = 3 to 15,
+  refused from a thickness of 1 to 2; with the cross ridge at 9.2 and shoulders 6 and 5, at 1.5).
+  The cross roof's notch in the main roof is a hole of that face, and the seam that lets crossing
+  ridges swap (`shell/pinch.rs`) cannot open a hole, since an edge one face uses on both sides is
+  invalid; the face would need parting by a second seam that never vanishes.
 - [medium · hard] An edge ending at a corner earlier fillets made is refused, or meets them along
   a crease, where no ball rolls on along the seam between them (`blend/seam.rs`). A chamfer of a
   boss's upright whose foot an earlier fillet rounded is `UnsupportedEnd` at its foot, the refusal
