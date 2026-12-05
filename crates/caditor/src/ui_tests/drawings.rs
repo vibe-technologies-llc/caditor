@@ -1,5 +1,5 @@
 use caditor_document::{
-    Annotation, AnnotationId, DetailParent, DetailScale, DimensionMeasure, DrawingDimension,
+    Annotation, AnnotationId, Clip, DetailParent, DetailScale, DimensionMeasure, DrawingDimension,
     DrawingId, DrawingNote, DrawnView, EdgePoint, EdgeSpot, MAX_DRAWINGS, NoteLeader, Projection,
     ResolvedPlace, ScaleRatio, SectionPlace, SectionPlane, SheetPlan, StandardView,
 };
@@ -13,9 +13,10 @@ use super::{Harness, Wheel, drag_screen, extruded_plate, run_from_palette};
 use crate::{
     commands::Command,
     drawings_panel::{
-        ADD_DETAIL, ADD_SECTION, AT_OFFSET, CENTRE, DISTANCE, EXPORT, LAID_OUT, LEAVE_SHEET_VIEW,
-        NEW, NO_ANNOTATIONS, NO_DETAILS, NO_SECTIONS, NONE_YET, RENAME, SHEET_IN_VIEW_NOTE,
-        SHEET_TO_PANEL, SHEET_TO_VIEW, TEXT_OFFSET, WORKING, detail_field_id, offset_field_id,
+        ADD_DETAIL, ADD_SECTION, AT_OFFSET, CENTRE, CHOOSE_A_VIEW, DISTANCE, EXPORT, LAID_OUT,
+        LEAVE_SHEET_VIEW, NEW, NO_ANNOTATIONS, NO_CROPS, NO_DETAILS, NO_SECTIONS, NONE_YET, RENAME,
+        SHEET_IN_VIEW_NOTE, SHEET_TO_PANEL, SHEET_TO_VIEW, TEXT_OFFSET, WORKING, crop_field_id,
+        detail_field_id, offset_field_id,
     },
     model::{Action, NoticeKind},
     sheet_canvas::{MOVE_DOWN, MOVE_LEFT, RESET_POSITION, ZOOM_IN},
@@ -401,7 +402,9 @@ fn a_detail_view_is_added_in_the_panel_edited_undoably_clipped_to_its_circle_and
         .find(|(placed, _)| placed.view == DrawnView::Detail('A'))
         .unwrap();
     let lines = outcome.as_ref().as_ref().unwrap();
-    let disc = lines.clip.unwrap();
+    let Some(Clip::Disc(disc)) = lines.clip else {
+        panic!("a detail is clipped to its circle, not {:?}", lines.clip);
+    };
 
     assert!(!lines.pieces.is_empty());
     assert!((placed.scale - detail.scale.ratio_at(job.plan.scale.factor()).factor()).abs() < 1e-9);
@@ -460,6 +463,128 @@ fn a_detail_view_is_added_in_the_panel_edited_undoably_clipped_to_its_circle_and
     harness.frame();
 
     assert_eq!(details(&harness).len(), 1);
+}
+
+#[test]
+fn a_view_is_cropped_in_the_panel_its_sides_typed_and_its_crop_removed_undoably() {
+    let mut harness = Harness::new();
+
+    extruded_plate(&mut harness);
+    run_from_palette(&mut harness, "New drawing");
+    harness.frame();
+
+    let drawing = harness.document().drawings().drawings[0].id;
+    let front = DrawnView::Standard(StandardView::Front);
+
+    let crop_of = |harness: &Harness| harness.document().drawing(drawing).unwrap().crop(front);
+
+    wait_for_views(&mut harness);
+    scroll_to_the_preview(&mut harness);
+
+    assert!(harness.shows(NO_CROPS));
+
+    harness.click(CHOOSE_A_VIEW);
+    harness.frame();
+    harness.click("Front view");
+    harness.frame();
+
+    let crop = crop_of(&harness).expect("the front view is cropped");
+
+    wait_for_views(&mut harness);
+
+    let job = harness.workspace.drawings.job(&harness.model).unwrap();
+    let (_, outcome) = job
+        .views
+        .iter()
+        .find(|(placed, _)| placed.view == front)
+        .unwrap();
+    let lines = outcome.as_ref().as_ref().unwrap();
+    let kept = lines.bounds.unwrap().size();
+    let whole = lines.measured().bounds.unwrap().size();
+
+    assert!(!harness.shows(NO_CROPS));
+    assert_eq!(lines.clip, Some(Clip::Rectangle(crop.bounds())));
+    assert!((kept.x - whole.x * 0.75).abs() < 1e-6, "{kept} {whole}");
+    assert!((kept.y - whole.y * 0.75).abs() < 1e-6, "{kept} {whole}");
+    assert_eq!(crop.min, lines.measured().bounds.unwrap().min());
+
+    for piece in lines.drawn_pieces(true) {
+        for at in [piece.range.start(), piece.range.end()] {
+            assert!(crop.bounds().expanded(1e-9).contains(piece.curve.point(at)));
+        }
+    }
+
+    harness.type_into_field(crop_field_id(drawing, front, "left"), "2 mm");
+
+    assert_eq!(crop_of(&harness).unwrap().min.x, 2.0);
+    assert_eq!(crop_of(&harness).unwrap().max, crop.max);
+
+    wait_for_views(&mut harness);
+    harness.key(Key::Z, Modifiers::COMMAND);
+    harness.frame();
+
+    assert_eq!(crop_of(&harness), Some(crop));
+
+    harness.key(Key::Y, Modifiers::COMMAND);
+    harness.frame();
+
+    assert_eq!(crop_of(&harness).unwrap().min.x, 2.0);
+
+    wait_for_views(&mut harness);
+    harness.click_button("Remove the crop of the front view");
+    harness.frame();
+
+    assert_eq!(crop_of(&harness), None);
+
+    harness.key(Key::Z, Modifiers::COMMAND);
+    harness.frame();
+
+    assert_eq!(crop_of(&harness).unwrap().min.x, 2.0);
+}
+
+#[test]
+fn the_picked_view_is_cropped_and_its_crop_removed_from_the_palette() {
+    let mut harness = drawn_plate_in_view();
+    let top = DrawnView::Standard(StandardView::Top);
+
+    run_from_palette(&mut harness, Command::DrawingCrop.title().as_str());
+    harness.frame();
+
+    assert!(drawn(&harness).crops.is_empty());
+
+    let middle = centre_of(&harness, top);
+
+    click_sheet(&mut harness, middle);
+
+    assert_eq!(harness.workspace.drawings.canvas().picked(), Some(top));
+
+    run_from_palette(&mut harness, Command::DrawingCrop.title().as_str());
+    harness.frame();
+
+    let crop = drawn(&harness).crop(top).expect("the top view is cropped");
+
+    wait_for_views(&mut harness);
+    run_from_palette(&mut harness, Command::DrawingCrop.title().as_str());
+    harness.frame();
+
+    assert_eq!(drawn(&harness).crop(top), Some(crop));
+
+    let cropped_middle = centre_of(&harness, top);
+
+    click_sheet(&mut harness, cropped_middle);
+
+    assert_eq!(harness.workspace.drawings.canvas().picked(), Some(top));
+
+    run_from_palette(&mut harness, Command::DrawingUncrop.title().as_str());
+    harness.frame();
+
+    assert!(drawn(&harness).crops.is_empty());
+
+    wait_for_views(&mut harness);
+    harness.key(Key::Z, Modifiers::COMMAND);
+    harness.frame();
+
+    assert_eq!(drawn(&harness).crop(top), Some(crop));
 }
 
 #[test]

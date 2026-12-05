@@ -11,8 +11,8 @@ use std::{
 
 use caditor_document::{
     DetailView, Drawing, DrawingId, DrawingViewError, DrawnBodies, DrawnView, FeatureId,
-    FeatureResult, ParameterValues, ResolvedPlace, SectionView, StandardView, ViewLines,
-    detail_view, drawing_view, drawn_bodies, section_view,
+    FeatureResult, ParameterValues, ResolvedPlace, SectionView, StandardView, ViewCrop, ViewLines,
+    cropped_view, detail_view, drawing_view, drawn_bodies, section_view,
 };
 use caditor_geometry::Plane;
 use caditor_kernel::interruptible;
@@ -48,6 +48,11 @@ enum ViewJob {
         detail: DetailView,
         parent: ParentLines,
     },
+    Cropped {
+        view: DrawnView,
+        crop: ViewCrop,
+        whole: ParentLines,
+    },
 }
 
 impl ViewJob {
@@ -56,11 +61,16 @@ impl ViewJob {
             Self::Standard(view) => DrawnView::Standard(*view),
             Self::Section { section, .. } => DrawnView::Section(section.letter),
             Self::Detail { detail, .. } => DrawnView::Detail(detail.letter),
+            Self::Cropped { view, .. } => *view,
         }
     }
 
-    fn is_detail(&self) -> bool {
-        matches!(self, Self::Detail { .. })
+    fn is_derived(&self) -> bool {
+        matches!(self, Self::Detail { .. } | Self::Cropped { .. })
+    }
+
+    fn is_cropped(&self) -> bool {
+        matches!(self, Self::Cropped { .. })
     }
 }
 
@@ -121,6 +131,13 @@ fn work_out(key: &ViewKey) -> Result<ViewLines, DrawingViewError> {
             Err(error) => Err(error.clone()),
         },
         ViewJob::Detail { detail, parent } => enlarged(detail, parent),
+        ViewJob::Cropped { crop, whole, .. } => match whole {
+            ParentLines::Done(outcome) => match outcome.as_ref() {
+                Ok(lines) => cropped_view(lines, *crop),
+                Err(error) => Err(error.clone()),
+            },
+            ParentLines::NotDrawn => Err(DrawingViewError::ParentNotDrawn),
+        },
     }))
     .unwrap_or_else(|_| {
         log::error!("working out a drawing view panicked");
@@ -258,7 +275,9 @@ impl DrawingViews {
         let bodies = drawn_bodies(model.document(), model.evaluation(), drawing);
         let mut wanted = keys_of(drawing, &bodies, model.parameters());
 
-        let waiting = self.add_details(drawing, &bodies, &mut wanted);
+        let mut waiting = self.add_details(drawing, &bodies, &mut wanted);
+
+        waiting.extend(self.add_crops(drawing, &bodies, &mut wanted));
 
         if wanted != self.wanted {
             if self.in_flight.iter().any(|key| !wanted.contains(key)) {
@@ -277,7 +296,7 @@ impl DrawingViews {
             };
 
             self.done.retain(|(key, _)| {
-                same_bodies(key) && (!key.job.is_detail() || wanted.contains(key))
+                same_bodies(key) && (!key.job.is_derived() || wanted.contains(key))
             });
             self.wanted = wanted;
         }
@@ -294,9 +313,17 @@ impl DrawingViews {
             self.submit(model, key);
         }
 
+        let cropped: Vec<DrawnView> = self
+            .wanted
+            .iter()
+            .filter(|key| key.job.is_cropped())
+            .map(|key| key.job.view())
+            .chain(waiting.iter().copied())
+            .collect();
         let views = self
             .wanted
             .iter()
+            .filter(|key| key.job.is_cropped() || !cropped.contains(&key.job.view()))
             .map(|key| {
                 let state = self
                     .done
@@ -327,7 +354,10 @@ impl DrawingViews {
 
         for detail in &drawing.details {
             let parent = detail.parent.drawn();
-            let Some(parent_key) = wanted.iter().find(|key| key.job.view() == parent) else {
+            let Some(parent_key) = wanted
+                .iter()
+                .find(|key| !key.job.is_derived() && key.job.view() == parent)
+            else {
                 details.push((detail, ParentLines::NotDrawn));
                 continue;
             };
@@ -343,6 +373,41 @@ impl DrawingViews {
                 detail: *detail,
                 parent,
             },
+            bodies: bodies.results.clone(),
+        }));
+        waiting
+    }
+
+    fn add_crops(
+        &self,
+        drawing: &Drawing,
+        bodies: &DrawnBodies,
+        wanted: &mut Vec<ViewKey>,
+    ) -> Vec<DrawnView> {
+        let mut waiting = Vec::new();
+        let mut crops = Vec::new();
+
+        for (view, crop) in &drawing.crops {
+            let Some(whole_key) = wanted
+                .iter()
+                .find(|key| !key.job.is_derived() && key.job.view() == *view)
+            else {
+                continue;
+            };
+            match self.done.iter().find(|(done, _)| done == whole_key) {
+                Some((_, outcome)) if outcome.is_ok() => {
+                    crops.push(ViewJob::Cropped {
+                        view: *view,
+                        crop: *crop,
+                        whole: ParentLines::Done(Arc::clone(outcome)),
+                    });
+                }
+                Some(_) => {}
+                None => waiting.push(*view),
+            }
+        }
+        wanted.extend(crops.into_iter().map(|job| ViewKey {
+            job,
             bodies: bodies.results.clone(),
         }));
         waiting

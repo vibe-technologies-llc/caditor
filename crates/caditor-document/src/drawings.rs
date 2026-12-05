@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use caditor_expression::{Expression, ParameterId};
-use caditor_geometry::{Point2, Vector2, Vector3};
+use caditor_geometry::{Aabb2, Point2, Vector2, Vector3};
 use caditor_kernel::{EdgeName, FaceName, MAX_SIZE};
 
 use crate::{
@@ -22,6 +22,7 @@ pub const VIEW_LETTERS: [char; 23] = [
 pub const MAX_SECTION_VIEWS: usize = VIEW_LETTERS.len();
 pub const MAX_DETAIL_VIEWS: usize = VIEW_LETTERS.len();
 pub const MIN_DETAIL_RADIUS: f64 = 0.01;
+pub const MIN_CROP_SIZE: f64 = 0.01;
 pub const MAX_DETAIL_EXTENT: f64 = MAX_SIZE;
 pub const MAX_SECTION_OFFSET: f64 = MAX_SIZE;
 pub const MAX_VIEW_PLACE: f64 = 1189.0;
@@ -333,6 +334,40 @@ impl DrawnView {
             Self::Section(letter) => format!("section view {letter}\u{2013}{letter}"),
             Self::Detail(letter) => format!("detail view {letter}"),
         }
+    }
+
+    pub fn is_croppable(self) -> bool {
+        !matches!(self, Self::Detail(_))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ViewCrop {
+    pub min: Point2,
+    pub max: Point2,
+}
+
+impl ViewCrop {
+    pub fn spanning(one: Point2, other: Point2) -> Self {
+        Self {
+            min: one.min(other),
+            max: one.max(other),
+        }
+    }
+
+    pub fn bounds(self) -> Aabb2 {
+        Aabb2::from_point(self.min).including(self.max)
+    }
+
+    pub fn is_usable(self) -> bool {
+        let within = |corner: Point2| {
+            corner.is_finite()
+                && corner.x.abs() <= MAX_DETAIL_EXTENT
+                && corner.y.abs() <= MAX_DETAIL_EXTENT
+        };
+        let size = self.max - self.min;
+
+        within(self.min) && within(self.max) && size.x >= MIN_CROP_SIZE && size.y >= MIN_CROP_SIZE
     }
 }
 
@@ -746,6 +781,7 @@ pub struct Drawing {
     pub sections: Vec<SectionView>,
     pub details: Vec<DetailView>,
     pub positions: BTreeMap<DrawnView, Point2>,
+    pub crops: BTreeMap<DrawnView, ViewCrop>,
     pub dimensions: Vec<DrawingDimension>,
     pub notes: Vec<DrawingNote>,
     pub centres: Vec<CentreMark>,
@@ -775,6 +811,7 @@ impl Drawing {
             sections: Vec::new(),
             details: Vec::new(),
             positions: BTreeMap::new(),
+            crops: BTreeMap::new(),
             dimensions: Vec::new(),
             notes: Vec::new(),
             centres: Vec::new(),
@@ -795,6 +832,7 @@ impl Drawing {
                 .sum::<usize>()
             + size_of_val(self.details.as_slice())
             + self.positions.len() * size_of::<(DrawnView, Point2)>()
+            + self.crops.len() * size_of::<(DrawnView, ViewCrop)>()
             + size_of_val(self.dimensions.as_slice())
             + size_of_val(self.notes.as_slice())
             + self.notes.iter().map(|note| note.text.len()).sum::<usize>()
@@ -985,11 +1023,20 @@ impl Drawing {
         self.positions.get(&view).copied()
     }
 
+    pub fn crop(&self, view: DrawnView) -> Option<ViewCrop> {
+        self.crops.get(&view).copied()
+    }
+
     #[must_use]
-    fn without_stray_positions(mut self) -> Self {
+    fn without_strays(mut self) -> Self {
         let positions = std::mem::take(&mut self.positions);
+        let crops = std::mem::take(&mut self.crops);
 
         self.positions = positions
+            .into_iter()
+            .filter(|(view, _)| self.has_view(*view))
+            .collect();
+        self.crops = crops
             .into_iter()
             .filter(|(view, _)| self.has_view(*view))
             .collect();
@@ -1007,6 +1054,20 @@ impl Drawing {
             }),
             None => Ok(()),
         }
+    }
+
+    fn checked_crops(&self) -> Result<(), EditError> {
+        for (view, crop) in &self.crops {
+            if let DrawnView::Detail(letter) = view {
+                return Err(EditError::DetailCropped { letter: *letter });
+            }
+            if !crop.is_usable() {
+                return Err(EditError::CropOutOfRange {
+                    view: view.describe(),
+                });
+            }
+        }
+        Ok(())
     }
 
     pub fn section(&self, letter: char) -> Option<&SectionView> {
@@ -1255,7 +1316,7 @@ impl Drawings {
                         name: drawing_name(&drawing.name),
                         ..drawing
                     }
-                    .without_stray_positions()
+                    .without_strays()
                     .with_notes_tidied()
                 })
                 .collect(),
@@ -1319,6 +1380,7 @@ impl Drawings {
             drawing.checked_sections(document)?;
             drawing.checked_details()?;
             drawing.checked_positions()?;
+            drawing.checked_crops()?;
             drawing.checked_annotations()?;
         }
         Ok(drawings)

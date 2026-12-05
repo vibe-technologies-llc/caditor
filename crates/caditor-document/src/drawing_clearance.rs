@@ -30,7 +30,7 @@ pub(crate) enum Clash {
     OnText,
 }
 
-type Segment = (Point2, Point2);
+pub(crate) type Segment = (Point2, Point2);
 type CellKey = (i64, i64);
 
 struct SheetLines {
@@ -137,7 +137,7 @@ fn clipped((from, to): Segment, reach: (Point2, Point2)) -> Option<Segment> {
     clip_span((from, to), reach).map(|(enter, leave)| (from + along * enter, from + along * leave))
 }
 
-fn clip_span((from, to): Segment, (low, high): (Point2, Point2)) -> Option<(f64, f64)> {
+pub(crate) fn clip_span((from, to): Segment, (low, high): (Point2, Point2)) -> Option<(f64, f64)> {
     let along = to - from;
     let mut enter: f64 = 0.0;
     let mut leave: f64 = 1.0;

@@ -32,7 +32,8 @@ use crate::{
     drawings::{
         Drawing, Drawings, MAX_ANNOTATIONS, MAX_DETAIL_EXTENT, MAX_DETAIL_VIEWS, MAX_DEVIATION,
         MAX_DIMENSION_DECIMALS, MAX_DRAWING_BODIES, MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS,
-        MAX_NOTE_CHARS, MAX_SCALE_TERM, MAX_SECTION_VIEWS, MAX_VIEW_PLACE, MIN_DETAIL_RADIUS,
+        MAX_NOTE_CHARS, MAX_SCALE_TERM, MAX_SECTION_VIEWS, MAX_VIEW_PLACE, MIN_CROP_SIZE,
+        MIN_DETAIL_RADIUS,
     },
     feature_list::Unindexed,
     grouping::{MAX_GROUP_NAME_CHARS, group_name},
@@ -556,6 +557,14 @@ pub enum EditError {
         "The {view} cannot be placed there; a view stands at most {MAX_VIEW_PLACE} mm from the middle of the sheet's view area"
     )]
     ViewPlaceOutOfRange { view: String },
+    #[error(
+        "Detail view {letter} cannot be cropped, since its circle already bounds it; crop the view it enlarges or move its circle"
+    )]
+    DetailCropped { letter: char },
+    #[error(
+        "The {view} cannot be cropped to that rectangle; its sides must lie within {MAX_DETAIL_EXTENT} mm of the view's origin, the left one left of the right and the bottom one below the top, at least {MIN_CROP_SIZE} mm apart"
+    )]
+    CropOutOfRange { view: String },
     #[error(
         "A drawing holds at most {MAX_ANNOTATIONS} dimensions, notes, centre marks and callouts together, and '{name}' would have {annotations}. Delete some first."
     )]

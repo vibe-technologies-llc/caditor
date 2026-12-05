@@ -5,12 +5,13 @@ use caditor_document::{
     DimensionDirection, DimensionMeasure, DimensionTolerance, Document, Drawing, DrawingDimension,
     DrawingId, DrawingScale, DrawingViewError, DrawnView, FIT_GRADES, FeatureId, FitLetter, IsoFit,
     MAX_DIMENSION_DECIMALS, MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS, MAX_FIT_SIZE, MAX_TEXT_OFFSET,
-    MIN_DETAIL_RADIUS, Projection, ScaleRatio, SectionPlace, SectionPlane, SectionView,
-    SheetOrientation, SheetPlan, SheetSize, StandardView, TitleFields, Transaction, ValuePlaces,
-    callout_lines, callout_texts, deviation_text, dimension_problem, lay_out_sheet,
+    MIN_CROP_SIZE, MIN_DETAIL_RADIUS, Projection, ScaleRatio, SectionPlace, SectionPlane,
+    SectionView, SheetOrientation, SheetPlan, SheetSize, StandardView, TitleFields, Transaction,
+    ValuePlaces, ViewCrop, callout_lines, callout_texts, deviation_text, dimension_problem,
+    lay_out_sheet,
 };
 use caditor_expression::{Dimension, Expression, format_decimals};
-use caditor_geometry::Point2;
+use caditor_geometry::{Point2, Vector2};
 use egui::{Align, Area, Id, Key, Layout, Order, Rect, Sense, TextEdit, Ui, UiBuilder, vec2};
 use thiserror::Error;
 
@@ -75,6 +76,19 @@ pub const DETAIL_SCALE: &str = "Scale";
 pub const NO_DETAILS: &str = "A detail view enlarges a circle of one of the other views, drawn \
                               thin on that view and lettered, with the lines inside it clipped \
                               exactly to the circle.";
+pub const CROPPED_VIEWS: &str = "Cropped views";
+pub const CROP: &str = "Crop";
+pub const CHOOSE_A_VIEW: &str = "Choose a view";
+pub const CROP_LEFT: &str = "Left side";
+pub const CROP_RIGHT: &str = "Right side";
+pub const CROP_BOTTOM: &str = "Bottom side";
+pub const CROP_TOP: &str = "Top side";
+pub const NO_CROPS: &str = "A crop keeps only what lies inside a rectangle of a view, its sides \
+                            in the view's own model lengths; dimensions and marks on edges it \
+                            leaves out are shown lost.";
+pub const CROP_VIEW: &str = "Crop view";
+pub const CHANGE_CROP: &str = "Change view crop";
+pub const UNCROP_VIEW: &str = "Remove view crop";
 pub const ANNOTATIONS: &str = "Annotations";
 pub const NO_ANNOTATIONS: &str = "A dimension measures edges of a view from the model, so it \
                                   follows every edit; a note writes text on the sheet, with a \
@@ -102,6 +116,7 @@ const HEADER: PanelTitle<'static> = PanelTitle {
 };
 const DEFAULT_DETAIL_RADIUS: f64 = 10.0;
 const DETAIL_RADIUS_SHARE: f64 = 0.25;
+const CROP_SHARE: f64 = 0.75;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
 pub enum SheetRefusal {
@@ -113,6 +128,12 @@ pub enum SheetRefusal {
     TooMany,
     #[error("Click a view on the drawing sheet first to pick it")]
     NoViewPicked,
+    #[error("A detail view is already bounded by its circle; crop the view it enlarges instead")]
+    DetailNotCropped,
+    #[error("The picked view is already cropped; change its sides in the Drawings panel")]
+    AlreadyCropped,
+    #[error("The picked view is not cropped")]
+    NotCropped,
 }
 
 impl Reason for SheetRefusal {
@@ -442,6 +463,33 @@ pub fn commands(
         && let (Some(drawing), Some(view)) = (drawing, picked)
     {
         sheet_tools::add_centre_marks(model, drawing, &tool.sheet, view, actions);
+    }
+
+    let croppable = markable.and_then(|()| match (drawing, picked) {
+        (Some(_), Some(view)) if !view.is_croppable() => Err(SheetRefusal::DetailNotCropped),
+        (Some(drawing), Some(view)) if drawing.crop(view).is_some() => {
+            Err(SheetRefusal::AlreadyCropped)
+        }
+        _ => Ok(()),
+    });
+
+    if commands.invoke(Command::DrawingCrop, &croppable)
+        && let (Some(drawing), Some(view)) = (drawing, picked)
+    {
+        crop_view(model, drawing, &tool.sheet, view, actions);
+    }
+
+    let cropped = markable.and_then(|()| match (drawing, picked) {
+        (Some(drawing), Some(view)) if drawing.crop(view).is_none() => {
+            Err(SheetRefusal::NotCropped)
+        }
+        _ => Ok(()),
+    });
+
+    if commands.invoke(Command::DrawingUncrop, &cropped)
+        && let (Some(drawing), Some(view)) = (drawing, picked)
+    {
+        uncrop_view(model, drawing, view, actions);
     }
 }
 
@@ -1265,6 +1313,209 @@ fn details_rows(
     }
 }
 
+fn default_crop(sheet: &SheetViews, view: DrawnView) -> Option<ViewCrop> {
+    let bounds = sheet
+        .finished()
+        .find(|(shown, _)| *shown == view)
+        .and_then(|(_, lines)| lines.measured().bounds)?;
+    let kept = (bounds.size() * CROP_SHARE).max(Vector2::splat(MIN_CROP_SIZE));
+
+    Some(ViewCrop::spanning(bounds.min(), bounds.min() + kept))
+}
+
+pub fn crop_view(
+    model: &Model,
+    drawing: &Drawing,
+    sheet: &SheetViews,
+    view: DrawnView,
+    actions: &mut Vec<Action>,
+) {
+    let Some(crop) = default_crop(sheet, view) else {
+        actions.push(Action::Inform(Notice::info(format!(
+            "The {} has no lines to crop yet; crop it once it is drawn.",
+            view.describe()
+        ))));
+        return;
+    };
+
+    change(
+        model,
+        drawing.id,
+        CROP_VIEW,
+        |changed| {
+            changed.crops.insert(view, crop);
+        },
+        actions,
+    );
+}
+
+pub fn uncrop_view(model: &Model, drawing: &Drawing, view: DrawnView, actions: &mut Vec<Action>) {
+    change(
+        model,
+        drawing.id,
+        UNCROP_VIEW,
+        |changed| {
+            changed.crops.remove(&view);
+        },
+        actions,
+    );
+}
+
+pub fn crop_field_id(drawing: DrawingId, view: DrawnView, field: &'static str) -> Id {
+    Id::unique(("drawing-crop", drawing.raw(), view, field))
+}
+
+fn croppable_views(drawing: &Drawing) -> Vec<DrawnView> {
+    StandardView::ALL
+        .into_iter()
+        .filter(|view| drawing.views.contains(view))
+        .map(DrawnView::Standard)
+        .chain(
+            drawing
+                .sections
+                .iter()
+                .map(|section| DrawnView::Section(section.letter)),
+        )
+        .filter(|view| drawing.crop(*view).is_none())
+        .collect()
+}
+
+struct CropSide {
+    field: &'static str,
+    caption: &'static str,
+    at: f64,
+    set: fn(&mut ViewCrop, f64),
+}
+
+fn crop_settings(
+    ui: &mut Ui,
+    model: &Model,
+    drawing: &Drawing,
+    view: DrawnView,
+    crop: ViewCrop,
+    actions: &mut Vec<Action>,
+) {
+    let id = drawing.id;
+    let name = view.describe();
+    let sides = [
+        CropSide {
+            field: "left",
+            caption: CROP_LEFT,
+            at: crop.min.x,
+            set: |crop, at| crop.min.x = at,
+        },
+        CropSide {
+            field: "right",
+            caption: CROP_RIGHT,
+            at: crop.max.x,
+            set: |crop, at| crop.max.x = at,
+        },
+        CropSide {
+            field: "bottom",
+            caption: CROP_BOTTOM,
+            at: crop.min.y,
+            set: |crop, at| crop.min.y = at,
+        },
+        CropSide {
+            field: "top",
+            caption: CROP_TOP,
+            at: crop.max.y,
+            set: |crop, at| crop.max.y = at,
+        },
+    ];
+
+    widgets::properties(ui, ("drawing-crop", id.raw(), view), |ui| {
+        for CropSide {
+            field,
+            caption,
+            at,
+            set,
+        } in sides
+        {
+            let hover = format!(
+                "Where the crop's {field} side stands in the {name}, in model lengths; units and \
+                 parameters may be typed"
+            );
+            let entered = length_row(
+                ui,
+                model,
+                crop_field_id(id, view, field),
+                caption,
+                at,
+                false,
+                &hover,
+            );
+
+            if let Some(at) = entered {
+                change(
+                    model,
+                    id,
+                    CHANGE_CROP,
+                    |changed| {
+                        if let Some(crop) = changed.crops.get_mut(&view) {
+                            set(crop, at);
+                        }
+                    },
+                    actions,
+                );
+            }
+        }
+    });
+}
+
+fn crops_rows(
+    ui: &mut Ui,
+    model: &Model,
+    drawing: &Drawing,
+    sheet: &SheetViews,
+    actions: &mut Vec<Action>,
+) {
+    ui.add_space(SPACE_S);
+    ui.label(widgets::section_title(CROPPED_VIEWS));
+    if drawing.crops.is_empty() {
+        ui.label(widgets::muted(NO_CROPS, ui));
+    }
+    for (view, crop) in &drawing.crops {
+        let view = *view;
+
+        ui.add_space(SPACE_S);
+        ui.horizontal(|ui| {
+            widgets::label_before_icon_buttons(ui, &position_label(view), 1);
+
+            let uncrop = format!("Remove the crop of the {}", view.describe());
+            if widgets::icon_button(ui, icons::SHEET_UNCROP, &uncrop).clicked() {
+                uncrop_view(model, drawing, view, actions);
+            }
+        });
+        crop_settings(ui, model, drawing, view, *crop, actions);
+    }
+
+    let choices = croppable_views(drawing);
+
+    if choices.is_empty() {
+        return;
+    }
+    ui.add_space(SPACE_S);
+    widgets::properties(ui, ("drawing-crop-choice", drawing.id.raw()), |ui| {
+        widgets::property(ui, CROP, |ui| {
+            let mut chosen = None;
+
+            widgets::combo(("drawing-crop-view", drawing.id.raw()), CHOOSE_A_VIEW)
+                .hover("Crop a view to the lower left of its lines, then set its sides")
+                .show(ui, |ui| {
+                    for view in choices {
+                        if widgets::menu_option(ui, false, &position_label(view)).clicked() {
+                            chosen = Some(view);
+                        }
+                    }
+                });
+            if let Some(view) = chosen {
+                crop_view(model, drawing, sheet, view, actions);
+            }
+        });
+    });
+}
+
 fn bodies_row(
     ui: &mut Ui,
     model: &Model,
@@ -1339,6 +1590,9 @@ fn reason(error: &DrawingViewError) -> String {
         }
         DrawingViewError::ParentNotDrawn => {
             format!("{error}; show that view in the drawing, or enlarge another")
+        }
+        DrawingViewError::CropHoldsNothing => {
+            format!("{error}; move its sides over the view's lines, or remove the crop")
         }
         other => format!("{other}; change the model slightly or leave this view out"),
     }
@@ -1471,6 +1725,7 @@ pub fn show(
             ui.add_space(SPACE_M);
             preview(ui, model, tool, drawing, plan, actions);
             layout_rows(ui, model, drawing, actions);
+            crops_rows(ui, model, drawing, &tool.sheet, actions);
             annotation_rows(ui, model, tool, drawing, plan, actions);
         },
     );

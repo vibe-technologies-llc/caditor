@@ -9,7 +9,7 @@ use caditor_document::{
     MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS, MAX_NOTE_CHARS, MAX_SECTION_OFFSET, MAX_SECTION_VIEWS,
     MAX_TEXT_OFFSET, MAX_VIEW_PLACE, MIN_DETAIL_RADIUS, NoteLeader, Projection, ScaleRatio,
     SectionPlace, SectionPlane, SectionView, SheetOrientation, SheetSize, StandardView,
-    VIEW_LETTERS, drawing_name, note_text,
+    VIEW_LETTERS, ViewCrop, drawing_name, note_text,
 };
 use caditor_expression::{EvalError, Expression, ParameterId};
 use caditor_geometry::Point2;
@@ -55,6 +55,8 @@ pub(crate) struct DrawingRecord {
     pub details: Vec<Lenient<DetailRecord>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub positions: Vec<Lenient<PositionRecord>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub crops: Vec<Lenient<CropRecord>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dimensions: Vec<Lenient<DimensionRecord>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -282,6 +284,13 @@ pub(crate) struct PositionRecord {
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub(crate) struct CropRecord {
+    pub view: Lenient<ViewKeyRecord>,
+    pub min: [f64; 2],
+    pub max: [f64; 2],
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum ViewKeyRecord {
     Standard(String),
@@ -445,6 +454,17 @@ fn drawing_record(drawing: &Drawing) -> DrawingRecord {
                 Lenient::Read(PositionRecord {
                     view: Lenient::Read(view_key_record(*view)),
                     at: [at.x, at.y],
+                })
+            })
+            .collect(),
+        crops: drawing
+            .crops
+            .iter()
+            .map(|(view, crop)| {
+                Lenient::Read(CropRecord {
+                    view: Lenient::Read(view_key_record(*view)),
+                    min: [crop.min.x, crop.min.y],
+                    max: [crop.max.x, crop.max.y],
                 })
             })
             .collect(),
@@ -939,6 +959,53 @@ fn restored_positions(
     positions
 }
 
+fn restored_crops(
+    records: &[Lenient<CropRecord>],
+    drawing: &Drawing,
+    issues: &mut Vec<String>,
+) -> BTreeMap<DrawnView, ViewCrop> {
+    let mut crops = BTreeMap::new();
+    let mut lost = 0_usize;
+
+    for record in records {
+        let Lenient::Read(record) = record else {
+            lost += 1;
+            continue;
+        };
+        let crop = ViewCrop {
+            min: Point2::from(record.min),
+            max: Point2::from(record.max),
+        };
+
+        match restored_view_key(&record.view) {
+            Some(view)
+                if crop.is_usable()
+                    && view.is_croppable()
+                    && drawing.has_view(view)
+                    && !crops.contains_key(&view) =>
+            {
+                crops.insert(view, crop);
+            }
+            _ => lost += 1,
+        }
+    }
+
+    let name = &drawing.name;
+
+    match lost {
+        0 => {}
+        1 => issues.push(format!(
+            "How a view of the drawing “{name}” was cropped could not be used, so it is drawn \
+             whole."
+        )),
+        _ => issues.push(format!(
+            "How {lost} views of the drawing “{name}” were cropped could not be used, so they \
+             are drawn whole."
+        )),
+    }
+    crops
+}
+
 fn restored_edge(text: &str) -> Option<EdgeName> {
     restore_digest(text).map(EdgeName::from_digest)
 }
@@ -1336,6 +1403,7 @@ pub(crate) fn restore_drawings(
             sections,
             details,
             positions: BTreeMap::new(),
+            crops: BTreeMap::new(),
             dimensions: Vec::new(),
             notes: Vec::new(),
             centres: Vec::new(),
@@ -1345,6 +1413,7 @@ pub(crate) fn restore_drawings(
         };
 
         restored.positions = restored_positions(&drawing.positions, &restored, issues);
+        restored.crops = restored_crops(&drawing.crops, &restored, issues);
         restored_annotations(&drawing, &mut restored, issues);
         restored.next_annotation = drawing
             .next_annotation

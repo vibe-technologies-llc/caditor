@@ -202,6 +202,8 @@ pub enum Command {
     DrawingDimension,
     DrawingNote,
     DrawingCentreMarks,
+    DrawingCrop,
+    DrawingUncrop,
     DrawingCentreMark,
     DrawingCallout,
     FitView,
@@ -968,6 +970,8 @@ plain_commands! {
     DrawingDimension,
     DrawingNote,
     DrawingCentreMarks,
+    DrawingCrop,
+    DrawingUncrop,
     DrawingCentreMark,
     DrawingCallout,
     FinishSketch,
@@ -1312,6 +1316,8 @@ impl Command {
             Self::DrawingDimension => "model.drawing_dimension",
             Self::DrawingNote => "model.drawing_note",
             Self::DrawingCentreMarks => "model.drawing_centre_marks",
+            Self::DrawingCrop => "model.drawing_crop",
+            Self::DrawingUncrop => "model.drawing_uncrop",
             Self::DrawingCentreMark => "model.drawing_centre_mark",
             Self::DrawingCallout => "model.drawing_callout",
             Self::FitView => "view.fit",
@@ -1669,6 +1675,8 @@ impl Command {
             Self::DrawingDimension => "Dimension the drawing",
             Self::DrawingNote => "Add a note to the drawing",
             Self::DrawingCentreMarks => "Add centre marks to this view",
+            Self::DrawingCrop => "Crop this view",
+            Self::DrawingUncrop => "Remove the crop of this view",
             Self::DrawingCentreMark => "Add a centre mark or centreline",
             Self::DrawingCallout => "Add a callout to a hole",
             Self::FitView => "Fit view",
@@ -2085,6 +2093,13 @@ impl Command {
                 "hole",
                 "annotate",
             ],
+            Self::DrawingCrop | Self::DrawingUncrop => &[
+                "technical drawing",
+                "sheet",
+                "crop view",
+                "uncrop",
+                "partial view",
+            ],
             Self::DrawingCentreMark => &[
                 "technical drawing",
                 "sheet",
@@ -2384,6 +2399,8 @@ impl Command {
             | Self::DrawingDimension
             | Self::DrawingNote
             | Self::DrawingCentreMarks
+            | Self::DrawingCrop
+            | Self::DrawingUncrop
             | Self::DrawingCentreMark
             | Self::DrawingCallout
             | Self::Recompute
@@ -2695,6 +2712,8 @@ impl Command {
             | Self::DrawingDimension
             | Self::DrawingNote
             | Self::DrawingCentreMarks
+            | Self::DrawingCrop
+            | Self::DrawingUncrop
             | Self::DrawingCentreMark
             | Self::DrawingCallout
             | Self::ModelProperties

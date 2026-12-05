@@ -138,6 +138,67 @@ fn a_centre_mark_crosses_its_circle_past_the_rim_and_is_kept_lost_when_its_edge_
 }
 
 #[test]
+fn a_centre_mark_in_a_cropped_view_keeps_its_whole_circle_and_is_lost_once_cropped_away() {
+    let drilled = drilled();
+    let mut drawing = plate_drawing(&drilled.pair);
+
+    let lines = lines_in(&drilled.pair.document, &drawing, StandardView::Top);
+    let rim = round_edge_at(&lines, Point2::new(5.0, 5.0));
+    let view = DrawnView::Standard(StandardView::Top);
+    let across = ViewCrop::spanning(Point2::new(6.0, 0.0), Point2::new(20.0, 10.0));
+    let away = ViewCrop::spanning(Point2::new(10.0, 0.0), Point2::new(20.0, 10.0));
+
+    let cut = cropped_view(&lines, across).unwrap();
+    let gone = cropped_view(&lines, away).unwrap();
+
+    drawing.views = [StandardView::Top].into_iter().collect();
+
+    let offered = new_centres(&drawing, view, &cut);
+    let none_offered = new_centres(&drawing, view, &gone);
+
+    drawing.centres.push(CentreMark {
+        id: AnnotationId::from_raw(0),
+        view,
+        target: CentreTarget::Circle(rim),
+    });
+
+    let kept = annotated(&drawing, &cut, StandardView::Top);
+    let lost = annotated(&drawing, &gone, StandardView::Top);
+    let laid = kept
+        .annotation(Annotation::Centre(AnnotationId::from_raw(0)))
+        .unwrap();
+    let arm = 2.0 * kept.placed(view).unwrap().scale + CENTRE_OVERSHOOT;
+
+    assert_eq!(offered, vec![CentreTarget::Circle(rim)]);
+    assert!(none_offered.is_empty());
+    assert_eq!(laid.problem, None);
+    assert!(laid.marks.iter().all(|mark| match *mark {
+        SheetMark::Line(from, to) => (from.distance(to) - 2.0 * arm).abs() < 1e-6,
+        _ => false,
+    }));
+    assert_eq!(
+        lost.annotation(Annotation::Centre(AnnotationId::from_raw(0)))
+            .unwrap()
+            .problem,
+        Some(AnnotationProblem::EdgeGone)
+    );
+    assert!(
+        lost.annotation(Annotation::Centre(AnnotationId::from_raw(0)))
+            .unwrap()
+            .marks
+            .is_empty()
+    );
+    assert_eq!(
+        centre_problem(
+            &drawing,
+            &drawing.centres[0],
+            &DrawnLines::from([(view, &gone)])
+        ),
+        Some(AnnotationProblem::EdgeGone)
+    );
+}
+
+#[test]
 fn a_centre_mark_follows_the_hole_when_its_diameter_changes() {
     let mut drilled = drilled();
 

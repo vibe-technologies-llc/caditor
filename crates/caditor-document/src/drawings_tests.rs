@@ -1143,7 +1143,13 @@ fn a_detail_keeps_exactly_the_parent_lines_inside_its_circle() {
 
     assert!(close(bounds.size().x, 6.0) && close(bounds.size().y, 6.0));
     assert!(close(bounds.center().x, 0.0) && close(bounds.center().y, 0.0));
-    assert_eq!(lines.clip.unwrap().radius, 3.0);
+    assert_eq!(
+        lines.clip,
+        Some(Clip::Disc(Disc {
+            centre: Point2::ZERO,
+            radius: 3.0
+        }))
+    );
 }
 
 #[test]
@@ -1236,10 +1242,21 @@ fn a_detail_of_a_section_keeps_its_hatching_inside_the_circle() {
         lines.bounds.unwrap(),
     );
 
-    let disc = lines.clip.unwrap().scaled_onto(&placed);
+    let disc = Disc {
+        centre: corner.centre,
+        radius: corner.radius,
+    }
+    .scaled_onto(&placed);
     let whole = hatch_lines(&lines.hatching()[0], &placed);
     let clipped = drawn_hatching(&lines, &placed, &ValueGaps::default());
 
+    assert_eq!(
+        lines.clip,
+        Some(Clip::Disc(Disc {
+            centre: corner.centre,
+            radius: corner.radius
+        }))
+    );
     assert!(!lines.hatching().is_empty());
     assert!(lines.section.is_some());
     assert!(!clipped.is_empty());
@@ -1254,6 +1271,240 @@ fn a_detail_of_a_section_keeps_its_hatching_inside_the_circle() {
         drawn_hatching(&cut, &placed, &ValueGaps::default()).len(),
         hatch_lines(&cut.hatching()[0], &placed).len()
     );
+}
+
+fn front_crop(min: (f64, f64), max: (f64, f64)) -> ViewCrop {
+    ViewCrop::spanning(Point2::new(min.0, min.1), Point2::new(max.0, max.1))
+}
+
+fn within(crop: ViewCrop, point: Point2) -> bool {
+    let slack = Vector2::splat(1e-9);
+    point.cmpge(crop.min - slack).all() && point.cmple(crop.max + slack).all()
+}
+
+#[test]
+fn a_crop_keeps_exactly_the_lines_inside_its_rectangle_cut_on_its_sides() {
+    let pair = pair();
+    let parent = plate_front(&pair);
+    let crop = front_crop((5.0, -1.0), (25.0, 2.0));
+
+    let lines = cropped_view(&parent, crop).unwrap();
+
+    let spans: Vec<(Point2, Point2)> = lines
+        .drawn_pieces(false)
+        .map(|piece| {
+            let start = piece.curve.point(piece.range.start());
+            let end = piece.curve.point(piece.range.end());
+            (start.min(end), start.max(end))
+        })
+        .collect();
+    let has_span = |from: (f64, f64), to: (f64, f64)| {
+        spans.iter().any(|(low, high)| {
+            low.distance(Point2::new(from.0, from.1)) < 1e-9
+                && high.distance(Point2::new(to.0, to.1)) < 1e-9
+        })
+    };
+    let bounds = lines.bounds.unwrap();
+
+    assert_eq!(lines.view, DrawnView::Standard(StandardView::Front));
+    assert_eq!(spans.len(), 2, "{spans:?}");
+    assert_eq!(lines.pieces.len(), 4);
+    assert!(has_span((5.0, 0.0), (20.0, 0.0)), "{spans:?}");
+    assert!(has_span((20.0, 0.0), (20.0, 2.0)), "{spans:?}");
+    assert!(endpoints(&lines).iter().all(|end| within(crop, *end)));
+    assert!(close(bounds.min().x, 5.0) && close(bounds.max().x, 20.0));
+    assert!(close(bounds.min().y, 0.0) && close(bounds.max().y, 2.0));
+    assert_eq!(lines.clip, Some(Clip::Rectangle(crop.bounds())));
+    assert_eq!(lines.measured(), &parent);
+    assert_eq!(lines.measured().pieces.len(), parent.pieces.len());
+}
+
+#[test]
+fn a_crop_cuts_a_circle_where_it_crosses_the_rectangle_by_bisection() {
+    let pair = pair();
+    let parent = plate_front(&pair);
+    let template = parent.pieces[0].clone();
+    let ring = caditor_kernel::Circle2::new(Point2::new(10.0, 10.0), 5.0).unwrap();
+
+    let rings = ViewLines {
+        pieces: vec![ViewPiece {
+            curve: Curve2::Circle(ring),
+            range: caditor_kernel::Interval::FULL_TURN,
+            visibility: Visibility::Visible,
+            ..template
+        }],
+        ..parent
+    };
+    let crop = front_crop((12.0, 0.0), (20.0, 20.0));
+
+    let lines = cropped_view(&rings, crop).unwrap();
+
+    let seam = Point2::new(15.0, 10.0);
+    let kept: f64 = lines.pieces.iter().map(|piece| piece.range.length()).sum();
+
+    assert_eq!(lines.pieces.len(), 2);
+    assert!(close(kept, 2.0 * 0.4_f64.acos()));
+
+    for end in endpoints(&lines) {
+        assert!(
+            (end.x - 12.0).abs() < 1e-9 || (end - seam).length() < 1e-9,
+            "{end}"
+        );
+    }
+    for piece in &lines.pieces {
+        for step in 0..=20 {
+            let at = piece.range.at(f64::from(step) / 20.0);
+
+            assert!(within(crop, piece.curve.point(at)));
+        }
+    }
+}
+
+#[test]
+fn a_crop_round_the_whole_view_keeps_every_line_as_it_was() {
+    let pair = pair();
+    let parent = plate_front(&pair);
+
+    let lines = cropped_view(&parent, front_crop((-50.0, -50.0), (50.0, 50.0))).unwrap();
+
+    assert_eq!(lines.pieces, parent.pieces);
+    assert_eq!(lines.bounds, parent.bounds);
+    assert_eq!(parent.uncropped, None);
+    assert_eq!(parent.clip, None);
+    assert_eq!(parent.measured(), &parent);
+    assert_eq!(
+        cropped_view(&parent, front_crop((100.0, 100.0), (120.0, 120.0))),
+        Err(DrawingViewError::CropHoldsNothing)
+    );
+}
+
+#[test]
+fn a_cropped_section_keeps_its_hatching_inside_the_rectangle() {
+    let pair = pair();
+    let cut = section_lines(
+        &pair,
+        &section('A', SectionPlane::Yz, SectionPlace::offset(5.0)),
+    )
+    .unwrap();
+    let whole = cut.bounds.unwrap();
+    let crop = ViewCrop::spanning(whole.min(), whole.center());
+
+    let lines = cropped_view(&cut, crop).unwrap();
+    let placed = PlacedView::new(
+        DrawnView::Section('A'),
+        Point2::new(100.0, 100.0),
+        4.0,
+        lines.bounds.unwrap(),
+    );
+
+    let low = placed.on_sheet(crop.min);
+    let high = placed.on_sheet(crop.max);
+    let clipped = drawn_hatching(&lines, &placed, &ValueGaps::default());
+    let uncut = drawn_hatching(&cut, &placed, &ValueGaps::default());
+
+    let inside = |point: Point2| {
+        point.cmpge(low - Vector2::splat(1e-9)).all()
+            && point.cmple(high + Vector2::splat(1e-9)).all()
+    };
+
+    assert!(lines.section.is_some());
+    assert!(!clipped.is_empty());
+    assert!(clipped.len() < uncut.len());
+    assert!(
+        uncut
+            .iter()
+            .any(|(from, to)| !inside(*from) || !inside(*to))
+    );
+
+    for (from, to) in clipped {
+        assert!(inside(from) && inside(to), "{from} {to}");
+    }
+}
+
+#[test]
+fn a_detail_of_a_cropped_view_enlarges_the_uncropped_lines() {
+    let pair = pair();
+    let parent = plate_front(&pair);
+    let corner = front_detail('B', Point2::new(0.0, 0.0), 3.0);
+
+    let cropped = cropped_view(&parent, front_crop((10.0, -1.0), (25.0, 5.0))).unwrap();
+
+    assert_eq!(
+        detail_view(&corner, &cropped).unwrap(),
+        detail_view(&corner, &parent).unwrap()
+    );
+}
+
+#[test]
+fn crops_are_checked_kept_to_the_views_drawn_and_undone() {
+    let pair = pair();
+    let mut editor = Editor::new(pair.document.clone());
+
+    let id = {
+        let (transaction, id) = editor.document().adding_drawing(Vec::new()).unwrap();
+
+        editor.apply(transaction).unwrap();
+        id
+    };
+    let front = DrawnView::Standard(StandardView::Front);
+    let crop = front_crop((1.0, 2.0), (8.0, 6.0));
+
+    let with = |crops: Vec<(DrawnView, ViewCrop)>| {
+        editor
+            .document()
+            .changing_drawing(id, "Crop view", |drawing| {
+                drawing.details = vec![front_detail('B', Point2::ZERO, 2.0)];
+                drawing.crops = crops.into_iter().collect();
+            })
+    };
+
+    let cropping = with(vec![(front, crop)]).unwrap();
+    let on_detail = with(vec![(DrawnView::Detail('B'), crop)]);
+    let too_thin = with(vec![(front, front_crop((1.0, 2.0), (1.001, 6.0)))]);
+    let crossed = with(vec![(
+        front,
+        ViewCrop {
+            min: Point2::new(8.0, 2.0),
+            max: Point2::new(1.0, 6.0),
+        },
+    )]);
+    let far = with(vec![(front, front_crop((1.0, 2.0), (1e12, 6.0)))]);
+    let missing_view = with(vec![(DrawnView::Section('A'), crop)]).unwrap();
+
+    editor.apply(cropping).unwrap();
+
+    let cropped = editor.document().drawing(id).unwrap().clone();
+
+    editor.undo().unwrap();
+
+    let undone = editor.document().drawing(id).unwrap().clone();
+
+    editor.redo().unwrap();
+
+    let redone = editor.document().drawing(id).unwrap().clone();
+
+    editor.apply(missing_view).unwrap();
+
+    assert_eq!(cropped.crop(front), Some(crop));
+    assert!(undone.crops.is_empty());
+    assert_eq!(redone.crops, cropped.crops);
+    assert_eq!(
+        on_detail.unwrap_err(),
+        EditError::DetailCropped { letter: 'B' }
+    );
+
+    for refused in [too_thin, crossed, far] {
+        assert_eq!(
+            refused.unwrap_err(),
+            EditError::CropOutOfRange {
+                view: "front view".into()
+            }
+        );
+    }
+
+    assert!(editor.document().drawing(id).unwrap().crops.is_empty());
+    assert!(!DrawnView::Detail('B').is_croppable());
+    assert!(DrawnView::Section('A').is_croppable());
 }
 
 fn extents_with_detail(radius: f64) -> BTreeMap<DrawnView, Aabb2> {
@@ -1393,6 +1644,49 @@ fn deleting_the_section_a_detail_enlarges_is_refused_and_scaling_the_model_moves
     assert_eq!(details[0].radius, 4.0);
     assert_eq!(details[1].radius, 2.0);
     assert_eq!(details[1].centre, Point2::new(2.0, 4.0));
+}
+
+#[test]
+fn scaling_the_model_scales_each_crop_and_moves_it_with_its_view() {
+    let mut document = pair().document;
+
+    let id = new_drawing(&mut document);
+    let front = DrawnView::Standard(StandardView::Front);
+
+    let change = document
+        .changing_drawing(id, "Crop view", |drawing| {
+            drawing.sections = vec![section('A', SectionPlane::Yz, SectionPlace::Centre)];
+            drawing.crops = [
+                (front, front_crop((1.0, 2.0), (6.0, 5.0))),
+                (DrawnView::Section('A'), front_crop((0.0, 0.0), (2.0, 3.0))),
+            ]
+            .into_iter()
+            .collect();
+        })
+        .unwrap();
+
+    document.apply(change).unwrap();
+
+    let scaled = document
+        .scaled(&ModelScale {
+            factor: 2.0,
+            centre: Point3::new(1.0, 0.0, 0.0),
+            values: ScaledValues::Plain,
+        })
+        .unwrap();
+
+    document.apply(scaled.transaction).unwrap();
+
+    let drawing = document.drawing(id).unwrap();
+
+    assert_eq!(
+        drawing.crop(front),
+        Some(front_crop((1.0, 4.0), (11.0, 10.0)))
+    );
+    assert_eq!(
+        drawing.crop(DrawnView::Section('A')),
+        Some(front_crop((0.0, 0.0), (4.0, 6.0)))
+    );
 }
 
 fn laid_out(drawing: &Drawing, extents: &BTreeMap<DrawnView, Aabb2>) -> SheetPlan {

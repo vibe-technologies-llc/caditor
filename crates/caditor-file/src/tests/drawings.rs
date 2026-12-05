@@ -5,7 +5,7 @@ use caditor_document::{
     DimensionDirection, DimensionMeasure, DimensionTolerance, Drawing, DrawingCallout,
     DrawingDimension, DrawingId, DrawingNote, DrawingScale, Drawings, DrawnView, EdgePoint,
     EdgeSpot, IsoFit, NoteLeader, Projection, ScaleRatio, SectionPlace, SectionPlane, SectionView,
-    SheetOrientation, SheetSize, StandardView,
+    SheetOrientation, SheetSize, StandardView, ViewCrop,
 };
 use caditor_geometry::Point2;
 use caditor_kernel::{EdgeName, FaceName};
@@ -95,6 +95,26 @@ pub(super) fn placed_drawings_of(base: FeatureId) -> Drawings {
             ),
             (DrawnView::Section('C'), Point2::new(40.0, -75.25)),
             (DrawnView::Detail('B'), Point2::new(-80.0, -60.0)),
+        ]
+        .into_iter()
+        .collect();
+    }
+    drawings
+}
+
+pub(super) fn cropped_drawings_of(base: FeatureId) -> Drawings {
+    let mut drawings = placed_drawings_of(base);
+
+    if let Some(workshop) = drawings.drawings.first_mut() {
+        workshop.crops = [
+            (
+                DrawnView::Standard(StandardView::Front),
+                ViewCrop::spanning(Point2::new(-2.5, -1.0), Point2::new(12.0, 6.25)),
+            ),
+            (
+                DrawnView::Section('C'),
+                ViewCrop::spanning(Point2::new(0.0, 0.0), Point2::new(4.5, 3.0)),
+            ),
         ]
         .into_iter()
         .collect();
@@ -300,6 +320,17 @@ pub(super) fn with_placed_views() -> (Document, Transaction) {
         "Placed views",
         Edit::SetDrawings {
             drawings: Box::new(placed_drawings_of(base)),
+        },
+    );
+    (document, change)
+}
+
+pub(super) fn with_cropped_views() -> (Document, Transaction) {
+    let (document, base, _) = solid_model();
+    let change = Transaction::single(
+        "Cropped views",
+        Edit::SetDrawings {
+            drawings: Box::new(cropped_drawings_of(base)),
         },
     );
     (document, change)
@@ -750,6 +781,107 @@ fn view_positions_that_cannot_be_used_are_left_out_and_reported() {
     assert!(issues_mention(
         &loaded,
         "Where a view of the drawing “Bench” was placed could not be used"
+    ));
+}
+
+#[test]
+fn cropped_views_survive_saving_and_the_journal() {
+    let (mut document, change) = with_cropped_views();
+
+    let undo = document.apply(change.clone()).unwrap();
+
+    let text = encode(&document).unwrap();
+    let loaded = decode_text(&text);
+    let journaled: format::TransactionRecord =
+        through_binary(&serde_json::to_string(&format::transaction_record(&change)).unwrap());
+    let undone: format::TransactionRecord =
+        through_binary(&serde_json::to_string(&format::transaction_record(&undo)).unwrap());
+
+    assert!(
+        text.contains(r#"{"max":[4.5,3.0],"min":[0.0,0.0],"view":{"section":"C"}}"#),
+        "{text}"
+    );
+    assert_eq!(loaded.issues, Vec::<String>::new());
+    assert_eq!(loaded.document, document);
+    assert_eq!(
+        loaded.document.drawings().drawings[0].crop(DrawnView::Standard(StandardView::Front)),
+        Some(ViewCrop::spanning(
+            Point2::new(-2.5, -1.0),
+            Point2::new(12.0, 6.25)
+        ))
+    );
+    assert!(loaded.document.drawings().drawings[1].crops.is_empty());
+    assert_eq!(format::restore_transaction(journaled), Some(change));
+    assert_eq!(format::restore_transaction(undone), Some(undo));
+}
+
+#[test]
+fn drawings_saved_before_views_were_cropped_load_with_every_view_whole() {
+    let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("corpus");
+    let uncropped = |drawings: &Drawings| {
+        drawings
+            .drawings
+            .iter()
+            .all(|drawing| drawing.crops.is_empty())
+    };
+
+    for name in [
+        "placed-views",
+        "detail-views",
+        "dimensions-and-notes",
+        "centre-marks-callouts-and-tolerances",
+    ] {
+        let bytes = fs::read(corpus.join(format!("model-1/{name}.caditor"))).unwrap();
+        let loaded = decode(&bytes).unwrap();
+        let journal = fs::read(corpus.join(format!("journal-1/{name}.journal"))).unwrap();
+        let contents = journal::decode_journal(&journal).unwrap();
+        let replayed = journal::replay(contents.base, contents.entries);
+
+        assert_eq!(loaded.issues, Vec::<String>::new(), "{name}");
+        assert!(!loaded.document.drawings().is_empty(), "{name}");
+        assert!(uncropped(loaded.document.drawings()), "{name}");
+        assert_eq!(contents.issues, Vec::<String>::new(), "{name}");
+        assert!(uncropped(replayed.editor.document().drawings()), "{name}");
+    }
+
+    let placed = decode(&fs::read(corpus.join("model-1/placed-views.caditor")).unwrap()).unwrap();
+
+    assert_eq!(placed.document.drawings().drawings[0].positions.len(), 4);
+}
+
+#[test]
+fn crops_that_cannot_be_used_are_left_out_and_reported() {
+    let (document, _, _) = solid_model();
+    let drawings = r#"{"drawings":{"drawings":[{"id":1,"name":"Shop","views":["front","top"],"sections":[{"letter":"A","parent":"front","plane":"yz"}],"details":[{"letter":"B","parent":{"standard":"front"},"centre":[0.0,0.0],"radius":2.0}],"crops":[{"view":{"standard":"front"},"min":[1.0,-2.0],"max":[8.0,3.5]},{"view":{"section":"A"},"min":[0.0,0.0],"max":[1.0,1.0]},{"view":{"standard":"front"},"min":[0.0,0.0],"max":[1.0,1.0]},{"view":{"standard":"right"},"min":[0.0,0.0],"max":[1.0,1.0]},{"view":{"detail":"B"},"min":[0.0,0.0],"max":[1.0,1.0]},{"view":{"standard":"top"},"min":[5.0,0.0],"max":[1.0,1.0]},{"view":{"standard":"top"},"min":[0.0,0.0],"max":[1e300,1.0]},{"view":{"sideways":"A"},"min":[0.0,0.0],"max":[1.0,1.0]},7]},{"id":2,"name":"Bench","views":["front"],"crops":[{"view":{"standard":"front"},"min":[0.0,0.0],"max":[0.0,1.0]}]}],"next_id":3}}"#;
+    let text = format!("{}\n{drawings}", encode(&document).unwrap());
+
+    let loaded = decode_text(&text);
+    let shop = &loaded.document.drawings().drawings[0];
+
+    assert_eq!(
+        shop.crops
+            .iter()
+            .map(|(view, crop)| (*view, *crop))
+            .collect::<Vec<_>>(),
+        [
+            (
+                DrawnView::Standard(StandardView::Front),
+                ViewCrop::spanning(Point2::new(1.0, -2.0), Point2::new(8.0, 3.5))
+            ),
+            (
+                DrawnView::Section('A'),
+                ViewCrop::spanning(Point2::ZERO, Point2::new(1.0, 1.0))
+            ),
+        ]
+    );
+    assert!(loaded.document.drawings().drawings[1].crops.is_empty());
+    assert!(issues_mention(
+        &loaded,
+        "How 7 views of the drawing “Shop” were cropped could not be used"
+    ));
+    assert!(issues_mention(
+        &loaded,
+        "How a view of the drawing “Bench” was cropped could not be used"
     ));
 }
 

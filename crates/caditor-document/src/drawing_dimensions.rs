@@ -259,6 +259,44 @@ pub fn measured_lines_of(drawing: &Drawing, view: DrawnView) -> DrawnView {
     }
 }
 
+pub(crate) fn measured_lines<'a>(
+    drawing: &Drawing,
+    lines: &DrawnLines<'a>,
+    view: DrawnView,
+) -> Option<&'a ViewLines> {
+    lines
+        .get(&measured_lines_of(drawing, view))
+        .copied()
+        .map(ViewLines::measured)
+}
+
+pub(crate) fn cropped_away(
+    lines: &DrawnLines<'_>,
+    view: DrawnView,
+    referred: impl IntoIterator<Item = SeenLine>,
+) -> Option<AnnotationProblem> {
+    let own = lines.get(&view).filter(|own| own.uncropped.is_some())?;
+
+    referred
+        .into_iter()
+        .find(|line| {
+            !own.pieces
+                .iter()
+                .any(|piece| SeenLine::of(piece.source) == Some(*line))
+        })
+        .map(|line| match line {
+            SeenLine::Edge(_) => AnnotationProblem::EdgeGone,
+            SeenLine::Outline(_) => AnnotationProblem::OutlineGone,
+        })
+}
+
+fn lines_measured(measure: &DimensionMeasure) -> Vec<SeenLine> {
+    match measure {
+        DimensionMeasure::CylinderDiameter(face) => vec![SeenLine::Outline(*face)],
+        other => other.edges().into_iter().map(SeenLine::Edge).collect(),
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AngleRay {
     pub direction: Vector2,
@@ -658,9 +696,7 @@ pub fn dimension_from_picks(
         return Err(DimensionRefusal::Isometric);
     }
 
-    let measured = lines
-        .get(&measured_lines_of(drawing, first.view))
-        .ok_or(AnnotationProblem::EdgeGone)?;
+    let measured = measured_lines(drawing, lines, first.view).ok_or(AnnotationProblem::EdgeGone)?;
 
     let (SeenLine::Edge(first_edge), SeenLine::Edge(second_edge)) = (first.line, second.line)
     else {
@@ -1501,7 +1537,11 @@ pub fn dimension_problem(
         return Some(Err(AnnotationProblem::Isometric));
     }
 
-    let measured = lines.get(&measured_lines_of(drawing, dimension.view))?;
+    let measured = measured_lines(drawing, lines, dimension.view)?;
+
+    if let Some(problem) = cropped_away(lines, dimension.view, lines_measured(&dimension.measure)) {
+        return Some(Err(problem));
+    }
     Some(dimension_geometry(
         &dimension.measure,
         dimension.place,

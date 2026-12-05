@@ -9,7 +9,7 @@ use std::{
 };
 
 use caditor_document::{CancelToken, ModelProperties, ThreadSide};
-use caditor_geometry::{Plane, Point2, Point3, Vector2, Vector3};
+use caditor_geometry::{Aabb2, Plane, Point2, Point3, Vector2, Vector3};
 use caditor_kernel::{FaceId, LinearExtent, Profile, ProfileCurve, Selection, Solid, extrude};
 use caditor_sketch::{Sketch, TextAlign};
 use tempfile::TempDir;
@@ -3154,6 +3154,149 @@ fn detail_views_are_written_clipped_with_their_circles_and_labels() {
     assert!(svg.matches("<circle").count() >= 4);
     assert!(pdf.starts_with(b"%PDF-1.4"));
     assert!(read_back.layers.iter().any(|layer| layer == "Hatching"));
+}
+
+fn sheet_written(
+    drawing: &caditor_document::Drawing,
+    lines: &[caditor_document::ViewLines],
+    folder: &Path,
+) -> (caditor_document::SheetPlan, Vec<SheetExported>, Aabb2) {
+    let extents = lines
+        .iter()
+        .filter_map(|lines| Some((lines.view, lines.bounds?)))
+        .collect();
+    let cuts = lines
+        .iter()
+        .filter_map(|lines| match (lines.view, &lines.section) {
+            (caditor_document::DrawnView::Section(letter), Some(section)) => {
+                Some((letter, section.cutting))
+            }
+            _ => None,
+        })
+        .collect();
+
+    let plan = caditor_document::lay_out_sheet(
+        drawing,
+        &caditor_document::TitleFields::default(),
+        &extents,
+        &cuts,
+    );
+    let views: Vec<SheetView<'_>> = plan
+        .views
+        .iter()
+        .filter_map(|placed| {
+            Some(SheetView {
+                placed: *placed,
+                lines: lines.iter().find(|lines| lines.view == placed.view)?,
+            })
+        })
+        .collect();
+    let front: Vec<SheetView<'_>> = views
+        .iter()
+        .filter(|view| {
+            view.placed.view
+                == caditor_document::DrawnView::Standard(caditor_document::StandardView::Front)
+        })
+        .copied()
+        .collect();
+    let bare = caditor_document::SheetPlan {
+        marks: Vec::new(),
+        texts: Vec::new(),
+        cutting: Vec::new(),
+        ..plan.clone()
+    };
+
+    let written = SheetFormat::ALL
+        .into_iter()
+        .map(|format| {
+            export_sheet(
+                &folder.join(format!("sheet.{}", format.extension())),
+                &plan,
+                &views,
+                true,
+                format,
+                &CancelToken::never(),
+            )
+            .unwrap()
+        })
+        .collect();
+    let front_bounds = super::drawing_sheet::sheet_figure(&bare, &front, true)
+        .0
+        .bounds()
+        .unwrap();
+    (plan, written, front_bounds)
+}
+
+#[test]
+fn cropped_views_are_written_with_only_what_their_crops_keep() {
+    let (block, pin) = (block(), pin());
+    let mut drawing = caditor_document::Drawing::new(
+        caditor_document::DrawingId::from_raw(0),
+        "Cropped".to_owned(),
+    );
+    let front = caditor_document::DrawnView::Standard(caditor_document::StandardView::Front);
+
+    drawing.views = [caditor_document::StandardView::Front]
+        .into_iter()
+        .collect();
+    drawing.scale = caditor_document::DrawingScale::Ratio(caditor_document::ScaleRatio::new(1, 1));
+    drawing.sections = vec![caditor_document::SectionView {
+        letter: 'A',
+        parent: caditor_document::StandardView::Front,
+        plane: caditor_document::SectionPlane::Yz,
+        place: caditor_document::SectionPlace::offset(20.0),
+        reversed: false,
+    }];
+
+    let whole = sheet_lines(&drawing, &[&block, &pin]);
+    let mut cropped = Vec::new();
+
+    for lines in &whole {
+        let bounds = lines.bounds.unwrap();
+        let crop =
+            caditor_document::ViewCrop::spanning(bounds.min(), bounds.min() + bounds.size() * 0.6);
+
+        drawing.crops.insert(lines.view, crop);
+        cropped.push(caditor_document::cropped_view(lines, crop).unwrap());
+    }
+
+    let folder = TempDir::new().unwrap();
+    let uncut = TempDir::new().unwrap();
+
+    let (plan, written, front_bounds) = sheet_written(&drawing, &cropped, folder.path());
+    let (_, whole_written, whole_front) = sheet_written(&drawing, &whole, uncut.path());
+
+    let placed = plan.placed(front).unwrap().extent;
+    let svg = std::fs::read_to_string(folder.path().join("sheet.svg")).unwrap();
+    let dxf = std::fs::read(folder.path().join("sheet.dxf")).unwrap();
+    let pdf = std::fs::read(folder.path().join("sheet.pdf")).unwrap();
+    let close = |left: Point2, right: Point2| (left - right).length() < 1e-6;
+
+    assert!(written.iter().all(|exported| *exported == written[0]));
+    assert_eq!(written[0].views, 2);
+    assert!(written[0].hatching < whole_written[0].hatching);
+    assert!(written[0].hatching > 0);
+    assert!(close(front_bounds.min(), placed.min()));
+    assert!(close(front_bounds.max(), placed.max()));
+
+    let crop = drawing.crops.get(&front).unwrap();
+    let placed_front = plan.placed(front).unwrap();
+
+    let crop_low = placed_front.on_sheet(crop.min) - Vector2::splat(1e-6);
+    let crop_high = placed_front.on_sheet(crop.max) + Vector2::splat(1e-6);
+
+    assert!(front_bounds.min().cmpge(crop_low).all() && front_bounds.max().cmple(crop_high).all());
+    assert!(front_bounds.size().x < whole_front.size().x * 0.6 + 1e-6);
+    assert!(front_bounds.size().y < whole_front.size().y * 0.6 + 1e-6);
+    assert!(svg.contains(">A</text>"));
+    assert!(pdf.starts_with(b"%PDF-1.4"));
+    assert!(
+        crate::parse_dxf(&dxf)
+            .unwrap()
+            .layers
+            .iter()
+            .any(|layer| layer == "Hatching")
+    );
 }
 
 #[test]

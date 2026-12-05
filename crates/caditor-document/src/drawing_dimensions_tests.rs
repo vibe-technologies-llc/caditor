@@ -419,6 +419,50 @@ fn a_dimension_follows_its_edges_through_an_upstream_edit() {
 }
 
 #[test]
+fn a_cropped_view_measures_edges_whole_and_loses_those_the_crop_removes() {
+    let pair = pair();
+    let mut drawing = front_only(plate_drawing(&pair));
+
+    let whole = lines_of(&pair.document, &drawing, StandardView::Front);
+    let crop = ViewCrop::spanning(Point2::new(-1.0, -1.0), Point2::new(10.0, 2.0));
+
+    let cropped = cropped_view(&whole, crop).unwrap();
+
+    drawing.crops.insert(front(StandardView::Front), crop);
+    drawing.dimensions = vec![
+        dimension(0, length_of(bottom_edge(&whole)), Point2::new(5.0, -3.0)),
+        dimension(1, length_of(top_edge(&whole)), Point2::new(5.0, 7.0)),
+        dimension(2, length_of(left_edge(&whole)), Point2::new(-3.0, 2.0)),
+    ];
+
+    let plan = annotated(&drawing, &cropped);
+    let laid = |id| {
+        plan.annotation(Annotation::Dimension(AnnotationId::from_raw(id)))
+            .unwrap()
+    };
+    let drawn = DrawnLines::from([(front(StandardView::Front), &cropped)]);
+
+    assert_eq!(laid(0).problem, None);
+    assert_eq!(laid(0).texts[0].content, "20");
+    assert_eq!(laid(1).problem, Some(AnnotationProblem::EdgeGone));
+    assert_eq!(laid(1).texts[0].content, "?");
+    assert_eq!(laid(2).problem, None);
+    assert_eq!(laid(2).texts[0].content, "4");
+    assert_eq!(
+        dimension_problem(&drawing, &drawing.dimensions[1], &drawn),
+        Some(Err(AnnotationProblem::EdgeGone))
+    );
+    assert!(matches!(
+        dimension_problem(
+            &drawing,
+            &drawing.dimensions[1],
+            &DrawnLines::from([(front(StandardView::Front), &whole)])
+        ),
+        Some(Ok(_))
+    ));
+}
+
+#[test]
 fn a_dimension_whose_edge_is_gone_is_kept_drawn_dashed_and_says_why() {
     let pair = pair();
     let mut drawing = front_only(plate_drawing(&pair));

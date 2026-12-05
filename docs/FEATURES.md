@@ -179,12 +179,14 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Technical drawings
 
-- [low · medium] Views and sheets beyond the standard ones and full principal sections: section
-  planes other than the principal ones (through a datum plane or a face, or offset along the
-  parent's own axes), stepped (offset) and aligned sections, half and broken-out sections,
-  auxiliary views square to an inclined face, broken views shortening a long part, cropped views,
-  several sheets per drawing, a revision table, a title block whose cells the user lays out, and
-  section hatching chosen per material (today one 45° pattern, alternating direction per cut body).
+- [low · medium] Views and sheets beyond the standard ones, full principal sections and
+  rectangular crops: section planes other than the principal ones (through a datum plane or a face,
+  or offset along the parent's own axes), stepped (offset) and aligned sections, half and
+  broken-out sections, auxiliary views square to an inclined face, broken views shortening a long
+  part, crops to a drawn outline other than a rectangle and a crop's sides dragged on the sheet
+  (today typed in the panel), several sheets per drawing, a revision table, a title block whose
+  cells the user lays out, and section hatching chosen per material (today one 45° pattern,
+  alternating direction per cut body).
 - [medium · hard] Annotations beyond dimensions, notes, centre marks, callouts and tolerances:
   ordinate and baseline dimensions, geometric tolerances with datum features (ISO 1101), surface
   texture symbols (ISO 21920) and weld symbols (ISO 2553).

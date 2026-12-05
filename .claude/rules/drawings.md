@@ -5,6 +5,7 @@ paths:
   - "crates/caditor-document/src/drawing_views.rs"
   - "crates/caditor-document/src/drawing_sections.rs"
   - "crates/caditor-document/src/drawing_details.rs"
+  - "crates/caditor-document/src/drawing_clip.rs"
   - "crates/caditor-document/src/drawing_dimensions.rs"
   - "crates/caditor-document/src/drawing_dimensions_tests.rs"
   - "crates/caditor-document/src/drawing_centres.rs"
@@ -32,11 +33,11 @@ paths:
 
 # Technical drawings
 
-A drawing lays out standard views, section views and detail views of the model's bodies on an ISO
-sheet with a frame and a title block, with dimensions measured from the model (toleranced if
-wanted), notes, centre marks and centrelines, and hole and thread callouts, and exports it as PDF,
-SVG or DXF. It is model content, worked out from the kernel's hidden lines, never a picture of the
-3D view.
+A drawing lays out standard views, section views and detail views of the model's bodies, any but a
+detail cropped to a rectangle if wanted, on an ISO sheet with a frame and a title block, with
+dimensions measured from the model (toleranced if wanted), notes, centre marks and centrelines, and
+hole and thread callouts, and exports it as PDF, SVG or DXF. It is model content, worked out from
+the kernel's hidden lines, never a picture of the 3D view.
 
 ## In the document (`drawings.rs`)
 
@@ -99,6 +100,14 @@ SVG or DXF. It is model content, worked out from the kernel's hidden lines, neve
   automatically. `normalized` drops positions of views the drawing no longer has (an unticked
   standard view, a deleted section or detail), so a reused letter never inherits one. Sheet
   positions are not model lengths: `Document::scaled` leaves them alone.
+- `crops` maps a standard or section view (`DrawnView::is_croppable`) to a `ViewCrop`, the rectangle
+  (`min` and `max` corners) the view keeps, in the view's own model coordinates like a detail's
+  circle, so a change of sheet scale leaves it on the same part; `Document::scaled` scales its
+  corners and shifts them by `Rescaler::view_shift`. A crop on a detail is refused
+  (`DetailCropped`: its circle already bounds it), and one with a corner not finite or past
+  `MAX_DETAIL_EXTENT`, or narrower or shorter than `MIN_CROP_SIZE` (min not below max) is
+  `CropOutOfRange`. `normalized` drops the crops of views the drawing no longer has, as it does
+  positions.
 - `dimensions` (`DrawingDimension`) and `notes` (`DrawingNote`) are the drawing's annotations, each
   with an `AnnotationId` from the drawing's own counter `next_annotation` (`new_annotation_id`,
   `first_free_annotation`), shared by both kinds, never reused: `set_drawings` keeps each drawing's
@@ -167,8 +176,18 @@ SVG or DXF. It is model content, worked out from the kernel's hidden lines, neve
   `SeenEdge`, the union of their ranges on the shared flat curve; pieces of that name from two
   different edges are `AnnotationProblem::EdgeAmbiguous` (never a guess), none is `EdgeGone`. A
   detail view measures on its parent's unclipped lines (`measured_lines_of`), so its ends are the
-  edge's, not the circle's. The isometric view (and a detail of it) measures nothing
-  (`is_measured_view`, `Isometric`), since it is not drawn true to size.
+  edge's, not the circle's. A cropped view measures on its `ViewLines::measured()`, the lines before
+  the crop, so a partly cropped edge keeps its true length and ends; but a dimension or centre mark
+  referring to an edge or outline with no piece left in the cropped view is lost (`cropped_away`:
+  `EdgeGone` or `OutlineGone`), as when the edge is gone from the model: a dimension reads `?`, a
+  centre mark is left out. Notes' and callouts' leaders read the view's own lines through
+  `seen_edge`, so an edge the crop removes is `EdgeGone` for them too, with no leader drawn: a
+  callout reads `?`, a note keeps its text. A partly cropped edge is pointed at where it shows, and
+  widening or removing the crop brings every one of them back
+  (`a_callout_and_a_note_leader_on_an_edge_the_crop_removes_are_lost_until_it_is_widened`).
+  `centre_targets` offers what the view shows (names from
+  its own pieces) with the geometry measured whole. The isometric view (and a detail of it) measures
+  nothing (`is_measured_view`, `Isometric`), since it is not drawn true to size.
 - `dimension_geometry` turns a measure into a `DimensionGeometry` in view coordinates: a spot is
   an end of a straight or open edge (a whole circle has none: `NoEnd`) or the centre of a round
   one (`Curve2::Circle`, or an ellipse whose radii agree to a millionth; else `NotRound`); a
@@ -320,18 +339,29 @@ SVG or DXF. It is model content, worked out from the kernel's hidden lines, neve
   edge makes it `?` with the problem and no leader; a view still being worked out leaves only the
   leader off.
 
-## Details (`drawing_details.rs`)
+## Clipping, details and crops (`drawing_clip.rs`, `drawing_details.rs`)
 
-- `detail_view(detail, parent)` takes the parent's finished `ViewLines` and keeps its pieces inside
-  the `Disc` of the circle: a line by exact segment-circle clipping (`Disc::clip_segment`), any
-  other curve by sampling (chord a thousandth of the radius, at most 2° apart) and bisecting each
-  crossing of the circle to full precision (`BISECTIONS`), so a kept piece's ends lie on the circle,
-  and a periodic curve crossing its seam comes out as two pieces. Pieces whose box misses the circle
-  are skipped first. The result is a `ViewLines` of view `Detail(letter)` with `bounds` the circle's
-  box, the parent's `section` (so hatching and the no-hidden-lines rule carry over) and `clip` the
-  disc, which `drawn_hatching` uses to clip a section's hatch lines on the sheet. It polls
-  `interrupt::check` per piece and runs under `catch_unwind`. The parent being unavailable is
-  `DrawingViewError::ParentFailed` or `ParentNotDrawn`.
+- A `Clip` is a `Disc` (a detail's circle) or a `Rectangle` (a crop), and `clipped_pieces` keeps
+  the pieces inside either: a line by exact segment clipping (`Clip::clip_segment`: the circle's
+  quadratic, or the box's slab clipping `clip_span` shared with `drawing_clearance.rs`), any other
+  curve by sampling (chord a thousandth of the clip's size, the radius or half the shorter side, at
+  most 2° apart) and bisecting each crossing of the boundary to full precision (`BISECTIONS`), so a
+  kept piece's ends lie on the boundary, and a periodic curve crossing its seam comes out as two
+  pieces. Pieces whose box misses the clip are skipped first; it polls `interrupt::check` per
+  piece. `drawn_hatching` clips a section's hatch lines on the sheet to `ViewLines::clip` scaled
+  onto the placed view, before breaking them round the values.
+- `detail_view(detail, parent)` keeps the pieces of the parent's lines before any crop
+  (`measured()`) inside the `Disc` of the circle. The result is a `ViewLines` of view
+  `Detail(letter)` with `bounds` the circle's box, the parent's `section` (so hatching and the
+  no-hidden-lines rule carry over) and `clip` the disc. It runs under `catch_unwind`. The parent
+  being unavailable is `DrawingViewError::ParentFailed` or `ParentNotDrawn`.
+- `cropped_view(lines, crop)` keeps the pieces inside the crop's rectangle, of the view's own kind
+  (`view`, `section`, `cylinder_radii` carried), with `bounds` the kept pieces' box, `clip` the
+  rectangle and `uncropped` the lines before it (`measured()` reads them, and is the lines
+  themselves when not cropped), for measuring and for details. A crop keeping nothing is
+  `CropHoldsNothing`. Runs under `catch_unwind`. A cropped view's box on the sheet is its kept
+  lines', so the layout, alignment of projected views (by model coordinates), cutting lines, picking
+  and export all work on the cropped view as on any other; no border is drawn round it.
 
 ## Sections (`drawing_sections.rs`)
 
@@ -413,11 +443,11 @@ SVG or DXF. It is model content, worked out from the kernel's hidden lines, neve
   unusable scale fits, unknown views and unstorable bodies are dropped; `next_id` becomes at least
   `first_free_id`. Models from before drawings read with none (the corpus holds
   `model-1/drawings.caditor` and `journal-1/drawings.journal`).
-- Each drawing's `sections`, `details`, `positions`, `dimensions`, `notes`, `centres`, `callouts`
-  and a dimension's `tolerance` are fields written only when there is any, each record `Lenient`,
-  so drawings from before a field read without it and an older reader drops it, losing only what it
-  holds (nothing computed depends on them; for `positions`, only where the views were placed).
-  Corpus files named below sit under `model-1/` (`.caditor`) and `journal-1/` (`.journal`).
+- Each drawing's `sections`, `details`, `positions`, `crops`, `dimensions`, `notes`, `centres`,
+  `callouts` and a dimension's `tolerance` are fields written only when there is any, each record
+  `Lenient`, so drawings from before a field read without it and an older reader drops it, losing
+  only what it holds (nothing computed depends on them; for `positions`, only where the views were
+  placed). Corpus files named below sit under `model-1/` (`.caditor`) and `journal-1/` (`.journal`).
 - `sections`: loading repairs a section as `file-format.md` says (letter, parent, plane and place
   each fall back, with a report). A section's place is written `offset` (a number) when the
   expression is a plain number, which older readers still read, else `expression` in stored text;
@@ -434,6 +464,11 @@ SVG or DXF. It is model content, worked out from the kernel's hidden lines, neve
   and `at` (two numbers). Loading leaves out, with one report per drawing, a position that is
   unreadable, names a view the drawing lacks, repeats a view or lies past `MAX_VIEW_PLACE`. The
   corpus holds `placed-views`.
+- `crops`: a list of `view` (as positions write it), `min` and `max` (two numbers each). Loading
+  leaves out, with one report per drawing ("drawn whole"), a crop that is unreadable, names a view
+  the drawing lacks or a detail, repeats a view or is not usable (`ViewCrop::is_usable`). Drawings
+  from before it read with every view whole, and an older reader drops the field, drawing every
+  view whole. The corpus holds `cropped-views`.
 - `dimensions` and `notes`, with `next_annotation` written when not zero. A dimension is `id`,
   `view` (as positions write it), `measure` (`linear` with `from` and `to`, each `edge` as hex and
   `spot` key, and `direction` key; `parallel` or `angle` with `first` and `second`; `radius` or
@@ -504,7 +539,11 @@ SVG or DXF. It is model content, worked out from the kernel's hidden lines, neve
   newer basis bumps a shared ticket that interrupts the view in flight. A panic becomes `Panicked`.
   A detail is keyed by its `DetailView` and its parent's outcome `Arc` (by pointer), so it is redone
   when either changes, and is `Working` until the parent is done; a parent that failed or is not
-  among the drawing's views gives `ParentFailed` or `ParentNotDrawn`. A failing view is a callout
+  among the drawing's views gives `ParentFailed` or `ParentNotDrawn`. A crop is a job of its own
+  the same way (`ViewJob::Cropped`, keyed by the `ViewCrop` and the uncropped outcome), so changing
+  a crop never redoes the hidden lines; the view shows `Working` until it is cropped and its state
+  is the cropped one, while details enlarge the uncropped outcome. A view that failed is shown
+  failed, uncropped. A failing view is a callout
   naming it and why; the others draw as usual. Closing the panel or a new session forgets
   everything.
 - The panel's Section views rows set each section's parent view (combo), plane (the two the
@@ -522,6 +561,14 @@ SVG or DXF. It is model content, worked out from the kernel's hidden lines, neve
   detail removes the same marks on it in its own transaction, so the letter the next section or
   detail takes brings none of them back. A note being edited belongs to the drawing it was
   opened on and closes when another is shown.
+- The panel's Cropped views rows (after Layout) name each cropped view with Remove the crop of the
+  … view and its Left, Right, Bottom and Top side value fields (`length_row`, the view's model
+  lengths, units and parameters, each one Change view crop); Crop (a combo of the drawn standard
+  and section views not cropped yet) crops one to the lower left three quarters of its uncropped
+  lines' box each way (`default_crop`, `CROP_SHARE`), where lines meet as for a new detail's
+  circle, and Crop this view and Remove the crop of this view (`DrawingCrop`, `DrawingUncrop`,
+  palette and Model menu) do the same for the picked view: refused with no view picked, on a detail
+  (`DetailNotCropped`), when already cropped or when not cropped.
 - `sheet_canvas.rs` paints the plan in theme tokens (paper `raised`, lines `text`, hidden lines
   and hatching `text_muted`, hidden dashed, cutting lines chained with thick ends; hatching broken
   round the plan's `value_gaps`, built once per frame), fitted to the

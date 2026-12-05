@@ -143,16 +143,93 @@ fn callout(drilled: &Drilled, edge: EdgeName) -> DrawingCallout {
 }
 
 fn laid_out(document: &Document, drawing: &Drawing, view: StandardView) -> SheetPlan {
-    let evaluation = evaluate(document, &mut Recompute::default());
     let lines = lines_in(document, drawing, view);
+
+    laid_out_over(document, drawing, view, &lines)
+}
+
+fn laid_out_over(
+    document: &Document,
+    drawing: &Drawing,
+    view: StandardView,
+    lines: &ViewLines,
+) -> SheetPlan {
+    let evaluation = evaluate(document, &mut Recompute::default());
     let drawn = DrawnView::Standard(view);
 
     let extents = BTreeMap::from([(drawn, lines.bounds.unwrap())]);
     let mut plan = lay_out_sheet(drawing, &TitleFields::default(), &extents, &BTreeMap::new());
     let texts = callout_texts(document, &evaluation, drawing);
 
-    plan.annotate(drawing, &DrawnLines::from([(drawn, &lines)]), &texts);
+    plan.annotate(drawing, &DrawnLines::from([(drawn, lines)]), &texts);
     plan
+}
+
+#[test]
+fn a_callout_and_a_note_leader_on_an_edge_the_crop_removes_are_lost_until_it_is_widened() {
+    let drilled = drilled();
+    let document = &drilled.pair.document;
+    let top = DrawnView::Standard(StandardView::Top);
+
+    let whole = lines_in(document, &plate_drawing(&drilled.pair), StandardView::Top);
+    let mouth = round_edge_at(&whole, Point2::new(5.0, 5.0));
+    let away = ViewCrop::spanning(Point2::new(10.0, 0.0), Point2::new(20.0, 10.0));
+    let across = ViewCrop::spanning(Point2::new(4.0, 0.0), Point2::new(20.0, 10.0));
+
+    let mut drawing = plate_drawing(&drilled.pair);
+
+    drawing.views = [StandardView::Top].into_iter().collect();
+    drawing.callouts.push(callout(&drilled, mouth));
+    drawing.notes.push(DrawingNote {
+        id: AnnotationId::from_raw(1),
+        text: "Deburr".into(),
+        at: Point2::new(60.0, 40.0),
+        leader: Some(NoteLeader {
+            view: top,
+            edge: mouth,
+        }),
+    });
+
+    let laid_with = |crop: Option<ViewCrop>| {
+        let mut cropped = drawing.clone();
+
+        let lines = match crop {
+            Some(crop) => {
+                cropped.crops.insert(top, crop);
+                cropped_view(&whole, crop).unwrap()
+            }
+            None => whole.clone(),
+        };
+        let plan = laid_out_over(document, &cropped, StandardView::Top, &lines);
+        let callout = plan
+            .annotation(Annotation::Callout(AnnotationId::from_raw(0)))
+            .unwrap()
+            .clone();
+        let note = plan
+            .annotation(Annotation::Note(AnnotationId::from_raw(1)))
+            .unwrap()
+            .clone();
+        (callout, note)
+    };
+
+    let (callout_away, note_away) = laid_with(Some(away));
+    let (callout_across, note_across) = laid_with(Some(across));
+    let (callout_whole, note_whole) = laid_with(None);
+
+    assert_eq!(callout_away.problem, Some(AnnotationProblem::EdgeGone));
+    assert_eq!(callout_away.content(), "?");
+    assert!(callout_away.marks.is_empty());
+    assert_eq!(note_away.problem, Some(AnnotationProblem::EdgeGone));
+    assert_eq!(note_away.texts[0].content, "Deburr");
+    assert!(note_away.marks.is_empty());
+
+    for (callout, note) in [(callout_across, note_across), (callout_whole, note_whole)] {
+        assert_eq!(callout.problem, None);
+        assert!(callout.texts.iter().any(|text| text.content == "4"));
+        assert!(!callout.marks.is_empty());
+        assert_eq!(note.problem, None);
+        assert!(!note.marks.is_empty());
+    }
 }
 
 #[test]

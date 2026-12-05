@@ -98,6 +98,32 @@ Without dragging, click a view to pick it, drawn with a solid outline: the arrow
 sheet move it 10 mm on the sheet, and with the sheet focused (Tab) the arrow keys move it 1 mm,
 10 mm with Shift. Escape lets it go; with no view picked, the arrow keys move the sheet.
 
+## Cropped views
+
+A front, top, right, left, isometric or section view can be cropped to a rectangle, keeping only
+what lies inside it, to show the part of a long or busy view that matters. **Cropped views** in the
+panel, under **Layout**, crops a view chosen from **Crop**, or {command:model.drawing_crop} crops
+the view picked on the sheet; either takes the lower left three quarters of the view each way,
+where its lines meet, ready to be adjusted. A detail view is already bounded by its circle, so it
+is not cropped; crop the view it enlarges instead.
+
+- **Left side**, **Right side**, **Bottom side** and **Top side** place the rectangle in the view's
+  own model lengths, like a detail's circle, so it keeps to the same part of the model when the
+  sheet scale changes. They take units and parameters like any value; the value is kept as a
+  length.
+- **Remove the crop of the … view** (or {command:model.drawing_uncrop} for the picked view) draws
+  it whole again. Each change can be undone.
+
+Lines crossing the rectangle stop exactly on its sides, curves included, and a section's hatching
+stops on them too; no border is drawn round the view. The view takes the size of what it keeps,
+so it moves closer to its neighbours, and a top or side view stays lined up with the front view.
+A detail of a cropped view still enlarges the whole view. Dimensions keep measuring the whole
+edge, so an edge cut by the crop still shows its full length. An annotation on an edge the crop
+leaves out entirely is lost, as when the edge is gone from the model: a dimension or a hole
+callout shows `?`, a centre mark is not drawn, and a note keeps its text without its leader. They
+come back when the crop is widened to take in some of the edge, or removed. A crop that keeps none
+of the view's lines says so in the panel.
+
 ## Dimensions and notes
 
 Dimensions are measured from the model, never typed: each one refers to edges of a view by the

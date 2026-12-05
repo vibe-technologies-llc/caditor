@@ -125,6 +125,8 @@ pub const SHEET_DIMENSION: &str = phosphor::ARROWS_HORIZONTAL;
 pub const SHEET_NOTE: &str = phosphor::TEXT_T;
 pub const SHEET_CENTRE_MARKS: &str = phosphor::CROSSHAIR;
 pub const SHEET_CENTRE_MARK: &str = phosphor::CROSSHAIR_SIMPLE;
+pub const SHEET_CROP: &str = phosphor::CROP;
+pub const SHEET_UNCROP: &str = phosphor::ARROWS_OUT_CARDINAL;
 pub const SHEET_CALLOUT: &str = phosphor::ARROW_ELBOW_DOWN_LEFT;
 pub const MOVE_LEFT: &str = phosphor::ARROW_LEFT;
 pub const MOVE_RIGHT: &str = phosphor::ARROW_RIGHT;
@@ -293,6 +295,8 @@ pub fn command(command: Command) -> &'static str {
         Command::DrawingDimension => SHEET_DIMENSION,
         Command::DrawingNote => SHEET_NOTE,
         Command::DrawingCentreMarks => SHEET_CENTRE_MARKS,
+        Command::DrawingCrop => SHEET_CROP,
+        Command::DrawingUncrop => SHEET_UNCROP,
         Command::DrawingCentreMark => SHEET_CENTRE_MARK,
         Command::DrawingCallout => SHEET_CALLOUT,
         Command::FitView => phosphor::FRAME_CORNERS,

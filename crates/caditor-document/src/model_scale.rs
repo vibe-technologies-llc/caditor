@@ -19,7 +19,7 @@ use crate::{
         PlaneThrough, PointBy, PointReference, PrincipalAxis, PrincipalGeometry, PrincipalPlane,
     },
     document::{Document, Feature, FeatureId, FeatureKind},
-    drawings::{DetailParent, DrawnView, SectionPlace, SectionView},
+    drawings::{DetailParent, DrawnView, SectionPlace, SectionView, ViewCrop},
     edit::{Edit, Transaction},
     hole::{HoleDepth, HoleShape, HoleStyle},
     mate::{AngleSides, AxisMate, FaceAxisMate, Mate, MatePair, PointMate, PointTarget},
@@ -906,6 +906,24 @@ impl Rescaler {
 
                 detail.centre = detail.centre * self.factor + shift;
                 detail.radius *= self.factor;
+                changed = true;
+            }
+
+            for (view, crop) in &mut drawing.crops {
+                let shift = match view {
+                    DrawnView::Standard(standard) => {
+                        self.view_shift(DetailParent::Standard(*standard), sections)
+                    }
+                    DrawnView::Section(letter) => {
+                        self.view_shift(DetailParent::Section(*letter), sections)
+                    }
+                    DrawnView::Detail(_) => Point2::ZERO,
+                };
+
+                *crop = ViewCrop::spanning(
+                    crop.min * self.factor + shift,
+                    crop.max * self.factor + shift,
+                );
                 changed = true;
             }
 

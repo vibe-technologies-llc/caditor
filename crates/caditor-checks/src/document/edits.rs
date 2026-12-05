@@ -12,7 +12,7 @@ use caditor_document::{
     PrincipalPlane, PrincipalShowing, Projection, ProjectionSource, Reading, Rgb, RollbackBar,
     SavedView, SavedViews, ScaleRatio, SectionPlace, SectionPlane, SectionView, SelectionSet,
     SelectionSets, SetMember, Setting, SheetOrientation, SheetSize, SketchAttachment, StandardView,
-    Transaction, VIEW_LETTERS,
+    Transaction, VIEW_LETTERS, ViewCrop,
 };
 use caditor_expression::{Expression, Unit};
 use caditor_geometry::{Point3, Rotation3, Vector2};
@@ -986,6 +986,18 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
         });
     }
     drawing.next_annotation = input.int_in_range(0u64..=10)?;
+    for _ in 0..input.int_in_range(0u8..=2)? {
+        let view = drawn_view(input)?;
+        let corner = |input: &mut Unstructured<'_>| -> Result<Vector2> {
+            Ok(Vector2::new(
+                f64::from(input.int_in_range(-80i32..=80)?) / 2.0,
+                f64::from(input.int_in_range(-80i32..=80)?) / 2.0,
+            ))
+        };
+        let crop = ViewCrop::spanning(corner(input)?, corner(input)?);
+
+        drawing.crops.insert(view, crop);
+    }
     Ok(drawing)
 }
 

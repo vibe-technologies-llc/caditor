@@ -37,8 +37,8 @@ use serde_json::Value;
 use super::{
     configurations::configured_model,
     drawings::{
-        parameter_offset_document, with_annotations, with_cylinder_diameters, with_detail_views,
-        with_drawings, with_marks, with_placed_views, with_section_views,
+        parameter_offset_document, with_annotations, with_cropped_views, with_cylinder_diameters,
+        with_detail_views, with_drawings, with_marks, with_placed_views, with_section_views,
     },
     seeds::seed_journal_by_reference,
     selection_sets::sets_of,
@@ -63,7 +63,15 @@ const ENTITY_FLAGS: [&str; 2] = ["construction", "split_from"];
 const SLICE: usize = 512;
 const STEP_PART: &str = include_str!("../../../../fuzz/seeds/step/horn_torus.step");
 
-const KEPT: [(&str, &str); 100] = [
+const KEPT: [(&str, &str); 102] = [
+    (
+        "journal-1/cropped-views.journal",
+        "2031e337af418ef9396112accfbb56e01b6e692ac5f43ded42f4e470182a470e",
+    ),
+    (
+        "model-1/cropped-views.caditor",
+        "d57546bf91b1a8f85b7d75a6e06b46348b359dda36032f2f92804b4ee0656b0c",
+    ),
     (
         "journal-1/cylinder-diameters.journal",
         "549d80b2f01a0fd798fc74dfd1169b358e499f0fa57a118672a537e9b004bacb",
@@ -1255,6 +1263,11 @@ fn corpus_of_this_version() -> Vec<(String, Vec<u8>)> {
         ),
         (journal("placed-views"), placed_views_journal()),
         (
+            model("cropped-views"),
+            saved(&cropped_model(), "Cropped views"),
+        ),
+        (journal("cropped-views"), cropped_views_journal()),
+        (
             model("dimensions-and-notes"),
             saved(&annotated_model(), "Dimensions and notes"),
         ),
@@ -2335,6 +2348,33 @@ fn placed_views_journal() -> Vec<u8> {
     let on_disk = decode(&model).unwrap().digest.unwrap();
     let head = JournalHead {
         file: Some(Path::new("/models/placed-views.caditor")),
+        on_disk: Some(&on_disk),
+        loaded_with_problems: false,
+        folded: 0,
+    };
+    encode_journal(&head, &base, &session.entries).unwrap()
+}
+
+fn cropped_model() -> Document {
+    let (mut document, change) = with_cropped_views();
+
+    document.apply(change).unwrap();
+    document
+}
+
+fn cropped_views_journal() -> Vec<u8> {
+    let (base, change) = with_cropped_views();
+    let mut session = Session {
+        editor: Editor::new(base.clone()),
+        entries: Vec::new(),
+    };
+
+    session.apply(change);
+
+    let model = save_bytes(&base, None, at(1_700_000_000), Some("Cropped views")).unwrap();
+    let on_disk = decode(&model).unwrap().digest.unwrap();
+    let head = JournalHead {
+        file: Some(Path::new("/models/cropped-views.caditor")),
         on_disk: Some(&on_disk),
         loaded_with_problems: false,
         folded: 0,

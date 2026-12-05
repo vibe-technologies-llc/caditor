@@ -95,6 +95,8 @@ const MODEL_BODIES: [&[Command]; 3] = [
         Command::DrawingDimension,
         Command::DrawingNote,
         Command::DrawingCentreMarks,
+        Command::DrawingCrop,
+        Command::DrawingUncrop,
         Command::DrawingCentreMark,
         Command::DrawingCallout,
         Command::ExportDrawingSheet,

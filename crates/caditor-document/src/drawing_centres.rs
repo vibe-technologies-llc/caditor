@@ -3,7 +3,8 @@ use caditor_kernel::{Curve2, EdgeName, FaceId, FaceName, ViewSource};
 
 use crate::{
     drawing_dimensions::{
-        AnnotationProblem, DrawnLines, SheetAnnotation, measured_lines_of, nearest_piece, seen_edge,
+        AnnotationProblem, DrawnLines, SeenLine, SheetAnnotation, cropped_away, measured_lines,
+        nearest_piece, seen_edge,
     },
     drawing_sheet::{PlacedView, SheetMark, SheetPlan},
     drawing_views::ViewLines,
@@ -169,7 +170,7 @@ fn whole_circles(lines: &ViewLines) -> Vec<CentreTarget> {
     let mut kept: Vec<(EdgeName, Point2, f64)> = Vec::new();
 
     for name in names {
-        let Ok(seen) = seen_edge(lines, name) else {
+        let Ok(seen) = seen_edge(lines.measured(), name) else {
             continue;
         };
         let Some((centre, radius)) = seen.round().filter(|_| seen.is_whole_circle()) else {
@@ -205,7 +206,7 @@ fn cylinders(lines: &ViewLines) -> Vec<CentreTarget> {
     let mut kept: Vec<(FaceName, Axis)> = Vec::new();
 
     for face in faces {
-        let Ok(axis) = cylinder_axis(lines, face) else {
+        let Ok(axis) = cylinder_axis(lines.measured(), face) else {
             continue;
         };
 
@@ -218,6 +219,13 @@ fn cylinders(lines: &ViewLines) -> Vec<CentreTarget> {
     kept.into_iter()
         .map(|(face, _)| CentreTarget::Cylinder(face))
         .collect()
+}
+
+fn seen_line_of(target: CentreTarget) -> SeenLine {
+    match target {
+        CentreTarget::Circle(edge) => SeenLine::Edge(edge),
+        CentreTarget::Cylinder(face) => SeenLine::Outline(face),
+    }
 }
 
 pub fn centre_targets(lines: &ViewLines) -> Vec<CentreTarget> {
@@ -250,8 +258,10 @@ pub fn centre_problem(
         return Some(AnnotationProblem::ViewGone);
     }
 
-    let measured = lines.get(&measured_lines_of(drawing, centre.view))?;
-    centre_geometry(centre.target, measured).err()
+    let measured = measured_lines(drawing, lines, centre.view)?;
+
+    cropped_away(lines, centre.view, [seen_line_of(centre.target)])
+        .or_else(|| centre_geometry(centre.target, measured).err())
 }
 
 fn centre_marks(geometry: CentreGeometry, placed: &PlacedView) -> Vec<SheetMark> {
@@ -297,7 +307,11 @@ pub(crate) fn sheet_centre(
     }
 
     let placed = plan.placed(centre.view)?;
-    let measured = lines.get(&measured_lines_of(drawing, centre.view))?;
+    let measured = measured_lines(drawing, lines, centre.view)?;
+
+    if let Some(problem) = cropped_away(lines, centre.view, [seen_line_of(centre.target)]) {
+        return Some(lost(problem));
+    }
     Some(match centre_geometry(centre.target, measured) {
         Ok(geometry) => SheetAnnotation {
             annotation,
@@ -326,6 +340,6 @@ pub fn pick_centre(
 ) -> Option<(DrawnView, CentreTarget)> {
     let (view, source, _) =
         nearest_piece(plan, lines, drawing.hidden_lines, (point, reach), |_| true)?;
-    let measured = lines.get(&measured_lines_of(drawing, view))?;
+    let measured = measured_lines(drawing, lines, view)?;
     Some((view, centre_target_at(measured, source)?))
 }

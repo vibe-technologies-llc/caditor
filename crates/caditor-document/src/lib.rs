@@ -19,6 +19,7 @@ mod draft;
 mod drawing_callouts;
 mod drawing_centres;
 mod drawing_clearance;
+mod drawing_clip;
 mod drawing_details;
 mod drawing_dimensions;
 mod drawing_fits;
@@ -161,6 +162,7 @@ pub use crate::{
         centre_targets, new_centres, pick_centre,
     },
     drawing_clearance::ValueGaps,
+    drawing_clip::{Clip, Disc, cropped_view},
     drawing_details::detail_view,
     drawing_dimensions::{
         AngleRay, AnnotationProblem, ArcSpan, DEVIATION_TEXT_HEIGHT, DIMENSION_TEXT_HEIGHT,
@@ -181,7 +183,7 @@ pub use crate::{
         text_width,
     },
     drawing_views::{
-        CylinderRadii, Disc, DrawingViewError, DrawnBodies, HatchRegion, SectionLines, ViewLines,
+        CylinderRadii, DrawingViewError, DrawnBodies, HatchRegion, SectionLines, ViewLines,
         drawing_view, drawn_bodies,
     },
     drawings::{
@@ -191,9 +193,9 @@ pub use crate::{
         DrawingScale, Drawings, DrawnView, EdgePoint, EdgeSpot, MAX_ANNOTATIONS, MAX_DETAIL_EXTENT,
         MAX_DETAIL_VIEWS, MAX_DEVIATION, MAX_DIMENSION_DECIMALS, MAX_DRAWING_BODIES,
         MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS, MAX_NOTE_CHARS, MAX_SCALE_TERM, MAX_SECTION_OFFSET,
-        MAX_SECTION_VIEWS, MAX_TEXT_OFFSET, MAX_VIEW_PLACE, MIN_DETAIL_RADIUS, NoteLeader,
-        Projection, ScaleRatio, SectionPlace, SectionPlane, SectionView, SheetOrientation,
-        SheetSize, StandardView, VIEW_LETTERS, drawing_name, note_text,
+        MAX_SECTION_VIEWS, MAX_TEXT_OFFSET, MAX_VIEW_PLACE, MIN_CROP_SIZE, MIN_DETAIL_RADIUS,
+        NoteLeader, Projection, ScaleRatio, SectionPlace, SectionPlane, SectionView,
+        SheetOrientation, SheetSize, StandardView, VIEW_LETTERS, ViewCrop, drawing_name, note_text,
     },
     edit::{
         Edit, EditError, MAX_PARAMETER_NOTE_CHARS, MAX_RECORDS, Touched, Transaction,
