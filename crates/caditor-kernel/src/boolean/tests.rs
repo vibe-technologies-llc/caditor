@@ -3472,3 +3472,20 @@ fn a_sphere_lying_along_a_torus_inner_equator_slightly_off_its_axis_combines() {
         (ball_volume, torus_volume),
     );
 }
+
+#[test]
+fn cylinders_whose_bottom_rims_cross_within_the_resolution_on_both_bottoms_combine() {
+    let post = cylinder(3.0, 5.0);
+    let post_volume = 45.0 * PI;
+    let axis = Vector3::new(-0.7123959190194755, 0.6711601029059995, 0.5047642063587159);
+    let offset = (0.627532396724773, 0.743854188980718, -0.34829462081407425);
+
+    let tilted = moved(rotated(post.clone(), axis, 0.5578440078621465), offset);
+
+    check_every_operation(
+        "cylinders whose bottom rims nearly cross",
+        &post,
+        &tilted,
+        (post_volume, post_volume),
+    );
+}

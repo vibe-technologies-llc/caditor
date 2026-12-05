@@ -35,6 +35,7 @@ const CROSSING_FLOOR: f64 = 0.1 * TOLERANCE;
 const CROSSING_BISECTIONS: usize = 60;
 const ALONG_SINE: f64 = 1e-2;
 const END_REACH: f64 = 8.0 * TOLERANCE;
+const CENTRING_ROUNDS: usize = 8;
 
 type Mark = (f64, Option<usize>);
 
@@ -187,20 +188,24 @@ impl Arrangement {
     }
 
     fn bring_ends_to_vertices(&mut self) {
-        self.bring_ends_nearer();
+        let mut centred = BTreeSet::new();
 
-        let strays = self.vertices_off_their_ends();
+        self.bring_ends_nearer(&centred);
+        for _ in 0..CENTRING_ROUNDS {
+            let strays = self.vertices_off_their_ends();
 
-        if strays.is_empty() {
-            return;
-        }
-        for (vertex, ends) in strays {
-            let middle = Aabb::from_points(ends).map(|bounds| bounds.center());
-            if let (Some(middle), Some(point)) = (middle, self.points.get_mut(vertex)) {
-                *point = middle;
+            if strays.is_empty() {
+                return;
             }
+            for (vertex, ends) in strays {
+                let middle = Aabb::from_points(ends).map(|bounds| bounds.center());
+                if let (Some(middle), Some(point)) = (middle, self.points.get_mut(vertex)) {
+                    *point = middle;
+                    centred.insert(vertex);
+                }
+            }
+            self.bring_ends_nearer(&centred);
         }
-        self.bring_ends_nearer();
     }
 
     fn vertices_off_their_ends(&self) -> BTreeMap<usize, Vec<Point3>> {
@@ -230,13 +235,21 @@ impl Arrangement {
         ends
     }
 
-    fn bring_ends_nearer(&mut self) {
+    fn bring_ends_nearer(&mut self, centred: &BTreeSet<usize>) {
         let settled: Vec<(usize, Interval)> = (0..self.pieces.len())
             .filter_map(|index| {
                 let (curve, piece) = self.curve(index)?;
+                let end_nearest = |parameter: f64, vertex: usize| {
+                    let point = self.point(vertex)?;
+                    Some(if centred.contains(&vertex) {
+                        nearest_parameter(curve, parameter, point)
+                    } else {
+                        nearest_end(curve, parameter, point)
+                    })
+                };
 
-                let start = nearest_end(curve, piece.interval.start(), self.point(piece.start)?);
-                let end = nearest_end(curve, piece.interval.end(), self.point(piece.end)?);
+                let start = end_nearest(piece.interval.start(), piece.start)?;
+                let end = end_nearest(piece.interval.end(), piece.end)?;
                 (start != piece.interval.start() || end != piece.interval.end())
                     .then(|| Some((index, Interval::new(start, end)?)))
                     .flatten()
@@ -261,7 +274,10 @@ fn nearest_end(curve: &Curve, parameter: f64, vertex: Point3) -> f64 {
     if curve.point(parameter).distance(vertex) <= TOLERANCE {
         return parameter;
     }
+    nearest_parameter(curve, parameter, vertex)
+}
 
+fn nearest_parameter(curve: &Curve, parameter: f64, vertex: Point3) -> f64 {
     let reach = END_REACH
         / curve
             .evaluate(parameter)

@@ -11,7 +11,7 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   seed (`boolean::tests::random_placements_of_every_fixture`, ignored), and the failures other seeds
   (`Random::new(n)`, 7 to 19, 48, 52, 57, 76, 79, 82, 85, 160, 161, 163, 178, 214, 255, 291, 325,
   403, 405, 432, 486, 632, 724, 767, 1115, 1135, 1136, 1214, 1225, 1272, 1344, 1383, 1398, 1402,
-  1483, 1827, 1963 and 2008) gave are pinned by tests and combine. With the fixes for 1827 and
+  1483, 1827, 1963, 2008 and 2844) gave are pinned by tests and combine. With the fixes for 1827 and
   2008, the survey's own seed 2, seeds 20 to 259 and seeds 1445 to 2500 all combined but 1963, and
   none hung; 1963 (a sphere lying along a torus's inner equator 1.3e-5 off its axis,
   `a_sphere_lying_along_a_torus_inner_equator_slightly_off_its_axis_combines`) combines since; on
@@ -19,7 +19,11 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   those ranges not. Seeds 260 to 1114 all combined when last surveyed,
   those from 61 to 985 before an earlier marching change and all of them before the fixes for 1398
   and 1483, and seeds 1115 to 1444 combined with those two fixes, and neither range was run again.
-  Seeds beyond 2500 are unsurveyed.
+  Seeds 2501 to 3000 all combined but 2844, and none hung; 2844 (two cylinders whose bottom rims
+  cross within the resolution on the line where both bottoms meet,
+  `cylinders_whose_bottom_rims_cross_within_the_resolution_on_both_bottoms_combine`) combines
+  since, and on that fix seeds 2, 21, 1398, 1483, 1962 to 1965 and 2844 were run again and all
+  combine. Seeds beyond 3000 are unsurveyed.
   Tori that nearly coincide are surveyed only down to turns of 1e-5 radians: a torus and its
   copy turned 1e-4 about nine chosen axes, X and Y, and 1e-5 about six more,
   combine (the four `a_torus_and_its_copy_turned_…_combine` tests), as

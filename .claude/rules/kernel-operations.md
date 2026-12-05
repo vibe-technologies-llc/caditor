@@ -451,7 +451,13 @@ paths:
   nearest the vertex, and a vertex still too far from some end moves to the middle of the ends
   meeting there (`bring_ends_to_vertices`): edges of two blocks passing 1.04e-6 apart, each holding
   one vertex of the pair the other's faces make, left one vertex that far from the second edge
-  (`Invalid`).
+  (`Invalid`). Every end of a vertex so moved then follows it to its curve's nearest point, even an
+  end already within the resolution, and the move is repeated while some end lies farther, up to
+  `CENTRING_ROUNDS`: two cylinders whose bottom rims cross within the resolution on the line where
+  both bottoms meet (survey seed 2844) have four corners 2.1e-6 apart (each rim crossing the other's
+  bottom, the walls' curve meeting each bottom) pooled into one vertex. The six curves through them
+  pass within 9.8e-7 of one point, but a single move, with the ends already within the resolution
+  left where the old vertex had them, put the bottoms' line 1.13e-6 off it (`Invalid`).
 - Face tracing: a face with no cuts and no split edges passes through with its own loops and
   pcurves. Otherwise it is traced into loops from its boundary pieces and cuts; at each vertex the
   next edge is the first clockwise from the arriving one about the outward normal (at a pole, the
