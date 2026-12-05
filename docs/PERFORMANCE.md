@@ -21,13 +21,18 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   face kind.
 - [medium · hard] A boolean still makes passes over every face, edge and loop of the body that the
   tool leaves alone, though the geometry work on them is carried, so a sequence of hole features
-  stays quadratic: in release the 144th hole of a block takes 4.45 ms against 1.0 for the first
-  (11.7 before a plane given a new loop was meshed with only the carried loops beside it, 12.5
-  before quiet loops were carried through untangling and validation;
+  stays quadratic: in release the 144th hole of a block takes 4.2 ms against 1.05 for the first
+  (4.9 on the same machine before imprinting searched for points to split an edge at only along
+  the edges near the tool, 3 edges rather than 444,
+  `carry_tests::drilling_searches_the_pooled_points_along_the_drills_edges_alone`; 11.7 before a
+  plane given a new loop was meshed with only the carried loops beside it, 12.5 before quiet loops
+  were carried through untangling and validation;
   `carry_tests::holes_drilled_one_by_one_and_blocks_joined_one_by_one_take_bounded_time`). What
-  remains is the input's face boxes (0.6 ms), imprinting, which splits every edge and pools every
-  vertex (1.1), the top and bottom faces' quiet loops copied with their areas, grouped and
-  sharpened (0.65 each), and boxed once more in validation to find those beside the new loops,
+  remains is the input's face boxes and classifiers (0.6 ms), imprinting (0.5), mostly indexing the
+  top and bottom faces' polygons for the drill's edge hits, with every vertex pooled and every
+  edge boxed, the top and bottom faces' quiet loops copied with their areas, grouped and
+  sharpened (0.65 each, 0.4 of the two the depth gate of sharpening walking every sample for
+  the fragment's box and perimeter), and boxed once more in validation to find those beside the new loops,
   selecting and healing every face (0.45) and `Plan::build`, whose vertex merging and naming visit
   every edge (0.8). A face of another surface than a plane given a new loop, such as a tube's wall drilled
   across, is still triangulated whole. A union touching one of 300 separated blocks takes 2.6 ms

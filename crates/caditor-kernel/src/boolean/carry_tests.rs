@@ -563,6 +563,50 @@ fn work_follows_the_contact_rather_than_the_body() {
     );
 }
 
+#[test]
+fn drilling_searches_the_pooled_points_along_the_drills_edges_alone() {
+    let columns = 12;
+    let mut body = plate(columns, columns);
+
+    let mut before_last = body.clone();
+    let mut searched = Vec::new();
+
+    for index in 0..columns * columns {
+        let tool = drill(index, columns);
+
+        let (drilled, edges) =
+            tally::measure_searched_edges(|| boolean(&body, &tool, BooleanOperation::Difference));
+
+        before_last = std::mem::replace(&mut body, drilled.unwrap());
+        searched.push(edges);
+    }
+
+    let last = drill(columns * columns - 1, columns);
+    let every_edge = before_last.edges().count() + last.edges().count();
+
+    let (_, rebuilt) =
+        tally::measure_searched_edges(|| full(&before_last, &last, BooleanOperation::Difference));
+
+    assert_eq!(body.faces().count(), 6 + columns * columns);
+    assert!(
+        searched.iter().all(|edges| *edges == last.edges().count()),
+        "each hole searches the pooled points along the drill's three edges, not along the \
+         body's: {searched:?}"
+    );
+    assert_eq!(
+        rebuilt, every_edge,
+        "the full pipeline searches along every edge of the body and the drill"
+    );
+    assert_eq!(every_edge, 444);
+
+    assert_same(
+        "the last hole",
+        &before_last,
+        &last,
+        BooleanOperation::Difference,
+    );
+}
+
 fn iso_form(face: ThreadedFace, major: f64, pitch: f64) -> ThreadForm {
     let depth = 5.0 / 8.0 * 3.0_f64.sqrt() / 2.0 * pitch;
     let flank_angle = 30.0_f64.to_radians();

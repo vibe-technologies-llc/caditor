@@ -388,7 +388,15 @@ paths:
   the 64th hole of a plate within a tenth over the first and a union with one of 32 separated
   blocks within twice one of 4, and holds each hole to one face meshed whole (its wall) and the
   same few loops meshed whatever came before (the wall's, and the top's and bottom's outer loops
-  and its rims), where the full pipeline meshes the whole body.
+  and its rims), where the full pipeline meshes the whole body. While carrying, an edge of the
+  first operand is searched for pooled points to split at only when its box comes within two
+  resolutions of the box of the points the first operand does not own (`Splitters`): the second
+  operand's vertices and every point where the operands meet are pooled after the first operand's
+  vertices, so they are exactly the pool's later points, and a point farther from the edge's box
+  than the resolution cannot stop on it. The 144th hole of a block searches along the drill's three
+  edges rather than the 444 of body and drill
+  (`drilling_searches_the_pooled_points_along_the_drills_edges_alone`,
+  `tally::measure_searched_edges`); the full pipeline still searches every edge.
 - Shells of a many-lump first operand that the second does not reach are left alone
   (`unreached.rs`): shells are grouped while their boxes (edges, plus doubly curved faces' patch
   boxes) lie within ten resolutions of each other, so a void goes with its lump, and the groups

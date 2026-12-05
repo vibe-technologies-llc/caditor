@@ -8,13 +8,14 @@ use crate::{
     interrupt::{self, Interrupted},
     intersect::{
         CurveSurfaceOverlap, IntersectionBranch, IntersectionError, Subdivision,
-        SurfaceIntersection, SurfacePatch, intersect_curve_surface, intersect_curves,
-        intersect_surfaces_sharing,
+        SurfaceIntersection, SurfacePatch, boxes_overlap, intersect_curve_surface,
+        intersect_curves, intersect_surfaces_sharing,
     },
     interval::Interval,
     naming::EdgeName,
     sense::Sense,
     surface::Surface,
+    tally,
     topology::{EdgeId, FaceContainment, FaceId, Solid},
 };
 
@@ -36,6 +37,7 @@ const CROSSING_BISECTIONS: usize = 60;
 const ALONG_SINE: f64 = 1e-2;
 const END_REACH: f64 = 8.0 * TOLERANCE;
 const CENTRING_ROUNDS: usize = 8;
+const SPLITTING_REACH: f64 = 2.0 * TOLERANCE;
 
 type Mark = (f64, Option<usize>);
 
@@ -302,6 +304,47 @@ fn nearest_parameter(curve: &Curve, parameter: f64, vertex: Point3) -> f64 {
 
 type Cell = (i64, i64, i64);
 
+#[derive(Clone, Copy, Debug)]
+enum Splitters {
+    Anywhere,
+    Within(Aabb),
+    Nowhere,
+}
+
+impl Splitters {
+    fn may_reach(&self, bounds: Option<&Aabb>) -> bool {
+        match (self, bounds) {
+            (Self::Anywhere, _) | (Self::Within(_), None) => true,
+            (Self::Within(splitters), Some(bounds)) => {
+                boxes_overlap(bounds, splitters, SPLITTING_REACH)
+            }
+            (Self::Nowhere, _) => false,
+        }
+    }
+}
+
+struct EdgeBoxes(Vec<Option<Aabb>>);
+
+impl EdgeBoxes {
+    fn of(solid: &Solid) -> Self {
+        let mut boxes = Vec::new();
+
+        for (id, edge) in solid.edges() {
+            if boxes.len() <= id.index() {
+                boxes.resize(id.index() + 1, None);
+            }
+            if let Some(slot) = boxes.get_mut(id.index()) {
+                *slot = Some(edge.curve().bounding_box(edge.interval()));
+            }
+        }
+        Self(boxes)
+    }
+
+    fn get(&self, edge: EdgeId) -> Option<&Aabb> {
+        self.0.get(edge.index())?.as_ref()
+    }
+}
+
 #[derive(Clone, Debug)]
 struct Pool {
     points: Vec<Point3>,
@@ -403,6 +446,20 @@ impl Pool {
         index
     }
 
+    fn insert_vertices(&mut self, solid: &Solid, owner: Operand) -> Vec<usize> {
+        solid
+            .vertices()
+            .map(|(_, vertex)| self.insert(vertex.point(), Some(owner)))
+            .collect()
+    }
+
+    fn added_from(&self, first: usize) -> Splitters {
+        self.points
+            .get(first..)
+            .and_then(|points| Aabb::from_points(points.iter().copied()))
+            .map_or(Splitters::Nowhere, Splitters::Within)
+    }
+
     fn owned_by(&self, vertex: usize, operand: Operand) -> bool {
         self.owners
             .get(vertex)
@@ -477,17 +534,14 @@ pub(super) fn imprint(input: &Input) -> Result<Arrangement, BooleanError> {
         .map_or(1.0, |bounds| bounds.diagonal());
     let mut pool = Pool::new(extent);
 
-    let vertex_ids = Operand::BOTH.map(|operand| {
-        input
-            .solid(operand)
-            .vertices()
-            .map(|(_, vertex)| pool.insert(vertex.point(), Some(operand)))
-            .collect::<Vec<usize>>()
-    });
+    let first_ids = pool.insert_vertices(input.solid(Operand::First), Operand::First);
+    let first_owned = pool.points.len();
+    let second_ids = pool.insert_vertices(input.solid(Operand::Second), Operand::Second);
+    let edge_boxes = Operand::BOTH.map(|operand| EdgeBoxes::of(input.solid(operand)));
     let mut overlaps = Vec::new();
 
-    for operand in Operand::BOTH {
-        edge_hits(input, operand, &mut pool, &mut overlaps)?;
+    for (operand, boxes) in Operand::BOTH.into_iter().zip(&edge_boxes) {
+        edge_hits(input, operand, boxes, &mut pool, &mut overlaps)?;
     }
 
     let branches = face_branches(input, &mut pool)?;
@@ -497,8 +551,32 @@ pub(super) fn imprint(input: &Input) -> Result<Arrangement, BooleanError> {
     let mut arrangement = Arrangement::default();
     let mut merged = Merged::default();
 
-    for (operand, ids) in Operand::BOTH.into_iter().zip(&vertex_ids) {
-        split_edges(input, operand, ids, &pool, &mut arrangement, &mut merged)?;
+    let splitters = [
+        if input.carrying {
+            pool.added_from(first_owned)
+        } else {
+            Splitters::Anywhere
+        },
+        Splitters::Anywhere,
+    ];
+
+    for (((operand, ids), boxes), splitters) in Operand::BOTH
+        .into_iter()
+        .zip([&first_ids, &second_ids])
+        .zip(&edge_boxes)
+        .zip(splitters)
+    {
+        let reach = EdgeReach { boxes, splitters };
+
+        split_edges(
+            input,
+            operand,
+            ids,
+            reach,
+            &pool,
+            &mut arrangement,
+            &mut merged,
+        )?;
     }
     for (first, second) in crossing_edges(&arrangement, &merged) {
         merged.join(first, second);
@@ -527,6 +605,7 @@ pub(super) fn imprint(input: &Input) -> Result<Arrangement, BooleanError> {
 fn edge_hits(
     input: &Input,
     operand: Operand,
+    boxes: &EdgeBoxes,
     pool: &mut Pool,
     overlaps: &mut Vec<Overlap>,
 ) -> Result<(), BooleanError> {
@@ -542,7 +621,10 @@ fn edge_hits(
         }
 
         let curve = edge.curve();
-        let bounds = curve.bounding_box(edge.interval());
+        let bounds = boxes
+            .get(edge_id)
+            .copied()
+            .unwrap_or_else(|| curve.bounding_box(edge.interval()));
         for face in input.faces_near(other, &bounds) {
             let target_key = FaceKey {
                 operand: other,
@@ -1014,10 +1096,23 @@ fn far_end(
         })
 }
 
+#[derive(Clone, Copy)]
+struct EdgeReach<'a> {
+    boxes: &'a EdgeBoxes,
+    splitters: Splitters,
+}
+
+impl EdgeReach<'_> {
+    fn may_split(&self, edge: EdgeId) -> bool {
+        self.splitters.may_reach(self.boxes.get(edge))
+    }
+}
+
 fn split_edges(
     input: &Input,
     operand: Operand,
     vertex_ids: &[usize],
+    reach: EdgeReach,
     pool: &Pool,
     arrangement: &mut Arrangement,
     merged: &mut Merged,
@@ -1039,7 +1134,8 @@ fn split_edges(
         };
 
         let mut stops = vec![(interval.start(), start), (interval.end(), end)];
-        let near = if input.splits_edge(operand, edge_id) {
+        let near = if input.splits_edge(operand, edge_id) && reach.may_split(edge_id) {
+            tally::add_searched_edge();
             pool.near(curve, interval)
         } else {
             Vec::new()

@@ -8,6 +8,7 @@ thread_local! {
     static MESHED_LOOPS: Cell<usize> = const { Cell::new(0) };
     static JUDGED_FRAGMENTS: Cell<usize> = const { Cell::new(0) };
     static SEARCHED: Cell<usize> = const { Cell::new(0) };
+    static SEARCHED_EDGES: Cell<usize> = const { Cell::new(0) };
 }
 
 #[cfg(test)]
@@ -55,6 +56,15 @@ pub(crate) fn add_searched(units: usize) {
 pub(crate) fn add_searched(_units: usize) {}
 
 #[cfg(test)]
+pub(crate) fn add_searched_edge() {
+    add(1);
+    SEARCHED_EDGES.with(|tally| tally.set(tally.get().saturating_add(1)));
+}
+
+#[cfg(not(test))]
+pub(crate) fn add_searched_edge() {}
+
+#[cfg(test)]
 pub(crate) fn measure<T>(work: impl FnOnce() -> T) -> (T, usize) {
     let before = UNITS.with(Cell::get);
     let result = work();
@@ -87,4 +97,11 @@ pub(crate) fn measure_searched<T>(work: impl FnOnce() -> T) -> (T, usize) {
     let before = SEARCHED.with(Cell::get);
     let result = work();
     (result, SEARCHED.with(Cell::get) - before)
+}
+
+#[cfg(test)]
+pub(crate) fn measure_searched_edges<T>(work: impl FnOnce() -> T) -> (T, usize) {
+    let before = SEARCHED_EDGES.with(Cell::get);
+    let result = work();
+    (result, SEARCHED_EDGES.with(Cell::get) - before)
 }
