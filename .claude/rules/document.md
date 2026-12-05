@@ -1924,9 +1924,16 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
 - `Measured` maps measured parameters to their measurements and every parameter reading one,
   directly or through others, to the measurements it reads (`measurements_read`, from evaluation
   order); recompute, the tree and `dependents_of` build it, and nothing at all when no feature
-  measures. Edits never build it: their checks walk from the parameters they touch through the
-  indexes (`Readings::of` up the expressions to the measurements read, stopping at a measured
-  parameter; `Document::reading_users` down through `ParameterList::users_of` to
+  measures. A measured parameter reads its measurement and also whatever its own stored expression
+  reads: recompute never evaluates that expression, but removing the measurement (a bare
+  `RemoveFeature`, an undone insert, a kind change dropping `parameter`) brings it back, so a
+  feature reading the parameter stays below those measurements too, a removal never leaves a
+  feature above a measurement it reads, and a version restore or file load inserting the result
+  is never refused; a file storing such a reader above the measurement loads with the reader
+  lowered below it and reported (`UseOrder`). Edits never build it:
+  their checks walk from the parameters they touch through the indexes (`Readings::of` up the
+  expressions to the measurements read, a measured parameter adding its measurement to its
+  expression's; `Document::reading_users` down through `ParameterList::users_of` to
   `FeatureList::reading`), give the same answers, and skip when nothing is measured. An `apply`
   keeps one `Readings` (in its `ParameterGraph`), forgotten after an expression change, a removed
   parameter or an inserted, removed or changed measurement, so loading, a version restore and a run

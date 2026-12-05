@@ -3840,6 +3840,68 @@ fn a_hand_made_file_storing_users_above_what_they_use_loads_in_use_order_and_und
 }
 
 #[test]
+fn a_file_storing_a_reader_above_a_measurement_its_measured_parameter_still_reads_loads_reordered()
+{
+    use caditor_document::{
+        Between, Datum, DatumPoint, MeasuredItem, Measurement, PointReference, Reading,
+    };
+
+    let gap = |parameter| {
+        FeatureKind::from(Measurement {
+            reading: Reading::Between {
+                quantity: Between::Distance,
+                first: MeasuredItem::Point(PointReference::Origin),
+                second: MeasuredItem::Plane(PlaneReference::Principal(PrincipalPlane::Xy)),
+            },
+            parameter: Some(parameter),
+        })
+    };
+    let mut document = Document::default();
+
+    let mut transaction = document.transaction("Build");
+
+    let measured = transaction.add_parameter("measured", transaction.parse("0 mm").unwrap());
+
+    transaction.add_parameter("spare", transaction.parse("2 mm").unwrap());
+
+    let derived =
+        transaction.add_parameter("derived", transaction.parse("measured + spare").unwrap());
+
+    transaction.add_feature("Feeding", gap(derived));
+    transaction.add_feature("Measurement", gap(measured));
+    transaction.add_feature(
+        "Reader",
+        FeatureKind::Datum(Datum::Point(DatumPoint {
+            base: PointReference::Origin,
+            offset: [
+                Expression::Parameter(derived),
+                Expression::Measure(0.0, Unit::Millimetre),
+                Expression::Measure(0.0, Unit::Millimetre),
+            ],
+        })),
+    );
+    document.apply(transaction.finish()).unwrap();
+
+    let mut lines = lines_of(&document);
+
+    let stored = lines
+        .iter()
+        .position(|line| line.contains("\"name\":\"Measurement\""))
+        .unwrap();
+    let moved = lines.remove(stored);
+
+    lines.push(moved);
+
+    let loaded = decode_lines(&lines);
+
+    assert_eq!(loaded.document, document);
+    assert_eq!(
+        loaded.issues,
+        ["“Reader” was stored above “Measurement”, which it uses, so it now comes after it."]
+    );
+}
+
+#[test]
 fn end_offsets_of_curved_face_ends_and_revolve_stops_round_trip_and_older_readers_report_them() {
     let document = corpus::stop_offsets();
 

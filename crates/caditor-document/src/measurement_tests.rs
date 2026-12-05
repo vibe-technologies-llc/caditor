@@ -1206,3 +1206,102 @@ fn an_expression_changed_earlier_in_a_transaction_is_seen_by_its_later_inserts()
         "{refusal}"
     );
 }
+
+#[test]
+fn deleting_a_measurement_never_leaves_a_reader_above_what_its_parameter_still_reads() {
+    let mut document = Document::default();
+
+    let mut transaction = document.transaction("Build");
+
+    let measured = transaction.add_parameter("measured", millimetres(0.0));
+
+    transaction.add_parameter("spare", millimetres(2.0));
+
+    let derived =
+        transaction.add_parameter("derived", transaction.parse("measured + spare").unwrap());
+    let measurement = transaction.add_feature("Measurement", origin_gap(measured));
+    let reader = transaction.add_feature("Reader", offset_point(derived));
+
+    document.apply(transaction.finish()).unwrap();
+
+    let feeding = FeatureId::from_raw(reader.raw() + 1);
+    let above = FeatureId::from_raw(reader.raw() + 2);
+
+    document
+        .apply(Transaction::single(
+            "Feed derived",
+            Edit::InsertFeature {
+                index: 0,
+                feature: Arc::new(Feature::new(
+                    feeding,
+                    "Feeding".to_owned(),
+                    origin_gap(derived),
+                )),
+            },
+        ))
+        .unwrap();
+
+    walks_agree_with_scans(&document);
+
+    let lowered = document.apply(Transaction::single(
+        "Move",
+        Edit::MoveFeature {
+            id: measurement,
+            index: 2,
+        },
+    ));
+    let raised = document.apply(Transaction::single(
+        "Move",
+        Edit::MoveFeature {
+            id: reader,
+            index: 1,
+        },
+    ));
+    let inserted_above = document.apply(Transaction::single(
+        "Insert",
+        Edit::InsertFeature {
+            index: 1,
+            feature: Arc::new(Feature::new(
+                above,
+                "Above".to_owned(),
+                offset_point(derived),
+            )),
+        },
+    ));
+
+    assert!(matches!(lowered, Err(EditError::BelowDependent { .. })));
+    assert!(matches!(raised, Err(EditError::AboveDependency { .. })));
+
+    let refusal = inserted_above.unwrap_err().to_string();
+
+    assert!(
+        refusal.contains("Above → derived → measured → Measurement → Above"),
+        "{refusal}"
+    );
+    assert_eq!(
+        document.dependencies_of(&offset_point(derived)),
+        BTreeSet::from([feeding, measurement])
+    );
+
+    let fed = document.clone();
+
+    document
+        .apply(Transaction::single(
+            "Delete",
+            Edit::RemoveFeature { id: feeding },
+        ))
+        .unwrap();
+
+    let mut restored = fed.clone();
+
+    restored
+        .apply(fed.transaction_to(&document, "Restore"))
+        .unwrap();
+
+    let evaluation = evaluate(&document);
+
+    walks_agree_with_scans(&document);
+
+    assert!(restored.same_content(&document));
+    assert!((point(&evaluation, reader).x - 2.0).abs() < CLOSE);
+}

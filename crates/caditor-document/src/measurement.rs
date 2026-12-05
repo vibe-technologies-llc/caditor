@@ -1145,15 +1145,10 @@ impl Measured {
         for id in evaluation_order(document) {
             tally::add(1);
 
-            if let Some(measurement) = by_parameter.get(&id) {
-                reads.insert(id, BTreeSet::from([*measurement]));
-                continue;
-            }
-
             let Some(parameter) = document.parameter(id) else {
                 continue;
             };
-            let read: BTreeSet<FeatureId> = parameter
+            let mut read: BTreeSet<FeatureId> = parameter
                 .expression
                 .parameters()
                 .iter()
@@ -1161,9 +1156,17 @@ impl Measured {
                 .flatten()
                 .copied()
                 .collect();
-            if !read.is_empty() {
-                reads.insert(id, read);
-                derived.push((id, parameter.expression.clone()));
+
+            match by_parameter.get(&id) {
+                Some(measurement) => {
+                    read.insert(*measurement);
+                    reads.insert(id, read);
+                }
+                None if !read.is_empty() => {
+                    reads.insert(id, read);
+                    derived.push((id, parameter.expression.clone()));
+                }
+                None => {}
             }
         }
         Self {
@@ -1285,14 +1288,6 @@ impl Readings {
                 pending.pop();
                 continue;
             };
-
-            if let Some(measurement) = document.measured_by(id) {
-                tally::add(1);
-                self.read.insert(id, BTreeSet::from([measurement]));
-                pending.pop();
-                continue;
-            }
-
             let used = definition.expression.parameters();
 
             if expanded.insert(id) {
@@ -1304,13 +1299,14 @@ impl Readings {
                 continue;
             }
 
-            let read = used
+            let mut read: BTreeSet<FeatureId> = used
                 .iter()
                 .filter_map(|next| self.read.get(next))
                 .flatten()
                 .copied()
                 .collect();
 
+            read.extend(document.measured_by(id));
             self.read.insert(id, read);
             pending.pop();
         }
