@@ -707,14 +707,24 @@ paths:
   its walls) is carried onto the convex edges between its other face and the fills of concave
   edges on the used-up face (`carried_onto_bevels`), each fill found by its name or, when healing
   merged it into a neighbour on the same surface (the four corner rounds of a bore), by the fill
-  faces whose surface holds its feet; with no such edge it is `Lost`. When that fails after the
-  fill (a convex edge `UnsupportedEnd` or `Lost`, or any `AfterFill`) the convex edges go first
-  instead (`convex_first`) and the concave ones are re-found in the cut solid, joined by every
-  concave edge of a face this blend made whose both ends lie on re-found edges (`carried_round`),
-  so a boss's upright chosen with its base edges has its bevel first and the base bevel carried
-  round it (a fillet's base arc is tangent and joins by its chain, so one base edge and the
-  upright round onto the next side too); if that fails as well the first order's error is
-  reported.
+  faces whose surface holds its feet; with no such edge it is `Lost`. One re-found beside such
+  fills (a pocket a little wider than twice the size keeps a sliver of each wall) is continued onto
+  the convex edges meeting it at an end between either of its faces and the fills of concave edges
+  on its other face, each running on at its far end into another convex edge of that face
+  (`continued_onto_bevels`), so the rim runs on round the corner bevels and the result follows the
+  width; only the corners differ from walls used up exactly, the bevels there meeting mitred
+  instead of across the sliver's facet
+  (`a_pocket_a_sliver_wider_than_two_chamfers_bevels_its_rim_round_the_corner_bevels`). A boss's
+  upright chosen with one base edge is not continued down the end of the base fill, which runs
+  into the other side's concave base edge
+  (`a_convex_edge_rising_from_one_bevelled_concave_edge_keeps_the_bevel_s_end_sharp`). When that
+  fails after the fill (a convex edge `UnsupportedEnd` or `Lost`, or any `AfterFill`) the convex
+  edges go first instead (`convex_first`) and the concave ones are re-found in the cut solid, joined
+  by every concave edge of a face this blend made whose both ends lie on re-found edges
+  (`carried_round`), so a boss's upright chosen with its base edges has its bevel first and the
+  base bevel carried round it (a fillet's base arc is tangent and joins by its chain, so one base
+  edge and the upright round onto the next side too); if that fails as well the first order's
+  error is reported.
 - Ends continuing into another chosen edge stop flush, ends on a perpendicular face stop there, ends
   on a slanted face extend past it when the extension changes nothing, else are clipped by its
   plane. An end at a corner of two or more flat faces (where earlier chamfers met) extends past all

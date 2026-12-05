@@ -1131,6 +1131,26 @@ fn a_convex_edge_rising_from_bevelled_concave_edges_carries_their_bevel_round_it
     );
 }
 
+#[test]
+fn a_convex_edge_rising_from_one_bevelled_concave_edge_keeps_the_bevel_s_end_sharp() {
+    let boss = bossed_block();
+    let base_and_upright = [
+        edge_through(&boss, (5.0, 3.0, 10.0)),
+        edge_through(&boss, (7.0, 3.0, 12.0)),
+    ];
+
+    let chamfered = run(
+        &boss,
+        &base_and_upright,
+        BlendShape::Chamfer { distance: 0.5 },
+    );
+    let filleted = run(&boss, &base_and_upright, fillet(0.5));
+
+    assert_eq!(chamfered.validate(), Ok(()));
+    assert_eq!(filleted.validate(), Ok(()));
+    assert!(has_edge_through(&chamfered, (7.0, 2.75, 10.25)));
+}
+
 fn edges_where(solid: &Solid, keep: impl Fn(Point3) -> bool) -> Vec<EdgeId> {
     solid
         .edges()
@@ -1201,13 +1221,18 @@ fn round_feet_meeting_exactly_on_a_face_use_it_up() {
     );
 }
 
-fn pocketed_block() -> Solid {
+fn pocket_of_width(width: f64) -> Solid {
+    let start = 5.0 - width / 2.0;
     boolean(
         &block_at((0.0, 0.0, 0.0), (10.0, 10.0, 10.0), 1),
-        &block_at((3.0, 3.0, 6.0), (4.0, 4.0, 4.0), 2),
+        &block_at((start, start, 6.0), (width, width, 4.0), 2),
         BooleanOperation::Difference,
     )
     .unwrap()
+}
+
+fn pocketed_block() -> Solid {
+    pocket_of_width(4.0)
 }
 
 #[test]
@@ -1294,6 +1319,59 @@ fn fills_using_up_a_pocket_s_walls_carry_its_rim_onto_the_corner_bevels() {
     assert!(!has_edge_through(&every_edge_rounded, (5.0, 3.0, 9.0)));
     assert!(has_edge_through(&every_edge_rounded, (5.0, 3.0, 8.0)));
     assert!(has_edge_through(&every_edge_rounded, (5.0, 1.0, 10.0)));
+}
+
+#[test]
+fn a_pocket_a_sliver_wider_than_two_chamfers_bevels_its_rim_round_the_corner_bevels() {
+    let chamfered = |width: f64| {
+        let pocketed = pocket_of_width(width);
+        let reach = width / 2.0 + 1e-6;
+
+        let pocket = edges_where(&pocketed, |middle| {
+            (middle.x - 5.0).abs() <= reach && (middle.y - 5.0).abs() <= reach
+        });
+
+        assert_eq!(pocket.len(), 12, "{width} mm pocket");
+
+        run(&pocketed, &pocket, BlendShape::Chamfer { distance: 2.0 })
+    };
+    let widths = [4.005, 4.01, 4.05, 4.2];
+    let mitred_beyond_the_facet = (2.0 - 2f64.sqrt()).powi(2) / 2.0 * 2f64.powi(3) / 3.0;
+
+    let exact = chamfered(4.0);
+    let slivered: Vec<Solid> = widths.iter().map(|width| chamfered(*width)).collect();
+    let volumes: Vec<f64> = slivered.iter().map(volume).collect();
+    let back_to_four = 2.0 * volumes[0] - volumes[1];
+    let corner = 5.0 - 4.01 / 2.0 + 1.0;
+    let wall = 5.0 - 4.01 / 2.0;
+
+    for (width, solid) in widths.iter().zip(&slivered) {
+        assert_eq!(solid.validate(), Ok(()), "{width} mm pocket");
+
+        assert_watertight(
+            &format!("{width} mm pocket"),
+            &solid.tessellate(&solid.default_tolerance()).unwrap(),
+        );
+    }
+
+    assert!(
+        volumes.windows(2).all(|pair| pair[0] > pair[1]),
+        "volumes {volumes:?} do not shrink as the pocket widens"
+    );
+    assert!(
+        (back_to_four - volume(&exact) - 4.0 * mitred_beyond_the_facet).abs() <= 1e-2,
+        "the slivered pockets lead back to {back_to_four} instead of the 4 mm pocket's {} and its \
+         four mitred corners",
+        volume(&exact)
+    );
+    assert!(!has_edge_through(&slivered[1], (corner, corner, 10.0)));
+    assert!(has_edge_through(
+        &slivered[1],
+        (corner - 2f64.sqrt(), corner - 2f64.sqrt(), 10.0)
+    ));
+    assert!(has_edge_through(&slivered[1], (corner, corner, 8.0)));
+    assert!(!has_edge_through(&slivered[1], (5.0, wall, 10.0)));
+    assert!(has_edge_through(&slivered[1], (5.0, wall - 2.0, 10.0)));
 }
 
 fn has_edge_through(solid: &Solid, point: (f64, f64, f64)) -> bool {

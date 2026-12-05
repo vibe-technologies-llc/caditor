@@ -2049,9 +2049,22 @@ fn concave_first(
     let filled = planned_and_applied(solid, topology, &filling, shape, feature)?;
     let bevels = bevels_of(solid, &filling, shape, feature);
 
-    let original = find_again(&filled, &references, |reference| {
+    let mut original = find_again(&filled, &references, |reference| {
         carried_onto_bevels(&filled, reference, &bevels, shape.origin(feature))
     })?;
+
+    let continuing = continued_onto_bevels(
+        &filled,
+        &references,
+        &original,
+        &bevels,
+        shape.origin(feature),
+    );
+
+    for (piece, edge) in continuing {
+        original.entry(piece).or_insert(edge);
+    }
+
     let remaining: Vec<EdgeId> = original.keys().copied().collect();
     apply(&filled, &remaining, shape, feature)
         .map_err(|error| error.remapped(|edge| original.get(&edge).copied()))
@@ -2187,11 +2200,31 @@ fn carried_onto_bevels(
         (false, true) => (second, first),
         _ => return Vec::new(),
     };
+    let across_used_up = fills_across(filled, bevels, made, used_up);
+    filled
+        .edges()
+        .map(|(id, _)| id)
+        .filter(|edge| {
+            let names = face_names(filled, *edge);
+            names.contains(&kept) && !names.is_disjoint(&across_used_up)
+        })
+        .filter(|edge| edge_convexity(filled, *edge) == Some(EdgeConvexity::Convex))
+        .collect()
+}
+
+fn fills_across(
+    filled: &Solid,
+    bevels: &[Bevel],
+    made: FaceOrigin,
+    face: FaceName,
+) -> BTreeSet<FaceName> {
+    let present: BTreeSet<FaceName> = filled.faces().map(|(_, face)| face.name()).collect();
     let made_faces: Vec<(FaceName, &Surface)> = filled
         .faces()
         .filter(|(_, face)| face.origin() == Some(made))
         .map(|(_, face)| (face.name(), face.surface()))
         .collect();
+
     let healed_into = |bevel: &Bevel| -> Vec<FaceName> {
         if present.contains(&bevel.name) {
             return vec![bevel.name];
@@ -2202,21 +2235,87 @@ fn carried_onto_bevels(
             .map(|(name, _)| *name)
             .collect()
     };
-
-    let across_used_up: BTreeSet<FaceName> = bevels
+    bevels
         .iter()
-        .filter(|bevel| bevel.between.contains(&used_up))
+        .filter(|bevel| bevel.between.contains(&face))
         .flat_map(healed_into)
-        .collect();
-    filled
-        .edges()
-        .map(|(id, _)| id)
-        .filter(|edge| {
-            let names = face_names(filled, *edge);
-            names.contains(&kept) && !names.is_disjoint(&across_used_up)
-        })
-        .filter(|edge| edge_convexity(filled, *edge) == Some(EdgeConvexity::Convex))
         .collect()
+}
+
+fn continued_onto_bevels(
+    filled: &Solid,
+    references: &[(EdgeId, EdgeReference)],
+    found: &BTreeMap<EdgeId, EdgeId>,
+    bevels: &[Bevel],
+    made: FaceOrigin,
+) -> Vec<(EdgeId, EdgeId)> {
+    let ends: BTreeMap<EdgeId, BTreeSet<VertexId>> = filled
+        .edges()
+        .map(|(id, edge)| (id, BTreeSet::from([edge.start(), edge.end()])))
+        .collect();
+    let ends_of = |edge: &EdgeId| ends.get(edge).cloned().unwrap_or_default();
+    let found_ends: BTreeSet<VertexId> = found.keys().flat_map(ends_of).collect();
+    let convex_at = |vertices: &BTreeSet<VertexId>| -> Vec<(EdgeId, BTreeSet<FaceName>)> {
+        ends.iter()
+            .filter(|(_, at)| !at.is_disjoint(vertices))
+            .filter(|(edge, _)| edge_convexity(filled, **edge) == Some(EdgeConvexity::Convex))
+            .map(|(edge, _)| (*edge, face_names(filled, *edge)))
+            .collect()
+    };
+
+    let beside: Vec<(EdgeId, BTreeSet<FaceName>)> = convex_at(&found_ends)
+        .into_iter()
+        .filter(|(edge, _)| !found.contains_key(edge))
+        .collect();
+
+    if beside.is_empty() {
+        return Vec::new();
+    }
+
+    let mut continuing = Vec::new();
+
+    for (piece, chosen) in found {
+        let Some((_, reference)) = references.iter().find(|(edge, _)| edge == chosen) else {
+            continue;
+        };
+        let names = face_names(filled, *piece);
+        let [first, second] = reference.faces();
+
+        if !names.contains(&first) || !names.contains(&second) {
+            continue;
+        }
+
+        let piece_ends = ends_of(piece);
+
+        for (side, other) in [(first, second), (second, first)] {
+            let across_other = fills_across(filled, bevels, made, other);
+
+            if across_other.is_empty() {
+                continue;
+            }
+
+            let runs_on_along = |edge: &EdgeId| {
+                let far: BTreeSet<VertexId> =
+                    ends_of(edge).difference(&piece_ends).copied().collect();
+                convex_at(&far)
+                    .iter()
+                    .any(|(next, names)| next != edge && names.contains(&side))
+            };
+
+            continuing.extend(
+                beside
+                    .iter()
+                    .filter(|(edge, names)| {
+                        !ends_of(edge).is_disjoint(&piece_ends)
+                            && names.contains(&side)
+                            && !names.is_disjoint(&across_other)
+                            && runs_on_along(edge)
+                    })
+                    .map(|(edge, _)| (*edge, *chosen)),
+            );
+        }
+    }
+    continuing
 }
 
 fn find_again(

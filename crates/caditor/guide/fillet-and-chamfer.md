@@ -33,6 +33,9 @@ faces beside it, say), the failure in its row has **Leave this edge out**, which
 (expanding a face, body or rule entry into its explicit edges less the failing one); an edge only
 reached by following a chain has no such button.
 
+A pocket's rim chamfered together with its inside corners is bevelled on round the corners'
+bevels, so the top is bevelled all the way round however little of each wall the corners leave.
+
 An edge ending where earlier fillets meet, such as an upright edge of a box whose top edges are
 already rounded, is rounded or bevelled up into them. A fillet of the same radius ends in the
 round ball corner that filleting all the edges at once makes. A smaller fillet rolls on along the

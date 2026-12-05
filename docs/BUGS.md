@@ -61,14 +61,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   than `MAX_SPLIT_FACES` (24) faces, when its mix of convex and concave edges reads as no formula
   using each of its planes once (`formula::Arrangement`, `kernel-operations.md`), or when more than
   `MOST_CHORDS` (10) pairs of its faces share a plane (`split/glued.rs`).
-- [low · hard] A pocket a little wider than twice a chamfer's size keeps a sliver of each wall, and
-  chamfering its twelve edges bevels only the sliver's rim: the top's edges along the corner bevels
-  stay sharp, so the result jumps when the walls are used up exactly (a 4.01 mm pocket chamfered
-  2 mm keeps 975.8 mm³ of a 10 mm block, the 4 mm pocket 942.7,
-  `fills_using_up_a_pocket_s_walls_carry_its_rim_onto_the_corner_bevels`); the rim would be carried
-  onto those edges too, as `carried_onto_bevels` does when the walls are gone. Filleted, the rim's
-  tangent chain runs on round the corner fills, so the result follows the width (944.6 against
-  944.9).
 - [medium · hard] An edge ending at a corner earlier fillets made is refused, or meets them along
   a crease, where no ball rolls on along the seam between them (`blend/seam.rs`). A chamfer of a
   boss's upright whose foot an earlier fillet rounded is `UnsupportedEnd` at its foot, the refusal
@@ -107,6 +99,13 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   B-spline one between two rows where `n·d` shows no turn at them. A contour folding across a
   bounding edge between two samples is cut only where the slopes at both samples show the turn
   (`turning_points`), not where two folds share the gap.
+- [low · hard] A pocket's corners chamfered 2 mm with only one of its rim edges still jump in volume
+  when the walls are used up exactly: widths just over 4 mm lead back to 956.64 mm³ of a 10 mm
+  block, the 4 mm pocket keeps 954.02, since there the far ends of the bevelled diagonals meet the
+  next diagonals at a right angle instead of the next sliver's rim (`pocket_of_width`; the 4 mm
+  case is "one rim edge and the corners" in
+  `fills_using_up_a_pocket_s_walls_carry_its_rim_onto_the_corner_bevels`). With every rim edge
+  chosen the step is only the four mitred corners, which is geometric.
 
 ## Sketch solver
 
