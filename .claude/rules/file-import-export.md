@@ -179,7 +179,7 @@ paths:
   span's letters without moving the pen and adds up through nested spans (`TextStyle::rise` for
   lengths and ems). `sub` and `super` shift by the parent's size times the face's own
   `ySubscriptYOffset` and `ySuperscriptYOffset` (OS/2, `Typeface::subscript_drop` and
-  `superscript_rise`, the default instance's values since MVAR is not read), and a percentage by
+  `superscript_rise`, with the weight's MVAR deltas when the face has them), and a percentage by
   that share of the face's normal line height at the parent's size (`Typeface::line_height`), all
   carried as sums of sizes in `TextStyle::font_shift` and turned into pixels per letter
   (`font_rise`) because the cascade has no face; a face without those metrics falls back to 0.2 and

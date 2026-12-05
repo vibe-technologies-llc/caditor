@@ -18,8 +18,11 @@ it without either depending on the other.
   the nearest hundred (`WEIGHT_STEP`), so advances, metrics and outlines are those of that hundred
   and any whole weight from 101 to 899 shares at most nine cached outlines per glyph. It gives GPOS
   `kern` pair kerning (Latin, else the default script), advances, cap height
-  (`Metrics::cap_height`), the OS/2 subscript and superscript offsets (`Typeface::subscript_drop`,
-  `superscript_rise`; font units, `None` when the face gives zero) and outlines, cached per weight
+  (`Metrics::cap_height`), the OS/2 subscript and superscript offsets plus the weight's `MVAR`
+  deltas for `sbyo` and `spyo` (`Typeface::subscript_drop`, `superscript_rise`; font units, the
+  OS/2 value alone for a face without MVAR or without the tag, `None` when the sum is zero;
+  Inter's MVAR carries neither tag, so its offsets are the same at every weight) and outlines,
+  cached per weight
   and glyph as `Segment`s (lines and quadratic or cubic Béziers, as drawn) after merging.
 - A variable font keeps overlapping contours (Inter's `e`, `t`, `f`, `k`), which even-depth regions
   would read as notches, so `overlap.rs` merges each glyph first (`merged`): its segments build a

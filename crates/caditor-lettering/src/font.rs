@@ -9,7 +9,10 @@ use skrifa::{
     outline::{DrawSettings, OutlinePen},
     raw::{
         TableProvider,
-        tables::gpos::{Gpos, PairPos, PositionSubtables},
+        tables::{
+            gpos::{Gpos, PairPos, PositionSubtables},
+            mvar::tags::{SBYO, SPYO},
+        },
     },
 };
 
@@ -126,12 +129,14 @@ impl<'f> Typeface<'f> {
         self.cut_mut(instance.italic).cap_height(instance.weight)
     }
 
-    pub fn subscript_drop(&self, instance: Instance) -> Option<f64> {
-        self.cut(instance.italic).subscript_drop()
+    pub fn subscript_drop(&mut self, instance: Instance) -> Option<f64> {
+        self.cut_mut(instance.italic)
+            .subscript_drop(instance.weight)
     }
 
-    pub fn superscript_rise(&self, instance: Instance) -> Option<f64> {
-        self.cut(instance.italic).superscript_rise()
+    pub fn superscript_rise(&mut self, instance: Instance) -> Option<f64> {
+        self.cut_mut(instance.italic)
+            .superscript_rise(instance.weight)
     }
 
     pub fn line_height(&mut self, instance: Instance) -> Option<f64> {
@@ -329,14 +334,28 @@ impl<'f> Cut<'f> {
             .filter(|height| height.is_finite() && *height > 0.0)
     }
 
-    fn subscript_drop(&self) -> Option<f64> {
-        let offset = f64::from(self.font.os2().ok()?.y_subscript_y_offset()).abs();
-        (offset > 0.0).then_some(offset)
+    fn subscript_drop(&mut self, weight: u16) -> Option<f64> {
+        let default = f64::from(self.font.os2().ok()?.y_subscript_y_offset());
+        self.varied_offset(weight, SBYO, default)
     }
 
-    fn superscript_rise(&self) -> Option<f64> {
-        let offset = f64::from(self.font.os2().ok()?.y_superscript_y_offset()).abs();
-        (offset > 0.0).then_some(offset)
+    fn superscript_rise(&mut self, weight: u16) -> Option<f64> {
+        let default = f64::from(self.font.os2().ok()?.y_superscript_y_offset());
+        self.varied_offset(weight, SPYO, default)
+    }
+
+    fn varied_offset(&mut self, weight: u16, tag: Tag, default: f64) -> Option<f64> {
+        let font = self.font.clone();
+        let coords = self.location(weight).coords();
+
+        let delta = font
+            .mvar()
+            .ok()
+            .and_then(|mvar| mvar.at(coords))
+            .and_then(|varied| varied.get(tag))
+            .map_or(0.0, |delta| delta.to_f64());
+        let offset = (default + delta).abs();
+        (offset.is_finite() && offset > 0.0).then_some(offset)
     }
 
     fn line_height(&mut self, weight: u16) -> Option<f64> {

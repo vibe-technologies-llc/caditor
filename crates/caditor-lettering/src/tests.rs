@@ -1,5 +1,6 @@
 use caditor_geometry::Point2;
 use caditor_kernel::{Profile, ProfileCurve, interruptible};
+use skrifa::{FontRef, MetadataProvider, Tag, raw::TableProvider};
 
 use crate::{Alignment, INTER, INTER_ITALIC, Lettered, Segment, Style, Typeface, lettered};
 
@@ -465,4 +466,100 @@ fn a_sign_between_letters_takes_no_kerning_and_keeps_the_neighbours_apart() {
 
     assert!(sign_left > first_right);
     assert!(second_left > sign_right);
+}
+
+const UNDERLINE_OFFSET: Tag = Tag::new(b"undo");
+const UNDERLINE_SIZE: Tag = Tag::new(b"unds");
+const MVAR_TABLE: Tag = Tag::new(b"MVAR");
+
+fn retagged(font: &[u8], tags: &[(Tag, Tag)]) -> Vec<u8> {
+    let tables = usize::from(u16::from_be_bytes([font[4], font[5]]));
+    let record = (0..tables)
+        .map(|index| 12 + index * 16)
+        .find(|start| font[*start..*start + 4] == MVAR_TABLE.to_be_bytes())
+        .unwrap();
+    let start = u32::from_be_bytes(font[record + 8..record + 12].try_into().unwrap()) as usize;
+    let length = u32::from_be_bytes(font[record + 12..record + 16].try_into().unwrap()) as usize;
+
+    let mut patched = font.to_vec();
+
+    for (from, to) in tags.iter().copied() {
+        let at = patched[start..start + length]
+            .windows(4)
+            .position(|window| window == from.to_be_bytes())
+            .unwrap();
+
+        patched[start + at..start + at + 4].copy_from_slice(&to.to_be_bytes());
+    }
+    patched
+}
+
+fn strike_deltas(weight: f32) -> (f64, f64) {
+    let font = FontRef::new(INTER).unwrap();
+    let location = font.axes().location([("wght", weight)]);
+    let mvar = font.mvar().unwrap();
+
+    let varied = mvar.at(location.coords()).unwrap();
+
+    (
+        varied.get(UNDERLINE_OFFSET).unwrap().to_f64(),
+        varied.get(UNDERLINE_SIZE).unwrap().to_f64(),
+    )
+}
+
+#[test]
+fn a_face_without_the_offset_tags_keeps_the_os2_offsets_at_every_weight() {
+    let mut typeface = inter();
+
+    for weight in [100.0, 400.0, 700.0, 900.0] {
+        let instance = typeface.instance(weight, false);
+
+        assert_eq!(typeface.subscript_drop(instance), Some(154.0));
+        assert_eq!(typeface.superscript_rise(instance), Some(717.0));
+    }
+}
+
+#[test]
+fn the_offsets_follow_the_weight_by_the_mvar_deltas() {
+    let (first, second) = strike_deltas(700.0);
+
+    assert!(first.abs() > 0.0 && second.abs() > 0.0);
+
+    let upright = retagged(
+        INTER,
+        &[
+            (Tag::new(b"stro"), Tag::new(b"sbxo")),
+            (Tag::new(b"strs"), Tag::new(b"sbxs")),
+            (UNDERLINE_OFFSET, Tag::new(b"sbyo")),
+            (UNDERLINE_SIZE, Tag::new(b"spyo")),
+        ],
+    );
+    let mut typeface = Typeface::parse(&upright, None).unwrap();
+
+    let regular = typeface.instance(400.0, false);
+    let bold = typeface.instance(700.0, false);
+
+    let (regular_first, regular_second) = strike_deltas(400.0);
+
+    assert_eq!(
+        typeface.subscript_drop(regular),
+        Some((154.0 + regular_first).abs())
+    );
+    assert_eq!(
+        typeface.superscript_rise(regular),
+        Some((717.0 + regular_second).abs())
+    );
+    assert_eq!(typeface.subscript_drop(bold), Some((154.0 + first).abs()));
+    assert_eq!(
+        typeface.superscript_rise(bold),
+        Some((717.0 + second).abs())
+    );
+    assert_ne!(
+        typeface.subscript_drop(bold),
+        typeface.subscript_drop(regular)
+    );
+    assert_ne!(
+        typeface.superscript_rise(bold),
+        typeface.superscript_rise(regular)
+    );
 }

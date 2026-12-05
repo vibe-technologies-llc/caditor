@@ -156,8 +156,7 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   outline into pieces and mapping their control points, so a sharp corner in the path inside a
   letter's reach is bent at the cut nearest it rather than at the corner, `stretch` ignores
   `rotate` and `spacing`, and `spacing="auto"` is the chord layout of one baseline per letter, not
-  an optimised fit of the glyph shapes; the font's variable subscript and superscript offsets (the
-  `MVAR` table) are not read, so a heavy weight shifts as the regular one does.
+  an optimised fit of the glyph shapes.
 
 ## Mesh import and export
 
