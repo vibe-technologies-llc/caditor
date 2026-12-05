@@ -74,6 +74,11 @@ fn copy_centre(pattern: &Pattern, [column, row]: [u32; 2]) -> Point3 {
         )
 }
 
+fn has_box(harness: &mut Harness, instance: [u32; 2]) -> bool {
+    harness.read_screen();
+    harness.has_button(&box_name(instance))
+}
+
 fn box_position(harness: &mut Harness, instance: [u32; 2]) -> Pos2 {
     harness.button_rect(&box_name(instance)).center()
 }
@@ -247,4 +252,39 @@ fn unchecking_a_box_with_the_second_direction_reversed_leaves_out_the_copy_there
 #[test]
 fn unchecking_a_box_with_both_directions_reversed_leaves_out_the_copy_there() {
     assert_clicking_the_top_middle_box_leaves_out_the_copy_there((true, true));
+}
+
+#[test]
+fn a_pattern_over_the_limit_draws_a_warning_in_place_of_its_instances_grid() {
+    let mut harness = Harness::new();
+
+    let grid = open_grid(&mut harness, (false, false));
+
+    assert!(has_box(&mut harness, [2, 2]));
+    assert!(!harness.shows_containing("Lower the counts to choose which copies to leave out"));
+
+    harness.type_into_field(Id::unique(("pattern-field", "count", grid.pattern)), "11");
+    harness.settle();
+    harness.type_into_field(
+        Id::unique(("pattern-field", "second-count", grid.pattern)),
+        "11",
+    );
+    harness.settle();
+
+    assert!(harness.shows_containing("The pattern makes 121 copies, and at most 100 are allowed"));
+    assert!(harness.shows_containing("Lower the counts to choose which copies to leave out"));
+    assert!(
+        instances()
+            .into_iter()
+            .all(|instance| !has_box(&mut harness, instance))
+    );
+
+    harness.type_into_field(
+        Id::unique(("pattern-field", "second-count", grid.pattern)),
+        "9",
+    );
+    harness.settle();
+
+    assert!(!harness.shows_containing("Lower the counts to choose which copies to leave out"));
+    assert!(has_box(&mut harness, [2, 2]));
 }

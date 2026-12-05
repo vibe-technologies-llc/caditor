@@ -1,11 +1,11 @@
 use caditor_document::{
     AxisReference, CircularPattern, CopyOrientation, CurvePattern, CurvePatternPath, CurveSpacing,
-    Document, Feature, FeatureId, Instance, LinearDirection, LinearSpacing, ORIGINAL_INSTANCE,
-    Pattern, PatternKind, PatternOutcome, PointReference, PointsPattern, Transaction, capitalized,
-    describe_axis, describe_point, instance_name,
+    Document, Feature, FeatureId, Instance, LinearDirection, LinearSpacing, MAX_PATTERN_INSTANCES,
+    ORIGINAL_INSTANCE, Pattern, PatternKind, PatternOutcome, PointReference, PointsPattern,
+    Transaction, capitalized, describe_axis, describe_point, instance_name,
 };
 use caditor_expression::{BinaryOperator, Dimension, Expression};
-use egui::{Id, Ui};
+use egui::{Id, Label, Ui};
 
 use crate::{
     editing::EditingCommand,
@@ -215,6 +215,13 @@ fn instance_hover(instance: Instance, kept: bool, whole_body: bool) -> String {
     }
 }
 
+fn too_many_copies(instances: u32) -> String {
+    format!(
+        "The pattern makes {instances} copies, and at most {MAX_PATTERN_INSTANCES} are allowed. \
+         Lower the counts to choose which copies to leave out."
+    )
+}
+
 fn grid_order(count: u32, descending: bool) -> Vec<u32> {
     let mut order: Vec<u32> = (0..count).collect();
 
@@ -308,6 +315,16 @@ impl Panel<'_> {
             return;
         }
         widgets::caption(ui, INSTANCES);
+
+        if columns * rows > MAX_PATTERN_INSTANCES {
+            ui.vertical(|ui| {
+                widgets::callout(ui, widgets::Tone::Warning, |ui| {
+                    ui.add(Label::new(too_many_copies(columns * rows)).wrap());
+                });
+            });
+            ui.end_row();
+            return;
+        }
 
         let mut toggled = None;
 

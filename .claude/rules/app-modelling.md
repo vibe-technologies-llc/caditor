@@ -1642,7 +1642,10 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   direction (`Pattern::reversed_directions`) flips its axis, keeping the original on the side it sits
   relative to its copies. The grid does not follow the camera, so it is not re-laid while orbiting.
   Rows are built from the top down (`grid_order`), which is also the keyboard order. Switching between
-  linear and circular clears the left-out instances.
+  linear and circular clears the left-out instances. Where the columns times the rows pass
+  `MAX_PATTERN_INSTANCES` the grid is not drawn (up to 100 by 100 toggles with names and hovers each
+  frame) and a `Tone::Warning` callout says how many copies the pattern makes and to lower the counts
+  instead.
 - Curve pattern and Point pattern (`Command::CurvePattern`, `PointPattern`; Model › Patterns) take the
   body as Linear and Circular do, except that a selection of sketch geometry alone, like an empty one,
   leaves the body to the last one standing (anything else naming no body, such as an axis, plane or

@@ -83,7 +83,9 @@ chosen.
 - **Instances**: a grid with one box per copy, laid out like the copies seen from the top or
   front: the original at the bottom left, the first direction running to the right and the second
   upwards (reversing a direction flips it). Uncheck a box, or click a copy in the view, to leave it
-  out; a point pattern leaves out a copy you click and **Bring the copies back** returns them.
+  out; a point pattern leaves out a copy you click and **Bring the copies back** returns them. A
+  pattern makes at most 100 copies; past that the grid gives way to a warning asking you to lower
+  the counts, and copies can be left out again once they are within the limit.
 - **Result**, for a pattern of the whole body: **Add to body** joins the copies to the body,
   making one body; **New bodies** leaves the body as it is and makes each copy a body of its own,
   listed under Bodies and named after its place ("Linear pattern 1 (copy 2)"), which you can move,

@@ -93,9 +93,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Interface
 
-- [low · easy] An over-limit pattern's open panel draws its whole Instances grid, up to 100×100
-  toggles with names and hovers each frame (`pattern_panel.rs:282`); the product limit holds only
-  at recompute. Cap or skip the grid past the limit.
 - [low · medium] Analysis starts one thread per mesh once the work passes `INLINE_TRIANGLES`
   (Reach counting the whole model, so every body of a large assembly), and a changed analysis
   leaves the superseded threads running (`analysis.rs:742`). Use a bounded pool and stop a
