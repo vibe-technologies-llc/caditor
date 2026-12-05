@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use caditor_geometry::Point3;
 
-use super::{Around, Candidate, Corners, Search, Shape, Triangle};
+use super::{Around, Candidate, Corners, Search, Shape, Triangle, coincide};
 use crate::{
     interrupt,
     shell::{Offsets, formula::Arrangement},
@@ -173,6 +173,25 @@ impl Gluing<'_> {
         Some(cells)
     }
 
+    fn seams_inside_their_faces(&self, candidate: &Candidate, chosen: &[Chord]) -> bool {
+        chosen.iter().all(|(a, b)| {
+            let ends: Vec<Point3> = candidate
+                .holding(*a, *b)
+                .filter_map(|triangle| candidate.points.get(triangle).copied())
+                .collect();
+            let Some(face) = self.around.face(*a) else {
+                return false;
+            };
+            match ends[..] {
+                [from, to] if !coincide(from, to) => {
+                    self.arrangement
+                        .inside_one_face(self.offsets, face, from.lerp(to, 0.5))
+                }
+                _ => true,
+            }
+        })
+    }
+
     fn split_along(&self, chosen: &[Chord]) -> Option<Candidate> {
         let mut cells = Vec::new();
 
@@ -228,7 +247,9 @@ pub(super) fn candidate(
         if crossing {
             continue;
         }
-        if let Some(candidate) = gluing.split_along(&chosen) {
+        if let Some(candidate) = gluing.split_along(&chosen)
+            && gluing.seams_inside_their_faces(&candidate, &chosen)
+        {
             return Some(candidate);
         }
     }

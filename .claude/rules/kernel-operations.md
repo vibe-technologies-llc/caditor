@@ -969,22 +969,36 @@ paths:
     closes across its vanishing edges when its other edges form two sides, a band (the bottom
     chamfer, stacked onto the closing side beside it), else across every edge whose ends lie in
     one cluster;
-  - a vertex of four to `MAX_SPLIT_FACES` (24) faces whose offsets do not meet is split along a
+  - a vertex of four to `MAX_SPLIT_FACES` (64) faces whose offsets do not meet is split along a
     triangulation of its cycle of faces (`split.rs`). When its edges are all convex, all concave,
     or convex but for one concave edge, a triangle's point must lie inside (convex) or outside
     (concave) every other face's offset as `Shape` says. Any other mix is read as a formula over
     the faces' planes (`formula.rs`, `Arrangement`), faces on one plane (pieces a boolean left
     touching only at the vertex) counting as one plane: convex edges intersect and concave ones
     unite, the planes parted first into the groups the concave edges join (intersected), each
-    group into the groups its convex edges join (united), alternating, each plane once; a cycle
-    no such formula reads, or naming one pair of planes both ways, is `Corner`. A triangle's point
+    group into the groups its convex edges join (united), alternating, each plane once. A cycle
+    no such formula reads, or naming one pair of planes both ways (the inside corner of three bars
+    meeting at a frame corner, one bar pitched or turned so that four planes meet there), is read
+    as the union of its runs of convex edges, each run the intersection of its planes, so a plane
+    may come round in several runs (`Formula::by_runs`); that reading is kept only when, over every
+    choice of sides for up to `MOST_RUN_PLANES` (12) planes, it equals the intersection of its runs
+    of concave edges, each the union of its planes, and when for each edge some choice of the
+    other planes leaves it the intersection (convex) or union (concave) of its two planes; else
+    the corner is `Corner`. A triangle's point
     is kept when, with the other planes on the side their residual puts them (either side within
-    `OFFSET_TOLERANCE`), the formula turns on each of its three planes. Faces of one plane may join
+    `OFFSET_TOLERANCE`), the formula turns on each of its three planes, and two triangles naming
+    the same three planes (through different faces of one plane) never merge, since those faces
+    meet there only across a seam. Faces of one plane may join
     across the corner: each set of non-crossing chords between them, fewest first
     (`split/glued.rs`), cuts the cycle into rings, the faces a chord joins glued into one slot; a
     ring of three or more slots is triangulated as before, a ring of two is a stretch of the edge
     between their planes, its point the cluster centre's foot on that line, kept by the same
-    test. Chords become seam edges, and the built inner solid merges the faces across them
+    test. A set of chords is kept only when every seam's midpoint lies inside one face of its
+    plane: with the other planes on their sides there (those through it either way), the formula
+    is that plane alone (`Formula::alone`), otherwise the seam would glue faces of a plane that
+    stay apart while the faces of the plane that join stay split (a pitched bar's frame corner
+    offers both its doubled planes as chords; only the one its bars share inside the corner
+    holds). Chords become seam edges, and the built inner solid merges the faces across them
     (`merge.rs`, keeping the smallest name) and joins the edge pieces the seams parted: of two
     crossing gable ridges of different slopes the higher runs on through the crossing, the lower
     stops on the higher's roof, whose two faces there become one. The triangulation is searched by

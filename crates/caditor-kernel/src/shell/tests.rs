@@ -9,7 +9,7 @@ use super::{
 use crate::{
     blend::{BlendShape, blend},
     build::{AngularExtent, Axis2, LinearExtent, extrude, revolve},
-    fixtures::{cone, cuboid, cylinder, frustum, hollow_cuboid},
+    fixtures::{Fixture, cone, cuboid, cylinder, frustum, hollow_cuboid},
     profile::{Profile, ProfileCurve, Selection},
     test_support::{arc, assert_cancelled_anywhere, assert_watertight, line},
     tolerance::SamplingTolerance,
@@ -795,6 +795,162 @@ fn crossing_ridges_shell_with_the_lower_ridge_stopping_on_the_higher_roof() {
         walls, 1,
         "the higher roof's faces beside the crossing become one"
     );
+}
+
+fn bar(min: (f64, f64, f64), max: (f64, f64, f64)) -> Solid {
+    let size = Vector3::new(max.0 - min.0, max.1 - min.1, max.2 - min.2);
+    let corner = RigidTransform::translation(Vector3::new(min.0, min.1, min.2)).unwrap();
+
+    cuboid(size).transformed(&corner).unwrap()
+}
+
+fn united(parts: &[Solid]) -> Solid {
+    let (first, rest) = parts.split_first().unwrap();
+
+    rest.iter().fold(first.clone(), |sum, part| {
+        boolean(&sum, part, BooleanOperation::Union).unwrap()
+    })
+}
+
+struct FrameCorner {
+    turn: RigidTransform,
+    reach: f64,
+}
+
+impl FrameCorner {
+    fn bars(&self, inset: f64, beyond: f64) -> Vec<Solid> {
+        let (near, far, side) = (-1.0 + inset, self.reach + beyond, -inset);
+        vec![
+            bar((near, near, near), (far, side, side))
+                .transformed(&self.turn)
+                .unwrap(),
+            bar((near, near, near), (side, far, side)),
+            bar((near, near, near), (side, side, far)),
+        ]
+    }
+
+    fn ends(&self, solid: &Solid) -> Vec<FaceId> {
+        let along = self.turn.rotation() * Vector3::X;
+        let tip = self.turn.apply_point(Point3::new(self.reach, -0.5, -0.5));
+        vec![
+            face_facing(solid, along, tip),
+            face_facing(solid, Vector3::Y, Point3::new(-0.5, self.reach, -0.5)),
+            face_facing(solid, Vector3::Z, Point3::new(-0.5, -0.5, self.reach)),
+        ]
+    }
+}
+
+#[test]
+fn a_frame_corner_whose_bars_do_not_line_up_shells_into_hollow_bars() {
+    let pitch = PI / 12.0;
+    let corners = [
+        (
+            "rising",
+            RigidTransform::rotation_about(Point3::ZERO, Vector3::Y, -pitch).unwrap(),
+        ),
+        (
+            "splayed",
+            RigidTransform::rotation_about(Point3::ZERO, Vector3::Z, pitch).unwrap(),
+        ),
+    ];
+    let thickness = 0.2;
+
+    for (kind, turn) in corners {
+        let corner = FrameCorner { turn, reach: 6.0 };
+        let frame = united(&corner.bars(0.0, 0.0));
+
+        assert!(
+            frame
+                .vertices()
+                .any(|(_, vertex)| vertex.point().distance(Point3::ZERO) < 1e-9),
+            "{kind}: the bars' inner edges meet at one corner"
+        );
+
+        for opened in [false, true] {
+            let name = format!("{kind} corner opened {opened}");
+            let open = if opened {
+                corner.ends(&frame)
+            } else {
+                Vec::new()
+            };
+            let beyond = if opened { 1.0 } else { -thickness };
+
+            let result = run(&frame, &open, thickness);
+            let cavity = united(&corner.bars(thickness, beyond));
+            let expected = boolean(&frame, &cavity, BooleanOperation::Difference).unwrap();
+
+            check(&name, &result, volume(&expected));
+            walls_lie_at_the_thickness(&frame, &result, &open, thickness);
+
+            assert_eq!(result.find_crossing(), Ok(CrossingCheck::Clear), "{name}");
+        }
+    }
+}
+
+fn faceted_cone(sides: usize, apex: Point3) -> (Solid, Vec<(Vector3, f64)>) {
+    let rim: Vec<Point3> = (0..sides)
+        .map(|index| {
+            let angle = 2.0 * PI * index as f64 / sides as f64;
+            Point3::new(10.0 * angle.cos_libm(), 6.0 * angle.sin_libm(), 0.0)
+        })
+        .collect();
+    let mut planes = vec![(Vector3::NEG_Z, 0.0)];
+    let mut fixture = Fixture::new();
+
+    let base: Vec<VertexId> = rim.iter().map(|point| fixture.vertex(*point)).collect();
+    let top = fixture.vertex(apex);
+    let under: Vec<VertexId> = base.iter().rev().copied().collect();
+
+    fixture.polygon(&under, &[]);
+    for index in 0..sides {
+        let (from, to) = (index, (index + 1) % sides);
+
+        let normal = (rim[to] - rim[from]).cross(apex - rim[from]).normalize();
+
+        fixture.polygon(&[base[from], base[to], top], &[]);
+        planes.push((normal, normal.dot(apex)));
+    }
+    (fixture.build(), planes)
+}
+
+#[test]
+fn an_oblique_cone_of_many_flat_sides_splits_its_apex() {
+    let sides = 48;
+    let (spire, outer) = faceted_cone(sides, Point3::new(1.5, 0.5, 8.0));
+    let base = face_facing(&spire, Vector3::NEG_Z, Point3::ZERO);
+    let thickness = 0.5;
+
+    for opened in [false, true] {
+        let name = format!("{sides} sides opened {opened}");
+        let open = if opened { vec![base] } else { Vec::new() };
+        let cavity: Vec<(Vector3, f64)> = outer
+            .iter()
+            .map(|(normal, offset)| {
+                let kept = opened && *normal == Vector3::NEG_Z;
+                (*normal, if kept { *offset } else { offset - thickness })
+            })
+            .collect();
+
+        let result = run(&spire, &open, thickness);
+
+        check(
+            &name,
+            &result,
+            convex_volume(&outer) - convex_volume(&cavity),
+        );
+        walls_lie_at_the_thickness(&spire, &result, &open, thickness);
+
+        assert_eq!(result.find_crossing(), Ok(CrossingCheck::Clear), "{name}");
+
+        let (_, areas) = convex_facets(&cavity);
+        let walls = areas.iter().filter(|area| **area > 1e-9).count();
+        let cavity_faces = result
+            .faces()
+            .filter(|(_, face)| face.origin() == Some(FaceOrigin::Shell { feature: 70 }))
+            .count();
+
+        assert_eq!(cavity_faces, walls - usize::from(opened), "{name}");
+    }
 }
 
 #[test]

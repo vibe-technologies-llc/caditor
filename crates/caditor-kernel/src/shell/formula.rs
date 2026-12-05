@@ -1,4 +1,7 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    mem,
+};
 
 use caditor_geometry::{Point3, Vector3};
 
@@ -6,9 +9,10 @@ use super::{OFFSET_TOLERANCE, Offsets, inner::offset_vertex};
 use crate::{surface::Surface, tolerance::LINEAR_RESOLUTION, topology::FaceId};
 
 const MOST_UNDECIDED: usize = 6;
+const MOST_RUN_PLANES: usize = 12;
 const SAME_NORMAL: f64 = 1e-9;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Formula {
     Plane(usize),
     All(Vec<Formula>),
@@ -53,8 +57,93 @@ fn components(planes: &BTreeSet<usize>, joins: &[Join], convex: bool) -> Vec<BTr
     grouped.into_values().collect()
 }
 
+fn runs(joins: &[Join], convex: bool) -> Option<Vec<BTreeSet<usize>>> {
+    let cut = joins.iter().position(|join| join.convex != convex)?;
+    let mut runs = Vec::new();
+    let mut run = BTreeSet::new();
+
+    for step in 1..=joins.len() {
+        let join = joins.get((cut + step) % joins.len())?;
+        let [first, second] = join.planes;
+
+        run.insert(first);
+        if join.convex == convex {
+            run.insert(second);
+        } else {
+            runs.push(mem::take(&mut run));
+        }
+    }
+    Some(runs)
+}
+
+fn chosen(order: &[usize], choice: usize, plane: usize) -> bool {
+    order
+        .iter()
+        .position(|one| *one == plane)
+        .is_some_and(|bit| choice & (1 << bit) != 0)
+}
+
+fn joined(runs: Vec<BTreeSet<usize>>, each: fn(Vec<Formula>) -> Formula) -> Vec<Formula> {
+    let mut parts: Vec<Formula> = runs
+        .into_iter()
+        .map(|run| match run.iter().copied().collect::<Vec<_>>()[..] {
+            [only] => Formula::Plane(only),
+            _ => each(run.into_iter().map(Formula::Plane).collect()),
+        })
+        .collect();
+
+    parts.sort();
+    parts.dedup();
+    parts
+}
+
 impl Formula {
     pub fn of(planes: &BTreeSet<usize>, joins: &[Join]) -> Option<Self> {
+        Self::read_once(planes, joins).or_else(|| Self::by_runs(planes, joins))
+    }
+
+    fn by_runs(planes: &BTreeSet<usize>, joins: &[Join]) -> Option<Self> {
+        if planes.len() > MOST_RUN_PLANES {
+            return None;
+        }
+
+        let pieces = Self::Any(joined(runs(joins, true)?, Self::All));
+        let hollows = Self::All(joined(runs(joins, false)?, Self::Any));
+        let order: Vec<usize> = planes.iter().copied().collect();
+        let choices = 0..1_usize << order.len();
+
+        let agree = choices.clone().all(|choice| {
+            let inside = |plane: usize| chosen(&order, choice, plane);
+            pieces.holds(&inside) == hollows.holds(&inside)
+        });
+        let meets_each_join = joins.iter().all(|join| {
+            choices
+                .clone()
+                .any(|choice| pieces.meets(join, &|plane: usize| chosen(&order, choice, plane)))
+        });
+        (agree && meets_each_join).then_some(pieces)
+    }
+
+    fn meets(&self, join: &Join, others: &impl Fn(usize) -> bool) -> bool {
+        let [first, second] = join.planes;
+        let sides = [(false, false), (false, true), (true, false), (true, true)];
+
+        sides.into_iter().all(|(first_inside, second_inside)| {
+            let value = self.holds(&|plane: usize| match plane {
+                _ if plane == first => first_inside,
+                _ if plane == second => second_inside,
+                _ => others(plane),
+            });
+            let expected = if join.convex {
+                first_inside && second_inside
+            } else {
+                first_inside || second_inside
+            };
+            value == expected
+        })
+    }
+
+    fn read_once(planes: &BTreeSet<usize>, joins: &[Join]) -> Option<Self> {
         let consistent = joins.iter().all(|join| {
             let [a, b] = join.planes;
             a != b
@@ -126,6 +215,34 @@ impl Formula {
                     .is_some_and(|bit| choice & (1 << bit) != 0),
             };
             self.depends_on_each(active, &decided)
+        })
+    }
+
+    pub fn alone(&self, plane: usize, others: &BTreeMap<usize, Side>) -> bool {
+        let undecided: Vec<usize> = others
+            .iter()
+            .filter(|(_, side)| **side == Side::Undecided)
+            .map(|(plane, _)| *plane)
+            .collect();
+
+        if undecided.len() > MOST_UNDECIDED {
+            return false;
+        }
+
+        (0..1_usize << undecided.len()).all(|choice| {
+            let value = |seam: bool| {
+                self.holds(&|one: usize| {
+                    if one == plane {
+                        return seam;
+                    }
+                    match others.get(&one) {
+                        Some(Side::Inside) => true,
+                        Some(Side::Outside) | None => false,
+                        Some(Side::Undecided) => chosen(&undecided, choice, one),
+                    }
+                })
+            };
+            value(true) && !value(false)
         })
     }
 
@@ -254,7 +371,12 @@ impl Arrangement {
         self.planes.len() < self.classes.len()
     }
 
-    fn bounds(&self, offsets: &Offsets<'_>, point: Point3, active: &[usize]) -> Option<bool> {
+    fn sides(
+        &self,
+        offsets: &Offsets<'_>,
+        point: Point3,
+        active: &[usize],
+    ) -> Option<BTreeMap<usize, Side>> {
         let mut others = BTreeMap::new();
 
         for (class, face) in self.planes.iter().enumerate() {
@@ -266,7 +388,20 @@ impl Arrangement {
 
             others.insert(class, Side::of(residual));
         }
+        Some(others)
+    }
+
+    fn bounds(&self, offsets: &Offsets<'_>, point: Point3, active: &[usize]) -> Option<bool> {
+        let others = self.sides(offsets, point, active)?;
         Some(self.formula.bounded_by(active, &others))
+    }
+
+    pub fn inside_one_face(&self, offsets: &Offsets<'_>, face: FaceId, point: Point3) -> bool {
+        let Some(plane) = self.class(face) else {
+            return false;
+        };
+        self.sides(offsets, point, &[plane])
+            .is_some_and(|others| self.formula.alone(plane, &others))
     }
 
     fn distinct(&self, faces: &BTreeSet<FaceId>) -> Option<Vec<usize>> {

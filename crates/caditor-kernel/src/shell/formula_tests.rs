@@ -50,6 +50,21 @@ fn one_concave_edge_unites_its_faces_within_the_rest() {
 }
 
 #[test]
+fn a_frame_corner_unites_its_bars_though_two_planes_come_round_twice() {
+    let joins = cycle(
+        &[0, 1, 2, 3, 1, 2],
+        &[false, true, false, true, false, true],
+    );
+    let bars = Formula::Any(vec![
+        Formula::All(vec![Formula::Plane(0), Formula::Plane(2)]),
+        Formula::All(vec![Formula::Plane(1), Formula::Plane(2)]),
+        Formula::All(vec![Formula::Plane(1), Formula::Plane(3)]),
+    ]);
+
+    assert_eq!(Formula::of(&every(4), &joins), Some(bars));
+}
+
+#[test]
 fn a_cycle_whose_convex_and_concave_edges_both_join_every_plane_is_read_by_no_formula() {
     let tangled = cycle(
         &[0, 1, 2, 3, 1, 0, 2, 3],
@@ -59,6 +74,24 @@ fn a_cycle_whose_convex_and_concave_edges_both_join_every_plane_is_read_by_no_fo
 
     assert_eq!(Formula::of(&every(4), &tangled), None);
     assert_eq!(Formula::of(&every(3), &both_ways), None);
+}
+
+#[test]
+fn a_seam_lies_inside_one_face_only_where_the_formula_turns_on_its_plane_alone() {
+    let bars = Formula::Any(vec![
+        Formula::All(vec![Formula::Plane(0), Formula::Plane(2)]),
+        Formula::All(vec![Formula::Plane(1), Formula::Plane(2)]),
+        Formula::All(vec![Formula::Plane(1), Formula::Plane(3)]),
+    ]);
+    let along = |seam: usize, other: usize, rest: [(usize, Side); 2]| {
+        let mut sides = BTreeMap::from(rest);
+
+        sides.insert(other, Side::Undecided);
+        bars.alone(seam, &sides)
+    };
+
+    assert!(along(1, 2, [(0, Side::Outside), (3, Side::Inside)]));
+    assert!(!along(2, 1, [(0, Side::Outside), (3, Side::Inside)]));
 }
 
 #[test]

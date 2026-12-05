@@ -57,10 +57,23 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   plugs 5e-6 off at every angle and for walls just clear of the bore's. A
   combine failing `NonManifold` names no place, whatever the reason, since
   `CombineCause::Edgewise` drops the kernel's `BooleanSite`.
-- [medium · hard] Shell still refuses as `Corner` a corner whose offsets do not meet when it has more
-  than `MAX_SPLIT_FACES` (24) faces, when its mix of convex and concave edges reads as no formula
-  using each of its planes once (`formula::Arrangement`, `kernel-operations.md`), or when more than
-  `MOST_CHORDS` (10) pairs of its faces share a plane (`split/glued.rs`).
+- [medium · hard] Shell refuses as `Corner` two roof corners whose offsets do not meet. Three
+  gables crossing at one point (10 wide, ridges 9 high at (5, 5), shoulders 6, 5 and 4, the second
+  and third turned 60 degrees either way about the ridge point) are read as the intersection of two
+  unions, since `Formula::read_once` parts the planes by their concave edges first, when the corner
+  is the union of the three gables; no chord set fits that formula. A cross gable whose ridge meets
+  the main ridge at its height and ends just past it (main gable 10 wide along y, shoulder 6, ridge
+  9; cross gable shoulder 5, ridge 9, from x = 3 to 15) leaves the main roof one face wrapping round
+  the stub, so that face comes round twice at the crossing and needs a seam to itself, which
+  `split/glued.rs` never offers. Both are refused at every thickness from 0.3 to 3. The limits
+  left beside them, more than `MAX_SPLIT_FACES` (64) faces, a cycle neither formula reads, and
+  more than `MOST_CHORDS` (10) pairs of faces sharing a plane, no plausible part has been found
+  to reach yet.
+- [medium · hard] Shell fails with an unnamed `Walls` error (no faces named) on two V-grooves
+  crossing at slightly different depths: a 20 by 20 by 10 block cut by a groove along x 6 wide at
+  z = 11 and 3 deep and one along y 4 wide at z = 11 and 2.8 deep, both centred, shelled open at the
+  bottom or closed at every thickness from 0.5 to 3; and on crossing gables whose ridges differ by
+  0.1 (shoulders 5 and 6, ridges 9 and 8.9, as in the crossing ridges test) from a thickness of 1.
 - [medium · hard] An edge ending at a corner earlier fillets made is refused, or meets them along
   a crease, where no ball rolls on along the seam between them (`blend/seam.rs`). A chamfer of a
   boss's upright whose foot an earlier fillet rounded is `UnsupportedEnd` at its foot, the refusal

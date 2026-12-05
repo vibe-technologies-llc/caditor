@@ -20,7 +20,7 @@ use crate::{
     topology::{EdgeId, FaceId, Solid, VertexId},
 };
 
-const MAX_SPLIT_FACES: usize = 24;
+const MAX_SPLIT_FACES: usize = 64;
 const INNER: usize = usize::MAX;
 
 pub(super) type Spoke = (EdgeId, VertexId);
@@ -307,6 +307,17 @@ struct Corners<'a> {
 }
 
 impl Corners<'_> {
+    fn surfaces(&self, triangle: &Triangle) -> BTreeSet<Option<usize>> {
+        let face = |index: &usize| self.around.face(*index);
+        triangle
+            .iter()
+            .map(|index| match self.shape {
+                Shape::Mixed(arrangement) => arrangement.class(face(index)?),
+                _ => face(index).map(FaceId::index),
+            })
+            .collect()
+    }
+
     fn solve(&self, triangle: &Triangle) -> Option<Point3> {
         let faces: BTreeSet<FaceId> = triangle
             .iter()
@@ -449,12 +460,7 @@ impl Search<'_, '_> {
             return *known;
         }
 
-        let around = self.corners.around;
-        let faces = |triangle: &Triangle| -> BTreeSet<Option<FaceId>> {
-            triangle.iter().map(|index| around.face(*index)).collect()
-        };
-
-        if faces(&below) == faces(&above) {
+        if self.corners.surfaces(&below) == self.corners.surfaces(&above) {
             self.joins.insert((below, above), None);
             return None;
         }
