@@ -732,8 +732,9 @@ paths:
   past the farthest of `BOUNDARY_SAMPLES` points along each rising face's edges by `END_MARGIN`
   of the reach, and only when that point lies outside the body for a convex edge, inside it for a
   concave one (so an inner edge under rounded top edges is not stretched up into the air). The
-  tool then trims the earlier fillets where it crosses them: any fillet or chamfer size, its face
-  meeting theirs along their intersection curve. The extension only measures the rising faces'
+  tool then trims the earlier fillets where it crosses them, its face meeting theirs along their
+  intersection curve: a chamfer of any size, and a fillet no rolling ball fits on along the seam
+  between them (`seam.rs`, below). The extension only measures the rising faces'
   edges, so it trusts a face to reach no farther inside than along its boundary. With only one
   top edge filleted the upright's chain grows on over that fillet's end arc instead, so a size
   above the arc's radius is `TooLarge` naming the arc.
@@ -754,7 +755,8 @@ paths:
   edge on that face anywhere within some 2e-3 of the tangent circle and left the fillet's face
   untraceable (`Split`).
 - Refused corners, each pinned by a test: the upright of a boss whose foot an earlier blend rounded
-  is `UnsupportedEnd` (the fills' seam there is concave). A circular edge whose extended sweep
+  is `UnsupportedEnd` when chamfered (extending it out through the foot would cut into the
+  plate). A circular edge whose extended sweep
   would pass a full turn is `WrapsAround`. `survey.rs` (ignored, in the stress job) chamfers and
   fillets every corner of twenty bodies, and every one blends.
 - Three straight edges of one kind filleted at a vertex of three planes get a spherical corner
@@ -779,8 +781,33 @@ paths:
   and that flat face, the virtual edges along the earlier fillets only give the setback planes'
   directions, and it applies only when the ball's centre lies on both cylinders' axes and level
   with the vertex (`ON_AXIS`), so the edge's tool ends flush there. The body equals filleting all
-  the edges at once. A smaller or larger radius meets the earlier fillets along a crease
-  (`out_through_blends`, above), not a smooth blend.
+  the edges at once.
+- Any other fillet of such an edge rolls its ball on along the seam between the earlier blends
+  (`seam.rs`): a straight, exactly swept edge alone among the chosen edges at a vertex no corner
+  takes, continued there tangentially by an unchosen sharp edge of its own kind (the seam) whose two
+  faces rise smoothly one from each of its faces, whose other edges there are straight, smooth and
+  square to it (so its flush end's cap lies in their plane), and whose faces meet smoothly at its
+  far end (the tip): a box's uprights under smaller top fillets, a pocket's corners over its
+  rounded floor, a boss's uprights down the ridge between the fills of its foot. The edge's tool
+  ends flush at the vertex. Sections are solved on the seam's faces in planes square to the chord
+  between the first ball centre (the edge's own section, solved square to the seam) and the last
+  (the tip less the radius along the faces' common normal there), each by Newton from the one
+  before (`station::rolled_ball`); planes square to the seam itself turn the ball back below the
+  earlier fillets near the vertex once the radius passes half theirs. A section counts only with
+  both feet in their faces and its centre a full radius from both surfaces, which refuses the
+  larger ball poking through a convex face (a radius above the earlier fillets' keeps the crease);
+  concave faces never limit it, so a boss's upright rolls down its foot at any size. The tip's
+  section is set, not solved: both feet at the tip, the arc a point of weight 1. Sections double
+  from `FIRST_STATIONS` until the rows hold the middles within `FOOT_FIT` and `ARC_FIT`. The
+  rolled face is the rational rolling-ball surface through them with the run along v, so its row
+  at the tip is a pole (a column cannot be one, `kernel.md`), named `FaceName::blend` of the
+  feature and the seam's edge. After the booleans and rounding, the flush cap (a three-sided face
+  between the edge's fillet, the two rising faces and the vertex) is found by position and the
+  solid rebuilt with the rolled face in its place, the seam and the cap's two other edges dropped,
+  and the two feet joining the cap's corners to the tip (exact sides of the rolled face; new names
+  `between` their faces, `between_at` when that name is taken). When anything fails once a seam
+  was found, the plan is applied again with creased ends (`Seams::Creased`). The bodies match the
+  ball's opening of the earlier body (the box and pocket tests integrate it).
 - Three convex straight (`Sweep::Along`) edges chamfered at a vertex of three planes end on a flat
   triangle (`chamfer_corner.rs`), as other CAD tools make it, rather than the three half-spaces
   meeting in a point: on each face the two chamfers' foot lines meet at a point, and the corner

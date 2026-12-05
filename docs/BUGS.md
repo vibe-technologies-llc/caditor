@@ -74,25 +74,18 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   onto those edges too, as `carried_onto_bevels` does when the walls are gone. Filleted, the rim's
   tangent chain runs on round the corner fills, so the result follows the width (944.6 against
   944.9).
-- [medium · hard] An edge ending at a corner earlier fillets made meets them along a crease, or is
-  refused. The uprights of a 40×30×20 box whose top edges were filleted 2 mm take any fillet or
-  chamfer, but only a 2 mm fillet ends in a smooth ball corner (`corner::after_blends`); a 1 mm one
-  meets the top fillets along their intersection, a crease of about 50° where the three faces meet
-  (`out_through_blends`), where other modellers roll the ball on along the seam between the top
-  fillets (a pipe surface pinched to a point at the top face; the seam is smooth there, so
-  `blend_chain` never follows it and the lofted path cannot end on it). The seam, the two
-  cylinders' intersection in the bisecting plane, leaves the upright's top vertex along the
-  upright (so the chain would continue tangentially) and turns from 90° there to tangent at the
-  top face; the missing pieces are a sharpness test that does not judge the seam by its smooth end
-  and a lofted run whose sections narrow to nothing at its end. A pocket's corners over its
-  rounded floor likewise crease at any size but the floor's radius, where they end in a concave
-  ball corner (`a_pocket_s_corners_filleted_as_its_floor_was_end_in_the_ball_corners_of_a_pocket_filleted_at_once`).
-  The upright of a boss whose foot an earlier fillet rounded is still `UnsupportedEnd` at
-  its foot, the refusal naming the earlier blend and saying to move the feature above it
-  (`an_upright_of_a_boss_whose_foot_was_rounded_is_refused_at_its_foot`,
+- [medium · hard] An edge ending at a corner earlier fillets made is refused, or meets them along
+  a crease, where no ball rolls on along the seam between them (`blend/seam.rs`). A chamfer of a
+  boss's upright whose foot an earlier fillet rounded is `UnsupportedEnd` at its foot, the refusal
+  naming the earlier blend and saying to move the feature above it
+  (`an_upright_of_a_boss_whose_foot_was_rounded_is_refused_a_chamfer_at_its_foot`,
   `an_upright_rising_from_a_foot_an_earlier_blend_rounded_names_it_and_says_to_move_above_it`):
-  the foot's fills meet in a concave seam under a convex edge, and extending the edge's tool
-  down would cut into the plate.
+  extending its tool down through the foot would cut into the plate, and no chamfer is carried on
+  along the seam. A fillet larger than convex earlier fillets (3 mm uprights under 2 mm top
+  fillets) has no ball between them and meets them along their intersection
+  (`out_through_blends`). The seam is rolled only for an exactly swept straight edge whose other
+  edges at the vertex are straight and square to it, so an upright leaning under the top fillets
+  (a tapered box) or one in a lofted chain falls back to the crease or the refusal.
 - [medium · hard] The top rim of a box tapered to widen upwards, whose slanted corner edges were
   filleted barely larger than the rim fillet, is refused as `TooLarge`: under a 2 mm rim fillet a
   40×40×30 box tapered -4° needs corners of 2.5 mm (2.4 mm is refused), at -8° 2.7 mm (2.5 mm is

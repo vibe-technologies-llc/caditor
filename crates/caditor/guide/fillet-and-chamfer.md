@@ -35,10 +35,13 @@ reached by following a chain has no such button.
 
 An edge ending where earlier fillets meet, such as an upright edge of a box whose top edges are
 already rounded, is rounded or bevelled up into them. A fillet of the same radius ends in the
-round ball corner that filleting all the edges at once makes; any other size, or a chamfer, meets
-the earlier fillets along the curve where they cross. An upright edge of a boss whose foot was
-rounded earlier cannot be closed off there yet: the fillet fails, saying to move it above the one
-that rounded the foot.
+round ball corner that filleting all the edges at once makes. A smaller fillet rolls on along the
+seam where the earlier fillets meet, narrowing to nothing where they reach the top face, so it
+meets them smoothly; the corners of a pocket whose floor was rounded, and the upright edges of a
+boss whose foot was rounded, are filleted the same way. A larger fillet, or a chamfer, meets the
+earlier fillets along the curve where they cross. A chamfer on an upright edge of a boss whose foot
+was rounded earlier cannot be closed off there yet: it fails, saying to move it above the one that
+rounded the foot.
 
 An edge chosen along an extruded or revolved side keeps all of itself when its sketch curve is
 later cut in two by [Trim](trim-and-extend) or split: every piece along the old edge stays rounded,

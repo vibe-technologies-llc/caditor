@@ -2237,7 +2237,19 @@ fn an_upright_rising_from_a_foot_an_earlier_blend_rounded_names_it_and_says_to_m
 
     let mut transaction = document.transaction("Fillet");
 
-    let corners = transaction.add_feature("Fillet 2", fillet_of(base, verticals, "0.25"));
+    let corners = transaction.add_feature(
+        "Chamfer 2",
+        FeatureKind::Blend(Blend {
+            kind: BlendKind::Chamfer,
+            body: base,
+            groups: Vec::new(),
+            edges: verticals,
+            size: mm("0.25"),
+            form: ChamferForm::Equal,
+            flipped: false,
+            sizing: FilletSizing::Radius,
+        }),
+    );
 
     document.apply(transaction.finish()).unwrap();
 
@@ -2253,8 +2265,8 @@ fn an_upright_rising_from_a_foot_an_earlier_blend_rounded_names_it_and_says_to_m
     );
     assert_eq!(
         error.remedy(),
-        "Move Fillet 2 above Foot fillet in the tree, so the corner is blended after this edge, or \
-         leave this edge out."
+        "Move Chamfer 2 above Foot fillet in the tree, so the corner is blended after this edge, \
+         or leave this edge out."
     );
 }
 

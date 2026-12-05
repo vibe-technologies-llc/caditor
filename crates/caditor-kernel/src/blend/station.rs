@@ -209,6 +209,22 @@ fn fillet_contacts(
     Some((feet, center))
 }
 
+pub(super) fn rolled_ball(
+    solid: &Solid,
+    faces: [FaceId; 2],
+    starts: [Point2; 2],
+    plane: (Point3, Vector3),
+    radius: f64,
+    convex: bool,
+) -> Option<([Contact; 2], Point3)> {
+    let [first, second] = faces.map(|id| face(solid, id));
+
+    let (Some(first), Some(second)) = (first, second) else {
+        return None;
+    };
+    fillet_contacts([&first, &second], starts, plane.0, plane.1, radius, convex)
+}
+
 fn chamfer_contact(
     face: &Face<'_>,
     start: Point2,

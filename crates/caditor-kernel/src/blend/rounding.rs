@@ -41,6 +41,10 @@ pub enum RoundingError {
     Unmatched,
     #[error("the rounded faces meet where no rounded edge can be traced between them")]
     Untraced,
+    #[error(
+        "the corner where the blend rolls on between two earlier blends was not found after the cut"
+    )]
+    UnfoundSeam,
     #[error("the rounded solid could not be rebuilt: {0}")]
     Rebuild(#[from] BuildError),
     #[error("the rounded solid is invalid: {0}")]

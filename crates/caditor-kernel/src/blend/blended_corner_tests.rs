@@ -16,6 +16,8 @@ const EARLIER: f64 = 2.0;
 const HEIGHT: f64 = 20.0;
 const RISE: f64 = HEIGHT - EARLIER;
 const QUADRATURE_CELLS: usize = 600;
+const ROLLING_CELLS: usize = 160;
+const PEAK_STEPS: usize = 24;
 const VOLUME_TOLERANCE: f64 = 0.02;
 
 fn rim_edges(solid: &Solid, (x, y): (f64, f64), z: f64) -> Vec<EdgeId> {
@@ -64,6 +66,62 @@ fn rounded_off(size: f64) -> f64 {
     let corner = corner_removed(size, |x, y| {
         (x - size).powi(2) + (y - size).powi(2) > size * size
     });
+    4.0 * (spandrel(size) * RISE + corner)
+}
+
+fn concave_peak(low: f64, high: f64, value: impl Fn(f64) -> f64) -> f64 {
+    let (mut low, mut high) = (low, high);
+
+    for _ in 0..PEAK_STEPS {
+        let third = (high - low) / 3.0;
+
+        if value(low + third) < value(high - third) {
+            low += third;
+        } else {
+            high -= third;
+        }
+    }
+    value(0.5 * (low + high))
+}
+
+fn under_the_rolling_ball(size: f64, (x, y): (f64, f64)) -> f64 {
+    let inner = EARLIER - size;
+    let lift = |at: f64| {
+        if at >= EARLIER {
+            inner
+        } else {
+            (inner * inner - (at - EARLIER).powi(2)).max(0.0).sqrt()
+        }
+    };
+    let short = (size - y).max(0.0);
+    let across = (size * size - short * short).max(0.0).sqrt();
+    let (low, high) = ((x - across).max(size), x + across);
+
+    if low > high {
+        return 0.0;
+    }
+    concave_peak(low, high, |center_x| {
+        let left = size * size - (center_x - x).powi(2);
+        let half = left.max(0.0).sqrt();
+        concave_peak((y - half).max(size), y + half, |center_y| {
+            lift(center_x).min(lift(center_y)) + (left - (center_y - y).powi(2)).max(0.0).sqrt()
+        })
+    })
+}
+
+fn rolled_off(size: f64) -> f64 {
+    let cell = EARLIER / ROLLING_CELLS as f64;
+    let at = |index: usize| (index as f64 + 0.5) * cell;
+
+    let corner: f64 = (0..ROLLING_CELLS)
+        .flat_map(|across| (across..ROLLING_CELLS).map(move |along| (across, along)))
+        .map(|(across, along)| {
+            let top = under_the_rounds(at(across));
+            let kept = under_the_rolling_ball(size, (at(across), at(along))).clamp(0.0, top);
+            let mirrored = if across == along { 1.0 } else { 2.0 };
+            mirrored * (top - kept) * cell * cell
+        })
+        .sum();
     4.0 * (spandrel(size) * RISE + corner)
 }
 
@@ -131,6 +189,8 @@ fn the_uprights_of_a_box_rounded_on_top_are_filleted_and_chamfered() {
         let bevelled_name = format!("{size} mm chamfer");
         let expected = if size == EARLIER {
             ball_corner_off()
+        } else if size < EARLIER {
+            rolled_off(size)
         } else {
             rounded_off(size)
         };
@@ -162,8 +222,7 @@ fn uprights_filleted_as_the_top_was_end_in_the_ball_corners_of_a_box_filleted_at
     assert!((volume(&after) - volume(&at_once)).abs() <= VOLUME_TOLERANCE);
 }
 
-#[test]
-fn the_corners_of_a_pocket_rounded_at_the_floor_are_filled() {
+fn pocket_with_rounded_floor() -> Solid {
     let block = cuboid(Vector3::new(60.0, 50.0, 30.0));
     let cavity = cuboid(Vector3::new(40.0, 30.0, 25.0))
         .transformed(&RigidTransform::translation(Vector3::new(10.0, 10.0, 10.0)).unwrap())
@@ -172,7 +231,12 @@ fn the_corners_of_a_pocket_rounded_at_the_floor_are_filled() {
     let pocketed = boolean(&block, &cavity, BooleanOperation::Difference).unwrap();
     let floor = rim_edges(&pocketed, (10.0, 10.0), 10.0);
 
-    let rounded = run(&pocketed, &floor, fillet(EARLIER));
+    run(&pocketed, &floor, fillet(EARLIER))
+}
+
+#[test]
+fn the_corners_of_a_pocket_rounded_at_the_floor_are_filled() {
+    let rounded = pocket_with_rounded_floor();
 
     let corners = uprights(&rounded, (10.0, 10.0), 20.0);
 
@@ -188,9 +252,14 @@ fn the_corners_of_a_pocket_rounded_at_the_floor_are_filled() {
 
         let rounded_name = format!("{size} mm pocket fillet");
         let bevelled_name = format!("{size} mm pocket chamfer");
+        let expected = if size < EARLIER {
+            rolled_off(size)
+        } else {
+            rounded_off(size)
+        };
 
         assert_valid(&rounded_name, &filleted);
-        assert_change(&rounded_name, &rounded, &filleted, rounded_off(size));
+        assert_change(&rounded_name, &rounded, &filleted, expected);
         assert_valid(&bevelled_name, &chamfered);
         assert_change(&bevelled_name, &rounded, &chamfered, bevelled_off(size));
     }
@@ -229,6 +298,25 @@ fn a_pocket_s_corners_filleted_as_its_floor_was_end_in_the_ball_corners_of_a_poc
 }
 
 #[test]
+fn a_pocket_s_corners_filleted_smaller_than_its_floor_roll_on_between_the_floor_fills() {
+    let rounded = pocket_with_rounded_floor();
+
+    let corners = uprights(&rounded, (10.0, 10.0), 20.0);
+
+    for size in [0.5, 1.0, 1.5] {
+        let name = format!("{size} mm pocket fillet");
+        let filleted = blend(&rounded, &corners, fillet(size), 60).unwrap();
+
+        assert_valid(&name, &filleted);
+
+        assert_eq!(rolled_faces(&filleted), 4, "{name}");
+        assert_eq!(creases_between_fillets(&filleted), Vec::new(), "{name}");
+
+        assert_change(&name, &rounded, &filleted, rolled_off(size));
+    }
+}
+
+#[test]
 fn an_upright_under_one_rounded_edge_rounds_over_its_end_unless_larger() {
     let solid = cuboid(Vector3::new(40.0, 30.0, HEIGHT));
     let rounded = run(
@@ -259,8 +347,7 @@ fn an_upright_under_one_rounded_edge_rounds_over_its_end_unless_larger() {
     assert_eq!(larger, Err(BlendError::TooLarge(end)));
 }
 
-#[test]
-fn an_upright_of_a_boss_whose_foot_was_rounded_is_refused_at_its_foot() {
+fn boss_with_rounded_foot() -> Solid {
     let plate = cuboid(Vector3::new(60.0, 50.0, 10.0));
     let boss = cuboid(Vector3::new(40.0, 30.0, HEIGHT))
         .transformed(&RigidTransform::translation(Vector3::new(10.0, 10.0, 10.0)).unwrap())
@@ -269,10 +356,44 @@ fn an_upright_of_a_boss_whose_foot_was_rounded_is_refused_at_its_foot() {
     let bossed = boolean(&plate, &boss, BooleanOperation::Union).unwrap();
     let foot = rim_edges(&bossed, (10.0, 10.0), 10.0);
 
-    let rounded = run(&bossed, &foot, fillet(EARLIER));
+    run(&bossed, &foot, fillet(EARLIER))
+}
+
+#[test]
+fn an_upright_of_a_boss_filleted_smaller_than_its_foot_rolls_down_between_the_foot_fills() {
+    let rounded = boss_with_rounded_foot();
 
     let verticals = uprights(&rounded, (10.0, 10.0), 20.0);
-    let refused = blend(&rounded, &verticals, fillet(1.0), 60);
+
+    for size in [0.5, 1.0, 1.5, 3.0] {
+        let name = format!("{size} mm fillet");
+        let filleted = blend(&rounded, &verticals, fillet(size), 60).unwrap();
+
+        let straight = 4.0 * spandrel(size) * (HEIGHT - EARLIER);
+        let removed = volume(&rounded) - volume(&filleted);
+
+        assert_valid(&name, &filleted);
+
+        assert_eq!(rolled_faces(&filleted), 4, "{name}");
+        assert_eq!(creases_between_fillets(&filleted), Vec::new(), "{name}");
+        assert!(
+            removed > straight && removed < straight + 4.0 * spandrel(size) * EARLIER,
+            "{name}: removed {removed}, the straight uprights alone {straight}"
+        );
+    }
+}
+
+#[test]
+fn an_upright_of_a_boss_whose_foot_was_rounded_is_refused_a_chamfer_at_its_foot() {
+    let rounded = boss_with_rounded_foot();
+
+    let verticals = uprights(&rounded, (10.0, 10.0), 20.0);
+    let refused = blend(
+        &rounded,
+        &verticals,
+        BlendShape::Chamfer { distance: 1.0 },
+        60,
+    );
 
     assert!(
         matches!(
@@ -284,4 +405,50 @@ fn an_upright_of_a_boss_whose_foot_was_rounded_is_refused_at_its_foot() {
         ),
         "{refused:?}"
     );
+}
+
+fn made_by(solid: &Solid, face: FaceId, feature: u64) -> bool {
+    solid.face(face).and_then(|face| face.origin()) == Some(FaceOrigin::Fillet { feature })
+}
+
+fn rolled_faces(solid: &Solid) -> usize {
+    solid
+        .faces()
+        .filter(|(id, face)| {
+            made_by(solid, *id, 60) && matches!(face.surface(), Surface::BSpline(_))
+        })
+        .count()
+}
+
+fn creases_between_fillets(solid: &Solid) -> Vec<EdgeId> {
+    solid
+        .edges()
+        .map(|(id, _)| id)
+        .filter(|edge| {
+            let faces = face_set(solid, *edge);
+            let rounded = faces
+                .iter()
+                .all(|face| made_by(solid, *face, 60) || made_by(solid, *face, 50));
+            rounded && !meets_smoothly(solid, *edge)
+        })
+        .collect()
+}
+
+#[test]
+fn uprights_filleted_smaller_than_the_top_roll_on_between_the_top_fillets() {
+    let topped = top_rounded_box();
+
+    let verticals = uprights(&topped, (0.0, 0.0), RISE / 2.0);
+
+    for size in [0.5, 1.0, 1.5] {
+        let name = format!("{size} mm fillet");
+        let filleted = blend(&topped, &verticals, fillet(size), 60).unwrap();
+
+        assert_valid(&name, &filleted);
+
+        assert_eq!(rolled_faces(&filleted), 4, "{name}");
+        assert_eq!(creases_between_fillets(&filleted), Vec::new(), "{name}");
+
+        assert_change(&name, &topped, &filleted, rolled_off(size));
+    }
 }

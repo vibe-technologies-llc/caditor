@@ -15,6 +15,7 @@ mod lofted_tests;
 mod opening_tests;
 mod round_end;
 mod rounding;
+mod seam;
 mod section;
 mod station;
 #[cfg(test)]
@@ -36,6 +37,7 @@ use self::{
     chamfer_corner::ChamferCorner,
     corner::Corner,
     round_end::{Cut, Round},
+    seam::Seam,
     section::{
         BLEND_CURVE, Blend, FIRST_SIDE, Miss, SECOND_SIDE, Section, SectionCurve, SectionSide, Side,
     },
@@ -777,6 +779,7 @@ struct Surroundings<'a> {
     topology: &'a Topology,
     chosen: &'a BTreeSet<EdgeId>,
     corners: &'a BTreeMap<VertexId, Corner>,
+    seams: &'a BTreeMap<VertexId, Seam>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -797,6 +800,7 @@ fn end_at(
         topology,
         chosen,
         corners,
+        seams,
     } = *around;
     let edge = geometry.edge;
 
@@ -805,6 +809,9 @@ fn end_at(
         .and_then(|corner| corner.setbacks.get(&edge))
     {
         return Ok((End::Setback(*setback), None));
+    }
+    if seams.get(&vertex).is_some_and(|seam| seam.edge == edge) {
+        return Ok((End::Flush, None));
     }
 
     let refused = BlendError::UnsupportedEnd {
@@ -2247,12 +2254,90 @@ fn apply(
     planned_and_applied(solid, &topology, &chosen, shape, feature)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Seams {
+    Rolled,
+    Creased,
+}
+
 fn apply_plan(
     solid: &Solid,
     topology: &Topology,
     plan: &Plan,
     shape: BlendShape,
     feature: u64,
+) -> Result<Solid, BlendError> {
+    let mut rolled = false;
+    match applied_plan(
+        solid,
+        topology,
+        plan,
+        (shape, feature),
+        Seams::Rolled,
+        &mut rolled,
+    ) {
+        Err(error) if rolled && !matches!(error, BlendError::Cancelled(_)) => {
+            interrupt::check()?;
+            applied_plan(
+                solid,
+                topology,
+                plan,
+                (shape, feature),
+                Seams::Creased,
+                &mut rolled,
+            )
+        }
+        outcome => outcome,
+    }
+}
+
+struct SeamSearch<'a> {
+    search: seam::Search<'a>,
+    corners: &'a BTreeMap<VertexId, Corner>,
+    radius: f64,
+}
+
+fn seam_corners(
+    seams: &SeamSearch<'_>,
+    planned: &[(EdgeGeometry, Blend, f64)],
+) -> Result<BTreeMap<VertexId, Seam>, BlendError> {
+    let solid = seams.search.solid;
+    let mut found = BTreeMap::new();
+
+    for (geometry, _, _) in planned {
+        let Some(definition) = solid.edge(geometry.edge).filter(|edge| !edge.is_closed()) else {
+            continue;
+        };
+        for vertex in [definition.start(), definition.end()] {
+            let alone = seams
+                .search
+                .topology
+                .edges_at(vertex)
+                .iter()
+                .filter(|edge| seams.search.chosen.contains(edge))
+                .count()
+                == 1;
+
+            if !alone || seams.corners.contains_key(&vertex) {
+                continue;
+            }
+            if let Some(seam) =
+                seam::find(&seams.search, &geometry.blended(), seams.radius, vertex)?
+            {
+                found.insert(vertex, seam);
+            }
+        }
+    }
+    Ok(found)
+}
+
+fn applied_plan(
+    solid: &Solid,
+    topology: &Topology,
+    plan: &Plan,
+    (shape, feature): (BlendShape, u64),
+    rolling: Seams,
+    rolled: &mut bool,
 ) -> Result<Solid, BlendError> {
     let geometries = plan.exact.as_slice();
     let chosen: Vec<EdgeId> = geometries.iter().map(|geometry| geometry.edge).collect();
@@ -2349,11 +2434,32 @@ fn apply_plan(
             (BTreeMap::new(), corners)
         }
     };
+    let seams = match (shape, rolling) {
+        (BlendShape::Fillet { radius }, Seams::Rolled) => seam_corners(
+            &SeamSearch {
+                search: seam::Search {
+                    solid,
+                    topology,
+                    classifier: &classifier,
+                    chosen: &chosen_set,
+                    feature,
+                },
+                corners: &corners,
+                radius,
+            },
+            &planned,
+        )?,
+        _ => BTreeMap::new(),
+    };
+
+    *rolled = !seams.is_empty();
+
     let around = Surroundings {
         solid,
         topology,
         chosen: &chosen_set,
         corners: &corners,
+        seams: &seams,
     };
 
     let mut tools = Vec::with_capacity(planned.len() + corners.len() + chamfer_corners.len());
@@ -2426,7 +2532,9 @@ fn apply_plan(
 
         result = applied(&result, &solids, &edges, operation)?;
     }
-    Ok(rounding::round(solid, &result, &rounded)?)
+
+    let rounded = rounding::round(solid, &result, &rounded)?;
+    Ok(seam::rolled_into(rounded, seams.values())?)
 }
 
 fn shared_faces(geometries: &[EdgeGeometry]) -> BTreeMap<FaceId, usize> {
