@@ -16,10 +16,16 @@ pub(super) struct Slopes {
     pub(super) to: f64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Radii {
+    pub(super) from: f64,
+    pub(super) to: f64,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Taper {
     axis: Plane,
-    hinge: f64,
+    radii: Radii,
     slopes: Slopes,
     surface: Surface,
 }
@@ -31,8 +37,20 @@ struct Split {
 
 impl Taper {
     pub(super) fn new(axis: Plane, hinge: f64, slopes: Slopes, middle: f64) -> Option<Self> {
+        Self::between(
+            axis,
+            Radii {
+                from: hinge,
+                to: hinge,
+            },
+            slopes,
+            middle,
+        )
+    }
+
+    pub(super) fn between(axis: Plane, radii: Radii, slopes: Slopes, middle: f64) -> Option<Self> {
         let along = axis.normal();
-        let radius = hinge + middle * slopes.to;
+        let radius = radii.to + middle * slopes.to;
         let anchor = Plane::from_frame(axis.origin() + along * middle, along, axis.x_axis())?;
         let half_angle = slopes.to.atan_libm();
 
@@ -43,7 +61,7 @@ impl Taper {
         };
         Some(Self {
             axis,
-            hinge,
+            radii,
             slopes,
             surface,
         })
@@ -58,7 +76,8 @@ impl Taper {
         let off_axis = (other.axis.origin() - self.axis.origin()).reject_from(here);
         here.dot(there) >= 1.0 - ANGULAR_RESOLUTION
             && off_axis.length() <= LINEAR_RESOLUTION
-            && (self.hinge - other.hinge).abs() <= LINEAR_RESOLUTION
+            && (self.radii.from - other.radii.from).abs() <= LINEAR_RESOLUTION
+            && (self.radii.to - other.radii.to).abs() <= LINEAR_RESOLUTION
             && (self.slopes.from - other.slopes.from).abs() <= ANGULAR_RESOLUTION
             && (self.slopes.to - other.slopes.to).abs() <= ANGULAR_RESOLUTION
     }
@@ -72,13 +91,22 @@ impl Taper {
         }
     }
 
-    fn radius(&self, height: f64, slope: f64) -> f64 {
-        self.hinge + height * slope
+    fn before(&self, height: f64) -> f64 {
+        self.radii.from + height * self.slopes.from
     }
 
-    fn scaled(&self, point: Point3, from: f64, to: f64) -> Point3 {
+    fn after(&self, height: f64) -> f64 {
+        self.radii.to + height * self.slopes.to
+    }
+
+    fn scaled(
+        &self,
+        point: Point3,
+        from: fn(&Self, f64) -> f64,
+        to: fn(&Self, f64) -> f64,
+    ) -> Point3 {
         let Split { height, radial } = self.split(point);
-        let (before, after) = (self.radius(height, from), self.radius(height, to));
+        let (before, after) = (from(self, height), to(self, height));
 
         if before.abs() <= LINEAR_RESOLUTION {
             return point;
@@ -87,11 +115,11 @@ impl Taper {
     }
 
     pub(super) fn carried(&self, point: Point3) -> Point3 {
-        self.scaled(point, self.slopes.from, self.slopes.to)
+        self.scaled(point, Self::before, Self::after)
     }
 
     pub(super) fn pulled_back(&self, point: Point3) -> Point3 {
-        self.scaled(point, self.slopes.to, self.slopes.from)
+        self.scaled(point, Self::after, Self::before)
     }
 
     pub(super) fn residual(&self, point: Point3) -> (f64, Vector3) {
@@ -99,7 +127,7 @@ impl Taper {
         let outward = radial.try_normalize().unwrap_or(self.axis.x_axis());
         let slant = (1.0 + self.slopes.to * self.slopes.to).sqrt();
 
-        let beyond = radial.length() - self.radius(height, self.slopes.to);
+        let beyond = radial.length() - self.after(height);
         (
             beyond / slant,
             (outward - self.axis.normal() * self.slopes.to) / slant,
@@ -121,13 +149,13 @@ impl Taper {
                     return None;
                 }
 
-                let before = self.radius(height, self.slopes.from);
+                let before = self.before(height);
 
                 if before.abs() <= LINEAR_RESOLUTION {
                     return None;
                 }
 
-                let radius = circle.radius() * self.radius(height, self.slopes.to) / before;
+                let radius = circle.radius() * self.after(height) / before;
                 let carried = Circle::new(*frame, radius).ok()?;
                 Some((carried.into(), interval))
             }

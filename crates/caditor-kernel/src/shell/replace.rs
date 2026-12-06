@@ -6,10 +6,12 @@ use thiserror::Error;
 use super::{
     Carried, Motion, MoveError, Offsets,
     collapse::loop_edges,
+    draft::heights,
     edge_faces,
     inner::{Naming, inner_solid},
     merge::{MergeFailure, MergedFaces, merged_faces},
     moving::{carrying, uncrossed},
+    taper::{Radii, Slopes, Taper},
 };
 use crate::{
     interrupt::{self, Interrupted},
@@ -33,11 +35,20 @@ pub enum ReplaceError {
     NotFlat(FaceId),
     #[error("face {0:?} is flat, so it cannot lie on a round target")]
     FlatOntoRound(FaceId),
-    #[error(
-        "face {0:?} cannot reach the round target: it needs the target's axis, and a cylinder away \
-         from it the target's radius and direction"
-    )]
-    OffAxis(FaceId),
+    #[error("face {0:?} does not run parallel to the round target")]
+    NotParallel(FaceId),
+    #[error("face {0:?} would change its angle about another axis than its own")]
+    AngleOffAxis(FaceId),
+    #[error("the round target narrows to a point within the height of face {0:?}")]
+    PastApex(FaceId),
+    #[error("face {0:?} is a cone opening the other way from the target cone")]
+    OpensOtherWay(FaceId),
+    #[error("face {0:?} is a torus of another ring radius than the target")]
+    OtherRing(FaceId),
+    #[error("face {0:?} is round in another way than the target")]
+    OtherKind(FaceId),
+    #[error("face {0:?} would shift otherwise than the other chosen faces")]
+    ShiftsUnlike(FaceId),
     #[error("the target plane is square to face {0:?}")]
     SquareToTarget(FaceId),
     #[error("the target plane lies beyond the far side of the body from face {0:?}")]
@@ -419,16 +430,12 @@ fn replaced(
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct RoundLanding {
+struct Offset {
     shift: Vector3,
     outward: f64,
 }
 
-impl RoundLanding {
-    fn about_own_axis(growth: f64, sign: f64) -> Self {
-        Self::across(Vector3::ZERO, growth, sign)
-    }
-
+impl Offset {
     fn across(aside: Vector3, growth: f64, sign: f64) -> Self {
         let shift = if aside.length() <= LINEAR_RESOLUTION {
             Vector3::ZERO
@@ -448,9 +455,93 @@ impl RoundLanding {
     }
 }
 
+enum RoundLanding {
+    Offset(Offset),
+    Tapered(Taper),
+}
+
+struct Straight {
+    frame: Plane,
+    radius: f64,
+    half_angle: f64,
+}
+
+impl Straight {
+    fn of(surface: &Surface) -> Option<Self> {
+        match surface {
+            Surface::Cylinder(cylinder) => Some(Self {
+                frame: *cylinder.frame(),
+                radius: cylinder.radius(),
+                half_angle: 0.0,
+            }),
+            Surface::Cone(cone) => Some(Self {
+                frame: *cone.frame(),
+                radius: cone.radius(),
+                half_angle: cone.half_angle(),
+            }),
+            _ => None,
+        }
+    }
+}
+
 fn same_axis_direction(first: &Plane, second: &Plane) -> Option<f64> {
     let along = first.normal().dot(second.normal());
     (first.normal().cross(second.normal()).length() <= ANGULAR_RESOLUTION).then_some(along.signum())
+}
+
+fn straight_landing(
+    solid: &Solid,
+    face: FaceId,
+    own: &Straight,
+    wanted: &Straight,
+    sign: f64,
+) -> Result<RoundLanding, ReplaceError> {
+    let turned =
+        same_axis_direction(&own.frame, &wanted.frame).ok_or(ReplaceError::NotParallel(face))?;
+    let axis = own.frame.normal();
+    let between = wanted.frame.origin() - own.frame.origin();
+    let slope = own.half_angle.tan_libm();
+    let wanted_slope = wanted.half_angle.tan_libm() * turned;
+
+    let aside = between.reject_from(axis);
+    let wanted_here = wanted.radius - wanted_slope * between.dot(axis);
+
+    if (slope - wanted_slope).abs() <= ANGULAR_RESOLUTION {
+        let growth = (wanted_here - own.radius) * own.half_angle.cos_libm();
+
+        return Ok(RoundLanding::Offset(Offset::across(aside, growth, sign)));
+    }
+    if aside.length() > LINEAR_RESOLUTION {
+        return Err(ReplaceError::AngleOffAxis(face));
+    }
+    if slope * wanted_slope < 0.0 {
+        return Err(ReplaceError::OpensOtherWay(face));
+    }
+
+    let (low, high) = heights(solid, face, &own.frame).ok_or(ReplaceError::MissingFace(face))?;
+
+    let narrowest = f64::min(
+        wanted_here + low * wanted_slope,
+        wanted_here + high * wanted_slope,
+    );
+
+    if narrowest <= LINEAR_RESOLUTION {
+        return Err(ReplaceError::PastApex(face));
+    }
+    Taper::between(
+        own.frame,
+        Radii {
+            from: own.radius,
+            to: wanted_here,
+        },
+        Slopes {
+            from: slope,
+            to: wanted_slope,
+        },
+        0.5 * (low + high),
+    )
+    .map(RoundLanding::Tapered)
+    .ok_or(ReplaceError::PastApex(face))
 }
 
 fn round_landing(
@@ -460,70 +551,35 @@ fn round_landing(
 ) -> Result<RoundLanding, ReplaceError> {
     let definition = solid.face(face).ok_or(ReplaceError::MissingFace(face))?;
     let sign = definition.sense().sign();
-    let off_axis = ReplaceError::OffAxis(face);
-    match (definition.surface(), target) {
+    let surface = definition.surface();
+
+    if let (Some(own), Some(wanted)) = (Straight::of(surface), Straight::of(target)) {
+        return straight_landing(solid, face, &own, &wanted, sign);
+    }
+    match (surface, target) {
         (Surface::Plane(_), _) => Err(ReplaceError::FlatOntoRound(face)),
-        (Surface::Cylinder(own), Surface::Cylinder(wanted)) => {
-            let (own_frame, wanted_frame) = (own.frame(), wanted.frame());
-
-            same_axis_direction(own_frame, wanted_frame).ok_or(off_axis)?;
-
-            let aside =
-                (wanted_frame.origin() - own_frame.origin()).reject_from(own_frame.normal());
-            Ok(RoundLanding::across(
-                aside,
-                wanted.radius() - own.radius(),
-                sign,
-            ))
-        }
-        (Surface::Cone(own), Surface::Cone(wanted)) => {
-            let (own_frame, wanted_frame) = (own.frame(), wanted.frame());
-
-            let turned = same_axis_direction(own_frame, wanted_frame).ok_or(off_axis.clone())?;
-            let between = wanted_frame.origin() - own_frame.origin();
-            let slope = own.half_angle().tan_libm();
-            let wanted_slope = wanted.half_angle().tan_libm() * turned;
-            let height = between.dot(own_frame.normal());
-            let aside = between.reject_from(own_frame.normal()).length();
-
-            if aside > LINEAR_RESOLUTION || (slope - wanted_slope).abs() > ANGULAR_RESOLUTION {
-                return Err(off_axis);
-            }
-
-            let wanted_here = wanted.radius() - wanted_slope * height;
-            Ok(RoundLanding::about_own_axis(
-                (wanted_here - own.radius()) * own.half_angle().cos_libm(),
-                sign,
-            ))
-        }
         (Surface::Sphere(own), Surface::Sphere(wanted)) => {
-            let apart = own.frame().origin().distance(wanted.frame().origin());
-
-            if apart > LINEAR_RESOLUTION {
-                return Err(off_axis);
-            }
-            Ok(RoundLanding::about_own_axis(
+            Ok(RoundLanding::Offset(Offset::across(
+                wanted.frame().origin() - own.frame().origin(),
                 wanted.radius() - own.radius(),
                 sign,
-            ))
+            )))
         }
         (Surface::Torus(own), Surface::Torus(wanted)) => {
             let (own_frame, wanted_frame) = (own.frame(), wanted.frame());
 
-            same_axis_direction(own_frame, wanted_frame).ok_or(off_axis.clone())?;
+            same_axis_direction(own_frame, wanted_frame).ok_or(ReplaceError::NotParallel(face))?;
 
-            let apart = own_frame.origin().distance(wanted_frame.origin());
-            let same_ring = (own.major_radius() - wanted.major_radius()).abs() <= LINEAR_RESOLUTION;
-
-            if apart > LINEAR_RESOLUTION || !same_ring {
-                return Err(off_axis);
+            if (own.major_radius() - wanted.major_radius()).abs() > LINEAR_RESOLUTION {
+                return Err(ReplaceError::OtherRing(face));
             }
-            Ok(RoundLanding::about_own_axis(
+            Ok(RoundLanding::Offset(Offset::across(
+                wanted_frame.origin() - own_frame.origin(),
                 wanted.minor_radius() - own.minor_radius(),
                 sign,
-            ))
+            )))
         }
-        _ => Err(off_axis),
+        _ => Err(ReplaceError::OtherKind(face)),
     }
 }
 
@@ -545,43 +601,66 @@ fn onto_round(solid: &Solid, faces: &[FaceId], target: &Surface) -> Result<Solid
 
     let mut inward: BTreeMap<FaceId, f64> = BTreeMap::new();
     let mut shifted: BTreeMap<FaceId, Vector3> = BTreeMap::new();
+    let mut tapers: Vec<(Taper, Vec<FaceId>)> = Vec::new();
 
     for face in faces {
-        let landing = round_landing(solid, *face, target)?;
-
-        if landing.outward != 0.0 {
-            inward.insert(*face, -landing.outward);
-        }
-        if landing.shifts() {
-            shifted.insert(*face, landing.shift);
+        match round_landing(solid, *face, target)? {
+            RoundLanding::Offset(offset) => {
+                if offset.outward != 0.0 {
+                    inward.insert(*face, -offset.outward);
+                }
+                if offset.shifts() {
+                    shifted.insert(*face, offset.shift);
+                }
+            }
+            RoundLanding::Tapered(taper) => {
+                match tapers.iter_mut().find(|(first, _)| first.same_as(&taper)) {
+                    Some((_, faces)) if !faces.contains(face) => faces.push(*face),
+                    Some(_) => {}
+                    None => tapers.push((taper, vec![*face])),
+                }
+            }
         }
     }
     interrupt::check()?;
 
-    let offsets = match shifted.first_key_value() {
-        None if inward.is_empty() => return Err(ReplaceError::AlreadyOnTarget),
-        None => Offsets::moving_each(solid, inward),
-        Some((first, by)) => {
-            let unlike = shifted
-                .iter()
-                .find(|(_, other)| other.distance(*by) > LINEAR_RESOLUTION)
-                .map(|(face, _)| *face);
+    let moved: Vec<FaceId> = shifted.keys().copied().collect();
+    let mut carried: Vec<Carried<'_>> = tapers
+        .iter()
+        .map(|(taper, faces)| Carried {
+            faces,
+            motion: Motion::Tapered(taper.clone()),
+        })
+        .collect();
 
-            if let Some(face) = unlike {
-                return Err(ReplaceError::OffAxis(face));
-            }
+    if let Some((first, by)) = shifted.first_key_value() {
+        let unlike = shifted
+            .iter()
+            .find(|(_, other)| other.distance(*by) > LINEAR_RESOLUTION)
+            .map(|(face, _)| *face);
 
-            let moved: Vec<FaceId> = shifted.keys().copied().collect();
-            let motion = RigidTransform::translation(*by).ok_or(ReplaceError::OffAxis(*first))?;
-            carrying(
-                solid,
-                vec![Carried {
-                    faces: &moved,
-                    motion: Motion::rigid(motion),
-                }],
-            )?
-            .offsetting(inward)
+        if let Some(face) = unlike {
+            return Err(ReplaceError::ShiftsUnlike(face));
         }
+
+        let motion = RigidTransform::translation(*by).ok_or(MoveError::Invalid {
+            faces: vec![*first],
+            edge: None,
+        })?;
+
+        carried.push(Carried {
+            faces: &moved,
+            motion: Motion::rigid(motion),
+        });
+    }
+
+    let offsets = if carried.is_empty() {
+        if inward.is_empty() {
+            return Err(ReplaceError::AlreadyOnTarget);
+        }
+        Offsets::moving_each(solid, inward)
+    } else {
+        carrying(solid, carried)?.offsetting(inward)
     };
     let inner = inner_solid(&offsets, Naming::Kept).map_err(MoveError::from)?;
 

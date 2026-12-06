@@ -1294,21 +1294,38 @@ paths:
   resolves and its feature says so; an edge keeps its own name, so an edge of the absorbed face still
   resolves by name, and a joined edge takes the name of the piece beside the keeper.
 - `replace_faces_onto_round(solid, faces, target)` takes a target surface that is not a plane and
-  moves round faces onto it by the shell's offsets (`round_landing`, `Offsets::moving_each`, one
-  distance per face, `Naming::Kept`): a cylinder onto a cylinder on its axis, a cone onto a cone on
-  its axis with its half angle, a sphere onto a concentric sphere, a torus onto one of its ring and
-  axis take the difference in radius, signed by the face's sense so a bore and a boss both land. A
-  cylinder onto a parallel one off its axis, of any radius, shifts across and takes the radius in
-  one inner solid: the shifted faces are one `Motion::Rigid` translation (`moving::carrying`, several
-  only when all shift alike, else `OffAxis` naming the first that does not) and
-  `Offsets::offsetting` adds each face's radius change as its distance, widening the reach by the
-  largest. A face with both is offset about its own axis and then carried
-  (`Offsets::residual` pulls the point back before measuring, `Offsets::surface` offsets the
-  surface before transforming it), so caps, a plate's top and a bore's floor re-trim as for a move;
-  a shift that takes the face past the body's edge or through a wall is refused as
-  `MoveError::Invalid` naming the face whose loop breaks. A flat face is `FlatOntoRound`, anything
-  else `OffAxis` (a cylinder onto one not parallel to it; a cone onto a cylinder needs `Taper`'s
-  second hinge, as the shell offset cannot change an angle).
+  lands each round face on it (`round_landing`, `Naming::Kept`) by a shift, an offset, or a taper.
+  A cylinder or cone (`Straight`: frame, radius, half angle, a cylinder's 0) onto a cylinder or cone
+  of the same slope along its axis (the target's slope signed by whether the axes agree) on a
+  parallel axis, a sphere onto any sphere and a torus onto one of its ring radius on a parallel axis
+  shift across (a cylinder's or cone's shift square to its axis, a sphere's and torus's from centre
+  to centre) and take the difference in radius as an offset (a cone's measured at its own frame's
+  height and times the cosine of its half angle), signed by the face's sense so a bore and a boss
+  both land. The shifted faces are one `Motion::Rigid` translation (`moving::carrying`, several only
+  when all shift alike, else `ShiftsUnlike` naming the first that does not) and
+  `Offsets::offsetting` adds each face's change as its distance, widening the reach by the largest
+  (with no shift and no taper, `Offsets::moving_each`). A face with both is offset about its own
+  axis and then carried (`Offsets::residual` pulls the point back before measuring,
+  `Offsets::surface` offsets the surface before transforming it), so caps, a plate's top and a
+  bore's floor re-trim as for a move; a shift that takes the face past the body's edge or through a
+  wall is refused as `MoveError::Invalid` naming the face whose loop breaks.
+- A cylinder or cone onto a coaxial one of another slope (a cylinder onto a cone, a cone onto a
+  cylinder or a cone of another angle) is a `Motion::Tapered`, draft's `Taper` built with
+  `Taper::between`: about the face's own frame (so seams stay), radius and slope at its origin the
+  face's before and the target's at that height after, the new surface anchored at the middle of the
+  face's height range (`draft::heights`). Unlike a draft's, the two radii at the origin may differ,
+  so no hinge is needed and a target crossing the face nowhere tapers it too. Tapers alike share a
+  group; they go in the same `carrying` as a shift. Refused: another slope beside the axis
+  `AngleOffAxis` (a shift and a taper are never combined), a target reaching nought within the
+  face's height range `PastApex`, and a cone onto a cone widening the other way `OpensOtherWay`,
+  since the inner solid reads a cone's cap whose cone's apex moves past it as closing to that apex
+  (`collapse::past_apex`). Axes not parallel are `NotParallel`, a torus of another ring radius
+  `OtherRing`, a flat face `FlatOntoRound`, any other pairing (a sphere onto a cylinder, a torus
+  onto a cone, a spline face) `OtherKind`.
+- An edge all of whose faces share one rigid motion and that is not simply carried (a sphere's or
+  torus's seam circle when the face is shifted and offset) is rebuilt on the points pulled back
+  into the faces' own frame and carried forward (`edge::rebuilt_where_carried`), so the rebuilt
+  circle keeps the shifted centre.
 - The document takes a `PlaneReference::Face` whose face is not flat as a round target
   (`replace_face::round_target`), so the same stored reference holds both and no record changed.
 

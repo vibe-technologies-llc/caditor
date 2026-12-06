@@ -170,7 +170,7 @@ fn tilt(
     }))
 }
 
-fn heights(solid: &Solid, face: FaceId, axis: &Plane) -> Option<(f64, f64)> {
+pub(super) fn heights(solid: &Solid, face: FaceId, axis: &Plane) -> Option<(f64, f64)> {
     loop_edges(solid, face)
         .into_iter()
         .filter_map(|edge| solid.edge(edge))

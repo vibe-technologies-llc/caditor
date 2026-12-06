@@ -116,7 +116,13 @@ impl Context<'_> {
         let named = match error {
             ReplaceError::NotFlat(of)
             | ReplaceError::FlatOntoRound(of)
-            | ReplaceError::OffAxis(of)
+            | ReplaceError::NotParallel(of)
+            | ReplaceError::AngleOffAxis(of)
+            | ReplaceError::PastApex(of)
+            | ReplaceError::OpensOtherWay(of)
+            | ReplaceError::OtherRing(of)
+            | ReplaceError::OtherKind(of)
+            | ReplaceError::ShiftsUnlike(of)
             | ReplaceError::SquareToTarget(of)
             | ReplaceError::BeyondBody(of) => Some(*of),
             ReplaceError::NothingToReplace
@@ -142,10 +148,33 @@ impl Context<'_> {
                 face: face(of),
                 target: self.target(),
             }),
-            ReplaceError::OffAxis(of) => self.error(ReplaceFaceCause::OffAxis {
+            ReplaceError::NotParallel(of) => self.error(ReplaceFaceCause::NotParallel {
                 face: face(of),
                 target: self.target(),
             }),
+            ReplaceError::AngleOffAxis(of) => self.error(ReplaceFaceCause::AngleOffAxis {
+                face: face(of),
+                target: self.target(),
+            }),
+            ReplaceError::PastApex(of) => self.error(ReplaceFaceCause::PastApex {
+                face: face(of),
+                target: self.target(),
+            }),
+            ReplaceError::OpensOtherWay(of) => self.error(ReplaceFaceCause::OpensOtherWay {
+                face: face(of),
+                target: self.target(),
+            }),
+            ReplaceError::OtherRing(of) => self.error(ReplaceFaceCause::OtherRing {
+                face: face(of),
+                target: self.target(),
+            }),
+            ReplaceError::OtherKind(of) => self.error(ReplaceFaceCause::OtherKind {
+                face: face(of),
+                target: self.target(),
+            }),
+            ReplaceError::ShiftsUnlike(of) => {
+                self.error(ReplaceFaceCause::ShiftsUnlike { face: face(of) })
+            }
             ReplaceError::SquareToTarget(of) => self.error(ReplaceFaceCause::SquareToTarget {
                 face: face(of),
                 target: self.target(),
@@ -215,7 +244,13 @@ pub(crate) enum ReplaceFaceCause {
     FaceGone { body: String },
     NotFlat { face: String },
     FlatOntoRound { face: String, target: String },
-    OffAxis { face: String, target: String },
+    NotParallel { face: String, target: String },
+    AngleOffAxis { face: String, target: String },
+    PastApex { face: String, target: String },
+    OpensOtherWay { face: String, target: String },
+    OtherRing { face: String, target: String },
+    OtherKind { face: String, target: String },
+    ShiftsUnlike { face: String },
     SquareToTarget { face: String, target: String },
     BeyondBody { face: String, target: String },
     Merging { first: String, second: String },
@@ -243,11 +278,47 @@ impl ReplaceFaceCause {
                 capitalized(face),
                 target
             ),
-            Self::OffAxis { face, target } => format!(
-                "{} cannot reach {}: a round face follows a round target about its own axis, and \
-                 a cylinder also one parallel to it.",
+            Self::NotParallel { face, target } => format!(
+                "{} cannot reach {}: its axis does not run parallel to the target's, and a round \
+                 face only shifts across, changes size or changes its taper, never turning.",
                 capitalized(face),
                 target
+            ),
+            Self::AngleOffAxis { face, target } => format!(
+                "{} cannot reach {}: the target tapers at another angle about another axis, and a \
+                 round face changes its taper only about its own axis.",
+                capitalized(face),
+                target
+            ),
+            Self::PastApex { face, target } => format!(
+                "{} cannot reach {}: the target narrows to its point within the height of the \
+                 face.",
+                capitalized(face),
+                target
+            ),
+            Self::OpensOtherWay { face, target } => format!(
+                "{} cannot reach {}: the cones widen in opposite directions, and a cone cannot be \
+                 turned to widen the other way.",
+                capitalized(face),
+                target
+            ),
+            Self::OtherRing { face, target } => format!(
+                "{} cannot reach {}: the tori go round their axes at different radii, and \
+                 replacing a torus shifts it and changes its tube but keeps the radius it goes \
+                 round at.",
+                capitalized(face),
+                target
+            ),
+            Self::OtherKind { face, target } => format!(
+                "{} cannot reach {}: it is another kind of round face, and a cylinder or cone goes \
+                 only onto a cylinder or cone, a sphere onto a sphere and a torus onto a torus.",
+                capitalized(face),
+                target
+            ),
+            Self::ShiftsUnlike { face } => format!(
+                "{} would have to shift elsewhere than the other chosen faces, and the round faces \
+                 of one replacement shift together.",
+                capitalized(face)
             ),
             Self::SquareToTarget { face, target } => format!(
                 "{} runs square to {}, so it cannot be turned onto it.",
@@ -302,10 +373,31 @@ impl ReplaceFaceCause {
             Self::FlatOntoRound { .. } => {
                 "Leave this face out, or choose a plane or flat face as the target.".to_owned()
             }
-            Self::OffAxis { .. } => {
-                "Leave this face out, or choose a target about the same axis, or for a cylinder \
-                 one parallel to it."
+            Self::NotParallel { .. } => {
+                "Leave this face out, or choose a round target whose axis runs parallel to the \
+                 face's."
                     .to_owned()
+            }
+            Self::AngleOffAxis { .. } => {
+                "Leave this face out, or choose a target on the face's own axis or tapering at \
+                 the face's angle."
+                    .to_owned()
+            }
+            Self::PastApex { .. } => {
+                "Leave this face out, or choose a cone whose point lies beyond the face.".to_owned()
+            }
+            Self::OpensOtherWay { .. } => {
+                "Leave this face out, or choose a cone widening the same way as the face."
+                    .to_owned()
+            }
+            Self::OtherRing { .. } => {
+                "Leave this face out, or choose a torus going round at the same radius.".to_owned()
+            }
+            Self::OtherKind { .. } => {
+                "Leave this face out, or choose a target of the same kind as the face.".to_owned()
+            }
+            Self::ShiftsUnlike { .. } => {
+                "Leave this face out and replace it in a feature of its own.".to_owned()
             }
             Self::SquareToTarget { .. } => {
                 "Leave this face out, or choose a target that leans less from it.".to_owned()

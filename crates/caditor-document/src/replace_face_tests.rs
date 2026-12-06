@@ -694,3 +694,201 @@ fn a_round_face_follows_a_cylinder_of_another_body_on_or_beside_its_axis_and_ref
 
     assert!(error.reason().contains("is flat"), "{}", error.reason());
 }
+
+fn primitive(
+    transaction: &mut TransactionBuilder<'_>,
+    name: &str,
+    shape: PrimitiveShape,
+    x: f64,
+) -> FeatureId {
+    transaction.add_feature(
+        name,
+        FeatureKind::Primitive(Primitive {
+            shape,
+            plane: PlaneReference::Principal(PrincipalPlane::Xy),
+            at: [text(&format!("{x} mm")), text("0 mm")],
+            anchor: PrimitiveAnchor::BaseCentre,
+            reversed: false,
+            operation: BodyOperation::NewBody,
+        }),
+    )
+}
+
+fn curved_face(solid: &Solid) -> FaceId {
+    solid
+        .faces()
+        .find(|(_, face)| !matches!(face.surface(), Surface::Plane(_)))
+        .map(|(id, _)| id)
+        .unwrap()
+}
+
+struct Replaced {
+    evaluation: Evaluation,
+    body: FeatureId,
+    replace: FeatureId,
+}
+
+fn replaced_onto(shape: PrimitiveShape, target: PrimitiveShape, target_x: f64) -> Replaced {
+    let mut document = Document::default();
+
+    let mut transaction = document.transaction("Build");
+
+    let body = primitive(&mut transaction, "Body", shape, 0.0);
+    let onto = primitive(&mut transaction, "Target", target, target_x);
+
+    document.apply(transaction.finish()).unwrap();
+
+    let mut engine = Recompute::default();
+
+    let evaluation = evaluate(&document, &mut engine);
+    let solid = evaluation.body(body).unwrap();
+    let shape = evaluation.body(onto).unwrap();
+    let chosen = FaceReference::capture(solid, curved_face(solid)).unwrap();
+    let target = PlaneReference::Face(FaceAttachment {
+        body: onto,
+        face: FaceReference::capture(shape, curved_face(shape)).unwrap(),
+    });
+
+    let mut transaction = document.transaction("Replace face");
+
+    let replace = transaction.add_feature(
+        "Replace face 1",
+        FeatureKind::ReplaceFace(ReplaceFace {
+            body,
+            faces: vec![chosen],
+            target: Some(target),
+        }),
+    );
+
+    document.apply(transaction.finish()).unwrap();
+    Replaced {
+        evaluation: evaluate(&document, &mut engine),
+        body,
+        replace,
+    }
+}
+
+#[test]
+fn a_sphere_follows_a_sphere_of_another_body_elsewhere_and_takes_its_size() {
+    let replaced = replaced_onto(
+        PrimitiveShape::Sphere {
+            diameter: text("10 mm"),
+        },
+        PrimitiveShape::Sphere {
+            diameter: text("14 mm"),
+        },
+        30.0,
+    );
+
+    assert_eq!(replaced.evaluation.failed_count(), 0);
+
+    assert_volume(&replaced.evaluation, replaced.body, 4.0 / 3.0 * PI * 343.0);
+}
+
+#[test]
+fn a_torus_follows_a_torus_of_its_ring_elsewhere_and_takes_its_tube_but_refuses_another_ring() {
+    let thicker = replaced_onto(
+        PrimitiveShape::Torus {
+            diameter: text("20 mm"),
+            tube: text("4 mm"),
+        },
+        PrimitiveShape::Torus {
+            diameter: text("20 mm"),
+            tube: text("6 mm"),
+        },
+        40.0,
+    );
+
+    assert_eq!(thicker.evaluation.failed_count(), 0);
+
+    assert_volume(
+        &thicker.evaluation,
+        thicker.body,
+        2.0 * PI * PI * 10.0 * 9.0,
+    );
+
+    let wider = replaced_onto(
+        PrimitiveShape::Torus {
+            diameter: text("20 mm"),
+            tube: text("4 mm"),
+        },
+        PrimitiveShape::Torus {
+            diameter: text("26 mm"),
+            tube: text("4 mm"),
+        },
+        40.0,
+    );
+    let error = failure(&wider.evaluation, wider.replace);
+
+    assert!(
+        error.reason().contains("different radii"),
+        "{}",
+        error.reason()
+    );
+    assert!(error.remedy().contains("same radius"), "{}", error.remedy());
+}
+
+#[test]
+fn a_cone_follows_a_cone_of_its_angle_on_a_parallel_axis() {
+    let replaced = replaced_onto(
+        PrimitiveShape::Cone {
+            bottom: text("10 mm"),
+            top: text("6 mm"),
+            height: text("10 mm"),
+        },
+        PrimitiveShape::Cone {
+            bottom: text("14 mm"),
+            top: text("10 mm"),
+            height: text("10 mm"),
+        },
+        40.0,
+    );
+
+    assert_eq!(replaced.evaluation.failed_count(), 0);
+
+    assert_volume(
+        &replaced.evaluation,
+        replaced.body,
+        PI * 10.0 / 3.0 * (49.0 + 35.0 + 25.0),
+    );
+}
+
+#[test]
+fn a_cylinder_takes_the_taper_of_a_cone_on_its_axis_but_not_beside_it() {
+    let tapered = replaced_onto(
+        PrimitiveShape::Cylinder {
+            diameter: text("10 mm"),
+            height: text("10 mm"),
+        },
+        PrimitiveShape::Cone {
+            bottom: text("12 mm"),
+            top: text("8 mm"),
+            height: text("10 mm"),
+        },
+        0.0,
+    );
+
+    assert_eq!(tapered.evaluation.failed_count(), 0);
+
+    assert_volume(
+        &tapered.evaluation,
+        tapered.body,
+        PI * 10.0 / 3.0 * (36.0 + 24.0 + 16.0),
+    );
+
+    let beside = replaced_onto(
+        PrimitiveShape::Cylinder {
+            diameter: text("10 mm"),
+            height: text("10 mm"),
+        },
+        PrimitiveShape::Cone {
+            bottom: text("12 mm"),
+            top: text("8 mm"),
+            height: text("10 mm"),
+        },
+        30.0,
+    );
+    let error = failure(&beside.evaluation, beside.replace);
+
+    assert!(error.reason().contains("own axis"), "{}", error.reason());
+}

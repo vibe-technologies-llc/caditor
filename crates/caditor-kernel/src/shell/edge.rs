@@ -2,7 +2,7 @@ use std::f64::consts::TAU;
 
 use caditor_geometry::{Aabb2, Maths, Plane, Point2, Point3, Vector3, larger};
 
-use super::{OFFSET_TOLERANCE, Offsets, ShellError};
+use super::{Motion, OFFSET_TOLERANCE, Offsets, ShellError};
 use crate::{
     curve::{Circle, Curve, Line},
     intersect::{IntersectionBranch, IntersectionError, SurfacePatch, intersect_surfaces},
@@ -283,6 +283,21 @@ fn carried(
         })
 }
 
+fn rebuilt_where_carried(
+    offsets: &Offsets<'_>,
+    edge: &Edge,
+    source: EdgeId,
+    faces: &[FaceId],
+    (from, to): (Point3, Point3),
+) -> Result<Option<(Curve, Interval)>, ShellError> {
+    let Some(Motion::Rigid { forward, back }) = offsets.shared_motion(faces) else {
+        return rebuilt(edge, source, from, to);
+    };
+
+    let local = rebuilt(edge, source, back.apply_point(from), back.apply_point(to))?;
+    Ok(local.and_then(|(curve, interval)| Some((curve.transformed(forward).ok()?, interval))))
+}
+
 pub(super) fn offset_edge(
     offsets: &Offsets<'_>,
     source: EdgeId,
@@ -306,7 +321,7 @@ pub(super) fn offset_edge(
     }
 
     let moving = faces.iter().any(|face| offsets.motion(*face).is_some());
-    let rebuilt = match rebuilt(edge, source, from, to) {
+    let rebuilt = match rebuilt_where_carried(offsets, edge, source, faces, (from, to)) {
         Err(_) if moving => None,
         rebuilt => rebuilt?,
     };

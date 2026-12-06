@@ -3,17 +3,19 @@ use std::{collections::BTreeSet, f64::consts::PI};
 use caditor_geometry::{Maths, Plane, Point3, RigidTransform, Vector3};
 
 use super::{
-    MoveError, ReplaceError, replace_faces, replace_faces_onto_round,
+    MoveError, ReplaceError,
+    collapse::loop_edges,
+    replace_faces, replace_faces_onto_round,
     tests::{check, face_facing, polygon, swept},
 };
 use crate::{
     blend::{BlendShape, blend},
     boolean::{BooleanOperation, boolean},
-    fixtures::{cuboid, cylinder},
+    fixtures::{cuboid, cylinder, frustum, sphere, torus},
     naming::{EdgeName, FaceName},
     surface::Surface,
     test_support::assert_cancelled_anywhere,
-    topology::{FaceId, Solid},
+    topology::{CrossingCheck, FaceId, Solid},
 };
 
 fn names(solid: &Solid) -> BTreeSet<FaceName> {
@@ -553,6 +555,580 @@ fn a_parallel_cylinder_reaching_past_the_body_is_refused_naming_a_face() {
     );
 }
 
+fn frame_at(x: f64, y: f64, z: f64) -> Plane {
+    Plane::from_frame(Point3::new(x, y, z), Vector3::Z, Vector3::X).unwrap()
+}
+
+fn placed(solid: Solid, x: f64, y: f64, z: f64) -> Solid {
+    solid
+        .transformed(&RigidTransform::translation(Vector3::new(x, y, z)).unwrap())
+        .unwrap()
+}
+
+fn plate_with(feature: Solid, height: f64, operation: BooleanOperation) -> Solid {
+    boolean(
+        &cuboid(Vector3::new(20.0, 20.0, height)),
+        &feature,
+        operation,
+    )
+    .unwrap()
+}
+
+fn round_face(solid: &Solid, kind: fn(&Surface) -> bool) -> FaceId {
+    solid
+        .faces()
+        .find(|(_, face)| kind(face.surface()))
+        .map(|(id, _)| id)
+        .unwrap()
+}
+
+fn is_cone(surface: &Surface) -> bool {
+    matches!(surface, Surface::Cone(_))
+}
+
+fn is_sphere(surface: &Surface) -> bool {
+    matches!(surface, Surface::Sphere(_))
+}
+
+fn is_torus(surface: &Surface) -> bool {
+    matches!(surface, Surface::Torus(_))
+}
+
+fn frustum_volume(height: f64, bottom: f64, top: f64) -> f64 {
+    PI * height / 3.0 * (bottom * bottom + bottom * top + top * top)
+}
+
+fn sphere_cap(radius: f64, height: f64) -> f64 {
+    PI * height * height * (3.0 * radius - height) / 3.0
+}
+
+fn torus_above(major: f64, minor: f64, centre_below: f64) -> f64 {
+    let segment = minor * minor * (centre_below / minor).acos_libm()
+        - centre_below * (minor * minor - centre_below * centre_below).sqrt();
+    2.0 * PI * major * segment
+}
+
+fn round_check(name: &str, result: &Solid, before: &Solid, target: &Surface, expected: f64) {
+    check(name, result, expected);
+
+    assert_eq!(result.find_crossing(), Ok(CrossingCheck::Clear), "{name}");
+    assert_eq!(names(result), names(before), "{name}");
+    assert_eq!(edge_names(result), edge_names(before), "{name}");
+    assert!(
+        result
+            .faces()
+            .any(|(id, _)| face_lies_on(result, id, target)),
+        "{name}: no face lies on the target"
+    );
+}
+
+fn face_lies_on(solid: &Solid, face: FaceId, target: &Surface) -> bool {
+    let definition = solid.face(face).unwrap();
+    let points: Vec<Point3> = loop_edges(solid, face)
+        .into_iter()
+        .filter_map(|edge| solid.edge(edge))
+        .flat_map(|edge| {
+            edge.interval()
+                .split(8)
+                .map(|parameter| edge.curve().point(parameter))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+
+    std::mem::discriminant(definition.surface()) == std::mem::discriminant(target)
+        && !points.is_empty()
+        && points.iter().all(|point| {
+            let on = target.point_at(target.project(*point, None));
+            on.distance(*point) < 1e-7
+        })
+}
+
+fn tapered_cone(x: f64, y: f64, z: f64, radius: f64) -> Surface {
+    let half_angle = (-2.0_f64).atan2_libm(9.0);
+    crate::surface::Cone::new(frame_at(x, y, z), radius, half_angle)
+        .unwrap()
+        .into()
+}
+
+#[test]
+fn a_tapered_boss_onto_a_cone_of_its_angle_beside_its_axis_moves_and_resizes() {
+    let body = plate_with(
+        placed(frustum(4.0, 2.0, 9.0), 10.0, 10.0, 0.0),
+        5.0,
+        BooleanOperation::Union,
+    );
+    let side = round_face(&body, is_cone);
+    let slope = 2.0 / 9.0;
+    let at = |radius: f64, z: f64| radius - slope * z;
+
+    for (x, y, z, radius) in [
+        (12.0, 10.0, 0.0, 4.0),
+        (8.0, 11.0, 0.0, 4.5),
+        (11.0, 9.0, 1.0, 3.5),
+        (13.0, 12.0, -2.0, 3.6),
+    ] {
+        let target = tapered_cone(x, y, z, radius);
+        let name = format!("cone at ({x}, {y}, {z}) of {radius}");
+
+        let result = rounded(&body, &[side], &target);
+
+        let expected = 2000.0 + frustum_volume(4.0, at(radius, 5.0 - z), at(radius, 9.0 - z));
+
+        round_check(&name, &result, &body, &target, expected);
+    }
+}
+
+#[test]
+fn a_tapered_bore_onto_a_cone_of_its_angle_beside_its_axis_moves_and_resizes() {
+    let tool = placed(frustum(4.0, 2.0, 9.0), 10.0, 10.0, -1.0);
+    let plate = plate_with(tool, 5.0, BooleanOperation::Difference);
+    let side = round_face(&plate, is_cone);
+    let slope = 2.0 / 9.0;
+    let at = |radius: f64, z: f64| radius - slope * z;
+
+    for (x, y, z, radius) in [(12.0, 10.0, -1.0, 4.0), (9.0, 8.0, -2.0, 4.5)] {
+        let target = tapered_cone(x, y, z, radius);
+        let name = format!("bore at ({x}, {y}, {z}) of {radius}");
+
+        let result = rounded(&plate, &[side], &target);
+
+        let expected = 2000.0 - frustum_volume(5.0, at(radius, -z), at(radius, 5.0 - z));
+
+        round_check(&name, &result, &plate, &target, expected);
+    }
+}
+
+fn ball(x: f64, y: f64, z: f64, radius: f64) -> Surface {
+    crate::surface::Sphere::new(frame_at(x, y, z), radius)
+        .unwrap()
+        .into()
+}
+
+#[test]
+fn a_dome_onto_a_sphere_of_another_centre_moves_and_resizes() {
+    let body = plate_with(
+        placed(sphere(3.0), 10.0, 10.0, 5.0),
+        5.0,
+        BooleanOperation::Union,
+    );
+    let dome = round_face(&body, is_sphere);
+
+    for (x, y, z, radius) in [
+        (12.0, 9.0, 5.0, 4.0),
+        (8.0, 10.0, 5.0, 2.0),
+        (11.0, 10.0, 4.0, 3.0),
+        (10.0, 12.0, 6.0, 2.5),
+    ] {
+        let target = ball(x, y, z, radius);
+        let name = format!("dome at ({x}, {y}, {z}) of {radius}");
+
+        let result = rounded(&body, &[dome], &target);
+
+        let expected = 2000.0 + sphere_cap(radius, radius + z - 5.0);
+
+        round_check(&name, &result, &body, &target, expected);
+    }
+}
+
+#[test]
+fn a_dimple_onto_a_sphere_of_another_centre_moves_and_resizes() {
+    let plate = plate_with(
+        placed(sphere(3.0), 10.0, 10.0, 5.0),
+        5.0,
+        BooleanOperation::Difference,
+    );
+    let dimple = round_face(&plate, is_sphere);
+
+    for (x, y, z, radius) in [(12.0, 10.0, 5.0, 4.0), (9.0, 11.0, 6.0, 2.5)] {
+        let target = ball(x, y, z, radius);
+        let name = format!("dimple at ({x}, {y}, {z}) of {radius}");
+
+        let result = rounded(&plate, &[dimple], &target);
+
+        let expected = 2000.0 - sphere_cap(radius, radius - z + 5.0);
+
+        round_check(&name, &result, &plate, &target, expected);
+    }
+}
+
+fn ring(x: f64, y: f64, z: f64, major: f64, minor: f64) -> Surface {
+    crate::surface::Torus::new(frame_at(x, y, z), major, minor)
+        .unwrap()
+        .into()
+}
+
+#[test]
+fn a_ring_onto_a_torus_of_its_ring_on_a_parallel_axis_moves_and_takes_its_tube() {
+    let body = plate_with(
+        placed(torus(4.0, 1.5), 10.0, 10.0, 5.0),
+        5.0,
+        BooleanOperation::Union,
+    );
+    let tube = round_face(&body, is_torus);
+
+    for (x, y, z, minor) in [
+        (11.0, 9.0, 5.0, 2.0),
+        (9.0, 10.0, 5.0, 1.0),
+        (11.0, 10.0, 4.5, 1.5),
+        (10.0, 11.0, 5.5, 1.2),
+    ] {
+        let target = ring(x, y, z, 4.0, minor);
+        let name = format!("ring at ({x}, {y}, {z}) of {minor}");
+
+        let result = rounded(&body, &[tube], &target);
+
+        let expected = 2000.0 + torus_above(4.0, minor, 5.0 - z);
+
+        round_check(&name, &result, &body, &target, expected);
+    }
+}
+
+struct Shifting<'a> {
+    kind: &'static str,
+    solid: &'a Solid,
+    face: FaceId,
+    target_at: fn(f64) -> Surface,
+    widest: f64,
+    raised: f64,
+}
+
+#[test]
+fn round_faces_shifted_across_stay_valid_until_they_pass_the_body_s_edge() {
+    let domed = plate_with(
+        placed(sphere(3.0), 10.0, 10.0, 5.0),
+        5.0,
+        BooleanOperation::Union,
+    );
+    let dome = round_face(&domed, is_sphere);
+    let ringed = plate_with(
+        placed(torus(4.0, 1.5), 10.0, 10.0, 5.0),
+        5.0,
+        BooleanOperation::Union,
+    );
+    let tube = round_face(&ringed, is_torus);
+    let tapered = plate_with(
+        placed(frustum(4.0, 2.0, 9.0), 10.0, 10.0, 0.0),
+        5.0,
+        BooleanOperation::Union,
+    );
+    let side = round_face(&tapered, is_cone);
+    let foot = 4.0 - 10.0 / 9.0;
+
+    let cases = [
+        Shifting {
+            kind: "dome",
+            solid: &domed,
+            face: dome,
+            target_at: |x| ball(x, 10.0, 5.0, 3.0),
+            widest: 3.0,
+            raised: sphere_cap(3.0, 3.0),
+        },
+        Shifting {
+            kind: "ring",
+            solid: &ringed,
+            face: tube,
+            target_at: |x| ring(x, 10.0, 5.0, 4.0, 1.5),
+            widest: 5.5,
+            raised: torus_above(4.0, 1.5, 0.0),
+        },
+        Shifting {
+            kind: "cone",
+            solid: &tapered,
+            face: side,
+            target_at: |x| tapered_cone(x, 10.0, 0.0, 4.0),
+            widest: foot,
+            raised: frustum_volume(4.0, foot, 2.0),
+        },
+    ];
+
+    for Shifting {
+        kind,
+        solid,
+        face,
+        target_at,
+        widest,
+        raised,
+    } in cases
+    {
+        for shift in [-8.5, -6.5, -4.25, -1.5, 1.5, 3.5, 4.25, 6.5, 7.5, 8.5] {
+            let target = target_at(10.0 + shift);
+            let name = format!("{kind} shifted by {shift}");
+            let clears = shift.abs() + widest < 9.9;
+
+            let result = replace_faces_onto_round(solid, &[face], &target);
+
+            match result {
+                Ok(result) if clears => {
+                    round_check(&name, &result, solid, &target, 2000.0 + raised);
+                }
+                Err(ReplaceError::Move(MoveError::Invalid { faces, .. })) if !clears => {
+                    assert_eq!(faces.len(), 1, "{name}");
+                }
+                other => panic!("{name}: {:?}", other.map(|_| "a body")),
+            }
+        }
+    }
+}
+
+#[test]
+fn round_faces_shifting_unlike_each_other_are_refused() {
+    let twice = plate_with(
+        placed(sphere(2.0), 15.0, 10.0, 5.0),
+        5.0,
+        BooleanOperation::Union,
+    );
+    let twice = boolean(
+        &twice,
+        &placed(sphere(2.0), 5.0, 10.0, 5.0),
+        BooleanOperation::Union,
+    )
+    .unwrap();
+    let domes: Vec<FaceId> = twice
+        .faces()
+        .filter(|(_, face)| is_sphere(face.surface()))
+        .map(|(id, _)| id)
+        .collect();
+
+    assert_eq!(domes.len(), 2);
+    assert!(matches!(
+        replace_faces_onto_round(&twice, &domes, &ball(10.0, 10.0, 5.0, 2.0)),
+        Err(ReplaceError::ShiftsUnlike(_))
+    ));
+}
+
+fn sloped_cone(frame: Plane, radius: f64, slope: f64) -> Surface {
+    crate::surface::Cone::new(frame, radius, slope.atan_libm())
+        .unwrap()
+        .into()
+}
+
+fn tapered_plate() -> Solid {
+    plate_with(
+        placed(frustum(4.0, 2.0, 9.0), 10.0, 10.0, 0.0),
+        5.0,
+        BooleanOperation::Union,
+    )
+}
+
+#[test]
+fn a_boss_onto_a_coaxial_cone_tapers_to_its_angle() {
+    let body = bossed_plate();
+    let wall = wall_of(&body);
+    let downward =
+        Plane::from_frame(Point3::new(10.0, 10.0, 9.0), Vector3::NEG_Z, Vector3::X).unwrap();
+
+    for (name, target, foot, top) in [
+        (
+            "narrowing",
+            sloped_cone(frame_at(10.0, 10.0, 5.0), 3.5, -0.25),
+            3.5,
+            2.5,
+        ),
+        (
+            "widening",
+            sloped_cone(frame_at(10.0, 10.0, 5.0), 2.5, 0.2),
+            2.5,
+            3.3,
+        ),
+        ("facing down", sloped_cone(downward, 2.5, 0.25), 3.5, 2.5),
+        (
+            "through its own radius",
+            sloped_cone(frame_at(10.0, 10.0, 7.0), 3.0, 0.3),
+            2.4,
+            3.6,
+        ),
+    ] {
+        let result = rounded(&body, &[wall], &target);
+
+        round_check(
+            name,
+            &result,
+            &body,
+            &target,
+            2000.0 + frustum_volume(4.0, foot, top),
+        );
+    }
+}
+
+#[test]
+fn a_bore_onto_a_coaxial_cone_tapers_to_its_angle() {
+    let plate = bored_plate();
+    let wall = wall_of(&plate);
+
+    for (name, target, bottom, top) in [
+        (
+            "widening up",
+            sloped_cone(frame_at(10.0, 10.0, 0.0), 2.5, 0.1),
+            2.5,
+            3.5,
+        ),
+        (
+            "narrowing up",
+            sloped_cone(frame_at(10.0, 10.0, 0.0), 4.0, -0.15),
+            4.0,
+            2.5,
+        ),
+    ] {
+        let result = rounded(&plate, &[wall], &target);
+
+        round_check(
+            name,
+            &result,
+            &plate,
+            &target,
+            4000.0 - frustum_volume(10.0, bottom, top),
+        );
+    }
+}
+
+#[test]
+fn round_faces_tapered_across_a_range_of_angles_stay_valid_or_are_refused() {
+    let bossed = bossed_plate();
+    let boss = wall_of(&bossed);
+    let bored = bored_plate();
+    let bore = wall_of(&bored);
+
+    for slope in [-0.8, -0.7, -0.5, -0.3, -0.1, 0.1, 0.3, 0.6, 1.0] {
+        let target = sloped_cone(frame_at(10.0, 10.0, 5.0), 3.0, slope);
+        let name = format!("boss at a slope of {slope}");
+        let top = 3.0 + 4.0 * slope;
+
+        let result = replace_faces_onto_round(&bossed, &[boss], &target);
+
+        match result {
+            Ok(result) if top > 0.0 => {
+                round_check(
+                    &name,
+                    &result,
+                    &bossed,
+                    &target,
+                    2000.0 + frustum_volume(4.0, 3.0, top),
+                );
+            }
+            Err(ReplaceError::PastApex(face)) if top <= 0.0 => assert_eq!(face, boss),
+            other => panic!("{name}: {:?}", other.map(|_| "a body")),
+        }
+    }
+
+    for slope in [-0.35, -0.25, -0.1, 0.1, 0.4, 0.6, 0.8] {
+        let target = sloped_cone(frame_at(10.0, 10.0, 0.0), 3.0, slope);
+        let name = format!("bore at a slope of {slope}");
+        let (bottom, top) = (3.0, 3.0 + 10.0 * slope);
+
+        let result = replace_faces_onto_round(&bored, &[bore], &target);
+
+        match result {
+            Ok(result) if top > 0.0 && top < 10.0 => {
+                round_check(
+                    &name,
+                    &result,
+                    &bored,
+                    &target,
+                    4000.0 - frustum_volume(10.0, bottom, top),
+                );
+            }
+            Err(ReplaceError::PastApex(face)) if top <= 0.0 => assert_eq!(face, bore),
+            Err(ReplaceError::Move(_)) if top >= 10.0 => {}
+            other => panic!("{name}: {:?}", other.map(|_| "a body")),
+        }
+    }
+}
+
+#[test]
+fn a_tapered_boss_onto_a_coaxial_cylinder_or_cone_of_another_angle_takes_its_angle() {
+    let body = tapered_plate();
+    let side = round_face(&body, is_cone);
+    let square = upright_round(2.5, 10.0, 10.0);
+    let gentler = sloped_cone(frame_at(10.0, 10.0, 5.0), 3.0, -0.1);
+    let steeper = sloped_cone(frame_at(10.0, 10.0, 5.0), 3.2, -0.3);
+
+    let stood = rounded(&body, &[side], &square);
+    let eased = rounded(&body, &[side], &gentler);
+    let sharpened = rounded(&body, &[side], &steeper);
+
+    round_check("square", &stood, &body, &square, 2000.0 + PI * 6.25 * 4.0);
+    round_check(
+        "gentler",
+        &eased,
+        &body,
+        &gentler,
+        2000.0 + frustum_volume(4.0, 3.0, 2.6),
+    );
+    round_check(
+        "steeper",
+        &sharpened,
+        &body,
+        &steeper,
+        2000.0 + frustum_volume(4.0, 3.2, 2.0),
+    );
+}
+
+#[test]
+fn round_targets_no_shift_offset_or_taper_reaches_are_refused_by_what_differs() {
+    let tapered = tapered_plate();
+    let side = round_face(&tapered, is_cone);
+    let steeper_aside = sloped_cone(frame_at(11.0, 10.0, 5.0), 3.0, -0.4);
+    let leaning: Surface = crate::surface::Cone::new(
+        Plane::from_frame(
+            Point3::new(10.0, 10.0, 0.0),
+            Vector3::new(0.2, 0.0, 1.0).normalize(),
+            Vector3::Y,
+        )
+        .unwrap(),
+        4.0,
+        (-2.0_f64).atan2_libm(9.0),
+    )
+    .unwrap()
+    .into();
+    let pointed = sloped_cone(frame_at(10.0, 10.0, 5.0), 2.0, -1.0);
+    let flaring = sloped_cone(frame_at(10.0, 10.0, 5.0), 2.0, 0.15);
+    let ringed = plate_with(
+        placed(torus(4.0, 1.5), 10.0, 10.0, 5.0),
+        5.0,
+        BooleanOperation::Union,
+    );
+    let tube = round_face(&ringed, is_torus);
+    let bossed = bossed_plate();
+    let boss = wall_of(&bossed);
+
+    assert_eq!(
+        replace_faces_onto_round(&tapered, &[side], &steeper_aside),
+        Err(ReplaceError::AngleOffAxis(side))
+    );
+    assert_eq!(
+        replace_faces_onto_round(
+            &bossed,
+            &[boss],
+            &sloped_cone(frame_at(9.0, 10.0, 5.0), 3.0, 0.2)
+        ),
+        Err(ReplaceError::AngleOffAxis(boss))
+    );
+    assert_eq!(
+        replace_faces_onto_round(&tapered, &[side], &leaning),
+        Err(ReplaceError::NotParallel(side))
+    );
+    assert_eq!(
+        replace_faces_onto_round(&tapered, &[side], &pointed),
+        Err(ReplaceError::PastApex(side))
+    );
+    assert_eq!(
+        replace_faces_onto_round(&tapered, &[side], &flaring),
+        Err(ReplaceError::OpensOtherWay(side))
+    );
+    assert_eq!(
+        replace_faces_onto_round(&ringed, &[tube], &ring(10.0, 10.0, 5.0, 5.0, 1.5)),
+        Err(ReplaceError::OtherRing(tube))
+    );
+    assert_eq!(
+        replace_faces_onto_round(&bossed, &[boss], &ball(10.0, 10.0, 5.0, 3.0)),
+        Err(ReplaceError::OtherKind(boss))
+    );
+    assert_eq!(
+        replace_faces_onto_round(&ringed, &[tube], &tapered_cone(10.0, 10.0, 0.0, 4.0)),
+        Err(ReplaceError::OtherKind(tube))
+    );
+}
+
 #[test]
 fn round_targets_refuse_what_no_motion_can_hold() {
     let drum = cylinder(5.0, 10.0);
@@ -561,7 +1137,7 @@ fn round_targets_refuse_what_no_motion_can_hold() {
 
     assert_eq!(
         replace_faces_onto_round(&drum, &[wall], &leaning_round(5.0)),
-        Err(ReplaceError::OffAxis(wall))
+        Err(ReplaceError::NotParallel(wall))
     );
     assert_eq!(
         replace_faces_onto_round(&drum, &[top], &round_surface(7.0, 0.0)),
