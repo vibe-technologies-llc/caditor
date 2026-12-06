@@ -7,7 +7,7 @@ use super::{
     collapse::{Collapses, coedge_faces, loop_edges},
     edge::{offset_edge, pulled_back, reverses},
     merge::{MergeFailure, MergedFaces, merged_faces},
-    pinch::{OffsetCorners, Pinch, pinches, seamed},
+    pinch::{OffsetCorners, Pinch, pinched_holes, pinches, seamed},
     split::{Cluster, Split, parted, split_vertex, stranded},
 };
 use crate::{
@@ -1876,7 +1876,7 @@ pub(super) fn inner_or_cut_through(
     offsets: &Offsets<'_>,
     naming: Naming,
 ) -> Result<Inner, Unbuilt> {
-    let failure = match inner_solid_collapsing(offsets, naming, Collapses::of(offsets)) {
+    let failure = match inner_solid_collapsing(offsets, naming, Collapses::of(offsets), &[]) {
         Err(error) if !matches!(error, ShellError::Cancelled(_)) => error,
         built => return Ok(built?),
     };
@@ -1931,7 +1931,7 @@ fn seamed_solid(
 
     let collapses = Collapses::of(&moved).closing_seams(seamed.seams.clone());
 
-    match inner_solid_collapsing(&moved, naming, collapses) {
+    match inner_solid_collapsing(&moved, naming, collapses, &seamed.bridged) {
         Ok(inner) => Ok(Some(Inner {
             dropped: seamed.dropped(&inner.dropped),
             solid: inner.solid,
@@ -1948,13 +1948,14 @@ pub(super) fn healed_solid(
     let mut collapses = Collapses::of(offsets);
 
     collapses.deleting(deleted);
-    inner_solid_collapsing(offsets, Naming::Kept, collapses)
+    inner_solid_collapsing(offsets, Naming::Kept, collapses, &[])
 }
 
 fn inner_solid_collapsing(
     offsets: &Offsets<'_>,
     naming: Naming,
     mut collapses: Collapses,
+    bridged: &[[FaceId; 2]],
 ) -> Result<Inner, ShellError> {
     let solid = offsets.solid;
 
@@ -1965,6 +1966,12 @@ fn inner_solid_collapsing(
     }
 
     let mut layout = settled_layout(offsets, &mut collapses)?;
+
+    if let Some(pinch) = pinched_holes(offsets, &collapses, &layout).first() {
+        return Err(ShellError::walls_at(
+            pinch.faces(solid).into_iter().take(NAMED_WALL_FACES),
+        ));
+    }
 
     let placed = place_edges(offsets, &collapses, &mut layout)?;
     let slits: BTreeSet<usize> = layout
@@ -2009,6 +2016,7 @@ fn inner_solid_collapsing(
         .splits
         .values()
         .flat_map(|split| split.seams.iter().copied())
+        .chain(bridged.iter().copied())
         .collect();
     let mut plan = layout.plan;
 

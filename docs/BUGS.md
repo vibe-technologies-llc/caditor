@@ -66,29 +66,31 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   plugs 5e-6 off at every angle and for walls just clear of the bore's. A
   combine failing `NonManifold` names no place, whatever the reason, since
   `CombineCause::Edgewise` drops the kernel's `BooleanSite`.
-- [medium · hard] Shell refuses as `EdgeCollapses`, at large thicknesses, two roof corners whose
-  hollow changes shape. Three gables crossing at one point (10 wide, ridges 9 high at (5, 5),
-  shoulders 6, 5 and 4, the second and third turned 60 degrees either way about the ridge point)
-  shell up to 2.9, but from about 2.95 the valley between the two steeper gables is taken to
-  shrink to nothing, though in the hand-offset hollow it still runs 1.2 long from the gentlest
-  gable's wall to the middle gable's eave. A cross gable whose ridge meets the main ridge at its
-  height and ends just past it (main gable 10 wide along y, shoulder 6, ridge 9; cross gable
-  shoulder 5, ridge 9, from x = 3 to 15) shells up to 1.67, its stub an island on the back roof
-  inside, but from 1.68 the stub sinks wholly under the main roof inside: its end and its two
+- [medium · hard] Shell refuses, at large thicknesses, three roof corners whose hollow changes
+  shape, and comes out slightly off the hand-offset hollow on one of them before refusing it. Three
+  gables crossing at one point (10 wide, ridges 9 high at (5, 5), shoulders 6, 5 and 4, the second
+  and third turned 60 degrees either way about the ridge point) shell up to 2.9, but from about 2.4
+  the hand-offset hollow gains a sliver of the gentlest gable's roof and wall between the two
+  steeper gables (their valley then starts at that wall, 1.3 long to the middle gable's eave at 3),
+  which the shell never makes: the shelled volume falls short of the hand offset's (by 0.0006 at
+  2.5, 0.008 at 2.7, 0.03 at 2.9, within the test's tolerance), and from about 2.95 the valley is
+  taken to shrink to nothing, refused as `EdgeCollapses`. A cross gable whose ridge meets the main
+  ridge at its height and ends just past it (main gable 10 wide along y, shoulder 6, ridge 9; cross
+  gable shoulder 5, ridge 9, from x = 3 to 15) shells up to 1.67, its stub an island on the back
+  roof inside, but from 1.68 the stub sinks wholly under the main roof inside: its end and its two
   roofs would have to leave the hollow together, closing to a point beyond a split corner, which
-  `collapse.rs` never does, so its valley is named as shrinking to nothing. The limits left
-  beside them, more than `MAX_SPLIT_FACES` (64) faces, a cycle no reading fits, more than
-  `MOST_CHORDS` (10) chords between faces of one plane and more than `MOST_READINGS` (16)
+  `collapse.rs` never does, so its valley is named as shrinking to nothing. A cross gable ending
+  inside the main roof with its ridge just below the main ridge's height (main gable shoulder 5,
+  ridge 9; cross gable shoulder 6, ridge 8.9, from x = 3 to 15) shells up to 1.99, its ridge running
+  on through the main ridge past 0.8 with the back roof's hole bridged (`shell/pinch/bridge.rs`),
+  but from 2 its end lies past the main ridge inside: the end face crosses over to the front roof
+  and the hole closes, the stub's roofs joining the cross roofs, which no seam does, so it is
+  refused as `Walls` naming the roofs up to 2.2 and as `EdgeCollapses` beyond, where the stub sinks
+  wholly under the back roof
+  (`a_cross_gable_ending_inside_the_main_roof_below_its_ridge_never_shells_into_crossing_walls`).
+  The limits left beside them, more than `MAX_SPLIT_FACES` (64) faces, a cycle no reading fits, more
+  than `MOST_CHORDS` (10) chords between faces of one plane and more than `MOST_READINGS` (16)
   groupings of its planes, no plausible part has been found to reach yet.
-- [medium · hard] Shell refuses, as `Walls` naming the roofs, a cross gable ending inside the main
-  roof with its ridge just below the main ridge's height once their walls swap heights inside
-  (main gable 10 wide along y, shoulder 5, ridge 9; cross gable shoulder 6, ridge 8.9, from x = 3
-  to 15, refused from a thickness of 1 to 2), and at 1.8 returns a body one of whose walls
-  crosses itself near (5, 5.21, 6.69), which `find_crossing` finds. The cross roof's notch in the
-  main roof is a hole of that face, and the seam that lets crossing ridges swap
-  (`shell/pinch.rs`) cannot open a hole, since an edge one face uses on both sides is invalid;
-  the face would need parting by a second seam that never vanishes, or by a slit as a split corner
-  now parts a face coming round twice (`split/slit.rs`).
 - [medium · hard] An edge ending at a corner earlier fillets made is refused, or meets them along
   a crease, where no ball rolls on along the seam between them (`blend/seam.rs`). A chamfer of a
   boss's upright whose foot an earlier fillet rounded is `UnsupportedEnd` at its foot, the refusal

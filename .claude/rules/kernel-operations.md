@@ -1128,29 +1128,42 @@ paths:
     between the back roof and the end wall. Rerouting is tried only after a refusal, and when it
     fails too the first `Corner` is reported.
   - a settled layout whose inner solid cannot be built is searched for pinches (`pinch.rs`): a
-    corner of a flat one-loop face whose offset passes across a straight edge of the same face,
+    corner of a flat face whose offset passes across a straight edge of the same face's outer loop,
     from one side of the edge's line to the other, its foot inside the edge both before and after
-    (`pinches`). That is where two crossing ridges or valleys of nearly equal height swap inside:
-    the lower ridge's ends stop on the higher one's roof, and as their walls sink at different
-    rates those ends pass through the other ridge. The body is rebuilt with each such edge cut
-    at the mean foot of the corners crossing it and a seam from each corner to the cut, parting
-    its face into pieces of one name and surface (`seamed`, through `Plan::build_placed` so each
-    piece maps back to its face), the offsets carried over (`Offsets::onto`) and the seams made
-    to vanish (`Collapses::closing_seams`). The corners and the cut then form one cluster split
-    as the crossing of equal ridges is: inside, the ridge that ends up higher runs on through the
-    crossing, the other ridge's roofs are each parted by it into two faces of one name, and the
-    pieces of the planes glued across merge. A seam cannot open a hole (an edge a face uses twice
-    is invalid), so a corner on an inner loop is never seamed. When the rebuilt body fails too, a
-    `Walls` refusal names the first pinch's faces: the crossed edge's two and those at its corner.
-- A pinch whose corners all lie on one face is the cavity dividing: a wall's offset (the floor of
-  a groove) passes the face beyond the crossed edge (the bottom), so the cavity splits into
-  chambers. `Hollowing::inner` then builds the inner solid again with that face offset outward as
-  an opened one is, and subtracts its wall back as a prism of its outline reaching from beyond the
-  opening to the thickness (`opening_behind`), named after the face, round after round while new
-  such faces appear. The face must be flat, closed, of no void, with every edge sharp and convex,
-  no face leaning over it and no smooth edge to a closed face (`walled_off`), where its wall
-  bounds the cavity across its whole outline. A block crossed by two V-grooves and shelled closed
-  thicker than the floor below them keeps one cavity per chamber.
+    (`pinches`); on a face with holes only the holes' corners count. That is where two crossing
+    ridges or valleys of nearly equal height swap inside: the lower ridge's ends stop on the higher
+    one's roof, and as their walls sink at different rates those ends pass through the other ridge.
+    The body is rebuilt with each such edge cut at the mean foot of the corners crossing it and a
+    seam from each corner to the cut, parting its face into pieces of one name and surface
+    (`seamed`, through `Plan::build_placed` so each piece maps back to its face), the offsets
+    carried over (`Offsets::onto`) and the seams made to vanish (`Collapses::closing_seams`). The
+    corners and the cut then form one cluster split as the crossing of equal ridges is: inside, the
+    ridge that ends up higher runs on through the crossing, the other ridge's roofs are each parted
+    by it into two faces of one name, and the pieces of the planes glued across merge. A seam from a
+    hole's corner joins the hole to the outer loop, which alone would be a slit the face uses on
+    both sides, invalid in a solid; so the face is also parted by a bridge, a second seam from
+    another corner of the hole to the nearest corner of the outer loop it reaches inside the face
+    without touching an edge or another seam (`pinch/bridge.rs`, every edge of the face straight).
+    The bridge never vanishes, and the built inner solid merges the two pieces across it
+    (`Seamed::bridged`, `merge.rs`): a cross gable ending inside the main roof with its ridge just
+    below the main ridge's height pokes its end out of the back roof, a hole of that roof, and
+    inside, once its ridge stands higher, runs on through the main ridge, the hole opening through
+    the ridge into a notch of the back roof and the front roof parted in two. A hole's corner
+    crossing the outer loop is never built as it is: the hole would leave its face and the wall
+    cross itself (the plain build may still validate), so the plain inner solid is refused there
+    (`pinched_holes`) and the seamed one tried. When the rebuilt body fails too, a `Walls` refusal
+    names the first pinch's faces: the crossed edge's two and those at its corner, or only the faces
+    whose holes cross when no other corner does (a boss moved past the plate's edge names the
+    plate's top).
+- A pinch whose corners all lie on one face, none on a hole, is the cavity dividing: a wall's offset
+  (the floor of a groove) passes the face beyond the crossed edge (the bottom), so the cavity splits
+  into chambers. `Hollowing::inner` then builds the inner solid again with that face offset outward
+  as an opened one is, and subtracts its wall back as a prism of its outline reaching from beyond
+  the opening to the thickness (`opening_behind`), named after the face, round after round while new
+  such faces appear. The face must be flat, closed, of no void, with every edge sharp and convex, no
+  face leaning over it and no smooth edge to a closed face (`walled_off`), where its wall bounds the
+  cavity across its whole outline. A block crossed by two V-grooves and shelled closed thicker than
+  the floor below them keeps one cavity per chamber.
 - An opened face with no smooth edge to a closed face is offset outward by the largest thickness
   (`Walls::reach`), so the inner solid passes through it and the body needs room only across its
   walls; the attempt counts only when every

@@ -1,3 +1,5 @@
+mod bridge;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use caditor_geometry::{Point3, Vector3};
@@ -12,7 +14,8 @@ use crate::{
     naming::EdgeName,
     sense::Sense,
     surface::Surface,
-    topology::{EdgeId, FaceId, Pcurve, Solid, VertexId},
+    tolerance::LINEAR_RESOLUTION,
+    topology::{EdgeId, FaceId, LoopId, Pcurve, Solid, VertexId},
 };
 
 pub(super) trait OffsetCorners {
@@ -26,8 +29,20 @@ pub(super) struct Pinch {
     tips: BTreeSet<(FaceId, VertexId)>,
 }
 
+fn holed(solid: &Solid, face: FaceId) -> bool {
+    solid
+        .face(face)
+        .is_some_and(|face| !face.inner_loops().is_empty())
+}
+
 impl Pinch {
     pub(super) fn faces(&self, solid: &Solid) -> Vec<FaceId> {
+        if self.tips.iter().all(|(face, _)| holed(solid, *face)) {
+            let holes: BTreeSet<FaceId> = self.tips.iter().map(|(face, _)| *face).collect();
+
+            return holes.into_iter().collect();
+        }
+
         let mut faces = coedge_faces(solid, self.edge);
 
         if let Some((_, tip)) = self.tips.first() {
@@ -51,7 +66,7 @@ impl Pinch {
     pub(super) fn through(&self, solid: &Solid) -> Option<FaceId> {
         let (tip_face, _) = self.tips.first()?;
 
-        if self.tips.iter().any(|(face, _)| face != tip_face) {
+        if holed(solid, *tip_face) || self.tips.iter().any(|(face, _)| face != tip_face) {
             return None;
         }
         coedge_faces(solid, self.edge)
@@ -64,6 +79,7 @@ pub(super) struct Seamed {
     pub solid: Solid,
     pub source: BTreeMap<FaceId, FaceId>,
     pub seams: BTreeSet<EdgeId>,
+    pub bridged: Vec<[FaceId; 2]>,
 }
 
 impl Seamed {
@@ -119,11 +135,8 @@ fn crosses(normal: Vector3, [original, offset]: [&Segment; 2], [tip, moved]: [Po
         && offset.spans(moved)
 }
 
-fn loop_corners(solid: &Solid, face: FaceId) -> Option<Vec<(VertexId, [EdgeId; 2])>> {
-    let [only] = solid.face(face)?.loops() else {
-        return None;
-    };
-    let coedges = solid.face_loop(*only)?.coedges();
+fn loop_corners(solid: &Solid, face_loop: LoopId) -> Option<Vec<(VertexId, [EdgeId; 2])>> {
+    let coedges = solid.face_loop(face_loop)?.coedges();
     let mut corners = Vec::with_capacity(coedges.len());
 
     for (index, coedge) in coedges.iter().enumerate() {
@@ -145,14 +158,24 @@ fn tips_across(
     face: FaceId,
 ) -> Option<Vec<(EdgeId, VertexId)>> {
     let solid = offsets.solid;
-    let Surface::Plane(plane) = solid.face(face)?.surface() else {
+    let definition = solid.face(face)?;
+    let Surface::Plane(plane) = definition.surface() else {
         return None;
     };
     let normal = plane.frame().normal();
-    let corners = loop_corners(solid, face)?;
+
+    let outline = loop_corners(solid, definition.outer_loop()?)?;
+    let corners = match definition.inner_loops() {
+        [] => outline.clone(),
+        holes => holes
+            .iter()
+            .map(|hole| loop_corners(solid, *hole))
+            .collect::<Option<Vec<_>>>()?
+            .concat(),
+    };
     let mut tips = Vec::new();
 
-    for (_, [edge, _]) in &corners {
+    for (_, [edge, _]) in &outline {
         let definition = solid.edge(*edge)?;
         let beyond = coedge_faces(solid, *edge)
             .into_iter()
@@ -188,15 +211,16 @@ fn tips_across(
     Some(tips)
 }
 
-pub(super) fn pinches(
+fn gathered(
     offsets: &Offsets<'_>,
     collapses: &Collapses,
     placed: &impl OffsetCorners,
+    holed_only: bool,
 ) -> Vec<Pinch> {
     let mut tips: BTreeMap<EdgeId, BTreeSet<(FaceId, VertexId)>> = BTreeMap::new();
 
-    for (face, _) in offsets.solid.faces() {
-        if collapses.contains(face) {
+    for (face, definition) in offsets.solid.faces() {
+        if collapses.contains(face) || (holed_only && definition.inner_loops().is_empty()) {
             continue;
         }
         for (edge, tip) in tips_across(offsets, collapses, placed, face).unwrap_or_default() {
@@ -208,12 +232,39 @@ pub(super) fn pinches(
         .collect()
 }
 
+pub(super) fn pinches(
+    offsets: &Offsets<'_>,
+    collapses: &Collapses,
+    placed: &impl OffsetCorners,
+) -> Vec<Pinch> {
+    gathered(offsets, collapses, placed, false)
+}
+
+pub(super) fn pinched_holes(
+    offsets: &Offsets<'_>,
+    collapses: &Collapses,
+    placed: &impl OffsetCorners,
+) -> Vec<Pinch> {
+    gathered(offsets, collapses, placed, true)
+}
+
 #[derive(Clone)]
 struct Walked {
     edge: usize,
     sense: Sense,
     to: usize,
     pcurve: Option<Pcurve>,
+}
+
+impl Walked {
+    fn seam(edge: usize, sense: Sense, to: usize) -> Self {
+        Self {
+            edge,
+            sense,
+            to,
+            pcurve: None,
+        }
+    }
 }
 
 fn cut_point(solid: &Solid, pinch: &Pinch) -> Option<Point3> {
@@ -253,18 +304,70 @@ fn cut_along(loops: &mut Vec<Vec<Walked>>, seam: usize, [tip, at]: [usize; 2]) -
 
     let mut towards_at = following(&chain, into_tip, into_at);
     let mut towards_tip = following(&chain, into_at, into_tip);
-    let walked = |sense: Sense, to: usize| Walked {
-        edge: seam,
-        sense,
-        to,
-        pcurve: None,
-    };
 
-    towards_at.push(walked(Sense::Reversed, tip));
-    towards_tip.push(walked(Sense::Same, at));
+    towards_at.push(Walked::seam(seam, Sense::Reversed, tip));
+    towards_tip.push(Walked::seam(seam, Sense::Same, at));
     loops.push(towards_at);
     loops.push(towards_tip);
     Some(())
+}
+
+fn rotated(chain: &[Walked], last: usize) -> Vec<Walked> {
+    chain
+        .iter()
+        .skip(last + 1)
+        .chain(chain.iter().take(last + 1))
+        .cloned()
+        .collect()
+}
+
+fn joined(loops: &mut Vec<Vec<Walked>>, seam: usize, [tip, at]: [usize; 2]) -> Option<()> {
+    let hole = loops
+        .iter()
+        .position(|chain| ending(chain, tip).is_some())?;
+    let outer = loops.iter().position(|chain| ending(chain, at).is_some())?;
+
+    if hole == outer {
+        return None;
+    }
+
+    let (around, within) = (loops.get(outer)?, loops.get(hole)?);
+    let mut chain = rotated(around, ending(around, at)?);
+
+    chain.push(Walked::seam(seam, Sense::Reversed, tip));
+    chain.extend(rotated(within, ending(within, tip)?));
+    chain.push(Walked::seam(seam, Sense::Same, at));
+    loops.swap_remove(hole.max(outer));
+    loops.swap_remove(hole.min(outer));
+    loops.insert(0, chain);
+    Some(())
+}
+
+fn bridged(
+    plan: &mut Plan,
+    surface: &Surface,
+    loops: &mut Vec<Vec<Walked>>,
+    cut: &mut Vec<[usize; 2]>,
+    name: EdgeName,
+) -> Option<[Point3; 2]> {
+    let across = bridge::bridge(plan, surface, loops, cut)?;
+    let first = cut.iter().position(|[tip, _]| {
+        loops
+            .get(1)
+            .is_some_and(|hole| ending(hole, *tip).is_some())
+    })?;
+    let [tip, at] = cut.remove(first);
+
+    let seam = plan.line(tip, at, name).ok()?;
+
+    joined(loops, seam, [tip, at])?;
+
+    let [from, to] = across;
+
+    let kept = plan.line(from, to, name).ok()?;
+
+    cut_along(loops, kept, across)?;
+    Some([plan.point(from)?, plan.point(to)?])
 }
 
 fn planned(chain: &[Walked]) -> Vec<PlanCoedge> {
@@ -326,6 +429,7 @@ pub(super) fn seamed(solid: &Solid, pinches: &[Pinch]) -> Option<Seamed> {
     }
 
     let mut origins = Vec::new();
+    let mut bridges: Vec<[Point3; 2]> = Vec::new();
 
     for (id, face) in solid.faces() {
         let mut loops: Vec<Vec<Walked>> = Vec::with_capacity(face.loops().len());
@@ -369,13 +473,26 @@ pub(super) fn seamed(solid: &Solid, pinches: &[Pinch]) -> Option<Seamed> {
 
         let faces = match seams.get(&id) {
             Some(cut) => {
-                if loops.len() != 1 || !matches!(face.surface(), Surface::Plane(_)) {
+                if !matches!(face.surface(), Surface::Plane(_)) {
                     return None;
                 }
-                for ends in cut {
-                    let [tip, at] = *ends;
 
-                    let seam = plan.line(tip, at, EdgeName::seam(face.name())).ok()?;
+                let name = EdgeName::seam(face.name());
+                let mut cut = cut.clone();
+
+                match loops.len() {
+                    1 => {}
+                    2 => bridges.push(bridged(
+                        &mut plan,
+                        face.surface(),
+                        &mut loops,
+                        &mut cut,
+                        name,
+                    )?),
+                    _ => return None,
+                }
+                for [tip, at] in cut {
+                    let seam = plan.line(tip, at, name).ok()?;
 
                     cut_along(&mut loops, seam, [tip, at])?;
                 }
@@ -402,19 +519,39 @@ pub(super) fn seamed(solid: &Solid, pinches: &[Pinch]) -> Option<Seamed> {
         .filter_map(|(piece, index)| Some((piece, *origins.get(index)?)))
         .collect();
 
-    let seams = built
-        .edges()
-        .filter(|(edge, _)| {
-            let [first, second] = coedge_faces(&built, *edge)[..] else {
-                return false;
-            };
-            first != second && source.get(&first) == source.get(&second)
-        })
-        .map(|(edge, _)| edge)
-        .collect();
+    let mut seams = BTreeSet::new();
+    let mut bridged = Vec::new();
+
+    for (edge, definition) in built.edges() {
+        let [first, second] = coedge_faces(&built, edge)[..] else {
+            continue;
+        };
+
+        if first == second || source.get(&first) != source.get(&second) {
+            continue;
+        }
+
+        let ends = [definition.start(), definition.end()]
+            .map(|vertex| built.vertex(vertex).map(|vertex| vertex.point()));
+        let bridging = bridges.iter().any(|bridge| match ends {
+            [Some(start), Some(end)] => {
+                let near = |a: Point3, b: Point3| a.distance(b) <= LINEAR_RESOLUTION;
+                let [from, to] = *bridge;
+                (near(start, from) && near(end, to)) || (near(start, to) && near(end, from))
+            }
+            _ => false,
+        });
+
+        if bridging {
+            bridged.push([first, second]);
+        } else {
+            seams.insert(edge);
+        }
+    }
     Some(Seamed {
         solid: built,
         source,
         seams,
+        bridged,
     })
 }

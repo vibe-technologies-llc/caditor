@@ -267,7 +267,7 @@ fn walls_passing_each_other_where_they_cannot_be_rebuilt_are_named() {
         )
     };
 
-    let error = shell(&tee, &[], 1.0, 70).unwrap_err();
+    let error = shell(&tee, &[], 2.1, 70).unwrap_err();
 
     let ShellError::Walls { faces, .. } = &error else {
         panic!("refused as {error:?}");

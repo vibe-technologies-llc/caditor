@@ -278,3 +278,111 @@ fn a_cross_gable_ending_past_the_main_ridge_and_above_it_shells_where_its_walls_
 
     tee.shells(&[0.3, 0.5, 1.0, 1.5, 1.8]);
 }
+
+#[test]
+fn a_cross_gable_ending_inside_the_main_roof_below_its_ridge_runs_on_through_it_once_higher_inside()
+{
+    let tee = Tee {
+        main: (5.0, 9.0),
+        cross: (6.0, 8.9),
+    };
+    let thicknesses = [0.3, 0.5, 0.9, 1.0, 1.3, 1.5, 1.8, 1.99];
+
+    let body = tee.shells(&thicknesses);
+
+    let back_roof = face_facing(&body, roof_normal(5.0, 9.0, -1.0), RIDGE);
+    let front_roof = face_facing(&body, roof_normal(5.0, 9.0, 1.0), RIDGE);
+
+    let [back_name, front_name] =
+        [back_roof, front_roof].map(|face| FaceName::shell(70, body.face(face).unwrap().name()));
+
+    assert_eq!(
+        body.face(back_roof).unwrap().loops().len(),
+        2,
+        "the cross gable's end pokes out of the back roof, a hole in it"
+    );
+
+    for thickness in thicknesses {
+        let result = shell(&body, &[], thickness, 70).unwrap();
+
+        let walls = |name: FaceName| -> Vec<&Face> {
+            result
+                .faces()
+                .filter(|(_, face)| face.name() == name)
+                .map(|(_, face)| face)
+                .collect()
+        };
+        let (back, front) = (walls(back_name), walls(front_name));
+
+        let [_, main_ridge, _] = inset_roof(5.0, 9.0, thickness);
+        let [_, cross_ridge, _] = inset_roof(6.0, 8.9, thickness);
+
+        let crossed_over = cross_ridge.1 > main_ridge.1;
+
+        assert_eq!(crossed_over, thickness > 0.5, "thickness {thickness}");
+        assert_eq!(
+            back.len(),
+            1,
+            "thickness {thickness}: the back roof's wall is one face"
+        );
+        assert_eq!(
+            back[0].loops().len(),
+            if crossed_over { 1 } else { 2 },
+            "thickness {thickness}: the hole opens into the notch once the cross ridge passes over the main one"
+        );
+        assert_eq!(
+            front.len(),
+            if crossed_over { 2 } else { 1 },
+            "thickness {thickness}: the front roof is parted by the cross ridge running on"
+        );
+
+        let ridge_through = if crossed_over {
+            let on_ridge = |x: f64| Point3::new(x, cross_ridge.0, cross_ridge.1);
+            [on_ridge(4.0 + thickness / 2.0), on_ridge(6.0)]
+        } else {
+            let on_ridge = |y: f64| Point3::new(main_ridge.0, y, main_ridge.1);
+            [on_ridge(3.0), on_ridge(7.0)]
+        };
+
+        assert!(
+            runs_through(&result, ridge_through),
+            "thickness {thickness}: the ridge higher inside runs on through the crossing"
+        );
+    }
+}
+
+#[test]
+fn a_cross_gable_ending_inside_the_main_roof_below_its_ridge_never_shells_into_crossing_walls() {
+    let tee = Tee {
+        main: (5.0, 9.0),
+        cross: (6.0, 8.9),
+    };
+    let body = tee.gables(0.0, 0.0);
+    let floor = face_facing(&body, Vector3::NEG_Z, Point3::ZERO);
+    let thicknesses = (1..=30)
+        .map(|step| f64::from(step) / 10.0)
+        .chain([1.95, 1.99, 2.01]);
+
+    for thickness in thicknesses {
+        for opened in [true, false] {
+            let name = format!("thickness {thickness}, floor opened {opened}");
+            let open: &[FaceId] = if opened { &[floor] } else { &[] };
+
+            match shell(&body, open, thickness, 70) {
+                Ok(result) => {
+                    assert_eq!(result.validate(), Ok(()), "{name}");
+                    assert_eq!(result.find_crossing(), Ok(CrossingCheck::Clear), "{name}");
+                    assert!(thickness < 2.0, "{name}: shelled past the bridged range");
+                }
+                Err(error) => assert!(
+                    thickness >= 2.0
+                        && matches!(
+                            error,
+                            ShellError::Walls { .. } | ShellError::EdgeCollapses(_)
+                        ),
+                    "{name}: {error:?}"
+                ),
+            }
+        }
+    }
+}
