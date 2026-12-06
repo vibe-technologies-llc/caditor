@@ -230,8 +230,28 @@ paths:
     two faces of one solid meet only at a vertex, as in `find_crossing`), heads out through that
     bound at no distance, so it ends there rather than failing `Unfollowable`.
   - A step that collapses where the branch runs off a bounded surface ends on the boundary ahead,
-    at a pole (a cone apex on the other surface) ends there; otherwise it, and a branch longer than
-    the step cap, fails as `Unfollowable`.
+    at a pole (a cone apex on the other surface) ends there. Otherwise, where the normals' sine is
+    at most `HAIRPIN_SINE` (1e-4), the branch may be turning back in a hairpin tighter than its
+    steps can follow, and it hops to the other arm (`hairpin_hop`): from the latest contact where
+    that arm lies twice the sine's share along the separation form's steepest bend over that bend
+    away (`SeparationForm::steepest_bend`, at most `MAX_HOP`, eight resolutions), solved on the
+    plane square to the heading through the contact from that far across, heading back against it,
+    and with the chord between them within `HOP_STRAY` (a tenth of the resolution) of both
+    surfaces; at most `MAX_HOPS` times a march. A sphere lying along a torus's inner equator 1.9e-6
+    off its axis (survey seed 4092) overlaps it in a lens 12 long whose ends turn back in hairpins
+    6.4e-7 across, where the surfaces lie within 1e-12 of each other; steps short enough to turn
+    there were shorter than the contacts' scatter, and every march collapsed. The lens is one
+    loop, hopped at both ends, as it is 1.3e-5 off (seed 1963), where its ends turn 4e-6 across and
+    are followed. In-plane offsets under about 1e-6, a lens shallower than the resolution, still
+    fail `Split`. Any other collapsed step, and a branch longer than the step cap, fails as
+    `Unfollowable`.
+  - Contacts settle by the normals' sine: `refine_contact` stops at a gap of `NOISE_FLOOR` (1e-13)
+    of the coordinates' scale where the sine is at least `SHARP_SINE` (1e-3), and below it at that
+    floor times the sine over `SHARP_SINE`, no lower than `ROUNDING` (four ulps), since a gap g at
+    sine s leaves the contact g/s across the curve: 3e-7 at the lens's hairpins above. A step lands
+    only on a contact on both surfaces within `MET_GAP` (`Tracer::on_both`), never on a near miss
+    the solver stopped at within `CONTACT_ACCEPT` (1e-7): past the lens's ends the surfaces stay
+    within 1e-7 of each other for 0.2 along the equator, and steps landing there collapsed.
   - A step is accepted only when the points at a quarter, half and three quarters of its chord (on
     planes normal to the heading) lie within `MAX_SAGITTA` of the chord, so a step cannot jump
     across the neck between two nearby branches (the middle alone missed a jump between the tips

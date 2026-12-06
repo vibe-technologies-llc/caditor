@@ -521,7 +521,14 @@ paths:
   every face it touches, which must agree. A face whose surface passes through the point but which
   ends short of it (`exactly_inside_face` false) says nothing and is left out, so a strip one to two
   resolutions wide beside a coincident face (a block 1.5e-6 proud of a plate it is flush with
-  behind) is judged by the face it stands off. A fragment every sample of which touches a face of
+  behind) is judged by the face it stands off. Off the surface too, a touched face ending short of
+  the point is left out whenever another touched face holds the point's foot exactly inside it
+  (`TouchedSide::within`): beside a convex edge the point lies inside the plane of a face that
+  ends there and outside the face it stands over. A hollow cuboid's edge skimming 6.7e-7 above an
+  extruded spline's bottom edge (survey seed 4879) leaves on the bottom a triangle 1.3e-6 by
+  3.8e-6 between the lines where the cuboid's two faces at that edge cross it, 2.4e-7 outside one
+  face and inside the plane of the other beyond where it ends; both counted, the triangle read
+  `Ambiguous` in every operation. A fragment every sample of which touches a face of
   the other solid lying within the resolution of it, exactly inside that face and with normals
   within `LYING_ALONG_SINE` (1e-2) of parallel (`lying_along`; the surfaces differ, so the sample is
   not coincident) is coincident with the sense of those normals: first, before the deepest points,

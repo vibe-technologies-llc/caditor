@@ -2444,6 +2444,47 @@ fn an_extruded_spline_turned_a_hair_inside_a_hollow_cuboid_combines() {
 }
 
 #[test]
+fn a_hollow_cuboid_edge_skimming_an_extruded_spline_bottom_combines_or_is_refused_as_an_edge_contact()
+ {
+    let spline = crate::fixtures::extruded_spline(5.0);
+    let axis = Vector3::new(-0.170717987798364, -0.08126232713712112, 0.3345025739773808);
+    let offset = (
+        6.817615106521294e-5,
+        -2.0671151667934307e-5,
+        4.298733782432269e-6,
+    );
+
+    let hollow = moved(
+        rotated(
+            crate::fixtures::hollow_cuboid(10.0, 4.0),
+            axis,
+            1.5549317001437857,
+        ),
+        offset,
+    );
+    let spline_volume = exact_volume(&spline);
+
+    let common = run(&spline, &hollow, BooleanOperation::Intersection);
+
+    assert_eq!(common.validate(), Ok(()));
+
+    let shared = exact_volume(&common);
+
+    assert!(shared > 0.0);
+
+    check_valid(
+        "union",
+        &run(&spline, &hollow, BooleanOperation::Union),
+        spline_volume + 936.0 - shared,
+    );
+
+    assert!(matches!(
+        boolean(&spline, &hollow, BooleanOperation::Difference),
+        Err(BooleanError::NonManifold(_))
+    ));
+}
+
+#[test]
 fn extruded_splines_turned_over_each_other_combine() {
     let first = crate::fixtures::extruded_spline(5.0);
     let axis = Vector3::new(
@@ -3462,6 +3503,31 @@ fn a_sphere_lying_along_a_torus_inner_equator_slightly_off_its_axis_combines() {
 
     let placed = moved(
         rotated(crate::fixtures::torus(6.0, 2.0), axis, 2.6184948483327046),
+        offset,
+    );
+
+    check_every_operation(
+        "sphere along a torus's inner equator",
+        &ball,
+        &placed,
+        (ball_volume, torus_volume),
+    );
+}
+
+#[test]
+fn a_sphere_lying_along_a_torus_inner_equator_a_resolution_off_its_axis_combines() {
+    let ball = sphere(4.0);
+    let ball_volume = 256.0 * PI / 3.0;
+    let torus_volume = 2.0 * PI * PI * 6.0 * 4.0;
+    let axis = Vector3::new(-0.9181167155837835, 0.75498709767464, 0.35812337638417335);
+    let offset = (
+        2.0622975953761068e-6,
+        2.2387589739256264e-6,
+        2.220531834869859e-6,
+    );
+
+    let placed = moved(
+        rotated(crate::fixtures::torus(6.0, 2.0), axis, 1.474621752931982),
         offset,
     );
 

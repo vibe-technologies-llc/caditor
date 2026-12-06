@@ -7,9 +7,9 @@ use crate::{
     intersect::{
         IntersectionError, SurfacePatch, boxes_overlap, parameter_slack,
         solve::{
-            Constraint, Contact, Coordinate, bracket_reachable_root, carried_on_plane,
-            closest_approach, contact_direction, nearest_turn, parallel_normals, refine_contact,
-            refine_on_plane, uv_direction,
+            Constraint, Contact, Coordinate, SeparationForm, bracket_reachable_root,
+            carried_on_plane, closest_approach, contact_direction, contact_normals, nearest_turn,
+            parallel_normals, refine_contact, refine_on_plane, uv_direction,
         },
         surface_surface::{
             Raw, RawCurve, RawPoint,
@@ -49,6 +49,10 @@ const MAX_ARC_TO_CHORD: f64 = 2.0;
 const EXIT_BISECTIONS: usize = 48;
 const PERIOD_SLACK: f64 = 1e-9;
 const TOUCH_SLACK: f64 = 0.1;
+const HAIRPIN_SINE: f64 = 1e-4;
+const MAX_HOP: f64 = 8.0 * LINEAR_RESOLUTION;
+const HOP_STRAY: f64 = 0.1 * LINEAR_RESOLUTION;
+const MAX_HOPS: usize = 8;
 
 #[derive(Clone, Copy, Debug)]
 struct Seed {
@@ -522,7 +526,11 @@ impl<'a> Tracer<'a> {
                 let correction = contact.point.distance(predicted);
                 let moved = contact.point.distance(current.point);
 
-                if correction > MAX_CORRECTION * h || moved < 0.5 * h || turn > MAX_TURN {
+                if correction > MAX_CORRECTION * h
+                    || moved < 0.5 * h
+                    || turn > MAX_TURN
+                    || !self.on_both(&contact)
+                {
                     return None;
                 }
 
@@ -878,6 +886,96 @@ impl<'a> Tracer<'a> {
         Some(low)
     }
 
+    fn hairpin_hop(&self, contacts: &[Contact]) -> Option<(usize, Contact, Vector3)> {
+        let surfaces = self.surfaces();
+
+        for index in (1..contacts.len()).rev() {
+            let (Some(contact), Some(previous)) = (contacts.get(index), contacts.get(index - 1))
+            else {
+                continue;
+            };
+            let (direction, sine) = contact_direction(surfaces, contact)?;
+
+            if sine > HAIRPIN_SINE {
+                return None;
+            }
+
+            let orientation = if direction.dot(contact.point - previous.point) < 0.0 {
+                -1.0
+            } else {
+                1.0
+            };
+            let [first, second] = contact_normals(surfaces, contact)?;
+
+            let rising = (second - first * second.dot(first)).try_normalize()?;
+            let (lateral, bend) = SeparationForm::at(surfaces, contact)?.steepest_bend()?;
+
+            let reach = 2.0 * sine * rising.dot(lateral).abs() / bend.abs();
+
+            if !reach.is_finite() || reach > MAX_HOP {
+                return None;
+            }
+
+            let heading = direction * orientation;
+            let across = [lateral * reach, -lateral * reach];
+
+            if let Some((other, tangent)) = across.into_iter().find_map(|offset| {
+                self.other_arm(contact, heading, orientation, offset)
+                    .filter(|(other, _)| {
+                        let hop = other.point.distance(contact.point);
+                        hop >= 0.5 * reach && hop <= 2.0 * reach
+                    })
+            }) {
+                return Some((index, other, tangent));
+            }
+        }
+        None
+    }
+
+    fn other_arm(
+        &self,
+        contact: &Contact,
+        heading: Vector3,
+        orientation: f64,
+        offset: Vector3,
+    ) -> Option<(Contact, Vector3)> {
+        let surfaces = self.surfaces();
+        let [first, second] = surfaces;
+        let [first_uv, second_uv] = contact.uv;
+
+        let guess = [
+            first_uv
+                + within_a_turn(
+                    first,
+                    uv_direction(&first.evaluate(first_uv.x, first_uv.y), offset),
+                ),
+            second_uv
+                + within_a_turn(
+                    second,
+                    uv_direction(&second.evaluate(second_uv.x, second_uv.y), offset),
+                ),
+        ];
+        let other = refine_contact(
+            surfaces,
+            guess,
+            Constraint::Plane {
+                point: contact.point,
+                normal: heading,
+            },
+        )
+        .filter(|other| self.on_both(other) && self.inside(other))?;
+        let (direction, _) = contact_direction(surfaces, &other)?;
+        let tangent = direction * orientation;
+
+        let strays = CHORD_CHECKS.iter().any(|fraction| {
+            let point = contact.point.lerp(other.point, *fraction);
+            surfaces
+                .iter()
+                .any(|surface| surface.distance(point) > HOP_STRAY)
+        });
+        (tangent.dot(heading) < 0.0 && !strays).then_some((other, tangent))
+    }
+
     fn march(&self, seed: &Contact, forward: bool) -> Result<Marched, IntersectionError> {
         let mut contacts = vec![*seed];
         let Some((initial, _)) = contact_direction(self.surfaces(), seed) else {
@@ -892,6 +990,7 @@ impl<'a> Tracer<'a> {
         let mut step = self.max_step * 0.25;
         let mut steps = 0usize;
         let mut stop_sine = STOP_SINE;
+        let mut hops = 0usize;
 
         while steps < MAX_STEPS {
             interrupt::check()?;
@@ -931,16 +1030,26 @@ impl<'a> Tracer<'a> {
                     });
                 }
                 Err(Stalled::Collapsed) => {
-                    let boundary = self
-                        .boundary_ahead(&current, tangent)
+                    if let Some(boundary) = self.boundary_ahead(&current, tangent) {
+                        end_on_boundary(&mut contacts, boundary, tangent);
+                        return Ok(Marched {
+                            contacts,
+                            closed: false,
+                            tangent_end: false,
+                        });
+                    }
+
+                    let (kept, other, turned) = (hops < MAX_HOPS)
+                        .then(|| self.hairpin_hop(&contacts))
+                        .flatten()
                         .ok_or(IntersectionError::Unfollowable)?;
 
-                    end_on_boundary(&mut contacts, boundary, tangent);
-                    return Ok(Marched {
-                        contacts,
-                        closed: false,
-                        tangent_end: false,
-                    });
+                    hops += 1;
+                    contacts.truncate(kept + 1);
+                    contacts.push(other);
+                    tangent = turned;
+                    step = self.max_step * 0.25;
+                    continue;
                 }
             };
 

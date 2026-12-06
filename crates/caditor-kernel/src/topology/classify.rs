@@ -605,7 +605,7 @@ impl<'a> SolidClassifier<'a> {
     }
 
     pub(crate) fn side_of_touched_faces(&self, point: Point3) -> PointClass {
-        let mut side = None;
+        let mut sides = Vec::new();
 
         for data in self.faces_near(point) {
             let Some(uv) = self.on_face(data, point) else {
@@ -621,24 +621,35 @@ impl<'a> SolidClassifier<'a> {
                     .face(data.id)
                     .map_or(point, |face| face.surface().point_at(uv)))
             .dot(normal);
+            let within = self.exactly_inside_face(data.id, uv);
 
             if height.abs() <= NEGLIGIBLE_HEIGHT {
-                if self.exactly_inside_face(data.id, uv) == Some(false) {
+                if within == Some(false) {
                     continue;
                 }
                 return PointClass::Undecided;
             }
-
-            let inside = height < 0.0;
-
-            if side.is_some_and(|known| known != inside) {
-                return PointClass::Undecided;
-            }
-            side = Some(inside);
+            sides.push(TouchedSide {
+                inside: height < 0.0,
+                within: within == Some(true),
+            });
         }
-        match side {
-            Some(true) => PointClass::Inside,
-            Some(false) => PointClass::Outside,
+
+        let over_a_face = sides.iter().any(|side| side.within);
+        let mut deciding = sides
+            .iter()
+            .filter(|side| side.within || !over_a_face)
+            .map(|side| side.inside);
+
+        match deciding.next() {
+            Some(inside) if deciding.all(|other| other == inside) => {
+                if inside {
+                    PointClass::Inside
+                } else {
+                    PointClass::Outside
+                }
+            }
+            Some(_) => PointClass::Undecided,
             None => self.classify(point),
         }
     }
@@ -960,6 +971,12 @@ impl<'a> SolidClassifier<'a> {
             PointClass::Undecided => BoundaryClass::Undecided,
         }
     }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct TouchedSide {
+    inside: bool,
+    within: bool,
 }
 
 fn lies_on_same_surface(first: &Surface, second: &Surface) -> bool {

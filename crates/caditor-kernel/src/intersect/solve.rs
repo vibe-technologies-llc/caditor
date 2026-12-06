@@ -12,6 +12,8 @@ const MAX_HALVINGS: usize = 20;
 const TINY_SPEED: f64 = 1e-150;
 const STEP_EPSILON: f64 = 1e-15;
 const NOISE_FLOOR: f64 = 1e-13;
+const SHARP_SINE: f64 = 1e-3;
+const ROUNDING: f64 = 4.0 * f64::EPSILON;
 const STAGNANT_SCALE: f64 = 1.0 / 64.0;
 const STAGNANT_GAIN: f64 = 1e-3;
 const MAX_BRACKET_ITERATIONS: usize = 200;
@@ -83,6 +85,14 @@ impl System {
     fn constraint_error(&self) -> f64 {
         let [_, _, _, constraint] = self.values;
         constraint.abs()
+    }
+
+    fn sine(&self) -> f64 {
+        let [first, second] = [&self.first, &self.second]
+            .map(|derivatives| derivatives.du.cross(derivatives.dv).try_normalize());
+        first
+            .zip(second)
+            .map_or(1.0, |(first, second)| first.cross(second).length())
     }
 }
 
@@ -240,6 +250,12 @@ fn converged(current: &System) -> bool {
     current.gap() <= NOISE_FLOOR * scale && current.constraint_error() <= NOISE_FLOOR * scale
 }
 
+fn settled(current: &System) -> bool {
+    let scale = 1.0 + current.first.point.abs().max_element();
+    let floor = (NOISE_FLOOR * (current.sine() / SHARP_SINE).min(1.0)).max(ROUNDING);
+    current.gap() <= floor * scale && current.constraint_error() <= NOISE_FLOOR * scale
+}
+
 pub(crate) fn refine_contact(
     surfaces: [&Surface; 2],
     start: [Point2; 2],
@@ -255,7 +271,7 @@ pub(crate) fn refine_contact(
     let mut current = system(surfaces, state, constraint);
 
     for _ in 0..MAX_CONTACT_ITERATIONS {
-        if converged(&current) {
+        if settled(&current) {
             break;
         }
 
@@ -713,6 +729,32 @@ impl SeparationForm {
 
     pub(crate) fn tangent_frame(&self) -> [Vector3; 2] {
         [self.across, self.up]
+    }
+
+    pub(crate) fn steepest_bend(&self) -> Option<(Vector3, f64)> {
+        let half_trace = 0.5 * (self.along_across + self.along_up);
+        let spread =
+            (0.25 * (self.along_across - self.along_up).powi(2) + self.mixed * self.mixed).sqrt();
+
+        let bend = if half_trace >= 0.0 {
+            half_trace + spread
+        } else {
+            half_trace - spread
+        };
+        let candidates = [
+            self.across * self.mixed + self.up * (bend - self.along_across),
+            self.across * (bend - self.along_up) + self.up * self.mixed,
+        ];
+        let direction = candidates
+            .into_iter()
+            .max_by(|a, b| a.length_squared().total_cmp(&b.length_squared()))?
+            .try_normalize()
+            .or_else(|| {
+                (self.along_across.abs() >= self.along_up.abs())
+                    .then_some(self.across)
+                    .or(Some(self.up))
+            })?;
+        bend.is_finite().then_some((direction, bend))
     }
 
     fn null_directions(&self) -> Option<[Vector3; 2]> {

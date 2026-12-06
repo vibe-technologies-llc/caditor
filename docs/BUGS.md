@@ -28,7 +28,25 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   `hollow_cuboids_whose_void_corner_lies_within_the_resolution_of_the_others_face_combine`)
   combine since. On both fixes seeds 2, 21, 1398, 1483, 1962 to 1965, 2844, 3717 and 2501 to 2600
   were run again and all combine, as did 2501 to 2700 on the first; the rest of 2501 to 4000 not.
-  Seeds beyond 4000 are unsurveyed.
+  Seeds 4001 to 4199, 4376 to 4573, 4751 to 4949 and 5126 to 5324 were surveyed (the rest of 4001
+  to 5500 and everything beyond are unsurveyed): all combined but 4092 and 4879, none hung and no
+  boolean took over 5 s. 4092 (a sphere lying along a torus's inner equator 1.9e-6 off its axis,
+  `Intersection` (`Unfollowable`) in every operation, the lens's ends turning back in hairpins
+  6.4e-7 across, `a_sphere_lying_along_a_torus_inner_equator_a_resolution_off_its_axis_combines`)
+  combines since; the same placement with the offset scaled down to 0.5 (an in-plane offset under
+  1e-6, a lens shallower than the resolution) still fails `Split` in every operation, from 0.75 up
+  to 8 it combines. 4879 (a hollow cuboid's edge skimming 6.7e-7 above an extruded spline's bottom
+  edge near their corners, `Ambiguous` in every operation on a triangle of the bottom 1.3e-6
+  across) now combines in union and intersection, and its difference is refused as
+  `NonManifold` (pinned by
+  `a_hollow_cuboid_edge_skimming_an_extruded_spline_bottom_combines_or_is_refused_as_an_edge_contact`):
+  what is left of the spline under the cuboid's edge is a layer at most 6.7e-7 thick, so the two
+  sides meet only along that edge at the resolution, and the cuboid's edge, lying within the
+  resolution of the bottom, cuts it there while both sides of the cut are kept. Combining it would
+  take dropping that cut where both sides of it are kept and the other operand's two faces meet
+  along it, and a body whose face passes under one of its own edges within the resolution. On
+  both fixes seeds 2, 2844, 3717, 4092 and 4879 were run again (4879 failing only that
+  difference); the other surveyed seeds not.
   Tori that nearly coincide are surveyed only down to turns of 1e-5 radians: a torus and its
   copy turned 1e-4 about nine chosen axes, X and Y, and 1e-5 about six more,
   combine (the four `a_torus_and_its_copy_turned_…_combine` tests), as
