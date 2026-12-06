@@ -47,8 +47,13 @@ and beyond that meets the earlier fillets along the curve where they cross. A po
 wall grows too thin towards the rim to hold the fillet fails instead of breaking through the wall,
 saying to move the fillet above the one that rounded the floor. A larger fillet, or a chamfer,
 meets the earlier fillets along the curve where they cross. A chamfer on an upright edge of a boss
-whose foot was rounded earlier cannot be closed off there yet: it fails, saying to move it above
-the one that rounded the foot.
+whose foot was rounded earlier runs on down between the rounded foot's faces, narrowing to a point
+where they reach the plate, instead of cutting into the plate; on an upright boss it carries on
+smoothly from the flat, and on a tapered one it bends a little where it starts down, more for a
+larger chamfer or a steeper taper. It does so with the same distance on both faces: a chamfer
+with two different distances, or a distance and an angle leaving different ones, and a boss
+overhanging too far (about 24 degrees for a 3 mm chamfer), fail there, saying to move the chamfer
+above the one that rounded the foot.
 
 The rim of a body whose side corners were rounded earlier, such as the top of a box with rounded
 upright or tapered edges, takes a fillet up to just under the corners' radius, even where the sides

@@ -383,28 +383,90 @@ fn an_upright_of_a_boss_filleted_smaller_than_its_foot_rolls_down_between_the_fo
     }
 }
 
+fn bevelled_down(size: f64) -> f64 {
+    4.0 * size * size * (RISE / 2.0 + EARLIER / 3.0)
+}
+
 #[test]
-fn an_upright_of_a_boss_whose_foot_was_rounded_is_refused_a_chamfer_at_its_foot() {
+fn an_upright_of_a_boss_chamfered_runs_its_chamfer_down_between_the_foot_fills() {
+    let rounded = boss_with_rounded_foot();
+
+    let verticals = uprights(&rounded, (10.0, 10.0), 20.0);
+
+    for size in [0.25, 1.0, 2.0, 3.0, 5.0] {
+        let name = format!("{size} mm chamfer");
+        let chamfered = blend(
+            &rounded,
+            &verticals,
+            BlendShape::Chamfer { distance: size },
+            60,
+        )
+        .unwrap();
+
+        assert_valid(&name, &chamfered);
+
+        assert_eq!(run_down_faces(&chamfered), 4, "{name}");
+        assert_eq!(creases_down_the_chamfers(&chamfered), Vec::new(), "{name}");
+        assert_eq!(
+            chamfered.find_crossing(),
+            Ok(crate::CrossingCheck::Clear),
+            "{name}"
+        );
+
+        assert_change(&name, &rounded, &chamfered, bevelled_down(size));
+    }
+}
+
+#[test]
+fn an_upright_of_a_boss_whose_foot_was_rounded_is_refused_an_uneven_chamfer_at_its_foot() {
     let rounded = boss_with_rounded_foot();
 
     let verticals = uprights(&rounded, (10.0, 10.0), 20.0);
     let refused = blend(
         &rounded,
         &verticals,
-        BlendShape::Chamfer { distance: 1.0 },
+        BlendShape::TwoDistanceChamfer {
+            first: 1.0,
+            second: 1.5,
+            flipped: false,
+        },
         60,
     );
 
-    assert!(
-        matches!(
-            refused,
-            Err(BlendError::UnsupportedEnd {
-                vertex: Some(_),
-                ..
-            })
-        ),
-        "{refused:?}"
-    );
+    let Err(BlendError::UnsupportedEnd {
+        vertex: Some(at_the_foot),
+        ..
+    }) = refused
+    else {
+        panic!("{refused:?}");
+    };
+
+    assert!((rounded.vertex(at_the_foot).unwrap().point().z - 10.0 - EARLIER).abs() < 1e-9);
+}
+
+fn chamfered_by(solid: &Solid, face: FaceId, feature: u64) -> bool {
+    solid.face(face).and_then(|face| face.origin()) == Some(FaceOrigin::Chamfer { feature })
+}
+
+fn run_down_faces(solid: &Solid) -> usize {
+    solid
+        .faces()
+        .filter(|(id, face)| {
+            chamfered_by(solid, *id, 60) && matches!(face.surface(), Surface::BSpline(_))
+        })
+        .count()
+}
+
+fn creases_down_the_chamfers(solid: &Solid) -> Vec<EdgeId> {
+    solid
+        .edges()
+        .map(|(id, _)| id)
+        .filter(|edge| {
+            let faces = face_set(solid, *edge);
+            let bevelled = faces.iter().all(|face| chamfered_by(solid, *face, 60));
+            bevelled && !meets_smoothly(solid, *edge)
+        })
+        .collect()
 }
 
 fn made_by(solid: &Solid, face: FaceId, feature: u64) -> bool {

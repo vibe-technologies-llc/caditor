@@ -11,7 +11,7 @@ use super::{
     general::{ARC_FIT, FIRST_STATIONS, FOOT_FIT, MAX_STATIONS},
     is_straight, leaving, meeting_at,
     rounding::RoundingError,
-    section::Side,
+    section::{Blend, Section, SectionCurve, Side},
     smooth_within,
     station::{Contact, Cross, Request, SectionPlane, Sides, cross, rolled_ball},
 };
@@ -33,6 +33,7 @@ use crate::{
 
 const CUBIC: usize = 3;
 const ARC_KNOTS: [f64; 6] = [0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
+const CHORD_KNOTS: [f64; 4] = [0.0, 0.0, 1.0, 1.0];
 const ON_SURFACE: f64 = 10.0 * LINEAR_RESOLUTION;
 const BISECTIONS: usize = 64;
 
@@ -42,6 +43,51 @@ pub(super) struct Search<'a> {
     pub classifier: &'a SolidClassifier<'a>,
     pub chosen: &'a BTreeSet<EdgeId>,
     pub feature: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Across {
+    Arc,
+    Chord,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Ball {
+    pub radius: f64,
+    pub across: Across,
+}
+
+impl Ball {
+    pub(super) fn of(shape: BlendShape, section: &Section, blend: &Blend) -> Option<Self> {
+        if let BlendShape::Fillet { radius } = shape {
+            return Some(Self {
+                radius,
+                across: Across::Arc,
+            });
+        }
+
+        let [first, second] = &section.sides;
+
+        if [first, second]
+            .iter()
+            .any(|side| !matches!(side.curve, SectionCurve::Line))
+        {
+            return None;
+        }
+
+        let [near, far] = blend.feet.map(|foot| foot.distance(section.corner));
+
+        if (near - far).abs() > LINEAR_RESOLUTION {
+            return None;
+        }
+
+        let cosine = first.inward.dot(second.inward).clamp(-1.0, 1.0);
+        let radius = 0.5 * (near + far) * ((1.0 - cosine) / (1.0 + cosine)).sqrt();
+        (radius.is_finite() && radius > LINEAR_RESOLUTION).then_some(Self {
+            radius,
+            across: Across::Chord,
+        })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -286,6 +332,7 @@ struct Rolling<'a> {
     search: &'a Search<'a>,
     leaving: Leaving,
     radius: f64,
+    across: Across,
     convex: bool,
 }
 
@@ -472,17 +519,46 @@ impl Rows {
         })
     }
 
-    fn holds(&self, at: f64, cross: &Cross) -> bool {
+    fn holds(&self, at: f64, cross: &Cross, across: Across) -> bool {
         let feet = self
             .feet
             .iter()
             .zip(&cross.feet)
             .all(|(row, foot)| row.point(at).distance(foot.point) <= FOOT_FIT);
         let middle = self.scaled.point(at) / self.weights.point(at).x;
-        feet && arc_of(cross).is_some_and(|(exact, _)| exact.distance(middle) <= ARC_FIT)
+        feet && (across == Across::Chord
+            || arc_of(cross).is_some_and(|(exact, _)| exact.distance(middle) <= ARC_FIT))
     }
 
-    fn surface(&self) -> Result<Surface, GeometryError> {
+    fn surface(&self, across: Across) -> Result<Surface, GeometryError> {
+        match across {
+            Across::Arc => self.rounded(),
+            Across::Chord => self.ruled(),
+        }
+    }
+
+    fn ruled(&self) -> Result<Surface, GeometryError> {
+        let [first, second] = &self.feet;
+
+        let points: Vec<Point3> = first
+            .control_points()
+            .iter()
+            .zip(second.control_points())
+            .flat_map(|(start, end)| [*start, *end])
+            .collect();
+        Ok(BSplineSurface::new(
+            1,
+            CUBIC,
+            CHORD_KNOTS.to_vec(),
+            first.knots().to_vec(),
+            2,
+            points,
+            None,
+        )?
+        .into())
+    }
+
+    fn rounded(&self) -> Result<Surface, GeometryError> {
         let [first, second] = &self.feet;
         let weights: Vec<f64> = self
             .weights
@@ -587,7 +663,11 @@ fn rolled(rolling: &Rolling<'_>, length: f64) -> Result<Option<Rolled>, Interrup
         };
 
         let held = middles.iter().enumerate().all(|(index, middle)| {
-            rows.holds(length * (2 * index + 1) as f64 / (2 * count) as f64, middle)
+            rows.holds(
+                length * (2 * index + 1) as f64 / (2 * count) as f64,
+                middle,
+                rolling.across,
+            )
         });
 
         if held {
@@ -635,7 +715,7 @@ fn facing(surface: &Surface, rolled: &Rolled, convex: bool) -> Option<Sense> {
 pub(super) fn find(
     search: &Search<'_>,
     blended: &Blended,
-    (radius, feet): (f64, [Point3; 2]),
+    (ball, feet): (Ball, [Point3; 2]),
     vertex: VertexId,
 ) -> Result<Option<Seam>, Interrupted> {
     let solid = search.solid;
@@ -657,14 +737,15 @@ pub(super) fn find(
     let rolling = Rolling {
         search,
         leaving,
-        radius,
+        radius: ball.radius,
+        across: ball.across,
         convex: blended.convex,
     };
 
     let Some(rolled) = rolled(&rolling, length)? else {
         return Ok(None);
     };
-    let Ok(surface) = rolled.rows.surface() else {
+    let Ok(surface) = rolled.rows.surface(ball.across) else {
         return Ok(None);
     };
 
@@ -680,8 +761,13 @@ pub(super) fn find(
         surface,
         sense,
         name,
-        origin: FaceOrigin::Fillet {
-            feature: search.feature,
+        origin: match ball.across {
+            Across::Arc => FaceOrigin::Fillet {
+                feature: search.feature,
+            },
+            Across::Chord => FaceOrigin::Chamfer {
+                feature: search.feature,
+            },
         },
     }))
 }

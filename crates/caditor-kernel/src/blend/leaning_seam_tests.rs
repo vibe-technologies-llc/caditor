@@ -25,6 +25,8 @@ const BISECTIONS: usize = 40;
 const PROJECTIONS: usize = 400;
 const SETTLED: f64 = 1e-13;
 const VOLUME_TOLERANCE: f64 = 0.02;
+const FOLD_SAMPLES: usize = 16;
+const FOLDED_AT_MOST: f64 = 20.0;
 
 fn tapered_box(angle: f64, (x, y, z): (f64, f64, f64), height: f64) -> Solid {
     let regions = Profile::new(&polygon(&[
@@ -567,4 +569,139 @@ fn past_the_rolled_range_a_leaning_upright_keeps_the_crease_or_is_refused_in_wor
     };
 
     assert!(thin_walled.vertex(at_the_floor).unwrap().point().z < PLATE + EARLIER);
+}
+
+fn chamfered_by(solid: &Solid, face: FaceId, feature: u64) -> bool {
+    solid.face(face).and_then(|face| face.origin()) == Some(FaceOrigin::Chamfer { feature })
+}
+
+fn run_down_faces(solid: &Solid) -> usize {
+    solid
+        .faces()
+        .filter(|(id, face)| {
+            chamfered_by(solid, *id, 60) && matches!(face.surface(), Surface::BSpline(_))
+        })
+        .count()
+}
+
+fn steepest_fold_down_the_chamfers(solid: &Solid) -> f64 {
+    solid
+        .edges()
+        .filter(|(id, _)| {
+            let faces = face_set(solid, *id);
+            let running_down = faces.iter().any(|face| {
+                solid
+                    .face(*face)
+                    .is_some_and(|face| matches!(face.surface(), Surface::BSpline(_)))
+            });
+            faces.len() == 2
+                && running_down
+                && faces.iter().all(|face| chamfered_by(solid, *face, 60))
+        })
+        .flat_map(|(id, edge)| {
+            let faces: Vec<FaceId> = face_set(solid, id).into_iter().collect();
+            (1..FOLD_SAMPLES).map(move |step| {
+                let at = edge
+                    .curve()
+                    .point(edge.interval().at(step as f64 / FOLD_SAMPLES as f64));
+                face_normal(solid, faces[0], at)
+                    .unwrap()
+                    .angle_between(face_normal(solid, faces[1], at).unwrap())
+                    .to_degrees()
+            })
+        })
+        .fold(0.0, f64::max)
+}
+
+fn bevel_slice(corner: &Corner, size: f64) -> f64 {
+    let [first, second] = &corner.sides;
+
+    let turn = first.side.normal.angle_between(second.side.normal);
+    let along = first.side.normal.cross(second.side.normal).normalize();
+    0.5 * size * size * turn.sin_libm() / along.z.abs()
+}
+
+#[test]
+fn the_leaning_uprights_of_a_tapered_boss_run_their_chamfers_down_between_its_foot_fills() {
+    for (angle, sizes) in [
+        (-20.0, &[0.5, 3.0][..]),
+        (-15.0, &[1.5]),
+        (-4.0, &[1.5]),
+        (1.0, &[0.5, 3.0]),
+        (8.0, &[1.5]),
+        (30.0, &[0.5, 3.0]),
+    ] {
+        let footed = foot_rounded(angle);
+
+        let uprights = rising_edges(&footed, (PLATE, PLATE + HEIGHT));
+        let corner = box_corner(&footed, uprights[0]);
+        let (bottom, top) = upright_span(&footed, uprights[0]);
+
+        for size in sizes {
+            let name = format!("{angle} degrees, {size} mm chamfer");
+            let chamfered = blend(
+                &footed,
+                &uprights,
+                BlendShape::Chamfer { distance: *size },
+                60,
+            )
+            .unwrap();
+
+            let slice = 4.0 * bevel_slice(&corner, *size);
+            let straight = slice * (top - bottom);
+            let down_to_the_plate = slice * (top - PLATE);
+            let removed = volume(&footed) - volume(&chamfered);
+
+            assert_eq!(uprights.len(), 4, "{name}");
+            assert_eq!(chamfered.validate(), Ok(()), "{name}");
+
+            assert_watertight(
+                &name,
+                &chamfered
+                    .tessellate(&chamfered.default_tolerance())
+                    .unwrap(),
+            );
+
+            assert_eq!(run_down_faces(&chamfered), 4, "{name}");
+            assert!(
+                steepest_fold_down_the_chamfers(&chamfered) < FOLDED_AT_MOST,
+                "{name}"
+            );
+            assert_eq!(
+                chamfered.find_crossing(),
+                Ok(crate::CrossingCheck::Clear),
+                "{name}"
+            );
+            assert!(
+                removed > straight && removed < down_to_the_plate,
+                "{name}: removed {removed}, the straight uprights alone {straight}, down to the \
+                 plate {down_to_the_plate}"
+            );
+        }
+    }
+}
+
+#[test]
+fn past_the_run_down_range_a_chamfer_at_a_rounded_foot_is_refused_at_the_foot() {
+    for (angle, size) in [(-30.0, 1.0), (-24.0, 3.0), (-20.0, 5.0)] {
+        let footed = foot_rounded(angle);
+
+        let uprights = rising_edges(&footed, (PLATE, PLATE + HEIGHT));
+        let refused = blend(
+            &footed,
+            &uprights,
+            BlendShape::Chamfer { distance: size },
+            60,
+        );
+
+        let Err(BlendError::UnsupportedEnd {
+            vertex: Some(at_the_foot),
+            ..
+        }) = refused
+        else {
+            panic!("{angle} degrees, {size} mm chamfer: {refused:?}");
+        };
+
+        assert!(footed.vertex(at_the_foot).unwrap().point().z < PLATE + 2.0 * EARLIER);
+    }
 }

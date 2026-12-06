@@ -2245,7 +2245,7 @@ fn an_upright_rising_from_a_foot_an_earlier_blend_rounded_names_it_and_says_to_m
             groups: Vec::new(),
             edges: verticals,
             size: mm("0.25"),
-            form: ChamferForm::Equal,
+            form: ChamferForm::TwoDistances { second: mm("0.4") },
             flipped: false,
             sizing: FilletSizing::Radius,
         }),

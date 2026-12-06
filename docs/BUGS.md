@@ -91,21 +91,26 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   The limits left beside them, more than `MAX_SPLIT_FACES` (64) faces, a cycle no reading fits, more
   than `MOST_CHORDS` (10) chords between faces of one plane and more than `MOST_READINGS` (16)
   groupings of its planes, no plausible part has been found to reach yet.
-- [medium · hard] An edge ending at a corner earlier fillets made is refused, or meets them along
-  a crease, where no ball rolls on along the seam between them (`blend/seam.rs`). A chamfer of a
-  boss's upright whose foot an earlier fillet rounded is `UnsupportedEnd` at its foot, the refusal
-  naming the earlier blend and saying to move the feature above it
-  (`an_upright_of_a_boss_whose_foot_was_rounded_is_refused_a_chamfer_at_its_foot`,
-  `an_upright_rising_from_a_foot_an_earlier_blend_rounded_names_it_and_says_to_move_above_it`):
-  extending its tool down through the foot would cut into the plate, and no chamfer is carried on
-  along the seam. A fillet larger than convex earlier fillets (3 mm uprights under 2 mm top
-  fillets) has no ball between them and meets them along their intersection
-  (`out_through_blends`). Leaning uprights roll on only where both feet reach the earlier fillets
-  in one section and the sections settle along the chord
+- [medium · hard] An edge ending at a corner earlier fillets made is refused, or meets them along a
+  crease, where no ball rolls on along the seam between them (`blend/seam.rs`). A chamfer of a
+  boss's upright whose foot an earlier fillet rounded runs down the seam only with equal distances
+  on its faces: a two-distance or angled chamfer leaving unequal ones is `UnsupportedEnd` at its
+  foot, the refusal naming the earlier blend and saying to move the feature above it
+  (`an_upright_of_a_boss_whose_foot_was_rounded_is_refused_an_uneven_chamfer_at_its_foot`,
+  `an_upright_rising_from_a_foot_an_earlier_blend_rounded_names_it_and_says_to_move_above_it`),
+  since no ball has those feet; and a leaning upright's equal chamfer folds off its flat where it
+  starts down (19 degrees at a 30 degree lean and 3 mm), the ball's feet leaving the flat's foot
+  lines along the fills' curvature rather than along the edge (a family of chords leaving along the
+  edge, a ball whose radius changes, would meet it flat). A fillet larger than convex earlier
+  fillets (3 mm uprights under 2 mm top fillets) has no ball between them and meets them along their
+  intersection (`out_through_blends`). Leaning uprights roll on only where both feet reach the
+  earlier fillets in one section and the sections settle along the chord
   (`past_the_rolled_range_a_leaning_upright_keeps_the_crease_or_is_refused_in_words`): a box
-  widening upwards by 28 degrees or a boss overhanging by 30 keeps the crease, the chord grazing
-  the sections near the vertex (a spine leaving along the edge would fit); an upright leaning in
-  one face only (a prism with one drafted side) meets top fillets whose tangent lines reach it at
+  widening upwards by 28 degrees or a boss overhanging by 30 keeps the crease, the chord grazing the
+  sections near the vertex (a spine leaving along the edge would fit), and a chamfer there is
+  `UnsupportedEnd` at the foot
+  (`past_the_run_down_range_a_chamfer_at_a_rounded_foot_is_refused_at_the_foot`); an upright leaning
+  in one face only (a prism with one drafted side) meets top fillets whose tangent lines reach it at
   two heights, and is refused as `Smooth` naming the seam, which the chain follows into; a pocket
   widening so far that its rim is thinner than a quarter of the fillet's reach is `UnsupportedEnd`,
   the sunk tool having no room and the crease no end; and an upright in a lofted chain still falls

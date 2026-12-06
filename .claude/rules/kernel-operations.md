@@ -801,15 +801,20 @@ paths:
   edges were filleted before, a pocket's corners over its rounded floor) extends out through them
   when every sharp edge there is of the edge's kind, at least one end face rises smoothly from one
   of the edge's own faces (an earlier fillet) and the others are flat faces the tool leaves through:
-  past the farthest of `BOUNDARY_SAMPLES` points along each rising face's edges by `END_MARGIN`
-  of the reach, and only when that point lies outside the body for a convex edge, inside it for a
-  concave one (so an inner edge under rounded top edges is not stretched up into the air). The
-  tool then trims the earlier fillets where it crosses them, its face meeting theirs along their
-  intersection curve: a chamfer of any size, and a fillet no rolling ball fits on along the seam
-  between them (`seam.rs`, below). The extension only measures the rising faces'
-  edges, so it trusts a face to reach no farther inside than along its boundary. With only one
-  top edge filleted the upright's chain grows on over that fillet's end arc instead, so a size
-  above the arc's radius is `TooLarge` naming the arc.
+  past the farthest of `BOUNDARY_SAMPLES` points along each rising face's edges by `END_MARGIN` of
+  the reach, and only when that point lies outside the body for a convex edge, inside it for a
+  concave one (so an inner edge under rounded top edges is not stretched up into the air). Each
+  rising face must also curve the edge's way (`curves_alike`): every sample of its edges on the
+  material side of its tangent plane at the vertex for a convex edge (a fillet), on the air side for
+  a concave one (a fill). A boss's upright rising from the fills of its foot is therefore never
+  extended down through them: the tool would cut the plate under them, and on an overhanging boss
+  the extension, measured along the fills' long edges, reached past the plate's underside, so the
+  one point outside let a chamfer cut through the plate. The tool then trims the earlier fillets
+  where it crosses them, its face meeting theirs along their intersection curve: a chamfer of any
+  size, and a fillet no rolling ball fits on along the seam between them (`seam.rs`, below). The
+  extension only measures the rising faces' edges, so it trusts a face to reach no farther inside
+  than along its boundary. With only one top edge filleted the upright's chain grows on over that
+  fillet's end arc instead, so a size above the arc's radius is `TooLarge` naming the arc.
 - An end clipped by a curved face (a notch's floor edge running out through a round wall) is
   `End::Trimmed` when that face is a cylinder, cone, sphere or torus (`round_end.rs`, `Round`): near
   the end (`Cut`: from the vertex, `behind` back along the edge, `span` across) the tool loses what
@@ -827,8 +832,9 @@ paths:
   edge on that face anywhere within some 2e-3 of the tangent circle and left the fillet's face
   untraceable (`Split`).
 - Refused corners, each pinned by a test: the upright of a boss whose foot an earlier blend rounded
-  is `UnsupportedEnd` when chamfered (extending it out through the foot would cut into the
-  plate). A circular edge whose extended sweep
+  is `UnsupportedEnd` when chamfered with unequal distances on its faces (no ball has those feet,
+  so nothing runs down the seam), or past the run-down range (below). A circular edge whose
+  extended sweep
   would pass a full turn is `WrapsAround`. `survey.rs` (ignored, in the stress job) chamfers and
   fillets every corner of twenty bodies, and every one blends.
 - Three straight edges of one kind filleted at a vertex of three planes get a spherical corner
@@ -898,6 +904,21 @@ paths:
   sliver of a side above a shortened tool) goes. When anything fails once a seam was found, the
   plan is applied again with creased ends (`Seams::Creased`). The bodies match the ball's opening
   of the earlier body (the box and pocket tests integrate it, upright and leaning).
+- A chamfer runs down the seam the same way (`Across::Chord`), but only at an end that has no other
+  (`end_at` with no seams refuses it: a boss's upright over the fills of its foot); under a box's
+  top fillets its tool still extends out through them. Its equal setback `s` on two flat faces
+  (`Ball::of`; unequal ones, or a face that is not flat, take no seam) gives the ball whose
+  contacts are its feet, radius `s tan(a / 2)` for the faces' inner angle `a`, which rolls down the
+  seam as above; the run-down face is the ruled surface between the two foot rows (degree 1
+  across, no weights, the tip's row a pole), named as the rolled fillet with
+  `FaceOrigin::Chamfer`, its rows checked against the feet only. For an upright boss the chords
+  are level and the face leaves the flat smoothly; the volume removed below the flat is
+  `s^2 R / 3` per corner under fills of radius `R`, which
+  `an_upright_of_a_boss_chamfered_runs_its_chamfer_down_between_the_foot_fills` integrates. A
+  leaning upright's run-down folds off the flat where it starts, since the ball's feet leave the
+  flat's foot lines along the fills' curvature rather than along the edge: 2 degrees at a 4 degree
+  lean and 1.5 mm, 19 at 30 degrees and 3 mm. The leaning range is the rolled fillet's: an
+  overhang of 24 degrees at 3 mm or 30 at any size finds no seam and stays `UnsupportedEnd`.
 - Three convex straight (`Sweep::Along`) edges chamfered at a vertex of three planes end on a flat
   triangle (`chamfer_corner.rs`), as other CAD tools make it, rather than the three half-spaces
   meeting in a point: on each face the two chamfers' foot lines meet at a point, and the corner

@@ -965,7 +965,7 @@ fn meeting_at(solid: &Solid, edge: EdgeId, point: Point3) -> Option<Meeting> {
     Some(Meeting::sharp(normals[1].dot(inward) < 0.0))
 }
 
-fn farthest_along(solid: &Solid, face: FaceId, point: Point3, out: Vector3) -> Option<f64> {
+fn boundary_samples(solid: &Solid, face: FaceId) -> impl Iterator<Item = Point3> {
     bounding_edges(solid, face)
         .into_iter()
         .filter_map(|edge| solid.edge(edge))
@@ -976,8 +976,23 @@ fn farthest_along(solid: &Solid, face: FaceId, point: Point3, out: Vector3) -> O
                 edge.curve().point(interval.at(fraction))
             })
         })
+}
+
+fn farthest_along(solid: &Solid, face: FaceId, point: Point3, out: Vector3) -> Option<f64> {
+    boundary_samples(solid, face)
         .map(|sample| (sample - point).dot(out))
         .reduce(larger)
+}
+
+fn curves_alike(solid: &Solid, face: FaceId, point: Point3, normal: Vector3, convex: bool) -> bool {
+    boundary_samples(solid, face).all(|sample| {
+        let over = (sample - point).dot(normal);
+        if convex {
+            over <= LINEAR_RESOLUTION
+        } else {
+            over >= -LINEAR_RESOLUTION
+        }
+    })
 }
 
 fn out_through_blends(
@@ -1012,6 +1027,10 @@ fn out_through_blends(
         let normal = face_normal(solid, *face, point)?;
 
         if own.iter().any(|own| smooth_within(*own, normal)) {
+            if !curves_alike(solid, *face, point, normal, geometry.convex) {
+                return None;
+            }
+
             rising = true;
 
             let farthest = farthest_along(solid, *face, point, out)?;
@@ -2487,7 +2506,7 @@ fn apply_plan(
 struct SeamSearch<'a> {
     search: seam::Search<'a>,
     corners: &'a BTreeMap<VertexId, Corner>,
-    radius: f64,
+    shape: BlendShape,
 }
 
 fn seam_corners(
@@ -2495,10 +2514,22 @@ fn seam_corners(
     planned: &[(EdgeGeometry, Blend, f64)],
 ) -> Result<BTreeMap<VertexId, Seam>, BlendError> {
     let solid = seams.search.solid;
+    let unrolled = BTreeMap::new();
+
+    let creased = Surroundings {
+        solid,
+        topology: seams.search.topology,
+        chosen: seams.search.chosen,
+        corners: seams.corners,
+        seams: &unrolled,
+    };
     let mut found = BTreeMap::new();
 
-    for (geometry, blend, _) in planned {
+    for (geometry, blend, reach) in planned {
         let Some(definition) = solid.edge(geometry.edge).filter(|edge| !edge.is_closed()) else {
+            continue;
+        };
+        let Some(ball) = seam::Ball::of(seams.shape, &geometry.section, blend) else {
             continue;
         };
 
@@ -2522,6 +2553,20 @@ fn seam_corners(
                 continue;
             }
 
+            let ends_otherwise = ball.across == seam::Across::Chord
+                && end_at(
+                    &creased,
+                    &geometry.blended(),
+                    vertex,
+                    *reach,
+                    SquareEnd::Flush,
+                )
+                .is_ok();
+
+            if ends_otherwise {
+                continue;
+            }
+
             let Some(shift) = solid
                 .vertex(vertex)
                 .map(|vertex| vertex.point() - geometry.frame.origin())
@@ -2533,7 +2578,7 @@ fn seam_corners(
             if let Some(seam) = seam::find(
                 &seams.search,
                 &geometry.blended(),
-                (seams.radius, feet_there),
+                (ball, feet_there),
                 vertex,
             )? {
                 found.insert(vertex, seam);
@@ -2646,8 +2691,8 @@ fn applied_plan(
             (BTreeMap::new(), corners)
         }
     };
-    let seams = match (shape, rolling) {
-        (BlendShape::Fillet { radius }, Seams::Rolled) => seam_corners(
+    let seams = match rolling {
+        Seams::Rolled => seam_corners(
             &SeamSearch {
                 search: seam::Search {
                     solid,
@@ -2657,11 +2702,11 @@ fn applied_plan(
                     feature,
                 },
                 corners: &corners,
-                radius,
+                shape,
             },
             &planned,
         )?,
-        _ => BTreeMap::new(),
+        Seams::Creased => BTreeMap::new(),
     };
 
     *rolled = !seams.is_empty();
