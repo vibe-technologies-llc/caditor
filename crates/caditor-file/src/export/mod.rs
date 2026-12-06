@@ -403,17 +403,17 @@ impl MeshResolution {
 
     fn chord_fraction(self) -> f64 {
         match self {
-            Self::Coarse => 1e-3,
-            Self::Standard => 2.5e-4,
-            Self::Fine => 5e-5,
+            Self::Coarse => 5e-4,
+            Self::Standard => 1e-4,
+            Self::Fine => 2e-5,
         }
     }
 
     fn angle_degrees(self) -> f64 {
         match self {
-            Self::Coarse => 20.0,
-            Self::Standard => 10.0,
-            Self::Fine => 5.0,
+            Self::Coarse => 10.0,
+            Self::Standard => 3.0,
+            Self::Fine => 1.0,
         }
     }
 

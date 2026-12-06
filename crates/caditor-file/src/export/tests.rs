@@ -1249,6 +1249,77 @@ fn a_glb_gives_each_position_accessor_the_bounds_gltf_requires() {
     assert!(near(&bound("max"), [0.04, 0.01, 0.0]));
 }
 
+fn bored_plate(half_width: f64, bore_radius: f64) -> Solid {
+    let corners = [
+        Point2::new(-half_width, -half_width),
+        Point2::new(half_width, -half_width),
+        Point2::new(half_width, half_width),
+        Point2::new(-half_width, half_width),
+    ];
+    let mut curves: Vec<ProfileCurve> = (0..4)
+        .map(|index| {
+            ProfileCurve::line(
+                index,
+                corners[index as usize],
+                corners[(index as usize + 1) % 4],
+            )
+        })
+        .collect();
+
+    curves.push(ProfileCurve::circle(4, Point2::ZERO, bore_radius));
+    extruded(&curves, 3.0)
+}
+
+fn widest_turn_round(mesh: &MeshBody<'_>, radius: f64) -> f64 {
+    let mut turns: Vec<f64> = mesh
+        .corners()
+        .flatten()
+        .filter(|corner| corner.z.abs() < 1e-9)
+        .filter(|corner| (corner.x.hypot(corner.y) - radius).abs() < 1e-6)
+        .map(|corner| corner.y.atan2(corner.x))
+        .collect();
+
+    turns.sort_by(f64::total_cmp);
+    turns.dedup_by(|later, earlier| (*later - *earlier).abs() < 1e-9);
+
+    let closing = turns
+        .first()
+        .zip(turns.last())
+        .map(|(first, last)| first + 2.0 * PI - last);
+
+    turns
+        .windows(2)
+        .filter_map(|pair| Some(pair.get(1)? - pair.first()?))
+        .chain(closing)
+        .fold(0.0, f64::max)
+}
+
+#[test]
+fn a_bore_small_against_its_plate_comes_out_round_enough_to_print() {
+    let bore_radius = 17.0;
+    let plate = bored_plate(116.0, bore_radius);
+
+    let widest: Vec<f64> = MeshResolution::ALL
+        .iter()
+        .map(|resolution| widest_turn_round(&mesh_of(&plate, *resolution), bore_radius))
+        .collect();
+    let allowed: Vec<f64> = MeshResolution::ALL
+        .iter()
+        .map(|resolution| resolution.tolerance([&plate]).angle())
+        .collect();
+    let standard_flat = 2.0 * bore_radius * (widest[1] / 2.0).sin();
+
+    for (widest, allowed) in widest.iter().zip(&allowed) {
+        assert!(
+            *widest > 0.0 && *widest <= allowed + 1e-9,
+            "{widest} {allowed}"
+        );
+    }
+
+    assert!(allowed[1] <= 3f64.to_radians() + 1e-12, "{allowed:?}");
+    assert!(standard_flat < 1.0, "{standard_flat}");
+}
+
 #[test]
 fn a_finer_resolution_follows_curved_faces_more_closely() {
     let pin = pin();

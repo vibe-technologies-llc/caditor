@@ -56,7 +56,7 @@ A model with modelled [threads](thread) offers **Threads**: **Modelled** (the de
 into the exported bodies, recomputing them in the background while they are shown as cosmetic;
 **As shown** exports them as the view shows them. The command line always exports them modelled.
 
-Meshed formats take a resolution. The export waits for the model to finish recomputing and warns
+Meshed formats take a resolution: **Coarse**, **Standard** (the default) or **Fine** turn at most 10°, 3° or 1° between neighbouring triangles, so a hole of any size has at least 36, 120 or 360 sides. The export waits for the model to finish recomputing and warns
 when a feature failed, since bodies then export as last computed. It runs in the background,
 cancellable from the status bar. Closing caditor while a model or image export runs waits for it
 and closes when it is done, asking first about changes made while it waited; the dialog offers to

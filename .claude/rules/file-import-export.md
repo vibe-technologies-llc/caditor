@@ -342,7 +342,10 @@ paths:
   per-face looks from `ExportBody::faces`, `ExportFace` by index among the solid's faces, filled
   from the appearance's `face_colours` and `face_opacities`; a body in a folder
   (`ExportBody::group`) goes on a layer of the folder's name), or tessellates at a `MeshResolution`
-  (chord fraction of the largest body's diagonal plus an angle between triangles) into:
+  (chord fraction of the largest body's diagonal plus an angle between triangles; Coarse, Standard
+  and Fine turn 10°, 3° and 1°, so a small hole beside a large body, whose diagonal sets a chord
+  too loose for it, still has 36, 120 or 360 sides and a slicer shows it round,
+  `a_bore_small_against_its_plate_comes_out_round_enough_to_print`) into:
   - STL (`MeshOptions::stl`, below).
   - 3MF: one named object per body, millimetres, a thumbnail when given; a body with a colour or
     material points into one `basematerials` group, its `base` named after the material else the
