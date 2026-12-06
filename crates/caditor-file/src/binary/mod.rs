@@ -305,6 +305,16 @@ pub(crate) fn preview_of_prefix(prefix: &[u8]) -> Option<Preview> {
     Preview::from_png(chunk.unpack(None).ok()?).ok()
 }
 
+pub(crate) fn first_chunk_of_prefix<'a>(prefix: &'a [u8], magic: &Magic) -> Option<Chunk<'a>> {
+    let rest = prefix.strip_prefix(magic)?;
+    let body = rest.get(VERSION_LENGTH..)?;
+    let mut hashing_budget = body.len().saturating_mul(HASHING_ALLOWANCE);
+
+    let (chunk, _) = read_chunk(body, 0, &mut hashing_budget).ok()?;
+
+    (!chunk.continues() && !chunk.is_continuation()).then_some(chunk)
+}
+
 pub(crate) fn salvage(bytes: &[u8], leading: ChunkKind) -> Option<Vec<Piece<'_>>> {
     let reach = bytes.len().min(SALVAGE_REACH);
     let start = next_sync(bytes.get(..reach)?, 0);

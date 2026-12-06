@@ -78,6 +78,15 @@ and work you restore or discard meanwhile is not offered a second time.
 If the journal's own copy of the model is damaged but the saved file is still the one it was
 kept beside, the changes are restored onto that file, and the report says so.
 
+A journal remembers which computer and which session wrote it. In a folder a sync service such as
+OneDrive or Dropbox shares with other computers, a journal written on another computer, by another
+caditor still running on this one, or by a caditor too old to say where it ran, is never removed,
+set aside or restored without asking: the recovery dialog lists it with a note saying where it came
+from, even when it holds no changes. **Restore here** takes the changes into this window, **Discard…**
+deletes them (the other computer loses them too), and **Keep them and open** opens the model as last
+saved and leaves them where they are, while this window keeps its own journal in caditor's folder.
+**Discard all…** clears only the entries made on this computer.
+
 When the journal cannot be written, for example on a full or read-only disk, the status bar shows
 **Not protected** until it can be written again. Save soon, or Save as somewhere else.
 

@@ -8,7 +8,7 @@ use caditor_document::{Document, Editor};
 use caditor_file::{JournalEntry, Start, Storage, StorageConfig};
 use caditor_geometry::{Plane, Point2};
 use caditor_sketch::{Constraint, EntityId, Sketch};
-use egui::{Event, Modifiers, PointerButton};
+use egui::{Event, Key, Modifiers, PointerButton, accesskit::Role};
 use tempfile::TempDir;
 
 use super::{
@@ -169,6 +169,145 @@ fn unsaved_work_from_a_crash_is_offered_and_restored_with_its_history() {
     harness.wait_until("the restored journal replaces the recovered one", |_| {
         std::fs::read_dir(&recovery).unwrap().count() == 1
     });
+}
+
+const FROM_ANOTHER_COMPUTER: &str = "Made on another computer: this folder is shared with it, \
+                                     perhaps by a sync service. That computer may still be \
+                                     working on these changes. Restore them here only if you are \
+                                     done there; otherwise keep them, and caditor leaves them \
+                                     untouched.";
+
+fn crashed_on_another_computer(root: &Path) -> (PathBuf, PathBuf, Editor) {
+    let path = root.join("plate.caditor");
+
+    let editor = crashed_with_a_width_change_to(root, Some(path.clone()));
+    let journal = root.join(".plate.caditor.journal");
+
+    caditor_file::pretend_written_on_another_computer(&journal).unwrap();
+    (path, journal, editor)
+}
+
+fn focused_label(harness: &mut Harness) -> Option<String> {
+    harness.read_screen();
+
+    let focused = harness.focused()?.accesskit_id();
+    harness
+        .accessible
+        .iter()
+        .find(|(id, _)| *id == focused)
+        .and_then(|(_, node)| node.label().map(str::to_owned))
+}
+
+fn tab_to(harness: &mut Harness, label: &str) {
+    for _ in 0..40 {
+        if focused_label(harness).as_deref() == Some(label) {
+            return;
+        }
+        harness.key(Key::Tab, Modifiers::NONE);
+        harness.let_animations_finish();
+    }
+    panic!("Tab never reached '{label}'");
+}
+
+#[test]
+fn another_computers_unsaved_work_is_offered_with_a_note_and_kept_from_the_keyboard() {
+    let dir = TempDir::new().unwrap();
+    let root = canonical(&dir);
+
+    let (path, journal, _) = crashed_on_another_computer(root.as_path());
+    let written = std::fs::read(&journal).unwrap();
+
+    let mut harness = Harness::with_directories(Some(root.as_path()));
+
+    harness.wait_until("recovery is offered", |harness| {
+        harness.shows("Recover unsaved work")
+    });
+    harness.read_screen();
+
+    assert!(harness.shows(FROM_ANOTHER_COMPUTER));
+    assert!(harness.shows("1 unsaved change, last one just now"));
+    assert!(harness.accessible_named(Role::Button, "Restore here"));
+    assert!(harness.accessible_named(Role::Button, "Keep them and open"));
+    assert!(harness.accessible_named(Role::Button, "Discard…"));
+    assert!(!harness.accessible_named(Role::Button, "Discard all…"));
+
+    tab_to(&mut harness, "Keep them and open");
+    harness.key(Key::Enter, Modifiers::NONE);
+    harness.wait_until("the model opens as last saved", |harness| {
+        harness.model.path() == Some(path.as_path())
+    });
+
+    assert!(!harness.shows("Recover unsaved work"));
+    assert_eq!(harness.expression_text("width"), "40 mm");
+
+    harness.edit_width("60 mm");
+    harness.settle();
+
+    assert_eq!(std::fs::read(&journal).unwrap(), written);
+    assert!(
+        std::fs::read_dir(root.as_path().join("recovery"))
+            .unwrap()
+            .filter_map(Result::ok)
+            .any(|entry| entry.file_name().to_string_lossy().starts_with("file-"))
+    );
+}
+
+#[test]
+fn another_computers_unsaved_work_can_be_restored_here() {
+    let dir = TempDir::new().unwrap();
+    let root = canonical(&dir);
+
+    let (path, _, editor) = crashed_on_another_computer(root.as_path());
+
+    let mut harness = Harness::with_directories(Some(root.as_path()));
+
+    harness.command(FileCommand::OpenPath(path.clone()));
+    harness.wait_until("the unsaved work is offered", |harness| {
+        harness.shows("Recover unsaved work")
+    });
+
+    assert!(harness.shows(FROM_ANOTHER_COMPUTER));
+
+    harness.click("Restore here");
+
+    assert!(!harness.shows("Recover unsaved work"));
+    assert_eq!(harness.model.document(), editor.document());
+    assert_eq!(harness.model.path(), Some(path.as_path()));
+    assert_eq!(harness.expression_text("width"), "55 mm");
+}
+
+#[test]
+fn discarding_all_leaves_another_computers_unsaved_work_offered() {
+    let dir = TempDir::new().unwrap();
+    let root = canonical(&dir);
+    let ours = root.as_path().join("first.caditor");
+
+    crashed_with_a_width_change_to(root.as_path(), Some(ours));
+
+    let ours_journal = root.as_path().join(".first.caditor.journal");
+    let (_, theirs_journal, _) = crashed_on_another_computer(root.as_path());
+
+    let mut harness = Harness::with_directories(Some(root.as_path()));
+
+    harness.wait_until("recovery is offered for both models", |harness| {
+        harness.shows("first.caditor") && harness.shows("plate.caditor")
+    });
+    harness.click("Discard all…");
+
+    assert!(harness.shows(
+        "Discard these recovered changes from this computer permanently? This cannot be undone. \
+         Changes from another computer or session stay offered."
+    ));
+
+    harness.click("Discard all");
+    harness.wait_until("this computer's entry is cleared", |harness| {
+        !harness.shows("first.caditor")
+    });
+
+    assert!(!ours_journal.exists());
+    assert!(theirs_journal.exists());
+    assert!(harness.shows("Recover unsaved work"));
+    assert!(harness.shows(FROM_ANOTHER_COMPUTER));
 }
 
 #[derive(Clone, Default)]

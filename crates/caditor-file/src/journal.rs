@@ -10,7 +10,8 @@ use serde::{Deserialize, Serialize};
 use crate::{
     binary::{
         Budget, ChunkKind, EARLIER_BUILD_JOURNAL_MAGIC, EncodeError, FileDigest, JOURNAL_MAGIC,
-        Piece, UnpackError, parse, push_packed_for_recovery, start_file, value,
+        Piece, UnpackError, first_chunk_of_prefix, parse, push_packed_for_recovery, start_file,
+        value,
     },
     configurations::{ConfigurationsRecord, configurations_record},
     drawings::{DrawingsRecord, drawings_record},
@@ -25,6 +26,7 @@ use crate::{
     os,
     reference_images::Pictures,
     selection_sets::{SelectionSetsRecord, selection_sets_record},
+    writer::WriterRecord,
 };
 
 pub(crate) const JOURNAL_VERSION: u32 = 1;
@@ -43,6 +45,14 @@ struct JournalHeader {
     on_disk: Option<FileDigest>,
     loaded_with_problems: bool,
     folded: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    writer: Option<WriterRecord>,
+}
+
+#[derive(Debug, Deserialize)]
+struct HeaderWriter {
+    #[serde(default)]
+    writer: Option<WriterRecord>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -98,7 +108,27 @@ pub(crate) fn encode_journal(
     encode_journal_noting(head, base, entries, &mut WrittenPictures::default())
 }
 
+#[cfg(test)]
+pub(crate) fn encode_journal_by(
+    writer: Option<WriterRecord>,
+    head: &JournalHead<'_>,
+    base: &Document,
+    entries: &[Logged],
+) -> Result<Vec<u8>, EncodeError> {
+    encode_journal_written_by(writer, head, base, entries, &mut WrittenPictures::default())
+}
+
 pub(crate) fn encode_journal_noting(
+    head: &JournalHead<'_>,
+    base: &Document,
+    entries: &[Logged],
+    pictures: &mut WrittenPictures,
+) -> Result<Vec<u8>, EncodeError> {
+    encode_journal_written_by(Some(WriterRecord::here()), head, base, entries, pictures)
+}
+
+fn encode_journal_written_by(
+    writer: Option<WriterRecord>,
     head: &JournalHead<'_>,
     base: &Document,
     entries: &[Logged],
@@ -111,6 +141,7 @@ pub(crate) fn encode_journal_noting(
         on_disk: head.on_disk.cloned(),
         loaded_with_problems: head.loaded_with_problems,
         folded: u64::try_from(head.folded).unwrap_or(u64::MAX),
+        writer,
     };
     let mut bytes = start_file(&JOURNAL_MAGIC, JOURNAL_VERSION);
 
@@ -270,6 +301,7 @@ pub(crate) struct JournalContents {
     pub file: Option<PathBuf>,
     pub on_disk: Option<FileDigest>,
     pub loaded_with_problems: bool,
+    pub writer: Option<WriterRecord>,
     pub base: Document,
     pub folded: usize,
     pub issues: Vec<String>,
@@ -378,6 +410,7 @@ pub(crate) fn decode_journal_with(
         file,
         on_disk: header.on_disk,
         loaded_with_problems: header.loaded_with_problems,
+        writer: header.writer,
         base,
         folded,
         issues,
@@ -385,6 +418,56 @@ pub(crate) fn decode_journal_with(
         unreadable_entries,
         entries_over_budget: stopped_at == Some(UnreadEntry::OverBudget),
     })
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum RecordedWriter {
+    Unreadable,
+    Read(Option<WriterRecord>),
+}
+
+pub(crate) fn recorded_writer(prefix: &[u8]) -> RecordedWriter {
+    let header = first_chunk_of_prefix(prefix, &JOURNAL_MAGIC)
+        .filter(|chunk| chunk.kind == Some(ChunkKind::JournalHeader))
+        .and_then(|chunk| Budget::default().unpack(&chunk, None).ok())
+        .and_then(|content| value::from_bytes::<HeaderWriter>(&content).ok());
+    match header {
+        Some(header) => RecordedWriter::Read(header.writer),
+        None => RecordedWriter::Unreadable,
+    }
+}
+
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) fn rewrite_journal_writer(
+    bytes: &[u8],
+    writer: Option<WriterRecord>,
+) -> Option<Vec<u8>> {
+    let container = parse(bytes, &JOURNAL_MAGIC)?;
+    let mut pieces = container.pieces.iter();
+
+    let mut header: JournalHeader = content_of(
+        pieces.next(),
+        ChunkKind::JournalHeader,
+        &mut Budget::default(),
+    )
+    .ok()?;
+
+    header.writer = writer;
+
+    let mut rewritten = start_file(&JOURNAL_MAGIC, container.version);
+
+    push_packed_for_recovery(
+        &mut rewritten,
+        ChunkKind::JournalHeader,
+        &value::to_bytes(&header).ok()?,
+    )
+    .ok()?;
+    for piece in pieces {
+        if let Piece::Chunk(chunk) = piece {
+            rewritten.extend_from_slice(chunk.whole);
+        }
+    }
+    Some(rewritten)
 }
 
 fn content_of<T: for<'de> Deserialize<'de>>(

@@ -26,7 +26,7 @@ use crate::{
     os, paths,
     preview::PreviewSlot,
     reason::WriteFailure,
-    recovery::{mark_journal, unmark_journal},
+    recovery::{left_for_its_writer, mark_journal, unmark_journal},
     save::{
         self, DiskStamp, KeepVersionError, SaveError, SaveOptions, Saved,
         remove_orphaned_temporaries, same_file_blocking, sync_parent, temporary_sibling,
@@ -101,6 +101,8 @@ pub enum JournalFailure {
     Unconvertible,
     #[error("the recovery file is in use by another caditor window")]
     InUseElsewhere,
+    #[error("the recovery file holds unsaved changes from another computer or session")]
+    LeftForItsWriter,
     #[error("the background writer could not start")]
     WriterUnavailable,
 }
@@ -703,6 +705,7 @@ impl OwnedHead {
 struct JournalPlan {
     candidates: Vec<PathBuf>,
     own: Option<PathBuf>,
+    replaces: Option<PathBuf>,
     recovery_dir: Option<PathBuf>,
 }
 
@@ -732,7 +735,12 @@ impl JournalPlan {
         let permissions = permissions_of(model);
 
         for candidate in &self.candidates {
-            if self.own.as_ref() != Some(candidate) && locked_elsewhere(candidate) {
+            let own = self.own.as_ref() == Some(candidate);
+
+            if !own
+                && (locked_elsewhere(candidate)
+                    || kept_from_us(candidate, self.replaces.as_deref()))
+            {
                 continue;
             }
             match stage(
@@ -1159,6 +1167,7 @@ impl Worker {
                 .as_ref()
                 .filter(|journal| holds(&journal.file, &journal.path))
                 .map(|journal| journal.path.clone()),
+            replaces: self.replaces.clone(),
             recovery_dir: self.recovery_dir.clone(),
         }
     }
@@ -1229,23 +1238,38 @@ impl Worker {
             return;
         }
 
+        let mut held_elsewhere = false;
+
         let usable: Vec<PathBuf> = candidates
             .iter()
             .filter(|candidate| {
-                let usable =
-                    self.own_journal_at(candidate).is_some() || !locked_elsewhere(candidate);
-
-                if !usable {
-                    log::warn!("{} belongs to another caditor window", candidate.display());
+                if self.own_journal_at(candidate).is_some() {
+                    return true;
                 }
-                usable
+                if locked_elsewhere(candidate) {
+                    log::warn!("{} belongs to another caditor window", candidate.display());
+                    held_elsewhere = true;
+                    return false;
+                }
+                if kept_from_us(candidate, self.replaces.as_deref()) {
+                    log::warn!(
+                        "{} holds changes from another computer or session, so it is left alone",
+                        candidate.display()
+                    );
+                    return false;
+                }
+                true
             })
             .cloned()
             .collect();
 
         if usable.is_empty() {
             self.drop_stale_journal(&candidates);
-            self.fail(JournalFailure::InUseElsewhere);
+            self.fail(if held_elsewhere {
+                JournalFailure::InUseElsewhere
+            } else {
+                JournalFailure::LeftForItsWriter
+            });
             return;
         }
 
@@ -1378,6 +1402,12 @@ impl Worker {
             (self.wake)();
         }
     }
+}
+
+fn kept_from_us(candidate: &Path, replaces: Option<&Path>) -> bool {
+    let restored_here = replaces.is_some_and(|replaced| same_file_blocking(replaced, candidate));
+
+    !restored_here && left_for_its_writer(candidate)
 }
 
 fn permissions_of(model: Option<&Path>) -> Option<Permissions> {

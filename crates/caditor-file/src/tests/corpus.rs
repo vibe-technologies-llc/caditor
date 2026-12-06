@@ -56,6 +56,7 @@ use crate::{
     journal::{JOURNAL_VERSION, JournalHead, Logged, decode_journal, encode_journal, replay},
     parameters::PARAMETERS_VERSION,
     preview::{Preview, PreviewSlot},
+    writer::tests::{corpus_writer, writing_as},
 };
 
 const WRITE_CORPUS: &str = "CADITOR_WRITE_FORMAT_CORPUS";
@@ -63,7 +64,7 @@ const ENTITY_FLAGS: [&str; 2] = ["construction", "split_from"];
 const SLICE: usize = 512;
 const STEP_PART: &str = include_str!("../../../../fuzz/seeds/step/horn_torus.step");
 
-const KEPT: [(&str, &str); 102] = [
+const KEPT: [(&str, &str); 103] = [
     (
         "journal-1/cropped-views.journal",
         "2031e337af418ef9396112accfbb56e01b6e692ac5f43ded42f4e470182a470e",
@@ -191,6 +192,10 @@ const KEPT: [(&str, &str); 102] = [
     (
         "journal-1/texts.journal",
         "1fcf1e3d2569d9ec5af5ccb0d12941560cc5e403a7a713a6d31048d8edc07412",
+    ),
+    (
+        "journal-1/written-by.journal",
+        "9959721b25e094c15699de72589c8449edab51f51d0f58a23959f7e8f13a41af",
     ),
     (
         "model-1/bodies.caditor",
@@ -615,6 +620,12 @@ fn describe_journal(bytes: &[u8]) -> String {
         contents.unreadable_entries,
     );
 
+    if let Some(writer) = &contents.writer {
+        text.push_str(&format!(
+            "written by machine {:?} boot {:?} process {:?}\n",
+            writer.machine, writer.boot, writer.process
+        ));
+    }
     for issue in &contents.issues {
         text.push_str(&format!("issue {issue}\n"));
     }
@@ -841,7 +852,7 @@ fn write_format_corpus() {
     if std::env::var_os(WRITE_CORPUS).is_none() {
         return;
     }
-    for (name, bytes) in corpus_of_this_version() {
+    for (name, bytes) in writing_as(corpus_writer(), corpus_of_this_version) {
         let path = corpus_dir().join(&name);
 
         fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -1230,6 +1241,7 @@ fn corpus_of_this_version() -> Vec<(String, Vec<u8>)> {
             with_slices_of(SLICE, || saved(&sketches(), "Sliced")),
         ),
         (journal("every-edit"), every_edit_journal()),
+        (journal("written-by"), every_edit_journal()),
         (journal("by-reference"), seed_journal_by_reference(0)),
         (journal("separate-pieces"), separate_pieces_journal()),
         (journal("piece-stand-ins"), piece_stand_ins_journal()),

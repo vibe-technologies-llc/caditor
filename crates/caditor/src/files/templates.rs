@@ -304,6 +304,7 @@ impl Files {
         let current = model.path().map(Path::to_path_buf);
         let handover = model.storage_handover();
         let recovery_dir = self.config.recovery_dir.clone();
+        let kept = self.kept_journals.clone();
         let scanning = Arc::clone(&self.scanning);
         let failed = path.clone();
 
@@ -313,6 +314,7 @@ impl Files {
 
                 let journals = Journals {
                     recovery_dir: recovery_dir.as_deref(),
+                    kept: &kept,
                     scanning: &scanning,
                     cancel: &CancelToken::never(),
                 };

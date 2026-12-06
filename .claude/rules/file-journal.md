@@ -11,6 +11,8 @@ paths:
   - "crates/caditor-file/src/crash.rs"
   - "crates/caditor-file/tests/**"
   - "crates/caditor-file/src/tests/journal_during_saves.rs"
+  - "crates/caditor-file/src/tests/journal_writers.rs"
+  - "crates/caditor-file/src/writer.rs"
   - "crates/caditor-file/src/os/**"
 ---
 
@@ -66,6 +68,17 @@ paths:
   first save), and `on_disk`, the head digest of the file last loaded or saved, so a recovered
   session notices an outside change. The worker passes it as `SaveOptions::unless_changed_from`
   unless the request says `replace_outside_changes`, and reports `Report::ChangedOnDisk`.
+- The header names its writer (`writer`, `WriterRecord`, written only by this version on; older
+  readers skip it): the machine and boot as app-specific ids, the first 32 hex digits of
+  `blake3::derive_key` over the OS id (`os::machine_ids`: `/etc/machine-id`, then
+  `/var/lib/dbus/machine-id`, `MachineGuid` on Windows; `os::boot_ids`: Linux `boot_id`, the
+  Windows `BootId` counter) with a caditor context per id, as systemd's app-specific machine id, so
+  no raw id, host or user name is stored; and the process id. An id that cannot be read is left
+  out. `JournalWriter::of` judges it against this session: `EndedHere` when both name the same
+  machine and either another boot or a process that is ours or gone (`os::process_running`);
+  `RunningHere` for this machine and boot with a process still running (or none named);
+  `AnotherComputer` for another machine; `Unknown` without a writer (every journal before it) or
+  with a machine id missing on either side.
 - Chunks are read only after a crash, so they are packed at zstd `Level::FAST`
   (`push_packed_for_recovery`), about 4x quicker than the saved model's `Level::BALANCED` for some
   30% more bytes. Frames do not record the level, so either reads alike.
@@ -189,14 +202,28 @@ paths:
   recent file names it.
 - The scan deletes journals with nothing to recover (no net change or already in the file, every
   entry read) and returns the rest with a replayed `Editor`; one with unreadable entries (damaged,
-  or newer) is offered, never deleted. Before deleting, the locked file is compared with the path by
+  or newer) is offered, never deleted. Only a journal `EndedHere` is ever deleted that way: any
+  other is offered even with no changes, carrying its `Recovered::writer`, since locks are local
+  and a sync client (OneDrive, Dropbox) carries a removal back to the computer still using it
+  (`tests/journal_writers.rs`). Before deleting, the locked file is compared with the path by
   inode, so a journal an owner renamed into place meanwhile is left alone.
 - `discard` removes a journal no window holds, comparing by inode the same way: already gone is
   `Ok`, held or replaced by another window is `DiscardError::InUse`, other failures are `Reading` or
   `Removing` with the worded `ReadFailure` or `WriteFailure`.
 - A journal of an unreadable model (bad header or snapshot, a newer journal version, or one from an
   earlier build) is renamed by `journal_for` to `<journal>.<seconds>.unreadable` before the new
-  journal takes its place (`FileJournal::SetAside`), and opening reports where. The scan removes
+  journal takes its place (`FileJournal::SetAside`), and opening reports where; one whose header
+  still reads and names a writer other than `EndedHere` is left where it is instead, untouched and
+  not offered (nothing in it can be restored here).
+- `journal_for` returns this computer's recoverable journal before another writer's, inspecting
+  every candidate; `journal_for_keeping` skips the journals the user chose to keep for their writer.
+  The storage worker never writes over an existing journal whose header names a writer other than
+  `EndedHere` (`recovery::left_for_its_writer`, reading at most `HEADER_REACH` of it), save the one
+  it was started to replace (`Start::replaces`, a journal restored here): it journals at the next
+  candidate, the fallback under `recovery_dir`, so both survive, and fails as
+  `JournalFailure::LeftForItsWriter` when none is left. The same holds when a sync client puts
+  another computer's journal over the one this window holds: the recheck after a sync finds it
+  moved and the rewrite goes to the fallback. The scan removes
   those after `paths::SET_ASIDE_KEPT_SECONDS`; until then it inspects them like any journal, so the
   newer caditor that wrote them offers them for restoring, and `journal_for` offers the newest
   readable one when its own journal holds nothing (`Start::replaces`).

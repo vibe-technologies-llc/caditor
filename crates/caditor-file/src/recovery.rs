@@ -2,7 +2,7 @@ use std::{
     cmp::Reverse,
     collections::BTreeSet,
     fs::{self, File},
-    io,
+    io::{self, Read},
     path::{Path, PathBuf},
     time::SystemTime,
 };
@@ -11,7 +11,7 @@ use caditor_document::{Document, Editor};
 
 use crate::{
     binary::FileDigest,
-    journal::{JournalEntry, decode_journal_with, replay},
+    journal::{JournalEntry, RecordedWriter, decode_journal_with, recorded_writer, replay},
     load::{Loaded, load},
     lock::{Location, location, lock_existing},
     os,
@@ -19,7 +19,10 @@ use crate::{
     read::{read_file, read_open},
     reason::{ReadFailure, WriteFailure},
     save::{sweep_orphaned_temporaries, sync_parent, write_atomically},
+    writer::JournalWriter,
 };
+
+const HEADER_REACH: u64 = 1 << 20;
 
 #[derive(Clone, Debug)]
 pub struct Recovered {
@@ -27,6 +30,7 @@ pub struct Recovered {
     pub file: Option<PathBuf>,
     pub on_disk: Option<FileDigest>,
     pub loaded_with_problems: bool,
+    pub writer: JournalWriter,
     pub base: Document,
     pub folded: usize,
     pub entries: Vec<JournalEntry>,
@@ -75,11 +79,12 @@ fn inspect_as(journal: &Path, unreadable: Unreadable) -> io::Result<Inspection> 
         Err(error) => {
             log::warn!("{} cannot be recovered: {error}", journal.display());
             return match unreadable {
-                Unreadable::Keep => Ok(Inspection::Damaged),
-                Unreadable::SetAside => set_aside_locked(&file, journal),
+                Unreadable::SetAside if may_set_aside(&bytes) => set_aside_locked(&file, journal),
+                Unreadable::SetAside | Unreadable::Keep => Ok(Inspection::Damaged),
             };
         }
     };
+    let writer = JournalWriter::of(contents.writer.as_ref());
     let replayed = replay(contents.base.clone(), contents.entries);
     let document = replayed.editor.document();
 
@@ -93,8 +98,14 @@ fn inspect_as(journal: &Path, unreadable: Unreadable) -> io::Result<Inspection> 
             .is_some_and(|loaded| loaded.issues.is_empty() && loaded.document == *document)
     };
 
-    if unapplied == 0 && (unchanged() || already_saved()) {
+    if writer.is_ended_here() && unapplied == 0 && (unchanged() || already_saved()) {
         return remove_locked(&file, journal);
+    }
+    if !writer.is_ended_here() {
+        log::info!(
+            "{} was written by {writer:?}, so it is left for the user to decide",
+            journal.display()
+        );
     }
 
     let mut issues = contents.issues;
@@ -117,6 +128,7 @@ fn inspect_as(journal: &Path, unreadable: Unreadable) -> io::Result<Inspection> 
         file: contents.file,
         on_disk: contents.on_disk,
         loaded_with_problems: contents.loaded_with_problems,
+        writer,
         base: contents.base,
         folded: contents.folded,
         entries: replayed.entries,
@@ -124,6 +136,46 @@ fn inspect_as(journal: &Path, unreadable: Unreadable) -> io::Result<Inspection> 
         issues,
         modified,
     })))
+}
+
+fn may_set_aside(bytes: &[u8]) -> bool {
+    match recorded_writer(bytes) {
+        RecordedWriter::Unreadable => true,
+        RecordedWriter::Read(writer) => JournalWriter::of(writer.as_ref()).is_ended_here(),
+    }
+}
+
+pub(crate) fn left_for_its_writer(journal: &Path) -> bool {
+    let mut prefix = Vec::new();
+
+    let read =
+        File::open(journal).and_then(|file| file.take(HEADER_REACH).read_to_end(&mut prefix));
+    match read {
+        Ok(_) => !may_set_aside(&prefix),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => false,
+        Err(error) => {
+            log::warn!("could not read who wrote {}: {error}", journal.display());
+            true
+        }
+    }
+}
+
+#[cfg(any(test, feature = "test-support"))]
+pub fn pretend_written_on_another_computer(journal: &Path) -> io::Result<()> {
+    let bytes = fs::read(journal)?;
+    let rewritten = crate::journal::rewrite_journal_writer(
+        &bytes,
+        Some(crate::writer::WriterRecord::another_computer()),
+    )
+    .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?;
+
+    io::Write::write_all(
+        &mut fs::OpenOptions::new()
+            .write(true)
+            .truncate(true)
+            .open(journal)?,
+        &rewritten,
+    )
 }
 
 fn model_as_last_saved(file: &Path, on_disk: &FileDigest) -> Option<Loaded> {
@@ -316,16 +368,28 @@ pub enum FileJournal {
 }
 
 pub fn journal_for(file: &Path, recovery_dir: Option<&Path>) -> FileJournal {
+    journal_for_keeping(file, recovery_dir, &BTreeSet::new())
+}
+
+pub fn journal_for_keeping(
+    file: &Path,
+    recovery_dir: Option<&Path>,
+    kept: &BTreeSet<PathBuf>,
+) -> FileJournal {
     let mut set_aside = Vec::new();
+    let mut from_elsewhere = None;
 
     for journal in paths::journals_for(file, recovery_dir) {
-        if !journal.is_file() {
+        if !journal.is_file() || kept.contains(&journal) {
             continue;
         }
         match inspect_as(&journal, Unreadable::SetAside) {
             Ok(Inspection::Recoverable(mut recovered)) => {
                 recovered.file = Some(file.to_path_buf());
-                return FileJournal::Recoverable(recovered);
+                if recovered.writer.is_ended_here() {
+                    return FileJournal::Recoverable(recovered);
+                }
+                from_elsewhere.get_or_insert(recovered);
             }
             Ok(Inspection::InUse) => return FileJournal::InUse,
             Ok(Inspection::SetAside(kept)) => set_aside.push(kept),
@@ -334,19 +398,27 @@ pub fn journal_for(file: &Path, recovery_dir: Option<&Path>) -> FileJournal {
             Err(error) => log::warn!("could not inspect {}: {error}", journal.display()),
         }
     }
+    if let Some(recovered) = from_elsewhere {
+        return FileJournal::Recoverable(recovered);
+    }
     if !set_aside.is_empty() {
         return FileJournal::SetAside(set_aside);
     }
-    match readable_set_aside(file, recovery_dir) {
+    match readable_set_aside(file, recovery_dir, kept) {
         Some(recovered) => FileJournal::Recoverable(recovered),
         None => FileJournal::None,
     }
 }
 
-fn readable_set_aside(file: &Path, recovery_dir: Option<&Path>) -> Option<Box<Recovered>> {
+fn readable_set_aside(
+    file: &Path,
+    recovery_dir: Option<&Path>,
+    kept: &BTreeSet<PathBuf>,
+) -> Option<Box<Recovered>> {
     let mut earlier: Vec<SetAside> = paths::journals_for(file, recovery_dir)
         .iter()
         .flat_map(|journal| set_aside_from(journal))
+        .filter(|set_aside| !kept.contains(&set_aside.path))
         .collect();
 
     earlier.sort_by_key(|set_aside| Reverse(set_aside.at));

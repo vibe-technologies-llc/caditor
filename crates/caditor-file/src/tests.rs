@@ -8917,6 +8917,7 @@ mod corpus;
 mod drawings;
 mod edge_ranks;
 mod journal_during_saves;
+mod journal_writers;
 mod pictures;
 mod save_costs;
 pub(crate) mod seeds;

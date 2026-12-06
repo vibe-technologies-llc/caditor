@@ -38,8 +38,8 @@ paths:
   `centre-marks-callouts-and-tolerances`, `cylinder-diameters` (a diameter across a cylinder's
   outline), `section-parameter-offsets` (a section offset naming a parameter)), `journal-1/` (every
   journaled edit, apply, undo and redo whole and by reference, a rebased snapshot, sliced content,
-  `reference-images.journal` writing each picture once, a `.journal` for each drawing feature above
-  but `section-parameter-offsets`) and `parameters-1/` (an exported parameter file). Committed as
+  `reference-images.journal` writing each picture once, `written-by.journal` whose header names its
+  writer, a `.journal` for each drawing feature above but `section-parameter-offsets`) and `parameters-1/` (an exported parameter file). Committed as
   binary (`.gitattributes` `-text`), a few KiB each.
 - Write-once: a corpus file is never rewritten, regenerated or deleted. `KEPT` lists every file with
   the blake3 digest of a description of what it reads as (issues, records re-encoded by today's
@@ -48,6 +48,9 @@ paths:
   listed files, each reads to its recorded digest and loads without a problem, and on a mismatch
   prints the description. A digest changes only when today's encoder writes the same model
   differently, never because an old file reads differently, and the commit changing it says why.
+- The corpus and fuzz seed writers write journals as a fixed made-up writer
+  (`writer::tests::corpus_writer`, through `writing_as`), so no committed file names the machine
+  that wrote it.
 - Adding to it: the writer
   `CADITOR_WRITE_FORMAT_CORPUS=1 cargo test -p caditor-file write_format_corpus -- --ignored --nocapture`
   writes the files of the current versions that do not exist yet (opened `create_new`, never over

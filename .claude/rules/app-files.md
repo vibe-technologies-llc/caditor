@@ -106,9 +106,15 @@ paths:
   through `caditor_file::DiscardError` (`DiscardFailure` adds a crashed job). A journal already gone
   counts as discarded. When recovery offers entries, the dialog footer offers **Discard all…**
   (`FileCommand::AskDiscardAll`, `DiscardPrompt::All`), which confirms before running one batch job
-  (`FileCommand::DiscardAll`, `Event::DiscardedAll`) that discards every listed journal: succeeded
-  entries are removed without opening their saved files, failed entries remain listed, and one
-  notice summarizes the outcome.
+  (`FileCommand::DiscardAll`, `Event::DiscardedAll`) that discards every listed journal this
+  computer wrote (`JournalWriter::is_ended_here`): succeeded entries are removed without opening
+  their saved files, failed entries remain listed, and one notice summarizes the outcome.
+- An entry another computer or session wrote (`Recovered::writer`, `file-journal.md`) carries a
+  warning callout saying where it came from (`written_elsewhere`), is restored by **Restore here**,
+  and offers **Keep them and open** (`FileCommand::KeepAndOpen`): the journal joins
+  `Files::kept_journals`, which every open, Save As and template check passes to
+  `journal_for_keeping`, so the model opens as last saved beside it and the storage worker, which
+  never writes over such a journal, keeps this window's in the recovery folder.
 - A failed save (`Report::SaveFailed`, or a writer that stopped) raises its notice through
   `Model::fail_save`; the next successful save takes that notice off the screen when it is still the
   one shown, and leaves any other notice alone.

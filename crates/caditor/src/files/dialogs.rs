@@ -3,7 +3,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use caditor_file::Recovered;
+use caditor_file::{JournalWriter, Recovered};
 use egui::{Sides, Ui};
 
 use super::{
@@ -24,6 +24,9 @@ const REPLACED_HEIGHT: widgets::ListHeight = widgets::ListHeight::Short;
 const RESTORE_SUPPRESSED_HINT: &str = "Restore with every feature suppressed, for a model that \
                                        made caditor stop. Unsuppress features one at a time, or \
                                        Undo to bring them all back.";
+const KEEP_AND_OPEN_HINT: &str = "Open the model as last saved and leave these changes untouched \
+                                  where they are, so the computer or session that made them keeps \
+                                  them. This window keeps its own recovery file elsewhere.";
 
 pub(super) fn opening(ctx: &egui::Context, path: &Path, origin: Origin) -> Option<FileCommand> {
     let name = display_name(Some(path));
@@ -389,7 +392,18 @@ pub(super) fn recovery(ctx: &egui::Context, files: &Files) -> Option<FileCommand
         "Recover unsaved work",
         DialogWidth::Medium,
         |ui| {
-            ui.label("caditor closed before these changes were saved.");
+            let from_elsewhere = files
+                .recoverable
+                .iter()
+                .any(|candidate| !candidate.recovered.writer.is_ended_here());
+
+            ui.label(if from_elsewhere {
+                "These changes were never saved. Some were made on another computer or in \
+                 another caditor session; restore those here only once you are done with them \
+                 there."
+            } else {
+                "caditor closed before these changes were saved."
+            });
 
             let mut command = None;
 
@@ -403,14 +417,29 @@ pub(super) fn recovery(ctx: &egui::Context, files: &Files) -> Option<FileCommand
                 }
             });
 
-            let count = files.recoverable.len();
+            let count = files
+                .recoverable
+                .iter()
+                .filter(|candidate| candidate.recovered.writer.is_ended_here())
+                .count();
+            let (from_here, only_these) = if count < files.recoverable.len() {
+                (
+                    " from this computer",
+                    " Changes from another computer or session stay offered.",
+                )
+            } else {
+                ("", "")
+            };
 
             if files.confirm_discard == Some(DiscardPrompt::All) {
                 let prompt = match count {
-                    1 => "Discard these recovered changes permanently? This cannot be undone."
-                        .to_owned(),
+                    1 => format!(
+                        "Discard these recovered changes{from_here} permanently? This cannot be \
+                         undone.{only_these}"
+                    ),
                     count => format!(
-                        "Discard all {count} recovered models permanently? This cannot be undone."
+                        "Discard all {count} recovered models{from_here} permanently? This \
+                         cannot be undone.{only_these}"
                     ),
                 };
 
@@ -435,10 +464,13 @@ pub(super) fn recovery(ctx: &egui::Context, files: &Files) -> Option<FileCommand
                 command = command.or(widgets::footer_split(
                     ui,
                     |ui| {
+                        if count == 0 {
+                            return None;
+                        }
                         ui.add(widgets::danger_button("Discard all…"))
                             .on_hover_text(
-                                "Permanently delete every recovered model listed here so they are \
-                                 not offered again.",
+                                "Permanently delete every recovered model from this computer \
+                                 listed here so they are not offered again.",
                             )
                             .clicked()
                             .then_some(FileCommand::AskDiscardAll)
@@ -469,6 +501,7 @@ fn recovery_row(ui: &mut Ui, files: &Files, recovered: &Recovered) -> Option<Fil
     ui.label(widgets::strong(name));
 
     let changes = match recovered.changes() {
+        0 => "No unsaved changes".to_owned(),
         1 => "1 unsaved change".to_owned(),
         count => format!("{count} unsaved changes"),
     };
@@ -481,6 +514,11 @@ fn recovery_row(ui: &mut Ui, files: &Files, recovered: &Recovered) -> Option<Fil
     if let Some(file) = &recovered.file {
         ui.label(widgets::muted(file.display().to_string(), ui));
     }
+    if let Some(note) = written_elsewhere(recovered.writer) {
+        widgets::callout(ui, Tone::Warning, |ui| {
+            ui.label(note);
+        });
+    }
     for issue in &recovered.issues {
         widgets::callout(ui, Tone::Warning, |ui| {
             ui.label(issue);
@@ -488,10 +526,16 @@ fn recovery_row(ui: &mut Ui, files: &Files, recovered: &Recovered) -> Option<Fil
     }
 
     let journal = recovered.journal.clone();
+    let here = recovered.writer.is_ended_here();
 
     ui.add_space(SPACE_S);
     if files.confirm_discard.as_ref() == Some(&DiscardPrompt::One(journal.clone())) {
-        ui.label("Discard these changes permanently?");
+        ui.label(if here {
+            "Discard these changes permanently?"
+        } else {
+            "Discard these changes permanently? The computer or session that made them loses \
+             them too."
+        });
 
         let discarding = journal.clone();
         let (discard, keep) = Sides::new().show(
@@ -511,7 +555,9 @@ fn recovery_row(ui: &mut Ui, files: &Files, recovered: &Recovered) -> Option<Fil
         return discard.or(keep);
     }
     ui.horizontal_wrapped(|ui| {
-        if ui.add(widgets::primary_button(ui, "Restore")).clicked() {
+        let restore = if here { "Restore" } else { "Restore here" };
+
+        if ui.add(widgets::primary_button(ui, restore)).clicked() {
             return Some(FileCommand::Restore(journal));
         }
         if ui
@@ -521,9 +567,39 @@ fn recovery_row(ui: &mut Ui, files: &Files, recovered: &Recovered) -> Option<Fil
         {
             return Some(FileCommand::RestoreSuppressed(journal));
         }
+        if !here
+            && recovered.file.is_some()
+            && ui
+                .add(widgets::button("Keep them and open"))
+                .on_hover_text(KEEP_AND_OPEN_HINT)
+                .clicked()
+        {
+            return Some(FileCommand::KeepAndOpen(journal));
+        }
         ui.add(widgets::button("Discard…"))
             .clicked()
             .then_some(FileCommand::AskDiscard(journal))
     })
     .inner
+}
+
+fn written_elsewhere(writer: JournalWriter) -> Option<&'static str> {
+    match writer {
+        JournalWriter::EndedHere => None,
+        JournalWriter::AnotherComputer => Some(
+            "Made on another computer: this folder is shared with it, perhaps by a sync service. \
+             That computer may still be working on these changes. Restore them here only if you \
+             are done there; otherwise keep them, and caditor leaves them untouched.",
+        ),
+        JournalWriter::RunningHere => Some(
+            "Another caditor still running on this computer may be working on these changes. \
+             Restore them here only if it is not; otherwise keep them, and caditor leaves them \
+             untouched.",
+        ),
+        JournalWriter::Unknown => Some(
+            "caditor cannot tell which computer made these changes: an earlier version of \
+             caditor wrote them, or a computer that could not be identified. If another computer \
+             shares this folder, it may still be working on them; otherwise restore them here.",
+        ),
+    }
 }

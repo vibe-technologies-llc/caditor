@@ -28,7 +28,7 @@ use caditor_file::{
     ReadingProgress, ReadingStage, RecentChange, RecentFiles, Recovered, STEP_EXTENSIONS,
     STEP_IMPORT_EXTENSIONS, SaveError, SavedState, Settings, SheetExported, SheetFormat,
     SheetLayout, SketchExported, SketchFormat, TextOutlines, UpdateFailure, compare_on_disk,
-    describe_set_aside, journal_for, load_cancellable, load_listed_version, read_drawing,
+    describe_set_aside, journal_for_keeping, load_cancellable, load_listed_version, read_drawing,
     same_file_blocking, scan,
 };
 use caditor_render::{ImageError, SurfaceSize};
@@ -195,6 +195,7 @@ pub enum FileCommand {
     AskDiscard(PathBuf),
     AskDiscardAll,
     KeepRecovered,
+    KeepAndOpen(PathBuf),
     Discard(PathBuf),
     DiscardAll,
     DismissReport,
@@ -1264,6 +1265,7 @@ pub struct Files {
     scanner: Scanner,
     scanning: Arc<AtomicBool>,
     settled_journals: BTreeSet<PathBuf>,
+    kept_journals: BTreeSet<PathBuf>,
     importing: Option<Importing>,
     import_attempt: u64,
     model_reader: ModelReader,
@@ -1338,6 +1340,7 @@ impl Files {
             scanner: Arc::new(scan),
             scanning: Arc::default(),
             settled_journals: BTreeSet::new(),
+            kept_journals: BTreeSet::new(),
             importing: None,
             import_attempt: 0,
             model_reader: Arc::new(import::read_model),
@@ -1670,6 +1673,7 @@ impl Files {
             }
             FileCommand::AskDiscardAll => self.confirm_discard = Some(DiscardPrompt::All),
             FileCommand::KeepRecovered => self.confirm_discard = None,
+            FileCommand::KeepAndOpen(journal) => self.keep_and_open(&journal, model),
             FileCommand::Discard(journal) => {
                 self.confirm_discard = None;
 
@@ -1692,6 +1696,7 @@ impl Files {
                 let journals: Vec<PathBuf> = self
                     .recoverable
                     .iter()
+                    .filter(|candidate| candidate.recovered.writer.is_ended_here())
                     .map(|candidate| candidate.recovered.journal.clone())
                     .collect();
 
@@ -3548,6 +3553,30 @@ impl Files {
         }
     }
 
+    fn keep_and_open(&mut self, journal: &Path, model: &mut Model) {
+        self.confirm_discard = None;
+
+        let Some(index) = self
+            .recoverable
+            .iter()
+            .position(|candidate| candidate.recovered.journal == journal)
+        else {
+            return;
+        };
+        let candidate = self.recoverable.remove(index);
+
+        log::info!(
+            "{} is kept for the session that wrote it",
+            candidate.recovered.journal.display()
+        );
+        self.settled_journals
+            .insert(candidate.recovered.journal.clone());
+        self.kept_journals.insert(candidate.recovered.journal);
+        if let Some(file) = candidate.recovered.file {
+            self.request(Intent::Open(Some(file)), model);
+        }
+    }
+
     fn offer(&mut self, recovered: Recovered, open_file_on_discard: bool) {
         self.recovery_open = true;
         log::info!(
@@ -3955,6 +3984,7 @@ impl Files {
         let current = model.path().map(Path::to_path_buf);
         let handover = model.storage_handover();
         let recovery_dir = self.config.recovery_dir.clone();
+        let kept = self.kept_journals.clone();
         let loader = Arc::clone(&self.model_loader);
         let scanning = Arc::clone(&self.scanning);
         let failed = path.clone();
@@ -3967,6 +3997,7 @@ impl Files {
                 let path = dunce::canonicalize(&path).unwrap_or(path);
                 let journals = Journals {
                     recovery_dir: recovery_dir.as_deref(),
+                    kept: &kept,
                     scanning: &scanning,
                     cancel: &cancel,
                 };
@@ -4001,6 +4032,7 @@ impl Files {
         let current = model.path().map(Path::to_path_buf);
         let handover = model.storage_handover();
         let recovery_dir = self.config.recovery_dir.clone();
+        let kept = self.kept_journals.clone();
         let scanning = Arc::clone(&self.scanning);
         let failed = picked.clone();
 
@@ -4010,6 +4042,7 @@ impl Files {
 
                 let journals = Journals {
                     recovery_dir: recovery_dir.as_deref(),
+                    kept: &kept,
                     scanning: &scanning,
                     cancel: &CancelToken::never(),
                 };
@@ -4464,6 +4497,7 @@ fn await_handover(handover: Option<&Handover>) {
 
 struct Journals<'a> {
     recovery_dir: Option<&'a Path>,
+    kept: &'a BTreeSet<PathBuf>,
     scanning: &'a AtomicBool,
     cancel: &'a CancelToken,
 }
@@ -4472,7 +4506,7 @@ impl Journals<'_> {
     fn of(&self, file: &Path) -> FileJournal {
         let giving_up = Instant::now() + IN_USE_RETRY;
         loop {
-            let journal = journal_for(file, self.recovery_dir);
+            let journal = journal_for_keeping(file, self.recovery_dir, self.kept);
             let worth_waiting = matches!(journal, FileJournal::InUse)
                 && !self.cancel.is_cancelled()
                 && (self.scanning.load(Ordering::SeqCst) || Instant::now() < giving_up);
@@ -4509,7 +4543,7 @@ fn reload_file(
     journals: &Journals<'_>,
     load: impl FnOnce(&Path) -> Result<Loaded, LoadError>,
 ) -> OpenOutcome {
-    let set_aside = match journal_for(path, journals.recovery_dir) {
+    let set_aside = match journal_for_keeping(path, journals.recovery_dir, journals.kept) {
         FileJournal::Recoverable(recovered) => return OpenOutcome::Recoverable(recovered),
         FileJournal::SetAside(kept) => kept,
         FileJournal::InUse | FileJournal::None => Vec::new(),
@@ -5350,8 +5384,10 @@ mod tests {
         let scanning = AtomicBool::new(false);
         let cancel = CancelToken::never();
 
+        let kept = BTreeSet::new();
         let journals = Journals {
             recovery_dir: None,
+            kept: &kept,
             scanning: &scanning,
             cancel: &cancel,
         };

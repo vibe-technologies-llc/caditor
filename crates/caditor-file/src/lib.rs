@@ -36,6 +36,7 @@ mod storage;
 mod tally;
 mod themes;
 mod untrusted;
+mod writer;
 
 pub use crate::{
     binary::{FileDigest, History, MAX_MODEL_RECORDS, Retention, SavedState, Version},
@@ -95,7 +96,7 @@ pub use crate::{
     recent::{RECENT_LIMIT, RecentChange, RecentFiles},
     recovery::{
         DiscardError, FileJournal, Inspection, Recovered, describe_set_aside, discard, inspect,
-        journal_for, scan,
+        journal_for, journal_for_keeping, scan,
     },
     save::{
         DiskCheck, DiskStamp, DiskState, KeepVersionError, SaveError, SaveOptions, Saved,
@@ -111,9 +112,12 @@ pub use crate::{
         MAX_THEME_FILE, MAX_THEME_FILES, ReadTheme, THEME_EXTENSION, THEMES_FOLDER, ThemeFile,
         ThemeFileError, parse_theme, read_theme, read_themes, themes_folder,
     },
+    writer::JournalWriter,
 };
 #[cfg(any(test, feature = "test-support"))]
-pub use crate::{load::load_version, tally::disk_check_reads};
+pub use crate::{
+    load::load_version, recovery::pretend_written_on_another_computer, tally::disk_check_reads,
+};
 
 pub const FILE_EXTENSION: &str = "caditor";
 

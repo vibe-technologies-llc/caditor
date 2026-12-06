@@ -11,6 +11,7 @@ use crate::{
     },
     import::mesh_tests::{binary_stl, cube_obj, placed_cube_3mf, text_stl},
     journal::{JournalHead, Mirror, decode_journal, encode_journal, replay},
+    writer::tests::{corpus_writer, writing_as},
 };
 
 pub(crate) const WRITE_SEEDS: &str = "CADITOR_WRITE_FUZZ_SEEDS";
@@ -157,31 +158,33 @@ fn write_fuzz_seeds() {
         return;
     }
 
-    let model = seed_model();
-    let journal = seed_journal();
-    let text = b"width = 40 mm; height = width / 2 + 0.1 mm; depth = 3 mm";
+    let seeds = writing_as(corpus_writer(), || {
+        let model = seed_model();
+        let journal = seed_journal();
+        let text = b"width = 40 mm; height = width / 2 + 0.1 mm; depth = 3 mm";
 
-    let seeds = [
-        ("model/datums.caditor", model.clone()),
-        ("model/stored.caditor", stored_copy(&model, &MODEL_MAGIC)),
-        ("journal/plate.journal", journal.clone()),
-        ("journal/by-reference.journal", seed_journal_by_reference(0)),
-        ("journal/rebased.journal", seed_journal_by_reference(12)),
-        (
-            "model/sliced.caditor",
-            with_slices_of(SEED_SLICE, seed_model),
-        ),
-        (
-            "journal/stored.journal",
-            stored_copy(&journal, &JOURNAL_MAGIC),
-        ),
-        (
-            "journal/sliced.journal",
-            with_slices_of(SEED_SLICE, seed_journal),
-        ),
-        ("zstd/plain", seed_frame(&[], text)),
-        ("zstd/after-prefix", seed_frame(&text[..32], text)),
-    ];
+        [
+            ("model/datums.caditor", model.clone()),
+            ("model/stored.caditor", stored_copy(&model, &MODEL_MAGIC)),
+            ("journal/plate.journal", journal.clone()),
+            ("journal/by-reference.journal", seed_journal_by_reference(0)),
+            ("journal/rebased.journal", seed_journal_by_reference(12)),
+            (
+                "model/sliced.caditor",
+                with_slices_of(SEED_SLICE, seed_model),
+            ),
+            (
+                "journal/stored.journal",
+                stored_copy(&journal, &JOURNAL_MAGIC),
+            ),
+            (
+                "journal/sliced.journal",
+                with_slices_of(SEED_SLICE, seed_journal),
+            ),
+            ("zstd/plain", seed_frame(&[], text)),
+            ("zstd/after-prefix", seed_frame(&text[..32], text)),
+        ]
+    });
 
     write_seeds(seeds);
 }
