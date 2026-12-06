@@ -7,6 +7,7 @@ use caditor_kernel::{
 };
 
 use crate::read::{
+    as_spline::round_as_spline,
     fault::Fault,
     graph::{Problem, Read},
     topology::settle_on,
@@ -24,6 +25,7 @@ const NEWTON_SETTLED: f64 = 1e-14;
 const NEWTON_CLOSE: f64 = 1e-10;
 const LINE_SIDE: f64 = 1e-6;
 const PIN_SNAP: f64 = 1e-3;
+const MOST_RESPLINING_PASSES: usize = 4;
 const SIDES: [SurfaceSide; 4] = [
     SurfaceSide::VStart,
     SurfaceSide::VEnd,
@@ -105,17 +107,84 @@ enum Bound {
     Upper,
 }
 
+struct Unplaced {
+    refusal: Problem,
+    round_faces: Vec<Vec<u64>>,
+}
+
 struct Placed {
     slave: u64,
     side: SurfaceSide,
     stations: [f64; 2],
 }
 
-pub(crate) fn conform(body: &LooseBody<'_>) -> Read<Conformed> {
-    let mut studies: Vec<Option<Study>> = body.edges.iter().map(|edge| study(body, edge)).collect();
+pub(crate) fn conform(mut body: LooseBody<'_>) -> Read<Conformed> {
+    let mut made = BTreeSet::new();
+    let mut passes = 0;
 
-    let lines = face_lines(body, &mut studies);
-    let order = ordered(body, &studies)?;
+    loop {
+        let mut studies: Vec<Option<Study>> =
+            body.edges.iter().map(|edge| study(&body, edge)).collect();
+
+        let lines = face_lines(&body, &mut studies);
+
+        let Unplaced {
+            refusal,
+            round_faces,
+        } = match placed_vertices(&body, &lines) {
+            Ok(vertices) => return bent(&body, &studies, &lines, vertices, &made),
+            Err(unplaced) => unplaced,
+        };
+
+        passes += 1;
+        if passes > MOST_RESPLINING_PASSES {
+            return Err(refusal);
+        }
+
+        let mut resplined = BTreeMap::new();
+
+        for faces in &round_faces {
+            if faces.iter().any(|face| resplined.contains_key(face)) {
+                continue;
+            }
+
+            if let Some((face, spline)) = faces.iter().find_map(|face| {
+                let surface = body.faces.get(face)?;
+                round_as_spline(surface, &outline(&body, *face)).map(|spline| (*face, spline))
+            }) {
+                resplined.insert(face, spline);
+            }
+        }
+        if resplined.is_empty() {
+            return Err(refusal);
+        }
+        for (face, spline) in resplined {
+            body.faces.insert(face, Surface::from(spline));
+            made.insert(face);
+        }
+    }
+}
+
+fn outline(body: &LooseBody<'_>, face: u64) -> Vec<Point3> {
+    body.edges
+        .iter()
+        .filter(|edge| edge.faces.contains(&face))
+        .flat_map(|edge| {
+            edge.interval
+                .split(STUDY_SAMPLES)
+                .map(|parameter| edge.curve.point(parameter))
+        })
+        .collect()
+}
+
+fn bent(
+    body: &LooseBody<'_>,
+    studies: &[Option<Study>],
+    lines: &BTreeMap<u64, Vec<FaceLine>>,
+    vertices: BTreeMap<u64, Point3>,
+    made: &BTreeSet<u64>,
+) -> Read<Conformed> {
+    let order = ordered(body, studies)?;
     let rank: BTreeMap<u64, usize> = order
         .iter()
         .enumerate()
@@ -129,17 +198,16 @@ pub(crate) fn conform(body: &LooseBody<'_>) -> Read<Conformed> {
                 .map_or(Role::Traced, |study| role(body, study, &rank))
         })
         .collect();
-    let vertices = placed_vertices(body, &lines)?;
 
     let mut bender = Bender {
         body,
-        studies: &studies,
-        lines: &lines,
+        studies,
+        lines,
         roles: &roles,
         vertices: &vertices,
         surfaces: body.faces.clone(),
         placed: BTreeMap::new(),
-        bent: BTreeSet::new(),
+        bent: made.clone(),
         farthest: 0.0,
     };
 
@@ -503,6 +571,7 @@ fn role(body: &LooseBody<'_>, study: &Study, rank: &BTreeMap<u64, usize>) -> Rol
                 master: b,
                 slave: a,
             },
+            [first, second] if on_side(a, first) && on_side(b, second) => by_rank(a, b, rank),
             _ => Role::Traced,
         };
     }
@@ -516,21 +585,7 @@ fn role(body: &LooseBody<'_>, study: &Study, rank: &BTreeMap<u64, usize>) -> Rol
             master: b,
             slave: a,
         },
-        (false, false, [Some(_), Some(_)]) => {
-            let first = rank.get(&a).copied().unwrap_or(usize::MAX);
-            let second = rank.get(&b).copied().unwrap_or(usize::MAX);
-            if first <= second {
-                Role::Bent {
-                    master: a,
-                    slave: b,
-                }
-            } else {
-                Role::Bent {
-                    master: b,
-                    slave: a,
-                }
-            }
-        }
+        (false, false, [Some(_), Some(_)]) => by_rank(a, b, rank),
         (false, false, [None, Some(_)]) => Role::Bent {
             master: a,
             slave: b,
@@ -540,6 +595,22 @@ fn role(body: &LooseBody<'_>, study: &Study, rank: &BTreeMap<u64, usize>) -> Rol
             slave: a,
         },
         _ => Role::Traced,
+    }
+}
+
+fn by_rank(a: u64, b: u64, rank: &BTreeMap<u64, usize>) -> Role {
+    let first = rank.get(&a).copied().unwrap_or(usize::MAX);
+    let second = rank.get(&b).copied().unwrap_or(usize::MAX);
+    if first <= second {
+        Role::Bent {
+            master: a,
+            slave: b,
+        }
+    } else {
+        Role::Bent {
+            master: b,
+            slave: a,
+        }
     }
 }
 
@@ -562,7 +633,7 @@ fn domain_bound(spline: &BSplineSurface, line: Line) -> Option<Bound> {
 fn placed_vertices(
     body: &LooseBody<'_>,
     lines: &BTreeMap<u64, Vec<FaceLine>>,
-) -> Read<BTreeMap<u64, Point3>> {
+) -> Result<BTreeMap<u64, Point3>, Unplaced> {
     let on_lines = |face: u64, vertex: u64| {
         lines.get(&face).is_some_and(|lines| {
             lines.iter().any(|line| {
@@ -575,29 +646,50 @@ fn placed_vertices(
         })
     };
     let mut placed = BTreeMap::new();
+    let mut refusal = None;
+    let mut round_faces = Vec::new();
 
     for (vertex, start) in &body.vertices {
-        let rigid: Vec<Surface> = body
+        let rigid: Vec<(u64, &Surface)> = body
             .vertex_faces
             .get(vertex)
             .into_iter()
             .flatten()
             .filter(|face| spline_of(body.faces.get(face)).is_none() || !on_lines(**face, *vertex))
-            .filter_map(|face| body.faces.get(face).cloned())
+            .filter_map(|face| body.faces.get(face).map(|surface| (*face, surface)))
             .collect();
-        let (point, _) = settle_on(*start, &rigid, body.allowance);
+        let surfaces: Vec<Surface> = rigid
+            .iter()
+            .map(|(_, surface)| (*surface).clone())
+            .collect();
+        let (point, _) = settle_on(*start, &surfaces, body.allowance);
 
-        let off = rigid
+        let off = surfaces
             .iter()
             .map(|surface| surface.distance(point))
             .fold(0.0, larger);
 
         if off > VERTEX_HELD {
-            return Err(Problem::new(*vertex, Fault::VertexOffBentFaces { off }));
+            let mut round: Vec<(f64, u64)> = rigid
+                .iter()
+                .filter(|(_, surface)| matches!(surface, Surface::Cylinder(_) | Surface::Cone(_)))
+                .map(|(face, surface)| (surface.distance(point), *face))
+                .collect();
+
+            round.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1)));
+            round_faces.push(round.into_iter().map(|(_, face)| face).collect());
+            refusal.get_or_insert_with(|| Problem::new(*vertex, Fault::VertexOffBentFaces { off }));
+            continue;
         }
         placed.insert(*vertex, point);
     }
-    Ok(placed)
+    match refusal {
+        Some(refusal) => Err(Unplaced {
+            refusal,
+            round_faces,
+        }),
+        None => Ok(placed),
+    }
 }
 
 enum Map {

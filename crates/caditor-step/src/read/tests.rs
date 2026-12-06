@@ -4073,3 +4073,120 @@ END-ISO",
 
     assert_volume(read, fixtures::volume(&solid));
 }
+
+fn split_round_end() -> caditor_kernel::Solid {
+    use caditor_geometry::{Plane, Point2};
+    use caditor_kernel::ProfileCurve;
+
+    let curves = [
+        ProfileCurve::arc(
+            1,
+            Point2::new(10.0, 2.0),
+            Point2::new(8.0, 2.0),
+            Point2::new(10.0, 0.0),
+        ),
+        ProfileCurve::arc(
+            2,
+            Point2::new(10.0, 10.0),
+            Point2::new(10.0, 0.0),
+            Point2::new(20.0, 10.0),
+        ),
+        ProfileCurve::arc(
+            3,
+            Point2::new(10.0, 10.0),
+            Point2::new(20.0, 10.0),
+            Point2::new(10.0, 20.0),
+        ),
+        ProfileCurve::arc(
+            4,
+            Point2::new(10.0, 18.0),
+            Point2::new(10.0, 20.0),
+            Point2::new(8.0, 18.0),
+        ),
+        ProfileCurve::line(5, Point2::new(8.0, 18.0), Point2::new(8.0, 2.0)),
+    ];
+    fixtures::swept(Plane::XY, &curves, 5.0)
+}
+
+#[test]
+fn halves_of_a_split_cylinder_apart_each_held_by_its_own_fillet_are_bent_to_meet() {
+    let gap = 9.6e-6;
+    let solid = split_round_end();
+    let text = written("Pulley", &solid);
+
+    let off = with_surface_placed(
+        &text,
+        ["=CYLINDRICAL_SURFACE('',", ",10.0);"],
+        [gap, 0.0, 0.0],
+    );
+    let declared = off.replacen("LENGTH_MEASURE(1.E-6)", "LENGTH_MEASURE(1.E-2)", 1);
+
+    let model = sample(&declared);
+    let read = &model.solids[0].solid;
+
+    assert!(declared.contains("=CYLINDRICAL_SURFACE('',#90001,10.0);"));
+    assert_eq!(
+        model.notes,
+        [
+            "In “Pulley”, 1 curved face was bent by up to 0.0000096 mm so that they meet their \
+             neighbours exactly, within the file's precision of 0.01 mm."
+        ]
+    );
+    assert_eq!(read.faces().count(), solid.faces().count());
+    assert!(has_spline_faces(read));
+
+    assert_volume(read, fixtures::volume(&solid));
+}
+
+#[test]
+fn splines_crossing_along_their_sides_micrometres_apart_are_bent_to_meet() {
+    let gap = 5e-6;
+    let ridge = |y: f64| 10.0 + 0.025 * y;
+    let mut corners = split_top_corners(0.0);
+
+    corners[5][2] = ridge(0.0);
+    corners[8][2] = ridge(10.0);
+
+    let (text, brep) = polyhedron(
+        &corners,
+        &SPLIT_TOP_LOOPS,
+        |face, entities| match face {
+            5 => Some(bezier_patch(
+                entities,
+                &[
+                    vec![[0.0, 0.0, 10.0], [0.0, 10.0, 10.0]],
+                    vec![[5.0, 0.0, ridge(0.0)], [5.0, 10.0, ridge(10.0)]],
+                ],
+            )),
+            6 => Some(bezier_patch(
+                entities,
+                &[
+                    vec![
+                        [5.0, 0.0, ridge(0.0)],
+                        [5.0, 5.0, ridge(5.0) + 2.0 * gap],
+                        [5.0, 10.0, ridge(10.0)],
+                    ],
+                    vec![[10.0, 0.0, 10.0], [10.0, 5.0, 10.0], [10.0, 10.0, 10.0]],
+                ],
+            )),
+            _ => None,
+        },
+        |_, _| None,
+    );
+
+    let bent = built_with(&text, brep, super::topology::Healing::Bent).unwrap();
+    let model = sample(&text);
+
+    let bending = bent.bent.unwrap();
+
+    assert!(bending.faces >= 1, "{bending:?}");
+    assert!(bending.farthest <= 1.1 * gap, "{bending:?}");
+    assert!(
+        has_spline_faces(&model.solids[0].solid),
+        "{:?}",
+        model.notes
+    );
+
+    assert_volume(&bent.solid, 1006.25);
+    assert_volume(&model.solids[0].solid, 1006.25);
+}

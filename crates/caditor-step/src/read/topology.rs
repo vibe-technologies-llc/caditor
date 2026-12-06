@@ -606,7 +606,7 @@ impl<'g, 'a> Topology<'g, 'a> {
             .precision
             .ok_or_else(|| Problem::new(id, Fault::NoPrecisionToBend))?;
         let body = self.loose_body(allowance)?;
-        let conformed = conform(&body)?;
+        let conformed = conform(body)?;
 
         for (face, surface) in &conformed.surfaces {
             if let Some(plan) = self.faces.get_mut(face) {

@@ -192,22 +192,35 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   bodies at 0.01 mm, bending makes one of the seven loose bodies exact. Two bend every side but
   leave one traced edge off its face at validation (3.6e-6 and 8.2e-5 mm); one fails tracing an
   end-to-end join of two fillets slanted on both (2.6e-3 rad apart); one has a side that is a pole
-  or seam; one bends a face whose boundary then crosses itself in uv. In the VZ330 assembly 63
+  or seam; one bends a face whose boundary then crosses itself in uv. In the VZ330 assembly 54
   bodies import as facets. The bent build refuses them for these reasons:
-  - 25 have a corner of faces with no common point within the resolution. "Pulley (1)", "Pulley
-    (2)", "Pulley (1) (1)", "Pulley(Mirror) (1)" and "X motor mount part A" and its mirror (3.4e-6
-    mm) join two equal tooth-root cylinders 9.6e-6 mm apart, each exactly tangent to its own fillet,
-    so snapping holds both (`round_faces`); moving one needs its fillet and the flank beyond to
-    follow, or a rigid face turned into a spline it can bend. "Part 9 (1)" to "Part 14 (1)" miss a
-    spline they lie on no line of by 2e-5 to 5e-5 mm; the Raspberry Pi connectors, "top (1)" and
-    "powerswitch bracket" miss planes and cylinders by 1e-4 to 5e-4 mm.
-  - 13 keep a traced edge that misses its vertex, tracing having failed across a near tangency:
-    "gantry bottom" and "CPAP duct 15mm" (0.006 mm), "bottom (1)" (2.5e-5 mm).
-  - 5 (the knobs) fail validation by 2e-6 to 2e-4 mm after every side bends.
-  - 7 of the "PCB (1)" and "Blades (1)" splines have a target that jumps along a side (up to 0.0035
-    mm) or a corner off the face it bends onto, as has "CPAP duct 18mm (1)" within 3.8e-7 mm.
-  - 4 ("front handle1", "front handle2", "X motor mount part B (top)" and its mirror) have a vertex
-    whose common point lies farther along the tangency than the precision.
+  - 15 have a corner of faces with no common point within the resolution, which turning a round
+    face there into a spline does not mend. "Part 9 (1)" to "Part 14 (1)" and "Upper bracket" miss
+    a spline they lie on no line of by 1.4e-5 to 3.7e-5 mm, where a plane, a corner cylinder and
+    two spline fillets all meet tangentially; three Raspberry Pi connectors and "powerswitch
+    bracket" with its mirror miss their faces by 1.2e-4 to 5e-4 mm; "Component25", "goliath heatsink
+    fan duct (1)" and "Goliath long duct" by 5e-4 to 1.2e-3 mm.
+  - 14 keep a traced edge that misses its vertex, tracing having failed across a near tangency:
+    "gantry bottom" and "CPAP duct 15mm" (0.006 mm), "bottom (1)" (2.5e-5 mm), "top (1)" (2e-6 mm,
+    a spline crossing a plane), "X motor mount part A(Mirror)" (6.9e-6 mm). "mount for AWD" has
+    four planes at a corner with no common point, held 4e-7 mm off each, so their lines miss it by
+    1.4e-6 mm.
+  - 3 fail validation with a traced edge off a face after bending: "mount_plate v1" (1.9e-4 mm),
+    "Body1" (8.6e-5 mm) and "X motor mount part A" (1.0e-6 mm), whose edge is a 2.6e-4 mm arc along
+    the tangency of its side plane and the cylinder turned into a spline there. Snapping turns that
+    plane onto the cylinder's tangent plane at the edge as written, 2.6e-4 mm along the tangency,
+    which slides a corner on a second cylinder tangent to the plane 0.0037 mm.
+  - 10 of the "Body6" to "Body67" and "Blades (1)" splines have a target that jumps along a side
+    (up to 0.0035 mm) or a corner off the face it bends onto, as has "CPAP duct 18mm (1)" within
+    3.8e-7 mm.
+  - 5 ("front handle1", "front handle2", "X motor mount part B (top)" and its mirror, "User
+    Library-USB - C") bend a side farther than the precision. In "front handle1" an edge 0.0099 mm
+    off a spline line, inside the precision, is taken as running along it, and a vertex then lies
+    0.01 mm off that side; asking lines to fit within half the precision only moves the refusal to
+    a corner off the face it bends onto.
+  - 3 ("top (1)(Mirror)", "Octopus_Din_Rail v1", "DIN Rail Bracket Heat Insert Version v1") leave a
+    face whose boundary crosses itself; in the first a vertex settles 0.0086 mm from where it is
+    written.
   - "Micro Switch" and its copy settle the two vertices of each of four edges onto one point;
     merging them (`step-read.md`) leaves a face whose boundary encloses no area, which would have
     to be left out with them. "Lead Screw lower bracket" has two edges overlapping along a side.

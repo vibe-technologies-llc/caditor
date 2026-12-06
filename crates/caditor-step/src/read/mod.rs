@@ -1,3 +1,4 @@
+mod as_spline;
 mod conform;
 mod fault;
 mod finish;

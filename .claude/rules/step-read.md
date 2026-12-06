@@ -317,7 +317,11 @@ paths:
   `a_spline_tangent_to_its_neighbour_micrometres_off_is_bent_onto_it`). An edge meeting a rigid face
   across is bent too when it runs along a side of a spline, the rigid face its master: a side ending
   within the precision short of the plane it meets leaves nothing to trace
-  (`a_spline_side_bowing_short_of_the_plane_it_meets_across_is_bent_onto_it`). Every other edge is
+  (`a_spline_side_bowing_short_of_the_plane_it_meets_across_is_bent_onto_it`). So is an edge two
+  splines meet across along a side of each, the master by the order below: where they turn tangent
+  towards one end (the ridges of the VZ330's knobs), micrometres between them move their crossing
+  far along, and tracing it from there fails
+  (`splines_crossing_along_their_sides_micrometres_apart_are_bent_to_meet`). Every other edge is
   traced after bending with `IntersectionCurve::through`.
 - Rigid faces (every surface but a spline) are always masters. Between two splines the master is the
   one the edge is slanted on, else the one earlier in an order putting those first and smaller nets
@@ -334,6 +338,17 @@ paths:
   no line of, which must then hold it within `VERTEX_HELD` (three quarters of the resolution, since
   four planes written a few tenths of the resolution from a common corner have none); every other
   spline at it is pinned to it.
+- A vertex its rigid faces cannot hold that way, because they have no common point (the two halves
+  of a pulley's split tooth-root cylinder 9.6e-6 mm apart, each exactly tangent to its own fillet,
+  which snapping therefore leaves alone), turns a round face there into a spline
+  (`as_spline.rs`, `round_as_spline`): a cylinder or cone face turning less than half way round
+  and clear of the apex becomes the same surface as a rational quadratic by linear spline over the
+  box its edges span, so those edges are its sides and it bends like any other spline, its master
+  the neighbour it meets. Each pass turns, at every vertex still unheld none of whose round faces
+  it has already turned, the one lying farthest from where the vertex settled that can be turned
+  (ties to the later entity), and placing is tried again, at most `MOST_RESPLINING_PASSES` passes;
+  a body whose vertices all hold keeps every rigid face
+  (`halves_of_a_split_cylinder_apart_each_held_by_its_own_fillet_are_bent_to_meet`).
 - Faces are bent in master order: a spline is restricted to its fitted lines, so each becomes a
   side, then each side is refitted (strict targets on the master along its slave edges, its own
   curve elsewhere with vertex moves blended in, pins at vertices). The edge is the slave's side
