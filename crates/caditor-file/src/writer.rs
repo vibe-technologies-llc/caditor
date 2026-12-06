@@ -1,12 +1,24 @@
-use std::sync::OnceLock;
+use std::{
+    collections::hash_map::RandomState,
+    fs::{self, OpenOptions},
+    hash::BuildHasher,
+    io::{self, Write},
+    path::{Path, PathBuf},
+    sync::OnceLock,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 use serde::{Deserialize, Serialize};
 
-use crate::os;
+use crate::{os, paths, save::write_privately};
 
 const MACHINE_CONTEXT: &str = "caditor 2026-12-06 recovery journal machine";
 const BOOT_CONTEXT: &str = "caditor 2026-12-06 recovery journal boot";
 const ID_HEX_DIGITS: usize = 32;
+const KEPT_MACHINE_ID: &str = "machine-id";
+const RANDOM_WORDS: usize = 4;
+#[cfg(any(test, feature = "test-support"))]
+const PRETEND_NO_MACHINE_ID: &str = "CADITOR_PRETEND_NO_MACHINE_ID";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 pub(crate) struct WriterRecord {
@@ -64,11 +76,115 @@ impl WriterRecord {
 
 fn this_session() -> &'static WriterRecord {
     static HERE: OnceLock<WriterRecord> = OnceLock::new();
-    HERE.get_or_init(|| WriterRecord {
-        machine: first_id(os::machine_ids()).map(|id| app_specific(MACHINE_CONTEXT, &id)),
-        boot: first_id(os::boot_ids()).map(|id| app_specific(BOOT_CONTEXT, &id)),
-        process: Some(std::process::id()),
+    HERE.get_or_init(|| {
+        let (machine_ids, kept_in) = machine_id_sources();
+
+        session_from(machine_ids, os::boot_ids(), kept_in.as_deref())
     })
+}
+
+#[cfg(any(test, feature = "test-support"))]
+fn machine_id_sources() -> (Vec<String>, Option<PathBuf>) {
+    match std::env::var_os(PRETEND_NO_MACHINE_ID) {
+        Some(kept_in) => (Vec::new(), Some(PathBuf::from(kept_in))),
+        None => (os::machine_ids(), paths::state_dir()),
+    }
+}
+
+#[cfg(not(any(test, feature = "test-support")))]
+fn machine_id_sources() -> (Vec<String>, Option<PathBuf>) {
+    (os::machine_ids(), paths::state_dir())
+}
+
+fn session_from(
+    machine_ids: Vec<String>,
+    boot_ids: Vec<String>,
+    kept_in: Option<&Path>,
+) -> WriterRecord {
+    let machine = first_id(machine_ids).or_else(|| kept_in.and_then(kept_machine_id));
+
+    WriterRecord {
+        machine: machine.map(|id| app_specific(MACHINE_CONTEXT, &id)),
+        boot: first_id(boot_ids).map(|id| app_specific(BOOT_CONTEXT, &id)),
+        process: Some(std::process::id()),
+    }
+}
+
+fn kept_machine_id(dir: &Path) -> Option<String> {
+    let path = dir.join(KEPT_MACHINE_ID);
+
+    if let Some(kept) = read_kept_id(&path) {
+        return Some(kept);
+    }
+
+    let fresh = fresh_id();
+
+    match keep_first(dir, &path, &fresh) {
+        Ok(()) => {}
+        Err(error) => {
+            log::warn!("could not keep a machine id in {}: {error}", path.display());
+            return None;
+        }
+    }
+    read_kept_id(&path).or_else(|| match write_privately(&path, fresh.as_bytes()) {
+        Ok(()) => Some(fresh),
+        Err(error) => {
+            log::warn!("could not replace {}: {error}", path.display());
+            None
+        }
+    })
+}
+
+fn keep_first(dir: &Path, path: &Path, id: &str) -> io::Result<()> {
+    fs::create_dir_all(dir)?;
+
+    let temporary = dir.join(format!(".{KEPT_MACHINE_ID}.{}.{id}", std::process::id()));
+    let mut file = os::private(OpenOptions::new().write(true).create_new(true)).open(&temporary)?;
+
+    file.write_all(id.as_bytes())?;
+    file.sync_all()?;
+    drop(file);
+
+    let linked = match fs::hard_link(&temporary, path) {
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+        Err(_) if !path.exists() => fs::rename(&temporary, path),
+        linked => linked,
+    };
+
+    if let Err(error) = fs::remove_file(&temporary)
+        && error.kind() != io::ErrorKind::NotFound
+    {
+        log::warn!("could not remove {}: {error}", temporary.display());
+    }
+    linked
+}
+
+fn read_kept_id(path: &Path) -> Option<String> {
+    let text = fs::read_to_string(path).ok()?;
+    let id = text.trim();
+
+    (id.len() == ID_HEX_DIGITS && id.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        .then(|| id.to_owned())
+}
+
+fn fresh_id() -> String {
+    let mut hasher = blake3::Hasher::new();
+
+    for _ in 0..RANDOM_WORDS {
+        hasher.update(&RandomState::new().hash_one(0u8).to_le_bytes());
+    }
+
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_nanos())
+        .unwrap_or_default();
+
+    hasher.update(&nanos.to_le_bytes());
+    hasher.update(&std::process::id().to_le_bytes());
+
+    let hex = hasher.finalize().to_hex();
+
+    hex.get(..ID_HEX_DIGITS).unwrap_or(hex.as_str()).to_owned()
 }
 
 fn first_id(ids: Vec<String>) -> Option<String> {
@@ -232,6 +348,68 @@ pub(crate) mod tests {
                 running
             ),
             JournalWriter::RunningHere
+        );
+    }
+
+    #[test]
+    fn without_an_os_machine_id_a_kept_random_one_makes_its_journals_its_own() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let kept_in = dir.path().join("state");
+        let boot = vec!["boot".to_owned()];
+
+        let first = session_from(Vec::new(), boot.clone(), Some(&kept_in));
+        let again = session_from(Vec::new(), boot.clone(), Some(&kept_in));
+        let kept = fs::read_to_string(kept_in.join(KEPT_MACHINE_ID)).unwrap();
+
+        assert!(first.machine.is_some());
+        assert_eq!(again.machine, first.machine);
+        assert_eq!(
+            first.machine,
+            Some(app_specific(MACHINE_CONTEXT, kept.trim()))
+        );
+        assert_ne!(first.machine.as_deref(), Some(kept.trim()));
+        assert_eq!(
+            judge(Some(&first), &again, 10, |_| false),
+            JournalWriter::EndedHere
+        );
+
+        let elsewhere = session_from(Vec::new(), boot.clone(), Some(&dir.path().join("other")));
+
+        assert_ne!(elsewhere.machine, first.machine);
+        assert_eq!(
+            judge(Some(&elsewhere), &first, 10, |_| false),
+            JournalWriter::AnotherComputer
+        );
+
+        let os_id = session_from(vec!["4c4c4544".to_owned()], boot.clone(), Some(&kept_in));
+
+        assert_eq!(
+            os_id.machine,
+            Some(app_specific(MACHINE_CONTEXT, "4c4c4544"))
+        );
+
+        fs::write(kept_in.join(KEPT_MACHINE_ID), "damaged").unwrap();
+
+        let replaced = session_from(Vec::new(), boot.clone(), Some(&kept_in));
+
+        assert!(replaced.machine.is_some());
+        assert_ne!(replaced.machine, first.machine);
+        assert_eq!(
+            session_from(Vec::new(), boot.clone(), Some(&kept_in)).machine,
+            replaced.machine
+        );
+
+        let blocked = dir.path().join("a file");
+
+        fs::write(&blocked, "").unwrap();
+
+        assert_eq!(
+            session_from(Vec::new(), boot, Some(&blocked.join("state"))).machine,
+            None
+        );
+        assert_eq!(
+            judge(Some(&first), &WriterRecord::default(), 10, |_| false),
+            JournalWriter::Unknown
         );
     }
 

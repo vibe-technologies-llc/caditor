@@ -73,8 +73,13 @@ paths:
   `blake3::derive_key` over the OS id (`os::machine_ids`: `/etc/machine-id`, then
   `/var/lib/dbus/machine-id`, `MachineGuid` on Windows; `os::boot_ids`: Linux `boot_id`, the
   Windows `BootId` counter) with a caditor context per id, as systemd's app-specific machine id, so
-  no raw id, host or user name is stored; and the process id. An id that cannot be read is left
-  out. `JournalWriter::of` judges it against this session: `EndedHere` when both name the same
+  no raw id, host or user name is stored; and the process id. Without an OS machine id (a bare
+  container has none) caditor keeps a random one of its own, 128 bits from std's OS-seeded
+  `RandomState` through blake3, in `machine-id` in the per-user state directory, never beside a
+  model, created once by linking it into place, so the first two sessions agree, and replaced when
+  damaged (`writer::kept_machine_id`); it is hashed like the OS one. An id that still cannot be had
+  is left out. Test builds read `CADITOR_PRETEND_NO_MACHINE_ID`, naming the folder to keep that id
+  in, to run as such a system (CI's `ubuntu:22.04` container is one). `JournalWriter::of` judges it against this session: `EndedHere` when both name the same
   machine and either another boot or a process that is ours or gone (`os::process_running`);
   `RunningHere` for this machine and boot with a process still running (or none named);
   `AnotherComputer` for another machine; `Unknown` without a writer (every journal before it) or

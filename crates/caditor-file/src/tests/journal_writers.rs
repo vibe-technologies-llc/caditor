@@ -111,9 +111,9 @@ fn a_journal_names_the_machine_boot_and_process_that_wrote_it() {
 
     assert!(storage.flusher().flush(WAIT));
 
-    let written = decode_journal(&fs::read(&beside.adjacent).unwrap()).unwrap();
-
     crash(storage);
+
+    let written = decode_journal(&fs::read(&beside.adjacent).unwrap()).unwrap();
 
     assert_eq!(written.writer, Some(WriterRecord::here()));
     assert_eq!(written.writer.unwrap().process, Some(std::process::id()));
