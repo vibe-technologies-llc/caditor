@@ -1,10 +1,12 @@
 pub mod cli_runner;
 pub mod executor;
+#[cfg(test)]
+mod key_loading_tests;
 pub mod keys;
 pub mod state;
 
 use std::{
-    collections::{BTreeMap, VecDeque},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     panic::{self, AssertUnwindSafe},
     path::PathBuf,
     sync::{
@@ -92,7 +94,10 @@ impl AssistantServices {
 }
 
 enum WorkerEvent {
-    KeysLoaded(BTreeMap<ApiProvider, (ApiKey, KeySource)>),
+    KeysLoaded {
+        generation: u64,
+        loaded: BTreeMap<ApiProvider, (ApiKey, KeySource)>,
+    },
     KeyUpdated {
         provider: ApiProvider,
         key: ApiKey,
@@ -132,6 +137,8 @@ pub struct Assistant {
     api_history: Vec<Message>,
     cli_sessions: BTreeMap<CliTool, String>,
     keys: BTreeMap<ApiProvider, (ApiKey, KeySource)>,
+    keys_generation: u64,
+    edited_keys: BTreeSet<ApiProvider>,
     clis: BTreeMap<CliTool, CliState>,
     status: AssistantStatus,
     active_turn: Option<ActiveTurn>,
@@ -180,6 +187,8 @@ impl Assistant {
             api_history: Vec::new(),
             cli_sessions: BTreeMap::new(),
             keys,
+            keys_generation: 0,
+            edited_keys: BTreeSet::new(),
             clis,
             status: AssistantStatus::Idle,
             active_turn: None,
@@ -205,6 +214,7 @@ impl Assistant {
         self.services = services;
         self.keys_requested = false;
         self.clis_requested = false;
+        self.edited_keys.clear();
         self.start_loading_keys();
         self.refresh_clis(prefs);
     }
@@ -426,6 +436,9 @@ impl Assistant {
 
     fn start_loading_keys(&mut self) {
         self.keys_requested = true;
+        self.keys_generation = self.keys_generation.saturating_add(1);
+
+        let generation = self.keys_generation;
 
         let store = KeyStore::new(
             self.services.state_dir.as_deref(),
@@ -438,13 +451,15 @@ impl Assistant {
             .name("assistant keys".to_owned())
             .spawn(move || {
                 let loaded = store.load_all();
-                let _ = tx.send(WorkerEvent::KeysLoaded(loaded));
+                let _ = tx.send(WorkerEvent::KeysLoaded { generation, loaded });
 
                 wake();
             });
     }
 
     fn spawn_save_key(&mut self, provider: ApiProvider, key: ApiKey) {
+        self.edited_keys.insert(provider);
+
         let store = KeyStore::new(
             self.services.state_dir.as_deref(),
             Arc::clone(&self.services.keyring),
@@ -485,6 +500,8 @@ impl Assistant {
     }
 
     fn spawn_clear_key(&mut self, provider: ApiProvider) {
+        self.edited_keys.insert(provider);
+
         let store = KeyStore::new(
             self.services.state_dir.as_deref(),
             Arc::clone(&self.services.keyring),
@@ -684,8 +701,16 @@ impl Assistant {
     fn drain_events(&mut self, actions: &mut Vec<Action>) {
         while let Ok(event) = self.events_rx.try_recv() {
             match event {
-                WorkerEvent::KeysLoaded(loaded) => {
-                    self.keys = loaded;
+                WorkerEvent::KeysLoaded { generation, loaded } => {
+                    if generation == self.keys_generation {
+                        let edited = &self.edited_keys;
+
+                        self.keys.extend(
+                            loaded
+                                .into_iter()
+                                .filter(|(provider, _)| !edited.contains(provider)),
+                        );
+                    }
                 }
                 WorkerEvent::KeyUpdated {
                     provider,

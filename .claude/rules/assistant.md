@@ -48,6 +48,9 @@ Pure-Rust streaming LLM client crate with no UI or CAD dependency, built on the 
   with an owner-only private file fallback in `<state>/assistant/` and optional environment variable
   fallback (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`). Secrets never enter
   `preferences.json`.
+  Keys load, save and clear on threads of their own; a load answers for the services it was
+  started under (`keys_generation`) and never overwrites a provider whose key was saved or cleared
+  since those services were set (`edited_keys`), whose own answer is the store's word.
 - `assistant/cli_runner.rs` discovers and spawns `claude`, `gemini` and `codex` without a shell,
   streaming output live and terminating the child process on Cancel. Tests inject a fake
   `CliBackend`.
