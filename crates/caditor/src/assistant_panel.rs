@@ -467,7 +467,7 @@ fn render_tool_activity(ui: &mut Ui, entry_id: u64, tool: &ToolActivity) {
 
             let texture_name = format!("assistant-render-{entry_id}-{}", tool.id);
             let texture = preview.texture(ui.ctx(), &texture_name);
-            let raw = texture.size_vec2();
+            let raw = texture.resolution_vec2();
             let max_width = ui.available_width().max(PREVIEW_MIN_WIDTH);
 
             let scale = (max_width / raw.x.max(1.0))

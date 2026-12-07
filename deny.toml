@@ -64,7 +64,6 @@ deny = [
     { crate = "zstd-sys", reason = "C library; caditor-zstd wraps the Rust port" }
 ]
 skip = [
-    { crate = "accesskit@0.24.1", reason = "egui-phosphor 0.14 is still on egui 0.36" },
     {
         crate = "calloop-wayland-source@0.3.0",
         reason = "winit 0.30 stays on smithay-client-toolkit 0.19"
@@ -73,10 +72,6 @@ skip = [
         crate = "calloop@0.13.0",
         reason = "winit 0.30 stays on smithay-client-toolkit 0.19 while egui's clipboard moved to 0.20"
     },
-    { crate = "ecolor@0.36.2", reason = "egui-phosphor 0.14 is still on egui 0.36" },
-    { crate = "egui@0.36.2", reason = "egui-phosphor 0.14 is still on egui 0.36" },
-    { crate = "emath@0.36.2", reason = "egui-phosphor 0.14 is still on egui 0.36" },
-    { crate = "epaint@0.36.2", reason = "egui-phosphor 0.14 is still on egui 0.36" },
     {
         crate = "foldhash@0.1.5",
         reason = "petgraph under arboard's Wayland clipboard (wl-clipboard-rs) has not moved to 0.2"
@@ -92,7 +87,7 @@ skip = [
     { crate = "linux-raw-sys@0.4.15", reason = "rustix 0.38 under winit's calloop 0.13" },
     { crate = "miniz_oxide@0.8.9", reason = "png 0.18 has not moved to miniz_oxide 0.9" },
     {
-        crate = "read-fonts@0.41.0",
+        crate = "read-fonts@0.46.0",
         reason = "epaint's harfrust pins an older read-fonts than caditor-file's skrifa"
     },
     { crate = "rustc-hash@1.1.0", reason = "naga 30 still uses rustc-hash 1" },
@@ -107,7 +102,7 @@ skip = [
     },
     { crate = "rustix@0.38.44", reason = "winit's calloop 0.13" },
     {
-        crate = "skrifa@0.44.0",
+        crate = "skrifa@0.49.0",
         reason = "epaint's harfrust pins an older skrifa than caditor-file's font outlines"
     },
     {
@@ -122,18 +117,16 @@ skip = [
     { crate = "windows-sys@0.52.0", reason = "winit 0.30 on Windows" },
     {
         crate = "windows-link@0.101.0",
-        reason = "anstream's console crates and arboard's os_pipe moved to windows-sys 0.101 ahead of winit and wgpu"
+        reason = "caditor-windows, anstream's console crates and arboard's os_pipe are on windows-sys 0.101 ahead of winit and wgpu"
     },
     {
         crate = "windows-sys@0.101.0",
-        reason = "anstream's console crates and arboard's os_pipe moved to windows-sys 0.101 ahead of winit and wgpu"
+        reason = "caditor-windows, anstream's console crates and arboard's os_pipe are on windows-sys 0.101 ahead of winit and wgpu"
     },
     {
         crate = "windows-sys@0.59.0",
         reason = "rustix 0.38 under winit's calloop 0.13, reached through its Windows target table"
-    },
-    { crate = "vello_common@0.1.0", reason = "egui-phosphor 0.14 is still on egui 0.36" },
-    { crate = "vello_cpu@0.1.0", reason = "egui-phosphor 0.14 is still on egui 0.36" }
+    }
 ]
 
 [sources]

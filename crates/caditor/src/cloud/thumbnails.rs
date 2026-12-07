@@ -27,7 +27,7 @@ impl std::fmt::Debug for Thumbnail {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Thumbnail")
-            .field("size", &self.image.size)
+            .field("size", &self.image.resolution())
             .field("uploaded", &self.texture.get().is_some())
             .finish()
     }
@@ -53,7 +53,7 @@ impl Thumbnail {
 
     #[cfg(test)]
     pub fn size(&self) -> [usize; 2] {
-        self.image.size
+        self.image.resolution()
     }
 
     pub fn texture(&self, context: &Context, name: &str) -> &TextureHandle {
@@ -261,7 +261,7 @@ mod tests {
     fn a_decoded_picture_keeps_its_size() {
         let thumbnail = Thumbnail::from_bytes(&sample_png(4)).unwrap();
 
-        assert_eq!(thumbnail.image.size, [4, 4]);
+        assert_eq!(thumbnail.image.resolution(), [4, 4]);
     }
 
     #[test]

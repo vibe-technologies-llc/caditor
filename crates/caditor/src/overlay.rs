@@ -319,18 +319,18 @@ impl TextureMirror {
 }
 
 fn paste(image: &mut ColorImage, patch: &ColorImage, [left, top]: [usize; 2]) {
-    let [width, _] = image.size;
-    let [patch_width, _] = patch.size;
+    let width = image.width();
+    let patch_width = patch.width();
 
     if patch_width == 0 {
         return;
     }
 
     let columns = patch_width.min(width.saturating_sub(left));
-    for (row, source) in patch.pixels.chunks(patch_width).enumerate() {
+    for (row, source) in patch.pixels().chunks(patch_width).enumerate() {
         let start = (top + row) * width + left;
         let (Some(target), Some(source)) = (
-            image.pixels.get_mut(start..start + columns),
+            image.pixels_mut().get_mut(start..start + columns),
             source.get(..columns),
         ) else {
             continue;
@@ -383,12 +383,12 @@ mod tests {
 
         assert_eq!(*id, font);
         assert_eq!(delta.pos, None);
-        assert_eq!(image.size, [4, 3]);
-        assert_eq!(image.pixels[0], Color32::BLACK);
-        assert_eq!(image.pixels[4 + 1], Color32::BLACK);
-        assert_eq!(image.pixels[4 + 2], Color32::WHITE);
-        assert_eq!(image.pixels[4 + 3], Color32::WHITE);
-        assert_eq!(image.pixels[8 + 2], Color32::WHITE);
+        assert_eq!(image.resolution(), [4, 3]);
+        assert_eq!(image.pixels()[0], Color32::BLACK);
+        assert_eq!(image.pixels()[4 + 1], Color32::BLACK);
+        assert_eq!(image.pixels()[4 + 2], Color32::WHITE);
+        assert_eq!(image.pixels()[4 + 3], Color32::WHITE);
+        assert_eq!(image.pixels()[8 + 2], Color32::WHITE);
     }
 
     fn tree_sent(context: &egui::Context) -> Option<egui::accesskit::TreeUpdate> {

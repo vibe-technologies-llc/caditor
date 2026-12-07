@@ -674,7 +674,7 @@ pub fn visuals(skin: &Skin) -> Visuals {
     visuals.window_fill = tokens.raised;
     visuals.extreme_bg_color = tokens.sunken;
     visuals.text_edit_bg_color = Some(tokens.sunken);
-    visuals.code_bg_color = tokens.stripe;
+    visuals.code.bg_color = tokens.stripe;
     visuals.faint_bg_color = tokens.stripe;
     visuals.window_stroke = border;
     visuals.window_corner_radius = CornerRadius::same(WINDOW_RADIUS);

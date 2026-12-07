@@ -150,7 +150,7 @@ fn drawn_tile(ui: &mut Ui, width: f32, tile: &Tile<'_>, trailing: f32) -> Respon
         child.style_mut().wrap_mode = Some(TextWrapMode::Truncate);
         match tile.picture {
             Some(texture) => {
-                let natural = texture.size_vec2();
+                let natural = texture.resolution_vec2();
                 let fitted = (TILE_PICTURE_SIDE / natural.y.max(1.0))
                     .min(TILE_PICTURE_WIDTH / natural.x.max(1.0));
 
