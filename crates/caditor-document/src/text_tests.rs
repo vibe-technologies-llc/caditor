@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use caditor_expression::{Expression, Unit};
 use caditor_geometry::{Plane, Point2, Point3, Vector3};
 use caditor_sketch::{Constraint, Entity, EntityId, Sketch, Text, TextAlign};
@@ -475,4 +477,36 @@ fn alignment_hangs_the_lines_about_the_anchor_and_follows_edits() {
     );
     assert!((right.1.x - 2.0).abs() < 2.0, "{right:?}");
     assert!((right.0.x - (2.0 - width)).abs() < 2.0, "{right:?}");
+}
+
+#[test]
+fn letters_extruded_into_a_body_each_become_bodies_named_after_their_text() {
+    let mut model = lettered("Hi", Plane::XY, millimetres(10.0));
+
+    let mut transaction = model.document.transaction("Extrude");
+    let mut separating = Feature::new(
+        FeatureId::from_raw(0),
+        "Letters".to_owned(),
+        extrude(model.sketch, "2 mm", false, BodyOperation::NewBody),
+    );
+
+    separating.pieces = Pieces::BodyEach;
+
+    let body = transaction.add_copied_feature(separating);
+
+    model.document.apply(transaction.finish()).unwrap();
+
+    let evaluation = evaluate(&model.document);
+    let pieces = evaluation.pieces_made_by(body);
+    let names: BTreeSet<String> = pieces
+        .iter()
+        .map(|piece| model.document.body_name(*piece).unwrap().into_owned())
+        .collect();
+    let again = evaluate(&model.document).pieces_made_by(body);
+    let label = sketch_of(&model.document, model.sketch).entity_label(model.text);
+
+    assert_eq!(evaluation.failed_count(), 0);
+    assert_eq!(pieces.len(), 3);
+    assert_eq!(again, pieces);
+    assert_eq!(names, BTreeSet::from([format!("Letters ({label})")]));
 }

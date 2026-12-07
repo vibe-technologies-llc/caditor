@@ -32,6 +32,7 @@ use crate::{
     box_selection::{self, Catch},
     canvas::{self, HintList, KeyHint, Rank},
     canvas_guidance::{self, HoverDelay, Motion, OrbitMark, PointerLabel, RefusalNote, Waited},
+    centre_aim::CentreSnapping,
     clipboard,
     comb::CombDrawing,
     combine_tools,
@@ -4105,9 +4106,14 @@ impl ViewportState {
 
                 let index = editing
                     .feature()
-                    .filter(|_| self.drawing.is_active())
+                    .filter(|_| self.drawing.is_active() || self.modifying.places_centres())
                     .and_then(|feature| model.document().feature(feature))
                     .and_then(|feature| model.displayed_snap_index(feature));
+                let centre_snapping = CentreSnapping {
+                    index: index.as_deref(),
+                    inferred: self.sketching.inferred,
+                    points_only: self.placing_freely || !(self.snapping || self.snap_held),
+                };
 
                 self.drawing
                     .hover((&sketch, index.as_deref()), &screen, pointer);
@@ -4118,8 +4124,12 @@ impl ViewportState {
                     .feature()
                     .map(|feature| SketchVersion::of(model, feature));
 
-                self.modifying
-                    .hover(&sketch, &screen, pointer, (self.scenes.faceting(), version));
+                self.modifying.hover(
+                    (&sketch, centre_snapping),
+                    &screen,
+                    pointer,
+                    (self.scenes.faceting(), version),
+                );
             }
             _ => {
                 self.drawing.leave();

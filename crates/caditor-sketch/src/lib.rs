@@ -76,7 +76,7 @@ pub use crate::{
     target::{EllipseEnd, PointTarget, Quadrant},
     text::{
         LINE_BREAK, MAX_TEXT_CHARS, Text, TextAlign, TextError, TextSize, body_edge_curve,
-        is_body_edge_curve, letter_curve,
+        drawn_by_bits, is_body_edge_curve, letter_curve,
     },
     trim::{Cut, ExtendError, Extension, Piece, TrimError, Trimmed},
 };

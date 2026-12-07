@@ -25,6 +25,7 @@ mod box_selection;
 mod browser;
 mod canvas;
 mod canvas_guidance;
+mod centre_aim;
 mod cli;
 mod clipboard;
 mod cloud;

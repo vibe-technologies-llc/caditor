@@ -40,6 +40,7 @@ paths:
   - "crates/caditor/src/tidying.rs"
   - "crates/caditor/src/tidy_panel.rs"
   - "crates/caditor/src/gearing.rs"
+  - "crates/caditor/src/centre_aim.rs"
   - "crates/caditor/src/gear_panel.rs"
   - "crates/caditor/src/constraint_trial.rs"
   - "crates/caditor/src/constraint_remedies.rs"
@@ -707,6 +708,15 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   both, and a sprocket is one stored `Gear` (`Part::Sprocket(StoredSprocket)`: the `Sprocket`
   numbers, the turn and the `Gear::sprocket` of typed expressions, put on its centre by
   `Sketch::add_stored_gear` as a gear is).
+- Gear and Text aim at their centre or anchor through `centre_aim.rs` (`Aim::under`): the snap
+  resolver a drawn point uses (`snap::resolve_inferring`, `Accept::Anything`, the displayed
+  sketch's `SnapIndex` and the Sketching inferences, `CentreSnapping`), a sketch point taken as the
+  point itself (`Aim::Point`), any other target (an axis or curve, a middle, a crossing, a quadrant,
+  an outline's centre; `Aim::Snapped`) placed as a new point joined by the target's own
+  constraints (`Target::joins`, `Aim::placed_in`) in the tool's one transaction, so a gear clicked
+  on the x axis is `Coincident` with it. Ctrl or snapping off (`CentreSnapping::points_only`) take
+  points alone, as these tools always did. The label names the target ("centred on the midpoint of
+  Line 3"), the preview lights its entities.
 - Started with one gear selected (`GearSettings::begin`), or opened by double-clicking a gear in
   Select (`ViewportState::edit_sketch_item`) or choosing "Edit gear" in the sketch context menu,
   the tool edits it: the panel loads its

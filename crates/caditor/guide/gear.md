@@ -56,8 +56,11 @@ diameters; a tooth count whose teeth would come to a point is refused in words.
 
 ## Placing it
 
-- Click where the centre goes: on a point, the gear centres on it; anywhere else it gets a new
-  point. The gear follows the pointer as a preview.
+- Click where the centre goes: on a point, the gear centres on it; on an axis, a curve, the middle
+  of a line or arc, a crossing or the centre of an outline, it gets a new point held there, as a
+  point drawn there would be; anywhere else it gets a new point. The gear follows the pointer as a
+  preview, which says where it is centred. Holding Ctrl, or with snapping off, only points are
+  taken.
 - The panel's button, or Enter in the view, draws it at the one selected point, else at the
   origin.
 - From the keyboard, highlight a point with {command:view.highlight_next} and choose it with

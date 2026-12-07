@@ -8,6 +8,7 @@ use caditor_sketch::{EntityId, Faceting, FilletError, Sketch};
 use crate::offset_preview::OffsetPreview;
 use crate::{
     blend_curving::{BlendCurving, BlendCurvingError},
+    centre_aim::CentreSnapping,
     commands::Reason,
     drawing::Preview,
     editing::{ActiveSketch, Tool},
@@ -473,9 +474,13 @@ impl Modifying {
         }
     }
 
+    pub fn places_centres(&self) -> bool {
+        matches!(self.state, State::Gear(_) | State::Text(_))
+    }
+
     pub fn hover(
         &mut self,
-        sketch: &Sketch,
+        (sketch, snapping): (&Sketch, CentreSnapping),
         screen: &impl Screen,
         pointer: Option<Pointer>,
         (faceting, version): (Faceting, Option<SketchVersion>),
@@ -490,8 +495,12 @@ impl Modifying {
             State::Fillet(filleting) => filleting.hover(sketch, version, screen, pointer),
             State::Tangent(tangent) => tangent.hover(sketch, screen, pointer),
             State::Blend(blend) => blend.hover(sketch, version, screen, pointer),
-            State::Gear(gearing) => gearing.hover(sketch, screen, pointer, self.gear.part()),
-            State::Text(texting) => texting.hover(sketch, screen, pointer, self.text.lettering()),
+            State::Gear(gearing) => {
+                gearing.hover(sketch, screen, (pointer, snapping), self.gear.part());
+            }
+            State::Text(texting) => {
+                texting.hover(sketch, screen, (pointer, snapping), self.text.lettering());
+            }
             State::Idle => {}
         }
     }

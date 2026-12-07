@@ -9,13 +9,14 @@ use caditor_sketch::{
 use thiserror::Error;
 
 use crate::{
+    centre_aim::{Aim, CentreSnapping, Placed},
     drawing::Preview,
     editing::Tool,
     field::Expected,
     model::Model,
     modifying::{HighlightNeeded, Hint, Outcome, Prompt, StepError, length_text},
     patterning,
-    snap::{self, Pointer, Screen},
+    snap::{Pointer, Screen},
     trimming::{self, SketchGone, capitalized},
     units::Units,
 };
@@ -854,31 +855,34 @@ pub fn draw(
     part: &Part,
     centre: GearCentre,
 ) -> Result<Transaction, GearingError> {
-    trimming::reshape(model, feature, part.transaction().to_owned(), |sketch| {
-        part.drawn_into(sketch, centre)
-            .map_err(|source| GearingError::Refused { source })
+    draw_placing(model, feature, part, |_| Ok(centre))
+}
+
+fn draw_aimed(
+    model: &Model,
+    feature: FeatureId,
+    part: &Part,
+    aim: Aim,
+) -> Result<Transaction, GearingError> {
+    draw_placing(model, feature, part, |sketch| {
+        Ok(match aim.placed_in(sketch).map_err(GearError::Edit)? {
+            Placed::Point(point) => GearCentre::Point(point),
+            Placed::Free(at) => GearCentre::Free(at),
+        })
     })
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Aim {
-    Point(EntityId, Point2),
-    Free(Point2),
-}
-
-impl Aim {
-    fn at(self) -> Point2 {
-        match self {
-            Self::Point(_, at) | Self::Free(at) => at,
-        }
-    }
-
-    fn centre(self) -> GearCentre {
-        match self {
-            Self::Point(point, _) => GearCentre::Point(point),
-            Self::Free(at) => GearCentre::Free(at),
-        }
-    }
+fn draw_placing(
+    model: &Model,
+    feature: FeatureId,
+    part: &Part,
+    centre: impl FnOnce(&mut Sketch) -> Result<GearCentre, GearError>,
+) -> Result<Transaction, GearingError> {
+    trimming::reshape(model, feature, part.transaction().to_owned(), |sketch| {
+        centre(sketch)
+            .and_then(|centre| part.drawn_into(sketch, centre))
+            .map_err(|source| GearingError::Refused { source })
+    })
 }
 
 pub fn update(
@@ -975,13 +979,10 @@ impl Gearing {
         &mut self,
         sketch: &Sketch,
         screen: &impl Screen,
-        pointer: Option<Pointer>,
+        (pointer, snapping): (Option<Pointer>, CentreSnapping),
         part: Option<&Result<Part, PartProblem>>,
     ) {
-        self.hover = pointer.map(|pointer| match point_under(sketch, screen, pointer) {
-            Some(point) => Aim::Point(point, sketch.point(point).unwrap_or(pointer.sketch)),
-            None => Aim::Free(pointer.sketch),
-        });
+        self.hover = pointer.map(|pointer| Aim::under(sketch, screen, pointer, snapping));
         self.refresh(sketch, part);
     }
 
@@ -1049,6 +1050,10 @@ impl Gearing {
             return vec![gear];
         }
 
+        if let Some((aim @ Aim::Snapped(_), ..)) = self.shown {
+            return aim.entities();
+        }
+
         let aimed = match self.shown {
             Some((Aim::Point(point, _), ..)) => Some(point),
             _ => self.highlight,
@@ -1076,10 +1081,10 @@ impl Gearing {
         let (aim, part, wheels) = self.shown.as_ref()?;
         Some(match wheels {
             Ok(wheels) => {
-                let place = match aim {
-                    Aim::Point(point, _) => format!(" centred on {}", sketch.entity_label(*point)),
-                    Aim::Free(_) => String::new(),
-                };
+                let place = aim
+                    .on_words(sketch)
+                    .map(|on| format!(" centred {on}"))
+                    .unwrap_or_default();
                 format!("{}{place}", part.description(unit, wheels))
             }
             Err(problem) => problem.to_string(),
@@ -1106,7 +1111,7 @@ impl Gearing {
         part: Option<&Result<Part, PartProblem>>,
     ) -> Outcome {
         match (self.hover, self.editing) {
-            (Some(aim), None) => self.draw_at(model, feature, part, aim.centre()),
+            (Some(aim), None) => self.draw_at(part, |part| draw_aimed(model, feature, part, aim)),
             _ => Outcome::Nothing,
         }
     }
@@ -1137,7 +1142,9 @@ impl Gearing {
         let centre = self.highlight.or(self.selected).unwrap_or(EntityId::ORIGIN);
 
         self.highlight = None;
-        self.draw_at(model, feature, part, GearCentre::Point(centre))
+        self.draw_at(part, |part| {
+            draw(model, feature, part, GearCentre::Point(centre))
+        })
     }
 
     pub fn activate(
@@ -1147,20 +1154,20 @@ impl Gearing {
         part: Option<&Result<Part, PartProblem>>,
     ) -> Outcome {
         match (self.highlight.take(), self.editing) {
-            (Some(point), None) => self.draw_at(model, feature, part, GearCentre::Point(point)),
+            (Some(point), None) => self.draw_at(part, |part| {
+                draw(model, feature, part, GearCentre::Point(point))
+            }),
             _ => Outcome::Nothing,
         }
     }
 
     fn draw_at(
         &mut self,
-        model: &Model,
-        feature: FeatureId,
         part: Option<&Result<Part, PartProblem>>,
-        centre: GearCentre,
+        drawing: impl FnOnce(&Part) -> Result<Transaction, GearingError>,
     ) -> Outcome {
         let drawn = match part {
-            Some(Ok(part)) => draw(model, feature, part, centre),
+            Some(Ok(part)) => drawing(part),
             Some(Err(source)) => Err(GearingError::Unusable {
                 source: source.clone(),
             }),
@@ -1224,25 +1231,4 @@ impl Gearing {
 
 fn is_centre(sketch: &Sketch, point: EntityId) -> bool {
     point == EntityId::ORIGIN || matches!(sketch.entity(point), Some(Entity::Point(_)))
-}
-
-fn point_under(sketch: &Sketch, screen: &impl Screen, pointer: Pointer) -> Option<EntityId> {
-    sketch
-        .entities()
-        .filter_map(|(id, entity)| match entity {
-            Entity::Point(position) => Some((id, *position)),
-            Entity::Line { .. }
-            | Entity::Circle { .. }
-            | Entity::Arc { .. }
-            | Entity::Spline { .. }
-            | Entity::Ellipse { .. }
-            | Entity::EllipticalArc { .. } => None,
-        })
-        .chain([(EntityId::ORIGIN, Point2::ZERO)])
-        .filter_map(|(id, position)| {
-            let offset = screen.to_screen(position)?.distance(pointer.screen);
-            (offset <= snap::POINT_TOLERANCE).then_some((offset, id))
-        })
-        .min_by(|a, b| a.0.total_cmp(&b.0))
-        .map(|(_, id)| id)
 }

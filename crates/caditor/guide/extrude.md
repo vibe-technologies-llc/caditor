@@ -119,7 +119,8 @@ along the lean slopes by the taper from the direction and one facing the lean a 
   [preferences](preferences) say which a new extrusion starts with. Draw several shapes, take all
   their regions and extrude with A body each to get one body per shape.
 - A body made this way is named after the extrusion and the sketch curve that drew it, such as
-  "Extrude 1 (Line 5)", until you rename it, and keeps following that curve: moving the shapes or
+  "Extrude 1 (Line 5)", or after the gear or text that drew it, such as "Extrude 1 (Gear 3)", until
+  you rename it, and keeps following that curve: moving the shapes or
   drawing new ones never hands a later fillet or cut to another piece, and a new shape becomes a
   new body. Pieces that grow together into one keep the body of the one whose curve was drawn
   first. A piece whose curves are deleted is gone, and the features using it fail saying so,

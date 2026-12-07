@@ -770,3 +770,34 @@ fn a_reshaped_sketch_adds_and_changes_sprockets_in_one_undoable_step() {
     assert!(reshaped.gear(added).unwrap().is_sprocket());
     assert!(sketch_of(&model.document, model.sketch).same_content(&before));
 }
+
+#[test]
+fn a_gear_extruded_into_a_body_each_becomes_a_body_named_after_the_gear() {
+    let mut model = geared(Expression::number(20.0));
+
+    let mut transaction = model.document.transaction("Extrude");
+    let mut separating = Feature::new(
+        FeatureId::from_raw(0),
+        "Wheel body".to_owned(),
+        extrude(model.sketch, "3 mm", false, BodyOperation::NewBody),
+    );
+
+    separating.pieces = Pieces::BodyEach;
+
+    let body = transaction.add_copied_feature(separating);
+
+    model.document.apply(transaction.finish()).unwrap();
+
+    let evaluation = evaluate(&model.document);
+    let pieces = evaluation.pieces_made_by(body);
+    let names: Vec<String> = pieces
+        .iter()
+        .map(|piece| model.document.body_name(*piece).unwrap().into_owned())
+        .collect();
+    let label = sketch_of(&model.document, model.sketch).entity_label(model.gear);
+
+    assert_eq!(evaluation.failed_count(), 0);
+    assert_eq!(pieces.len(), 1);
+    assert!(pieces.iter().all(|piece| piece.maker() == body));
+    assert_eq!(names, [format!("Wheel body ({label})")]);
+}

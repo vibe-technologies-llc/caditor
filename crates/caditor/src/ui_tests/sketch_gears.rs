@@ -592,3 +592,38 @@ fn the_kind_and_the_values_chosen_stay_when_the_panel_switches_between_them() {
     );
     assert_eq!(harness.model.undo_label(), Some(gearing::TRANSACTION));
 }
+
+#[test]
+fn a_gear_clicked_beside_the_horizontal_axis_is_centred_on_it_and_held_there() {
+    let mut harness = Harness::new();
+
+    let feature = edit_free_sketch(&mut harness, Sketch::new(Plane::XY));
+    let beside_the_axis = Point2::new(CENTRE.x, 0.3);
+
+    run_from_palette(&mut harness, SPUR_GEAR);
+    harness.type_into_field(gear_panel::field_id(GearField::Teeth), "24");
+    harness.point_at(beside_the_axis);
+
+    let offered = harness.shows_containing("centred on");
+
+    harness.click_at(beside_the_axis);
+    harness.settle();
+
+    let sketch = harness.sketch(feature);
+    let gear = only_gear(sketch);
+
+    let centre = sketch.gear(gear).unwrap().centre;
+    let held = constraints_of_kind(sketch, "Coincident");
+    let shown = harness.shown(feature).gear_outline(gear).unwrap().centre;
+
+    assert!(offered);
+    assert_eq!(
+        held,
+        [caditor_sketch::Constraint::Coincident(
+            centre,
+            EntityId::HORIZONTAL_AXIS
+        )]
+    );
+    assert!(shown.y.abs() < 1e-9, "{shown:?}");
+    assert!(shown.distance(beside_the_axis) < PLACED_WITHIN);
+}

@@ -6,7 +6,7 @@ use std::{
 use caditor_expression::ParameterId;
 use caditor_geometry::Point2;
 use caditor_kernel::{FaceOrigin, LINEAR_RESOLUTION, Solid, TessellationError, ValidationError};
-use caditor_sketch::{Entity, EntityId, Sketch};
+use caditor_sketch::{Entity, EntityId, Sketch, drawn_by_bits};
 
 use crate::{
     body_appearance::BodyAppearance,
@@ -17,6 +17,11 @@ use crate::{
 
 const JOINED_END_TOLERANCE: f64 = LINEAR_RESOLUTION;
 const PIECE_SOURCE_KEYS: u32 = 1 << 31;
+const DRAWN_KEYS: u32 = 1 << 31;
+const DRAWER_BITS: u32 = 20;
+const DRAWN_RANK_BITS: u32 = u32::BITS - 1 - DRAWER_BITS;
+const DRAWER_MASK: u64 = (1 << DRAWER_BITS) - 1;
+const BODY_EDGES_DRAWER: u32 = 0;
 
 pub(crate) fn source_piece_key(source: FeatureId) -> PieceKey {
     match u32::try_from(source.raw()) {
@@ -74,6 +79,15 @@ impl PieceKey {
 
     pub fn entity(self) -> EntityId {
         EntityId::from_raw(u64::from(self.0))
+    }
+
+    fn drawn_by(drawer: u32, rank: u32) -> Option<Self> {
+        (rank < 1 << DRAWN_RANK_BITS && u64::from(drawer) <= DRAWER_MASK)
+            .then_some(Self(DRAWN_KEYS | drawer << DRAWN_RANK_BITS | rank))
+    }
+
+    fn drawer(self) -> Option<u32> {
+        (self.0 & DRAWN_KEYS != 0).then_some((self.0 & !DRAWN_KEYS) >> DRAWN_RANK_BITS)
     }
 }
 
@@ -339,6 +353,7 @@ impl Document {
             .chain(maker.piece_stand_ins.carrier_of(key.entity()))
             .find(|curve| drawing.entity(*curve).is_some())
             .map(|curve| drawing.entity_label(curve))
+            .or_else(|| drawer_label(drawing, key.drawer()?))
     }
 }
 
@@ -363,18 +378,66 @@ pub(crate) fn separated(
                 .collect()
         })
         .collect();
+
+    let curves = (0..lumps.len())
+        .map(|index| own_curve(index, &drawn).ok_or_else(|| untold(feature)))
+        .collect::<Result<Vec<u64>, Failure>>()?;
+    let keys = piece_keys(&curves).ok_or_else(|| too_large(feature))?;
     let mut pieces = Vec::with_capacity(lumps.len());
 
-    for (index, lump) in lumps.into_iter().enumerate() {
-        let entity = own_curve(index, &drawn).ok_or_else(|| untold(feature))?;
-        let body = PieceKey::of_entity(EntityId::from_raw(entity))
-            .and_then(|key| feature.id().piece(key))
-            .ok_or_else(|| too_large(feature))?;
+    for (lump, key) in lumps.into_iter().zip(keys) {
+        let body = feature.id().piece(key).ok_or_else(|| too_large(feature))?;
 
         pieces.push((body, lump));
     }
     pieces.sort_by_key(|(body, _)| *body);
+
+    if pieces.windows(2).any(|pair| match pair {
+        [(first, _), (second, _)] => first == second,
+        _ => false,
+    }) {
+        return Err(untold(feature));
+    }
     Ok(pieces)
+}
+
+fn piece_keys(curves: &[u64]) -> Option<Vec<PieceKey>> {
+    let mut order: Vec<usize> = (0..curves.len()).collect();
+    let mut keys = vec![PieceKey::from_raw(0); curves.len()];
+    let mut ranks: BTreeMap<u32, u32> = BTreeMap::new();
+
+    order.sort_by_key(|index| curves.get(*index));
+    for index in order {
+        let curve = *curves.get(index)?;
+        let key = match PieceKey::of_entity(EntityId::from_raw(curve)) {
+            Some(key) => key,
+            None => {
+                let rank = ranks.entry(drawer_of(curve)).or_default();
+                let key = PieceKey::drawn_by(drawer_of(curve), *rank)?;
+
+                *rank += 1;
+                key
+            }
+        };
+
+        *keys.get_mut(index)? = key;
+    }
+    Some(keys)
+}
+
+fn drawer_of(curve: u64) -> u32 {
+    drawn_by_bits(curve)
+        .and_then(|bits| u32::try_from(bits & DRAWER_MASK).ok())
+        .unwrap_or(BODY_EDGES_DRAWER)
+}
+
+fn drawer_label(drawing: &Sketch, drawer: u32) -> Option<String> {
+    drawing
+        .texts()
+        .map(|(id, _)| id)
+        .chain(drawing.gears().map(|(id, _)| id))
+        .find(|id| id.raw() & DRAWER_MASK == u64::from(drawer))
+        .map(|id| drawing.entity_label(id))
 }
 
 fn drawing_entities(lump: &Solid, feature: FeatureId) -> BTreeSet<u64> {

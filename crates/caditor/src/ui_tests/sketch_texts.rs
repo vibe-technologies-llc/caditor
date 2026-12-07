@@ -253,3 +253,30 @@ fn several_lines_and_an_alignment_are_written_and_edited_in_the_panel() {
         TextAlign::Centre
     );
 }
+
+#[test]
+fn text_clicked_beside_the_horizontal_axis_is_anchored_on_it_and_held_there() {
+    let mut harness = Harness::new();
+
+    let feature = edit_free_sketch(&mut harness, Sketch::new(Plane::XY));
+    let beside_the_axis = Point2::new(START.x, 0.3);
+
+    run_from_palette(&mut harness, TEXT_TOOL);
+    harness.type_lines_into_field(text_panel::field_id(TextField::Content), &["Hi"]);
+    harness.click_at(beside_the_axis);
+    harness.settle();
+
+    let sketch = harness.sketch(feature);
+    let anchor = sketch.text(only_text(sketch)).unwrap().anchor;
+    let held = constraints_of_kind(sketch, "Coincident");
+    let at = harness.shown(feature).point(anchor).unwrap();
+
+    assert_eq!(
+        held,
+        [caditor_sketch::Constraint::Coincident(
+            anchor,
+            EntityId::HORIZONTAL_AXIS
+        )]
+    );
+    assert!(at.y.abs() < 1e-9, "{at:?}");
+}

@@ -22,8 +22,11 @@ them: change the parameter and the letters follow.
 
 ## Placing it
 
-- Click where the text is anchored, on its first line's baseline: on a point, the text stands on it; anywhere else
-  it gets a new point there. The letters follow the pointer as a preview.
+- Click where the text is anchored, on its first line's baseline: on a point, the text stands on it;
+  on an axis, a curve, the middle of a line or arc, a crossing or the centre of an outline, it gets
+  a new point held there, as a point drawn there would be; anywhere else it gets a new point there.
+  The letters follow the pointer as a preview. Holding Ctrl, or with snapping off, only points are
+  taken.
 - The panel's button, or Enter in the view, writes it at the one selected point, else at the
   origin.
 - From the keyboard, highlight a point with {command:view.highlight_next} and choose it with

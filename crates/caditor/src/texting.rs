@@ -8,13 +8,14 @@ use caditor_sketch::{
 use thiserror::Error;
 
 use crate::{
+    centre_aim::{Aim, CentreSnapping, Placed},
     drawing::Preview,
     editing::Tool,
     field::Expected,
     model::Model,
     modifying::{HighlightNeeded, Hint, Outcome, Prompt, StepError, length_text},
     patterning::{self, PatternTextError},
-    snap::{self, Pointer, Screen},
+    snap::{Pointer, Screen},
     trimming::{self, SketchGone, capitalized},
     units::Units,
 };
@@ -351,6 +352,24 @@ pub fn write(
     })
 }
 
+fn write_aimed(
+    model: &Model,
+    feature: FeatureId,
+    lettering: &Lettering,
+    aim: Aim,
+) -> Result<Transaction, TextingError> {
+    trimming::reshape(model, feature, TRANSACTION.to_owned(), |sketch| {
+        let anchor = match aim
+            .placed_in(sketch)
+            .map_err(|source| TextingError::Refused { source })?
+        {
+            Placed::Point(point) => TextAnchor::Point(point),
+            Placed::Free(at) => TextAnchor::Free(at),
+        };
+        write_into(sketch, lettering, anchor).map(|_| ())
+    })
+}
+
 pub fn write_into(
     sketch: &mut Sketch,
     lettering: &Lettering,
@@ -406,27 +425,6 @@ pub fn shortened(content: &str) -> String {
     shown
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Aim {
-    Point(EntityId, Point2),
-    Free(Point2),
-}
-
-impl Aim {
-    fn at(self) -> Point2 {
-        match self {
-            Self::Point(_, at) | Self::Free(at) => at,
-        }
-    }
-
-    fn anchor(self) -> TextAnchor {
-        match self {
-            Self::Point(point, _) => TextAnchor::Point(point),
-            Self::Free(at) => TextAnchor::Free(at),
-        }
-    }
-}
-
 #[derive(Clone, Debug, Default)]
 pub struct Texting {
     selected: Option<EntityId>,
@@ -457,13 +455,10 @@ impl Texting {
         &mut self,
         sketch: &Sketch,
         screen: &impl Screen,
-        pointer: Option<Pointer>,
+        (pointer, snapping): (Option<Pointer>, CentreSnapping),
         lettering: Option<&Result<Lettering, LetteringProblem>>,
     ) {
-        self.hover = pointer.map(|pointer| match point_under(sketch, screen, pointer) {
-            Some(point) => Aim::Point(point, sketch.point(point).unwrap_or(pointer.sketch)),
-            None => Aim::Free(pointer.sketch),
-        });
+        self.hover = pointer.map(|pointer| Aim::under(sketch, screen, pointer, snapping));
         self.refresh(sketch, lettering);
     }
 
@@ -522,6 +517,10 @@ impl Texting {
             return vec![text];
         }
 
+        if let Some((aim @ Aim::Snapped(_), ..)) = &self.shown {
+            return aim.entities();
+        }
+
         let aimed = match self.shown {
             Some((Aim::Point(point, _), ..)) => Some(point),
             _ => self.highlight,
@@ -549,6 +548,10 @@ impl Texting {
         let (aim, lettering, _) = self.shown.as_ref()?;
         let place = match aim {
             Aim::Point(point, _) => format!(" at {}", sketch.entity_label(*point)),
+            Aim::Snapped(_) => aim
+                .on_words(sketch)
+                .map(|on| format!(" {on}"))
+                .unwrap_or_default(),
             Aim::Free(_) => String::new(),
         };
         Some(format!("Text {}{place}", lettering.description(unit)))
@@ -574,7 +577,9 @@ impl Texting {
         lettering: Option<&Result<Lettering, LetteringProblem>>,
     ) -> Outcome {
         match (self.hover, self.editing) {
-            (Some(aim), None) => self.write_at(model, feature, lettering, aim.anchor()),
+            (Some(aim), None) => self.write_at(lettering, |lettering| {
+                write_aimed(model, feature, lettering, aim)
+            }),
             _ => Outcome::Nothing,
         }
     }
@@ -601,7 +606,9 @@ impl Texting {
         let point = self.highlight.or(self.selected).unwrap_or(EntityId::ORIGIN);
 
         self.highlight = None;
-        self.write_at(model, feature, lettering, TextAnchor::Point(point))
+        self.write_at(lettering, |lettering| {
+            write(model, feature, lettering, TextAnchor::Point(point))
+        })
     }
 
     pub fn activate(
@@ -611,22 +618,20 @@ impl Texting {
         lettering: Option<&Result<Lettering, LetteringProblem>>,
     ) -> Outcome {
         match (self.highlight.take(), self.editing) {
-            (Some(point), None) => {
-                self.write_at(model, feature, lettering, TextAnchor::Point(point))
-            }
+            (Some(point), None) => self.write_at(lettering, |lettering| {
+                write(model, feature, lettering, TextAnchor::Point(point))
+            }),
             _ => Outcome::Nothing,
         }
     }
 
     fn write_at(
         &mut self,
-        model: &Model,
-        feature: FeatureId,
         lettering: Option<&Result<Lettering, LetteringProblem>>,
-        anchor: TextAnchor,
+        writing: impl FnOnce(&Lettering) -> Result<Transaction, TextingError>,
     ) -> Outcome {
         let written = match lettering {
-            Some(Ok(lettering)) => write(model, feature, lettering, anchor),
+            Some(Ok(lettering)) => writing(lettering),
             Some(Err(source)) => Err(TextingError::Unusable {
                 source: source.clone(),
             }),
@@ -690,25 +695,4 @@ impl Texting {
 
 fn is_anchor(sketch: &Sketch, point: EntityId) -> bool {
     point == EntityId::ORIGIN || matches!(sketch.entity(point), Some(Entity::Point(_)))
-}
-
-fn point_under(sketch: &Sketch, screen: &impl Screen, pointer: Pointer) -> Option<EntityId> {
-    sketch
-        .entities()
-        .filter_map(|(id, entity)| match entity {
-            Entity::Point(position) => Some((id, *position)),
-            Entity::Line { .. }
-            | Entity::Circle { .. }
-            | Entity::Arc { .. }
-            | Entity::Spline { .. }
-            | Entity::Ellipse { .. }
-            | Entity::EllipticalArc { .. } => None,
-        })
-        .chain([(EntityId::ORIGIN, Point2::ZERO)])
-        .filter_map(|(id, position)| {
-            let offset = screen.to_screen(position)?.distance(pointer.screen);
-            (offset <= snap::POINT_TOLERANCE).then_some((offset, id))
-        })
-        .min_by(|a, b| a.0.total_cmp(&b.0))
-        .map(|(_, id)| id)
 }

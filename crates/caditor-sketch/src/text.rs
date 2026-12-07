@@ -159,6 +159,10 @@ pub(crate) fn letter_curve_text(raw: u64) -> Option<u64> {
     .then_some((raw & !LETTER_CURVES) >> (LETTER_BITS + SEGMENT_BITS))
 }
 
+pub fn drawn_by_bits(raw: u64) -> Option<u64> {
+    letter_curve_text(raw).or_else(|| crate::gear::gear_curve_gear(raw))
+}
+
 pub(crate) fn same_text_bits(text: EntityId, bits: u64) -> bool {
     text.raw() & ((1 << TEXT_BITS) - 1) == bits
 }

@@ -1431,7 +1431,13 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   each lump's side faces made by the feature (`FaceOrigin::Side`), and keys the lump by the lowest
   of them; lumps sharing their lowest curve (a long line under two shapes) each take their lowest
   curve no other lump has, and lumps drawn wholly by shared curves fail the feature saying they
-  cannot be told apart. Moving shapes, drawing new ones (new bodies) and holes inside a shape keep
+  cannot be told apart. A curve drawn by a gear, a text's letters or a body edge has an id past 32
+  bits (`sketch.md`), so a lump whose own curve is one is keyed by its drawer instead
+  (`PieceKey::drawn_by`: bit 31, the low 20 bits of the gear's or text's id from
+  `caditor_sketch::drawn_by_bits`, 0 for a body edge, and an 11-bit rank among that drawer's
+  lumps ordered by their own curves, so a text's letters keep their keys while letters after them
+  change); `piece_curve` names such a piece after the gear or text ("Extrude 1 (Gear 3)"). Keys
+  alike, which only a drawer's ids 2^20 apart could make, fail as untold. Moving shapes, drawing new ones (new bodies) and holes inside a shape keep
   every key; pieces that grow together into one keep the key of the one whose curve was drawn first
   (the lowest entity ID), and the other's body is gone. Each curve counts as the lowest deleted
   curve it stands in for (`PieceStandIns::standing_for`, the feature's `piece_stand_ins`), so
