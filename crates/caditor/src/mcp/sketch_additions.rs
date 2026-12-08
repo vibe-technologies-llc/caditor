@@ -83,6 +83,7 @@ pub struct Gearing {
     pub pressure_angle: Option<String>,
     pub profile_shift: Option<f64>,
     pub root_fillet: Option<String>,
+    pub backlash: Option<String>,
     pub bore: Option<String>,
     pub meshing_teeth: Option<u32>,
     pub meshing_bore: Option<String>,
@@ -100,6 +101,7 @@ pub struct GearEditing {
     pub pressure_angle: Option<Amount>,
     pub profile_shift: Option<Amount>,
     pub root_fillet: Option<Amount>,
+    pub backlash: Option<Amount>,
     pub bore: Option<Amount>,
     pub turn: Option<Amount>,
     pub direction: Option<Amount>,
@@ -225,7 +227,7 @@ fn length_or(
     .value)
 }
 
-fn bore_of(
+fn length_or_none(
     session: &Session,
     field_name: &'static str,
     text: Option<&String>,
@@ -258,7 +260,7 @@ fn part_of(session: &Session, asked: &Gearing) -> Result<Part, ToolError> {
             Sprocket {
                 chain: chain_named(asked.chain.as_ref())?,
                 teeth,
-                bore: bore_of(session, "bore", asked.bore.as_ref())?,
+                bore: length_or_none(session, "bore", asked.bore.as_ref())?,
             },
         ))));
     }
@@ -283,13 +285,14 @@ fn part_of(session: &Session, asked: &Gearing) -> Result<Part, ToolError> {
             asked.root_fillet.as_ref(),
             DEFAULT_ROOT_FILLET,
         )?,
-        bore: bore_of(session, "bore", asked.bore.as_ref())?,
+        bore: length_or_none(session, "bore", asked.bore.as_ref())?,
+        backlash: length_or_none(session, "backlash", asked.backlash.as_ref())?,
     };
     Ok(match shape {
         GearShape::Pair => Part::Pair(Box::new(StoredPair::literal(GearPair {
             driver: gear,
             partner_teeth: asked.meshing_teeth.unwrap_or(DEFAULT_PAIR_TEETH),
-            partner_bore: bore_of(session, "meshing_bore", asked.meshing_bore.as_ref())?,
+            partner_bore: length_or_none(session, "meshing_bore", asked.meshing_bore.as_ref())?,
             direction: amount(
                 session,
                 "meshing_direction",
@@ -403,6 +406,15 @@ pub(super) fn edit_gear(
             )?,
         ),
         (
+            "backlash",
+            given(
+                session,
+                "backlash",
+                asked.backlash.as_ref(),
+                Dimension::LENGTH,
+            )?,
+        ),
+        (
             "turn",
             given(session, "turn", asked.turn.as_ref(), Dimension::ANGLE)?,
         ),
@@ -436,14 +448,21 @@ pub(super) fn edit_gear(
                 return Err(SketchEditError::NoDirection { gear: label }.into());
             }
 
-            let [module, pressure_angle, profile_shift, root_fillet, turn] =
-                followed.map(|(_, change)| change);
+            let [
+                module,
+                pressure_angle,
+                profile_shift,
+                root_fillet,
+                backlash,
+                turn,
+            ] = followed.map(|(_, change)| change);
 
             let spur_only = [
                 ("module", &module),
                 ("pressure_angle", &pressure_angle),
                 ("profile_shift", &profile_shift),
                 ("root_fillet", &root_fillet),
+                ("backlash", &backlash),
             ];
 
             if let Some((field, _)) = spur_only.iter().find(|(_, change)| change.is_some()) {
@@ -463,13 +482,20 @@ pub(super) fn edit_gear(
                 return Err(SketchEditError::NoChain { gear: label }.into());
             }
 
-            let [module, pressure_angle, profile_shift, root_fillet, turn] =
-                followed.map(|(_, change)| change);
+            let [
+                module,
+                pressure_angle,
+                profile_shift,
+                root_fillet,
+                backlash,
+                turn,
+            ] = followed.map(|(_, change)| change);
 
             set(&mut gear.module, module);
             set(&mut gear.pressure_angle, pressure_angle);
             set(&mut gear.profile_shift, profile_shift);
             set(&mut gear.root_fillet, root_fillet);
+            set(&mut gear.backlash, backlash);
             set(&mut gear.turn, turn);
         }
     }

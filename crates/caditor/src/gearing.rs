@@ -85,6 +85,7 @@ impl GearKind {
                 GearField::PressureAngle,
                 GearField::ProfileShift,
                 GearField::RootFillet,
+                GearField::Backlash,
                 GearField::Bore,
                 GearField::Turn,
             ],
@@ -95,6 +96,7 @@ impl GearKind {
                 GearField::PressureAngle,
                 GearField::ProfileShift,
                 GearField::RootFillet,
+                GearField::Backlash,
                 GearField::Bore,
                 GearField::PairBore,
                 GearField::Turn,
@@ -125,6 +127,7 @@ pub enum GearField {
     PressureAngle,
     ProfileShift,
     RootFillet,
+    Backlash,
     Bore,
     PairBore,
     Turn,
@@ -132,13 +135,14 @@ pub enum GearField {
 }
 
 impl GearField {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Module,
         Self::Teeth,
         Self::PairTeeth,
         Self::PressureAngle,
         Self::ProfileShift,
         Self::RootFillet,
+        Self::Backlash,
         Self::Bore,
         Self::PairBore,
         Self::Turn,
@@ -153,6 +157,7 @@ impl GearField {
             Self::PressureAngle => "Pressure angle",
             Self::ProfileShift => "Profile shift",
             Self::RootFillet => "Root fillet",
+            Self::Backlash => "Backlash",
             Self::Bore => "Bore",
             Self::PairBore => "Meshing bore",
             Self::Turn => "Rotation",
@@ -171,6 +176,11 @@ impl GearField {
                  the second gear of a pair takes the opposite"
             }
             Self::RootFillet => "The radius rounding the root of each gap; 0 for a sharp root",
+            Self::Backlash => {
+                "The play between meshing teeth along the pitch circle: each gear's teeth are \
+                 thinned by half of it, so two gears made with it mesh with that much play; empty \
+                 or 0 for none"
+            }
             Self::Bore => "The diameter of the hole in the middle; empty or 0 for none",
             Self::PairBore => "The diameter of the second gear's hole; empty or 0 for none",
             Self::Turn => {
@@ -186,7 +196,7 @@ impl GearField {
 
     pub fn hint(self) -> &'static str {
         match self {
-            Self::Bore | Self::PairBore => "none",
+            Self::Backlash | Self::Bore | Self::PairBore => "none",
             _ => "",
         }
     }
@@ -199,21 +209,23 @@ impl GearField {
             Self::PressureAngle => "20°",
             Self::ProfileShift => "0",
             Self::RootFillet => "0.75 mm",
-            Self::Bore | Self::PairBore => "",
+            Self::Backlash | Self::Bore | Self::PairBore => "",
             Self::Turn | Self::Direction => "0°",
         }
     }
 
     pub fn expected(self) -> Expected {
         match self {
-            Self::Module | Self::RootFillet | Self::Bore | Self::PairBore => LENGTH,
+            Self::Module | Self::RootFillet | Self::Backlash | Self::Bore | Self::PairBore => {
+                LENGTH
+            }
             Self::PressureAngle | Self::Turn | Self::Direction => ANGLE,
             Self::Teeth | Self::PairTeeth | Self::ProfileShift => PLAIN,
         }
     }
 
     fn may_be_empty(self) -> bool {
-        matches!(self, Self::Bore | Self::PairBore)
+        matches!(self, Self::Backlash | Self::Bore | Self::PairBore)
     }
 
     fn empty_expression(self) -> Expression {
@@ -249,6 +261,7 @@ impl Spur {
             profile_shift: Expression::number(values.profile_shift),
             root_fillet: Expression::measure(values.root_fillet, Unit::Millimetre),
             bore: Expression::measure(values.bore, Unit::Millimetre),
+            backlash: Expression::measure(values.backlash, Unit::Millimetre),
             turn: Expression::measure(0.0, Unit::Degree),
             meshing: None,
             chain: None,
@@ -490,7 +503,7 @@ pub enum GearingError {
 pub struct GearSettings {
     kind: GearKind,
     chain: ChainSize,
-    texts: [String; 10],
+    texts: [String; 11],
     editing: Option<EntityId>,
     loaded: Option<EntityId>,
     evaluated: Option<Result<Part, PartProblem>>,
@@ -605,6 +618,7 @@ impl GearSettings {
                 (GearField::PressureAngle, &gear.pressure_angle),
                 (GearField::ProfileShift, &gear.profile_shift),
                 (GearField::RootFillet, &gear.root_fillet),
+                (GearField::Backlash, &gear.backlash),
                 (GearField::Bore, &gear.bore),
                 (GearField::Turn, &gear.turn),
             ],
@@ -644,7 +658,7 @@ impl GearSettings {
 
         let kind = self.kind;
         let mut problems = Vec::new();
-        let mut read: [Option<Dimensioned>; 10] = Default::default();
+        let mut read: [Option<Dimensioned>; 11] = Default::default();
 
         for field in kind.fields() {
             match value_of(model, kind, *field, self.text(*field)) {
@@ -676,6 +690,7 @@ impl GearSettings {
                 profile_shift: value(GearField::ProfileShift),
                 root_fillet: value(GearField::RootFillet),
                 bore: value(GearField::Bore),
+                backlash: value(GearField::Backlash),
             };
             let turn = held(GearField::Turn);
             Spur {
@@ -689,6 +704,7 @@ impl GearSettings {
                     profile_shift: held(GearField::ProfileShift).expression,
                     root_fillet: held(GearField::RootFillet).expression,
                     bore: held(GearField::Bore).expression,
+                    backlash: held(GearField::Backlash).expression,
                     turn: turn.expression,
                     meshing: None,
                     chain: None,

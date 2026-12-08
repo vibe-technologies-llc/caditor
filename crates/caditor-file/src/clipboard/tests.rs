@@ -382,6 +382,7 @@ fn a_copied_gear_crosses_the_clipboard_with_its_parameters_written_out_elsewhere
             profile_shift: Expression::number(0.0),
             root_fillet: Expression::measure(0.5, Unit::Millimetre),
             bore: Expression::measure(6.0, Unit::Millimetre),
+            backlash: Expression::measure(0.0, Unit::Millimetre),
             turn: Expression::measure(10.0, Unit::Degree),
             meshing: None,
             chain: None,

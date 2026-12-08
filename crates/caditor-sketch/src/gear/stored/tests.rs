@@ -17,6 +17,7 @@ fn spur_gear(centre: EntityId) -> Gear {
         profile_shift: Expression::number(0.0),
         root_fillet: Expression::measure(0.5, Unit::Millimetre),
         bore: Expression::measure(6.0, Unit::Millimetre),
+        backlash: Expression::measure(0.0, Unit::Millimetre),
         turn: Expression::measure(0.0, Unit::Degree),
         meshing: None,
         chain: None,
@@ -239,6 +240,7 @@ fn more_teeth_add_named_curves_and_fewer_remove_them_leaving_the_rest_named_alik
         profile_shift: 0.0,
         root_fillet: 0.5,
         bore: 0.0,
+        backlash: 0.0,
     };
     let names = |teeth: u32| -> BTreeSet<(usize, usize)> {
         spur(teeth)
@@ -274,6 +276,7 @@ fn a_sharp_rooted_gear_names_every_piece_once() {
         profile_shift: 0.0,
         root_fillet: 0.0,
         bore: 0.0,
+        backlash: 0.0,
     };
     let outline = sharp.outline(Point2::ZERO).unwrap();
 

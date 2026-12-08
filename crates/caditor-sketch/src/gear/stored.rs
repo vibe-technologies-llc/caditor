@@ -28,6 +28,7 @@ pub struct Gear {
     pub profile_shift: Expression,
     pub root_fillet: Expression,
     pub bore: Expression,
+    pub backlash: Expression,
     pub turn: Expression,
     pub meshing: Option<Meshing>,
     pub chain: Option<ChainSize>,
@@ -185,6 +186,8 @@ pub enum GearValueError {
     RootFillet(EvalError),
     #[error("its bore cannot be worked out: {0}")]
     Bore(EvalError),
+    #[error("its backlash cannot be worked out: {0}")]
+    Backlash(EvalError),
     #[error("its turn cannot be worked out: {0}")]
     Turn(EvalError),
     #[error("its turn is too large to use")]
@@ -208,6 +211,7 @@ impl GearValueError {
             | Self::ProfileShift(error)
             | Self::RootFillet(error)
             | Self::Bore(error)
+            | Self::Backlash(error)
             | Self::Turn(error)
             | Self::Direction(error) => Some(error),
             _ => None,
@@ -245,6 +249,7 @@ impl Gear {
             profile_shift: Expression::number(0.0),
             root_fillet: Expression::measure(0.0, Unit::Millimetre),
             bore,
+            backlash: Expression::measure(0.0, Unit::Millimetre),
             turn: Expression::measure(0.0, Unit::Degree),
             meshing: Some(Meshing { driver, direction }),
             chain: None,
@@ -266,6 +271,7 @@ impl Gear {
             profile_shift: Expression::number(0.0),
             root_fillet: Expression::measure(0.0, Unit::Millimetre),
             bore,
+            backlash: Expression::measure(0.0, Unit::Millimetre),
             turn,
             meshing: None,
             chain: Some(chain),
@@ -290,6 +296,7 @@ impl Gear {
                 &self.profile_shift,
                 &self.root_fillet,
                 &self.bore,
+                &self.backlash,
                 &self.turn,
             ],
             Some(meshing) => vec![&self.teeth, &self.bore, &meshing.direction],
@@ -306,6 +313,7 @@ impl Gear {
                 &mut self.profile_shift,
                 &mut self.root_fillet,
                 &mut self.bore,
+                &mut self.backlash,
                 &mut self.turn,
             ],
             Some(meshing) => vec![&mut self.teeth, &mut self.bore, &mut meshing.direction],
@@ -367,6 +375,10 @@ impl Gear {
             .bore
             .evaluate_as(Dimension::LENGTH, value_of)
             .map_err(GearValueError::Bore)?;
+        let backlash = self
+            .backlash
+            .evaluate_as(Dimension::LENGTH, value_of)
+            .map_err(GearValueError::Backlash)?;
         let turn = self
             .turn
             .evaluate_as(Dimension::ANGLE, value_of)
@@ -383,6 +395,7 @@ impl Gear {
             profile_shift,
             root_fillet,
             bore,
+            backlash,
         };
 
         spur.check()

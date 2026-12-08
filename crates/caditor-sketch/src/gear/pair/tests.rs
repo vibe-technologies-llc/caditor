@@ -18,6 +18,7 @@ fn driver(teeth: u32) -> SpurGear {
         profile_shift: 0.0,
         root_fillet: 0.5,
         bore: 0.0,
+        backlash: 0.0,
     }
 }
 

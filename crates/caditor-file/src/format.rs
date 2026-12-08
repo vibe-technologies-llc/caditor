@@ -2348,6 +2348,8 @@ pub(crate) struct GearRecord {
     pub profile_shift: String,
     pub root_fillet: String,
     pub bore: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backlash: Option<String>,
     pub turn: String,
 }
 
@@ -6194,8 +6196,13 @@ fn gear_record(gear: &Gear) -> GearRecord {
         profile_shift: gear.profile_shift.to_stored_text(),
         root_fillet: gear.root_fillet.to_stored_text(),
         bore: gear.bore.to_stored_text(),
+        backlash: (gear.backlash != no_backlash()).then(|| gear.backlash.to_stored_text()),
         turn: gear.turn.to_stored_text(),
     }
+}
+
+fn no_backlash() -> Expression {
+    Expression::measure(0.0, Unit::Millimetre)
 }
 
 fn restore_gear(record: &GearRecord) -> Option<Gear> {
@@ -6208,6 +6215,10 @@ fn restore_gear(record: &GearRecord) -> Option<Gear> {
         profile_shift: parse(&record.profile_shift)?,
         root_fillet: parse(&record.root_fillet)?,
         bore: parse(&record.bore)?,
+        backlash: match &record.backlash {
+            Some(backlash) => parse(backlash)?,
+            None => no_backlash(),
+        },
         turn: parse(&record.turn)?,
         meshing: None,
         chain: None,
@@ -11195,6 +11206,12 @@ fn restore_sketch_gear(
             &record.bore,
             Expression::Measure(0.0, Unit::Millimetre),
         ),
+        backlash: record
+            .backlash
+            .as_deref()
+            .map_or_else(no_backlash, |backlash| {
+                value("backlash", backlash, no_backlash())
+            }),
         turn: value("turn", &record.turn, Expression::Measure(0.0, Unit::Degree)),
         meshing: None,
         chain: None,

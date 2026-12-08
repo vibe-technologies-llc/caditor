@@ -10,7 +10,7 @@
   factor.
 
 Sketch text and gears in the selection turn and scale with it: a text's angle turns and its height
-scales, a gear's turn follows and its module, root fillet and bore scale, so a quarter turn leaves
+scales, a gear's turn follows and its module, root fillet, backlash and bore scale, so a quarter turn leaves
 the text reading along the turned geometry. A value set by a parameter stays as the parameter
 says, as does a sprocket's size (its chain sets it) and a meshing gear's size (the gear it meshes
 with sets it; turned together, the pair turns as one), and a note says what was kept.

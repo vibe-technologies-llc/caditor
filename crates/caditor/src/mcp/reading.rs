@@ -694,6 +694,7 @@ fn gears(document: &Document, definition: &Sketch, shown: &Sketch) -> Vec<Value>
                         ("pressure_angle", &gear.pressure_angle),
                         ("profile_shift", &gear.profile_shift),
                         ("root_fillet", &gear.root_fillet),
+                        ("backlash", &gear.backlash),
                         ("bore", &gear.bore),
                         ("turn", &gear.turn),
                     ]
@@ -719,6 +720,7 @@ fn gears(document: &Document, definition: &Sketch, shown: &Sketch) -> Vec<Value>
                         "pressure_angle": rounded(spur.pressure_angle),
                         "profile_shift": rounded(spur.profile_shift),
                         "root_fillet": rounded(spur.root_fillet),
+                        "backlash": rounded(spur.backlash),
                         "bore": rounded(spur.bore),
                         "turn": rounded(values.turn),
                     }),

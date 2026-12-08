@@ -242,9 +242,9 @@ paths:
     trim refuse it as in use.
 - Gear (`gear/stored.rs`, `Sketch::gears`): a map of `Gear` beside the entities and texts, keyed by
   `EntityId`s from the same counter, part of `same_geometry` and `heap_size`. A `Gear` is its
-  centre (a point entity: `NotAPoint`, `MissingEntity`) and seven `Expression`s: module (length),
+  centre (a point entity: `NotAPoint`, `MissingEntity`) and eight `Expression`s: module (length),
   teeth, pressure angle (degrees), profile shift (in modules), root fillet (length), bore diameter
-  (length, 0 for none) and turn (degrees about the centre). Like a text, the centre counts as a use
+  (length, 0 for none), backlash (length, 0 for none) and turn (degrees about the centre). Like a text, the centre counts as a use
   (`InUse`), is neither a free point nor a layout point, and the gear holds no constraint of its
   own. `add_parametric_gear`, `insert_gear`, `remove_gear`, `replace_gear` (a changed centre or
   driver is `ChangesStructure`), `gears_using`, and `add_stored_gear` for a `GearCentre` as the
@@ -252,16 +252,16 @@ paths:
   - A meshing gear (`Gear::meshed`, `Gear::meshing`: a `Meshing` of the `driver` gear's id and a
     `direction` expression, degrees from the sketch's x axis) is the partner of a pair, stored
     with only what is its own: teeth, bore and direction (`Gear::expressions` lists just those
-    three, so parameters, inlining and `uses` see no more). Its module, pressure angle and root
-    fillet are the driver's, its profile shift the opposite, its turn the driver's by the tooth
+    three, so parameters, inlining and `uses` see no more). Its module, pressure angle, root
+    fillet and backlash are the driver's, its profile shift the opposite, its turn the driver's by the tooth
     ratio and its centre the standard distance `m (z1 + z2) / 2` from the driver's along the
-    direction (`GearPair`, below); the five followed fields hold zeros nothing reads. The driver
+    direction (`GearPair`, below); the six followed fields hold zeros nothing reads. The driver
     must be a gear that does not itself mesh (`WrongKind`), another gear with its own centre
     (`SameEntity`), and standing (`MissingEntity`); `remove_gear` refuses a driver with partners
     (`InUse`, `partners_of`), so the document removes partners first (`document.md`).
   - A sprocket is a `Gear` too (`Gear::sprocket`, `Gear::is_sprocket`: `chain` holds the
     `ChainSize`, and `Gear::expressions` lists just teeth, bore and turn, the module, pressure
-    angle, profile shift and root fillet holding zeros nothing reads). The chain is a designation of
+    angle, profile shift, root fillet and backlash holding zeros nothing reads). The chain is a designation of
     the ISO 606 table, not an expression, so a parameter cannot change it. A sprocket never meshes
     and is never a driver (`WrongKind`), `replace_gear` refuses turning a sprocket into a spur gear
     or back (`ChangesStructure`) while the chain may change, and `entity_label` calls it "Sprocket
@@ -958,14 +958,23 @@ relative to the extent.
 ## Spur gears, pairs and sprockets (`gear.rs`, `gear/pair.rs`, `gear/sprocket.rs`)
 
 - `SpurGear`: module, tooth count (`MIN_TEETH..=MAX_TEETH`), pressure angle in degrees
-  (`MIN_PRESSURE_ANGLE..=MAX_PRESSURE_ANGLE`), profile shift in modules, root fillet radius and bore
-  diameter (0 for none). `GearCircles` are the standard ones (pitch `m z / 2`, base pitch times
+  (`MIN_PRESSURE_ANGLE..=MAX_PRESSURE_ANGLE`), profile shift in modules, root fillet radius, bore
+  diameter (0 for none) and backlash (0 for none). `GearCircles` are the standard ones (pitch `m z / 2`, base pitch times
   `cos α`, tip `ADDENDUM` and root `DEDENDUM` modules either side, moved out by the shift).
 - `SpurGear::outline` refuses in words (`GearError`): a tooth count undercut at the shift (rack rule
   `1 - x - z sin²α / 2` with `UNDERCUT_SLACK` modules of grace, so 17 teeth pass at 20° with no
   shift; names the fewest teeth and least shift), teeth coming to a point (`MIN_TIP_LAND`), a root
   circle through the centre, teeth meeting at the root, a root fillet too large (names the largest,
-  `largest_root_fillet`), a bore leaving under `MIN_RIM` modules, anything past `MAX_LENGTH`.
+  `largest_root_fillet`), a bore leaving under `MIN_RIM` modules, a negative backlash
+  (`BacklashNegative`) or one thinning the tip land below `MIN_TIP_LAND` (`BacklashTooLarge`, naming
+  `largest_backlash` rounded down to a micrometre), anything past `MAX_LENGTH`.
+- Backlash is the pair's circumferential play on the pitch circle, as Onshape's spur gear script
+  takes it: each gear's tooth is thinned by half of it, both flanks moved in by a
+  quarter along the pitch circle (`SpurGear::thinning`, the half-tooth angle at the pitch circle less
+  `j / (2 m z)`), so two gears drawn with the same value, as a pair always is, mesh with exactly
+  that play and the centre distance stays standard. The circles do not change. `unthinned` holds
+  every check but the backlash's, so `largest_backlash` is worked out from the tooth before
+  thinning, and `checked` thins it and then tests the gap.
 - One tooth's upper half is worked out in its own frame, then mirrored and turned to every tooth.
   The flank is a clamped control spline of 4 to 6 points fitted to the involute with the roll angle
   as parameter (arc length has no closed form and the involute leaves the base circle at a cusp)
@@ -989,10 +998,11 @@ relative to the extent.
 - `SpurGear::outline_turned` turns the whole outline about its centre; the tooth centred on the +x
   axis is the unturned one.
 - `GearPair` (`pair.rs`): a driver, the partner's tooth count and bore, and the direction of the
-  line of centres in radians from +x. The partner shares module, pressure angle and root fillet
-  and takes the opposite profile shift (`GearPair::partner`), so the standard centre distance
+  line of centres in radians from +x. The partner shares module, pressure angle, root fillet and
+  backlash and takes the opposite profile shift (`GearPair::partner`), so the standard centre distance
   `m (z1 + z2) / 2` (`centre_distance`) holds with a tip clearance of `DEDENDUM - ADDENDUM`
-  modules and no backlash. It sits that far from the driver along the direction
+  modules and the driver's backlash split evenly either side of each tooth. It sits that far from
+  the driver along the direction
   (`partner_centre`), turned by `PI + PI / z2 + direction (1 + z1 / z2)` so a gap of its own lies
   on the line of centres where the driver's tooth points (`partner_turn`, which also takes the
   driver's turn, the partner counter-turning by the tooth ratio). A partner that cannot be cut is

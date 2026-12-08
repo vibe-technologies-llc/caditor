@@ -543,6 +543,7 @@ pub fn sketch_edit(input: &mut Unstructured, scene: &Scene) -> Result<Option<Tra
             profile_shift: scene.factor(input)?,
             root_fillet: scene.distance(input)?,
             bore: scene.distance(input)?,
+            backlash: scene.distance(input)?,
             turn: scene.turn(input)?,
             meshing: None,
             chain: None,

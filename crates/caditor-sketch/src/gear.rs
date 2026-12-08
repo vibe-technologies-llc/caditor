@@ -32,6 +32,7 @@ const FILLET_SCAN: usize = 64;
 const BISECTIONS: usize = 60;
 const LARGEST_FILLET_STEPS: usize = 40;
 const SHIFT_STEP: f64 = 0.01;
+const BACKLASH_STEP: f64 = 0.001;
 const TOUCHING: f64 = 1e-9;
 const SPOKEN_DECIMALS: usize = 3;
 
@@ -52,6 +53,14 @@ pub enum GearError {
     RootFilletNegative,
     #[error("the bore cannot be negative; use 0 for none")]
     BoreNegative,
+    #[error("the backlash cannot be negative; use 0 for none")]
+    BacklashNegative,
+    #[error(
+        "a backlash of {} mm thins the teeth to a point: use at most {} mm",
+        millimetres(*.backlash),
+        millimetres(*.largest)
+    )]
+    BacklashTooLarge { backlash: f64, largest: f64 },
     #[error("{}", undercut_words(*.teeth, *.pressure_angle, *.shift, *.least_teeth, *.least_shift))]
     Undercut {
         teeth: u32,
@@ -140,6 +149,7 @@ pub struct SpurGear {
     pub profile_shift: f64,
     pub root_fillet: f64,
     pub bore: f64,
+    pub backlash: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -461,6 +471,40 @@ impl SpurGear {
     }
 
     fn checked(&self) -> Result<Involute, GearError> {
+        let mut involute = self.unthinned()?;
+
+        let largest = self.largest_backlash_of(&involute);
+
+        if self.backlash > largest {
+            return Err(GearError::BacklashTooLarge {
+                backlash: self.backlash,
+                largest: (largest / BACKLASH_STEP).floor().max(0.0) * BACKLASH_STEP,
+            });
+        }
+
+        involute.half -= self.thinning();
+        if involute.foot_angle() >= involute.gap {
+            return Err(GearError::NoGap);
+        }
+        Ok(involute)
+    }
+
+    fn thinning(&self) -> f64 {
+        self.backlash / (2.0 * self.module * f64::from(self.teeth))
+    }
+
+    fn largest_backlash_of(&self, involute: &Involute) -> f64 {
+        let tip = involute.radius(involute.tip_roll);
+        let land = 2.0 * tip * involute.angle(involute.tip_roll);
+        (land - MIN_TIP_LAND * self.module) * self.module * f64::from(self.teeth) / tip
+    }
+
+    pub fn largest_backlash(&self) -> Option<f64> {
+        let involute = self.unthinned().ok()?;
+        Some(self.largest_backlash_of(&involute).max(0.0))
+    }
+
+    fn unthinned(&self) -> Result<Involute, GearError> {
         if !(self.module.is_finite() && self.module > 0.0) {
             return Err(GearError::ModuleNotPositive);
         }
@@ -480,6 +524,9 @@ impl SpurGear {
         }
         if self.bore.is_nan() || self.bore < 0.0 {
             return Err(GearError::BoreNegative);
+        }
+        if self.backlash.is_nan() || self.backlash < 0.0 {
+            return Err(GearError::BacklashNegative);
         }
 
         let circles = self.circles();
@@ -527,9 +574,6 @@ impl SpurGear {
             || involute.start_roll >= involute.tip_roll
         {
             return Err(GearError::PointedTeeth);
-        }
-        if involute.foot_angle() >= involute.gap {
-            return Err(GearError::NoGap);
         }
         Ok(involute)
     }

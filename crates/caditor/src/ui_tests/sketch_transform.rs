@@ -266,6 +266,7 @@ fn rotating_and_scaling_a_selection_turns_and_sizes_its_text_and_gear_in_one_und
             profile_shift: Expression::number(0.0),
             root_fillet: Expression::measure(0.5, Unit::Millimetre),
             bore: Expression::measure(6.0, Unit::Millimetre),
+            backlash: Expression::measure(0.0, Unit::Millimetre),
             turn: Expression::measure(0.0, Unit::Degree),
             meshing: None,
             chain: None,

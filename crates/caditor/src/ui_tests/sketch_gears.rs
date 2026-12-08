@@ -125,6 +125,32 @@ fn the_panel_draws_the_gear_at_the_origin_from_its_button() {
 }
 
 #[test]
+fn a_backlash_typed_in_the_panel_is_stored_and_one_pointing_the_teeth_is_refused_in_words() {
+    let mut harness = Harness::new();
+
+    let feature = edit_free_sketch(&mut harness, Sketch::new(Plane::XY));
+
+    run_from_palette(&mut harness, SPUR_GEAR);
+    harness.type_into_field(gear_panel::field_id(GearField::Backlash), "5 mm");
+
+    assert!(harness.shows_containing("thins the teeth to a point"));
+
+    harness.type_into_field(gear_panel::field_id(GearField::Backlash), "0.1 mm");
+    harness.click(&gear_panel::draw_label(None, None));
+    harness.settle();
+
+    let sketch = harness.sketch(feature);
+    let gear = only_gear(sketch);
+
+    let held = sketch.gear(gear).unwrap();
+    let shown = harness.shown(feature);
+    let values = shown.gear_values(gear).unwrap();
+
+    assert_eq!(harness.document().expression_text(&held.backlash), "0.1 mm");
+    assert_eq!(values.shape.spur().unwrap().backlash, 0.1);
+}
+
+#[test]
 fn a_drawn_gear_extrudes_into_a_solid_of_its_outline() {
     let mut harness = Harness::new();
 

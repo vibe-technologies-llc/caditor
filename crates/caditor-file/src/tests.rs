@@ -2885,6 +2885,7 @@ fn stored_gears_round_trip_and_damaged_values_fall_back_with_a_report() {
             profile_shift: Expression::Number(0.25),
             root_fillet: Expression::Measure(0.4, Unit::Millimetre),
             bore: Expression::Measure(5.0, Unit::Millimetre),
+            backlash: Expression::Measure(0.0, Unit::Millimetre),
             turn: Expression::Measure(12.0, Unit::Degree),
             meshing: None,
             chain: None,
@@ -2917,8 +2918,72 @@ fn stored_gears_round_trip_and_damaged_values_fall_back_with_a_report() {
         "{:?}",
         damaged.issues
     );
+    assert!(!written.contains("backlash"), "{written}");
     assert_eq!(held.turn, Expression::Measure(0.0, Unit::Degree));
     assert_eq!(held.teeth, Expression::Parameter(count));
+}
+
+#[test]
+fn a_gear_keeps_its_backlash_and_one_stored_without_it_has_none() {
+    let mut document = Document::default();
+
+    let mut transaction = document.transaction("Gear");
+
+    let sketch = transaction.add_feature("Wheel", FeatureKind::from(Sketch::new(Plane::XY)));
+    let centre = transaction.add_sketch_entity(sketch, Entity::Point(Point2::ZERO));
+
+    let gear = transaction.add_sketch_gear(
+        sketch,
+        Gear {
+            centre,
+            module: Expression::Measure(2.0, Unit::Millimetre),
+            teeth: Expression::Number(20.0),
+            pressure_angle: Expression::Measure(20.0, Unit::Degree),
+            profile_shift: Expression::Number(0.0),
+            root_fillet: Expression::Measure(0.5, Unit::Millimetre),
+            bore: Expression::Measure(0.0, Unit::Millimetre),
+            backlash: Expression::Measure(0.15, Unit::Millimetre),
+            turn: Expression::Measure(0.0, Unit::Degree),
+            meshing: None,
+            chain: None,
+        },
+    );
+
+    document.apply(transaction.finish()).unwrap();
+
+    let written = encode(&document).unwrap();
+    let loaded = decode_text(&written);
+    let older = decode_text(
+        &written
+            .replace("\"backlash\":\"0.15 mm\",", "")
+            .replace(",\"backlash\":\"0.15 mm\"", ""),
+    );
+    let damaged = decode_text(&written.replace("\"0.15 mm\"", "\"0.15 ((\""));
+    let backlash_of = |document: &Document| {
+        document
+            .feature(sketch)
+            .and_then(|feature| feature.kind.sketch())
+            .and_then(|drawn| drawn.gear(gear))
+            .map(|held| held.backlash.clone())
+    };
+
+    assert!(written.contains("\"backlash\":\"0.15 mm\""), "{written}");
+    assert_eq!(loaded.issues, Vec::<String>::new());
+    assert_eq!(loaded.document, document);
+    assert_eq!(older.issues, Vec::<String>::new());
+    assert_eq!(
+        backlash_of(&older.document),
+        Some(Expression::Measure(0.0, Unit::Millimetre))
+    );
+    assert!(
+        damaged.issues.join(" ").contains("the backlash of Gear"),
+        "{:?}",
+        damaged.issues
+    );
+    assert_eq!(
+        backlash_of(&damaged.document),
+        Some(Expression::Measure(0.0, Unit::Millimetre))
+    );
 }
 
 #[test]
@@ -2942,6 +3007,7 @@ fn a_meshing_gear_round_trips_as_a_kind_of_its_own_and_damaged_values_fall_back_
             profile_shift: Expression::Number(0.0),
             root_fillet: Expression::Measure(0.5, Unit::Millimetre),
             bore: Expression::Measure(0.0, Unit::Millimetre),
+            backlash: Expression::Measure(0.0, Unit::Millimetre),
             turn: Expression::Measure(0.0, Unit::Degree),
             meshing: None,
             chain: None,

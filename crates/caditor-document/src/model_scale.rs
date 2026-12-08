@@ -475,6 +475,7 @@ impl Rescaler {
             self.length(&mut scaled.module, &feature.name)?;
             self.length(&mut scaled.root_fillet, &feature.name)?;
             self.length(&mut scaled.bore, &feature.name)?;
+            self.length(&mut scaled.backlash, &feature.name)?;
             if scaled != *held {
                 edits.push(Edit::SetSketchGear {
                     feature: id,

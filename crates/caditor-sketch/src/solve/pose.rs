@@ -214,6 +214,10 @@ fn posed_gear(
                 scaled.bore = spur.bore * ratio;
                 posed.bore = literal_like(&gear.bore, scaled.bore, Unit::Millimetre);
             }
+            if is_free(&gear.backlash) {
+                scaled.backlash = spur.backlash * ratio;
+                posed.backlash = literal_like(&gear.backlash, scaled.backlash, Unit::Millimetre);
+            }
             scaled
                 .check()
                 .map_err(|error| GearValueError::Build(Box::new(error)))?;

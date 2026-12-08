@@ -29,6 +29,7 @@ fn driver(centre: EntityId) -> Gear {
         profile_shift: Expression::number(0.3),
         root_fillet: Expression::measure(0.5, Unit::Millimetre),
         bore: Expression::measure(0.0, Unit::Millimetre),
+        backlash: Expression::measure(0.0, Unit::Millimetre),
         turn: Expression::measure(7.0, Unit::Degree),
         meshing: None,
         chain: None,
@@ -54,6 +55,7 @@ fn placing(teeth: u32, partner_teeth: u32, direction: f64) -> GearPair {
             profile_shift: 0.3,
             root_fillet: 0.5,
             bore: 0.0,
+            backlash: 0.0,
         },
         partner_teeth,
         partner_bore: 5.0,
@@ -389,4 +391,71 @@ fn a_remembered_solve_is_not_reused_once_the_module_has_changed() {
     assert!(
         (at(&solved.geometry, second).distance(at(&solved.geometry, first)) - 75.0).abs() < 1e-9
     );
+}
+
+#[test]
+fn a_pair_with_backlash_rocks_that_far_along_the_pitch_circle_before_the_teeth_touch() {
+    let tight = placing(20, 30, 0.0);
+    let loose = GearPair {
+        driver: SpurGear {
+            backlash: 0.4,
+            ..tight.driver
+        },
+        ..tight
+    };
+    let pitch_radius = 20.0;
+    let overlap_rocked = |pair: &GearPair, along_pitch: f64| {
+        let partner = polygon(&pair.outlines(Point2::ZERO).unwrap().partner);
+        let driver = polygon(
+            &pair
+                .driver
+                .outline_turned(Point2::ZERO, along_pitch / pitch_radius)
+                .unwrap(),
+        );
+        deepest_overlap(&driver, &partner).max(deepest_overlap(&partner, &driver))
+    };
+
+    assert_eq!(loose.partner().backlash, 0.4);
+    for along_pitch in [-0.18, 0.18] {
+        assert!(
+            overlap_rocked(&loose, along_pitch) < 5e-3,
+            "{along_pitch}: {}",
+            overlap_rocked(&loose, along_pitch)
+        );
+        assert!(
+            overlap_rocked(&tight, along_pitch) > 0.1,
+            "{along_pitch}: {}",
+            overlap_rocked(&tight, along_pitch)
+        );
+    }
+}
+
+#[test]
+fn a_stored_partner_follows_the_drivers_backlash() {
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let (first, second) = sketch
+        .add_stored_pair(
+            GearCentre::Free(Point2::ZERO),
+            Gear {
+                backlash: Expression::measure(0.25, Unit::Millimetre),
+                ..driver(EntityId::ORIGIN)
+            },
+            partner(EntityId::ORIGIN, 30.0, 0.0),
+            &placing(20, 30, 0.0),
+        )
+        .unwrap();
+    let solved = sketch.solve(&module_of(2.0), &|| false).unwrap().geometry;
+    let backlash_of = |gear: EntityId| {
+        solved
+            .gear_values(gear)
+            .unwrap()
+            .shape
+            .spur()
+            .unwrap()
+            .backlash
+    };
+
+    assert_eq!(backlash_of(first), 0.25);
+    assert_eq!(backlash_of(second), 0.25);
 }

@@ -30,8 +30,8 @@ pub const EDITING_SPROCKET: &str = "Change the selected sprocket's chain, teeth,
                                     constraints. A sprocket drawn here follows later changes to \
                                     the parameters its values use.";
 pub const EDITING_MESHING: &str = "This gear meshes with another and follows it: its module, \
-                                   pressure angle and root fillet are the first gear's, its \
-                                   profile shift the opposite, it turns by the tooth ratio and \
+                                   pressure angle, root fillet and backlash are the first \
+                                   gear's, its profile shift the opposite, it turns by the tooth ratio and \
                                    sits at the standard centre distance. Change its teeth, hole \
                                    or direction here, and the rest on the first gear.";
 pub const NEW_GEAR: &str = "Draw a new gear instead";

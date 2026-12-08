@@ -614,13 +614,15 @@ Sketch entities:
   as unreadable. Corpus: `texts.caditor`, `texts.journal` and, with line breaks and alignment,
   `text-layouts.caditor`.
 - A stored gear (`sketch.md`, Gear) is an entity record of kind `gear` (`GearRecord`: `centre` and
-  the stored texts `module`, `teeth`, `pressure_angle`, `profile_shift`, `root_fillet`, `bore` and
-  `turn`), so a reader not knowing it reports a kind from a newer version and keeps the centre
-  point. Loading restores gears after the texts and before the constraints; a value that cannot be
-  read loads as 2 mm, 20 teeth, 20°, no shift, no fillet, no bore or no turn, reported, and a gear
-  the sketch refuses is left out. Journal: `add_sketch_gear` and `set_sketch_gear` (`feature`, `id`,
+  the stored texts `module`, `teeth`, `pressure_angle`, `profile_shift`, `root_fillet`, `bore`,
+  `backlash` and `turn`), so a reader not knowing it reports a kind from a newer version and keeps
+  the centre point. `backlash` is written only when not 0 mm, so a gear without one is stored as
+  before and a file from before it reads as none; an older reader drops it and draws the teeth
+  unthinned. Loading restores gears after the texts and before the constraints; a value that cannot
+  be read loads as 2 mm, 20 teeth, 20°, no shift, no fillet, no bore, no backlash or no turn,
+  reported, and a gear the sketch refuses is left out. Journal: `add_sketch_gear` and `set_sketch_gear` (`feature`, `id`,
   `gear`) and `remove_sketch_gear` (`feature`, `id`). Sketches written before it keep the free
-  curves a gear was drawn as. Corpus: `gears.caditor` and `gears.journal`.
+  curves a gear was drawn as. Corpus: `gears.caditor`, `gears.journal` and `gear-backlashes.caditor`.
 - A meshing gear (`sketch.md`, Gear) is an entity record of kind `meshed_gear` of its own
   (`MeshedGearRecord`: `centre`, `driver` and the stored texts `teeth`, `bore` and `direction`), so
   a reader that knows plain gears but not pairs reports a kind from a newer version and keeps the

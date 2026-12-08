@@ -39,6 +39,7 @@ fn spur(centre: EntityId) -> Gear {
         profile_shift: Expression::number(0.0),
         root_fillet: Expression::measure(0.5, Unit::Millimetre),
         bore: Expression::measure(6.0, Unit::Millimetre),
+        backlash: Expression::measure(0.0, Unit::Millimetre),
         turn: Expression::measure(0.0, Unit::Degree),
         meshing: None,
         chain: None,
@@ -115,11 +116,16 @@ fn a_text_turns_and_scales_where_a_number_sets_it_and_keeps_what_a_parameter_set
 }
 
 #[test]
-fn a_gear_turns_and_scales_its_module_root_fillet_and_bore_together() {
+fn a_gear_turns_and_scales_its_module_root_fillet_bore_and_backlash_together() {
     let mut sketch = Sketch::new(Plane::XY);
 
     let centre = sketch.add_point(Point2::new(30.0, 0.0));
-    let gear = sketch.add_parametric_gear(spur(centre)).unwrap();
+    let gear = sketch
+        .add_parametric_gear(Gear {
+            backlash: Expression::measure(0.1, Unit::Millimetre),
+            ..spur(centre)
+        })
+        .unwrap();
 
     let posed = solved(
         &sketch,
@@ -138,6 +144,7 @@ fn a_gear_turns_and_scales_its_module_root_fillet_and_bore_together() {
     assert!((measure(&held.module) - 4.0).abs() < CLOSE);
     assert!((measure(&held.root_fillet) - 1.0).abs() < CLOSE);
     assert!((measure(&held.bore) - 12.0).abs() < CLOSE);
+    assert!((measure(&held.backlash) - 0.2).abs() < CLOSE);
     assert!((measure(&held.turn) - 90.0).abs() < CLOSE);
     assert!((drawn.shape.pitch_radius() - 40.0).abs() < CLOSE);
     assert!((drawn.turn - 90.0).abs() < CLOSE);
@@ -190,6 +197,7 @@ fn a_meshing_pair_turned_together_keeps_meshing_and_turns_its_direction() {
             profile_shift: 0.0,
             root_fillet: 0.5,
             bore: 6.0,
+            backlash: 0.0,
         },
         partner_teeth: 30,
         partner_bore: 5.0,

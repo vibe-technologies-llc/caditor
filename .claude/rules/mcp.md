@@ -276,8 +276,8 @@ and the session log as the app does. The user guide page is `guide/mcp.md`.
   `gearing::Part`, at `center` or `at`, defaults of the Spur gear panel; a single gear is stored
   with literal expressions, a pair as two stored gears (`StoredPair::literal`, the second at
   `meshing_direction`, 0 deg by default) and a sprocket as one stored gear with a chain,
-  `StoredSprocket::literal`), edit_gear (a stored `gear` by id, any of its seven values as a number
-  or an expression through `amount`, checked by `Gear::values` against the parameters before one
+  `StoredSprocket::literal`), edit_gear (a stored `gear` by id, any of its eight values, `backlash`
+  among them, as a number or an expression through `amount`, checked by `Gear::values` against the parameters before one
   `set_sketch_gear`, as the Spur gear panel's update does; a meshing gear takes only `teeth`, `bore`
   and `direction`, naming the gear it follows when asked for another value, checked by
   `Gear::meshed_values` against its driver's; a sprocket takes `chain` (a designation, not an

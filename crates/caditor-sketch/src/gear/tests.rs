@@ -14,6 +14,7 @@ fn gear(teeth: u32) -> SpurGear {
         profile_shift: 0.0,
         root_fillet: 0.76,
         bore: 8.0,
+        backlash: 0.0,
     }
 }
 
@@ -33,7 +34,8 @@ fn worst_flank_error(gear: &SpurGear, outline: &GearOutline) -> f64 {
     let half = std::f64::consts::PI / (2.0 * f64::from(gear.teeth))
         + 2.0 * gear.profile_shift * pressure.tan() / f64::from(gear.teeth)
         + pressure.tan()
-        - pressure;
+        - pressure
+        - gear.backlash / (2.0 * gear.module * f64::from(gear.teeth));
     let mut worst: f64 = 0.0;
 
     for piece in &outline.pieces {
@@ -292,4 +294,96 @@ fn a_sharp_root_draws_lines_down_to_the_root_circle() {
         let ends = [line.from().length(), line.to().length()];
         ends.iter().any(|radius| (radius - root).abs() < 1e-9)
     }));
+}
+
+fn thickness_along_the_pitch_circle(outline: &GearOutline) -> f64 {
+    let pitch = outline.circles.pitch;
+    let half_step = std::f64::consts::PI / f64::from(outline.teeth);
+
+    let crossings: Vec<f64> = outline
+        .pieces
+        .iter()
+        .filter_map(GearPiece::spline)
+        .map(|spline| {
+            let radius_at = |share: f64| (spline.point_at(share) - outline.centre).length();
+            let rising = radius_at(1.0) > radius_at(0.0);
+            let (mut low, mut high) = (0.0, 1.0);
+
+            for _ in 0..60 {
+                let middle = 0.5 * (low + high);
+                if (radius_at(middle) < pitch) == rising {
+                    low = middle;
+                } else {
+                    high = middle;
+                }
+            }
+
+            let crossing = spline.point_at(low) - outline.centre;
+            crossing.y.atan2(crossing.x)
+        })
+        .filter(|angle| angle.abs() < half_step)
+        .collect();
+
+    let upper = crossings.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let lower = crossings.iter().copied().fold(f64::INFINITY, f64::min);
+    pitch * (upper - lower)
+}
+
+#[test]
+fn backlash_thins_every_tooth_by_half_of_it_along_the_pitch_circle() {
+    let plain = gear(20);
+    let loose = SpurGear {
+        backlash: 0.3,
+        ..plain
+    };
+
+    let plain_outline = plain.outline(Point2::ZERO).unwrap();
+    let loose_outline = loose.outline(Point2::ZERO).unwrap();
+    let standard = std::f64::consts::PI * plain.module / 2.0;
+
+    assert_closed(&loose_outline);
+
+    assert!((thickness_along_the_pitch_circle(&plain_outline) - standard).abs() < 1e-3);
+    assert!((thickness_along_the_pitch_circle(&loose_outline) - (standard - 0.15)).abs() < 1e-3);
+    assert!(worst_flank_error(&loose, &loose_outline) <= FLANK_TOLERANCE * loose.module);
+    assert_eq!(loose_outline.circles, plain_outline.circles);
+}
+
+#[test]
+fn backlash_that_would_point_the_teeth_or_is_negative_is_refused() {
+    let plain = gear(20);
+
+    let largest = plain.largest_backlash().unwrap();
+    let fitting = SpurGear {
+        backlash: largest * 0.999,
+        ..plain
+    };
+    let too_much = SpurGear {
+        backlash: largest + 0.01,
+        ..plain
+    };
+
+    assert!(
+        largest > 1.0 && largest < plain.module * std::f64::consts::PI,
+        "{largest}"
+    );
+
+    assert_closed(&fitting.outline(Point2::ZERO).unwrap());
+
+    let Err(GearError::BacklashTooLarge { largest: named, .. }) = too_much.check() else {
+        panic!("{:?}", too_much.check());
+    };
+
+    assert!(
+        named <= largest && largest - named < 1e-3,
+        "{named} {largest}"
+    );
+    for wrong in [-0.1, f64::NAN] {
+        let refused = SpurGear {
+            backlash: wrong,
+            ..plain
+        };
+
+        assert_eq!(refused.check(), Err(GearError::BacklashNegative));
+    }
 }

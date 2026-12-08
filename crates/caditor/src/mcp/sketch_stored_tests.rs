@@ -215,6 +215,63 @@ fn a_drawn_pair_follows_its_first_gear_and_its_meshing_gear_takes_only_its_own_v
 }
 
 #[test]
+fn a_pair_drawn_with_backlash_shares_it_and_only_the_first_gear_changes_it() {
+    let folder = TempDir::new().unwrap();
+    let mut client = started(&folder);
+
+    let sketch = new_sketch(&mut client);
+
+    modify(
+        &mut client,
+        &sketch,
+        json!({ "operation": "gear", "shape": "pair", "teeth": 20, "meshing_teeth": 30, "backlash": "0.2 mm", "at": [0, 0] }),
+    );
+
+    let read = described(&mut client, &sketch);
+    let driver = gear_with(&read, "meshes_with", false);
+    let partner = gear_with(&read, "meshes_with", true);
+    let driver_id = driver["id"].clone();
+    let partner_id = partner["id"].clone();
+
+    modify(
+        &mut client,
+        &sketch,
+        json!({ "operation": "edit_gear", "gear": driver_id, "backlash": "0.3 mm" }),
+    );
+
+    let followed = gear_with(&described(&mut client, &sketch), "meshes_with", true);
+    let not_its_own = refused(
+        &mut client,
+        &sketch,
+        json!({ "operation": "edit_gear", "gear": partner_id, "backlash": "0.1 mm" }),
+    );
+    let pointed = refused(
+        &mut client,
+        &sketch,
+        json!({ "operation": "edit_gear", "gear": driver_id, "backlash": "5 mm" }),
+    );
+
+    client.finish();
+
+    assert_eq!(driver["backlash"], "0.2 mm");
+    assert!(
+        close(number(&driver["values"]["backlash"]), 0.2),
+        "{driver}"
+    );
+    assert!(partner.get("backlash").is_none(), "{partner}");
+    assert!(
+        close(number(&partner["values"]["backlash"]), 0.2),
+        "{partner}"
+    );
+    assert!(
+        close(number(&followed["values"]["backlash"]), 0.3),
+        "{followed}"
+    );
+    assert!(not_its_own.contains("follows"), "{not_its_own}");
+    assert!(pointed.contains("thins the teeth to a point"), "{pointed}");
+}
+
+#[test]
 fn drawn_text_is_read_back_and_edited() {
     let folder = TempDir::new().unwrap();
     let mut client = started(&folder);

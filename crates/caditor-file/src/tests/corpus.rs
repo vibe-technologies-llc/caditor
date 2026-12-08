@@ -64,7 +64,7 @@ const ENTITY_FLAGS: [&str; 2] = ["construction", "split_from"];
 const SLICE: usize = 512;
 const STEP_PART: &str = include_str!("../../../../fuzz/seeds/step/horn_torus.step");
 
-const KEPT: [(&str, &str); 103] = [
+const KEPT: [(&str, &str); 104] = [
     (
         "journal-1/cropped-views.journal",
         "2031e337af418ef9396112accfbb56e01b6e692ac5f43ded42f4e470182a470e",
@@ -268,6 +268,10 @@ const KEPT: [(&str, &str); 103] = [
     (
         "model-1/flat-spirals.caditor",
         "69de63fecfc61688b6fb61d699aa11262d34a33caa8e7eb81fd492f2cf2657ac",
+    ),
+    (
+        "model-1/gear-backlashes.caditor",
+        "fed1420c1c36c6401b4c699b102b6d65887678dc4d24b6d689419c88686c0a10",
     ),
     (
         "model-1/gear-pairs.caditor",
@@ -1078,6 +1082,10 @@ fn corpus_of_this_version() -> Vec<(String, Vec<u8>)> {
         (model("texts"), saved(&texts().0, "Texts")),
         (model("gears"), saved(&gears().0, "Gears")),
         (model("gear-pairs"), saved(&gear_pairs().0, "Gear pairs")),
+        (
+            model("gear-backlashes"),
+            saved(&gear_backlashes(), "Gear backlashes"),
+        ),
         (model("sprockets"), saved(&sprockets().0, "Sprockets")),
         (
             model("text-layouts"),
@@ -1802,6 +1810,7 @@ fn gear_of(centre: EntityId, teeth: Expression) -> Gear {
         profile_shift: Expression::Number(0.0),
         root_fillet: Expression::Measure(0.5, Unit::Millimetre),
         bore: Expression::Measure(8.0, Unit::Millimetre),
+        backlash: Expression::Measure(0.0, Unit::Millimetre),
         turn: Expression::Measure(0.0, Unit::Degree),
         meshing: None,
         chain: None,
@@ -1975,6 +1984,34 @@ fn sprockets_journal() -> Vec<u8> {
         folded: 0,
     };
     encode_journal(&head, &base, &session.entries).unwrap()
+}
+
+fn gear_backlashes() -> Document {
+    let mut document = Document::default();
+
+    let mut transaction = document.transaction("Gear backlashes");
+
+    let play = transaction.add_parameter("play", transaction.parse("0.2 mm").unwrap());
+    let sketch = transaction.add_feature("Loose wheels", FeatureKind::from(Sketch::new(Plane::XY)));
+    let first = transaction.add_sketch_entity(sketch, Entity::Point(Point2::new(0.0, 0.0)));
+    let second = transaction.add_sketch_entity(sketch, Entity::Point(Point2::new(60.0, 0.0)));
+
+    transaction.add_sketch_gear(
+        sketch,
+        Gear {
+            backlash: Expression::Measure(0.1, Unit::Millimetre),
+            ..gear_of(first, Expression::Number(20.0))
+        },
+    );
+    transaction.add_sketch_gear(
+        sketch,
+        Gear {
+            backlash: Expression::Parameter(play),
+            ..gear_of(second, Expression::Number(30.0))
+        },
+    );
+    document.apply(transaction.finish()).unwrap();
+    document
 }
 
 fn gears() -> (Document, FeatureId, EntityId) {

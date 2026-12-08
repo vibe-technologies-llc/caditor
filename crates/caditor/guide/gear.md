@@ -18,6 +18,10 @@ The gear's values are:
 - **Profile shift**: how far the teeth move outward, in modules. A positive shift lets a gear with
   few teeth avoid undercut.
 - **Root fillet**: the radius rounding the bottom of each gap; 0 leaves it sharp.
+- **Backlash**: the play left between meshing teeth, measured along the pitch circle; leave it
+  empty for none. Each gear's teeth are made thinner by half of it, so two gears drawn with the
+  same backlash mesh with exactly that much play. For a gear meeting one made elsewhere with no
+  backlash, enter twice the play you want. Printed and moulded gears usually want 0.1 to 0.3 mm.
 - **Bore**: the diameter of the hole in the middle; leave it empty for none.
 - **Rotation**: how far the whole gear turns about its centre; at 0° a tooth points along the
   sketch's horizontal axis.
@@ -25,7 +29,8 @@ The gear's values are:
 The panel shows the pitch, tip, root and base diameters these give, or says in words what is
 wrong. A tooth count that would be undercut at the chosen profile shift is refused, naming the
 fewest teeth and the least shift that would do; so are teeth that come to a point, a fillet too
-large for the gap and a bore reaching the roots.
+large for the gap, a bore reaching the roots and a backlash that would thin the teeth to a point,
+naming the most that fits.
 
 ## A pair of gears
 
@@ -37,10 +42,11 @@ plus three for the second gear:
 - **Direction**: where the second gear's centre lies from the first's, as an angle from the
   sketch's horizontal axis; at 0° it is to the right.
 
-The second gear shares the module, pressure angle and root fillet, and takes the opposite profile
-shift, so the pair meshes at the standard centre distance: the module times the sum of the two
-tooth counts over two. Its centre is that far from the first gear's along the direction, and it
-is turned so a tooth of one lies in a gap of the other with no play between them. The panel shows
+The second gear shares the module, pressure angle, root fillet and backlash, and takes the opposite
+profile shift, so the pair meshes at the standard centre distance: the module times the sum of the
+two tooth counts over two. Its centre is that far from the first gear's along the direction, and
+it is turned so a tooth of one lies in the middle of a gap of the other, with the backlash split
+evenly on both sides; with no backlash the teeth touch with no play between them. The panel shows
 the centre distance and both gears' diameters, and says in words which gear cannot be cut when one
 is undercut.
 
@@ -81,9 +87,9 @@ values, and its button updates the gear in one change, keeping its centre and ev
 it. **Draw a new gear instead** leaves the selected gear as it is and draws another.
 
 The two gears of a pair are two gears, the second following the first. Change the first gear's
-module, pressure angle, root fillet, profile shift, teeth or rotation, or a parameter any of
-them uses, and both are drawn again: the second gear takes the same module, pressure angle and
-root fillet, the opposite profile shift, a turn that keeps the teeth meshing and its centre at
+module, pressure angle, root fillet, backlash, profile shift, teeth or rotation, or a parameter
+any of them uses, and both are drawn again: the second gear takes the same module, pressure angle,
+root fillet and backlash, the opposite profile shift, a turn that keeps the teeth meshing and its centre at
 the new centre distance. Select the second gear and choose {command:sketch.gear} to change what
 is its own, its teeth, its bore and the direction of its centre; the panel says which values it
 follows. A second gear that cannot be cut, such as one with too few teeth for the profile shift,

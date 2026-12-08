@@ -688,8 +688,8 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   pair of meshing gears or a roller chain sprocket (`sketch.md`, Spur gears). While active, the Spur
   gear panel (`gear_panel.rs`, a right-hand panel closing back to Select) opens with a segmented
   control for the `GearKind` (Single gear, Gear pair, Sprocket) and holds that kind's fields
-  (`GearKind::fields`): Module, Teeth, Pressure angle, Profile shift, Root fillet, Bore and Rotation
-  for a gear,
+  (`GearKind::fields`): Module, Teeth, Pressure angle, Profile shift, Root fillet, Backlash, Bore
+  and Rotation for a gear,
   with Meshing teeth, Meshing bore and Direction (of the second gear's centre from the first's, 0°
   to the right) for a pair, and a Chain combo (`ChainSize::ALL`) with Teeth, Bore and Rotation for a
   sprocket (teeth from `MIN_SPROCKET_TEETH`). They are text fields

@@ -33,6 +33,7 @@ fn spur(centre: EntityId, teeth: Expression) -> Gear {
         profile_shift: Expression::number(0.0),
         root_fillet: millimetres(0.5),
         bore: millimetres(8.0),
+        backlash: Expression::measure(0.0, Unit::Millimetre),
         turn: Expression::measure(0.0, Unit::Degree),
         meshing: None,
         chain: None,
