@@ -29,7 +29,7 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   combine since. On both fixes seeds 2, 21, 1398, 1483, 1962 to 1965, 2844, 3717 and 2501 to 2600
   were run again and all combine, as did 2501 to 2700 on the first; the rest of 2501 to 4000 not.
   Seeds 4001 to 4199, 4376 to 4573, 4751 to 4949 and 5126 to 5324 were surveyed (the rest of 4001
-  to 5500 and everything beyond are unsurveyed): all combined but 4092 and 4879, none hung and no
+  to 5500 below): all combined but 4092 and 4879, none hung and no
   boolean took over 5 s. 4092 (a sphere lying along a torus's inner equator 1.9e-6 off its axis,
   `Intersection` (`Unfollowable`) in every operation, the lens's ends turning back in hairpins
   6.4e-7 across, `a_sphere_lying_along_a_torus_inner_equator_a_resolution_off_its_axis_combines`)
@@ -47,6 +47,19 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   along it, and a body whose face passes under one of its own edges within the resolution. On
   both fixes seeds 2, 2844, 3717, 4092 and 4879 were run again (4879 failing only that
   difference); the other surveyed seeds not.
+  Seeds 4200 to 4330, 4341 to 4367, 4574 to 4600, 4625 to 4651, 4676 to 4703, 4716 to 4743, 4950
+  to 5080, 5091 to 5117, 5325 to 5351, 5376 to 5402, 5426 to 5452 and 5466 to 5492 were surveyed
+  since: all combined but 4207, none hung and no boolean took over 5 s. Seeds 4331 to 4340, 4368
+  to 4375, 4601 to 4624, 4652 to 4675, 4704 to 4715, 4744 to 4750, 5081 to 5090, 5118 to 5125,
+  5352 to 5375, 5403 to 5425, 5453 to 5465, 5493 to 5500 and everything beyond 5500 are still
+  unsurveyed. 4207 (a cylinder whose bottom cap's plane passes 9.6e-7 from a cone's apex, `NonManifold`
+  in the union, its intersection `Empty` and its difference the whole cone though the cone's wall
+  passes 0.56 inside the cylinder,
+  `a_cylinder_cap_passing_a_resolution_from_a_cone_apex_combines`) combines since, as does a block
+  face passing as near a cone's apex at other tilts, either operand first
+  (`a_block_face_passing_within_the_resolution_of_a_cone_apex_combines`). On that fix seeds 2, 21,
+  1398, 1483, 1962 to 1965, 2844, 3717, 4092, 4207 and 4879 were run again and all combine, 4879
+  failing only its refused difference; the other surveyed seeds not.
   Tori that nearly coincide are surveyed only down to turns of 1e-5 radians: a torus and its
   copy turned 1e-4 about nine chosen axes, X and Y, and 1e-5 about six more,
   combine (the four `a_torus_and_its_copy_turned_…_combine` tests), as

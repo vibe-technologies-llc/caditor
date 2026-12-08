@@ -3515,6 +3515,72 @@ fn a_sphere_lying_along_a_torus_inner_equator_slightly_off_its_axis_combines() {
 }
 
 #[test]
+fn a_cylinder_cap_passing_a_resolution_from_a_cone_apex_combines() {
+    let cone = crate::fixtures::cone(3.0, 4.0);
+    let axis = Vector3::new(
+        -0.09915417109846447,
+        0.5958311092878827,
+        -0.6327819984815188,
+    );
+    let offset = (0.6482734709047175, -1.9306395121684612, 1.483216004277509);
+
+    let post = moved(rotated(cylinder(3.0, 5.0), axis, 1.611637413136752), offset);
+
+    check_every_operation(
+        "cylinder cap beside a cone's apex",
+        &cone,
+        &post,
+        (12.0 * PI, 45.0 * PI),
+    );
+}
+
+fn block_beside_apex(tilt: f64, twist: f64, height: f64) -> Solid {
+    let normal = rotated_vector(Vector3::new(0.0, -tilt.sin_libm(), tilt.cos_libm()), twist);
+    let cut = rotated(
+        rotated(
+            block((-10.0, -10.0, -20.0), (10.0, 10.0, 0.0)),
+            Vector3::X,
+            tilt,
+        ),
+        Vector3::Z,
+        twist,
+    );
+    let at = Vector3::new(0.0, 0.0, 4.0) + normal * height;
+
+    moved(cut, (at.x, at.y, at.z))
+}
+
+fn rotated_vector(vector: Vector3, angle: f64) -> Vector3 {
+    RigidTransform::rotation_about(Point3::ZERO, Vector3::Z, angle)
+        .unwrap()
+        .apply_vector(vector)
+}
+
+#[test]
+fn a_block_face_passing_within_the_resolution_of_a_cone_apex_combines() {
+    let cone = crate::fixtures::cone(3.0, 4.0);
+    let cone_volume = 12.0 * PI;
+
+    for (degrees, twist, height) in [
+        (70.0f64, 0.0, 9.6e-7),
+        (85.0, 0.0, -4e-7),
+        (90.0, 0.7, 4e-7),
+        (120.0, 0.7, 7e-7),
+    ] {
+        let cut = block_beside_apex(degrees.to_radians(), twist, height);
+        let name = format!("a block at {degrees} degrees turned {twist} and {height} off the apex");
+
+        check_every_operation(&name, &cone, &cut, (cone_volume, 8000.0));
+        check_every_operation(
+            &format!("{name}, first"),
+            &cut,
+            &cone,
+            (8000.0, cone_volume),
+        );
+    }
+}
+
+#[test]
 fn a_sphere_lying_along_a_torus_inner_equator_a_resolution_off_its_axis_combines() {
     let ball = sphere(4.0);
     let ball_volume = 256.0 * PI / 3.0;

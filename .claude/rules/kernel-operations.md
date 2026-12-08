@@ -343,8 +343,16 @@ paths:
 - Snapping (`snap.rs`): a face of the second operand within `LINEAR_RESOLUTION` of a face of the
   first but more than `SNAP_FLOOR` (1e-9) off it is moved along its normal onto it before imprinting:
   a plane parallel to a plane, a cylinder whose axis runs along a plane it nearly touches (radius
-  set to the axis's distance), a cylinder on another's axis (radius set to the other's). Of several
-  candidates the nearest wins, and one within `SNAP_FLOOR` leaves the face where it is.
+  set to the axis's distance), a cylinder on another's axis (radius set to the other's), a plane
+  meeting a cone in rulings through its apex (`|n·axis| <= sin α`) onto that apex
+  (`apex_growth`). Of several candidates the nearest wins, and one within `SNAP_FLOOR` leaves the
+  face where it is. A plane passing a resolution or less from the apex is taken by `plane_cone` as
+  passing through it, and the two rulings it returns stray from the true section (a hyperbola
+  turning round the apex) by the apex's height over `spread · sin(opening)`, which can be well past
+  the resolution: a cylinder's cap 9.6e-7 from a cone's apex (survey seed 4207) had its rulings
+  1.76e-6 from where the cap's rim crosses the cone, so they were never split there, dangled and
+  were dropped, and the union failed `NonManifold` while the intersection came out `Empty`. Moved
+  onto the apex, the plane meets the cone in exactly those rulings.
   `shell::snapped` builds the moved solid as the shell's inner solid with those offsets (neighbours
   follow, vertices settled to `SNAPPED_RESIDUAL` rather than the shell's hundredth of the
   resolution, which would leave edges where they were; every name kept). So offsets each within the
@@ -354,7 +362,10 @@ paths:
   a cylinder of the second operand parallel to one of the first, its axis more than `SNAP_FLOOR`
   and at most `SIDEWAYS_REACH` (four resolutions) beside the other's and its radius close enough
   for the walls to come within the resolution, moves the whole second operand sideways onto that
-  axis by one translation (every such pair must ask for the same one); the radius is then matched
+  axis by one translation (every such pair must ask for the same one), as does a cone of the second
+  operand whose apex lies more than `SNAP_FLOOR` and at most the resolution off a plane of the first
+  meeting it in rulings, moved along the plane's normal onto it (`apex_onto`, the first operand's
+  plane cannot move); the radius is then matched
   by the offset above. Four resolutions, not one: axes 1.5e-6 to 4e-6 apart leave a crescent at
   most that thick whose walls lie within the resolution of each other over much of the round,
   which imprinting cannot split cleanly (`NonManifold`, `Open`), while a shift that small is

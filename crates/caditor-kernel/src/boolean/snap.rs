@@ -1,11 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use caditor_geometry::{Plane, RigidTransform, Vector3};
+use caditor_geometry::{Maths, Plane, RigidTransform, Vector3};
 
 use crate::{
     boolean::{Input, Operand, TOLERANCE},
     shell,
-    surface::{Cylinder, Surface},
+    surface::{Cone, Cylinder, Surface},
     tolerance::{ANGULAR_RESOLUTION, parallel},
     topology::{Face, FaceId, Solid},
 };
@@ -40,6 +40,7 @@ fn sideways_shift(input: &Input) -> Option<Vector3> {
                 (Surface::Cylinder(cylinder), Surface::Cylinder(other)) => {
                     onto_axis(cylinder, other)
                 }
+                (Surface::Cone(cone), Surface::Plane(plane)) => apex_onto(cone, plane.frame()),
                 _ => None,
             },
         )
@@ -84,6 +85,11 @@ fn onto_axis(cylinder: &Cylinder, other: &Cylinder) -> Option<Vector3> {
     let apart = shift.length();
     let walls_meet = (other.radius() - cylinder.radius()).abs() <= TOLERANCE + apart;
     (apart <= SIDEWAYS_REACH && walls_meet).then_some(shift)
+}
+
+fn apex_onto(cone: &Cone, plane: &Plane) -> Option<Vector3> {
+    let height = -apex_growth(plane, cone)?;
+    (SNAP_FLOOR < height.abs() && height.abs() <= TOLERANCE).then(|| plane.normal() * height)
 }
 
 fn off_axis(cylinder: &Cylinder, other: &Cylinder) -> Option<Vector3> {
@@ -136,6 +142,7 @@ fn growth_onto(surface: &Surface, target: &Surface) -> Option<f64> {
         (Surface::Cylinder(cylinder), Surface::Plane(plane)) => {
             tangent_growth(cylinder, plane.frame())
         }
+        (Surface::Plane(plane), Surface::Cone(cone)) => apex_growth(plane.frame(), cone),
         (Surface::Cylinder(cylinder), Surface::Cylinder(other)) => coaxial_growth(cylinder, other),
         _ => None,
     }
@@ -144,6 +151,12 @@ fn growth_onto(surface: &Surface, target: &Surface) -> Option<f64> {
 fn plane_growth(frame: &Plane, other: &Plane) -> Option<f64> {
     parallel(frame.normal(), other.normal())
         .then(|| (other.origin() - frame.origin()).dot(frame.normal()))
+}
+
+fn apex_growth(frame: &Plane, cone: &Cone) -> Option<f64> {
+    let along = frame.normal().dot(cone.opening_direction()).abs();
+    let through_rulings = along <= cone.half_angle().abs().sin_libm();
+    through_rulings.then(|| (cone.apex() - frame.origin()).dot(frame.normal()))
 }
 
 fn tangent_growth(cylinder: &Cylinder, plane: &Plane) -> Option<f64> {
