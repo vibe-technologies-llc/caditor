@@ -1,5 +1,5 @@
 use caditor_document::{
-    BodyOperation, ExtrudeExtent, FeatureId, FeatureKind, RegionChoice, SolidFeature,
+    BodyOperation, Edit, ExtrudeExtent, FeatureId, FeatureKind, Pieces, RegionChoice, SolidFeature,
 };
 use caditor_expression::Expression;
 use caditor_geometry::{Plane, Point2};
@@ -10,7 +10,7 @@ use super::{
     CAMERA_SETTLE, Harness, add_peg, choose, combine_nearly_touching_blocks, extruded_plate,
     open_combo, pickable_described, rectangle,
 };
-use crate::{combine_panel, combine_tools, editing::Combining, model::Action};
+use crate::{combine_panel, combine_tools, editing::Combining, model::Action, selection::Pickable};
 
 #[test]
 fn two_bodies_are_combined_from_the_selection_and_the_panel_changes_how() {
@@ -413,4 +413,93 @@ fn three_selected_bodies_combine_with_the_first_as_target_and_the_rest_as_tools(
     assert_eq!(definition.body, plate);
     assert_eq!(definition.tool, peg);
     assert_eq!(definition.more_tools, vec![post]);
+}
+
+fn two_separate_pieces(harness: &mut Harness) -> Vec<FeatureId> {
+    let mut outline = Sketch::new(Plane::XY);
+
+    rectangle(&mut outline, Point2::new(0.0, 0.0), Point2::new(20.0, 20.0));
+    rectangle(
+        &mut outline,
+        Point2::new(40.0, 0.0),
+        Point2::new(60.0, 20.0),
+    );
+
+    let mut transaction = harness.document().transaction("Add two blocks");
+
+    let sketch = transaction.add_feature("Blocks sketch", FeatureKind::from(outline));
+    let blocks = transaction.add_feature(
+        "Blocks",
+        FeatureKind::Solid(SolidFeature::Extrude(caditor_document::Extrude {
+            sketch,
+            regions: RegionChoice::All,
+            extent: ExtrudeExtent::one_side(Expression::parse_stored("5 mm").unwrap(), false),
+            operation: BodyOperation::NewBody,
+            start: None,
+            other_bodies: Vec::new(),
+            taper: None,
+            wall: None,
+            direction: None,
+        })),
+    );
+
+    transaction.edit(Edit::SetFeaturePieces {
+        id: blocks,
+        pieces: Pieces::BodyEach,
+    });
+    harness.perform(Action::Apply(transaction.finish()));
+    harness.settle();
+    harness.model.evaluation().pieces_made_by(blocks)
+}
+
+fn a_face_of(harness: &mut Harness, body: FeatureId) -> Pickable {
+    harness
+        .built()
+        .picks
+        .pickables()
+        .find(|pickable| matches!(pickable, Pickable::Face { .. }) && pickable.body() == Some(body))
+        .unwrap_or_else(|| panic!("no face of {body:?} is pickable"))
+}
+
+#[test]
+fn separate_pieces_are_combined_by_clicking_them_in_the_view() {
+    let mut harness = Harness::new();
+
+    let pieces = two_separate_pieces(&mut harness);
+    let [first, second] = pieces[..] else {
+        panic!("the extrusion makes two pieces, not {pieces:?}");
+    };
+    let first_face = a_face_of(&mut harness, first);
+    let second_face = a_face_of(&mut harness, second);
+
+    harness.select([]);
+    harness.click("Combine");
+    harness.frame();
+
+    assert_eq!(
+        harness.workspace.editing.combining(),
+        Some(Combining { target: None })
+    );
+
+    harness.click_pickable(Plane::XY, Point2::new(10.0, 10.0), first_face);
+    harness.frame();
+
+    assert_eq!(
+        harness.workspace.editing.combining(),
+        Some(Combining {
+            target: Some(first)
+        })
+    );
+
+    harness.click_pickable(Plane::XY, Point2::new(35.0, 10.0), second_face);
+    harness.settle();
+
+    let combine = harness
+        .workspace
+        .editing
+        .solid()
+        .expect("the combine is open");
+
+    assert_eq!(harness.workspace.editing.combining(), None);
+    assert_eq!(combined_pair(&harness, combine), (first, second));
 }

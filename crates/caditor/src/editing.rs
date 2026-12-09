@@ -994,9 +994,11 @@ impl SketchEditing {
             self.solid = None;
         }
         if let Some(combining) = &mut self.combining
-            && combining
-                .target
-                .is_some_and(|target| !document.bodies_standing().contains(&target))
+            && combining.target.is_some_and(|target| {
+                !document
+                    .bodies_standing_in(model.evaluation())
+                    .contains(&target)
+            })
         {
             combining.target = None;
         }
