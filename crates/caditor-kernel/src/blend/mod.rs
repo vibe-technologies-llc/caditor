@@ -14,6 +14,8 @@ mod loft;
 #[cfg(test)]
 mod lofted_tests;
 #[cfg(test)]
+mod oblique_end_tests;
+#[cfg(test)]
 mod opening_tests;
 mod round_end;
 mod rounding;
@@ -843,11 +845,18 @@ fn end_at(
         .into_iter()
         .collect();
     let point = solid.vertex(vertex).ok_or(refused.clone())?.point();
-    let [end_face] = others[..] else {
-        return out_through_corner(around, geometry, vertex, point, out, &others, reach)
-            .or_else(|| out_through_blends(around, geometry, vertex, point, out, &others, reach))
-            .map(|end| (end, None))
-            .ok_or(refused);
+
+    let end_face = if let [only] = others[..] {
+        only
+    } else {
+        let through = out_through_corner(around, geometry, vertex, point, out, &others, reach)
+            .or_else(|| out_through_blends(around, geometry, vertex, point, out, &others, reach));
+
+        if let Some(end) = through {
+            return Ok((end, None));
+        }
+        spanning_end_face(solid, topology, geometry, vertex, point, &others)
+            .ok_or(refused.clone())?
     };
 
     let normal = face_normal(solid, end_face, point).ok_or(refused.clone())?;
@@ -886,6 +895,56 @@ fn end_at(
 
     let plane = Plane::new(point, normal * cosine.signum()).ok_or(refused)?;
     Ok((End::Clipped { extension, plane }, Some(end_face)))
+}
+
+fn spanning_end_face(
+    solid: &Solid,
+    topology: &Topology,
+    geometry: &Blended,
+    vertex: VertexId,
+    point: Point3,
+    end_faces: &[FaceId],
+) -> Option<FaceId> {
+    let rims: Vec<(Vector3, BTreeSet<FaceId>)> = topology
+        .edges_at(vertex)
+        .iter()
+        .filter(|other| **other != geometry.edge)
+        .filter_map(|other| {
+            let faces = face_set(solid, *other);
+            let borders_own = geometry
+                .faces
+                .iter()
+                .filter(|face| faces.contains(face))
+                .count()
+                == 1;
+            borders_own.then(|| leaving(solid, *other, vertex).map(|out| (out, faces)))
+        })
+        .collect::<Option<_>>()?;
+    let rimmed_all_round = geometry
+        .faces
+        .iter()
+        .all(|face| rims.iter().any(|(_, faces)| faces.contains(face)));
+
+    if !rimmed_all_round {
+        return None;
+    }
+
+    let spanning: Vec<FaceId> = end_faces
+        .iter()
+        .copied()
+        .filter(|face| is_planar(solid, *face))
+        .filter(|face| rims.iter().any(|(_, faces)| faces.contains(face)))
+        .filter(|face| {
+            face_normal(solid, *face, point).is_some_and(|normal| {
+                rims.iter()
+                    .all(|(out, _)| normal.dot(*out).abs() <= DIRECTION_TOLERANCE)
+            })
+        })
+        .collect();
+    let [face] = spanning[..] else {
+        return None;
+    };
+    Some(face)
 }
 
 fn extension_past(cosine: f64, reach: f64) -> f64 {

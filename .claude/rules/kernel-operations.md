@@ -815,6 +815,12 @@ paths:
   same kind sharing one flat face (concave edges round a boss's outside corner, convex edges into
   an inside corner), both ends are mitred (`mitre`): each tool extends past the vertex and is
   clipped by the plane through it bisecting the two edges.
+- An end where several other faces meet and neither `out_through_corner` nor `out_through_blends`
+  (below) applies takes the one flat face among them that borders one of the edge's faces there and whose
+  plane holds both faces' other edges at the vertex (`spanning_end_face`), and ends on it as on a
+  lone end face: a pocket's floor edge running into the front face where the outer corner's bevel
+  lands exactly on the pocket wall, the bevel touching the vertex along the wall's end line only
+  (`a_floor_edge_ending_where_a_corner_bevel_meets_its_wall_is_clipped_by_the_front_face`).
 - An end at a corner earlier blends made (`out_through_blends`: the uprights of a box whose top
   edges were filleted before, a pocket's corners over its rounded floor) extends out through them
   when every sharp edge there is of the edge's kind, at least one end face rises smoothly from one
