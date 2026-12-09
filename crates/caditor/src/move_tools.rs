@@ -13,6 +13,7 @@ use crate::{
     editing::{self, EditingCommand},
     feature_fields::ChoiceRefusal,
     field::{self, CheckError},
+    image_tools,
     model::{Action, Model},
     move_panel,
     queued::Pending,
@@ -72,6 +73,47 @@ impl MoveSource {
 
     pub fn count(&self) -> usize {
         self.also.len() + 1
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MoveStart<'a> {
+    Bodies(&'a MoveSource),
+    Image(FeatureId),
+}
+
+impl<'a> MoveStart<'a> {
+    pub fn of(
+        image: Option<FeatureId>,
+        bodies: &'a Result<MoveSource, BodyChoiceError>,
+    ) -> Result<Self, BodyChoiceError> {
+        match image {
+            Some(image) => Ok(Self::Image(image)),
+            None => bodies.as_ref().map(Self::Bodies).map_err(|error| *error),
+        }
+    }
+}
+
+pub fn chosen_image(model: &Model, selection: &Selection, rows: &[FeatureId]) -> Option<FeatureId> {
+    let picked: Vec<Pickable> = selection.iter().collect();
+    let feature = match (picked.as_slice(), rows) {
+        ([Pickable::Datum(feature)], _) | ([], [feature]) => *feature,
+        _ => return None,
+    };
+    image_tools::is_image(model.document(), feature).then_some(feature)
+}
+
+pub fn image_hover(document: &Document, image: FeatureId) -> String {
+    let name = document
+        .feature(image)
+        .map_or("the image", |feature| feature.name.as_str());
+    format!("Move, turn or size {name} by dragging the handles on it")
+}
+
+pub fn start_actions(model: &Model, start: MoveStart<'_>, copy: bool) -> Vec<Action> {
+    match start {
+        MoveStart::Bodies(source) => create_actions(model, source, copy),
+        MoveStart::Image(image) => vec![Action::Editing(EditingCommand::OpenSolid(image))],
     }
 }
 

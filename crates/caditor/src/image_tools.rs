@@ -102,6 +102,12 @@ pub fn target(
     }
 }
 
+pub fn is_image(document: &Document, feature: FeatureId) -> bool {
+    document
+        .feature(feature)
+        .is_some_and(|feature| matches!(feature.kind, FeatureKind::ReferenceImage(_)))
+}
+
 pub fn placed(evaluation: &Evaluation, feature: FeatureId) -> Option<PlacedImage> {
     evaluation
         .feature(feature)?

@@ -1,20 +1,22 @@
-use caditor_document::{FeatureId, ImageSize, ImageSpot, PlacedImage};
+use caditor_document::{FeatureId, FeatureKind, ImageSize, ImageSpot, PlacedImage};
 use caditor_expression::Expression;
 use caditor_geometry::{Point3, Vector3};
 use egui::{Event, Id, Key, Modifiers, Pos2};
 use tempfile::TempDir;
 
 use super::{
-    CAMERA_SETTLE, Harness, drag_screen,
+    CAMERA_SETTLE, Harness, drag_screen, extruded_plate,
     reference_images::{image_of, insert, write_photo},
     run_from_palette,
 };
 use crate::{
+    editing::EditingCommand,
     image_handles::ImageGrip,
     image_panel, image_tools,
     model::Action,
     move_manipulator::Handle,
     scene_palette::{Canvas, Contrast},
+    selection::Pickable,
 };
 
 const PHOTO_WIDTH: f64 = 100.0;
@@ -365,4 +367,47 @@ fn the_handles_are_drawn_in_the_view_and_the_one_under_the_pointer_lights() {
 
     assert_eq!(knob_colour(&mut harness), palette.handle_highlighted);
     assert!(harness.shows_containing("Drag to turn the picture"));
+}
+
+#[test]
+fn move_body_on_a_selected_picture_opens_it_with_its_handles_instead_of_moving_a_body() {
+    let dir = TempDir::new().unwrap();
+    let (mut harness, image) = open_photo(&dir);
+
+    let (_, plate_face) = extruded_plate(&mut harness);
+
+    harness.settle();
+    harness.perform(Action::Editing(EditingCommand::CloseSolid));
+    harness.settle();
+
+    assert!(!shown(&harness, ImageGrip::Move));
+
+    harness.select([Pickable::Datum(image)]);
+    harness.hover("Move body");
+
+    assert!(harness.shows_containing("by dragging the handles on it"));
+
+    harness.click("Move body");
+    harness.settle();
+
+    let moves = |harness: &Harness| {
+        harness
+            .document()
+            .features()
+            .filter(|feature| matches!(feature.kind, FeatureKind::Move(_)))
+            .count()
+    };
+
+    assert_eq!(harness.workspace.editing.solid(), Some(image));
+    assert!(shown(&harness, ImageGrip::Move));
+    assert_eq!(moves(&harness), 0);
+
+    harness.perform(Action::Editing(EditingCommand::CloseSolid));
+    harness.settle();
+    harness.select([plate_face]);
+    harness.click("Move body");
+    harness.settle();
+
+    assert_eq!(harness.model.undo_label(), Some("Create Move body 1"));
+    assert_eq!(moves(&harness), 1);
 }

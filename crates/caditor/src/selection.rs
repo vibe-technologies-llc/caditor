@@ -18,7 +18,7 @@ use crate::{
     datum_tools,
     editing::Context,
     feature_values::ValueSlot,
-    helix_tools,
+    helix_tools, image_tools,
     variants::all_variants,
     visibility::{self, Drawn},
 };
@@ -614,6 +614,11 @@ impl Pickable {
                 editing.is_none()
                     && (context.solid == Some(feature) || visibility::is_shown(document, feature))
                     && helix_tools::is_built(evaluation, feature)
+            }
+            Self::Datum(feature) if image_tools::is_image(document, feature) => {
+                editing.is_none()
+                    && (context.solid == Some(feature) || visibility::is_shown(document, feature))
+                    && image_tools::placed(evaluation, feature).is_some()
             }
             Self::Datum(feature) => {
                 (editing.is_none() || context.projecting)

@@ -1151,14 +1151,21 @@ fn move_button(
     commands: &mut CommandFrame<'_>,
     actions: &mut Vec<Action>,
 ) {
-    let source = &context.offers.movement;
-    let invoked = commands.invoke(Command::Move, source);
-    let help = match source {
-        Ok(chosen) if !chosen.also.is_empty() => {
+    let bodies = &context.offers.movement;
+    let start = move_tools::MoveStart::of(context.offers.moved_image, bodies);
+    let invoked = commands.invoke(Command::Move, &start);
+    let help = match start {
+        Ok(move_tools::MoveStart::Image(image)) => {
+            let hover = move_tools::image_hover(model.document(), image);
+            Ok(commands.with_keys(Command::Move, &hover))
+        }
+        Ok(move_tools::MoveStart::Bodies(chosen)) if !chosen.also.is_empty() => {
             let hover = move_tools::bodies_hover(chosen);
             Ok(commands.with_keys(Command::Move, &hover))
         }
-        Ok(_) => Ok(commands.with_keys(Command::Move, move_tools::DESCRIPTION)),
+        Ok(move_tools::MoveStart::Bodies(_)) => {
+            Ok(commands.with_keys(Command::Move, move_tools::DESCRIPTION))
+        }
         Err(reason) => Err(Blocked::ToFix {
             what: move_tools::DESCRIPTION.to_owned(),
             reason,
@@ -1167,13 +1174,13 @@ fn move_button(
     let response = tool(ui, commands, Command::Move, move_tools::TITLE, &help);
 
     if (response.clicked() || invoked)
-        && let Ok(source) = source
+        && let Ok(start) = start
     {
-        actions.extend(move_tools::create_actions(model, source, false));
+        actions.extend(move_tools::start_actions(model, start, false));
     }
 
-    if commands.invoke(Command::CopyBody, source)
-        && let Ok(source) = source
+    if commands.invoke(Command::CopyBody, bodies)
+        && let Ok(source) = bodies
     {
         actions.extend(move_tools::create_actions(model, source, true));
     }

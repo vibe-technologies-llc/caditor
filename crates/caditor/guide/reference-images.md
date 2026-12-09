@@ -35,7 +35,8 @@ can see how far off the scale is before you type the real distance.
 
 ## Moving, turning and sizing it in the view
 
-With the picture's row open, three handles stand on it in the view:
+With the picture's row open, three handles stand on it in the view. Selecting the picture, in
+the view or by its row, and using {command:model.move} opens it with these handles too:
 
 - The square in its middle moves it on its plane. Drags step to round values and snap to corners,
   edge middles and round centres under the pointer; hold Ctrl to move freely.

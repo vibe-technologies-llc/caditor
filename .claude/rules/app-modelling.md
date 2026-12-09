@@ -1422,7 +1422,10 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   naming a body (no selection of one, no tree row), Move, Copy, Scale and Split body take the only
   body standing and shown (`move_tools::chosen_or_only_body`, `body_selection::standing_bodies`):
   with several they ask for one as before, with none they say to make or show one
-  (`body_selection::NO_BODY_SHOWN`). Copy body (Alt+Shift+C, also a body's right-click menu) does
+  (`body_selection::NO_BODY_SHOWN`). With one reference image selected and nothing else, or its
+  tree row alone chosen (`move_tools::chosen_image`, `Offers::moved_image`), Move opens that image
+  instead (`MoveStart::Image`), its handles being how a picture moves (Reference images, below);
+  its hover names the image. Copy body (Alt+Shift+C, also a body's right-click menu) does
   the same with `copy` set, named Copy N. The panel's Result row (`move_panel::RESULT`, Move body
   or New body, the same `feature_fields::segmented_row` as a mirror's) switches `copy`, one "Edit
   <move>" change, a copy others use refused in a notice (`BodyInUse`). Its Bodies rows
@@ -1860,7 +1863,8 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   when hidden, from the draft while edited) from its `PlacedImage` and texture, with an outline in
   the datum colours while it is open, hovered, selected or has no texture yet. An unlocked image is
   `Pickable::Datum` of its feature outside sketch editing (selecting, opening and hiding it as a
-  datum, every datum command refusing it as not a datum); a locked one, and every image while a
+  datum, every datum command refusing it as not a datum; it stays selected while shown and placed,
+  `Pickable::is_available` testing it apart from datums, whose result it has not); a locked one, and every image while a
   sketch is edited, is never picked, so clicks reach the sketch and what lies behind it. Images count
   in fitting (`model_bounds`, `datum_points`) and hide with the datums (`visibility::Kind::Datums`).
 
