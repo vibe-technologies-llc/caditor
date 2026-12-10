@@ -786,6 +786,7 @@ struct Settled {
     pieces: Vec<GraphPiece>,
     loose_ends: Vec<LooseEnd>,
     merged_away: BTreeSet<usize>,
+    merged_ends: BTreeSet<(usize, usize)>,
 }
 
 fn settled(sources: &[Source], events: &[Event], alive: &[bool], tolerance: f64) -> Found<Settled> {
@@ -795,6 +796,7 @@ fn settled(sources: &[Source], events: &[Event], alive: &[bool], tolerance: f64)
     let Merged {
         pieces: merged,
         merged_away,
+        merged_ends,
     } = merge_overlaps(raw, sources, tolerance)?;
     let loose_ends = loose_ends(&merged, &vertices);
     let pieces = settle(merged, vertices.len())?;
@@ -804,6 +806,7 @@ fn settled(sources: &[Source], events: &[Event], alive: &[bool], tolerance: f64)
         pieces,
         loose_ends,
         merged_away,
+        merged_ends,
     })
 }
 
@@ -868,8 +871,10 @@ fn without_idle_cuts(
             .unwrap_or(0);
         let others = around.is_some_and(|around| around.keys().any(|other| *other != entity));
         let survives = own_ends > 0;
+        let merged_here = settled.merged_ends.contains(&(event.source, *vertex));
 
-        let idle = event.kind == EventKind::Cut && !(survives && (others || own_ends > 2));
+        let idle =
+            event.kind == EventKind::Cut && !merged_here && !(survives && (others || own_ends > 2));
 
         changed |= idle || (!survives && others);
         if !idle {
@@ -1278,6 +1283,7 @@ fn same_path(first: &GraphPiece, second: &GraphPiece, tolerance: f64) -> bool {
 struct Merged {
     pieces: Vec<GraphPiece>,
     merged_away: BTreeSet<usize>,
+    merged_ends: BTreeSet<(usize, usize)>,
 }
 
 fn merge_overlaps(pieces: Vec<RawPiece>, sources: &[Source], tolerance: f64) -> Found<Merged> {
@@ -1327,10 +1333,13 @@ fn merge_overlaps(pieces: Vec<RawPiece>, sources: &[Source], tolerance: f64) -> 
 
     let mut kept_sources = BTreeSet::new();
     let mut dropped_sources = BTreeSet::new();
+    let mut merged_ends = BTreeSet::new();
 
     for (raw, dropped) in pieces.iter().zip(&dropped) {
         if *dropped {
             dropped_sources.insert(raw.source);
+            merged_ends.insert((raw.source, raw.piece.start));
+            merged_ends.insert((raw.source, raw.piece.end));
         } else {
             kept_sources.insert(raw.source);
         }
@@ -1343,6 +1352,7 @@ fn merge_overlaps(pieces: Vec<RawPiece>, sources: &[Source], tolerance: f64) -> 
             .map(|(raw, _)| raw.piece)
             .collect(),
         merged_away: dropped_sources.difference(&kept_sources).copied().collect(),
+        merged_ends,
     })
 }
 

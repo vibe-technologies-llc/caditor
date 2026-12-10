@@ -1075,6 +1075,25 @@ fn a_spline_tangent_to_a_line_touches_it_once() {
 }
 
 #[test]
+fn a_line_ending_where_two_lines_overlap_splits_the_outline_in_two() {
+    let curves = vec![
+        line(1, (0.0, 0.0), (0.0, 6.0)),
+        line(2, (0.0, 0.0), (10.0, 0.0)),
+        line(3, (10.0, 0.0), (10.0, 10.0)),
+        line(4, (10.0, 10.0), (0.0, 10.0)),
+        line(5, (0.0, 10.0), (0.0, 0.0)),
+        line(6, (10.0, 0.0), (0.0, 3.0)),
+    ];
+
+    let profile = profile(&curves);
+
+    assert_areas(&profile, &[15.0, 85.0]);
+    for region in profile.regions() {
+        assert_closed(region);
+    }
+}
+
+#[test]
 fn a_region_with_a_hole_triangulates_to_its_own_area() {
     let mut curves = rectangle(1, (0.0, 0.0), (20.0, 10.0));
 

@@ -26,7 +26,10 @@ paths:
   and without the curves every piece of which merged into another's (a body edge on a sketch
   circle, whole or in arcs), which would otherwise come back whole beside the curve kept and bound
   a region of their own; cutter sets list only curves with pieces surviving at the vertex, so
-  stray geometry never adds or renames a vertex.
+  stray geometry never adds or renames a vertex. A cut is kept where the cut curve's pieces merged
+  into another's: a whole edge line lying along a shorter one keeps its cut where a line ends on
+  the shorter, else its piece spans the cut unmerged beside the shorter's two, and the region
+  beside them would be lost.
 - A failure that does not know its culprits is rebuilt from fewer curves (`culprits.rs`, within
   `PROBE_BUDGET` attempts) until the failing set is small enough to name (`NAMED_AT_MOST`).
 - Errors name entity ids. `NoClosedProfile` carries `OpenEnd`s (curve, point, nearest end of
