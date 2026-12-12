@@ -41,7 +41,7 @@ caditor-wayland.path = "crates/caditor-wayland"
 caditor-windows.path = "crates/caditor-windows"
 caditor-zstd.path = "crates/caditor-zstd"
 
-ahash = "0.8.16"
+ahash = "0.8.17"
 arbitrary = "1.5.0"
 anyhow = "1.0.105"
 blake3 = { version = "1.8.9", features = ["pure"] }
@@ -87,7 +87,7 @@ raw-window-handle = "0.6.2"
 rayon-core = "1.13.0"
 rustls-graviola = "0.4.6"
 rfd = { version = "0.18.0", default-features = false }
-roxmltree = { version = "0.21.2", default-features = false, features = ["std"] }
+roxmltree = { version = "0.21.3", default-features = false, features = ["std"] }
 rustix = { version = "1.1.6", default-features = false }
 serde = "1.0.230"
 serde_json = "1.0.157"
