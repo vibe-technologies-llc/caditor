@@ -50,6 +50,7 @@ work=$(mktemp -d)
 server=""
 app=""
 label=""
+state=""
 cleanup() {
     for pid in $app $server; do
         kill -KILL "$pid" 2>/dev/null || true
@@ -121,11 +122,12 @@ stop() {
 }
 
 fresh_state() {
-    XDG_STATE_HOME="$work/state-$label"
-    kept_machine_id="$work/machine-id-$label"
-    if [ -f "$XDG_STATE_HOME/caditor/machine-id" ]; then
-        cp "$XDG_STATE_HOME/caditor/machine-id" "$kept_machine_id"
+    kept_machine_id="$work/machine-id"
+    if [ ! -f "$kept_machine_id" ] && [ -n "$state" ] && [ -f "$state/caditor/machine-id" ]; then
+        cp "$state/caditor/machine-id" "$kept_machine_id"
     fi
+    state="$work/state-$label"
+    XDG_STATE_HOME=$state
     rm -rf "$XDG_STATE_HOME"
     mkdir -p "$XDG_STATE_HOME/caditor"
     if [ -f "$kept_machine_id" ]; then
@@ -174,6 +176,7 @@ check_model() {
     label="$1-model"
     fresh_state
     model="$work/models/$MODEL_NAME"
+    rm -rf "$work/models"
     mkdir -p "$work/models"
     saved="$work/run-$label-save.log"
 

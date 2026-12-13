@@ -63,9 +63,10 @@ paths:
   with `CADITOR_STARTUP_CHECK=restore` it logs the recovery offer and that the restored document holds
   the edit. The first check uses an untitled document (journal under the state directory); the second
   has the program save a model first (`CADITOR_STARTUP_CHECK=save:<path>`), then checks the journal
-  sits beside it as `.model.caditor.journal` and the restore lands in `model.caditor`. Clearing the
-  state directory between the save and the edit keeps its `caditor/machine-id`: CI's container has
-  no OS machine id, so the id caditor keeps there is what makes the save's journal this machine's
+  sits beside it as `.model.caditor.journal` and the restore lands in `model.caditor`. Each model check
+  starts from an empty models folder. Every state directory the script makes takes the
+  `caditor/machine-id` the first run kept, as one machine's would: CI's container has no OS machine
+  id, so that kept id is what makes a journal an earlier run left this machine's
   (`file-journal.md`); a new one would make it another computer's, and the edit would wait behind
   the question about it. Both scripts
   also run alone: without `CADITOR_REQUIRE_DISPLAY`, `check-install.sh` skips the start when Xvfb is
