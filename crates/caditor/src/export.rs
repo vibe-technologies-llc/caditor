@@ -21,7 +21,7 @@ use caditor_file::{
 use caditor_geometry::Vector3;
 use caditor_kernel::Solid;
 use caditor_render::{ImageError, SurfaceSize};
-use egui::{Align, Layout, ScrollArea, Sides, Ui};
+use egui::{ScrollArea, Sides, Ui};
 
 use crate::{
     appearance::SPACE_M,
@@ -987,35 +987,30 @@ pub fn dialog(
 
             warnings(ui, model, FAILED_OUTCOME, blocker);
             widgets::footer(ui, |ui| {
-                ui.with_layout(
-                    Layout::right_to_left(Align::Center).with_main_wrap(true),
-                    |ui| {
-                        let export = widgets::primary_button(ui, "Export…");
-                        let response = ui.add_enabled(blocker.is_none(), export);
-                        let response = match blocker {
-                            Some(blocker) => response.on_disabled_hover_text(blocker),
-                            None => response,
-                        };
+                let export = widgets::primary_button(ui, "Export…");
+                let response = ui.add_enabled(blocker.is_none(), export);
+                let response = match blocker {
+                    Some(blocker) => response.on_disabled_hover_text(blocker),
+                    None => response,
+                };
 
-                        if response.clicked() {
-                            command = Some(ExportCommand::Choose);
-                        }
-                        if slicer_button(ui, blocker, slicer_missing) {
-                            command = Some(ExportCommand::OpenInSlicer);
-                        }
-                        if fusion_app_button(ui, blocker) {
-                            command = Some(ExportCommand::OpenInFusionApp);
-                        }
-                        if let Some(offer) = fusion
-                            && fusion_button(ui, blocker, offer)
-                        {
-                            command = Some(ExportCommand::OpenInFusion);
-                        }
-                        if ui.add(widgets::button("Cancel")).clicked() {
-                            command = Some(ExportCommand::Hide);
-                        }
-                    },
-                );
+                if response.clicked() {
+                    command = Some(ExportCommand::Choose);
+                }
+                if slicer_button(ui, blocker, slicer_missing) {
+                    command = Some(ExportCommand::OpenInSlicer);
+                }
+                if fusion_app_button(ui, blocker) {
+                    command = Some(ExportCommand::OpenInFusionApp);
+                }
+                if let Some(offer) = fusion
+                    && fusion_button(ui, blocker, offer)
+                {
+                    command = Some(ExportCommand::OpenInFusion);
+                }
+                if ui.add(widgets::button("Cancel")).clicked() {
+                    command = Some(ExportCommand::Hide);
+                }
             });
             command
         },

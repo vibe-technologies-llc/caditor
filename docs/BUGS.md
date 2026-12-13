@@ -272,6 +272,14 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   holds only closed solids, and a lost face with holes is not closed at all; an edge whose curve
   cannot be read still loses the whole body.
 
+## Interface
+
+- [medium · easy] At 200% with a sketch edited and a right-hand panel open (the Spur gear panel
+  editing a gear, 240 points wide) the view is narrow enough that the yellow prompt over it
+  ("Change the gear in the Spur gear panel, then update it", `canvas_guidance::show_prompt`)
+  wraps one letter per line down the middle of the view. It should wrap at word boundaries
+  within the view's width, or shorten, never break inside words.
+
 ## Viewer
 
 - [low · medium · blocked by: wgpu's GL backend] On GL and other devices without texture view

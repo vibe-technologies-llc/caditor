@@ -382,8 +382,8 @@ paths:
   export notice adds "Fusion 360 is opening it.", or the error as a failure; a result for another
   model's session says nothing was opened. Tests swap the launcher (`launch_fusion_app_with`, which
   also treats the link handler as present), so no test starts Fusion.
-- The Export dialog's footer wraps its buttons (`Layout::with_main_wrap`) so four buttons still fit
-  at 200%.
+- The Export dialog's footer wraps its buttons, as every `widgets::footer` does (`app-look.md`),
+  so four buttons still fit at 200%.
 
 ## Drawing export
 

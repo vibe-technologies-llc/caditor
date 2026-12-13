@@ -67,6 +67,7 @@ const SEGMENT_INSET: i8 = SPACE_XS as i8;
 const KEY_CAP_MARGIN: Margin = Margin::symmetric(5, 1);
 const EMPTY_STATE_MARGIN: Margin = appearance::margin(SPACE_S, SPACE_SM);
 const DIALOG_FOOTER_GAP: f32 = SPACE_L;
+const FOOTER_START_WIDTH: &str = "footer-start-width";
 const UNDERLINE_WIDTH: f32 = 1.0;
 const TAB_PADDING: egui::Vec2 = vec2(SPACE_M, SPACE_SM);
 const TAB_ICON_GAP: f32 = SPACE_SM;
@@ -2970,7 +2971,16 @@ pub fn dialog_frame(ctx: &egui::Context) -> Frame {
 
 pub fn footer<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     ui.add_space(DIALOG_FOOTER_GAP);
-    Sides::new().show(ui, |_| {}, add).1
+    footer_row(ui, Layout::right_to_left(Align::Center), add).inner
+}
+
+fn footer_row<R>(ui: &mut Ui, layout: Layout, add: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
+    let row = vec2(
+        ui.available_size_before_wrap().x,
+        ui.spacing().interact_size.y,
+    );
+
+    ui.allocate_ui_with_layout(row, layout.with_main_wrap(true), add)
 }
 
 pub fn footer_split<T>(
@@ -2978,13 +2988,33 @@ pub fn footer_split<T>(
     start: impl FnOnce(&mut Ui) -> Option<T>,
     end: impl FnOnce(&mut Ui) -> Option<T>,
 ) -> Option<T> {
-    footer(ui, |ui| {
+    let width_id = ui.scope_id().with(FOOTER_START_WIDTH);
+    let start_width = remembered_width(ui, width_id);
+    let mut start = Some(start);
+
+    let (ended, room, beside) = footer(ui, |ui| {
         let ended = end(ui);
-        let started = ui
-            .with_layout(Layout::left_to_right(Align::Center), start)
-            .inner;
-        ended.or(started)
-    })
+        let room = ui.available_size_before_wrap().x;
+        let beside = start
+            .take_if(|_| start_width <= room)
+            .map(|start| ui.with_layout(Layout::left_to_right(Align::Center), start));
+        (ended, room, beside)
+    });
+    let placed_beside = beside.is_some();
+    let started = beside
+        .or_else(|| start.map(|start| footer_row(ui, Layout::left_to_right(Align::Center), start)));
+
+    let started = started.map(|started| {
+        let width = started.response.rect.width();
+
+        ui.data_mut(|data| data.insert_temp(width_id, width));
+        if (width <= room) != placed_beside {
+            ui.ctx()
+                .request_discard("a footer's far-left buttons changed rows");
+        }
+        started.inner
+    });
+    ended.or(started.flatten())
 }
 
 fn with_box_look<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {

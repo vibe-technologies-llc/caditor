@@ -4,11 +4,14 @@ use egui::{Key, Modifiers};
 
 use super::{
     Harness, choose, constraints_of_kind, edit_free_sketch, entities_of_kind, run_from_palette,
+    sample_document,
 };
 use crate::{
+    app::Workspace,
     editing::Tool,
     gear_panel,
     gearing::{self, GearField},
+    layout,
     selection::Pickable,
     solid_tools,
 };
@@ -246,6 +249,58 @@ fn a_selected_gear_is_edited_in_place_keeping_its_centre_and_follows_the_new_tee
     let held = sketch.gear(only_gear(sketch)).unwrap();
 
     assert_eq!(harness.document().expression_text(&held.teeth), "20");
+}
+
+#[test]
+fn the_footer_of_a_gear_being_edited_wraps_inside_a_narrow_panel() {
+    for scale in [1.0, 2.0] {
+        let mut workspace = Workspace::new();
+
+        workspace.preferences.appearance.scale = scale;
+        workspace
+            .panels
+            .set_right_width(Some(layout::MIN_RIGHT_WIDTH));
+
+        let mut harness = Harness::starting(None, sample_document().unwrap(), workspace);
+
+        let feature = edit_free_sketch(&mut harness, Sketch::new(Plane::XY));
+
+        run_from_palette(&mut harness, SPUR_GEAR);
+        harness.click(&gear_panel::draw_label(None, None));
+        harness.settle();
+
+        let gear = only_gear(harness.sketch(feature));
+
+        harness.key(Key::Escape, Modifiers::NONE);
+        harness.frame();
+        harness.select([Pickable::SketchEntity {
+            feature,
+            entity: gear,
+        }]);
+        run_from_palette(&mut harness, SPUR_GEAR);
+
+        let update = gear_panel::update_label(Some(harness.sketch(feature)), gear);
+        let panel = harness.panel_rect("spur-gear");
+        let primary = harness.button_rect(&update);
+        let new_gear = harness.button_rect(gear_panel::NEW_GEAR);
+
+        assert!(
+            panel.contains_rect(primary),
+            "{scale}: {primary:?} in {panel:?}"
+        );
+        assert!(
+            panel.contains_rect(new_gear),
+            "{scale}: {new_gear:?} in {panel:?}"
+        );
+        assert!(
+            new_gear.top() > primary.bottom(),
+            "{scale}: {new_gear:?} below {primary:?}"
+        );
+        assert!(
+            primary.right() >= new_gear.right(),
+            "{scale}: {primary:?} rightmost"
+        );
+    }
 }
 
 #[test]

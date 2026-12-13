@@ -362,7 +362,13 @@ paths:
     colour, fully on hover, thicker while pressed, focus ring), so a pill that acts never looks like
     one that reads.
   - `footer_split` puts a destructive action at the far left; the primary action is always
-    rightmost. A dialog gives focus to its `primary_button` whenever no widget holds it (opening,
+    rightmost. Every footer wraps rather than clips, in a dialog and in a side panel narrowed to
+    `MIN_RIGHT_WIDTH` alike: `footer` lays its buttons right to left with `Layout::with_main_wrap`,
+    the first added (the primary) top right and the rest flowing onto rows below, right-aligned, a
+    button wider than a whole row wrapping its label; `footer_split` keeps the far-left group on the
+    last row while it fits there (its width remembered from the frame before, `remember_width`)
+    and gives it a row of its own below when not
+    (`the_footer_of_a_gear_being_edited_wraps_inside_a_narrow_panel`). A dialog gives focus to its `primary_button` whenever no widget holds it (opening,
     Escape out of a widget, a click on bare dialog), so Enter runs it while a focused field or
     button keeps Enter. A dialog whose only action would be Close has no footer: its title bar's
     close button (named `CLOSE_DIALOG`) and Escape are enough (the load report, recent messages,

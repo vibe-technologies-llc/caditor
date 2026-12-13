@@ -2774,32 +2774,34 @@ pub fn delete_dialog(
 }
 
 fn delete_footer(ui: &mut Ui) -> Option<DeleteChoice> {
-    widgets::footer(ui, |ui| {
-        let cancel = ui.add(widgets::button(CANCEL_DELETE));
-        let focused_here = ui
-            .memory(|memory| memory.focused())
-            .and_then(|focused| ui.ctx().read_response(focused))
-            .is_some_and(|focused| focused.layer_id == ui.layer_id());
-
-        if !focused_here {
-            cancel.request_focus();
-        }
-        if cancel.has_focus() {
-            widgets::paint_focus_ring(ui, cancel.rect);
-        }
-        if cancel.clicked() {
-            return Some(DeleteChoice::Cancel);
-        }
-        if ui.add(widgets::button(KEEP_DEPENDENTS)).clicked() {
-            return Some(DeleteChoice::KeepDependents);
-        }
-        ui.with_layout(egui::Layout::left_to_right(Align::Center), |ui| {
+    widgets::footer_split(
+        ui,
+        |ui| {
             ui.add(widgets::danger_button(DELETE_WITH_DEPENDENTS))
                 .clicked()
                 .then_some(DeleteChoice::WithDependents)
-        })
-        .inner
-    })
+        },
+        |ui| {
+            let cancel = ui.add(widgets::button(CANCEL_DELETE));
+            let focused_here = ui
+                .memory(|memory| memory.focused())
+                .and_then(|focused| ui.ctx().read_response(focused))
+                .is_some_and(|focused| focused.layer_id == ui.layer_id());
+
+            if !focused_here {
+                cancel.request_focus();
+            }
+            if cancel.has_focus() {
+                widgets::paint_focus_ring(ui, cancel.rect);
+            }
+            if cancel.clicked() {
+                return Some(DeleteChoice::Cancel);
+            }
+            ui.add(widgets::button(KEEP_DEPENDENTS))
+                .clicked()
+                .then_some(DeleteChoice::KeepDependents)
+        },
+    )
 }
 
 fn dependent_rows(ui: &mut Ui, document: &Document, ids: &[FeatureId], dependents: &[FeatureId]) {

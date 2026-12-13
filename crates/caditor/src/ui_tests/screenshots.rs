@@ -29,11 +29,12 @@ use crate::{
     editing::{EditingCommand, Tool},
     export::{self, ExportCommand},
     files::FileCommand,
+    gear_panel,
     history::HistoryCommand,
     hole_tools,
     image_export::ImageCommand,
     last_values::Starts,
-    mirror_tools,
+    layout, mirror_tools,
     model::{Action, Notice},
     move_tools,
     panels::{Painting, Renaming},
@@ -381,6 +382,29 @@ fn shoot(harness: &mut Harness, gpu: &Gpu, out: &Path, scene: &str, look: Look) 
     harness.screenshot(gpu, &out.join(format!("{scene}-{}.png", look.name)));
 }
 
+fn narrow_gear_scene(harness: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
+    harness
+        .workspace
+        .panels
+        .set_right_width(Some(layout::MIN_RIGHT_WIDTH));
+
+    let feature = edit_free_sketch(harness, Sketch::new(Plane::XY));
+
+    run_from_palette(harness, "draw a spur gear");
+    harness.click(&gear_panel::draw_label(None, None));
+    harness.settle();
+
+    let gear = harness.sketch(feature).gears().map(|(id, _)| id).next();
+
+    harness.key(Key::Escape, Modifiers::NONE);
+    harness.frame();
+    if let Some(entity) = gear {
+        harness.select([Pickable::SketchEntity { feature, entity }]);
+        run_from_palette(harness, "draw a spur gear");
+        shoot(harness, gpu, out, "gear-narrow", look);
+    }
+}
+
 fn drawings_scene(harness: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
     harness.open_sample(Sample::Bracket);
     for _ in 0..3 {
@@ -422,6 +446,12 @@ fn screenshots() {
 
         shoot(&mut welcome, &gpu, &out, "welcome", look);
         drop(welcome);
+
+        let dir = TempDir::new().expect("a temporary directory");
+        let mut narrow = Harness::styled(look, dir.path(), false);
+
+        narrow_gear_scene(&mut narrow, &gpu, &out, look);
+        drop(narrow);
 
         let mut empty = Harness::styled(look, dir.path(), false);
 
