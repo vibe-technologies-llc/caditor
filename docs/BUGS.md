@@ -209,18 +209,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   the already-tangent contact takes candidates from every local minimum of the sample pairs, not
   only the nearest, and a pair refinement that moves one parameter alone where the other curve has
   no tangent (`closest_pair` stops on the singular Hessian).
-- [low · hard] A point held on an open control spline through `[a, b, a, a]`, which runs out to a
-  tip and back along one segment, moves by 4.4 µm when solved again from its own result (seed
-  255652 of `a_solved_sketch_does_not_move_when_solved_again`). The first solve puts the point on
-  the tip, where the tangent vanishes and the squared distance is quartic, so Newton from the
-  nearest sample creeps (two thirds of the error per step) and never settles within `REFINEMENTS`:
-  the second solve starts at that sample, 0.028 mm away. Newton scaled by the multiplicity its
-  step ratio shows would settle there.
-- [low · hard] A degree-one graded spline through `[a, b, c, c, d]` (a side of no length at `c`)
-  tangent to a circle of 2 mm, which the solve grows to 11.6 mm, moves by 0.73 mm when solved again
-  from its own result (seed 303229 of
-  `a_solved_sketch_of_splines_of_chosen_degrees_does_not_move_when_solved_again`). The cause was
-  not worked out.
 
 ## STEP import
 

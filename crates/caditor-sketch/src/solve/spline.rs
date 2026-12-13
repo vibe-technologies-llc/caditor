@@ -29,6 +29,7 @@ const REFINEMENTS: usize = 32;
 const TIE: f64 = 1e-9;
 const SETTLED_AT_END: f64 = 1e-9;
 const ROUNDING_STEP: f64 = 1e-12;
+const MULTIPLICITY_SLACK: f64 = 0.25;
 const HELD_CONTACT_SINE: f64 = 1e-4;
 const HELD_TURN_GAP: f64 = 1e-4;
 
@@ -741,7 +742,8 @@ impl System {
                 } => looped_handle(&handles, *degree, spans),
             };
 
-            self.splines.insert(id, Arc::new(handle));
+            self.splines
+                .insert(id, Arc::new(handle_without_sides_of_no_length(handle)));
         }
         Ok(())
     }
@@ -957,6 +959,66 @@ fn start_tangent(curve: &BSpline, start: f64, default: Vector2) -> Vector2 {
         .into_iter()
         .find(|vector| vector.length() > shortest && vector.is_finite())
         .map_or(default, Vector2::normalize)
+}
+
+fn handle_without_sides_of_no_length(handle: SplineHandle) -> SplineHandle {
+    if handle.degree != POLYGON_DEGREE || handle.periodic || handle.weights.is_some() {
+        return handle;
+    }
+
+    match corners_apart(&handle.points, &handle.knots) {
+        Some((points, knots)) => SplineHandle {
+            points,
+            knots,
+            ..handle
+        },
+        None => handle,
+    }
+}
+
+fn curve_without_sides_of_no_length(curve: BSpline) -> BSpline {
+    if curve.degree() != POLYGON_DEGREE || curve.weights().is_some() {
+        return curve;
+    }
+
+    match corners_apart(curve.control_points(), curve.knots()) {
+        Some((points, knots)) => BSpline::from_parts(points, POLYGON_DEGREE, knots, None),
+        None => curve,
+    }
+}
+
+fn corners_apart<T: Copy + PartialEq>(points: &[T], knots: &[f64]) -> Option<(Vec<T>, Vec<f64>)> {
+    let (&[first, second, ..], &[.., before_last, last]) = (knots, knots) else {
+        return None;
+    };
+
+    if knots.len() != points.len() + 2 || first != second || before_last != last {
+        return None;
+    }
+
+    let last_corner = points.len().saturating_sub(1);
+    let mut corners: Vec<(T, f64)> = Vec::with_capacity(points.len());
+
+    for (index, (point, knot)) in points.iter().zip(knots.iter().skip(1)).enumerate() {
+        match corners.last_mut() {
+            Some((previous, kept)) if previous == point => {
+                if index == last_corner {
+                    *kept = *knot;
+                }
+            }
+            _ => corners.push((*point, *knot)),
+        }
+    }
+
+    if corners.len() < 2 || corners.len() == points.len() {
+        return None;
+    }
+
+    let knots = std::iter::once(first)
+        .chain(corners.iter().map(|(_, knot)| *knot))
+        .chain(std::iter::once(last))
+        .collect();
+    Some((corners.into_iter().map(|(point, _)| point).collect(), knots))
 }
 
 fn clamped_handle(points: Vec<PointHandle>) -> SplineHandle {
@@ -1393,6 +1455,7 @@ fn start_on(
                 low: before.map_or(*parameter, |sample| sample.0),
                 high: after.map_or(*parameter, |sample| sample.0),
                 kind,
+                turns_within: (false, false),
             };
             Some((*parameter, bracket))
         })
@@ -1489,6 +1552,7 @@ struct Bracket {
     low: f64,
     high: f64,
     kind: Extremum,
+    turns_within: (bool, bool),
 }
 
 impl Bracket {
@@ -1505,11 +1569,17 @@ impl Bracket {
             return;
         };
 
-        if towards * value < 0.0 {
-            self.low = self.low.max(parameter);
-        } else if towards * value > 0.0 {
-            self.high = self.high.min(parameter);
+        if towards * value < 0.0 && parameter >= self.low {
+            self.low = parameter;
+            self.turns_within.0 = true;
+        } else if towards * value > 0.0 && parameter <= self.high {
+            self.high = parameter;
+            self.turns_within.1 = true;
         }
+    }
+
+    fn closed_on_a_turn(&self) -> bool {
+        self.turns_within == (true, true) && self.high - self.low <= ROUNDING_STEP
     }
 
     fn admits(&self, parameter: f64, next: f64, derivative: f64) -> bool {
@@ -1539,6 +1609,42 @@ fn extremum(before: Option<f64>, at: f64, after: Option<f64>, slack: f64) -> Opt
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Multiplicity {
+    last_step: Option<f64>,
+    order: Option<f64>,
+}
+
+impl Multiplicity {
+    fn scaled(&mut self, step: f64) -> f64 {
+        let last = self.last_step.replace(step);
+
+        match (self.order, last) {
+            (Some(_), Some(last)) if !(0.0..1.0).contains(&(step / last)) => {
+                self.order = None;
+                step
+            }
+            (Some(order), _) => order * step,
+            (None, Some(last)) => {
+                self.order = root_order(step / last);
+                step * self.order.unwrap_or(1.0)
+            }
+            (None, None) => step,
+        }
+    }
+}
+
+fn root_order(ratio: f64) -> Option<f64> {
+    if !(ratio > 0.0 && ratio < 1.0) {
+        return None;
+    }
+
+    let estimate = 1.0 / (1.0 - ratio);
+    let order = estimate.round();
+
+    (order > 1.0 && (estimate - order).abs() <= MULTIPLICITY_SLACK).then_some(order)
+}
+
 fn refine(
     curve: &BSpline,
     start: f64,
@@ -1547,6 +1653,7 @@ fn refine(
 ) -> (f64, bool) {
     let mut parameter = start;
     let mut last_move = f64::INFINITY;
+    let mut multiplicity = Multiplicity::default();
 
     for _ in 0..REFINEMENTS {
         let [tangent, bend] = curve.derivatives(parameter);
@@ -1561,8 +1668,16 @@ fn refine(
 
         bracket.narrow(parameter, value);
 
-        let newton = (parameter - step).clamp(0.0, 1.0);
+        if bracket.closed_on_a_turn() {
+            return (bracket.middle(), true);
+        }
+
+        let newton = (parameter - multiplicity.scaled(step)).clamp(0.0, 1.0);
         let admitted = bracket.admits(parameter, newton, derivative);
+
+        if !admitted {
+            multiplicity = Multiplicity::default();
+        }
 
         let next = if admitted { newton } else { bracket.middle() };
         let moved = (next - parameter).abs();
@@ -1590,7 +1705,7 @@ pub(crate) fn spline_gap(
         return curve_pair_gap(sketch, spline, other);
     }
 
-    let curve = sketch.spline(spline)?;
+    let curve = curve_without_sides_of_no_length(sketch.spline(spline)?);
     let slope_from = |center: Point2| {
         move |at: Point2, tangent: Vector2, bend: Vector2| {
             let offset = at - center;

@@ -511,3 +511,13 @@ fn a_point_held_level_with_or_in_line_with_the_crossing_of_lines_sharing_an_end_
 fn a_distance_held_at_the_end_of_a_spline_through_a_repeated_last_point_stays_put() {
     replay_case(28472, |_, input| stays_put(input));
 }
+
+#[test]
+fn a_point_held_on_the_tip_an_open_control_spline_turns_back_at_stays_put_when_solved_again() {
+    replay_case(255652, |_, input| stays_put(input));
+}
+
+#[test]
+fn a_polygon_with_a_side_of_no_length_tangent_to_a_circle_stays_put_when_solved_again() {
+    replay_case(303229, |_, input| graded_stays_put(input));
+}

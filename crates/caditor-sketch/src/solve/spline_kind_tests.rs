@@ -810,6 +810,88 @@ fn a_polygon_spline_tangent_to_a_circle_on_a_side_is_not_moved_by_solving() {
 }
 
 #[test]
+fn a_polygon_spline_with_a_side_of_no_length_touches_a_circle_inside_a_side_and_stays_put() {
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let center = sketch.add_point(Point2::new(-5.000001, -7.499999));
+    let circle = sketch
+        .insert(Entity::Circle {
+            center,
+            radius: 2.0,
+        })
+        .unwrap();
+    let [doubled, first, second, last] = [
+        Point2::new(12.0, -9.9999),
+        Point2::new(4.49998, 5.5),
+        Point2::new(1.0, -6.5),
+        Point2::new(10.0, -8.5),
+    ]
+    .map(|position| sketch.add_point(position));
+
+    let spline = sketch
+        .insert(Entity::Spline {
+            points: vec![first, second, doubled, doubled, last],
+            kind: SplineKind::Graded {
+                degree: 1,
+                spans: vec![0.25; 4],
+                closed: false,
+            },
+        })
+        .unwrap();
+
+    sketch
+        .add_constraint(Constraint::Tangent(circle, spline))
+        .unwrap();
+
+    let (solved, again) = solved_twice(&sketch);
+
+    let geometry = &solved.geometry;
+    let (centre, radius) = geometry.circle(circle).unwrap();
+    let corners = [first, second, doubled, last].map(|corner| geometry.point(corner).unwrap());
+
+    let touches_inside_a_side = corners.windows(2).any(|side| {
+        let (from, to) = (side[0], side[1]);
+
+        let along = (to - from).normalize();
+
+        let share = along.dot(centre - from) / from.distance(to);
+        let gap = along.perp_dot(centre - from).abs() - radius;
+
+        gap.abs() < EXACT && share > 0.0 && share < 1.0
+    });
+
+    assert!(touches_inside_a_side);
+    assert!(shift_between(geometry, &again.geometry) < EXACT);
+}
+
+#[test]
+fn a_point_held_on_the_tip_of_a_control_spline_running_out_and_back_stays_put_when_solved_again() {
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let [tip_side, far] = [
+        Point2::new(11.5, -4.50002),
+        Point2::new(-8.499999, 3.000001),
+    ]
+    .map(|position| sketch.add_point(position));
+
+    let spline = sketch
+        .insert(Entity::Spline {
+            points: vec![tip_side, far, tip_side, tip_side],
+            kind: SplineKind::OPEN,
+        })
+        .unwrap();
+    let point = sketch.add_point(Point2::new(3.0, 3.5));
+
+    sketch
+        .add_constraint(Constraint::Coincident(spline, point))
+        .unwrap();
+
+    let (solved, again) = solved_twice(&sketch);
+
+    assert!(shift_between(&solved.geometry, &again.geometry) < EXACT);
+}
+
+#[test]
 fn a_polygon_spline_at_its_distance_from_a_line_beside_a_slanted_side_is_not_moved_by_solving() {
     for kind in polygon_kinds() {
         for (from, to) in polygon_sides(&kind) {

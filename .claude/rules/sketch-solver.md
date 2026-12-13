@@ -277,6 +277,17 @@ paths:
   it 0.07 mm from `a` refined from both nearest samples to stationary points farther than the
   samples, so the solve started at a sample 0.06 mm off and moved the spline by 2.2 µm when solved
   again from its own result.
+- Newton creeps toward a multiple root of the slope: at the tip of a spline running out and back
+  along one segment (a control spline through `[a, b, a, a]`) the tangent vanishes, the squared
+  distance is quartic and each step takes two thirds of the error, so a point held on the tip
+  started its second solve at the sample beside it, 0.028 mm off, and moved 4.4 µm. Once two Newton
+  steps in a row shrink by a ratio `r` whose `1 / (1 - r)` lies within `MULTIPLICITY_SLACK` of a
+  whole number above one, a refinement scales its steps by that order (`Multiplicity`), and drops
+  the scaling when a step turns back or stops shrinking, as overshooting a simple root does. Close
+  to such a root rounding decides the slope's sign over far more than `ROUNDING_STEP`, so the
+  steps stop being admitted and bisect; a bracket the slope's sign has narrowed from both ends to
+  within `ROUNDING_STEP` has a stationary point inside and settles at its middle
+  (`Bracket::closed_on_a_turn`).
 - A degree-one spline is a polyline whose corners (its ends included) are its control points: there
   the distance to anything turns with no stationary point and the tangent jumps. So the starts
   also sample its knots (`corners_of`), a corner counts as stationary, and among starts equally
@@ -292,6 +303,17 @@ paths:
   tens of millimetres, and solved again from its own result a start on the far corner of the side
   the first solve squared took the next side's tangent and turned it again. A point distance of
   zero is a point on the spline and keeps its parameter.
+- A side of no length, a degree-one spline's control point repeated beside itself
+  (`[a, b, c, c, d]`), is no side: the solver's open polygon drops the repeat and its knot
+  (`handle_without_sides_of_no_length`, the rest of the parameter range spread over the side
+  after it), and so does the curve `spline_gap` measures (`curve_without_sides_of_no_length`).
+  Over such a span the tangent and second derivative vanish, so the tangency forms held the
+  circle square to their fixed fallback direction there, and a parameter that reached it (the
+  diagnosis' mid-range start lands on it) solved a circle through the repeated corner, crossing
+  the polygon; the samples lying flat along it made that corner a touching start, so the gap
+  measured nothing and solved again the circle moved 0.73 mm onto a side. Without the span, a
+  circle crossing the polygon at a corner measures a miss and the rounds solve it onto a side. A
+  closed polygon keeps its repeated points.
 - A `Tangent` between a degree-one spline and a line lays a side along the line, collinear: it
   takes no parameter but the side at the touching start's corner most nearly along the line
   (`HeldSide` in `System::sides`, the side's two control points `OnLine`), unless the spline ends
