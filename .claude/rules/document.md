@@ -1883,7 +1883,10 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   face's axis fail alone in words. `PointBy::EdgeMiddle` sits halfway along an edge by arc length,
   `PointBy::FaceCentre` at the area centroid of a face (every piece of a split one), from the body
   tessellated at `MeshQuality::SMOOTH`, so a curved face's centre may lie off the face. Their bodies
-  and edge and face origins count as used and healing matches them.
+  and edge and face origins count as used and healing matches them. `PointBy::Midway` sits halfway
+  between two `PointReference`s (coinciding ones give that point), which count as its points like
+  `DatumAxis::Points`'s. `describe_points` reads two round edges' centres on one body as "the
+  centres of two round edges of …".
 
 ### Measurement (`measurement.rs`)
 

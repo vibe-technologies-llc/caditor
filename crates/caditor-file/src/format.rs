@@ -366,6 +366,7 @@ pub(crate) enum FeatureKindRecord {
     PitchedSpiral(Box<FlatSpiralRecord>),
     BodyEdgeRegions(Box<BodyEdgeRegionsRecord>),
     TurnedSketch(Box<TurnedSketchRecord>),
+    PointMidway(Box<[PointReferenceRecord; 2]>),
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -3919,6 +3920,10 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                         face: face_record(face),
                     }),
                 ),
+                PointBy::Midway(first, second) => FeatureKindRecord::PointMidway(Box::new([
+                    point_record(first),
+                    point_record(second),
+                ])),
             }
         }
         FeatureKind::Datum(Datum::Frame(frame)) => {
@@ -8547,6 +8552,9 @@ fn restore_kind(
         FeatureKindRecord::DatumConstruction(record) => {
             FeatureKind::Datum(restore_datum_construction(record, name, issues))
         }
+        FeatureKindRecord::PointMidway(record) => {
+            FeatureKind::Datum(restore_point_midway(record, name, issues))
+        }
         FeatureKindRecord::Import(record) => FeatureKind::Import(restore_import(
             &StoredShape {
                 source: &record.source,
@@ -9255,6 +9263,25 @@ fn restore_point_construction(
             })
         },
         Datum::PointBy,
+    )
+}
+
+fn restore_point_midway(
+    [first, second]: &[PointReferenceRecord; 2],
+    feature: &str,
+    issues: &mut Vec<String>,
+) -> Datum {
+    restore_point(first).zip(restore_point(second)).map_or_else(
+        || {
+            issues.push(format!(
+                "What “{feature}” is placed by could not be read, so it is at the origin."
+            ));
+            Datum::Point(DatumPoint {
+                base: PointReference::Origin,
+                offset: [0, 1, 2].map(|_| Expression::Measure(0.0, Unit::Millimetre)),
+            })
+        },
+        |(first, second)| Datum::PointBy(PointBy::Midway(first, second)),
     )
 }
 

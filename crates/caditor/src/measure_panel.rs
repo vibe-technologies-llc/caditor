@@ -1369,6 +1369,7 @@ mod tests {
                 problem: None,
             }],
             line: None,
+            midpoint: None,
             problem: None,
             kept: Vec::new(),
         };

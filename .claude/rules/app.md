@@ -352,7 +352,15 @@ paths:
   whose body has no mass properties yet `MASS_NOT_WORKED_OUT`; `UNMEASURABLE` is for what has no
   reading at all.
 - A `Readout` is a card per item and, for two items, a "Between them" card; more than two asks for
-  fewer without measuring any. Approximate values get a note callout under their card. Mass
+  fewer without measuring any. When both items have a natural point (`measure::natural_point`: an
+  `Element::Point`, a circle or arc's centre, a sphere's centre; never the closest point found on
+  anything else) the card reads `MIDPOINT` in the readout's frame and `Readout::midpoint` keeps it
+  in world coordinates. The pair reading's readout (`PairReading::midpoint`, world frame, current
+  only) puts it in the view whether or not Measure is open (`ViewportState::set_midpoint`,
+  `scene::add_midpoint`): a ring in the palette's `measured` colour holed with the canvas colour,
+  so it differs by shape from the measured line's solid ends. It is no snap: `body_snap` targets are
+  single named body items a sketch projects, and a midpoint names two; a datum point made from the
+  pair (`PointBy::Midway`) keeps it instead. Approximate values get a note callout under their card. Mass
   properties are read each frame from `BodyMass` for the selected items' bodies and the rows chosen
   in the tree, else every shown body, with material and mass from the density (No density set
   without one) and, with a density, inertia about the centroid along the model axes and the

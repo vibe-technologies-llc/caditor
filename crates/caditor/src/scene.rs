@@ -93,6 +93,8 @@ const MEASURED_WIDTH: f32 = 2.0;
 const MEASURED_END_DIAMETER: f32 = 8.0;
 const CALIBRATION_START_DIAMETER: f32 = 13.0;
 const PROBLEM_DIAMETER: f32 = 11.0;
+const MIDPOINT_DIAMETER: f32 = 14.0;
+const MIDPOINT_HOLE_DIAMETER: f32 = 7.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum PickPriority {
@@ -3733,6 +3735,25 @@ pub fn add_measurement(scene: &mut Batch, palette: &ScenePalette, from: Point3, 
             pick: None,
         });
     }
+}
+
+pub fn add_midpoint(scene: &mut Batch, palette: &ScenePalette, position: Point3) {
+    scene.markers.extend([
+        Marker {
+            position,
+            color: palette.measured,
+            diameter: MIDPOINT_DIAMETER,
+            layer: Layer::Front,
+            pick: None,
+        },
+        Marker {
+            position,
+            color: palette.hole,
+            diameter: MIDPOINT_HOLE_DIAMETER,
+            layer: Layer::Front,
+            pick: None,
+        },
+    ]);
 }
 
 pub fn add_calibration(

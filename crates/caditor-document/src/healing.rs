@@ -578,6 +578,10 @@ pub(crate) fn visit(kind: &mut FeatureKind, visitor: &mut impl ReferenceVisitor)
             PointBy::FaceCentre { body, face } => {
                 visitor.face(*body, face, "the face it sits at the centre of");
             }
+            PointBy::Midway(first, second) => {
+                visit_point(first, "first point", visitor);
+                visit_point(second, "second point", visitor);
+            }
         },
         FeatureKind::Datum(Datum::Frame(frame)) => {
             visit_point(&mut frame.origin, "origin", visitor);

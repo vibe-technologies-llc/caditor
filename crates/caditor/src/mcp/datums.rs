@@ -687,6 +687,7 @@ fn point_way(datum: &Datum) -> Option<PointWay> {
             PointBy::Along(_) => PointWay::Along,
             PointBy::EdgeMiddle { .. } => PointWay::Middle,
             PointBy::FaceCentre { .. } => PointWay::Centre,
+            PointBy::Midway(..) => return None,
         },
         Datum::Plane(_) | Datum::PlaneThrough(_) | Datum::Axis(_) | Datum::Frame(_) => {
             return None;

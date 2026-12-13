@@ -65,7 +65,7 @@ const ENTITY_FLAGS: [&str; 2] = ["construction", "split_from"];
 const SLICE: usize = 512;
 const STEP_PART: &str = include_str!("../../../../fuzz/seeds/step/horn_torus.step");
 
-const KEPT: [(&str, &str); 105] = [
+const KEPT: [(&str, &str); 106] = [
     (
         "journal-1/cropped-views.journal",
         "2031e337af418ef9396112accfbb56e01b6e692ac5f43ded42f4e470182a470e",
@@ -117,6 +117,10 @@ const KEPT: [(&str, &str); 105] = [
     (
         "journal-1/turned-sketches.journal",
         "dcf2b3d31cb2188c48b39df64b5de6f909ef9752afd0389446fb551918cd3bf2",
+    ),
+    (
+        "model-1/midway-points.caditor",
+        "a18f2fc7bb8ae787d204bc8dd19c625e4e88a3cb40a2f6484d878c11df388983",
     ),
     (
         "journal-1/detail-views.journal",
@@ -1210,6 +1214,10 @@ fn corpus_of_this_version() -> Vec<(String, Vec<u8>)> {
             saved(&turned_sketches().0, "Turned sketches"),
         ),
         (journal("turned-sketches"), turned_sketches_journal()),
+        (
+            model("midway-points"),
+            saved(&midway_points(), "Midway points"),
+        ),
         (model("shell-walls"), saved(&shell_walls(), "Shell walls")),
         (model("datums"), saved(&datums(), "Datums")),
         (model("bodies"), saved(&bodies(), "Bodies")),
@@ -4498,6 +4506,35 @@ fn modelled_threads() -> Document {
         kind: FeatureKind::Hole(tapped),
     });
     transaction.add_feature("Modelled thread", thread_kind(ThreadForm::Modelled));
+    document.apply(transaction.finish()).unwrap();
+    document
+}
+
+fn midway_points() -> Document {
+    let (mut document, base, _) = solid_model();
+    let mut transaction = document.transaction("Midway points");
+
+    let corner = transaction.add_feature(
+        "Corner point",
+        FeatureKind::Datum(Datum::Point(DatumPoint {
+            base: PointReference::Vertex {
+                body: base,
+                vertex: VertexName::from_digest(0xc0),
+            },
+            offset: [0, 1, 2].map(|_| Expression::parse_stored("0 mm").unwrap()),
+        })),
+    );
+
+    transaction.add_feature(
+        "Midway point",
+        FeatureKind::Datum(Datum::PointBy(PointBy::Midway(
+            PointReference::Centre {
+                body: base,
+                edge: Box::new(edge(0xed)),
+            },
+            PointReference::Datum(corner),
+        ))),
+    );
     document.apply(transaction.finish()).unwrap();
     document
 }

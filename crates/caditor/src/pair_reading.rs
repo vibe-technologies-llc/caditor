@@ -1,3 +1,5 @@
+use caditor_geometry::Point3;
+
 use crate::{
     measure::{BETWEEN_TITLE, Measurements, Readout, Relative, SIZE_SEPARATOR, is_pair},
     measure_panel::value_text,
@@ -24,6 +26,10 @@ impl PairReading {
 
         let (readout, _) = self.measurements.shown()?;
         between_text(readout, model.units())
+    }
+
+    pub fn midpoint(&self) -> Option<Point3> {
+        self.measurements.readout()?.midpoint
     }
 }
 

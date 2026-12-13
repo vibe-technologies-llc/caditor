@@ -504,6 +504,7 @@ pub struct ViewportState {
     fit_when_computed: bool,
     scene_bounds: Option<Aabb>,
     measured: Option<(MeasuredLine, String)>,
+    midpoint: Option<Point3>,
     calibration: Option<CalibrationGuide>,
     problems: Vec<Problem>,
     kept: Vec<measurement_tools::Shown>,
@@ -1000,6 +1001,7 @@ impl ViewportState {
             fit_when_computed: false,
             scene_bounds: None,
             measured: None,
+            midpoint: None,
             calibration: None,
             problems: Vec::new(),
             kept: Vec::new(),
@@ -1422,6 +1424,10 @@ impl ViewportState {
 
     pub fn set_measured(&mut self, measured: Option<(MeasuredLine, String)>) {
         self.measured = measured;
+    }
+
+    pub fn set_midpoint(&mut self, midpoint: Option<Point3>) {
+        self.midpoint = midpoint;
     }
 
     pub fn set_interference(&mut self, marks: Vec<Mark>) {
@@ -2195,6 +2201,7 @@ impl ViewportState {
                 self.projection_preview(model, editing, faceting),
             ],
             measured: self.measured.as_ref().map(|(line, _)| [line.from, line.to]),
+            midpoint: self.midpoint,
             calibration: self.calibration.clone(),
             problems: self.problems.iter().map(|problem| problem.place).collect(),
             kept: self.kept.iter().filter_map(|kept| kept.line).collect(),

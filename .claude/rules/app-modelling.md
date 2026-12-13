@@ -1779,7 +1779,9 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   (`PlaneThrough::SquareToCurve`); Point with two axes or straight edges sits where they cross, with an
   axis and a plane where they meet, with three planes where they meet, with one edge that is not round
   at 0 mm along it (`PointBy::Along`), with one sphere or torus face at its centre, with any other one
-  face at its centre (`PointBy::FaceCentre`). A curved face and a point giving no other form
+  face at its centre (`PointBy::FaceCentre`), with two points, corners or round edges midway between
+  them (`PointBy::Midway`, "Midway between the centres of two round edges of …", the midpoint
+  Measure marks). A curved face and a point giving no other form
   (`datum_tools::face_tangent`: for Plane a curved face giving no axis, such as a sphere, spline or
   extruded face; for Axis any curved face but a sphere) make Plane touch the face nearest the point
   (`PlaneThrough::TangentAt`) and Axis stand square to it there (`DatumAxis::SquareToFace`).

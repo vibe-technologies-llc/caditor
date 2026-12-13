@@ -969,3 +969,42 @@ fn a_point_sits_at_the_middle_of_an_edge_or_the_centre_of_a_face() {
             .contains(&parts.block)
     );
 }
+
+#[test]
+fn a_point_lies_midway_between_a_round_edge_centre_and_another_point() {
+    let mut parts = parts();
+
+    let evaluation = evaluate(&parts.document);
+    let pin = evaluation.body(parts.pin).unwrap();
+    let (rim, _) = pin
+        .edges()
+        .find(|(_, edge)| match edge.curve() {
+            Curve::Circle(circle) => circle.center().z > 3.0,
+            _ => false,
+        })
+        .unwrap();
+
+    let rim_centre = PointReference::capture_centre(parts.pin, pin, rim).unwrap();
+    let corner = add(&mut parts.document, "Corner", offset_point(10.0, 8.0, 4.0));
+
+    let midway = add(
+        &mut parts.document,
+        "Midway",
+        Datum::PointBy(PointBy::Midway(rim_centre, PointReference::Datum(corner))),
+    );
+
+    let evaluation = evaluate(&parts.document);
+    let point = result(&evaluation, midway).point().unwrap();
+    let feature = parts.document.feature(midway).unwrap();
+
+    assert!(near(point, Point3::new(20.0, 3.0, 5.0), 1e-9), "{point:?}");
+    assert!(feature.kind.bodies_used().contains(&parts.pin));
+    assert!(
+        feature
+            .kind
+            .datum()
+            .unwrap()
+            .point_datums()
+            .contains(&corner)
+    );
+}

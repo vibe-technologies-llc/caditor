@@ -9,8 +9,12 @@ Select a vertex, edge, face, sketch point or curve, datum or axis to read it: a 
 edge's length, a face's area and perimeter (around its outer edge), a circle's radius and centre,
 an arc's sweep, a plane's normal. Select two items for a
 **Between them** card with the distance, the offsets along each axis and the angle where it applies;
-the closest points are joined by a line in the view. With two items selected the status bar shows
-the distance, and the angle where there is one, even while Measure is closed.
+the closest points are joined by a line in the view. When each of the two has a natural point (a
+vertex or point, the centre of a circle or arc, the centre of a sphere), the card also reads the
+**Midpoint** between those points, and the view marks it with a hollow ring while the two stay
+selected, Measure open or not; a [datum point](datums) made from the same selection keeps it. With
+two items selected the status bar shows the distance, and the angle where there is one, even while
+Measure is closed.
 
 Selected regions of a sketch read their area, perimeter, centroid and second moments of area, the
 numbers a beam calculation needs. A region has no distance or angle to another item, so selected

@@ -1384,6 +1384,9 @@ fn datum_anchored(datum: &mut Datum) -> Vec<Anchored<'_>> {
                 vec![Anchored::Axis(axis), Anchored::Plane(plane)]
             }
             PointBy::ThreePlanes(planes) => planes.iter_mut().map(Anchored::Plane).collect(),
+            PointBy::Midway(first, second) => {
+                vec![Anchored::Point(first), Anchored::Point(second)]
+            }
             PointBy::Along(_) | PointBy::EdgeMiddle { .. } | PointBy::FaceCentre { .. } => {
                 Vec::new()
             }

@@ -475,6 +475,7 @@ pub enum PointBy {
         body: FeatureId,
         face: FaceReference,
     },
+    Midway(PointReference, PointReference),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -729,7 +730,8 @@ impl Datum {
                 PointBy::LinesCross(..)
                 | PointBy::Along(_)
                 | PointBy::EdgeMiddle { .. }
-                | PointBy::FaceCentre { .. },
+                | PointBy::FaceCentre { .. }
+                | PointBy::Midway(..),
             )
             | Self::Point(_) => Vec::new(),
         }
@@ -770,7 +772,8 @@ impl Datum {
                 PointBy::ThreePlanes(_)
                 | PointBy::Along(_)
                 | PointBy::EdgeMiddle { .. }
-                | PointBy::FaceCentre { .. },
+                | PointBy::FaceCentre { .. }
+                | PointBy::Midway(..),
             )
             | Self::Point(_) => Vec::new(),
         }
@@ -785,7 +788,8 @@ impl Datum {
                 PlaneThrough::AxisAndPoint(_, point) | PlaneThrough::NormalTo(_, point),
             )
             | Self::Axis(DatumAxis::NormalTo(_, point)) => vec![point],
-            Self::Axis(DatumAxis::Points(first, second)) => vec![first, second],
+            Self::Axis(DatumAxis::Points(first, second))
+            | Self::PointBy(PointBy::Midway(first, second)) => vec![first, second],
             Self::PlaneThrough(
                 PlaneThrough::Tangent(tangent) | PlaneThrough::TangentAt(tangent),
             )
@@ -795,7 +799,14 @@ impl Datum {
                 PlaneThrough::Midway(..) | PlaneThrough::SquareToCurve(_) | PlaneThrough::Lines(..),
             )
             | Self::Axis(DatumAxis::Along(_) | DatumAxis::Intersection(..))
-            | Self::PointBy(_) => Vec::new(),
+            | Self::PointBy(
+                PointBy::LinesCross(..)
+                | PointBy::AxisAndPlane(..)
+                | PointBy::ThreePlanes(_)
+                | PointBy::Along(_)
+                | PointBy::EdgeMiddle { .. }
+                | PointBy::FaceCentre { .. },
+            ) => Vec::new(),
         }
     }
 
@@ -1030,13 +1041,18 @@ pub fn describe_points(document: &Document, points: &[&PointReference]) -> Strin
 
     let phrases: Vec<String> = groups
         .into_iter()
-        .map(
-            |(text, count)| match (count, text.strip_prefix("a corner of ")) {
-                (1, _) => text,
-                (count, Some(body)) => format!("{} corners of {body}", count_word(count)),
-                (count, None) => format!("{text} ({} times)", count_word(count)),
-            },
-        )
+        .map(|(text, count)| {
+            let corners = text.strip_prefix("a corner of ");
+            let round_edges = text.strip_prefix("the centre of a round edge of ");
+            match (count, corners, round_edges) {
+                (1, _, _) => text,
+                (count, Some(body), _) => format!("{} corners of {body}", count_word(count)),
+                (count, None, Some(body)) => {
+                    format!("the centres of {} round edges of {body}", count_word(count))
+                }
+                (count, None, None) => format!("{text} ({} times)", count_word(count)),
+            }
+        })
         .collect();
     crate::document::list_names(&phrases)
 }

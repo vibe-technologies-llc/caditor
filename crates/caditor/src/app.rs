@@ -1123,6 +1123,7 @@ pub fn show(
         });
 
     viewport.set_measured(measured);
+    viewport.set_midpoint(pair_reading.midpoint());
 
     let marks = if interference.open {
         let context = InterferenceContext {

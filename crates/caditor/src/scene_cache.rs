@@ -55,6 +55,7 @@ pub struct Overlay {
     pub plane: Option<Plane>,
     pub previews: Vec<Preview>,
     pub measured: Option<[Point3; 2]>,
+    pub midpoint: Option<Point3>,
     pub calibration: Option<CalibrationGuide>,
     pub problems: Vec<Point3>,
     pub kept: Vec<[Point3; 2]>,
@@ -78,6 +79,9 @@ impl Overlay {
         }
         if let Some([from, to]) = self.measured {
             scene::add_measurement(&mut batch, palette, from, to);
+        }
+        if let Some(midpoint) = self.midpoint {
+            scene::add_midpoint(&mut batch, palette, midpoint);
         }
         if let Some(guide) = &self.calibration {
             scene::add_calibration(&mut batch, palette, guide.from, guide.to);

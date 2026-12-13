@@ -184,7 +184,8 @@ impl DatumFromSelectionError {
             Self::PointChoices => {
                 "Select one corner, round edge, sphere or torus, sketch point or datum point to \
                  place it at, a face to sit at its centre, a straight or curved edge to measure \
-                 along, two lines that cross, a line and a plane, or three planes"
+                 along, two points to sit midway between, two lines that cross, a line and a \
+                 plane, or three planes"
                     .into()
             }
             Self::FrameChoices => {
@@ -943,6 +944,10 @@ pub fn point_from_selection(
         ]))),
         ([], [], []) if selection.is_empty() => Ok(placed(PointReference::Origin)),
         ([], [], [point]) => Ok(placed(point.clone())),
+        ([], [], [first, second]) => Ok(Datum::PointBy(PointBy::Midway(
+            first.clone(),
+            second.clone(),
+        ))),
         _ => Err(DatumFromSelectionError::PointChoices),
     }
 }

@@ -986,6 +986,10 @@ fn rename_datum(datum: &mut Datum, rename: Rename<'_>) {
                 }
             }
             PointBy::Along(station) => rename_station(station, rename),
+            PointBy::Midway(first, second) => {
+                rename_point(first, rename);
+                rename_point(second, rename);
+            }
             PointBy::EdgeMiddle { body, .. } | PointBy::FaceCentre { body, .. } => {
                 *body = rename(*body);
             }

@@ -1262,7 +1262,7 @@ pub fn datum(input: &mut Unstructured, scene: &Scene) -> Result<Datum> {
                 scene.distance(input)?,
             ],
         }),
-        4 => Datum::PointBy(match input.int_in_range(0u8..=5)? {
+        4 => Datum::PointBy(match input.int_in_range(0u8..=6)? {
             0 => PointBy::LinesCross(scene.axis(input)?, scene.axis(input)?),
             1 => PointBy::AxisAndPlane(scene.axis(input)?, scene.plane(input)?),
             2 => PointBy::ThreePlanes([
@@ -1278,13 +1278,14 @@ pub fn datum(input: &mut Unstructured, scene: &Scene) -> Result<Datum> {
                     edge: Box::new(scene.edge(input, body)?),
                 }
             }
-            _ => {
+            5 => {
                 let body = scene.body(input)?;
                 PointBy::FaceCentre {
                     body,
                     face: scene.face(input, body)?,
                 }
             }
+            _ => PointBy::Midway(scene.point(input)?, scene.point(input)?),
         }),
         _ => Datum::Frame(Box::new(DatumFrame {
             origin: scene.point(input)?,

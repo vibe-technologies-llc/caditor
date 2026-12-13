@@ -10,7 +10,9 @@ measure from. They have no volume and are not exported.
 - {command:model.axis} runs along a selected edge, round face or sketch line, where two planes
   meet, through two points, or square to a plane through a point.
 - {command:model.point} sits at the selected point, corner, centre of a round edge or face, or
-  where an axis meets a plane, with offsets.
+  where an axis meets a plane, with offsets. Two selected points, corners or round edges (two
+  holes' rims, say) place it midway between them, where Measure marks their midpoint; it follows
+  both as the model changes, so a sketch or hole can be placed on it.
 
 With nothing selected, a plane starts on the XY plane and a point at the origin. A selection
 holding nothing they can use, such as a sketch region, a constraint or a centre of mass, is

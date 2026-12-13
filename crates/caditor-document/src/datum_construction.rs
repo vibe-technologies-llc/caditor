@@ -463,6 +463,7 @@ pub(crate) fn point_by(resolver: &Resolver<'_>, by: &PointBy) -> Result<Point3, 
         PointBy::Along(station) => station_point(resolver, station)?.0,
         PointBy::EdgeMiddle { body, edge } => edge_middle(resolver, *body, edge)?,
         PointBy::FaceCentre { body, face } => face_centre(resolver, *body, face)?,
+        PointBy::Midway(first, second) => resolver.point(first)?.midpoint(resolver.point(second)?),
     };
     if point.is_finite() {
         Ok(point)

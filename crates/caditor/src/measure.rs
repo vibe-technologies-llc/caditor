@@ -43,6 +43,7 @@ pub const NO_BETWEEN_REGION: &str = "A sketch region is measured for its area an
                                      measure between two items, select points, edges, faces, \
                                      planes or axes.";
 pub const APPROXIMATELY: &str = "≈ ";
+pub const MIDPOINT: &str = "Midpoint";
 const FULL_TURN_SLACK: f64 = 1e-9;
 const PARALLEL_SINE: f64 = 1e-9;
 
@@ -101,6 +102,7 @@ pub struct MeasuredLine {
 pub struct Readout {
     pub groups: Vec<Group>,
     pub line: Option<MeasuredLine>,
+    pub midpoint: Option<Point3>,
     pub problem: Option<&'static str>,
     pub kept: Vec<MeasuredItem>,
 }
@@ -775,9 +777,10 @@ fn read_between(
     relative: Relative,
 ) {
     match between(first, second, relative) {
-        Ok((group, line)) => {
-            readout.groups.push(group);
-            readout.line = line;
+        Ok(between) => {
+            readout.groups.push(between.group);
+            readout.line = between.line;
+            readout.midpoint = between.midpoint;
         }
         Err(error) => {
             log::warn!("measuring between two items failed: {error}");
@@ -972,11 +975,17 @@ fn result_mesh_area(result: &FeatureResult, face: FaceId) -> Option<f64> {
     )
 }
 
+struct Between {
+    group: Group,
+    line: Option<MeasuredLine>,
+    midpoint: Option<Point3>,
+}
+
 fn between(
     first: Element<'_>,
     second: Element<'_>,
     relative: Relative,
-) -> Result<(Group, Option<MeasuredLine>), MeasureError> {
+) -> Result<Between, MeasureError> {
     let closest = distance(first, second)?;
     let mut readings = vec![Reading::with(
         "Distance",
@@ -991,6 +1000,18 @@ fn between(
         Reading::with("Along Z", Value::Length(offset.z.abs()), closest.accuracy),
     ]);
     readings.extend(centres_and_axes(first, second)?);
+
+    let midpoint = match (natural_point(first)?, natural_point(second)?) {
+        (Some(from), Some(to)) => Some(from.midpoint(to)),
+        _ => None,
+    };
+
+    if let Some(midpoint) = midpoint {
+        readings.push(Reading::exact(
+            MIDPOINT,
+            Value::Position(relative.position(midpoint)),
+        ));
+    }
     readings.extend(plane_gap(first, second)?);
     if let Some(found) = angle(first, second)? {
         let label = match found.kind {
@@ -1008,14 +1029,27 @@ fn between(
         to: closest.to,
         accuracy: closest.accuracy,
     });
-    Ok((
-        Group {
+    Ok(Between {
+        group: Group {
             title: BETWEEN_TITLE.to_owned(),
             readings,
             problem: None,
         },
         line,
-    ))
+        midpoint,
+    })
+}
+
+fn natural_point(element: Element<'_>) -> Result<Option<Point3>, MeasureError> {
+    match element {
+        Element::Point(point) => Ok(Some(point)),
+        Element::Edge { .. } | Element::Curve { .. } => circle_center(element),
+        Element::Face { solid, face } => Ok(match face_form(solid, face)? {
+            FaceForm::Sphere { center, .. } => Some(center),
+            _ => None,
+        }),
+        Element::Axis(_) | Element::Plane { .. } => Ok(None),
+    }
 }
 
 fn circle_center(element: Element<'_>) -> Result<Option<Point3>, MeasureError> {
@@ -1310,7 +1344,7 @@ impl MeasureTool {
 
 #[cfg(test)]
 mod tests {
-    use caditor_kernel::Accuracy;
+    use caditor_kernel::{Accuracy, Circle};
 
     use super::*;
 
@@ -1350,6 +1384,80 @@ mod tests {
             readout.line.map(|line| line.to),
             Some(Point3::new(4.0, 6.0, 3.0))
         );
+    }
+
+    fn circle(x: f64, y: f64, radius: f64) -> Item {
+        let frame = Plane::new(Point3::new(x, y, 0.0), Vector3::Z).unwrap();
+
+        Item {
+            name: format!("Circle at {x}"),
+            subject: Subject::Curve {
+                curve: Box::new(Curve::Circle(Circle::new(frame, radius).unwrap())),
+                interval: Interval::new(0.0, TAU).unwrap(),
+            },
+        }
+    }
+
+    fn plane(z: f64) -> Item {
+        Item {
+            name: format!("Plane at {z}"),
+            subject: Subject::Plane {
+                origin: Point3::new(0.0, 0.0, z),
+                normal: Vector3::Z,
+            },
+        }
+    }
+
+    fn midpoint_reading(readout: &Readout) -> Option<Value> {
+        readout
+            .groups
+            .iter()
+            .find(|group| group.title == BETWEEN_TITLE)?
+            .readings
+            .iter()
+            .find(|reading| reading.label == MIDPOINT)
+            .map(|reading| reading.value)
+    }
+
+    #[test]
+    fn two_circles_read_the_midpoint_of_their_centres() {
+        let readout = measure(
+            &[circle(10.0, 20.0, 3.0), circle(10.0, 79.0, 3.0)],
+            Relative::WORLD,
+        );
+
+        let middle = Point3::new(10.0, 49.5, 0.0);
+
+        assert_eq!(midpoint_reading(&readout), Some(Value::Position(middle)));
+        assert_eq!(readout.midpoint, Some(middle));
+    }
+
+    #[test]
+    fn a_point_and_a_circle_read_the_midpoint_in_the_frame_measured_from() {
+        let frame = Plane::with_x_axis(Point3::new(0.0, 0.0, 5.0), Vector3::Z, Vector3::X).unwrap();
+
+        let readout = measure(
+            &[point(0.0, 0.0, 0.0), circle(8.0, 6.0, 2.0)],
+            Relative::to(&frame).unwrap(),
+        );
+
+        assert_eq!(
+            midpoint_reading(&readout),
+            Some(Value::Position(Point3::new(4.0, 3.0, -5.0)))
+        );
+        assert_eq!(readout.midpoint, Some(Point3::new(4.0, 3.0, 0.0)));
+    }
+
+    #[test]
+    fn items_without_a_natural_point_read_no_midpoint() {
+        let planes = measure(&[plane(0.0), plane(10.0)], Relative::WORLD);
+        let point_and_plane = measure(&[point(0.0, 0.0, 3.0), plane(10.0)], Relative::WORLD);
+
+        assert_eq!(midpoint_reading(&planes), None);
+        assert_eq!(planes.midpoint, None);
+        assert_eq!(midpoint_reading(&point_and_plane), None);
+        assert_eq!(point_and_plane.midpoint, None);
+        assert!(point_and_plane.line.is_some());
     }
 
     #[test]

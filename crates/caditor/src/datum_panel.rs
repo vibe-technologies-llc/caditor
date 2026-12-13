@@ -834,8 +834,8 @@ impl Panel<'_> {
             describe_point_by(document, by),
             &Datum::PointBy(by.clone()),
             "Sit where the two selected lines cross, the selected line meets the selected plane, \
-             the three selected planes meet, a distance along the selected edge, or at the centre \
-             of the selected face",
+             the three selected planes meet, a distance along the selected edge, at the centre of \
+             the selected face, or midway between the two selected points",
         );
         match by {
             PointBy::Along(station) => {
@@ -851,7 +851,8 @@ impl Panel<'_> {
             PointBy::LinesCross(..)
             | PointBy::AxisAndPlane(..)
             | PointBy::ThreePlanes(_)
-            | PointBy::FaceCentre { .. } => {}
+            | PointBy::FaceCentre { .. }
+            | PointBy::Midway(..) => {}
         }
     }
 
@@ -1043,6 +1044,12 @@ fn describe_point_by(document: &Document, by: &PointBy) -> String {
         ),
         PointBy::FaceCentre { face, .. } => {
             format!("The centre of {}", describe_origin(document, face.origin()))
+        }
+        PointBy::Midway(first, second) => {
+            format!(
+                "Midway between {}",
+                describe_points(document, &[first, second])
+            )
         }
     }
 }

@@ -1,6 +1,12 @@
 use std::time::Instant;
 
-use caditor_geometry::{Plane, Point2};
+use caditor_document::{
+    BodyOperation, Datum, ExtrudeExtent, FeatureId, FeatureKind, PointBy, RegionChoice,
+    SolidFeature,
+};
+use caditor_expression::Expression;
+use caditor_geometry::{Plane, Point2, Point3, Vector3};
+use caditor_kernel::{Curve, EdgeName};
 use caditor_sketch::Sketch;
 use egui::{Key, Modifiers};
 
@@ -9,7 +15,9 @@ use super::{
     run_from_palette, vertex_at,
 };
 use crate::{
+    measure::MIDPOINT,
     measure_panel,
+    model::Action,
     selection::{Pickable, PrincipalPlane},
     units::Units,
 };
@@ -81,6 +89,176 @@ fn two_picked_vertices_are_measured_in_the_panel_and_the_view() {
 
     assert!(!harness.workspace.measure.open);
     assert!(!harness.shows(&expected));
+}
+
+fn drill_two_holes(harness: &mut Harness, plate: FeatureId, centres: [Point2; 2]) {
+    let top = Plane::from_frame(Point3::new(0.0, 0.0, 10.0), Vector3::Z, Vector3::X).unwrap();
+    let mut holes = Sketch::new(top);
+
+    for centre in centres {
+        holes.add_circle(centre, 3.0);
+    }
+
+    let mut transaction = harness.document().transaction("Drill two holes");
+
+    let sketch = transaction.add_feature("Holes sketch", FeatureKind::from(holes));
+
+    transaction.add_feature(
+        "Holes",
+        FeatureKind::Solid(SolidFeature::Extrude(caditor_document::Extrude {
+            sketch,
+            regions: RegionChoice::All,
+            extent: ExtrudeExtent::one_side(Expression::parse_stored("10 mm").unwrap(), true),
+            operation: BodyOperation::Remove(plate),
+            start: None,
+            other_bodies: Vec::new(),
+            taper: None,
+            wall: None,
+            direction: None,
+        })),
+    );
+    harness.perform(Action::Apply(transaction.finish()));
+    harness.settle();
+}
+
+fn top_rims(harness: &Harness, plate: FeatureId) -> Vec<EdgeName> {
+    let solid = harness.model.evaluation().body(plate).unwrap();
+    solid
+        .edges()
+        .filter(|(_, edge)| match edge.curve() {
+            Curve::Circle(circle) => (circle.center().z - 10.0).abs() < 1e-9,
+            _ => false,
+        })
+        .map(|(_, edge)| edge.name())
+        .collect()
+}
+
+fn markers_at(harness: &mut Harness, position: Point3) -> usize {
+    harness
+        .built()
+        .scene
+        .batches
+        .iter()
+        .flat_map(|batch| batch.markers.iter())
+        .filter(|marker| marker.position.distance(position) < 1e-9)
+        .count()
+}
+
+#[test]
+fn two_hole_edges_selected_show_the_midpoint_of_their_centres_in_the_panel_and_the_view() {
+    let mut harness = Harness::new();
+
+    let plate = add_block(
+        &mut harness,
+        "Plate",
+        [Point2::new(0.0, 0.0), Point2::new(40.0, 90.0)],
+        "10 mm",
+    );
+
+    drill_two_holes(
+        &mut harness,
+        plate,
+        [Point2::new(20.0, 10.0), Point2::new(20.0, 69.0)],
+    );
+
+    let rims: Vec<Pickable> = top_rims(&harness, plate)
+        .into_iter()
+        .map(|edge| Pickable::Edge { body: plate, edge })
+        .collect();
+    let middle = Point3::new(20.0, 39.5, 10.0);
+    let shown_middle = Units::default().measured_position([middle.x, middle.y, middle.z]);
+    let unmarked = markers_at(&mut harness, middle);
+
+    harness.select(rims.iter().copied());
+
+    let deadline = Instant::now() + FILE_TIMEOUT;
+
+    while markers_at(&mut harness, middle) == 0 {
+        assert!(
+            Instant::now() < deadline,
+            "timed out waiting for the marker"
+        );
+
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        harness.frame();
+    }
+
+    let marked_with_the_panel_closed = markers_at(&mut harness, middle);
+    let panel_shut = !harness.shows(MIDPOINT);
+
+    harness.key(Key::I, Modifiers::NONE);
+    harness.wait_until("the midpoint is read", |harness| {
+        harness.shows(MIDPOINT) && harness.shows(&shown_middle)
+    });
+
+    let marked_with_the_panel_open = markers_at(&mut harness, middle);
+
+    harness.select([]);
+    harness.frame();
+    harness.frame();
+
+    assert_eq!(rims.len(), 2);
+    assert_eq!(unmarked, 0);
+    assert_eq!(marked_with_the_panel_closed, 2);
+    assert!(panel_shut);
+    assert_eq!(marked_with_the_panel_open, 2);
+    assert!(harness.shows(measure_panel::TITLE));
+    assert_eq!(markers_at(&mut harness, middle), 0);
+}
+
+#[test]
+fn a_point_made_from_two_selected_hole_edges_is_kept_midway_between_their_centres() {
+    let mut harness = Harness::new();
+
+    let plate = add_block(
+        &mut harness,
+        "Plate",
+        [Point2::new(0.0, 0.0), Point2::new(40.0, 90.0)],
+        "10 mm",
+    );
+
+    drill_two_holes(
+        &mut harness,
+        plate,
+        [Point2::new(20.0, 10.0), Point2::new(20.0, 69.0)],
+    );
+
+    let rims: Vec<Pickable> = top_rims(&harness, plate)
+        .into_iter()
+        .map(|edge| Pickable::Edge { body: plate, edge })
+        .collect();
+
+    harness.select(rims);
+    harness.click("Point");
+    harness.settle();
+
+    let point = harness
+        .workspace
+        .editing
+        .solid()
+        .expect("the point is open");
+    let datum = harness
+        .document()
+        .feature(point)
+        .and_then(|feature| feature.kind.datum())
+        .cloned();
+    let placed = crate::datum_tools::result(harness.model.evaluation(), point)
+        .and_then(|result| result.point());
+
+    assert!(matches!(datum, Some(Datum::PointBy(PointBy::Midway(..)))));
+    assert_eq!(placed, Some(Point3::new(20.0, 39.5, 10.0)));
+
+    let described: Vec<&str> = harness
+        .texts
+        .iter()
+        .map(|(text, _)| text.as_str())
+        .filter(|text| text.starts_with("Midway between"))
+        .collect();
+
+    assert_eq!(
+        described,
+        ["Midway between the centres of two round edges of Plate"]
+    );
 }
 
 #[test]

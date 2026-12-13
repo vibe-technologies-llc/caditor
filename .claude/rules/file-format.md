@@ -380,7 +380,9 @@ Datums:
   `axis_and_plane`, `three_planes`, `along` with a station like `square_to_curve`'s),
   `datum_construction` (`tangent_at`, `square_to_face` with `body`, `face`, `toward`; `edge_middle`
   with `body` and an edge record; `face_centre` with `body` and a face record). Unreadable distance
-  0 mm.
+  0 mm. `point_midway`: two point references, a record kind of its own so an older reader reports
+  the point as from a newer version; one that does not resolve loads the point at the origin, said
+  so (corpus `midway-points.caditor`).
 - `coordinate_system`: `origin` (point reference), `x_axis` (axis reference), `plane`, `reverse_x`
   and `reverse_z` only when set; unreadable loads as origin, X axis, XY plane. `frame_origin_datum`
   wraps a datum using a system's origin (`feature`).
