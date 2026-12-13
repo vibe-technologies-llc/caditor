@@ -37,8 +37,6 @@ pub enum ReplaceError {
     FlatOntoRound(FaceId),
     #[error("face {0:?} does not run parallel to the round target")]
     NotParallel(FaceId),
-    #[error("face {0:?} would change its angle about another axis than its own")]
-    AngleOffAxis(FaceId),
     #[error("the round target narrows to a point within the height of face {0:?}")]
     PastApex(FaceId),
     #[error("face {0:?} is a cone opening the other way from the target cone")]
@@ -429,6 +427,14 @@ fn replaced(
     landed(solid, &grouped(landings), target, naming)
 }
 
+fn shift_across(aside: Vector3) -> Vector3 {
+    if aside.length() <= LINEAR_RESOLUTION {
+        Vector3::ZERO
+    } else {
+        aside
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Offset {
     shift: Vector3,
@@ -437,11 +443,7 @@ struct Offset {
 
 impl Offset {
     fn across(aside: Vector3, growth: f64, sign: f64) -> Self {
-        let shift = if aside.length() <= LINEAR_RESOLUTION {
-            Vector3::ZERO
-        } else {
-            aside
-        };
+        let shift = shift_across(aside);
         let outward = if growth.abs() <= LINEAR_RESOLUTION {
             0.0
         } else {
@@ -511,9 +513,6 @@ fn straight_landing(
 
         return Ok(RoundLanding::Offset(Offset::across(aside, growth, sign)));
     }
-    if aside.length() > LINEAR_RESOLUTION {
-        return Err(ReplaceError::AngleOffAxis(face));
-    }
     if slope * wanted_slope < 0.0 {
         return Err(ReplaceError::OpensOtherWay(face));
     }
@@ -540,6 +539,7 @@ fn straight_landing(
         },
         0.5 * (low + high),
     )
+    .and_then(|taper| taper.shifted(shift_across(aside)))
     .map(RoundLanding::Tapered)
     .ok_or(ReplaceError::PastApex(face))
 }

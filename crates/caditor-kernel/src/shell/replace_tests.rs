@@ -1063,11 +1063,196 @@ fn a_tapered_boss_onto_a_coaxial_cylinder_or_cone_of_another_angle_takes_its_ang
     );
 }
 
+fn tapered_bored_plate() -> Solid {
+    plate_with(
+        placed(frustum(4.0, 2.0, 9.0), 10.0, 10.0, -1.0),
+        5.0,
+        BooleanOperation::Difference,
+    )
+}
+
+#[test]
+fn a_boss_onto_a_cone_beside_its_axis_moves_and_tapers_to_its_angle() {
+    let body = bossed_plate();
+    let wall = wall_of(&body);
+
+    for (name, target, foot, top) in [
+        (
+            "narrowing aside",
+            sloped_cone(frame_at(12.0, 10.0, 5.0), 3.5, -0.25),
+            3.5,
+            2.5,
+        ),
+        (
+            "widening aside",
+            sloped_cone(frame_at(8.0, 11.5, 5.0), 2.5, 0.2),
+            2.5,
+            3.3,
+        ),
+        (
+            "anchored above",
+            sloped_cone(frame_at(9.0, 10.0, 7.0), 3.0, 0.3),
+            2.4,
+            3.6,
+        ),
+    ] {
+        let result = rounded(&body, &[wall], &target);
+
+        round_check(
+            name,
+            &result,
+            &body,
+            &target,
+            2000.0 + frustum_volume(4.0, foot, top),
+        );
+    }
+}
+
+#[test]
+fn a_bore_onto_a_cone_beside_its_axis_moves_and_tapers_to_its_angle() {
+    let plate = bored_plate();
+    let wall = wall_of(&plate);
+
+    for (name, target, bottom, top) in [
+        (
+            "widening up aside",
+            sloped_cone(frame_at(11.0, 9.0, 0.0), 2.5, 0.1),
+            2.5,
+            3.5,
+        ),
+        (
+            "narrowing up aside",
+            sloped_cone(frame_at(8.5, 10.0, 0.0), 4.0, -0.15),
+            4.0,
+            2.5,
+        ),
+    ] {
+        let result = rounded(&plate, &[wall], &target);
+
+        round_check(
+            name,
+            &result,
+            &plate,
+            &target,
+            4000.0 - frustum_volume(10.0, bottom, top),
+        );
+    }
+}
+
+#[test]
+fn a_tapered_boss_onto_a_cylinder_or_cone_of_another_angle_beside_its_axis_takes_both() {
+    let body = tapered_plate();
+    let side = round_face(&body, is_cone);
+    let square = upright_round(2.5, 11.0, 9.0);
+    let steeper = sloped_cone(frame_at(11.0, 10.0, 5.0), 3.0, -0.4);
+    let gentler = sloped_cone(frame_at(8.0, 10.0, 5.0), 2.5, -0.1);
+
+    let stood = rounded(&body, &[side], &square);
+    let sharpened = rounded(&body, &[side], &steeper);
+    let eased = rounded(&body, &[side], &gentler);
+
+    round_check("square", &stood, &body, &square, 2000.0 + PI * 6.25 * 4.0);
+    round_check(
+        "steeper",
+        &sharpened,
+        &body,
+        &steeper,
+        2000.0 + frustum_volume(4.0, 3.0, 1.4),
+    );
+    round_check(
+        "gentler",
+        &eased,
+        &body,
+        &gentler,
+        2000.0 + frustum_volume(4.0, 2.5, 2.1),
+    );
+}
+
+#[test]
+fn a_tapered_bore_onto_a_cylinder_or_cone_of_another_angle_beside_its_axis_takes_both() {
+    let plate = tapered_bored_plate();
+    let side = round_face(&plate, is_cone);
+    let square = upright_round(3.0, 9.0, 11.0);
+    let gentler = sloped_cone(frame_at(11.5, 10.0, 0.0), 3.5, -0.1);
+
+    let stood = rounded(&plate, &[side], &square);
+    let eased = rounded(&plate, &[side], &gentler);
+
+    round_check("square", &stood, &plate, &square, 2000.0 - PI * 9.0 * 5.0);
+    round_check(
+        "gentler",
+        &eased,
+        &plate,
+        &gentler,
+        2000.0 - frustum_volume(5.0, 3.5, 3.0),
+    );
+}
+
+#[test]
+fn round_faces_shifted_and_tapered_at_once_stay_valid_or_are_refused() {
+    let bossed = bossed_plate();
+    let boss = wall_of(&bossed);
+    let bored = bored_plate();
+    let bore = wall_of(&bored);
+    let shifts = [-6.25, -4.0, -1.5, 2.5, 5.25, 7.5];
+
+    for slope in [-0.8, -0.5, -0.25, 0.1, 0.3, 0.6] {
+        for shift in shifts {
+            let target = sloped_cone(frame_at(10.0 + shift, 10.0, 5.0), 3.0, slope);
+            let name = format!("boss at a slope of {slope} shifted by {shift}");
+            let top = 3.0 + 4.0 * slope;
+            let clears = shift.abs() + 3.0 < 9.9;
+
+            let result = replace_faces_onto_round(&bossed, &[boss], &target);
+
+            match result {
+                Ok(result) if top > 0.0 && clears => {
+                    round_check(
+                        &name,
+                        &result,
+                        &bossed,
+                        &target,
+                        2000.0 + frustum_volume(4.0, 3.0, top),
+                    );
+                }
+                Err(ReplaceError::PastApex(face)) if top <= 0.0 => assert_eq!(face, boss),
+                Err(ReplaceError::Move(_)) if !clears => {}
+                other => panic!("{name}: {:?}", other.map(|_| "a body")),
+            }
+        }
+    }
+
+    for slope in [-0.35, -0.2, -0.1, 0.1, 0.25] {
+        for shift in shifts {
+            let target = sloped_cone(frame_at(10.0 + shift, 10.0, 0.0), 3.0, slope);
+            let name = format!("bore at a slope of {slope} shifted by {shift}");
+            let top = 3.0 + 10.0 * slope;
+            let clears = shift.abs() + top.max(3.0) < 9.9;
+
+            let result = replace_faces_onto_round(&bored, &[bore], &target);
+
+            match result {
+                Ok(result) if top > 0.0 && clears => {
+                    round_check(
+                        &name,
+                        &result,
+                        &bored,
+                        &target,
+                        4000.0 - frustum_volume(10.0, 3.0, top),
+                    );
+                }
+                Err(ReplaceError::PastApex(face)) if top <= 0.0 => assert_eq!(face, bore),
+                Err(ReplaceError::Move(_)) if !clears => {}
+                other => panic!("{name}: {:?}", other.map(|_| "a body")),
+            }
+        }
+    }
+}
+
 #[test]
 fn round_targets_no_shift_offset_or_taper_reaches_are_refused_by_what_differs() {
     let tapered = tapered_plate();
     let side = round_face(&tapered, is_cone);
-    let steeper_aside = sloped_cone(frame_at(11.0, 10.0, 5.0), 3.0, -0.4);
     let leaning: Surface = crate::surface::Cone::new(
         Plane::from_frame(
             Point3::new(10.0, 10.0, 0.0),
@@ -1091,18 +1276,6 @@ fn round_targets_no_shift_offset_or_taper_reaches_are_refused_by_what_differs() 
     let bossed = bossed_plate();
     let boss = wall_of(&bossed);
 
-    assert_eq!(
-        replace_faces_onto_round(&tapered, &[side], &steeper_aside),
-        Err(ReplaceError::AngleOffAxis(side))
-    );
-    assert_eq!(
-        replace_faces_onto_round(
-            &bossed,
-            &[boss],
-            &sloped_cone(frame_at(9.0, 10.0, 5.0), 3.0, 0.2)
-        ),
-        Err(ReplaceError::AngleOffAxis(boss))
-    );
     assert_eq!(
         replace_faces_onto_round(&tapered, &[side], &leaning),
         Err(ReplaceError::NotParallel(side))
@@ -1190,6 +1363,9 @@ fn replacing_can_be_cancelled() {
     let wall = wall_of(&drum);
     let wider = round_surface(7.0, 0.0);
     let aside = round_surface(7.0, 3.0);
+    let bossed = bossed_plate();
+    let boss = wall_of(&bossed);
+    let tapered_aside = sloped_cone(frame_at(12.0, 10.0, 5.0), 3.5, -0.25);
 
     assert_cancelled_anywhere(
         "replace",
@@ -1209,6 +1385,11 @@ fn replacing_can_be_cancelled() {
     assert_cancelled_anywhere(
         "aside",
         || replace_faces_onto_round(&drum, &[wall], &aside),
+        |error| matches!(error, ReplaceError::Move(MoveError::Cancelled(_))),
+    );
+    assert_cancelled_anywhere(
+        "tapered aside",
+        || replace_faces_onto_round(&bossed, &[boss], &tapered_aside),
         |error| matches!(error, ReplaceError::Move(MoveError::Cancelled(_))),
     );
 }

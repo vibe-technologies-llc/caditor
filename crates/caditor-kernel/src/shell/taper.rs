@@ -1,4 +1,4 @@
-use caditor_geometry::{Maths, Plane, Point3, Vector3};
+use caditor_geometry::{Maths, Plane, Point3, RigidTransform, Vector3};
 
 use crate::{
     curve::{Circle, Curve, Line},
@@ -25,6 +25,7 @@ pub(super) struct Radii {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Taper {
     axis: Plane,
+    shift: Vector3,
     radii: Radii,
     slopes: Slopes,
     surface: Surface,
@@ -61,9 +62,21 @@ impl Taper {
         };
         Some(Self {
             axis,
+            shift: Vector3::ZERO,
             radii,
             slopes,
             surface,
+        })
+    }
+
+    pub(super) fn shifted(self, shift: Vector3) -> Option<Self> {
+        let moving = RigidTransform::translation(shift)?;
+        let surface = self.surface.transformed(&moving).ok()?;
+        Some(Self {
+            axis: self.axis.transformed(&moving),
+            shift: self.shift + shift,
+            surface,
+            ..self
         })
     }
 
@@ -76,6 +89,7 @@ impl Taper {
         let off_axis = (other.axis.origin() - self.axis.origin()).reject_from(here);
         here.dot(there) >= 1.0 - ANGULAR_RESOLUTION
             && off_axis.length() <= LINEAR_RESOLUTION
+            && self.shift.distance(other.shift) <= LINEAR_RESOLUTION
             && (self.radii.from - other.radii.from).abs() <= LINEAR_RESOLUTION
             && (self.radii.to - other.radii.to).abs() <= LINEAR_RESOLUTION
             && (self.slopes.from - other.slopes.from).abs() <= ANGULAR_RESOLUTION
@@ -115,11 +129,11 @@ impl Taper {
     }
 
     pub(super) fn carried(&self, point: Point3) -> Point3 {
-        self.scaled(point, Self::before, Self::after)
+        self.scaled(point + self.shift, Self::before, Self::after)
     }
 
     pub(super) fn pulled_back(&self, point: Point3) -> Point3 {
-        self.scaled(point, Self::after, Self::before)
+        self.scaled(point, Self::after, Self::before) - self.shift
     }
 
     pub(super) fn residual(&self, point: Point3) -> (f64, Vector3) {
@@ -138,8 +152,12 @@ impl Taper {
         let interval = edge.interval();
         match edge.curve() {
             Curve::Circle(circle) => {
-                let frame = circle.frame();
-                let Split { height, radial } = self.split(circle.center());
+                let frame = Plane::from_frame(
+                    circle.center() + self.shift,
+                    circle.frame().normal(),
+                    circle.frame().x_axis(),
+                )?;
+                let Split { height, radial } = self.split(frame.origin());
 
                 let coaxial = frame.normal().cross(self.axis.normal()).length()
                     <= ANGULAR_RESOLUTION
@@ -156,13 +174,13 @@ impl Taper {
                 }
 
                 let radius = circle.radius() * self.after(height) / before;
-                let carried = Circle::new(*frame, radius).ok()?;
+                let carried = Circle::new(frame, radius).ok()?;
                 Some((carried.into(), interval))
             }
             Curve::Line(line) => {
                 let start = edge.curve().point(interval.start());
                 let end = edge.curve().point(interval.end());
-                let Split { radial, .. } = self.split(start);
+                let Split { radial, .. } = self.split(start + self.shift);
                 let meridian = self.axis.normal().cross(radial);
 
                 if line.direction().dot(meridian).abs() > MERIDIAN * meridian.length().max(1.0) {

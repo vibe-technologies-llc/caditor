@@ -1265,9 +1265,9 @@ paths:
 - `move_each(solid, groups)` is the same with a motion per group of faces (`Carried`: faces and
   their `Motion`; `Offsets::carrying` keeps one per group and each face's group in `Motions`). A
   `Motion` is `Rigid` (a transform and its inverse) or `Tapered` (a draft's `Taper`: points carried
-  by scaling their distance from its axis by the new radius over the old at their height, pulled
-  back by the reverse, no turn of directions, its new surface given and its residual the signed
-  distance to that surface directly). An edge between faces of two groups is tried carried by each
+  by its shift, nought but for replace face, then by scaling their distance from its axis by the new
+  radius over the old at their height, pulled back by the reverse, no turn of directions, its new
+  surface given and its residual the signed distance to that surface directly). An edge between faces of two groups is tried carried by each
   group's motion in turn and otherwise rebuilt or intersected like one between a moved and a still
   face, since `Offsets::shared_motion` takes an edge's carried curve unchecked only when all its
   faces share one motion; a taper carries a coaxial circle (radius scaled at its height) and a line
@@ -1367,15 +1367,18 @@ paths:
   `Offsets::surface` offsets the surface before transforming it), so caps, a plate's top and a
   bore's floor re-trim as for a move; a shift that takes the face past the body's edge or through a
   wall is refused as `MoveError::Invalid` naming the face whose loop breaks.
-- A cylinder or cone onto a coaxial one of another slope (a cylinder onto a cone, a cone onto a
-  cylinder or a cone of another angle) is a `Motion::Tapered`, draft's `Taper` built with
-  `Taper::between`: about the face's own frame (so seams stay), radius and slope at its origin the
-  face's before and the target's at that height after, the new surface anchored at the middle of the
-  face's height range (`draft::heights`). Unlike a draft's, the two radii at the origin may differ,
-  so no hinge is needed and a target crossing the face nowhere tapers it too. Tapers alike share a
-  group; they go in the same `carrying` as a shift. Refused: another slope beside the axis
-  `AngleOffAxis` (a shift and a taper are never combined), a target reaching nought within the
-  face's height range `PastApex`, and a cone onto a cone widening the other way `OpensOtherWay`,
+- A cylinder or cone onto one of another slope on a parallel axis (a cylinder onto a cone, a cone
+  onto a cylinder or a cone of another angle, coaxial or beside its axis) is a `Motion::Tapered`,
+  draft's `Taper` built with `Taper::between`: about the face's own frame (so seams stay), radius and
+  slope at its origin the face's before and the target's at that height after, the new surface
+  anchored at the middle of the face's height range (`draft::heights`). Unlike a draft's, the two
+  radii at the origin may differ, so no hinge is needed and a target crossing the face nowhere tapers
+  it too. A target beside the axis adds a shift square to it (`Taper::shifted`): the axis and new
+  surface move with it, and points are shifted before they are scaled about the moved axis and
+  unscaled before they are shifted back, so one motion does both and coaxial circles and meridian
+  lines are still carried exactly. Tapers alike (same axis, shift, radii and slopes) share a group;
+  they go in the same `carrying` as a shift. Refused: a target reaching nought within the face's
+  height range `PastApex`, and a cone onto a cone widening the other way `OpensOtherWay`,
   since the inner solid reads a cone's cap whose cone's apex moves past it as closing to that apex
   (`collapse::past_apex`). Axes not parallel are `NotParallel`, a torus of another ring radius
   `OtherRing`, a flat face `FlatOntoRound`, any other pairing (a sphere onto a cylinder, a torus

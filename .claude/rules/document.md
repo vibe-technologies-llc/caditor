@@ -1079,8 +1079,7 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
 - It has no values, so no expressions or parameters, and model scale changes nothing but the
   anchored target. Kernel refusals become sentences naming the face, edge or corner, each with what
   to change: a curved face onto a plane, a flat one onto a round target, a round one onto a target
-  not parallel to it, of another taper beside its axis, narrowing to its point within the face, a
-  cone widening the other way, a torus of another ring radius, a target of another kind, or faces
+  not parallel to it, narrowing to its point within the face, a cone widening the other way, a torus of another ring radius, a target of another kind, or faces
   that would shift differently, a target square to a face, a target on or past the far
   side of the body (turning it inside out), faces that would lie on the target but cannot be joined,
   every face already on it, and a move's (a face that would vanish, faces that would cross, a

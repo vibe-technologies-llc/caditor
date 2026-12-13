@@ -854,41 +854,62 @@ fn a_cone_follows_a_cone_of_its_angle_on_a_parallel_axis() {
 }
 
 #[test]
-fn a_cylinder_takes_the_taper_of_a_cone_on_its_axis_but_not_beside_it() {
-    let tapered = replaced_onto(
-        PrimitiveShape::Cylinder {
-            diameter: text("10 mm"),
-            height: text("10 mm"),
-        },
+fn a_cylinder_takes_the_taper_of_a_cone_on_its_axis_or_beside_it() {
+    let frustum = PI * 10.0 / 3.0 * (36.0 + 24.0 + 16.0);
+
+    for target_x in [0.0, 30.0] {
+        let tapered = replaced_onto(
+            PrimitiveShape::Cylinder {
+                diameter: text("10 mm"),
+                height: text("10 mm"),
+            },
+            PrimitiveShape::Cone {
+                bottom: text("12 mm"),
+                top: text("8 mm"),
+                height: text("10 mm"),
+            },
+            target_x,
+        );
+
+        assert_eq!(tapered.evaluation.failed_count(), 0, "{target_x}");
+
+        assert_volume(&tapered.evaluation, tapered.body, frustum);
+    }
+}
+
+#[test]
+fn a_cone_follows_a_cylinder_or_a_cone_of_another_angle_beside_its_axis() {
+    let cone = || PrimitiveShape::Cone {
+        bottom: text("10 mm"),
+        top: text("6 mm"),
+        height: text("10 mm"),
+    };
+
+    let steeper = replaced_onto(
+        cone(),
         PrimitiveShape::Cone {
-            bottom: text("12 mm"),
-            top: text("8 mm"),
+            bottom: text("14 mm"),
+            top: text("6 mm"),
             height: text("10 mm"),
         },
-        0.0,
+        40.0,
+    );
+    let stood = replaced_onto(
+        cone(),
+        PrimitiveShape::Cylinder {
+            diameter: text("8 mm"),
+            height: text("10 mm"),
+        },
+        -25.0,
     );
 
-    assert_eq!(tapered.evaluation.failed_count(), 0);
+    assert_eq!(steeper.evaluation.failed_count(), 0);
+    assert_eq!(stood.evaluation.failed_count(), 0);
 
     assert_volume(
-        &tapered.evaluation,
-        tapered.body,
-        PI * 10.0 / 3.0 * (36.0 + 24.0 + 16.0),
+        &steeper.evaluation,
+        steeper.body,
+        PI * 10.0 / 3.0 * (49.0 + 21.0 + 9.0),
     );
-
-    let beside = replaced_onto(
-        PrimitiveShape::Cylinder {
-            diameter: text("10 mm"),
-            height: text("10 mm"),
-        },
-        PrimitiveShape::Cone {
-            bottom: text("12 mm"),
-            top: text("8 mm"),
-            height: text("10 mm"),
-        },
-        30.0,
-    );
-    let error = failure(&beside.evaluation, beside.replace);
-
-    assert!(error.reason().contains("own axis"), "{}", error.reason());
+    assert_volume(&stood.evaluation, stood.body, PI * 16.0 * 10.0);
 }

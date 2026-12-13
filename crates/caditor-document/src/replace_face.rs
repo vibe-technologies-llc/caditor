@@ -117,7 +117,6 @@ impl Context<'_> {
             ReplaceError::NotFlat(of)
             | ReplaceError::FlatOntoRound(of)
             | ReplaceError::NotParallel(of)
-            | ReplaceError::AngleOffAxis(of)
             | ReplaceError::PastApex(of)
             | ReplaceError::OpensOtherWay(of)
             | ReplaceError::OtherRing(of)
@@ -149,10 +148,6 @@ impl Context<'_> {
                 target: self.target(),
             }),
             ReplaceError::NotParallel(of) => self.error(ReplaceFaceCause::NotParallel {
-                face: face(of),
-                target: self.target(),
-            }),
-            ReplaceError::AngleOffAxis(of) => self.error(ReplaceFaceCause::AngleOffAxis {
                 face: face(of),
                 target: self.target(),
             }),
@@ -245,7 +240,6 @@ pub(crate) enum ReplaceFaceCause {
     NotFlat { face: String },
     FlatOntoRound { face: String, target: String },
     NotParallel { face: String, target: String },
-    AngleOffAxis { face: String, target: String },
     PastApex { face: String, target: String },
     OpensOtherWay { face: String, target: String },
     OtherRing { face: String, target: String },
@@ -281,12 +275,6 @@ impl ReplaceFaceCause {
             Self::NotParallel { face, target } => format!(
                 "{} cannot reach {}: its axis does not run parallel to the target's, and a round \
                  face only shifts across, changes size or changes its taper, never turning.",
-                capitalized(face),
-                target
-            ),
-            Self::AngleOffAxis { face, target } => format!(
-                "{} cannot reach {}: the target tapers at another angle about another axis, and a \
-                 round face changes its taper only about its own axis.",
                 capitalized(face),
                 target
             ),
@@ -376,11 +364,6 @@ impl ReplaceFaceCause {
             Self::NotParallel { .. } => {
                 "Leave this face out, or choose a round target whose axis runs parallel to the \
                  face's."
-                    .to_owned()
-            }
-            Self::AngleOffAxis { .. } => {
-                "Leave this face out, or choose a target on the face's own axis or tapering at \
-                 the face's angle."
                     .to_owned()
             }
             Self::PastApex { .. } => {

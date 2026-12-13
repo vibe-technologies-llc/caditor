@@ -28,12 +28,12 @@ that face still find it, and those holding the other face are told to choose it 
 
 A round face follows a round target, its neighbours extending or trimming to meet it:
 
-- A cylinder or cone goes onto a cylinder or cone whose axis runs parallel to it. When they taper
-  alike (two cylinders, or two cones of one angle) the face shifts across to the target's axis and
-  takes its size, so a boss or bore is moved and resized onto another body's hole in one step. When
-  they taper differently the target must share the face's axis, and the face takes its taper: a
-  straight boss or bore replaced with a cone on its axis becomes tapered, and a tapered one replaced
-  with a cylinder stands straight. A cone cannot be turned to widen the other way.
+- A cylinder or cone goes onto a cylinder or cone whose axis runs parallel to it. The face shifts
+  across to the target's axis and takes its size, so a boss or bore is moved and resized onto
+  another body's hole in one step. When they taper differently the face takes the target's taper
+  too, on its own axis or beside it: a straight boss or bore replaced with a cone becomes tapered,
+  and a tapered one replaced with a cylinder stands straight, moved there in the same step. A cone
+  cannot be turned to widen the other way.
 - A sphere goes onto any sphere, moving to its centre and taking its size, so a dome or dimple is
   moved and resized in one step.
 - A torus goes onto a torus going round at the same radius about a parallel axis, moving to it and
