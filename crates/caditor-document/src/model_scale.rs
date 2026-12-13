@@ -19,6 +19,7 @@ use crate::{
         PlaneThrough, PointBy, PointReference, PrincipalAxis, PrincipalGeometry, PrincipalPlane,
     },
     document::{Document, Feature, FeatureId, FeatureKind},
+    drawing_sections::datum_plane,
     drawings::{DetailParent, DrawnView, SectionPlace, SectionView, ViewCrop},
     edit::{Edit, Transaction},
     hole::{HoleDepth, HoleShape, HoleStyle},
@@ -27,6 +28,7 @@ use crate::{
     pattern::PatternKind,
     primitive::SizeRule,
     projection::ProjectionSource,
+    recompute::Evaluation,
     reference_image::ImagePlane,
     scaling::{MAX_SCALE_FACTOR, MIN_SCALE_FACTOR},
     solid::{
@@ -119,6 +121,30 @@ impl ModelScaleError {
 
 impl Document {
     pub fn scaled(&self, scale: &ModelScale) -> Result<ScaledModel, ModelScaleError> {
+        self.scaled_seeing(scale, BTreeMap::new())
+    }
+
+    pub fn scaled_in(
+        &self,
+        scale: &ModelScale,
+        evaluation: &Evaluation,
+    ) -> Result<ScaledModel, ModelScaleError> {
+        let datum_normals = self
+            .drawings()
+            .section_datums()
+            .filter_map(|datum| {
+                let plane = datum_plane(self, evaluation, datum).ok()?;
+                Some((datum, plane.normal()))
+            })
+            .collect();
+        self.scaled_seeing(scale, datum_normals)
+    }
+
+    fn scaled_seeing(
+        &self,
+        scale: &ModelScale,
+        datum_normals: BTreeMap<FeatureId, Vector3>,
+    ) -> Result<ScaledModel, ModelScaleError> {
         let factor = scale.factor;
 
         if !factor.is_finite() || factor <= 0.0 {
@@ -144,6 +170,7 @@ impl Document {
             shift,
             similarity,
             datums: placed.datums,
+            datum_normals,
             values: scale.values,
             old: ParameterValues::evaluate(self),
             scaled: BTreeMap::new(),
@@ -202,6 +229,7 @@ struct Rescaler {
     shift: Vector3,
     similarity: Similarity,
     datums: ScaledDatums,
+    datum_normals: BTreeMap<FeatureId, Vector3>,
     values: ScaledValues,
     old: ParameterValues,
     scaled: BTreeMap<ParameterId, i8>,
@@ -895,7 +923,12 @@ impl Rescaler {
                 if let SectionPlace::Offset(offset) = &mut section.place {
                     let before = offset.clone();
 
-                    self.placed(offset, self.shift.dot(section.plane.normal()), &name)?;
+                    let along = section
+                        .plane
+                        .principal_normal()
+                        .map_or(0.0, |normal| self.shift.dot(normal));
+
+                    self.placed(offset, along, &name)?;
                     changed |= *offset != before;
                 }
             }
@@ -955,7 +988,13 @@ impl Rescaler {
             DetailParent::Section(letter) => sections
                 .iter()
                 .find(|section| section.letter == letter)
-                .map(SectionView::look_and_up),
+                .and_then(|section| {
+                    let normal = match section.plane.datum() {
+                        Some(datum) => self.datum_normals.get(&datum).copied(),
+                        None => section.plane.principal_normal(),
+                    };
+                    normal.map(|normal| section.look_and_up(normal))
+                }),
         };
         looking
             .and_then(|(look, up)| HiddenLineView::new(look, up).ok())

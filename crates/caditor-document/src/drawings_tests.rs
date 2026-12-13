@@ -1,7 +1,7 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, f64::consts::SQRT_2};
 
-use caditor_expression::{Expression, ParameterId};
-use caditor_geometry::{Aabb2, Point2, Point3, Vector2};
+use caditor_expression::{Expression, ParameterId, Unit};
+use caditor_geometry::{Aabb2, Point2, Point3, Vector2, Vector3};
 use caditor_kernel::{Curve2, ViewPiece, ViewSource, Visibility};
 
 use crate::{
@@ -465,10 +465,12 @@ fn section_lines(pair: &Pair, section: &SectionView) -> Result<ViewLines, Drawin
     let evaluation = evaluate(&pair.document, &mut Recompute::default());
 
     let bodies = drawn_bodies(&pair.document, &evaluation, &drawing);
-    let place = section
-        .place
-        .resolve(&ParameterValues::evaluate(&pair.document))?;
-    section_view(section, place, &bodies.solids())
+    let resolved = section.resolve(
+        &pair.document,
+        &evaluation,
+        &ParameterValues::evaluate(&pair.document),
+    )?;
+    section_view(section, resolved, &bodies.solids())
 }
 
 #[test]
@@ -602,9 +604,189 @@ fn a_section_through_the_centre_follows_the_bodies_and_one_missing_them_says_so(
     );
     assert!(close(back.section.unwrap().cutting.normal().x, 1.0));
     assert_eq!(
-        section_view(&centred, ResolvedPlace::Centre, &[]).unwrap_err(),
+        section_view(
+            &centred,
+            centred.principal_cut(ResolvedPlace::Centre).unwrap(),
+            &[]
+        )
+        .unwrap_err(),
         DrawingViewError::NoBodies
     );
+}
+
+fn slanted_plane(across: f64) -> FeatureKind {
+    FeatureKind::Datum(Datum::Plane(DatumPlane {
+        base: PlaneReference::Principal(PrincipalPlane::Yz),
+        rotation: Some(PlaneRotation {
+            axis: AxisReference::Principal(PrincipalAxis::Z),
+            angle: Expression::Measure(45.0, Unit::Degree),
+        }),
+        offset: Expression::Measure(across / SQRT_2, Unit::Millimetre),
+    }))
+}
+
+fn with_slanted_plane(across: f64) -> (Pair, FeatureId) {
+    let mut pair = pair();
+
+    let mut transaction = pair.document.transaction("Plane");
+
+    let plane = transaction.add_feature("Slant", slanted_plane(across));
+
+    pair.document.apply(transaction.finish()).unwrap();
+    (pair, plane)
+}
+
+fn datum_section(letter: char, datum: FeatureId, place: SectionPlace) -> SectionView {
+    SectionView {
+        parent: StandardView::Top,
+        ..section(letter, SectionPlane::Datum(datum), place)
+    }
+}
+
+fn hatched_area(region: &HatchRegion) -> f64 {
+    const STRIPS: usize = 4000;
+
+    let (low, high) = region
+        .edges
+        .iter()
+        .flat_map(|(start, end)| [start.y, end.y])
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), y| {
+            (low.min(y), high.max(y))
+        });
+
+    let step = (high - low) / STRIPS as f64;
+
+    (0..STRIPS)
+        .map(|strip| {
+            let y = low + (strip as f64 + 0.5) * step;
+            let mut crossings: Vec<f64> = region
+                .edges
+                .iter()
+                .filter(|(start, end)| (start.y > y) != (end.y > y))
+                .map(|(start, end)| start.x + (end.x - start.x) * (y - start.y) / (end.y - start.y))
+                .collect();
+
+            crossings.sort_by(f64::total_cmp);
+
+            let (pairs, _) = crossings.as_chunks::<2>();
+
+            pairs.iter().map(|[from, to]| to - from).sum::<f64>() * step
+        })
+        .sum()
+}
+
+fn total_hatched_area(lines: &ViewLines) -> f64 {
+    lines.hatching().iter().map(hatched_area).sum()
+}
+
+#[test]
+fn a_section_through_a_slanted_datum_plane_hatches_the_slanted_cut() {
+    let (pair, plane) = with_slanted_plane(10.0);
+    let along = datum_section('A', plane, SectionPlace::offset(0.0));
+    let centred = datum_section('B', plane, SectionPlace::Centre);
+
+    let lines = section_lines(&pair, &along).unwrap();
+    let through_middle = section_lines(&pair, &centred).unwrap();
+    let cut = lines.section.as_ref().unwrap();
+    let normal = Vector3::new(1.0, 1.0, 0.0) / SQRT_2;
+    let hatched = Aabb2::from_points(
+        cut.hatching[0]
+            .edges
+            .iter()
+            .flat_map(|(start, end)| [*start, *end]),
+    )
+    .unwrap();
+
+    assert!((cut.cutting.normal() + normal).length() < 1e-9);
+    assert!(close(cut.cutting.origin().dot(normal), 10.0 / SQRT_2));
+    assert_eq!(lines.hatching().len(), 1);
+    assert!(close(hatched.size().x, 10.0 * SQRT_2) && close(hatched.size().y, 4.0));
+    assert!((total_hatched_area(&lines) - 40.0 * SQRT_2).abs() < 1e-6);
+    assert!(close(
+        through_middle.section.unwrap().cutting.origin().dot(normal),
+        17.5 / SQRT_2
+    ));
+}
+
+#[test]
+fn a_section_through_a_datum_plane_follows_the_plane_when_it_moves() {
+    let (mut pair, plane) = with_slanted_plane(10.0);
+    let along = datum_section('A', plane, SectionPlace::offset(0.0));
+
+    let before = section_lines(&pair, &along).unwrap();
+    let moved = Transaction::single(
+        "Move plane",
+        Edit::SetFeatureKind {
+            id: plane,
+            kind: slanted_plane(20.0),
+        },
+    );
+
+    pair.document.apply(moved).unwrap();
+
+    let after = section_lines(&pair, &along).unwrap();
+    let normal = Vector3::new(1.0, 1.0, 0.0) / SQRT_2;
+    let cutting = |lines: &ViewLines| lines.section.as_ref().unwrap().cutting.origin().dot(normal);
+
+    assert!(close(cutting(&before), 10.0 / SQRT_2));
+    assert!(close(cutting(&after), 20.0 / SQRT_2));
+    assert_eq!(before.hatching().len(), 1);
+    assert_eq!(after.hatching().len(), 2);
+    assert!((total_hatched_area(&after) - 58.0 * SQRT_2).abs() < 1e-6);
+}
+
+#[test]
+fn a_section_through_a_deleted_or_unusable_datum_plane_fails_alone() {
+    let (mut pair, plane) = with_slanted_plane(10.0);
+    let id = new_drawing(&mut pair.document);
+    let along = datum_section('A', plane, SectionPlace::offset(0.0));
+    let beside = section('B', SectionPlane::Yz, SectionPlace::offset(5.0));
+    let facing = SectionView {
+        parent: StandardView::Front,
+        ..datum_section('C', plane, SectionPlace::Centre)
+    };
+    let not_a_plane = datum_section('D', pair.plate, SectionPlace::Centre);
+
+    let kept = pair
+        .document
+        .changing_drawing(id, "Sections", |drawing| {
+            drawing.sections = vec![along.clone(), beside.clone()];
+        })
+        .unwrap();
+
+    pair.document.apply(kept).unwrap();
+
+    let faced = section_lines(&pair, &facing).unwrap_err();
+    let refused = section_lines(&pair, &not_a_plane).unwrap_err();
+    let deletion = pair.document.deletion(&[plane], "Delete plane");
+
+    pair.document.apply(deletion).unwrap();
+
+    let reversed = pair.document.changing_drawing(id, "Turn", |drawing| {
+        if let Some(section) = drawing.section_mut('A') {
+            section.reversed = true;
+        }
+    });
+
+    assert_eq!(
+        faced,
+        DrawingViewError::DatumFacesParent {
+            name: "Slant".to_owned(),
+            view: StandardView::Front,
+        }
+    );
+    assert_eq!(
+        refused,
+        DrawingViewError::DatumNotPlane {
+            name: "Plate".to_owned(),
+        }
+    );
+    assert_eq!(
+        section_lines(&pair, &along).unwrap_err(),
+        DrawingViewError::DatumMissing
+    );
+    assert!(section_lines(&pair, &beside).is_ok());
+    assert!(reversed.is_ok());
 }
 
 #[test]
@@ -943,6 +1125,56 @@ fn scaling_the_model_moves_a_section_offset_with_it() {
             .resolve(&values),
         Ok(ResolvedPlace::Offset(19.0))
     );
+}
+
+#[test]
+fn scaling_the_model_keeps_a_datum_section_and_its_crop_on_the_scaled_part() {
+    let (mut pair, plane) = with_slanted_plane(10.0);
+    let id = new_drawing(&mut pair.document);
+    let crop = ViewCrop::spanning(Point2::new(-3.0, 0.5), Point2::new(4.0, 2.5));
+
+    let change = pair
+        .document
+        .changing_drawing(id, "Section", |drawing| {
+            drawing.sections = vec![datum_section('A', plane, SectionPlace::offset(1.0))];
+            drawing.crops.insert(DrawnView::Section('A'), crop);
+        })
+        .unwrap();
+
+    pair.document.apply(change).unwrap();
+
+    let evaluation = evaluate(&pair.document, &mut Recompute::default());
+    let centre = Point3::new(1.0, 0.0, 0.0);
+
+    let scaled = pair
+        .document
+        .scaled_in(
+            &ModelScale {
+                factor: 2.0,
+                centre,
+                values: ScaledValues::Plain,
+            },
+            &evaluation,
+        )
+        .unwrap();
+
+    pair.document.apply(scaled.transaction).unwrap();
+
+    let drawing = pair.document.drawing(id).unwrap();
+    let section = drawing.sections[0].clone();
+    let lines = section_lines(&pair, &section).unwrap();
+    let normal = Vector3::new(1.0, 1.0, 0.0) / SQRT_2;
+    let frame = caditor_kernel::HiddenLineView::new(-normal, Vector3::Z).unwrap();
+    let moved = frame.frame().to_local(-centre);
+    let kept = drawing.crops[&DrawnView::Section('A')];
+
+    assert_eq!(section.place, SectionPlace::offset(2.0));
+    assert!(close(
+        lines.section.unwrap().cutting.origin().dot(normal),
+        19.0 / SQRT_2 + 2.0
+    ));
+    assert!((kept.min - (crop.min * 2.0 + moved)).length() < 1e-9);
+    assert!((kept.max - (crop.max * 2.0 + moved)).length() < 1e-9);
 }
 
 fn detail(letter: char, parent: DetailParent, centre: Point2, radius: f64) -> DetailView {

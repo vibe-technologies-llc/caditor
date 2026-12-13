@@ -8,7 +8,7 @@ use caditor_document::{
     MIN_CROP_SIZE, MIN_DETAIL_RADIUS, Projection, ScaleRatio, SectionPlace, SectionPlane,
     SectionView, SheetOrientation, SheetPlan, SheetSize, StandardView, TitleFields, Transaction,
     ValuePlaces, ViewCrop, callout_lines, callout_texts, deviation_text, dimension_problem,
-    lay_out_sheet,
+    edge_on_datums, lay_out_sheet,
 };
 use caditor_expression::{Dimension, Expression, format_decimals};
 use caditor_geometry::{Point2, Vector2};
@@ -59,6 +59,9 @@ pub const SECTION_VIEWS: &str = "Section views";
 pub const ADD_SECTION: &str = "Add a section view";
 pub const CUT_ON: &str = "Cut on";
 pub const CUT_PLANE: &str = "Plane";
+pub const CUT_DATUM: &str = "Datum";
+pub const DATUM_PLANE: &str = "Datum plane";
+pub const DELETED_DATUM: &str = "A deleted datum plane";
 pub const THROUGH: &str = "Through";
 pub const CENTRE: &str = "Centre";
 pub const AT_OFFSET: &str = "Offset";
@@ -807,9 +810,14 @@ fn offset_row(
     );
     let problem = field.problem(ui, document, enter);
 
+    let measured_from = match (section.plane.axis_name(), section.plane.datum()) {
+        (Some(axis), _) => format!("the origin along {axis}"),
+        (None, Some(datum)) => format!("{} along its normal", datum_name(document, datum)),
+        (None, None) => "the origin".to_owned(),
+    };
+
     field.response.on_hover_text(format!(
-        "How far the plane stands from the origin along {}; units and parameters may be typed",
-        section.plane.axis_name()
+        "How far the plane stands from {measured_from}; units and parameters may be typed"
     ));
     ui.end_row();
     if let Some(error) = field.error {
@@ -829,6 +837,146 @@ fn offset_row(
             },
             actions,
         );
+    }
+}
+
+type SectionEdit<'a> = dyn Fn(&str, &mut Vec<Action>, &dyn Fn(&mut SectionView)) + 'a;
+
+fn datum_name(document: &Document, datum: FeatureId) -> String {
+    document
+        .feature(datum)
+        .map_or_else(|| DELETED_DATUM.to_owned(), |feature| feature.name.clone())
+}
+
+fn section_parent_row(
+    ui: &mut Ui,
+    model: &Model,
+    drawing: DrawingId,
+    section: &SectionView,
+    edit: &SectionEdit<'_>,
+    actions: &mut Vec<Action>,
+) {
+    let letter = section.letter;
+    let mut chosen = None;
+
+    widgets::combo(
+        ("drawing-section-parent", drawing.raw(), letter),
+        format!("{} view", section.parent.name()),
+    )
+    .hover("The view the cutting line is drawn on")
+    .show(ui, |ui| {
+        for view in StandardView::SECTIONED {
+            let label = format!("{} view", view.name());
+            if widgets::menu_option(ui, view == section.parent, &label).clicked() {
+                chosen = Some(view);
+            }
+        }
+    });
+    if let Some(parent) = chosen {
+        let seen: Vec<FeatureId> = edge_on_datums(model.document(), model.evaluation(), parent);
+
+        edit("Change section parent view", actions, &|section| {
+            section.parent = parent;
+
+            let kept = match section.plane.datum() {
+                Some(datum) => seen.contains(&datum),
+                None => section.plane.may_be_edge_on_in(parent),
+            };
+            if !kept && let Some(plane) = SectionPlane::edge_on_in(parent).next() {
+                section.plane = plane;
+            }
+        });
+    }
+}
+
+fn section_plane_row(
+    ui: &mut Ui,
+    model: &Model,
+    section: &SectionView,
+    datums: &[FeatureId],
+    edit: &SectionEdit<'_>,
+    actions: &mut Vec<Action>,
+) {
+    let planes: Vec<SectionPlane> = SectionPlane::edge_on_in(section.parent).collect();
+    let hovers: Vec<String> = planes
+        .iter()
+        .filter_map(|plane| plane.axis_name())
+        .map(|axis| format!("Cut square to {axis}"))
+        .collect();
+
+    let mut choices: Vec<(&str, &str)> = planes
+        .iter()
+        .zip(&hovers)
+        .map(|(plane, hover)| (plane.name(), hover.as_str()))
+        .collect();
+    let offers_datum = section.plane.datum().is_some() || !datums.is_empty();
+
+    if offers_datum {
+        choices.push((
+            DATUM_PLANE,
+            "Cut along one of the model's datum planes seen as a line in this view",
+        ));
+    }
+
+    let selected = match section.plane {
+        SectionPlane::Datum(_) => planes.len(),
+        principal => planes
+            .iter()
+            .position(|plane| *plane == principal)
+            .unwrap_or(usize::MAX),
+    };
+    let Some(index) = widgets::segmented(ui, &choices, selected) else {
+        return;
+    };
+    if let Some(plane) = planes.get(index).copied() {
+        edit("Change section plane", actions, &|section| {
+            section.plane = plane;
+        });
+    } else if let Some(first) = datums.first().copied()
+        && section.plane.datum().is_none()
+    {
+        let through = model.units().measured(0.0);
+
+        edit("Cut along a datum plane", actions, &|section| {
+            section.plane = SectionPlane::Datum(first);
+            section.place = SectionPlace::Offset(through.clone());
+        });
+    }
+}
+
+fn section_datum_row(
+    ui: &mut Ui,
+    model: &Model,
+    drawing: DrawingId,
+    section: &SectionView,
+    datums: &[FeatureId],
+    edit: &SectionEdit<'_>,
+    actions: &mut Vec<Action>,
+) {
+    let document = model.document();
+    let Some(datum) = section.plane.datum() else {
+        return;
+    };
+    let mut chosen = None;
+
+    widgets::combo(
+        ("drawing-section-datum", drawing.raw(), section.letter),
+        datum_name(document, datum),
+    )
+    .hover("The datum plane the section cuts along")
+    .show(ui, |ui| {
+        for offered in datums {
+            if widgets::menu_option(ui, *offered == datum, &datum_name(document, *offered))
+                .clicked()
+            {
+                chosen = Some(*offered);
+            }
+        }
+    });
+    if let Some(chosen) = chosen {
+        edit("Change section datum plane", actions, &|section| {
+            section.plane = SectionPlane::Datum(chosen);
+        });
     }
 }
 
@@ -854,64 +1002,33 @@ fn section_settings(
             actions,
         );
     };
+    let datums = edge_on_datums(model.document(), model.evaluation(), section.parent);
 
     widgets::properties(ui, ("drawing-section", drawing.raw(), letter), |ui| {
         widgets::property(ui, CUT_ON, |ui| {
-            let mut chosen = None;
-
-            widgets::combo(
-                ("drawing-section-parent", drawing.raw(), letter),
-                format!("{} view", section.parent.name()),
-            )
-            .hover("The view the cutting line is drawn on")
-            .show(ui, |ui| {
-                for view in StandardView::SECTIONED {
-                    let label = format!("{} view", view.name());
-                    if widgets::menu_option(ui, view == section.parent, &label).clicked() {
-                        chosen = Some(view);
-                    }
-                }
-            });
-            if let Some(parent) = chosen {
-                edit("Change section parent view", actions, &|section| {
-                    section.parent = parent;
-                    if !section.plane.is_edge_on_in(parent)
-                        && let Some(plane) = SectionPlane::edge_on_in(parent).next()
-                    {
-                        section.plane = plane;
-                    }
-                });
-            }
+            section_parent_row(ui, model, drawing, section, &edit, actions);
         });
         widgets::property(ui, CUT_PLANE, |ui| {
-            let planes: Vec<SectionPlane> = SectionPlane::edge_on_in(section.parent).collect();
-            let hovers: Vec<String> = planes
-                .iter()
-                .map(|plane| format!("Cut square to {}", plane.axis_name()))
-                .collect();
-
-            let choices: Vec<(&str, &str)> = planes
-                .iter()
-                .zip(&hovers)
-                .map(|(plane, hover)| (plane.name(), hover.as_str()))
-                .collect();
-            let selected = planes
-                .iter()
-                .position(|plane| *plane == section.plane)
-                .unwrap_or(usize::MAX);
-            if let Some(plane) = widgets::segmented(ui, &choices, selected)
-                .and_then(|index| planes.get(index).copied())
-            {
-                edit("Change section plane", actions, &|section| {
-                    section.plane = plane;
-                });
-            }
+            section_plane_row(ui, model, section, &datums, &edit, actions);
         });
+        if section.plane.datum().is_some() {
+            widgets::property(ui, CUT_DATUM, |ui| {
+                section_datum_row(ui, model, drawing, section, &datums, &edit, actions);
+            });
+        }
         widgets::property(ui, THROUGH, |ui| {
-            let choices = [
-                (CENTRE, "Through the middle of the drawn bodies"),
-                (AT_OFFSET, "At a distance from the origin"),
-            ];
+            let (middle, distance) = match section.plane.datum() {
+                Some(_) => (
+                    "Through the middle of the drawn bodies, parallel to the datum plane",
+                    "At a distance from the datum plane",
+                ),
+                None => (
+                    "Through the middle of the drawn bodies",
+                    "At a distance from the origin",
+                ),
+            };
+
+            let choices = [(CENTRE, middle), (AT_OFFSET, distance)];
             let selected = match &section.place {
                 SectionPlace::Centre => 0,
                 SectionPlace::Offset(_) => 1,
@@ -994,9 +1111,13 @@ fn sections_rows(
             }
         });
 
+        let reference = section.reference(model.document(), model.evaluation()).ok();
         let cut_at = cuts
             .get(&letter)
-            .map(|cutting| cutting.origin().dot(section.plane.normal()));
+            .zip(reference)
+            .map(|(cutting, reference)| {
+                (cutting.origin() - reference.origin()).dot(reference.normal())
+            });
 
         section_settings(ui, model, drawing.id, section, cut_at, actions);
     }
@@ -1593,6 +1714,16 @@ fn reason(error: &DrawingViewError) -> String {
         }
         DrawingViewError::CropHoldsNothing => {
             format!("{error}; move its sides over the view's lines, or remove the crop")
+        }
+        DrawingViewError::DatumMissing => {
+            format!("{error}; undo its deletion, or choose another plane")
+        }
+        DrawingViewError::DatumNotPlane { .. } => format!("{error}; choose another plane"),
+        DrawingViewError::DatumNotBuilt { .. } => {
+            format!("{error}; correct the datum plane first, or choose another plane")
+        }
+        DrawingViewError::DatumFacesParent { .. } => {
+            format!("{error}; cut on a view that sees it as a line, or choose another plane")
         }
         other => format!("{other}; change the model slightly or leave this view out"),
     }

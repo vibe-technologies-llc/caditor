@@ -35,6 +35,7 @@ pub const MAX_DEVIATION: f64 = 100.0;
 const NUMBERED_NAME: &str = "Drawing";
 const ENLARGEMENT: f64 = 2.0;
 const RATIO_SLACK: f64 = 1e-9;
+const UPRIGHT_LEAST: f64 = 1e-6;
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
 pub struct DrawingId(u64);
@@ -211,24 +212,28 @@ pub enum SectionPlane {
     Yz,
     Xz,
     Xy,
+    Datum(FeatureId),
 }
 
 impl SectionPlane {
-    pub const ALL: [Self; 3] = [Self::Yz, Self::Xz, Self::Xy];
+    pub const PRINCIPAL: [Self; 3] = [Self::Yz, Self::Xz, Self::Xy];
+    pub const DATUM_KEY: &str = "datum";
 
     pub fn name(self) -> &'static str {
         match self {
             Self::Yz => "YZ plane",
             Self::Xz => "XZ plane",
             Self::Xy => "XY plane",
+            Self::Datum(_) => "Datum plane",
         }
     }
 
-    pub fn axis_name(self) -> &'static str {
+    pub fn axis_name(self) -> Option<&'static str> {
         match self {
-            Self::Yz => "X",
-            Self::Xz => "Y",
-            Self::Xy => "Z",
+            Self::Yz => Some("X"),
+            Self::Xz => Some("Y"),
+            Self::Xy => Some("Z"),
+            Self::Datum(_) => None,
         }
     }
 
@@ -237,42 +242,63 @@ impl SectionPlane {
             Self::Yz => "yz",
             Self::Xz => "xz",
             Self::Xy => "xy",
+            Self::Datum(_) => Self::DATUM_KEY,
         }
     }
 
     pub fn from_key(key: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|plane| plane.key() == key)
+        Self::PRINCIPAL.into_iter().find(|plane| plane.key() == key)
     }
 
-    pub fn normal(self) -> Vector3 {
+    pub fn datum(self) -> Option<FeatureId> {
         match self {
-            Self::Yz => Vector3::X,
-            Self::Xz => Vector3::Y,
-            Self::Xy => Vector3::Z,
+            Self::Datum(datum) => Some(datum),
+            Self::Yz | Self::Xz | Self::Xy => None,
         }
     }
 
-    pub fn is_edge_on_in(self, view: StandardView) -> bool {
-        match view {
-            StandardView::Front => self != Self::Xz,
-            StandardView::Top => self != Self::Xy,
-            StandardView::Right | StandardView::Left => self != Self::Yz,
-            StandardView::Isometric => false,
+    pub fn principal_normal(self) -> Option<Vector3> {
+        match self {
+            Self::Yz => Some(Vector3::X),
+            Self::Xz => Some(Vector3::Y),
+            Self::Xy => Some(Vector3::Z),
+            Self::Datum(_) => None,
+        }
+    }
+
+    pub fn may_be_edge_on_in(self, view: StandardView) -> bool {
+        match (self, view) {
+            (_, StandardView::Isometric) => false,
+            (Self::Datum(_), _) => true,
+            (_, StandardView::Front) => self != Self::Xz,
+            (_, StandardView::Top) => self != Self::Xy,
+            (_, StandardView::Right | StandardView::Left) => self != Self::Yz,
         }
     }
 
     pub fn edge_on_in(view: StandardView) -> impl Iterator<Item = Self> {
-        Self::ALL
+        Self::PRINCIPAL
             .into_iter()
-            .filter(move |plane| plane.is_edge_on_in(view))
+            .filter(move |plane| plane.may_be_edge_on_in(view))
     }
 
-    fn look_and_up(self) -> (Vector3, Vector3) {
+    fn look_and_up(self, normal: Vector3) -> (Vector3, Vector3) {
         match self {
             Self::Yz => (-Vector3::X, Vector3::Z),
             Self::Xz => (Vector3::Y, Vector3::Z),
             Self::Xy => (-Vector3::Z, Vector3::Y),
+            Self::Datum(_) => (-normal, upright_across(normal)),
         }
+    }
+}
+
+fn upright_across(normal: Vector3) -> Vector3 {
+    let upright = Vector3::Z.reject_from(normal);
+
+    if upright.length() > UPRIGHT_LEAST {
+        upright.normalize()
+    } else {
+        Vector3::Y.reject_from(normal).normalize_or(Vector3::Y)
     }
 }
 
@@ -310,8 +336,8 @@ impl SectionView {
         format!("{0}\u{2013}{0}", self.letter)
     }
 
-    pub fn look_and_up(&self) -> (Vector3, Vector3) {
-        let (look, up) = self.plane.look_and_up();
+    pub fn look_and_up(&self, normal: Vector3) -> (Vector3, Vector3) {
+        let (look, up) = self.plane.look_and_up(normal);
         if self.reversed {
             (-look, up)
         } else {
@@ -1208,7 +1234,7 @@ impl Drawing {
         for section in &self.sections {
             let letter = section.letter;
 
-            if !section.plane.is_edge_on_in(section.parent) {
+            if !section.plane.may_be_edge_on_in(section.parent) {
                 return Err(EditError::SectionPlaneFacesParent {
                     letter,
                     plane: section.plane.name(),
@@ -1294,6 +1320,13 @@ impl Drawings {
 
     pub fn callout_features(&self) -> impl Iterator<Item = FeatureId> + '_ {
         self.drawings.iter().flat_map(Drawing::callout_features)
+    }
+
+    pub fn section_datums(&self) -> impl Iterator<Item = FeatureId> + '_ {
+        self.drawings
+            .iter()
+            .flat_map(|drawing| &drawing.sections)
+            .filter_map(|section| section.plane.datum())
     }
 
     pub fn same_content(&self, other: &Self) -> bool {

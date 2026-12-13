@@ -822,12 +822,10 @@ fn sectioned_block() -> Sectioned {
     let bodies = drawn_bodies(&document, &evaluation, &drawing);
 
     let front = drawing_view(StandardView::Front, &bodies.solids()).unwrap();
-    let section = section_view(
-        &drawing.sections[0],
-        ResolvedPlace::Centre,
-        &bodies.solids(),
-    )
-    .unwrap();
+    let cut = drawing.sections[0]
+        .principal_cut(ResolvedPlace::Centre)
+        .unwrap();
+    let section = section_view(&drawing.sections[0], cut, &bodies.solids()).unwrap();
     Sectioned {
         drawing,
         front,

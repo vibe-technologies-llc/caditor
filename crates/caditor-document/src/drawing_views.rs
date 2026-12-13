@@ -43,6 +43,17 @@ pub enum DrawingViewError {
         crate::drawings::MAX_SECTION_OFFSET
     )]
     OffsetOutOfRange,
+    #[error("the datum plane it cuts along is no longer in the model")]
+    DatumMissing,
+    #[error("“{name}”, which it cuts along, is not a datum plane")]
+    DatumNotPlane { name: String },
+    #[error("the datum plane “{name}” it cuts along is not built")]
+    DatumNotBuilt { name: String },
+    #[error(
+        "the {} view sees the datum plane “{name}” face on rather than as a line",
+        view.name().to_lowercase()
+    )]
+    DatumFacesParent { name: String, view: StandardView },
     #[error("the view it enlarges could not be drawn")]
     ParentFailed,
     #[error("the view it enlarges is not on the sheet")]

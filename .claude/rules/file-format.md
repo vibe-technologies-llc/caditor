@@ -36,10 +36,12 @@ paths:
   `section-views`, `detail-views`, `placed-views` (views placed by hand), `cropped-views` (a
   standard and a section view cropped), `dimensions-and-notes`,
   `centre-marks-callouts-and-tolerances`, `cylinder-diameters` (a diameter across a cylinder's
-  outline), `section-parameter-offsets` (a section offset naming a parameter)), `journal-1/` (every
+  outline), `section-parameter-offsets` (a section offset naming a parameter), `section-datums` (sections
+  along a datum plane)), `journal-1/` (every
   journaled edit, apply, undo and redo whole and by reference, a rebased snapshot, sliced content,
   `reference-images.journal` writing each picture once, `written-by.journal` whose header names its
-  writer, a `.journal` for each drawing feature above but `section-parameter-offsets`) and `parameters-1/` (an exported parameter file). Committed as
+  writer, a `.journal` for each drawing feature above but `section-parameter-offsets` and
+  `section-datums`) and `parameters-1/` (an exported parameter file). Committed as
   binary (`.gitattributes` `-text`), a few KiB each.
 - Write-once: a corpus file is never rewritten, regenerated or deleted. `KEPT` lists every file with
   the blake3 digest of a description of what it reads as (issues, records re-encoded by today's

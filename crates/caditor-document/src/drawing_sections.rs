@@ -4,22 +4,27 @@ use std::{
 };
 
 use caditor_expression::Dimension;
-use caditor_geometry::{Aabb, Plane, Point2, Point3, Vector2};
+use caditor_geometry::{Aabb, Plane, Point2, Point3, Vector2, Vector3};
 use caditor_kernel::{
     BooleanError, BooleanOperation, HiddenLineError, HiddenLineView, LINEAR_RESOLUTION,
     MeshQuality, SamplingTolerance, Solid, SweepError, boolean, check_interrupt,
 };
 
 use crate::{
-    document::FeatureId,
+    datum::{DatumKind, DatumResult},
+    document::{Document, Feature, FeatureId},
     drawing_clearance::ValueGaps,
     drawing_sheet::PlacedView,
     drawing_views::{
         DrawingViewError, HatchRegion, SectionLines, ViewLines, lines_seen, scene_extent,
     },
-    drawings::{DrawnView, MAX_SECTION_OFFSET, SectionPlace, SectionView},
+    drawings::{
+        DrawnView, MAX_SECTION_OFFSET, SectionPlace, SectionPlane, SectionView, StandardView,
+    },
+    recompute::{Evaluation, FeatureResult, FeatureState},
     section::is_cut_face,
     split::{HalfSpaceError, half_space_solid, heights},
+    tolerance,
     values::ParameterValues,
 };
 
@@ -50,6 +55,106 @@ impl SectionPlace {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ResolvedSection {
+    pub reference: Plane,
+    pub place: ResolvedPlace,
+}
+
+impl ResolvedSection {
+    pub fn look_and_up(&self, section: &SectionView) -> (Vector3, Vector3) {
+        section.look_and_up(self.reference.normal())
+    }
+}
+
+pub fn datum_plane(
+    document: &Document,
+    evaluation: &Evaluation,
+    datum: FeatureId,
+) -> Result<Plane, DrawingViewError> {
+    let feature = document
+        .feature(datum)
+        .ok_or(DrawingViewError::DatumMissing)?;
+    let name = || feature.name.clone();
+
+    if feature.kind.datum().map(|kind| kind.kind()) != Some(DatumKind::Plane) {
+        return Err(DrawingViewError::DatumNotPlane { name: name() });
+    }
+
+    let status = evaluation
+        .feature(datum)
+        .filter(|status| !matches!(status.state, FeatureState::Failed(_)));
+    match status.and_then(|status| status.result.as_deref()) {
+        Some(FeatureResult::Datum(DatumResult::Plane(plane))) => Ok(*plane),
+        _ => Err(DrawingViewError::DatumNotBuilt { name: name() }),
+    }
+}
+
+fn seen_edge_on(plane: &Plane, view: StandardView) -> bool {
+    let (look, _) = view.look_and_up();
+    view != StandardView::Isometric && tolerance::perpendicular(plane.normal(), look)
+}
+
+pub fn edge_on_datums(
+    document: &Document,
+    evaluation: &Evaluation,
+    view: StandardView,
+) -> Vec<FeatureId> {
+    document
+        .features()
+        .map(Feature::id)
+        .filter(|datum| {
+            datum_plane(document, evaluation, *datum).is_ok_and(|plane| seen_edge_on(&plane, view))
+        })
+        .collect()
+}
+
+impl SectionView {
+    pub fn principal_cut(&self, place: ResolvedPlace) -> Option<ResolvedSection> {
+        let normal = self.plane.principal_normal()?;
+        let reference = Plane::new(Point3::ZERO, normal)?;
+        Some(ResolvedSection { reference, place })
+    }
+
+    pub fn reference(
+        &self,
+        document: &Document,
+        evaluation: &Evaluation,
+    ) -> Result<Plane, DrawingViewError> {
+        let SectionPlane::Datum(datum) = self.plane else {
+            return self
+                .principal_cut(ResolvedPlace::Centre)
+                .map(|cut| cut.reference)
+                .ok_or(DrawingViewError::Lines(HiddenLineError::NoLookDirection));
+        };
+        let plane = datum_plane(document, evaluation, datum)?;
+
+        if seen_edge_on(&plane, self.parent) {
+            Ok(plane)
+        } else {
+            Err(DrawingViewError::DatumFacesParent {
+                name: document
+                    .feature(datum)
+                    .map(|feature| feature.name.clone())
+                    .unwrap_or_default(),
+                view: self.parent,
+            })
+        }
+    }
+
+    pub fn resolve(
+        &self,
+        document: &Document,
+        evaluation: &Evaluation,
+        values: &ParameterValues,
+    ) -> Result<ResolvedSection, DrawingViewError> {
+        Ok(ResolvedSection {
+            reference: self.reference(document, evaluation)?,
+            place: self.place.resolve(values)?,
+        })
+    }
+}
+
 enum Side {
     Removed,
     Whole,
@@ -67,16 +172,20 @@ fn bodies_centre(solids: &[&Solid]) -> Option<Point3> {
 
 pub fn cutting_plane(
     section: &SectionView,
-    place: ResolvedPlace,
+    resolved: ResolvedSection,
     solids: &[&Solid],
 ) -> Result<Plane, DrawingViewError> {
-    let (look, _) = section.look_and_up();
-    let axis = section.plane.normal();
-    let position = match place {
-        ResolvedPlace::Centre => bodies_centre(solids).map_or(0.0, |centre| centre.dot(axis)),
+    let (look, _) = resolved.look_and_up(section);
+    let base = resolved.reference.origin();
+    let axis = resolved.reference.normal();
+
+    let position = match resolved.place {
+        ResolvedPlace::Centre => {
+            bodies_centre(solids).map_or(0.0, |centre| (centre - base).dot(axis))
+        }
         ResolvedPlace::Offset(offset) => offset,
     };
-    Plane::new(axis * position, look)
+    Plane::new(base + axis * position, look)
         .ok_or(DrawingViewError::Lines(HiddenLineError::NoLookDirection))
 }
 
@@ -138,13 +247,13 @@ fn cut_face_edges(
 
 fn sectioned(
     section: &SectionView,
-    place: ResolvedPlace,
+    resolved: ResolvedSection,
     solids: &[&Solid],
 ) -> Result<ViewLines, DrawingViewError> {
-    let (look, up) = section.look_and_up();
+    let (look, up) = resolved.look_and_up(section);
 
     let looking = HiddenLineView::new(look, up)?;
-    let cutting = cutting_plane(section, place, solids)?;
+    let cutting = cutting_plane(section, resolved, solids)?;
     let mut whole = Vec::new();
     let mut cut_solids = Vec::new();
 
@@ -179,13 +288,13 @@ fn sectioned(
 
 pub fn section_view(
     section: &SectionView,
-    place: ResolvedPlace,
+    resolved: ResolvedSection,
     solids: &[&Solid],
 ) -> Result<ViewLines, DrawingViewError> {
     if solids.is_empty() {
         return Err(DrawingViewError::NoBodies);
     }
-    panic::catch_unwind(AssertUnwindSafe(|| sectioned(section, place, solids)))
+    panic::catch_unwind(AssertUnwindSafe(|| sectioned(section, resolved, solids)))
         .map_err(|_| DrawingViewError::Panicked)?
 }
 

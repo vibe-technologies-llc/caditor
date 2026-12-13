@@ -32,13 +32,16 @@ taken away. **Add a section view** in the panel adds one, lettered A, B, C and s
 are left out, as ISO 128 advises); a drawing holds up to 23.
 
 - **Cut on** is the front, top, right or left view the cutting plane is seen on as a line.
-- **Plane** is the principal plane the cut runs along: the two that the chosen view sees as a
-  line are offered (on the front view, YZ across X and XY across Z).
-- **Through** cuts through the middle of the drawn bodies, or at an **Offset**: the plane's
-  **Distance** from the origin along its axis, which takes units and parameters like any value.
-  The expression is kept, so the plane follows a parameter edited later; a distance that cannot
-  be worked out (a parameter that fails, a division by zero) is named in the panel and the section
-  is left undrawn until it can.
+- **Plane** is the plane the cut runs along: the two principal planes that the chosen view sees
+  as a line (on the front view, YZ across X and XY across Z), and **Datum plane** when the model
+  has a datum plane that view sees as a line, at any angle. Choosing it cuts along the first such
+  datum plane, exactly through it, and **Datum** picks another.
+- **Through** cuts through the middle of the drawn bodies (parallel to the datum plane, for one),
+  or at an **Offset**: the plane's **Distance** from the origin along its axis, or from the datum
+  plane along its normal, which takes units and parameters like any value. The expression is
+  kept, so the plane follows a parameter edited later; a distance that cannot be worked out (a
+  parameter that fails, a division by zero) is named in the panel and the section is left undrawn
+  until it can.
 - **Look the other way** keeps the bodies on the other side of the plane and looks at them from
   this side.
 
@@ -50,6 +53,12 @@ from the one before it, so neighbouring parts read apart (ISO 128-50). The bodie
 are drawn as in the other views, but without hidden lines, which sections leave out. A plane that
 crosses none of the bodies says so in the panel. When the view a section is cut on is not on the
 sheet, the panel says its cutting line is not drawn.
+
+A section along a datum plane follows the datum: move it, or change what it is placed by, and
+the cut moves with it. When the datum plane is deleted, fails, or is turned so that the view the
+section is cut on no longer sees it as a line, that section alone is left undrawn and the panel
+says why; the other views are drawn as before, and undoing the deletion brings the section back.
+Its view is seen square to the datum plane, with up as near the model's Z as the plane allows.
 
 ## Detail views
 

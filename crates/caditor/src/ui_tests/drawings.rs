@@ -1,10 +1,14 @@
+use std::f64::consts::SQRT_2;
+
 use caditor_document::{
-    Annotation, AnnotationId, Clip, DetailParent, DetailScale, DimensionMeasure, DrawingDimension,
-    DrawingId, DrawingNote, DrawnView, EdgePoint, EdgeSpot, MAX_DRAWINGS, NoteLeader, Projection,
-    ResolvedPlace, ScaleRatio, SectionPlace, SectionPlane, SheetPlan, StandardView,
+    Annotation, AnnotationId, AxisReference, Clip, Datum, DatumPlane, DetailParent, DetailScale,
+    DimensionMeasure, DrawingDimension, DrawingId, DrawingNote, DrawnView, EdgePoint, EdgeSpot,
+    FeatureKind, MAX_DRAWINGS, NoteLeader, PlaneReference, PlaneRotation, PrincipalAxis,
+    PrincipalPlane, Projection, ResolvedPlace, ScaleRatio, SectionPlace, SectionPlane, SheetPlan,
+    StandardView,
 };
-use caditor_expression::Expression;
-use caditor_geometry::{Point2, Vector2};
+use caditor_expression::{Expression, Unit};
+use caditor_geometry::{Point2, Vector2, Vector3};
 use caditor_kernel::EdgeName;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, vec2};
 use tempfile::TempDir;
@@ -13,10 +17,10 @@ use super::{Harness, Wheel, drag_screen, extruded_plate, run_from_palette};
 use crate::{
     commands::Command,
     drawings_panel::{
-        ADD_DETAIL, ADD_SECTION, AT_OFFSET, CENTRE, CHOOSE_A_VIEW, DISTANCE, EXPORT, LAID_OUT,
-        LEAVE_SHEET_VIEW, NEW, NO_ANNOTATIONS, NO_CROPS, NO_DETAILS, NO_SECTIONS, NONE_YET, RENAME,
-        SHEET_IN_VIEW_NOTE, SHEET_TO_PANEL, SHEET_TO_VIEW, TEXT_OFFSET, WORKING, crop_field_id,
-        detail_field_id, offset_field_id,
+        ADD_DETAIL, ADD_SECTION, AT_OFFSET, CENTRE, CHOOSE_A_VIEW, CUT_DATUM, DATUM_PLANE,
+        DELETED_DATUM, DISTANCE, EXPORT, LAID_OUT, LEAVE_SHEET_VIEW, NEW, NO_ANNOTATIONS, NO_CROPS,
+        NO_DETAILS, NO_SECTIONS, NONE_YET, RENAME, SHEET_IN_VIEW_NOTE, SHEET_TO_PANEL,
+        SHEET_TO_VIEW, TEXT_OFFSET, WORKING, crop_field_id, detail_field_id, offset_field_id,
     },
     model::{Action, NoticeKind},
     sheet_canvas::{MOVE_DOWN, MOVE_LEFT, RESET_POSITION, ZOOM_IN},
@@ -257,6 +261,124 @@ fn a_section_view_is_added_in_the_panel_moved_undoably_and_exported_with_the_she
     harness.frame();
 
     assert_eq!(sections(&harness).len(), 1);
+}
+
+fn choose_the_datum_plane(harness: &mut Harness) {
+    harness.click(SectionPlane::Yz.name());
+    harness.frame();
+    harness.click(DATUM_PLANE);
+    harness.frame();
+}
+
+#[test]
+fn a_section_is_cut_along_a_datum_plane_chosen_in_the_panel() {
+    let mut harness = Harness::new();
+
+    extruded_plate(&mut harness);
+
+    let mut transaction = harness.document().transaction("Add plane");
+
+    let slant = transaction.add_feature(
+        "Slant",
+        FeatureKind::Datum(Datum::Plane(DatumPlane {
+            base: PlaneReference::Principal(PrincipalPlane::Yz),
+            rotation: Some(PlaneRotation {
+                axis: AxisReference::Principal(PrincipalAxis::Z),
+                angle: Expression::Measure(45.0, Unit::Degree),
+            }),
+            offset: Expression::Measure(20.0 * SQRT_2, Unit::Millimetre),
+        })),
+    );
+
+    harness.perform(Action::Apply(transaction.finish()));
+    harness.settle();
+    run_from_palette(&mut harness, "New drawing");
+    harness.frame();
+
+    let drawing = harness.document().drawings().drawings[0].id;
+    let sections = |harness: &Harness| {
+        harness
+            .document()
+            .drawing(drawing)
+            .unwrap()
+            .sections
+            .clone()
+    };
+    let cutting = |harness: &Harness| {
+        let job = harness.workspace.drawings.job(&harness.model).unwrap();
+        let (_, outcome) = job
+            .views
+            .iter()
+            .find(|(placed, _)| placed.view == DrawnView::Section('A'))
+            .unwrap();
+        let section = outcome.as_ref().as_ref().unwrap().section.clone().unwrap();
+        (section, job.plan.cutting.len())
+    };
+    let normal = Vector3::new(1.0, 1.0, 0.0) / SQRT_2;
+
+    wait_for_views(&mut harness);
+    harness.click(ADD_SECTION);
+    harness.frame();
+    wait_for_views(&mut harness);
+
+    assert!(!harness.shows(DATUM_PLANE));
+
+    harness.click("Front view");
+    harness.frame();
+    harness.click("Top view");
+    harness.frame();
+
+    let datum_rows = harness.count_shown(CUT_DATUM);
+
+    assert_eq!(sections(&harness)[0].parent, StandardView::Top);
+
+    choose_the_datum_plane(&mut harness);
+
+    let section = sections(&harness)[0].clone();
+
+    assert_eq!(section.plane, SectionPlane::Datum(slant));
+    assert_eq!(
+        section.place.resolve(harness.model.parameters()),
+        Ok(ResolvedPlace::Offset(0.0))
+    );
+    assert_eq!(harness.count_shown(CUT_DATUM), datum_rows + 1);
+
+    wait_for_views(&mut harness);
+
+    let (cut, lines) = cutting(&harness);
+
+    assert!((cut.cutting.origin().dot(normal) - 20.0 * SQRT_2).abs() < 1e-6);
+    assert!((cut.cutting.normal() + normal).length() < 1e-9);
+    assert!(!cut.hatching.is_empty());
+    assert_eq!(lines, 1);
+
+    harness.key(Key::Z, Modifiers::COMMAND);
+    harness.frame();
+    harness.frame();
+
+    assert_eq!(sections(&harness)[0].plane, SectionPlane::Yz);
+    assert_eq!(harness.count_shown(CUT_DATUM), datum_rows);
+
+    choose_the_datum_plane(&mut harness);
+
+    let deletion = harness.document().deletion(&[slant], "Delete plane");
+
+    harness.perform(Action::Apply(deletion));
+    harness.settle();
+    wait_for_views(&mut harness);
+
+    assert_eq!(sections(&harness)[0].plane, SectionPlane::Datum(slant));
+
+    let failed = "The section view A\u{2013}A could not be drawn: the datum plane it cuts along is \
+                  no longer in the model; undo its deletion, or choose another plane.";
+
+    assert!(harness.shows(DELETED_DATUM));
+
+    let over_the_panel = harness.position_of(ADD_SECTION);
+
+    harness.wheel_until_shown(over_the_panel, failed, Wheel::Down);
+
+    assert!(harness.shows(failed));
 }
 
 #[test]

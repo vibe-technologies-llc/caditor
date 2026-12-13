@@ -2077,13 +2077,14 @@ impl Document {
         for body in drawings.bodies() {
             check_storable(body.maker().raw())?;
         }
-        for feature in drawings.callout_features() {
+        for feature in drawings.callout_features().chain(drawings.section_datums()) {
             check_storable(feature.maker().raw())?;
         }
 
         let beyond = drawings
             .bodies()
             .chain(drawings.callout_features())
+            .chain(drawings.section_datums())
             .map(|body| body.maker().raw().saturating_add(1))
             .max()
             .unwrap_or(0);

@@ -1575,7 +1575,8 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   opens a modal (`Workspace::scale_model`, dropped with the session) with the Factor (an expression
   giving a plain number; Enter scales), the Centre (the origin, a datum point or a coordinate system's
   origin, read from the evaluation) and what to Scale (Typed values, or Values and parameters,
-  `ScaledValues`). It builds `Document::scaled` (`scale_model::scaling`) and applies it as one undoable
+  `ScaledValues`). It builds `Document::scaled_in` with the evaluation (`scale_model::scaling`; the
+  evaluation gives a datum section's frame, `drawings.md`) and applies it as one undoable
   change with a notice summing up what changed, what was left to follow parameters, which holes lost
   their standard size and which threads to check; a refusal (no factor, a length, zero or less, 1)
   stays in the dialog as an error callout. While the centre is off principal geometry some features

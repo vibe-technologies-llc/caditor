@@ -343,6 +343,8 @@ pub(crate) struct SectionRecord {
     pub parent: String,
     #[serde(default)]
     pub plane: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub datum: Option<u64>,
     #[serde(default = "centre")]
     pub place: Lenient<PlaceRecord>,
     #[serde(default)]
@@ -378,6 +380,7 @@ fn section_record(section: &SectionView) -> SectionRecord {
         letter: section.letter.to_string(),
         parent: section.parent.key().to_owned(),
         plane: section.plane.key().to_owned(),
+        datum: section.plane.datum().map(FeatureId::raw),
         place: Lenient::Read(match &section.place {
             SectionPlace::Centre => PlaceRecord::Centre,
             SectionPlace::Offset(offset) => place_record(offset),
@@ -682,6 +685,16 @@ fn restored_place(
     }
 }
 
+fn restored_plane(record: &SectionRecord) -> Option<SectionPlane> {
+    if record.plane != SectionPlane::DATUM_KEY {
+        return SectionPlane::from_key(&record.plane);
+    }
+    record
+        .datum
+        .filter(|datum| *datum < FIRST_UNSTORABLE_ID)
+        .map(|datum| SectionPlane::Datum(FeatureId::from_raw(datum)))
+}
+
 fn restored_section(
     record: &SectionRecord,
     taken: &[SectionView],
@@ -708,8 +721,8 @@ fn restored_section(
             ));
             StandardView::Front
         });
-    let plane = SectionPlane::from_key(&record.plane)
-        .filter(|plane| plane.is_edge_on_in(parent))
+    let plane = restored_plane(record)
+        .filter(|plane| plane.may_be_edge_on_in(parent))
         .or_else(|| {
             let fallback = SectionPlane::edge_on_in(parent).next();
 

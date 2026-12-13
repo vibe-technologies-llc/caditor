@@ -38,7 +38,8 @@ use super::{
     configurations::configured_model,
     drawings::{
         parameter_offset_document, with_annotations, with_cropped_views, with_cylinder_diameters,
-        with_detail_views, with_drawings, with_marks, with_placed_views, with_section_views,
+        with_datum_sections, with_detail_views, with_drawings, with_marks, with_placed_views,
+        with_section_views,
     },
     seeds::seed_journal_by_reference,
     selection_sets::sets_of,
@@ -64,7 +65,7 @@ const ENTITY_FLAGS: [&str; 2] = ["construction", "split_from"];
 const SLICE: usize = 512;
 const STEP_PART: &str = include_str!("../../../../fuzz/seeds/step/horn_torus.step");
 
-const KEPT: [(&str, &str); 104] = [
+const KEPT: [(&str, &str); 105] = [
     (
         "journal-1/cropped-views.journal",
         "2031e337af418ef9396112accfbb56e01b6e692ac5f43ded42f4e470182a470e",
@@ -128,6 +129,10 @@ const KEPT: [(&str, &str); 104] = [
     (
         "model-1/section-parameter-offsets.caditor",
         "52c762639902bc4c43c1f340a6a768f0a9fcf7187d2ce958292486c11faf2684",
+    ),
+    (
+        "model-1/section-datums.caditor",
+        "d0009dd215b5ee0d2ab54abb876e44272b143036c335117660ffd1bb7854369f",
     ),
     (
         "journal-1/section-views.journal",
@@ -1309,6 +1314,10 @@ fn corpus_of_this_version() -> Vec<(String, Vec<u8>)> {
             model("section-parameter-offsets"),
             saved(&parameter_offset_sections(), "Section parameter offsets"),
         ),
+        (
+            model("section-datums"),
+            saved(&datum_sections(), "Section datums"),
+        ),
         (parameters("exported"), exported_parameters().into_bytes()),
     ];
 
@@ -2433,6 +2442,13 @@ fn cropped_views_journal() -> Vec<u8> {
 
 fn parameter_offset_sections() -> Document {
     let (mut document, change) = parameter_offset_document();
+
+    document.apply(change).unwrap();
+    document
+}
+
+fn datum_sections() -> Document {
+    let (mut document, change) = with_datum_sections();
 
     document.apply(change).unwrap();
     document

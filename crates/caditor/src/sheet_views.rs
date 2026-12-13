@@ -11,8 +11,8 @@ use std::{
 
 use caditor_document::{
     DetailView, Drawing, DrawingId, DrawingViewError, DrawnBodies, DrawnView, FeatureId,
-    FeatureResult, ParameterValues, ResolvedPlace, SectionView, StandardView, ViewCrop, ViewLines,
-    cropped_view, detail_view, drawing_view, drawn_bodies, section_view,
+    FeatureResult, ResolvedSection, SectionView, StandardView, ViewCrop, ViewLines, cropped_view,
+    detail_view, drawing_view, drawn_bodies, section_view,
 };
 use caditor_geometry::Plane;
 use caditor_kernel::interruptible;
@@ -42,7 +42,7 @@ enum ViewJob {
     Standard(StandardView),
     Section {
         section: SectionView,
-        place: Result<ResolvedPlace, DrawingViewError>,
+        cut: Result<ResolvedSection, DrawingViewError>,
     },
     Detail {
         detail: DetailView,
@@ -126,8 +126,8 @@ fn work_out(key: &ViewKey) -> Result<ViewLines, DrawingViewError> {
         .collect();
     panic::catch_unwind(AssertUnwindSafe(|| match &key.job {
         ViewJob::Standard(view) => drawing_view(*view, &solids),
-        ViewJob::Section { section, place } => match place {
-            Ok(place) => section_view(section, *place, &solids),
+        ViewJob::Section { section, cut } => match cut {
+            Ok(cut) => section_view(section, *cut, &solids),
             Err(error) => Err(error.clone()),
         },
         ViewJob::Detail { detail, parent } => enlarged(detail, parent),
@@ -252,14 +252,14 @@ pub struct DrawingViews {
     done: Vec<(ViewKey, ViewOutcome)>,
 }
 
-fn keys_of(drawing: &Drawing, bodies: &DrawnBodies, values: &ParameterValues) -> Vec<ViewKey> {
+fn keys_of(model: &Model, drawing: &Drawing, bodies: &DrawnBodies) -> Vec<ViewKey> {
     drawing
         .views
         .iter()
         .map(|view| ViewJob::Standard(*view))
         .chain(drawing.sections.iter().map(|section| ViewJob::Section {
             section: section.clone(),
-            place: section.place.resolve(values),
+            cut: section.resolve(model.document(), model.evaluation(), model.parameters()),
         }))
         .map(|job| ViewKey {
             job,
@@ -273,7 +273,7 @@ impl DrawingViews {
         self.poll();
 
         let bodies = drawn_bodies(model.document(), model.evaluation(), drawing);
-        let mut wanted = keys_of(drawing, &bodies, model.parameters());
+        let mut wanted = keys_of(model, drawing, &bodies);
 
         let mut waiting = self.add_details(drawing, &bodies, &mut wanted);
 

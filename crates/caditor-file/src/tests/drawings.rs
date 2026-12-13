@@ -542,6 +542,141 @@ fn section_views_that_cannot_be_read_are_repaired_and_reported() {
     ));
 }
 
+pub(super) fn with_datum_sections() -> (Document, Transaction) {
+    use caditor_document::{Datum, DatumPlane};
+
+    let (mut document, base, _) = solid_model();
+    let mut transaction = document.transaction("Plane");
+
+    let plane = transaction.add_feature(
+        "Middle",
+        FeatureKind::Datum(Datum::Plane(DatumPlane {
+            base: PlaneReference::Principal(PrincipalPlane::Yz),
+            rotation: None,
+            offset: Expression::Measure(3.0, Unit::Millimetre),
+        })),
+    );
+
+    document.apply(transaction.finish()).unwrap();
+
+    let mut drawings = drawings_of(base);
+
+    if let Some(workshop) = drawings.drawings.first_mut() {
+        workshop.sections = vec![
+            SectionView {
+                letter: 'A',
+                parent: StandardView::Front,
+                plane: SectionPlane::Datum(plane),
+                place: SectionPlace::offset(-0.5),
+                reversed: false,
+            },
+            SectionView {
+                letter: 'B',
+                parent: StandardView::Top,
+                plane: SectionPlane::Datum(plane),
+                place: SectionPlace::Centre,
+                reversed: true,
+            },
+            SectionView {
+                letter: 'C',
+                parent: StandardView::Front,
+                plane: SectionPlane::Xy,
+                place: SectionPlace::Centre,
+                reversed: false,
+            },
+        ];
+    }
+
+    let change = Transaction::single(
+        "Datum sections",
+        Edit::SetDrawings {
+            drawings: Box::new(drawings),
+        },
+    );
+    (document, change)
+}
+
+#[test]
+fn a_section_through_a_datum_plane_survives_saving_and_the_journal() {
+    let (mut document, change) = with_datum_sections();
+
+    let undo = document.apply(change.clone()).unwrap();
+
+    let datum = document.drawings().drawings[0].sections[0]
+        .plane
+        .datum()
+        .unwrap();
+    let text = encode(&document).unwrap();
+    let loaded = decode_text(&text);
+    let journaled: format::TransactionRecord =
+        through_binary(&serde_json::to_string(&format::transaction_record(&change)).unwrap());
+    let undone: format::TransactionRecord =
+        through_binary(&serde_json::to_string(&format::transaction_record(&undo)).unwrap());
+
+    assert!(
+        text.contains(&format!("{{\"datum\":{},\"letter\":\"A\"", datum.raw())),
+        "{text}"
+    );
+    assert!(text.contains("\"plane\":\"datum\""), "{text}");
+    assert!(text.contains("{\"letter\":\"C\""), "{text}");
+    assert_eq!(loaded.issues, Vec::<String>::new());
+    assert_eq!(loaded.document, document);
+    assert_eq!(format::restore_transaction(journaled), Some(change));
+    assert_eq!(format::restore_transaction(undone), Some(undo));
+}
+
+#[test]
+fn sections_saved_before_datum_planes_read_on_their_principal_planes() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("corpus/model-1");
+    let bytes = fs::read(folder.join("section-views.caditor")).unwrap();
+    let (document, _, _) = solid_model();
+    let older = r#"{"drawings":{"drawings":[{"id":1,"name":"Shop","size":"a3","orientation":"landscape","projection":"first_angle","views":["front"],"sections":[{"letter":"A","parent":"front","plane":"yz","place":{"offset":2.0}},{"letter":"B","parent":"top","plane":"xz","place":"centre","reversed":true}]}],"next_id":2}}"#;
+    let text = format!("{}\n{older}", encode(&document).unwrap());
+
+    let corpus = decode(&bytes).unwrap();
+    let written = decode_text(&text);
+    let planes = |loaded: &Loaded| -> Vec<SectionPlane> {
+        loaded.document.drawings().drawings[0]
+            .sections
+            .iter()
+            .map(|section| section.plane)
+            .collect()
+    };
+
+    assert_eq!(corpus.issues, Vec::<String>::new());
+    assert_eq!(planes(&corpus), [SectionPlane::Yz, SectionPlane::Xy]);
+    assert_eq!(written.issues, Vec::<String>::new());
+    assert_eq!(planes(&written), [SectionPlane::Yz, SectionPlane::Xz]);
+}
+
+#[test]
+fn a_datum_section_that_cannot_be_read_falls_back_to_a_principal_plane() {
+    let (document, _, _) = solid_model();
+    let drawings = format!(
+        r#"{{"drawings":{{"drawings":[{{"id":1,"name":"Shop","views":["front"],"sections":[{{"letter":"A","parent":"front","plane":"datum"}},{{"letter":"B","parent":"top","plane":"datum","datum":{}}},{{"letter":"C","parent":"front","plane":"datum","datum":40,"place":{{"offset":1.5}}}}]}}],"next_id":2}}}}"#,
+        u64::MAX
+    );
+    let text = format!("{}\n{drawings}", encode(&document).unwrap());
+
+    let loaded = decode_text(&text);
+    let sections = &loaded.document.drawings().drawings[0].sections;
+    let planes: Vec<SectionPlane> = sections.iter().map(|section| section.plane).collect();
+
+    assert_eq!(
+        planes,
+        [
+            SectionPlane::Yz,
+            SectionPlane::Yz,
+            SectionPlane::Datum(FeatureId::from_raw(40))
+        ]
+    );
+    assert_eq!(sections[2].place, SectionPlace::offset(1.5));
+    assert!(loaded.document.next_feature_id() > 40);
+    assert!(issues_mention(&loaded, "The plane of section A\u{2013}A"));
+    assert!(issues_mention(&loaded, "The plane of section B\u{2013}B"));
+    assert!(!issues_mention(&loaded, "The plane of section C\u{2013}C"));
+}
+
 pub(super) fn parameter_offset_document() -> (Document, Transaction) {
     let (document, base, _) = solid_model();
     let offset = document.parse("depth + 2 mm").unwrap();

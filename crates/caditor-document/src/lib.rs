@@ -174,8 +174,8 @@ pub use crate::{
     },
     drawing_fits::{FIT_GRADES, FitLetter, IsoFit, MAX_FIT_SIZE},
     drawing_sections::{
-        HATCH_ANGLES, HATCH_SPACING, ResolvedPlace, cutting_plane, drawn_hatching, hatch_lines,
-        section_view,
+        HATCH_ANGLES, HATCH_SPACING, ResolvedPlace, ResolvedSection, cutting_plane, datum_plane,
+        drawn_hatching, edge_on_datums, hatch_lines, section_view,
     },
     drawing_sheet::{
         PlacedView, SheetMark, SheetPlan, SheetText, TITLE_BLOCK_HEIGHT, TITLE_BLOCK_WIDTH,

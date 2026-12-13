@@ -172,11 +172,14 @@ pub fn scaling(
             }
         })?,
     };
-    let scaled = document.scaled(&ModelScale {
-        factor: factor.value,
-        centre,
-        values: draft.values,
-    })?;
+    let scaled = document.scaled_in(
+        &ModelScale {
+            factor: factor.value,
+            centre,
+            values: draft.values,
+        },
+        model.evaluation(),
+    )?;
     let summary = summary(factor.value, &scaled.summary);
     Ok((scaled.transaction, summary))
 }

@@ -2911,8 +2911,10 @@ fn sheet_lines(
         .iter()
         .map(|view| caditor_document::drawing_view(*view, solids).unwrap())
         .chain(drawing.sections.iter().map(|section| {
-            let place = caditor_document::ResolvedPlace::Offset(20.0);
-            caditor_document::section_view(section, place, solids).unwrap()
+            let cut = section
+                .principal_cut(caditor_document::ResolvedPlace::Offset(20.0))
+                .unwrap();
+            caditor_document::section_view(section, cut, solids).unwrap()
         }))
         .collect()
 }

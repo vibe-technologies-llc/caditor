@@ -877,7 +877,7 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
         drawing.sections.push(SectionView {
             letter: *input.choose(&VIEW_LETTERS)?,
             parent: *input.choose(&StandardView::ALL)?,
-            plane: *input.choose(&SectionPlane::ALL)?,
+            plane: *input.choose(&SectionPlane::PRINCIPAL)?,
             place: if input.arbitrary::<bool>()? {
                 SectionPlace::Centre
             } else {
