@@ -63,7 +63,11 @@ paths:
   with `CADITOR_STARTUP_CHECK=restore` it logs the recovery offer and that the restored document holds
   the edit. The first check uses an untitled document (journal under the state directory); the second
   has the program save a model first (`CADITOR_STARTUP_CHECK=save:<path>`), then checks the journal
-  sits beside it as `.model.caditor.journal` and the restore lands in `model.caditor`. Both scripts
+  sits beside it as `.model.caditor.journal` and the restore lands in `model.caditor`. Clearing the
+  state directory between the save and the edit keeps its `caditor/machine-id`: CI's container has
+  no OS machine id, so the id caditor keeps there is what makes the save's journal this machine's
+  (`file-journal.md`); a new one would make it another computer's, and the edit would wait behind
+  the question about it. Both scripts
   also run alone: without `CADITOR_REQUIRE_DISPLAY`, `check-install.sh` skips the start when Xvfb is
   missing.
 - The `stress` job runs only nightly and on demand (`schedule`, `workflow_dispatch`): the property

@@ -122,8 +122,15 @@ stop() {
 
 fresh_state() {
     XDG_STATE_HOME="$work/state-$label"
+    kept_machine_id="$work/machine-id-$label"
+    if [ -f "$XDG_STATE_HOME/caditor/machine-id" ]; then
+        cp "$XDG_STATE_HOME/caditor/machine-id" "$kept_machine_id"
+    fi
     rm -rf "$XDG_STATE_HOME"
-    mkdir -p "$XDG_STATE_HOME"
+    mkdir -p "$XDG_STATE_HOME/caditor"
+    if [ -f "$kept_machine_id" ]; then
+        cp "$kept_machine_id" "$XDG_STATE_HOME/caditor/machine-id"
+    fi
     export XDG_STATE_HOME
     journals="$XDG_STATE_HOME/caditor/recovery"
 }
