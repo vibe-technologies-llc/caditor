@@ -539,7 +539,8 @@ impl<'a> Tracer<'a> {
                     .into_iter()
                     .filter(|(_, between)| !self.inside(between))
                     .min_by(|a, b| a.0.total_cmp(&b.0))
-                    .map(|(_, between)| between);
+                    .map(|(_, between)| between)
+                    .or_else(|| self.excursion(current, &contact, [direction, next], h));
 
                 Some(Step {
                     contact,
@@ -634,32 +635,102 @@ impl<'a> Tracer<'a> {
         direction: Vector3,
         step: f64,
     ) -> Option<[(f64, Contact); 3]> {
-        let [from_first, from_second] = from.uv;
-        let [to_first, to_second] = to.uv;
-
         let between = |fraction: f64| {
-            let along = from.point.lerp(to.point, fraction);
-            let guess = [
-                from_first.lerp(to_first, fraction),
-                from_second.lerp(to_second, fraction),
-            ];
-            refine_contact(
-                self.surfaces(),
-                guess,
-                Constraint::Plane {
-                    point: along,
-                    normal: direction,
-                },
-            )
-            .filter(|found| {
-                found.point.distance(along) <= MAX_SAGITTA * step
-                    && self.heads_along(found, direction)
-            })
-            .map(|found| (fraction, found))
+            self.chord_contact(from, to, direction, step, fraction)
+                .map(|found| (fraction, found))
         };
         let [middle, early, late] = CHORD_CHECKS;
 
         Some([between(middle)?, between(early)?, between(late)?])
+    }
+
+    fn chord_contact(
+        &self,
+        from: &Contact,
+        to: &Contact,
+        direction: Vector3,
+        step: f64,
+        fraction: f64,
+    ) -> Option<Contact> {
+        let [from_first, from_second] = from.uv;
+        let [to_first, to_second] = to.uv;
+
+        let along = from.point.lerp(to.point, fraction);
+        let guess = [
+            from_first.lerp(to_first, fraction),
+            from_second.lerp(to_second, fraction),
+        ];
+        refine_contact(
+            self.surfaces(),
+            guess,
+            Constraint::Plane {
+                point: along,
+                normal: direction,
+            },
+        )
+        .filter(|found| {
+            found.point.distance(along) <= MAX_SAGITTA * step && self.heads_along(found, direction)
+        })
+    }
+
+    fn excursion(
+        &self,
+        from: &Contact,
+        to: &Contact,
+        headings: [Vector3; 2],
+        step: f64,
+    ) -> Option<Contact> {
+        let chord = from.point.distance(to.point);
+        let [from_heading, to_heading] = headings;
+        let mut deepest: Option<(f64, f64)> = None;
+
+        for ((patch, from_uv), to_uv) in self.patches.iter().zip(from.uv).zip(to.uv) {
+            let surface = patch.surface();
+            let slopes = [
+                uv_direction(&surface.evaluate(from_uv.x, from_uv.y), from_heading) * chord,
+                uv_direction(&surface.evaluate(to_uv.x, to_uv.y), to_heading) * chord,
+            ];
+
+            let coordinates = [
+                (
+                    patch.u_range(),
+                    surface.u_period(),
+                    [from_uv.x, to_uv.x],
+                    slopes.map(|slope| slope.x),
+                ),
+                (
+                    patch.v_range(),
+                    surface.v_period(),
+                    [from_uv.y, to_uv.y],
+                    slopes.map(|slope| slope.y),
+                ),
+            ];
+
+            for (range, period, [start, end], [start_slope, end_slope]) in coordinates {
+                if period.is_some_and(|period| range.length() >= period * (1.0 - PERIOD_SLACK)) {
+                    continue;
+                }
+
+                let shift = start - wrap_into(start, range, period);
+                let slack = parameter_slack(range);
+
+                let (low, high) = (range.start() + shift - slack, range.end() + shift + slack);
+                let end = nearest_turn(end, start, period);
+
+                for (fraction, value) in hermite_peaks([start, end], [start_slope, end_slope]) {
+                    let beyond = (low - value).max(value - high);
+
+                    if beyond > 0.0 && deepest.is_none_or(|(_, known)| beyond > known) {
+                        deepest = Some((fraction, beyond));
+                    }
+                }
+            }
+        }
+
+        let (fraction, _) = deepest?;
+
+        self.chord_contact(from, to, from_heading, step, fraction)
+            .filter(|found| !self.inside(found))
     }
 
     fn touches_between(&self, from: &Contact, to: &Contact, step: f64) -> bool {
@@ -1184,6 +1255,32 @@ impl<'a> Tracer<'a> {
         self.curves.push((curve, bounds));
         Ok(())
     }
+}
+
+fn hermite_peaks(values: [f64; 2], slopes: [f64; 2]) -> impl Iterator<Item = (f64, f64)> {
+    let ([start, end], [start_slope, end_slope]) = (values, slopes);
+
+    let square = 3.0 * (end - start) - 2.0 * start_slope - end_slope;
+    let cube = 2.0 * (start - end) + start_slope + end_slope;
+
+    let discriminant = square * square - 3.0 * cube * start_slope;
+
+    let fractions = if cube == 0.0 {
+        [Some(-start_slope / (2.0 * square)), None]
+    } else if discriminant >= 0.0 {
+        let root = discriminant.sqrt();
+        [
+            Some((-square - root) / (3.0 * cube)),
+            Some((-square + root) / (3.0 * cube)),
+        ]
+    } else {
+        [None, None]
+    };
+    fractions
+        .into_iter()
+        .flatten()
+        .filter(|t| t.is_finite() && *t > 0.0 && *t < 1.0)
+        .map(move |t| (t, start + t * (start_slope + t * (square + t * cube))))
 }
 
 fn set_aside(isolated: &[IsolatedTouch], point: Point3) -> bool {

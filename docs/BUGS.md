@@ -49,10 +49,7 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   difference); the other surveyed seeds not.
   Seeds 4200 to 4330, 4341 to 4367, 4574 to 4600, 4625 to 4651, 4676 to 4703, 4716 to 4743, 4950
   to 5080, 5091 to 5117, 5325 to 5351, 5376 to 5402, 5426 to 5452 and 5466 to 5492 were surveyed
-  since: all combined but 4207, none hung and no boolean took over 5 s. Seeds 4331 to 4340, 4368
-  to 4375, 4601 to 4624, 4652 to 4675, 4704 to 4715, 4744 to 4750, 5081 to 5090, 5118 to 5125,
-  5352 to 5375, 5403 to 5425, 5453 to 5465, 5493 to 5500 and everything beyond 5500 are still
-  unsurveyed. 4207 (a cylinder whose bottom cap's plane passes 9.6e-7 from a cone's apex, `NonManifold`
+  since: all combined but 4207, none hung and no boolean took over 5 s. 4207 (a cylinder whose bottom cap's plane passes 9.6e-7 from a cone's apex, `NonManifold`
   in the union, its intersection `Empty` and its difference the whole cone though the cone's wall
   passes 0.56 inside the cylinder,
   `a_cylinder_cap_passing_a_resolution_from_a_cone_apex_combines`) combines since, as does a block
@@ -60,6 +57,24 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   (`a_block_face_passing_within_the_resolution_of_a_cone_apex_combines`). On that fix seeds 2, 21,
   1398, 1483, 1962 to 1965, 2844, 3717, 4092, 4207 and 4879 were run again and all combine, 4879
   failing only its refused difference; the other surveyed seeds not.
+  Seeds 4331 to 4340, 4368 to 4375, 4601 to 4624, 4652 to 4675, 4704 to 4715, 4744 to 4750, 5081
+  to 5090, 5118 to 5125, 5352 to 5375, 5403 to 5425, 5453 to 5465, 5493 to 5500 and 5501 to 6835
+  were surveyed with the fix for 5838 (so every seed up to 6835 has been surveyed): all combined
+  but 6797, none hung and no boolean took over 5 s (the slowest 1.6 s). 5838 (a torus dipping
+  3.1e-4 under an extruded spline's bottom edge over 0.072, `Split` in every operation on the
+  spline's flat side, `a_torus_dipping_under_an_extruded_spline_bottom_edge_combines`) combines
+  since: a marching step leapt the stretch of the section outside the side face's patch. On that
+  fix seeds 2, 21, 1398, 1483, 1962 to 1965, 2844, 3717, 4092, 4207, 4879 and 5838 were run again
+  and all combine, 4879 failing only its refused difference. 6797 still fails `Open` in every
+  operation, and failed the same before that fix: a frustum (`frustum(4.0, 2.0, 5.0)`) and a torus
+  (`torus(6.0, 2.0)`) turned about (0.8090110112205466, 0.06655389964680736,
+  -0.527159869091713) by 0.2670074279073364 and moved by (-3.471080043966837,
+  -0.1605561313804138, 1.1791300432414547). The frustum's bottom rim lies inside the torus but
+  for 0.02 radians round (3.495, 1.946, 0) to (3.454, 2.017, 0), where it rises at most 3.1e-5
+  out of it; the torus's section with the frustum's wall runs that far above the rim there,
+  leaving on the wall a sliver 0.08 long and at most 3e-5 high between the rim piece and the
+  section piece joining the same two vertices, and the result does not close beside it (site on
+  both operands' face 0 at (3.4747, 1.9815, 3.1e-5)). Seeds beyond 6835 are unsurveyed.
   Tori that nearly coincide are surveyed only down to turns of 1e-5 radians: a torus and its
   copy turned 1e-4 about nine chosen axes, X and Y, and 1e-5 about six more,
   combine (the four `a_torus_and_its_copy_turned_…_combine` tests), as

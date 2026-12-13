@@ -2485,6 +2485,29 @@ fn a_hollow_cuboid_edge_skimming_an_extruded_spline_bottom_combines_or_is_refuse
 }
 
 #[test]
+fn a_torus_dipping_under_an_extruded_spline_bottom_edge_combines() {
+    let spline = crate::fixtures::extruded_spline(5.0);
+    let axis = Vector3::new(
+        -0.2564857751968166,
+        -0.13234339755524704,
+        0.3242928653880184,
+    );
+    let offset = (1.0603182235601771, 0.9236634564630597, -1.2178743472407283);
+
+    let ring = moved(
+        rotated(crate::fixtures::torus(6.0, 2.0), axis, 1.0039946684179486),
+        offset,
+    );
+
+    check_every_operation(
+        "torus dipping under a spline's bottom edge",
+        &spline,
+        &ring,
+        (exact_volume(&spline), 48.0 * PI * PI),
+    );
+}
+
+#[test]
 fn extruded_splines_turned_over_each_other_combine() {
     let first = crate::fixtures::extruded_spline(5.0);
     let axis = Vector3::new(

@@ -279,7 +279,16 @@ paths:
     (`Step::leaves_through`), so a branch never spans a stretch outside its patch: a holed block's
     side cut a torus 1.8e-3 past the side's top edge over 0.17 of the tube's top, a step from one
     side of that stretch landed on a branch already traced beyond it, and the joined branch, clipped
-    to the patch, ran 0.12 along that branch (`Split`).
+    to the patch, ran 0.12 along that branch (`Split`). A stretch outside shorter than a quarter of
+    the step slips between those three, so each bounded coordinate of both patches is also followed
+    across the step as the cubic matching its values and its slopes along the headings at both ends
+    (`excursion`, `hermite_peaks`); where that cubic peaks past the patch's bound, the branch is
+    solved across the chord there, and lying outside it is where the step leaves. A torus dipping
+    3.1e-4 under an extruded spline's bottom edge over 0.072 (survey seed 5838) left the side face's
+    patch, widened 1e-4, from 0.004 to 0.066 along a step of 0.32 starting where the section
+    crosses that edge; the forward march leapt the dip and ran round the whole section to the bound
+    the backward march also ended on, so the face had the section's rising arm twice and failed
+    `Split` in every operation.
   - A branch whose `IntersectionCurve` cannot be refined fails the intersection as `Unrefined`
     (`kernel.md`); the boolean takes its point as the error's site, so the curve is named where it
     strays instead of the solid failing validation. A branch whose contacts collapse to too few
