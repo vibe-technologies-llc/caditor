@@ -46,6 +46,8 @@ paths:
   `every_file_of_a_corpus_is_read_and_reported` read every file there through `read_step_copies`
   (as import does, so no part is lost to the separate-copies cap) and print copies, volumes, notes
   or refusal and time; run it in release against files whose volumes another reader gives.
+  `STEP_CORPUS_BODIES=1` adds a line per distinct body with its face count and volume, so two runs
+  can be compared body by body.
 - Cancellation: `read_step` and `read_step_copies` poll the kernel interrupt (`kernel.md`) before
   parsing, per entity and per style visited while the presentation is read, per representation and
   per parent the placement walk follows (`Structure::placements`), and before each solid, answering
@@ -221,6 +223,12 @@ paths:
   moved along a shallow crossing keeps its edge on that crossing, and ends on the vertices
   themselves (`through_to_its_ends`) except in the faceted build, whose vertices may lie as far as
   the precision off and which keeps the file's curve when the trace misses them.
+- An edge written as a line is, before any trace, the line through its vertices as settled when
+  that lies within a quarter of the resolution of both faces (`straight_between`): along the
+  tangency of a plane and a cylinder (a fillet's side) a corner written a micrometre across it
+  settles up to 1.5e-4 mm along the plane, and the trace of the tangency then zigzags past its ends
+  (`a_line_along_a_tangency_whose_corner_settles_across_it_stays_straight_and_imports_exact`; VZ330
+  "Front", "bottom (1)", "Octopus_Din_Rail v1").
 - Settling keeps the order of an edge's two vertices when the file declares a precision
   (`Topology::keep_vertex_order`, not in the faceted or bent builds, which place vertices their own
   way). Where nearly tangent faces make each of two close vertices slide past the other, so that the
@@ -278,10 +286,16 @@ paths:
   along an edge, with normals within `PARALLEL_ANGLE`, becomes that face's tangent plane at the
   foot of the edge's middle sample, when every sample's foot on the round face lies on that plane
   within a quarter of the resolution and some lies farther off the plane as written (a plane
-  meeting it across along a ruling is left alone). Planes meeting along an edge or at a corner,
-  parallel within `PARALLEL_ANGLE` and apart there by more than a quarter of the resolution, join a
-  group whose planes all become one: a plane already snapped to a round face, else the one the
-  shared edges and corners lie closest to; each other keeps its normal's sense and its own x axis.
+  meeting it across along a ruling is left alone). A plane some round face is tangent to as written
+  (every foot within a quarter of the resolution) is held and moves onto no other's tangent plane:
+  the side of the VZ330's "X motor mount part A" is tangent to three cylinders, two as written and
+  one 6.9e-6 mm off, and moving it onto that one left the other two off, one of them along a
+  2.6e-4 mm arc that then traced off its face; the round face off it is bent onto it instead
+  (`a_flat_face_meeting_one_round_exactly_is_held_and_a_round_just_off_it_is_bent_onto_it`).
+  Planes meeting along an edge or at a corner, parallel within `PARALLEL_ANGLE` and apart there by
+  more than a quarter of the resolution, join a group whose planes all become one: a plane already
+  snapped to a round face, else the one the shared edges and corners lie closest to; each other
+  keeps its normal's sense and its own x axis.
 - A plane's move is the largest distance from the plane as written to the new one over the corners
   of the box its edge samples span in the plane (an overestimate for a turn, exact for a shift); a
   round face's is the largest distance from its feet of its edge samples (thinned evenly to
@@ -315,12 +329,15 @@ paths:
   (`an_edge_along_a_spline_line_with_its_neighbours_feet_just_past_it_within_the_precision_bounds_it`,
   `a_spline_notched_into_an_l_shaped_face_is_bent_onto_it_and_the_l_keeps_its_shape`,
   `a_spline_tangent_to_its_neighbour_micrometres_off_is_bent_onto_it`). An edge meeting a rigid face
-  across is bent too when it runs along a side of a spline, the rigid face its master: a side ending
-  within the precision short of the plane it meets leaves nothing to trace
-  (`a_spline_side_bowing_short_of_the_plane_it_meets_across_is_bent_onto_it`). So is an edge two
-  splines meet across along a side of each, the master by the order below: where they turn tangent
-  towards one end (the ridges of the VZ330's knobs), micrometres between them move their crossing
-  far along, and tracing it from there fails
+  across is bent too when it runs along a line bounding a spline (a side, or an inner line that
+  bounds it as above), the rigid face its master: a side ending within the precision short of the
+  plane it meets leaves nothing to trace, and an inner line is a side once the spline is cut down to
+  its fitted lines, so the crossing lies just past the cut and its trace misses the vertex (VZ330
+  "top (1)", 2e-6 mm; `a_spline_side_bowing_short_of_the_plane_it_meets_across_is_bent_onto_it`,
+  `a_spline_bowing_short_of_the_plane_it_meets_across_along_an_inner_line_is_bent_onto_it`). So is
+  an edge two splines meet across along a bounding line of each, the master by the order below:
+  where they turn tangent towards one end (the ridges of the VZ330's knobs), micrometres between
+  them move their crossing far along, and tracing it from there fails
   (`splines_crossing_along_their_sides_micrometres_apart_are_bent_to_meet`). Every other edge is
   traced after bending with `IntersectionCurve::through`.
 - Rigid faces (every surface but a spline) are always masters. Between two splines the master is the

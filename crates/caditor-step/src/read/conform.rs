@@ -556,22 +556,16 @@ fn role(body: &LooseBody<'_>, study: &Study, rank: &BTreeMap<u64, usize>) -> Rol
     let rigid = |face: u64| spline_of(body.faces.get(&face)).is_none();
 
     if study.angle > TANGENT_ANGLE {
-        let on_side = |face: u64, line: Option<Line>| {
-            spline_of(body.faces.get(&face))
-                .zip(line)
-                .is_some_and(|(spline, line)| domain_bound(spline, line).is_some())
-        };
-
-        return match study.lines {
-            [_, line] if rigid(a) && on_side(b, line) => Role::Bent {
+        return match (rigid(a), rigid(b), study.lines) {
+            (true, false, [_, Some(_)]) => Role::Bent {
                 master: a,
                 slave: b,
             },
-            [line, _] if rigid(b) && on_side(a, line) => Role::Bent {
+            (false, true, [Some(_), _]) => Role::Bent {
                 master: b,
                 slave: a,
             },
-            [first, second] if on_side(a, first) && on_side(b, second) => by_rank(a, b, rank),
+            (false, false, [Some(_), Some(_)]) => by_rank(a, b, rank),
             _ => Role::Traced,
         };
     }

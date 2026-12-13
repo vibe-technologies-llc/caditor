@@ -3054,6 +3054,103 @@ fn a_flat_face_just_off_the_cylinder_it_is_tangent_to_is_moved_onto_it_and_impor
 }
 
 #[test]
+fn a_line_along_a_tangency_whose_corner_settles_across_it_stays_straight_and_imports_exact() {
+    let across = 1e-5;
+    let solid = rounded_block();
+    let text = written("Block", &solid);
+    let corner = text
+        .lines()
+        .find(|line| line.ends_with("=CARTESIAN_POINT('',(10.0,8.0,10.0));"))
+        .map(|line| line.split_once('=').unwrap().0.to_owned())
+        .unwrap();
+
+    let off = with_point_moved(&text, &corner, [0.0, across, 0.0]);
+    let declared = off.replacen("LENGTH_MEASURE(1.E-6)", "LENGTH_MEASURE(1.E-2)", 1);
+
+    let plain = sample(&off);
+    let model = sample(&declared);
+
+    assert!(
+        off.contains("CARTESIAN_POINT('',(10.0,8.00001,10.0))"),
+        "{off}"
+    );
+    assert_eq!(
+        plain.notes,
+        ["1 edge or corner that did not quite meet its faces was moved onto its faces."]
+    );
+    assert!(model.notes.is_empty(), "{:?}", model.notes);
+
+    for read in [&plain.solids[0].solid, &model.solids[0].solid] {
+        assert_eq!(read.faces().count(), solid.faces().count());
+
+        assert_volume(read, fixtures::volume(&solid));
+    }
+}
+
+fn twice_rounded_block() -> caditor_kernel::Solid {
+    use caditor_geometry::{Plane, Point2};
+    use caditor_kernel::ProfileCurve;
+
+    let curves = [
+        ProfileCurve::line(1, Point2::new(0.0, 0.0), Point2::new(8.0, 0.0)),
+        ProfileCurve::arc(
+            2,
+            Point2::new(8.0, 2.0),
+            Point2::new(8.0, 0.0),
+            Point2::new(10.0, 2.0),
+        ),
+        ProfileCurve::line(3, Point2::new(10.0, 2.0), Point2::new(10.0, 8.0)),
+        ProfileCurve::arc(
+            4,
+            Point2::new(8.0, 8.0),
+            Point2::new(10.0, 8.0),
+            Point2::new(8.0, 10.0),
+        ),
+        ProfileCurve::line(5, Point2::new(8.0, 10.0), Point2::new(0.0, 10.0)),
+        ProfileCurve::line(6, Point2::new(0.0, 10.0), Point2::new(0.0, 0.0)),
+    ];
+    fixtures::swept(Plane::XY, &curves, 10.0)
+}
+
+#[test]
+fn a_flat_face_meeting_one_round_exactly_is_held_and_a_round_just_off_it_is_bent_onto_it() {
+    let gap = 3.4e-6;
+    let solid = twice_rounded_block();
+    let text = written("Slab", &solid);
+    let upper = text
+        .lines()
+        .filter(|line| line.contains("=CYLINDRICAL_SURFACE('',"))
+        .map(|line| line.split_once('=').unwrap().0.to_owned())
+        .find(|id| {
+            let placement = arguments(&text, id)[1];
+            coordinates(&text, arguments(&text, placement)[1]) == [8.0, 8.0, 0.0]
+        })
+        .unwrap();
+
+    let off = with_surface_placed(
+        &text,
+        [&format!("{upper}="), "CYLINDRICAL_SURFACE"],
+        [-gap, 0.0, 0.0],
+    );
+    let declared = off.replacen("LENGTH_MEASURE(1.E-6)", "LENGTH_MEASURE(1.E-2)", 1);
+
+    let model = sample(&declared);
+    let read = &model.solids[0].solid;
+
+    assert!(declared.contains("LENGTH_MEASURE(1.E-2)"));
+    assert_eq!(
+        model.notes,
+        [
+            "In “Slab”, 1 curved face was bent by up to 0.0000034 mm so that they meet their \
+          neighbours exactly, within the file's precision of 0.01 mm."
+        ]
+    );
+    assert_eq!(read.faces().count(), solid.faces().count());
+
+    assert_volume(read, fixtures::volume(&solid));
+}
+
+#[test]
 fn a_spline_face_ending_just_short_of_its_neighbours_is_continued_to_meet_them() {
     let short_by = 1e-4;
     let text = box_with_top(|entities| {
@@ -3148,6 +3245,48 @@ fn a_spline_side_bowing_short_of_the_plane_it_meets_across_is_bent_onto_it() {
         text.contains(&format!("#{brep}=MANIFOLD_SOLID_BREP")),
         "{text}"
     );
+    assert_eq!(bent.bent.map(|bending| bending.faces), Some(1));
+
+    assert_volume(&bent.solid, 1000.0);
+}
+
+#[test]
+fn a_spline_bowing_short_of_the_plane_it_meets_across_along_an_inner_line_is_bent_onto_it() {
+    let bow = 1e-4;
+    let text = box_with_top(|entities| {
+        let net: Vec<String> = [[0.0; 3], [10.0, 10.0 - 2.0 * bow, 10.0], [20.0; 3]]
+            .into_iter()
+            .map(|xs| {
+                let row: Vec<String> = xs
+                    .into_iter()
+                    .zip([0.0, 5.0, 10.0])
+                    .map(|(x, y)| {
+                        format!(
+                            "#{}",
+                            entities.point(caditor_geometry::Point3::new(x, y, 10.0))
+                        )
+                    })
+                    .collect();
+                format!("({})", row.join(","))
+            })
+            .collect();
+        entities.add(format!(
+            "B_SPLINE_SURFACE_WITH_KNOTS('',1,2,({}),.UNSPECIFIED.,.F.,.F.,.F.,(2,1,2),(3,3),\
+             (0.,1.,2.),(0.,1.),.UNSPECIFIED.)",
+            net.join(",")
+        ))
+    });
+    let brep = text.matches('\n').count() as u64 - 6;
+
+    let declared = with_precision(&text, "ADVANCED_BREP_SHAPE_REPRESENTATION", brep, "1.E-2");
+
+    let bent = built_with(&declared, brep, super::topology::Healing::Bent).unwrap();
+
+    assert!(
+        text.contains(&format!("#{brep}=MANIFOLD_SOLID_BREP")),
+        "{text}"
+    );
+    assert!(text.contains("(2,1,2),(3,3),(0.,1.,2.),(0.,1.)"), "{text}");
     assert_eq!(bent.bent.map(|bending| bending.faces), Some(1));
 
     assert_volume(&bent.solid, 1000.0);
@@ -3808,6 +3947,19 @@ fn every_file_of_a_corpus_is_read_and_reported() {
                 );
                 for note in &model.notes {
                     println!("    note: {note}");
+                }
+                if std::env::var_os("STEP_CORPUS_BODIES").is_some() {
+                    let mut seen = std::collections::BTreeSet::new();
+                    for copy in &model.copies {
+                        if seen.insert(std::sync::Arc::as_ptr(&copy.solid) as usize) {
+                            println!(
+                                "    body: {} faces={} volume={:.6}",
+                                copy.name,
+                                copy.solid.faces().count(),
+                                fixtures::volume(&copy.solid)
+                            );
+                        }
+                    }
                 }
             }
             Err(error) => println!("ERR {} {:.2}s: {error}", path.display(), elapsed),

@@ -194,16 +194,13 @@ impl<'b, 'a> Snapper<'b, 'a> {
 
     fn tangent_planes(&self) -> BTreeMap<u64, (Plane, f64)> {
         let mut snapped = BTreeMap::new();
+        let mut held = BTreeSet::new();
 
         for ((a, b), meeting) in &self.meetings {
             if !meeting.along_edge {
                 continue;
             }
             for (face, partner) in [(*a, *b), (*b, *a)] {
-                if snapped.contains_key(&face) {
-                    continue;
-                }
-
                 let (Some(plane), Some(master)) = (
                     self.faces.get(&face).and_then(plane_of),
                     self.faces
@@ -213,14 +210,20 @@ impl<'b, 'a> Snapper<'b, 'a> {
                     continue;
                 };
 
-                let Some(tangent) = tangent_plane(&plane, master, &meeting.samples) else {
-                    continue;
-                };
-                if let Some(moved) = self.move_of(face, &tangent) {
-                    snapped.insert(face, (tangent, moved));
+                match tangent_plane(&plane, master, &meeting.samples) {
+                    Some(Tangency::Met) => {
+                        held.insert(face);
+                    }
+                    Some(Tangency::Apart(tangent)) if !snapped.contains_key(&face) => {
+                        if let Some(moved) = self.move_of(face, &tangent) {
+                            snapped.insert(face, (tangent, moved));
+                        }
+                    }
+                    _ => {}
                 }
             }
         }
+        snapped.retain(|face, _| !held.contains(face));
         snapped
     }
 
@@ -685,7 +688,12 @@ fn touches_planes_along_curves(surface: &Surface) -> bool {
     )
 }
 
-fn tangent_plane(plane: &Plane, master: &Surface, shared: &[Point3]) -> Option<Plane> {
+enum Tangency {
+    Met,
+    Apart(Plane),
+}
+
+fn tangent_plane(plane: &Plane, master: &Surface, shared: &[Point3]) -> Option<Tangency> {
     let middle = shared.get(shared.len() / 2)?;
     let touch = master.project(*middle, None);
 
@@ -715,7 +723,11 @@ fn tangent_plane(plane: &Plane, master: &Surface, shared: &[Point3]) -> Option<P
         }
         gap = gap.max(plane.signed_distance(on_master).abs());
     }
-    (gap > CLEAN).then_some(tangent)
+    Some(if gap > CLEAN {
+        Tangency::Apart(tangent)
+    } else {
+        Tangency::Met
+    })
 }
 
 fn reframed(plane: &Plane, through: Point3, normal: Vector3) -> Option<Plane> {

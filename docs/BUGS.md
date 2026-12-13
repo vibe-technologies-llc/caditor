@@ -218,7 +218,7 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   bodies at 0.01 mm, bending makes one of the seven loose bodies exact. Two bend every side but
   leave one traced edge off its face at validation (3.6e-6 and 8.2e-5 mm); one fails tracing an
   end-to-end join of two fillets slanted on both (2.6e-3 rad apart); one has a side that is a pole
-  or seam; one bends a face whose boundary then crosses itself in uv. In the VZ330 assembly 54
+  or seam; one bends a face whose boundary then crosses itself in uv. In the VZ330 assembly 46
   bodies import as facets. The bent build refuses them for these reasons:
   - 15 have a corner of faces with no common point within the resolution, which turning a round
     face there into a spline does not mend. "Part 9 (1)" to "Part 14 (1)" and "Upper bracket" miss
@@ -226,27 +226,25 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
     two spline fillets all meet tangentially; three Raspberry Pi connectors and "powerswitch
     bracket" with its mirror miss their faces by 1.2e-4 to 5e-4 mm; "Component25", "goliath heatsink
     fan duct (1)" and "Goliath long duct" by 5e-4 to 1.2e-3 mm.
-  - 14 keep a traced edge that misses its vertex, tracing having failed across a near tangency:
-    "gantry bottom" and "CPAP duct 15mm" (0.006 mm), "bottom (1)" (2.5e-5 mm), "top (1)" (2e-6 mm,
-    a spline crossing a plane), "X motor mount part A(Mirror)" (6.9e-6 mm). "mount for AWD" has
-    four planes at a corner with no common point, held 4e-7 mm off each, so their lines miss it by
-    1.4e-6 mm.
-  - 3 fail validation with a traced edge off a face after bending: "mount_plate v1" (1.9e-4 mm),
-    "Body1" (8.6e-5 mm) and "X motor mount part A" (1.0e-6 mm), whose edge is a 2.6e-4 mm arc along
-    the tangency of its side plane and the cylinder turned into a spline there. Snapping turns that
-    plane onto the cylinder's tangent plane at the edge as written, 2.6e-4 mm along the tangency,
-    which slides a corner on a second cylinder tangent to the plane 0.0037 mm.
-  - 10 of the "Body6" to "Body67" and "Blades (1)" splines have a target that jumps along a side
-    (up to 0.0035 mm) or a corner off the face it bends onto, as has "CPAP duct 18mm (1)" within
-    3.8e-7 mm.
-  - 5 ("front handle1", "front handle2", "X motor mount part B (top)" and its mirror, "User
-    Library-USB - C") bend a side farther than the precision. In "front handle1" an edge 0.0099 mm
-    off a spline line, inside the precision, is taken as running along it, and a vertex then lies
-    0.01 mm off that side; asking lines to fit within half the precision only moves the refusal to
-    a corner off the face it bends onto.
-  - 3 ("top (1)(Mirror)", "Octopus_Din_Rail v1", "DIN Rail Bracket Heat Insert Version v1") leave a
-    face whose boundary crosses itself; in the first a vertex settles 0.0086 mm from where it is
-    written.
+  - 12: 10 of the "Body6" to "Body67" and "Blades (1)" splines have a target that jumps along a
+    side (up to 0.0035 mm) or a corner off the face it bends onto, and "CPAP duct 18mm (1)" and
+    "CPAP duct 15mm" refit a side that falls short of its targets by 3.8e-7 and 2.3e-7 mm.
+  - 7 keep a traced edge that misses its vertex, tracing having failed across a near tangency:
+    "Bed bearing + screw mount one piece Vz330 v5" (0.0081 mm), "gantry bottom (1)" and its copy
+    (0.006 mm), "PulleyMountRightTop (1)" (0.0021 mm), "Rear sliding mount CPAP 15mm" (2.7e-4 mm),
+    "back plate (1)" (9.8e-6 mm). "mount for AWD" has four planes at a corner with no common point,
+    held 4e-7 mm off each, so their lines miss it by 1.4e-6 mm.
+  - 6 ("front handle1", "front handle2", "X motor mount part B (top)" and its mirror, "User
+    Library-USB - C", "Rear sliding mount CPAP 18mm") bend a side farther than the precision. In
+    "front handle1" an edge 0.0099 mm off a spline line, inside the precision, is taken as running
+    along it, and a vertex then lies 0.01 mm off that side; asking lines to fit within half the
+    precision only moves the refusal to a corner off the face it bends onto.
+  - 3 ("Body1" of 3.76 mm³, "mount_plate v1", "DIN Rail Bracket Heat Insert Version v1") bend and
+    trace every edge but leave a face whose boundary crosses itself when meshed. In "Body1" a plane
+    strip 0.01 mm wide between a cylinder and a fillet ends in crescents, where a torus's circle and
+    a bent spline side leave a corner tangent to each other, and the boundary crosses itself at the
+    tip there and on seven other faces; "mount_plate v1" fails so on a cylinder in the extended
+    build too, unbent.
   - "Micro Switch" and its copy settle the two vertices of each of four edges onto one point;
     merging them (`step-read.md`) leaves a face whose boundary encloses no area, which would have
     to be left out with them. "Lead Screw lower bracket" has two edges overlapping along a side.

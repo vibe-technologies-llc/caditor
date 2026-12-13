@@ -7,8 +7,8 @@ use caditor_expression::format_decimals;
 use caditor_geometry::{Aabb, Plane, Point2, Point3, Vector3, larger};
 use caditor_kernel::{
     BSpline, BuildError, Circle, CrossingCheck, Curve, EdgeId, FaceId, FaceMesh, FacetedError,
-    IntersectionCurve, Interval, LINEAR_RESOLUTION, MeshQuality, PlaneSurface, Sense, ShellId,
-    Solid, SolidBuilder, Surface, TriangleMesh, VertexId, faceted_solids,
+    IntersectionCurve, Interval, LINEAR_RESOLUTION, Line, MeshQuality, PlaneSurface, Sense,
+    ShellId, Solid, SolidBuilder, Surface, TriangleMesh, VertexId, faceted_solids,
     mass_properties_tessellating,
 };
 
@@ -1453,6 +1453,11 @@ impl<'g, 'a> Topology<'g, 'a> {
 
             return healed_seam(only, &samples, [from, to], start == end).map(|seam| (seam, gap));
         };
+
+        if let Some(straight) = straight_between(curve, [from, to], surfaces) {
+            return Some((straight, gap));
+        }
+
         let (moved_start, moved_end) = (
             from - curve.point(interval.start()),
             to - curve.point(interval.end()),
@@ -1599,6 +1604,27 @@ fn restarted_at_vertex(curve: Curve, vertex: Point3) -> Curve {
         Some(restarted) => Curve::BSpline(restarted),
         None => curve,
     }
+}
+
+fn straight_between(
+    curve: &Curve,
+    [from, to]: [Point3; 2],
+    surfaces: &[Surface],
+) -> Option<(Curve, Interval)> {
+    let Curve::Line(_) = curve else {
+        return None;
+    };
+    let line = Line::through(from, to).ok()?;
+    let length = Interval::new(0.0, from.distance(to))?;
+
+    let samples: Vec<Point3> = length
+        .split(CHECK_SAMPLES)
+        .map(|parameter| line.point(parameter))
+        .collect();
+    surfaces
+        .iter()
+        .all(|surface| farthest(surface, &samples) <= CLEAN)
+        .then_some((Curve::Line(line), length))
 }
 
 fn faceted_allowance(precision: f64) -> f64 {
