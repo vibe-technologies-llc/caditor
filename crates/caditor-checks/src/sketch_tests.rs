@@ -9,7 +9,7 @@ use caditor_geometry::Plane;
 use caditor_sketch::{Constraint, Entity, FitSpacing, Sketch, SplineKind, fuzzing::measure_work};
 
 use crate::{
-    seeded::{for_each_case, replay_case},
+    seeded::{cases, for_each_case, replay_case},
     sketch::{no_parameters, regraded, sketch},
     sketch_edit::{EditKind, Tally, edited_sketch},
 };
@@ -25,7 +25,7 @@ const SPLIT_SEARCH_WORK: usize = 4_000_000;
 const OFFSET_CROSSINGS_WORK: usize = 4_000_000;
 const MOST_SPAN_RATIO: f64 = 9_007_199_254_740_992.0;
 const KNOT_SPAN_CASES: u64 = 30_000;
-const FEWEST_KNOTTED: usize = 30;
+const FEWEST_KNOTTED: u64 = 30;
 
 fn has_a_closed_spaced_spline_through_one_point_twice(sketch: &Sketch) -> bool {
     sketch.entities().any(|(_, entity)| match entity {
@@ -221,7 +221,8 @@ fn knot_spans(sketch: &Sketch) -> Vec<(bool, Vec<f64>)> {
 
 #[test]
 fn every_knotted_spline_drawn_has_spans_a_sketch_can_hold() {
-    let mut knotted = 0;
+    let fewest = FEWEST_KNOTTED.saturating_mul(cases(KNOT_SPAN_CASES)) / KNOT_SPAN_CASES;
+    let mut knotted: u64 = 0;
 
     for_each_case("knot spans", KNOT_SPAN_CASES, |_, input| {
         let Ok(drawn) = sketch(input, Plane::XY) else {
@@ -242,7 +243,7 @@ fn every_knotted_spline_drawn_has_spans_a_sketch_can_hold() {
     });
 
     assert!(
-        knotted >= FEWEST_KNOTTED,
+        knotted >= fewest,
         "only {knotted} knotted splines drawn, so the generators no longer reach enough"
     );
 }

@@ -24,7 +24,9 @@ and a new `Edit` or `FeatureKind` fails to compile in one place (`ci.md`).
   checked after every step, not once at the end, so the failure names the step that broke it.
 - Random bytes reach few bodies, so each suite counts what it reached and fails below a floor
   (`FEWEST_BODIES_*`): a generator change that stops producing bodies fails the suite instead of
-  letting it pass on empty documents.
+  letting it pass on empty documents. A suite whose default runs more cases than the stress job's
+  `CADITOR_CASES` (the knot spans' 30,000) scales its floor by the cases it ran, so fewer cases
+  never fail it for reaching less.
 - Properties of `document_tests.rs` (after the random steps, a pass doubles the numeric part of up to
   `MOST_PERTURBED` parameters and compares again, since editing a value is what the cache keys must
   follow):
