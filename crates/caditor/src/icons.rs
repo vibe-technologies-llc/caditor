@@ -7,7 +7,7 @@ use egui_phosphor::regular as phosphor;
 use crate::{
     analysis::AnalysisCommand,
     body_snap::BodyItem,
-    commands::{CameraMove, Command, WindowStep},
+    commands::{CameraMove, Command, ViewTurn, WindowStep},
     display_style::DisplayStyle,
     editing::Tool,
     icon_font,
@@ -349,6 +349,7 @@ pub fn command(command: Command) -> &'static str {
         Command::ChooseBackdrop => SKY_PICTURE,
         Command::Style(_) => phosphor::CUBE_TRANSPARENT,
         Command::Camera(camera) => camera_move(camera),
+        Command::Turn(turn) => view_turn(turn),
         Command::Window(step) => window_step(step),
         Command::HighlightNext => phosphor::ARROW_RIGHT,
         Command::HighlightPrevious => phosphor::ARROW_LEFT,
@@ -631,6 +632,17 @@ fn camera_move(camera: CameraMove) -> &'static str {
         }
         CameraMove::ZoomIn => phosphor::MAGNIFYING_GLASS_PLUS,
         CameraMove::ZoomOut => phosphor::MAGNIFYING_GLASS_MINUS,
+    }
+}
+
+fn view_turn(turn: ViewTurn) -> &'static str {
+    match turn {
+        ViewTurn::Left => phosphor::CARET_CIRCLE_LEFT,
+        ViewTurn::Right => phosphor::CARET_CIRCLE_RIGHT,
+        ViewTurn::Up => phosphor::CARET_CIRCLE_UP,
+        ViewTurn::Down => phosphor::CARET_CIRCLE_DOWN,
+        ViewTurn::Clockwise => phosphor::ARROW_CLOCKWISE,
+        ViewTurn::CounterClockwise => phosphor::ARROW_COUNTER_CLOCKWISE,
     }
 }
 

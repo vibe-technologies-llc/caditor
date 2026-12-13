@@ -2,7 +2,7 @@ use egui::{Key, Modifiers, Pos2, Rect, accesskit::Role};
 
 use super::{Harness, feature_named};
 use crate::{
-    commands::Command,
+    commands::{Command, ViewTurn},
     model::Action,
     preferences::{PreferenceChange, PreferencesCommand, PreferencesTab},
 };
@@ -64,8 +64,14 @@ fn is_undersized(rect: Rect) -> bool {
     rect.width() < LEAST_TARGET || rect.height() < LEAST_TARGET
 }
 
+fn has_an_equivalent_command(target: &Target) -> bool {
+    ViewTurn::ALL
+        .into_iter()
+        .any(|turn| Command::Turn(turn).title() == target.name)
+}
+
 fn fails_target_size(target: &Target, all: &[Target]) -> bool {
-    if !is_undersized(target.rect) {
+    if !is_undersized(target.rect) || has_an_equivalent_command(target) {
         return false;
     }
 

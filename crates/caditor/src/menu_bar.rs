@@ -10,7 +10,8 @@ use crate::{
     analysis::AnalysisCommand,
     appearance::{self, BORDER_WIDTH, CONTROL_HEIGHT, SPACE_M, SPACE_S, WIDGET_RADIUS},
     commands::{
-        self, CameraMove, Command, CommandFrame, Keymap, Offer, Scope, StandardView, WindowStep,
+        self, CameraMove, Command, CommandFrame, Keymap, Offer, Scope, StandardView, ViewTurn,
+        WindowStep,
     },
     display_style::DisplayStyle,
     editing::{SketchEditing, Tool},
@@ -859,6 +860,8 @@ impl Menus<'_> {
                 "Camera",
                 |ui| {
                     self.items(ui, CameraMove::ALL.map(Command::Camera));
+                    ui.separator();
+                    self.items(ui, ViewTurn::ALL.map(Command::Turn));
                 },
             );
             submenu(

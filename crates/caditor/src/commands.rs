@@ -220,6 +220,7 @@ pub enum Command {
     NormalPanel,
     View(StandardView),
     Camera(CameraMove),
+    Turn(ViewTurn),
     Window(WindowStep),
     Filter(SelectionFilter),
     SketchFilter(SketchSelectionFilter),
@@ -663,6 +664,42 @@ impl CameraMove {
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ViewTurn {
+    Left,
+    Right,
+    Up,
+    Down,
+    Clockwise,
+    CounterClockwise,
+}
+
+all_variants!(ViewTurn: Left, Right, Up, Down, Clockwise, CounterClockwise);
+
+impl ViewTurn {
+    fn id(self) -> &'static str {
+        match self {
+            Self::Left => "view.turn_left",
+            Self::Right => "view.turn_right",
+            Self::Up => "view.turn_up",
+            Self::Down => "view.turn_down",
+            Self::Clockwise => "view.roll_clockwise",
+            Self::CounterClockwise => "view.roll_counter_clockwise",
+        }
+    }
+
+    fn title(self) -> &'static str {
+        match self {
+            Self::Left => "Turn the view to the left",
+            Self::Right => "Turn the view to the right",
+            Self::Up => "Turn the view up",
+            Self::Down => "Turn the view down",
+            Self::Clockwise => "Roll the view clockwise",
+            Self::CounterClockwise => "Roll the view counter-clockwise",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
 pub enum WindowStep {
     MoveLeft,
     MoveRight,
@@ -778,6 +815,7 @@ macro_rules! plain_commands {
             | Command::Constraint(_)
             | Command::View(_)
             | Command::Camera(_)
+            | Command::Turn(_)
             | Command::Window(_)
             | Command::Filter(_)
             | Command::SketchFilter(_)
@@ -1112,6 +1150,7 @@ impl Command {
             .chain(ConstraintTool::ALL.into_iter().map(Self::Constraint))
             .chain(StandardView::ALL.into_iter().map(Self::View))
             .chain(CameraMove::ALL.into_iter().map(Self::Camera))
+            .chain(ViewTurn::ALL.into_iter().map(Self::Turn))
             .chain(WindowStep::ALL.into_iter().map(Self::Window))
             .chain(SelectionFilter::ALL.into_iter().map(Self::Filter))
             .chain(
@@ -1342,6 +1381,7 @@ impl Command {
                 StandardView::Left => "view.left",
             },
             Self::Camera(camera) => camera.id(),
+            Self::Turn(turn) => turn.id(),
             Self::Window(step) => step.id(),
             Self::HighlightNext => "view.highlight_next",
             Self::HighlightPrevious => "view.highlight_previous",
@@ -1694,6 +1734,7 @@ impl Command {
             Self::View(StandardView::Isometric) => "Isometric view",
             Self::View(view) => return format!("View from the {}", view.name()),
             Self::Camera(camera) => camera.title(),
+            Self::Turn(turn) => turn.title(),
             Self::Window(step) => step.title(),
             Self::Filter(filter) => filter.title(),
             Self::SketchFilter(filter) => filter.title(),
@@ -1891,6 +1932,21 @@ impl Command {
                 "rubber band zoom",
             ],
             Self::View(StandardView::Isometric) => &["home", "default view"],
+            Self::Turn(ViewTurn::Left | ViewTurn::Right | ViewTurn::Up | ViewTurn::Down) => &[
+                "quarter turn",
+                "next face",
+                "neighbouring face",
+                "adjacent face",
+                "rotate view",
+                "view cube arrow",
+            ],
+            Self::Turn(ViewTurn::Clockwise | ViewTurn::CounterClockwise) => &[
+                "quarter turn",
+                "rotate view",
+                "spin",
+                "twist",
+                "view cube arrow",
+            ],
             Self::ToggleCosmeticThreads => &[
                 "thread",
                 "modelled thread",
@@ -2268,6 +2324,7 @@ impl Command {
             | Self::NormalPanel
             | Self::View(_)
             | Self::Camera(_)
+            | Self::Turn(_)
             | Self::Window(_)
             | Self::Filter(_)
             | Self::SketchFilter(_)
@@ -2612,6 +2669,7 @@ impl Command {
             Self::View(view) => vec![KeyboardShortcut::new(Modifiers::ALT, view.key())],
             Self::Camera(camera) => vec![camera.shortcut()],
             Self::Window(step) => vec![step.shortcut()],
+            Self::Turn(_) => Vec::new(),
             Self::HighlightNext => vec![plain(Key::N)],
             Self::HighlightPrevious => vec![alt_shift(Key::N)],
             Self::ActivateHighlighted => vec![plain(Key::Space)],

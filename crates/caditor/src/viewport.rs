@@ -36,7 +36,9 @@ use crate::{
     clipboard,
     comb::CombDrawing,
     combine_tools,
-    commands::{self, CameraMove, Command, CommandFrame, Keymap, Pasted, Reason, StandardView},
+    commands::{
+        self, CameraMove, Command, CommandFrame, Keymap, Pasted, Reason, StandardView, ViewTurn,
+    },
     delete_face_tools, dimensioning,
     display::Displayed,
     display_picker,
@@ -4866,6 +4868,11 @@ impl ViewportState {
                 self.nudge(step);
             }
         }
+        for turn in ViewTurn::ALL {
+            if commands.available(Command::Turn(turn)) {
+                self.turn_view(turn);
+            }
+        }
         if commands.available(Command::ToggleGlyphs) {
             self.glyphs_shown = !self.glyphs_shown;
             if !self.glyphs_shown {
@@ -6008,6 +6015,10 @@ impl ViewportState {
         };
 
         self.keyboard_highlight = highlightable.get(next).copied();
+    }
+
+    fn turn_view(&mut self, turn: ViewTurn) {
+        self.go_to(look_at::turned(&self.camera.destination(), turn));
     }
 
     fn nudge(&mut self, step: CameraMove) {
@@ -7439,9 +7450,17 @@ impl ViewportState {
             fit_hover: &key_hints.fit,
             home_hover: &key_hints.home,
             view_keys: &view_keys,
+            turn_hovers: &key_hints.turns,
         };
+        let heading = self.camera.destination().orientation;
+
         let acted = if self.view_cube_shown {
-            view_cube::show(ui, (rect, self.cube_placement), orientation, &texts)
+            view_cube::show(
+                ui,
+                (rect, self.cube_placement),
+                (orientation, heading),
+                &texts,
+            )
         } else {
             None
         };
@@ -7459,6 +7478,7 @@ impl ViewportState {
                 }
             }
             Some(CubeAction::Orbit(drag)) => self.orbit_with_cube(rect, drag),
+            Some(CubeAction::Turn(turn)) => self.turn_view(turn),
             Some(CubeAction::Fit) => self.fit_requested = Some(FitAsked::ByUser),
             Some(CubeAction::Home) => self.look_from(StandardView::Isometric, home),
             None => {}
@@ -9003,6 +9023,7 @@ struct KeyHints {
     fit: String,
     home: String,
     views: Vec<(StandardView, String)>,
+    turns: Vec<(ViewTurn, String)>,
     reverse: Option<KeyHint>,
     chain_arc: Option<String>,
     sides: Option<KeyHint>,
@@ -9072,6 +9093,13 @@ impl KeyHints {
             views: StandardView::ALL
                 .into_iter()
                 .filter_map(|view| Some((view, commands.keys(Command::View(view))?)))
+                .collect(),
+            turns: ViewTurn::ALL
+                .into_iter()
+                .map(|turn| {
+                    let command = Command::Turn(turn);
+                    (turn, commands.with_keys(command, &command.title()))
+                })
                 .collect(),
             reverse: commands
                 .keys(Command::ReverseArc)

@@ -238,14 +238,42 @@ paths:
   keys step to the neighbouring target. A primary drag orbits like a right-drag
   (`CubeAction::Orbit`). Fit all (Fit selection when something is selected) under it is a canvas
   control (`canvas::button`) and left of it `canvas::icon_button` "Isometric view" goes to Isometric
-  as Alt+0 does (right of it in a left corner); `CubePlacement::area` covers both. Preferences ›
-  Appearance › In the 3D view can hide the cube with both buttons (`ViewDetails::view_cube`,
-  `ViewportState::view_cube_shown`), leaving their commands; the overlays then keep clear of an
-  empty corner (`ViewportState::cube_area`). The axis triad stays. The same section sizes it
-  (`view.view_cube_size`: `CubeSize` small 80, standard 104, large 136 points; Fit all keeps the
-  standard width) and puts it in any corner (`view.view_cube_corner`: `Corner`), both in
-  `ViewDetails::cube`, read leniently; the default is the standard size at the top right, laid out
-  exactly as before.
+  as Alt+0 does (right of it in a left corner); Fit all is centred under the cube, moved in from
+  the view's edge when wider than the cube and its arrows.
+- Arrows around the view cube run the view turns (`Command::Turn`, `commands::ViewTurn`,
+  `CubeAction::Turn`), each a focusable button named and hovered with its command's title (and keys
+  once bound). Two curved arrows (`RollArrow`, a painted open circle with its gap upward) beside
+  the cube's upper corners roll the view a quarter turn, the left one counter-clockwise and the
+  right one clockwise, and always show, rolling being meaningful from any view; they stay at the
+  top in every corner, so nothing mirrors but the house button. Four triangles above, below, left
+  and right of the cube turn it a quarter turn to the neighbouring face that way, and show only
+  while the view is heading square on to a face (`looks_square_at_a_face` on the camera's
+  destination, so they stay through the turn they started and a second click carries on). All are
+  painted shapes, never glyphs, in the chrome's `muted` colour, `hovered` while hovered, pressed
+  or focused, over a `panel`-coloured halo `ARROW_HALO` wide, so a body behind never hides them;
+  both colours hold 3:1 against every canvas and the halo
+  (`the_arrows_stand_out_from_every_canvas_and_their_halo_at_rest_and_lit`). The triangles sit
+  inside the cube's square, in the band between a face seen square on (`PROJECTION_SCALE` of the
+  side from the centre) and the square's edge, where nothing of the cube is drawn while they show;
+  that band is under 24 points deep for the small and standard sizes. The curved arrows' targets
+  are `ROLL_TARGET` (16 points) square, no higher than the cube's top and outside the widest the
+  cube can be drawn in any orientation (√3 × `PROJECTION_SCALE` of the side), so they never cover a
+  cube target. Both are smaller than 24 points beside the cube's own target, which `ux.md` allows
+  since each is a View menu and palette command (`conformance::has_an_equivalent_command`). So the
+  cube grows no taller with its arrows and only a few points wider (`CubePlacement::ring_rect`, the
+  union of the cube and every arrow target), which keeps the start card fitting and the prompt
+  band beside a top cube wide enough at 200%; 24-point roll targets would push the band's prompt
+  into the pointer labels there (`readouts_in_a_short_sketch_view_give_way_to_the_prompt`).
+  `CubePlacement::area` covers the ring and both buttons
+  (`every_size_and_corner_keeps_the_cube_and_its_buttons_inside_the_view_in_its_corner` checks
+  every arrow inside it, apart and clear of the buttons, at every size and corner). Preferences ›
+  Appearance › In the 3D view can hide the cube with its arrows and both buttons
+  (`ViewDetails::view_cube`, `ViewportState::view_cube_shown`), leaving their commands; the
+  overlays then keep clear of an empty corner (`ViewportState::cube_area`). The axis triad stays.
+  The same section sizes it (`view.view_cube_size`: `CubeSize` small 80, standard 104, large 136
+  points; Fit all keeps the standard width) and puts it in any corner (`view.view_cube_corner`:
+  `Corner`), both in `ViewDetails::cube`, read leniently; the default is the standard size at the
+  top right.
 
 ## Widgets
 

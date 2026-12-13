@@ -1,13 +1,15 @@
+use std::f32::consts::{FRAC_PI_2, PI};
+
 use caditor_geometry::{Rotation3, Vector3};
 use egui::{
-    Align2, CursorIcon, EventFilter, Key, PointerButton, Pos2, Rect, Role, Sense, Shape, Stroke,
-    Ui, Vec2, WidgetInfo, pos2, vec2,
+    Align2, Color32, CursorIcon, EventFilter, Key, PointerButton, Pos2, Rect, Response, Role,
+    Sense, Shape, Stroke, Ui, Vec2, WidgetInfo, pos2, vec2,
 };
 
 use crate::{
     appearance::{FOCUS_GAP, SPACE_SM},
     canvas,
-    commands::Command,
+    commands::{Command, ViewTurn},
     icons,
     scene_palette::{self, ScenePalette},
     selection::Axis,
@@ -38,6 +40,33 @@ const TRIAD_LABEL_REACH: f32 = 1.35;
 const TRIAD_LABEL_ROOM: f32 = 8.0;
 const TRIAD_STROKE: f32 = 2.0;
 const TRIAD_HALO: f32 = 1.0;
+const ARROW_TARGET: f32 = 24.0;
+const TURN_TARGET_LENGTH: f32 = 32.0;
+const TURN_BASE: f32 = 14.0;
+const TURN_DEPTH: f32 = 8.0;
+const ROLL_TARGET: f32 = 16.0;
+const ROLL_RADIUS: f32 = 5.5;
+const ROLL_SWEEP: f32 = 1.4 * PI;
+const ROLL_GAP_TOWARD: f32 = FRAC_PI_2;
+const ROLL_CLEARANCE: f32 = 2.0;
+const ROLL_STEPS: usize = 24;
+const ROLL_WIDTH: f32 = 2.0;
+const ROLL_HEAD_LENGTH: f32 = 5.0;
+const ROLL_HEAD_HALF_WIDTH: f32 = 3.5;
+const ARROW_HALO: f32 = 1.0;
+const SQUARE_ON_SLACK: f64 = 1e-6;
+
+const TURNS: [(ViewTurn, Vec2); 4] = [
+    (ViewTurn::Up, vec2(0.0, -1.0)),
+    (ViewTurn::Left, vec2(-1.0, 0.0)),
+    (ViewTurn::Right, vec2(1.0, 0.0)),
+    (ViewTurn::Down, vec2(0.0, 1.0)),
+];
+
+const ROLLS: [(ViewTurn, f32, f32); 2] = [
+    (ViewTurn::CounterClockwise, -1.0, 1.0),
+    (ViewTurn::Clockwise, 1.0, -1.0),
+];
 
 struct Face {
     normal: Vector3,
@@ -101,6 +130,7 @@ const ARROWS: [(Key, Vec2); 4] = [
 pub enum CubeAction {
     LookFrom(Vector3),
     Orbit(Vec2),
+    Turn(ViewTurn),
     Fit,
     Home,
 }
@@ -110,9 +140,17 @@ pub struct CubeTexts<'a> {
     pub fit_hover: &'a str,
     pub home_hover: &'a str,
     pub view_keys: &'a [(Vector3, String)],
+    pub turn_hovers: &'a [(ViewTurn, String)],
 }
 
 impl CubeTexts<'_> {
+    fn turn_hover(&self, turn: ViewTurn) -> String {
+        self.turn_hovers
+            .iter()
+            .find(|(each, _)| *each == turn)
+            .map_or_else(|| Command::Turn(turn).title(), |(_, hover)| hover.clone())
+    }
+
     fn hover(&self, direction: Vector3) -> String {
         let name = view_name(direction);
         let toward = direction.normalize_or_zero();
@@ -238,24 +276,94 @@ impl CubePlacement {
         }
     }
 
-    fn cube_rect(self, viewport: Rect) -> Rect {
-        let side = self.side();
+    fn face_half(self) -> f32 {
+        PROJECTION_SCALE * self.side()
+    }
+
+    fn widest_drawing(self) -> f32 {
+        3f32.sqrt() * PROJECTION_SCALE * self.side()
+    }
+
+    fn turn_rect_at(self, centre: Pos2, toward: Vec2) -> Rect {
+        let half = self.side() / 2.0;
+        let band = half - self.face_half();
+        let depth = band.min(ARROW_TARGET);
+        let reach = self.face_half() + band / 2.0;
+        let size = if toward.x == 0.0 {
+            vec2(TURN_TARGET_LENGTH, depth)
+        } else {
+            vec2(depth, TURN_TARGET_LENGTH)
+        };
+        Rect::from_center_size(centre + toward * reach, size)
+    }
+
+    fn roll_rect_at(self, centre: Pos2, sideways: f32) -> Rect {
+        let above = self.side() / 2.0 - ROLL_TARGET;
+        let widest = self.widest_drawing();
+
+        let beside = (widest * widest - above * above).max(0.0).sqrt() + ROLL_CLEARANCE;
+        let inner = centre + vec2(sideways * beside, -above);
+        Rect::from_two_pos(inner, inner + vec2(sideways * ROLL_TARGET, -ROLL_TARGET))
+    }
+
+    fn ring_at(self, centre: Pos2) -> Rect {
+        let cube = Rect::from_center_size(centre, Vec2::splat(self.side()));
+        TURNS
+            .iter()
+            .map(|(_, toward)| self.turn_rect_at(centre, *toward))
+            .chain(
+                ROLLS
+                    .iter()
+                    .map(|(_, sideways, _)| self.roll_rect_at(centre, *sideways)),
+            )
+            .fold(cube, Rect::union)
+    }
+
+    fn ring_rect(self, viewport: Rect) -> Rect {
+        let size = self.ring_at(Pos2::ZERO).size();
         let controls = canvas::BUTTON_HEIGHT + FIT_BUTTON_GAP;
         let corner = self.corner.point(viewport);
 
         let top = if self.corner.is_top() {
             corner.y
         } else {
-            corner.y - side - controls
+            corner.y - size.y - controls
         };
-        Rect::from_min_size(pos2(self.column(viewport, side), top), vec2(side, side))
+        Rect::from_min_size(pos2(self.column(viewport, size.x), top), size)
+    }
+
+    fn cube_centre(self, viewport: Rect) -> Pos2 {
+        self.ring_rect(viewport).min - self.ring_at(Pos2::ZERO).min.to_vec2()
+    }
+
+    fn cube_rect(self, viewport: Rect) -> Rect {
+        Rect::from_center_size(self.cube_centre(viewport), Vec2::splat(self.side()))
+    }
+
+    fn turn_rect(self, viewport: Rect, toward: Vec2) -> Rect {
+        self.turn_rect_at(self.cube_centre(viewport), toward)
+    }
+
+    fn roll_rect(self, viewport: Rect, sideways: f32) -> Rect {
+        self.roll_rect_at(self.cube_centre(viewport), sideways)
+    }
+
+    fn roll_arrow(self, viewport: Rect, sideways: f32, sense: f32) -> RollArrow {
+        RollArrow::around(self.roll_rect(viewport, sideways).center(), sense)
     }
 
     fn fit_rect(self, viewport: Rect) -> Rect {
-        let cube = self.cube_rect(viewport);
+        let ring = self.ring_rect(viewport);
         let width = self.fit_width();
+        let centred = self.cube_centre(viewport).x - width / 2.0;
+
+        let left = if self.corner.is_left() {
+            centred.max(ring.left())
+        } else {
+            centred.min(ring.right() - width)
+        };
         Rect::from_min_size(
-            pos2(self.column(viewport, width), cube.bottom() + FIT_BUTTON_GAP),
+            pos2(left, ring.bottom() + FIT_BUTTON_GAP),
             vec2(width, canvas::BUTTON_HEIGHT),
         )
     }
@@ -271,7 +379,7 @@ impl CubePlacement {
     }
 
     pub fn area(self, viewport: Rect) -> Rect {
-        self.cube_rect(viewport)
+        self.ring_rect(viewport)
             .union(self.fit_rect(viewport))
             .union(self.home_rect(viewport))
     }
@@ -310,7 +418,7 @@ pub fn view_name(direction: Vector3) -> String {
 pub fn show(
     ui: &mut Ui,
     (viewport, placement): (Rect, CubePlacement),
-    orientation: Rotation3,
+    (orientation, heading): (Rotation3, Rotation3),
     texts: &CubeTexts<'_>,
 ) -> Option<CubeAction> {
     let rect = placement.cube_rect(viewport);
@@ -430,6 +538,9 @@ pub fn show(
         None => response,
     };
 
+    let square_on = looks_square_at_a_face(heading);
+    let turned = arrows(ui, (viewport, placement), square_on, texts);
+
     let fit = canvas::button(
         ui,
         placement.fit_rect(viewport),
@@ -447,7 +558,9 @@ pub fn show(
     )
     .on_hover_text(texts.home_hover);
 
-    if fit.clicked() {
+    if let Some(turn) = turned {
+        Some(CubeAction::Turn(turn))
+    } else if fit.clicked() {
         Some(CubeAction::Fit)
     } else if home.clicked() {
         Some(CubeAction::Home)
@@ -459,6 +572,138 @@ pub fn show(
     } else {
         stepped.map(CubeAction::LookFrom)
     }
+}
+
+fn arrows(
+    ui: &Ui,
+    (viewport, placement): (Rect, CubePlacement),
+    square_on: bool,
+    texts: &CubeTexts<'_>,
+) -> Option<ViewTurn> {
+    let mut turned = None;
+
+    for (turn, sideways, sense) in ROLLS {
+        let rect = placement.roll_rect(viewport, sideways);
+        let response = arrow_target(ui, rect, turn, texts);
+        let colour = arrow_colour(ui, &response);
+
+        placement
+            .roll_arrow(viewport, sideways, sense)
+            .paint(ui, colour);
+        if response.clicked() {
+            turned = Some(turn);
+        }
+    }
+    if !square_on {
+        return turned;
+    }
+    for (turn, toward) in TURNS {
+        let rect = placement.turn_rect(viewport, toward);
+        let response = arrow_target(ui, rect, turn, texts);
+        let colour = arrow_colour(ui, &response);
+        let across = vec2(-toward.y, toward.x) * (TURN_BASE / 2.0);
+        let tip = rect.center() + toward * (TURN_DEPTH / 2.0);
+        let base = rect.center() - toward * (TURN_DEPTH / 2.0);
+
+        ui.painter().add(Shape::convex_polygon(
+            vec![tip, base + across, base - across],
+            colour,
+            Stroke::new(ARROW_HALO, canvas::chrome(ui.ctx()).panel),
+        ));
+        if response.clicked() {
+            turned = Some(turn);
+        }
+    }
+    turned
+}
+
+fn arrow_target(ui: &Ui, rect: Rect, turn: ViewTurn, texts: &CubeTexts<'_>) -> Response {
+    let response = ui.interact(
+        rect,
+        ui.scope_id().with(("view cube arrow", turn)),
+        Sense::click(),
+    );
+    let name = Command::Turn(turn).title();
+
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), &name));
+    if response.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    if response.has_focus() {
+        widgets::paint_focus_ring_in(
+            ui.painter(),
+            rect,
+            canvas::RADIUS,
+            canvas::chrome(ui.ctx()).focus,
+        );
+    }
+    response.on_hover_text(texts.turn_hover(turn))
+}
+
+fn arrow_colour(ui: &Ui, response: &Response) -> Color32 {
+    let chrome = canvas::chrome(ui.ctx());
+    if response.hovered() || response.has_focus() || response.is_pointer_button_down_on() {
+        chrome.hovered
+    } else {
+        chrome.muted
+    }
+}
+
+fn on_circle(angle: f32) -> Vec2 {
+    vec2(angle.cos(), -angle.sin())
+}
+
+struct RollArrow {
+    shaft: Vec<Pos2>,
+    head: [Pos2; 3],
+}
+
+impl RollArrow {
+    fn around(centre: Pos2, sense: f32) -> Self {
+        let start = ROLL_GAP_TOWARD + sense * (PI - ROLL_SWEEP / 2.0);
+        let end = start + sense * ROLL_SWEEP;
+
+        let shaft = (0..=ROLL_STEPS)
+            .map(|step| {
+                let along = step as f32 / ROLL_STEPS as f32;
+                centre + on_circle(start + (end - start) * along) * ROLL_RADIUS
+            })
+            .collect();
+        let outward = on_circle(end);
+        let ahead = vec2(-end.sin(), -end.cos()) * sense;
+        let base = centre + outward * ROLL_RADIUS;
+        Self {
+            shaft,
+            head: [
+                base + ahead * ROLL_HEAD_LENGTH,
+                base + outward * ROLL_HEAD_HALF_WIDTH,
+                base - outward * ROLL_HEAD_HALF_WIDTH,
+            ],
+        }
+    }
+
+    fn paint(self, ui: &Ui, colour: Color32) {
+        let halo = canvas::chrome(ui.ctx()).panel;
+        let painter = ui.painter();
+
+        painter.add(Shape::line(
+            self.shaft.clone(),
+            Stroke::new(ROLL_WIDTH + 2.0 * ARROW_HALO, halo),
+        ));
+        painter.add(Shape::convex_polygon(
+            self.head.to_vec(),
+            colour,
+            Stroke::new(ARROW_HALO, halo),
+        ));
+        painter.add(Shape::line(self.shaft, Stroke::new(ROLL_WIDTH, colour)));
+    }
+}
+
+fn looks_square_at_a_face(heading: Rotation3) -> bool {
+    let toward = (heading * Vector3::Z).normalize_or_zero();
+    FACES
+        .iter()
+        .any(|face| face.normal.dot(toward) >= 1.0 - SQUARE_ON_SLACK)
 }
 
 fn targets() -> impl Iterator<Item = Vector3> {
@@ -606,7 +851,10 @@ mod tests {
     use egui::{Color32, RawInput, epaint::Shape};
 
     use super::*;
-    use crate::scene_palette::{Canvas, Contrast};
+    use crate::{
+        appearance,
+        scene_palette::{Canvas, Contrast},
+    };
 
     fn triad_shapes(contrast: Contrast, canvas: Canvas) -> Vec<Shape> {
         let context = egui::Context::default();
@@ -747,6 +995,10 @@ mod tests {
         );
     }
 
+    fn overlap(a: Rect, b: Rect) -> bool {
+        a.intersect(b).is_positive()
+    }
+
     #[test]
     fn the_fit_button_sits_under_the_cube_inside_its_area() {
         let viewport = Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, 600.0));
@@ -758,7 +1010,10 @@ mod tests {
         let home = placement.home_rect(viewport);
 
         assert_eq!(placement.area(viewport), area);
-        assert_eq!(cube.right_top(), pos2(800.0 - MARGIN, MARGIN));
+        assert!(cube.right() < 800.0 - MARGIN);
+        assert!((cube.top() - MARGIN).abs() < 0.01);
+        assert!(area.right_top().distance(pos2(800.0 - MARGIN, MARGIN)) < 0.01);
+        assert!((fit.center().x - cube.center().x).abs() < 0.01);
         assert_eq!(cube.width(), STANDARD_CUBE);
         assert!(area.contains_rect(cube));
         assert!(area.contains_rect(fit));
@@ -792,6 +1047,63 @@ mod tests {
                     "{placement:?}"
                 );
                 assert!(fit.width() >= STANDARD_CUBE);
+
+                let arrows: Vec<Rect> = TURNS
+                    .iter()
+                    .map(|(_, toward)| placement.turn_rect(viewport, *toward))
+                    .chain(
+                        ROLLS
+                            .iter()
+                            .map(|(_, sideways, _)| placement.roll_rect(viewport, *sideways)),
+                    )
+                    .collect();
+
+                for (index, arrow) in arrows.iter().enumerate() {
+                    assert!(
+                        area.expand(0.01).contains_rect(*arrow),
+                        "{placement:?} {arrow:?}"
+                    );
+                    assert!(!overlap(*arrow, fit) && !overlap(*arrow, home));
+                    for other in &arrows[index + 1..] {
+                        assert!(
+                            !overlap(*arrow, *other),
+                            "{placement:?} {arrow:?} {other:?}"
+                        );
+                    }
+                }
+
+                let square_face = Rect::from_center_size(
+                    cube.center(),
+                    Vec2::splat(2.0 * PROJECTION_SCALE * size.side()),
+                );
+                let widest_drawing = 3f32.sqrt() * PROJECTION_SCALE * size.side();
+                let painted = area.expand(ROLL_WIDTH / 2.0 + ARROW_HALO);
+
+                for (_, toward) in TURNS {
+                    let target = placement.turn_rect(viewport, toward);
+
+                    assert!(!overlap(target.shrink(0.01), square_face), "{placement:?}");
+                    assert!(cube.expand(0.01).contains_rect(target), "{placement:?}");
+                }
+                for (_, sideways, sense) in ROLLS {
+                    let target = placement.roll_rect(viewport, sideways);
+                    let arrow = placement.roll_arrow(viewport, sideways, sense);
+
+                    assert!(
+                        target.distance_to_pos(cube.center()) > widest_drawing,
+                        "{placement:?}"
+                    );
+                    assert!(target.top() >= cube.top() - 0.01, "{placement:?}");
+                    assert!(
+                        arrow
+                            .shaft
+                            .iter()
+                            .chain(&arrow.head)
+                            .all(|point| painted.contains(*point)),
+                        "{placement:?}"
+                    );
+                }
+
                 assert!(
                     (area.left() - at.x).abs() < 0.01 || (area.right() - at.x).abs() < 0.01,
                     "{placement:?} leaves its corner"
@@ -820,6 +1132,7 @@ mod tests {
             fit_hover: "",
             home_hover: "",
             view_keys: &keys,
+            turn_hovers: &[],
         };
 
         assert_eq!(texts.hover(Vector3::NEG_Y), "View from front (Alt+1)");
@@ -831,6 +1144,51 @@ mod tests {
             texts.hover(Vector3::new(1.0, -1.0, 0.0)),
             "View from front and right"
         );
+    }
+
+    #[test]
+    fn the_turn_arrows_show_only_while_the_view_looks_square_at_a_face() {
+        let looking = |direction: Vector3| {
+            Viewpoint::looking_from(direction, Point3::ZERO, 1.0)
+                .unwrap()
+                .orientation
+        };
+
+        for face in &FACES {
+            assert!(
+                looks_square_at_a_face(looking(face.normal)),
+                "{}",
+                face.label
+            );
+        }
+
+        assert!(!looks_square_at_a_face(looking(Vector3::new(
+            1.0, -1.0, 1.0
+        ))));
+        assert!(!looks_square_at_a_face(looking(Vector3::new(
+            0.0, -1.0, 0.05
+        ))));
+    }
+
+    #[test]
+    fn the_arrows_stand_out_from_every_canvas_and_their_halo_at_rest_and_lit() {
+        for canvas in Canvas::ALL {
+            let chrome = canvas.chrome();
+
+            for (state, colour) in [("rest", chrome.muted), ("lit", chrome.hovered)] {
+                let on_canvas = appearance::contrast_ratio(colour, canvas.colour());
+                let on_halo = appearance::contrast_ratio(colour, chrome.panel);
+
+                assert!(
+                    on_canvas >= appearance::VISIBLE_OUTLINE,
+                    "{canvas:?} {state} arrows are {on_canvas:.2}:1 on the canvas"
+                );
+                assert!(
+                    on_halo >= appearance::VISIBLE_OUTLINE,
+                    "{canvas:?} {state} arrows are {on_halo:.2}:1 on their halo"
+                );
+            }
+        }
     }
 
     #[test]

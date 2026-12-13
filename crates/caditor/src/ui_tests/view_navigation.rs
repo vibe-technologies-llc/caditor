@@ -6,7 +6,7 @@ use egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, accesskit::Role};
 
 use super::{CAMERA_SETTLE, Harness, drag_screen, run_from_palette, viewport_centre};
 use crate::{
-    commands::Command,
+    commands::{Command, ViewTurn},
     editing::EditingCommand,
     model::Action,
     preferences::{InputMode, PreferenceChange, PreferencesCommand},
@@ -381,4 +381,158 @@ fn the_view_menu_offers_previous_view_and_looking_at_a_face() {
     assert!(harness.shows(&Command::PreviousView.title()));
     assert!(harness.shows(&Command::LookAtFace.title()));
     assert!(harness.shows(&Command::LookAtSketch.title()));
+}
+
+const MOST_TABS_TO_AN_ARROW: usize = 900;
+
+fn focused_label(harness: &Harness) -> Option<String> {
+    let focused = harness
+        .context
+        .memory(|memory| memory.focused())?
+        .accesskit_id();
+    harness
+        .accessible
+        .iter()
+        .find(|(node, _)| *node == focused)
+        .and_then(|(_, node)| node.label().map(str::to_owned))
+}
+
+fn from_the_front() -> Harness {
+    let mut harness = settled();
+
+    press(&mut harness, Key::Num1, Modifiers::ALT);
+    settle_camera(&mut harness);
+    harness.read_screen();
+    harness
+}
+
+fn looks_from_with_up(viewpoint: Viewpoint, toward_eye: Vector3, up: Vector3) -> bool {
+    looking_from(viewpoint).distance(toward_eye) < 1e-9 && viewpoint.up().distance(up) < 1e-9
+}
+
+const TURNS_FROM_THE_FRONT: [(ViewTurn, Vector3, Vector3); 6] = [
+    (ViewTurn::Left, Vector3::NEG_X, Vector3::Z),
+    (ViewTurn::Right, Vector3::X, Vector3::Z),
+    (ViewTurn::Up, Vector3::Z, Vector3::Y),
+    (ViewTurn::Down, Vector3::NEG_Z, Vector3::NEG_Y),
+    (ViewTurn::Clockwise, Vector3::NEG_Y, Vector3::NEG_X),
+    (ViewTurn::CounterClockwise, Vector3::NEG_Y, Vector3::X),
+];
+
+#[test]
+fn each_view_cube_arrow_turns_the_front_view_to_its_neighbour_or_rolls_it() {
+    for (turn, toward_eye, up) in TURNS_FROM_THE_FRONT {
+        let mut harness = from_the_front();
+
+        let front = heading(&harness);
+
+        harness.click_button(&Command::Turn(turn).title());
+        settle_camera(&mut harness);
+
+        let turned = heading(&harness);
+
+        assert!(
+            looks_from_with_up(turned, toward_eye, up),
+            "{turn:?} {turned:?}"
+        );
+        assert!(turned.target.distance(front.target) < 1e-9);
+
+        press(&mut harness, Key::ArrowLeft, Modifiers::ALT);
+        settle_camera(&mut harness);
+
+        assert!(same_view(heading(&harness), front), "{turn:?}");
+    }
+}
+
+#[test]
+fn the_turn_arrows_show_only_while_the_view_looks_square_at_a_face_and_the_rolls_always() {
+    let mut harness = from_the_front();
+
+    let turn_names = [
+        ViewTurn::Left,
+        ViewTurn::Right,
+        ViewTurn::Up,
+        ViewTurn::Down,
+    ]
+    .map(|turn| Command::Turn(turn).title());
+    let roll_names =
+        [ViewTurn::Clockwise, ViewTurn::CounterClockwise].map(|turn| Command::Turn(turn).title());
+
+    let shown_from_the_front = turn_names.iter().all(|name| harness.has_button(name));
+
+    press(&mut harness, Key::Num0, Modifiers::ALT);
+    settle_camera(&mut harness);
+    harness.read_screen();
+
+    let shown_from_a_corner = turn_names.iter().any(|name| harness.has_button(name));
+    let rolls_from_a_corner = roll_names.iter().all(|name| harness.has_button(name));
+
+    assert!(shown_from_the_front);
+    assert!(!shown_from_a_corner);
+    assert!(rolls_from_a_corner);
+
+    let isometric = heading(&harness);
+
+    harness.click_button(&Command::Turn(ViewTurn::Clockwise).title());
+    settle_camera(&mut harness);
+
+    let rolled = heading(&harness);
+
+    assert!(looking_from(rolled).distance(looking_from(isometric)) < 1e-9);
+    assert!(rolled.up().distance(-isometric.right()) < 1e-9);
+}
+
+#[test]
+fn the_view_cube_arrows_take_focus_and_turn_the_view_from_the_keyboard() {
+    let mut harness = from_the_front();
+
+    let (cube, _) = cube(&mut harness);
+    let right = Command::Turn(ViewTurn::Right).title();
+
+    harness.click_screen(cube.center());
+    settle_camera(&mut harness);
+
+    let mut reached = false;
+
+    for _ in 0..MOST_TABS_TO_AN_ARROW {
+        press(&mut harness, Key::Tab, Modifiers::NONE);
+        if focused_label(&harness).as_deref() == Some(right.as_str()) {
+            reached = true;
+            break;
+        }
+    }
+    press(&mut harness, Key::Enter, Modifiers::NONE);
+    settle_camera(&mut harness);
+
+    assert!(reached, "Tab never reached '{right}'");
+    assert!(looks_from_with_up(
+        heading(&harness),
+        Vector3::X,
+        Vector3::Z
+    ));
+}
+
+#[test]
+fn the_turn_and_roll_commands_run_from_the_palette_and_sit_in_the_view_menu() {
+    for (turn, toward_eye, up) in TURNS_FROM_THE_FRONT {
+        let mut harness = from_the_front();
+
+        run_from_palette(&mut harness, &Command::Turn(turn).title());
+        harness.frame();
+        settle_camera(&mut harness);
+
+        assert!(
+            looks_from_with_up(heading(&harness), toward_eye, up),
+            "{turn:?}"
+        );
+    }
+
+    let mut harness = settled();
+
+    harness.click("View");
+    harness.hover("Camera");
+
+    for turn in ViewTurn::ALL {
+        assert!(harness.shows(&Command::Turn(turn).title()), "{turn:?}");
+    }
 }

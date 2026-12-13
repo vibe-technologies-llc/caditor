@@ -64,9 +64,19 @@ Click a face, edge or corner of the cube to look from there; hovering one shows 
 the standard views, its keys. Drag the cube to orbit the view about its centre. It takes keyboard
 focus like a button: the arrow keys then step to the neighbouring view.
 
+While the view looks straight at a face, four small triangles around the cube turn it a quarter
+turn to the neighbouring face on that side: from the front, the right triangle looks from the
+right and the top one from the top. The two curved arrows beside the cube's upper corners are
+always there and roll the view a quarter turn about the way you are looking, counter-clockwise on
+the left and clockwise on the right. Each arrow is a command too, in the View menu under Camera
+and the command palette, so you can give it keys: {command:view.turn_left},
+{command:view.turn_right}, {command:view.turn_up}, {command:view.turn_down},
+{command:view.roll_clockwise} and {command:view.roll_counter_clockwise}. From a view that is not
+square on to a face, a turn orbits the same quarter turn about the view's centre.
+
 Under the cube, Fit all frames everything (Fit selection when something is selected), and the
-house button beside it goes to the Isometric view. Preferences › Appearance can hide the cube and
-both buttons; their commands and keys still work.
+house button beside it goes to the Isometric view. Preferences › Appearance can hide the cube, its
+arrows and both buttons; their commands and keys still work.
 
 ## Projection and saved views
 

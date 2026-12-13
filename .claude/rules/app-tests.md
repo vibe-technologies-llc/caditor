@@ -44,7 +44,9 @@ paths:
   opens (four shares): every target of a button, check box, radio button, tab, link, slider,
   combo box, text input or menu item is 24 points either way or has no other target (nor another
   undersized one) within reach, at 100% and 200% (the ways and group arrows of both ribbons are
-  split-button columns 24 points wide), and the ribbon group titles are held 24 points tall; every
+  split-button columns 24 points wide; the view cube's arrows are the one exemption, named
+  after a `ViewTurn` command, as `ux.md` allows for a function also in a menu and the palette), and
+  the ribbon group titles are held 24 points tall; every
   such control has a name (its label, value or the label it is `labelled_by`); and Tab, pressed
   until a control repeats, comes round in at most `MOST_TAB_STOPS` stops with every focus on
   screen, animations let finish between presses since focus scrolling is animated.

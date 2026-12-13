@@ -5,7 +5,7 @@ use caditor_geometry::{Plane, Point3, Rotation3, Vector3};
 use caditor_render::Viewpoint;
 
 use crate::{
-    commands::Reason,
+    commands::{Reason, ViewTurn},
     datum_tools, measure,
     model::Model,
     scene,
@@ -79,6 +79,23 @@ pub fn quarter_turned(current: &Viewpoint, toward_eye: Vector3, target: Point3) 
         target,
         orientation: (turn * current.orientation).normalize(),
         distance: current.distance,
+    }
+}
+
+pub fn turned(current: &Viewpoint, turn: ViewTurn) -> Viewpoint {
+    let (axis, angle) = match turn {
+        ViewTurn::Left => (current.up(), -FRAC_PI_2),
+        ViewTurn::Right => (current.up(), FRAC_PI_2),
+        ViewTurn::Up => (current.right(), -FRAC_PI_2),
+        ViewTurn::Down => (current.right(), FRAC_PI_2),
+        ViewTurn::Clockwise => (-current.forward(), FRAC_PI_2),
+        ViewTurn::CounterClockwise => (-current.forward(), -FRAC_PI_2),
+    };
+
+    let turn = Rotation3::from_axis_angle(axis.normalize_or_zero(), angle);
+    Viewpoint {
+        orientation: (turn * current.orientation).normalize(),
+        ..*current
     }
 }
 
@@ -165,6 +182,49 @@ mod tests {
         assert!(turned.up().dot(current.up()).abs() < 1e-9);
         assert!((turned.up() + current.right()).length() < 1e-9);
         assert!((again.up() + current.up()).length() < 1e-9);
+    }
+
+    fn looks_from(viewpoint: &Viewpoint, toward_eye: Vector3, up: Vector3) -> bool {
+        faces(viewpoint, toward_eye) && (viewpoint.up() - up).length() < 1e-9
+    }
+
+    #[test]
+    fn a_turn_from_the_front_looks_from_the_neighbouring_face_on_that_side() {
+        let front =
+            Viewpoint::looking_from(Vector3::NEG_Y, Point3::new(1.0, 2.0, 3.0), 50.0).unwrap();
+
+        let left = turned(&front, ViewTurn::Left);
+        let right = turned(&front, ViewTurn::Right);
+        let up = turned(&front, ViewTurn::Up);
+        let down = turned(&front, ViewTurn::Down);
+
+        assert!(looks_from(&left, Vector3::NEG_X, Vector3::Z));
+        assert!(looks_from(&right, Vector3::X, Vector3::Z));
+        assert!(looks_from(&up, Vector3::Z, Vector3::Y));
+        assert!(looks_from(&down, Vector3::NEG_Z, Vector3::NEG_Y));
+        assert_eq!(left.target, front.target);
+        assert_eq!(up.distance, front.distance);
+
+        let back = turned(&right, ViewTurn::Left);
+
+        assert!(looks_from(&back, Vector3::NEG_Y, Vector3::Z));
+    }
+
+    #[test]
+    fn a_roll_turns_the_picture_a_quarter_turn_about_the_viewing_direction() {
+        let front = Viewpoint::looking_from(Vector3::NEG_Y, Point3::ZERO, 50.0).unwrap();
+
+        let clockwise = turned(&front, ViewTurn::Clockwise);
+        let counter = turned(&front, ViewTurn::CounterClockwise);
+
+        assert!(looks_from(&clockwise, Vector3::NEG_Y, Vector3::NEG_X));
+        assert!(looks_from(&counter, Vector3::NEG_Y, Vector3::X));
+        assert!(
+            clockwise
+                .orientation
+                .angle_between(quarter_turned(&front, Vector3::NEG_Y, Point3::ZERO).orientation)
+                < 1e-9
+        );
     }
 
     #[test]

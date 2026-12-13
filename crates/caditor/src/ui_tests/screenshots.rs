@@ -23,7 +23,7 @@ use super::{
 use crate::{
     app::Workspace,
     blend_tools,
-    commands::Command,
+    commands::{Command, StandardView},
     datum_tools,
     drawing_export::{DrawingCommand, DrawingSource, Layout},
     editing::{EditingCommand, Tool},
@@ -790,6 +790,7 @@ fn screenshots() {
         view_menu_scenes(&mut model, &gpu, &out, look);
         tree_scenes(&mut model, &gpu, &out, look);
         feature_panel_scenes(&mut model, &gpu, &out, look);
+        cube_scenes(&mut model, &gpu, &out, look);
         dialog_scenes(&gpu, &out, look);
         file_scenes(&gpu, &out, look);
     }
@@ -959,6 +960,32 @@ fn guide_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
     ));
     shoot(model, gpu, out, "defender-reminder", look);
     model.click(crate::defender::GOT_IT);
+    model.frame();
+}
+
+fn cube_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
+    let Some(viewport) = model.workspace.viewport.rect() else {
+        return;
+    };
+    let cube = view_cube::area(viewport);
+
+    model
+        .workspace
+        .queue_command(Command::View(StandardView::Front));
+    model.frame();
+    model.workspace.viewport.advance(CAMERA_SETTLE);
+    model.let_animations_finish();
+    model.events.push(Event::PointerMoved(viewport.center()));
+    model.frame();
+    shoot(model, gpu, out, "cube-front", look);
+    model.events.push(Event::PointerMoved(
+        cube.center_top() + egui::vec2(0.0, 4.0),
+    ));
+    for _ in 0..3 {
+        model.frame();
+    }
+    shoot(model, gpu, out, "cube-front-hover", look);
+    model.events.push(Event::PointerMoved(viewport.center()));
     model.frame();
 }
 

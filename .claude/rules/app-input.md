@@ -426,7 +426,17 @@ paths:
   or sketch and the orbit, pan and zoom keys start from where the camera is heading (`Camera::destination_view`), not the
   view shown mid-turn; keys glide (`Camera::glide_to`) and the orbit step is
   `KEYBOARD_ORBIT_FRACTION` of the view's height times the orbit speed preference. The view cube
-  takes focus like a button and arrows step to the neighbouring view (`app-look.md`). Sketch
+  takes focus like a button and arrows step to the neighbouring view (`app-look.md`).
+- The view turns (`Command::Turn(ViewTurn)`: `view.turn_left`, `view.turn_right`, `view.turn_up`,
+  `view.turn_down`, `view.roll_clockwise`, `view.roll_counter_clockwise`; the palette, the View
+  menu's Camera submenu after the camera moves, and the view cube's arrows; no default keys,
+  bindable like any view command) turn the camera a quarter turn about its target from where it is
+  heading (`look_at::turned`), animated and kept in the view history like a standard view
+  (`ViewportState::turn_view`, `go_to`). Left and right turn about the view's up, up and down
+  about its right, so from a face seen square on each looks from the neighbouring face on that
+  side (Front turned right looks from Right, turned up from Top with +Y up); from any other view
+  it is the same quarter orbit. A roll turns about the viewing direction, named by how the picture
+  turns: clockwise is `look_at::quarter_turned`, what repeating a look-at does. Sketch
   commands are in `app-sketching.md`.
 - Zoom to box (`Command::ZoomToBox`, `view.zoom_box`; View menu beside Fit, the view's context
   menu, the palette; no default key, bindable like any view command) arms a one-shot box
