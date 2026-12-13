@@ -7297,18 +7297,26 @@ impl ViewportState {
             plane,
             pixels_per_point: f64::from(self.pixels_per_point),
         };
+        let interactive = !self.drawing.is_active()
+            && !self.trimming.is_active()
+            && !self.modifying.is_active()
+            && self.dimensioning.is_none()
+            && matches!(
+                self.active_sketch_filter(),
+                SketchSelectionFilter::Everything | SketchSelectionFilter::Constraints
+            );
+        let marked_at_pointer = self.drawing.is_active() || self.hovered.is_some();
+
+        let aim = (!interactive && marked_at_pointer)
+            .then(|| ui.input(|input| input.pointer.hover_pos()))
+            .flatten()
+            .filter(|at| rect.contains(*at));
         let surface = Surface {
             rect,
             screen: &screen,
             feature,
-            interactive: !self.drawing.is_active()
-                && !self.trimming.is_active()
-                && !self.modifying.is_active()
-                && self.dimensioning.is_none()
-                && matches!(
-                    self.active_sketch_filter(),
-                    SketchSelectionFilter::Everything | SketchSelectionFilter::Constraints
-                ),
+            interactive,
+            aim,
             glyphs: self.glyphs_shown,
             auto_hide: self.auto_hide_marks,
             highlight: self.keyboard_highlight,
@@ -7317,11 +7325,20 @@ impl ViewportState {
             taken: &[],
         };
 
-        self.annotations
-            .show(ui, model, &surface, &mut self.selection, actions);
+        let mut labels = canvas::Labels::default();
+
+        self.annotations.show(
+            ui,
+            model,
+            &surface,
+            &mut self.selection,
+            actions,
+            &mut labels,
+        );
         if self.dimensioning == Some(feature) {
-            self.paint_dimension_preview(ui, model, &surface, feature);
+            self.paint_dimension_preview(ui, model, &surface, feature, &mut labels);
         }
+        labels.paint(&ui.painter_at(rect));
     }
 
     fn paint_dimension_preview(
@@ -7330,6 +7347,7 @@ impl ViewportState {
         model: &Model,
         surface: &Surface<'_>,
         feature: FeatureId,
+        labels: &mut canvas::Labels,
     ) {
         let Ok(staged) = self.staged_picks(model, feature, None) else {
             return;
@@ -7358,7 +7376,7 @@ impl ViewportState {
             (None, None)
         };
         if let Some((shown, constraint)) = candidate {
-            Annotations::paint_preview(ui, model, surface, &shown, &constraint, label_at);
+            Annotations::paint_preview(ui, model, surface, &shown, &constraint, label_at, labels);
         }
     }
 

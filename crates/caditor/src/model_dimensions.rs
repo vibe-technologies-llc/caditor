@@ -416,6 +416,7 @@ impl ModelDimensions {
         let mut taken: Vec<Rect> = placed.iter().map(|target| target.rect).collect();
         let mut shown = Vec::new();
         let mut auto_hidden = false;
+        let mut labels = canvas::Labels::default();
 
         for feature in self.sketches.clone() {
             let Some(plane) = scene::sketch_plane(model.document(), model.evaluation(), feature)
@@ -428,6 +429,7 @@ impl ModelDimensions {
                 screen: &screen,
                 feature,
                 interactive: outside.interactive,
+                aim: None,
                 glyphs: false,
                 auto_hide: outside.auto_hide,
                 highlight: outside.highlight,
@@ -437,7 +439,7 @@ impl ModelDimensions {
             };
             let annotations = self.annotations.entry(feature).or_default();
 
-            annotations.show(ui, model, &surface, selection, actions);
+            annotations.show(ui, model, &surface, selection, actions, &mut labels);
             auto_hidden |= annotations.auto_hidden().any();
             taken.extend(annotations.label_rects());
             self.hovered = self.hovered.or(annotations.hovered());
@@ -459,7 +461,8 @@ impl ModelDimensions {
         );
         self.shown = shown;
         self.auto_hidden = auto_hidden;
-        self.paint_values(ui, outside, &placed);
+        self.paint_values(ui, outside, &placed, &mut labels);
+        labels.paint(&ui.painter_at(outside.rect));
         self.show_field(ui, model, outside, &placed, actions);
     }
 
@@ -539,7 +542,13 @@ impl ModelDimensions {
         placed
     }
 
-    fn paint_values(&mut self, ui: &Ui, outside: &Outside<'_>, placed: &[PlacedValue]) {
+    fn paint_values(
+        &mut self,
+        ui: &Ui,
+        outside: &Outside<'_>,
+        placed: &[PlacedValue],
+        labels: &mut canvas::Labels,
+    ) {
         let painter = ui.painter_at(outside.rect);
         let chrome = canvas::chrome(ui.ctx());
         for target in placed {
@@ -592,9 +601,9 @@ impl ModelDimensions {
                 painter.circle_filled(at, LEADER_DOT, color);
             }
             if !open {
-                canvas::paint_backdrop(&painter, target.rect);
-                painter.galley(
-                    target.rect.min + canvas::PADDING,
+                labels.add(
+                    ui.ctx(),
+                    target.rect,
                     painter.layout_no_wrap(shown.text.clone(), canvas::body(), color),
                     color,
                 );

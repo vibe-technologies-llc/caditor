@@ -17,7 +17,8 @@ use tempfile::TempDir;
 
 use super::{
     CAMERA_SETTLE, Harness, Painted, Wheel, add_block, add_peg, combine_nearly_touching_blocks,
-    entity_pickables, extruded_plate, run_from_palette, top_edge_along_x,
+    dimension_labels::crowded_round_the_radius_label, edit_free_sketch, entity_pickables,
+    extruded_plate, run_from_palette, top_edge_along_x,
 };
 use crate::{
     app::Workspace,
@@ -464,6 +465,12 @@ fn screenshots() {
 
         beyond_scene(&mut beyond, &gpu, &out, look);
         drop(beyond);
+
+        let dir = TempDir::new().expect("a temporary directory");
+        let mut crowded = Harness::styled(look, dir.path(), false);
+
+        crowded_label_scenes(&mut crowded, &gpu, &out, look);
+        drop(crowded);
 
         cloud_scenes(&gpu, &out, look);
         cloud_send_scenes(&gpu, &out, look);
@@ -1274,6 +1281,16 @@ fn beyond_scene(harness: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
     shoot(harness, gpu, out, "sketch-partner-menu", look);
     harness.key(Key::Escape, Modifiers::NONE);
     harness.frame();
+}
+
+fn crowded_label_scenes(harness: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
+    let (sketch, middle) = crowded_round_the_radius_label();
+
+    edit_free_sketch(harness, sketch);
+    shoot(harness, gpu, out, "label-over-marks", look);
+    harness.use_tool(Key::L);
+    harness.point_at(middle);
+    shoot(harness, gpu, out, "label-aimed-through", look);
 }
 
 fn scroll_until_shown(harness: &mut Harness, over: Pos2, label: &str) {

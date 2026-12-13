@@ -63,6 +63,10 @@ caditor hides the crowded ones automatically so the geometry stays readable; con
 the marks on selected geometry still show. Zoom in to bring them back, select geometry to see its
 marks, or click the canvas notice (or run {command:view.toggle_auto_hide_marks}) to show them all.
 
+Dimension values are drawn over the sketch's lines, constraint marks and other dimensions, so
+their text is never crossed. While you draw, or another tool points at something a value lies on,
+that value steps aside until the pointer leaves it, so the point or snap beneath it shows.
+
 ## Reference dimensions
 
 A dimension measuring a size the sketch already holds, on geometry fully held or not (the width

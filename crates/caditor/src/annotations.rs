@@ -74,6 +74,7 @@ pub const FRAME_WIDTH: f32 = 2.0;
 const FRAME_DASH: f32 = 4.0;
 const FRAME_DASH_GAP: f32 = 3.0;
 const POINTER_REACH: f32 = 64.0;
+const AIM_CLEARANCE: f32 = 14.0;
 const COLLAPSED_RADIUS: f32 = 2.0;
 const COLLAPSED_HIT_SIZE: f32 = 10.0;
 const COLLAPSED_SPACING: f64 = 8.0;
@@ -1439,6 +1440,7 @@ pub struct Surface<'a> {
     pub screen: &'a SketchScreen,
     pub feature: FeatureId,
     pub interactive: bool,
+    pub aim: Option<Pos2>,
     pub glyphs: bool,
     pub auto_hide: bool,
     pub highlight: Option<Pickable>,
@@ -1565,6 +1567,7 @@ impl Annotations {
         shown: &Sketch,
         constraint: &Constraint,
         label_at: Option<Point2>,
+        labels: &mut canvas::Labels,
     ) {
         let Some(measured) = annotation::measured(shown, constraint) else {
             return;
@@ -1590,7 +1593,8 @@ impl Annotations {
         let rect = label_rect(surface.rect, &layout, galley.size());
         let color = canvas::chrome(ui.ctx()).prompt;
 
-        paint_dimension(&painter, surface.rect, &layout, Some((galley, rect)), color);
+        paint_measure(&painter, surface.rect, &layout, color);
+        labels.add(ui.ctx(), rect, galley, color);
     }
 
     pub fn auto_hidden(&self) -> AutoHidden {
@@ -1831,6 +1835,7 @@ impl Annotations {
         surface: &Surface<'_>,
         selection: &mut Selection,
         actions: &mut Vec<Action>,
+        labels: &mut canvas::Labels,
     ) {
         self.hovered = None;
         self.secondary_clicked = None;
@@ -1853,7 +1858,7 @@ impl Annotations {
 
         self.open_requested(model, &marks);
 
-        let labels: Vec<Option<(Arc<Galley>, Rect)>> = marks
+        let shown_labels: Vec<Option<(Arc<Galley>, Rect)>> = marks
             .dimensions
             .iter()
             .map(|mark| {
@@ -1980,32 +1985,13 @@ impl Annotations {
                 color(mark.constraint, mark.standing),
             );
         }
-        for (mark, label) in marks.dimensions.iter().zip(labels) {
-            let tint = color(mark.constraint, mark.standing);
-            let frame = framed(mark.standing).zip(label.as_ref().map(|(_, rect)| *rect));
-
-            paint_dimension(&painter, surface.rect, &mark.layout, label, tint);
-            if let Some((frame, rect)) = frame {
-                paint_frame(&painter, rect, frame, tint);
-            }
-        }
-        for mark in &marks.glyphs {
-            let center = to_pos(surface.rect, mark.center);
-            let tint = color(mark.constraint, mark.standing);
-            match &mark.hover {
-                Hover::Beyond(hidden) => paint_beyond(&painter, center, hidden.len(), tint),
-                Hover::Dimension(_)
-                | Hover::Collapsed(_)
-                | Hover::Glyph(_)
-                | Hover::OpenEnds(_) => {
-                    paint_glyph(&painter, center, mark.kind, tint);
-                    if let Some(frame) = framed(mark.standing) {
-                        let glyph = Rect::from_center_size(center, egui::Vec2::splat(GLYPH_SIZE));
-
-                        paint_frame(&painter, glyph, frame, tint);
-                    }
-                }
-            }
+        for mark in &marks.dimensions {
+            paint_measure(
+                &painter,
+                surface.rect,
+                &mark.layout,
+                color(mark.constraint, mark.standing),
+            );
         }
         for [end, at] in &marks.beyond {
             let (end, at) = (to_pos(surface.rect, *end), to_pos(surface.rect, *at));
@@ -2029,6 +2015,45 @@ impl Annotations {
 
             painter.circle_stroke(center, OPEN_END_RADIUS, ring);
             painter.circle_stroke(center, CLUSTER_RADIUS, ring);
+        }
+        for mark in &marks.glyphs {
+            let center = to_pos(surface.rect, mark.center);
+            let tint = color(mark.constraint, mark.standing);
+            match &mark.hover {
+                Hover::Beyond(hidden) => paint_beyond(&painter, center, hidden.len(), tint),
+                Hover::Dimension(_)
+                | Hover::Collapsed(_)
+                | Hover::Glyph(_)
+                | Hover::OpenEnds(_) => {
+                    paint_glyph(&painter, center, mark.kind, tint);
+                    if let Some(frame) = framed(mark.standing) {
+                        let glyph = Rect::from_center_size(center, egui::Vec2::splat(GLYPH_SIZE));
+
+                        painter.extend(frame_shapes(glyph, frame, tint));
+                    }
+                }
+            }
+        }
+
+        for (mark, (galley, rect)) in marks
+            .dimensions
+            .iter()
+            .zip(shown_labels)
+            .filter_map(|(mark, label)| Some((mark, label?)))
+        {
+            if surface
+                .aim
+                .is_some_and(|at| rect.expand(AIM_CLEARANCE).contains(at))
+            {
+                continue;
+            }
+
+            let tint = color(mark.constraint, mark.standing);
+
+            labels.add(ui.ctx(), rect, galley, tint);
+            if let Some(frame) = framed(mark.standing) {
+                labels.extend(frame_shapes(rect, frame, tint));
+            }
         }
         self.show_beyond_menu(ui, model, surface, selection, actions);
         self.show_field(ui, model, surface, &marks, actions);
@@ -2515,13 +2540,7 @@ fn label_rect(rect: Rect, layout: &DimensionLayout, text: egui::Vec2) -> Rect {
     Rect::from_center_size(to_pos(rect, layout.label) + side * reach, size)
 }
 
-fn paint_dimension(
-    painter: &egui::Painter,
-    rect: Rect,
-    layout: &DimensionLayout,
-    label: Option<(Arc<Galley>, Rect)>,
-    color: Color32,
-) {
+fn paint_measure(painter: &egui::Painter, rect: Rect, layout: &DimensionLayout, color: Color32) {
     let stroke = Stroke::new(STROKE_WIDTH, color);
 
     for points in &layout.strokes {
@@ -2542,19 +2561,18 @@ fn paint_dimension(
             Stroke::NONE,
         ));
     }
-    if let Some((galley, label)) = label {
-        canvas::paint_backdrop(painter, label);
-        painter.galley(label.min + canvas::PADDING, galley, color);
-    }
 }
 
-fn paint_frame(painter: &egui::Painter, rect: Rect, frame: Frame, color: Color32) {
+fn frame_shapes(rect: Rect, frame: Frame, color: Color32) -> Vec<Shape> {
     let outline = rect.expand(FRAME_GAP);
     let stroke = Stroke::new(FRAME_WIDTH, color);
     match frame {
-        Frame::Solid => {
-            painter.rect_stroke(outline, canvas::RADIUS, stroke, StrokeKind::Outside);
-        }
+        Frame::Solid => vec![Shape::rect_stroke(
+            outline,
+            canvas::RADIUS,
+            stroke,
+            StrokeKind::Outside,
+        )],
         Frame::Dashed => {
             let corners = [
                 outline.left_top(),
@@ -2564,12 +2582,7 @@ fn paint_frame(painter: &egui::Painter, rect: Rect, frame: Frame, color: Color32
                 outline.left_top(),
             ];
 
-            painter.extend(Shape::dashed_line(
-                &corners,
-                stroke,
-                FRAME_DASH,
-                FRAME_DASH_GAP,
-            ));
+            Shape::dashed_line(&corners, stroke, FRAME_DASH, FRAME_DASH_GAP)
         }
     }
 }

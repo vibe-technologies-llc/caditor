@@ -1328,6 +1328,19 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   takes the label's distance as its arc's radius; the others draw a leader. Placed dimensions take no
   lane. From the keyboard, Move selected geometry with one dimension alone selected
   (`annotations::label_to_move`) opens "Move to" at the label (`@` for an offset).
+- Labels are drawn above every mark, so nothing crosses their text: each `Annotations::show` paints
+  dimension lines and arrows, collapsed dots, points beyond, open-end rings and then glyphs, and
+  hands its labels (backdrop, text, high-contrast frame) to a `canvas::Labels` that the viewport
+  paints once every surface, the Smart dimension preview and the feature values
+  (`ModelDimensions::show`) have drawn their marks. Lines of one dimension or sketch therefore never
+  cross another's label, and the geometry, snap and inference markers of the 3D view sit under all
+  of egui. A label still hides what lies beneath it, so it steps aside when the pointer needs that:
+  while a tool other than Select takes the pointer (`Surface::interactive` false) and marks
+  something at it (any drawing tool, which always marks the point it would place, or another tool
+  with something hovered), a label within `AIM_CLEARANCE` of the pointer (`Surface::aim`) is left
+  unpainted until the pointer leaves, so the snap, point or open end beneath shows with its snap
+  name beside the pointer. With Select the label itself is the hover target and can be dragged
+  aside. `ui_tests/dimension_labels.rs` pins both.
 - Glyphs keep clear of dimension labels and each other (`annotation_layout::place_glyphs` over
   `Obstacles`); when nothing is free the least covered place wins, only while covered by at most
   `MOST_GLYPH_COVER`, and a group whose unshifted places lie in cells already `FULL_CELL_SHARE`

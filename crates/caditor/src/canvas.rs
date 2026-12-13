@@ -3,7 +3,7 @@ use std::sync::Arc;
 use caditor_document::Rgb;
 use egui::{
     Align, Align2, Color32, CursorIcon, FontId, Galley, Id, Painter, Pos2, Rect, Response, Role,
-    Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo, accesskit::Live, vec2,
+    Sense, Shape, Stroke, StrokeKind, Ui, Vec2, WidgetInfo, accesskit::Live, vec2,
 };
 
 use crate::{
@@ -230,10 +230,33 @@ pub fn chrome(ctx: &egui::Context) -> &'static Chrome {
     canvas(ctx).chrome()
 }
 
-pub fn paint_backdrop(painter: &Painter, rect: Rect) {
-    let ctx = painter.ctx();
+fn backdrop(ctx: &egui::Context, rect: Rect) -> Shape {
+    Shape::rect_filled(rect, RADIUS, chrome(ctx).backdrop(contrast(ctx)))
+}
 
-    painter.rect_filled(rect, RADIUS, chrome(ctx).backdrop(contrast(ctx)));
+pub fn paint_backdrop(painter: &Painter, rect: Rect) {
+    painter.add(backdrop(painter.ctx(), rect));
+}
+
+#[derive(Default)]
+pub struct Labels {
+    shapes: Vec<Shape>,
+}
+
+impl Labels {
+    pub fn add(&mut self, ctx: &egui::Context, rect: Rect, galley: Arc<Galley>, color: Color32) {
+        self.shapes.push(backdrop(ctx, rect));
+        self.shapes
+            .push(Shape::galley(rect.min + PADDING, galley, color));
+    }
+
+    pub fn extend(&mut self, shapes: impl IntoIterator<Item = Shape>) {
+        self.shapes.extend(shapes);
+    }
+
+    pub fn paint(self, painter: &Painter) {
+        painter.extend(self.shapes);
+    }
 }
 
 pub fn announce(ui: &Ui, rect: Rect, name: &str, text: &str, live: Option<Live>) {
