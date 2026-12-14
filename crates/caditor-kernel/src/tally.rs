@@ -9,6 +9,7 @@ thread_local! {
     static JUDGED_FRAGMENTS: Cell<usize> = const { Cell::new(0) };
     static SEARCHED: Cell<usize> = const { Cell::new(0) };
     static SEARCHED_EDGES: Cell<usize> = const { Cell::new(0) };
+    static MARCHED_STEPS: Cell<usize> = const { Cell::new(0) };
 }
 
 #[cfg(test)]
@@ -65,6 +66,15 @@ pub(crate) fn add_searched_edge() {
 pub(crate) fn add_searched_edge() {}
 
 #[cfg(test)]
+pub(crate) fn add_marched_step() {
+    add(1);
+    MARCHED_STEPS.with(|tally| tally.set(tally.get().saturating_add(1)));
+}
+
+#[cfg(not(test))]
+pub(crate) fn add_marched_step() {}
+
+#[cfg(test)]
 pub(crate) fn measure<T>(work: impl FnOnce() -> T) -> (T, usize) {
     let before = UNITS.with(Cell::get);
     let result = work();
@@ -104,4 +114,11 @@ pub(crate) fn measure_searched_edges<T>(work: impl FnOnce() -> T) -> (T, usize) 
     let before = SEARCHED_EDGES.with(Cell::get);
     let result = work();
     (result, SEARCHED_EDGES.with(Cell::get) - before)
+}
+
+#[cfg(test)]
+pub(crate) fn measure_marched_steps<T>(work: impl FnOnce() -> T) -> (T, usize) {
+    let before = MARCHED_STEPS.with(Cell::get);
+    let result = work();
+    (result, MARCHED_STEPS.with(Cell::get) - before)
 }

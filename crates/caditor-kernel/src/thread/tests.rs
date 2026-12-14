@@ -11,8 +11,11 @@ use crate::{
     curve::Curve,
     fixtures,
     intersect::{SurfacePatch, intersect_curve_surface, intersect_surfaces},
+    interval::Interval,
+    measure::mass_properties_tessellating,
     naming::FaceName,
     surface::{Cylinder, PlaneSurface, Surface},
+    tally,
     tolerance::SamplingTolerance,
     topology::PointClass,
 };
@@ -389,4 +392,142 @@ fn unusable_forms_are_refused() {
         }),
         ThreadError::TooManyTurns { .. }
     ));
+}
+
+fn exact_volume(name: &str, solid: &Solid) -> f64 {
+    let tolerance = SamplingTolerance::new(1e-3, 0.1).unwrap();
+    let found = mass_properties_tessellating(solid, &tolerance).unwrap();
+
+    assert!(
+        found.meshed_faces.is_empty(),
+        "{name}: {:?}",
+        found.meshed_faces
+    );
+    found.properties.volume
+}
+
+const MOST_MARCHED_STEPS: usize = 150;
+const MARCHED_SLACK: usize = 20;
+
+const COARSE_SIZES: [(f64, f64); 7] = [
+    (3.0, 0.5),
+    (4.0, 0.7),
+    (5.0, 0.8),
+    (6.0, 1.0),
+    (8.0, 1.25),
+    (10.0, 1.5),
+    (12.0, 1.75),
+];
+
+#[test]
+fn shafts_and_bores_of_m3_to_m12_cut_valid_solids_of_the_groove_s_volume() {
+    let length = 6.0;
+
+    for (major, pitch) in COARSE_SIZES {
+        let name = format!("M{major} shaft");
+        let form = external(major, pitch);
+        let radius = major / 2.0;
+        let shaft = fixtures::cylinder(radius, length);
+
+        let threaded = thread(&shaft, &shaft_spec(form, radius, length, length), FEATURE).unwrap();
+        let expected = PI * radius * radius * length
+            - groove_per_length(&form, form.root_radius, radius) * length;
+
+        threaded.validate().unwrap();
+
+        assert!(
+            (exact_volume(&name, &threaded) - expected).abs() < 1e-6 * expected,
+            "{name}"
+        );
+
+        let name = format!("M{major} bore");
+        let form = internal(major, pitch);
+        let drilled = form.crest_radius;
+        let block = block_with_bore(2.0 * drilled, length);
+
+        let tapped = thread(&block, &bore_spec(form, drilled, length), FEATURE).unwrap();
+        let expected = 20.0 * 20.0 * length
+            - PI * drilled * drilled * length
+            - groove_per_length(&form, drilled, form.root_radius) * length;
+
+        tapped.validate().unwrap();
+
+        assert!(
+            (exact_volume(&name, &tapped) - expected).abs() < 1e-6 * expected,
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_thread_s_crests_are_found_without_marching_however_long_it_is() {
+    let form = external(4.0, 0.7);
+    let tapped_form = internal(8.0, 1.25);
+    let block = block_with_bore(6.8, 12.0);
+    let shaft_of = |length: f64| {
+        let shaft = fixtures::cylinder(2.0, length);
+        tally::measure_marched_steps(|| {
+            thread(&shaft, &shaft_spec(form, 2.0, length, length), FEATURE).unwrap()
+        })
+    };
+
+    let (_, short_steps) = shaft_of(10.0);
+    let (threaded, shaft_steps) = shaft_of(20.0);
+    let (tapped, bore_steps) = tally::measure_marched_steps(|| {
+        thread(&block, &bore_spec(tapped_form, 3.4, 12.0), FEATURE).unwrap()
+    });
+
+    assert!(
+        shaft_steps <= short_steps + MARCHED_SLACK,
+        "{shaft_steps} steps for the M4x20 shaft, {short_steps} for the M4x10"
+    );
+    assert!(
+        shaft_steps <= MOST_MARCHED_STEPS,
+        "{shaft_steps} steps for the M4x20 shaft"
+    );
+    assert!(
+        bore_steps <= MOST_MARCHED_STEPS,
+        "{bore_steps} steps for the M8 bore"
+    );
+
+    for (name, solid, crest) in [
+        ("M4x20", &threaded, form.crest_radius),
+        ("M8", &tapped, 3.4),
+    ] {
+        let axis = solid
+            .faces()
+            .find_map(|(_, face)| match face.surface() {
+                Surface::Cylinder(cylinder) => Some(*cylinder.frame()),
+                _ => None,
+            })
+            .unwrap();
+        let on_crest = |curve: &Curve, interval: Interval| {
+            let point = curve.point(interval.middle()) - axis.origin();
+            let radial = point - axis.normal() * point.dot(axis.normal());
+            (radial.length() - crest).abs() < 1e-9
+        };
+        let mut crest_coedges = 0;
+
+        for (id, coedge) in solid.coedges() {
+            let edge = solid.edge(coedge.edge()).unwrap();
+            let face = solid.face(solid.coedge_face(id).unwrap()).unwrap();
+
+            if !matches!(face.surface(), Surface::BSpline(_))
+                || !on_crest(edge.curve(), edge.interval())
+            {
+                continue;
+            }
+
+            crest_coedges += 1;
+
+            assert!(
+                matches!(edge.curve(), Curve::BSpline(_)),
+                "{name}: {:?}",
+                edge.curve()
+            );
+            assert_eq!(coedge.pcurve().samples().len(), 2, "{name}");
+        }
+
+        assert!(crest_coedges > 0, "{name}");
+    }
 }

@@ -776,6 +776,31 @@ impl BSplineSurface {
         curve.ok()
     }
 
+    pub(crate) fn ruled_row(&self, fraction: f64) -> Option<BSpline<Point3>> {
+        if self.v_degree != 1 || self.rows != 2 || !(0.0..=1.0).contains(&fraction) {
+            return None;
+        }
+
+        let (points, weights): (Vec<Point3>, Vec<f64>) = (0..self.columns)
+            .map(|column| {
+                let [x, y, z, weight] = self.homogeneous(column);
+                let [far_x, far_y, far_z, far_weight] = self.homogeneous(self.columns + column);
+                let blend = |near: f64, far: f64| (1.0 - fraction) * near + fraction * far;
+
+                let blended = blend(weight, far_weight);
+                let point = Point3::new(blend(x, far_x), blend(y, far_y), blend(z, far_z));
+                (point / blended, blended)
+            })
+            .unzip();
+        let knots = self.u_knots.to_vec();
+
+        let curve = match self.weights {
+            Some(_) => BSpline::rational(self.u_degree, knots, points, weights),
+            None => BSpline::new(self.u_degree, knots, points),
+        };
+        curve.ok()
+    }
+
     pub(crate) fn with_side(&self, side: SurfaceSide, curve: &BSpline<Point3>) -> Option<Self> {
         let indices = self.side_indices(side);
         let knots = match side {

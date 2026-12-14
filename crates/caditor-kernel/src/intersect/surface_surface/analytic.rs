@@ -6,7 +6,7 @@ use crate::{
     curve::{Circle, Curve, Ellipse, Line},
     intersect::{
         SurfacePatch, intersect_curve_surface,
-        surface_surface::{Raw, RawCurve, RawPoint, coaxial},
+        surface_surface::{Raw, RawCurve, RawPoint, coaxial, ruled},
     },
     interval::Interval,
     surface::{Cone, Cylinder, Extrusion, PlaneSurface, Surface, Torus},
@@ -41,6 +41,12 @@ pub(crate) fn intersect(first: &SurfacePatch, second: &SurfacePatch, window: &Aa
             plane_extrusion(plane, extrusion, a_patch, window)
         }
         (Surface::Cylinder(one), Surface::Cylinder(other)) => cylinder_cylinder(one, other, window),
+        (Surface::Cylinder(cylinder), Surface::BSpline(flank)) => {
+            ruled::cylinder_flank(cylinder, flank, b_patch)
+        }
+        (Surface::BSpline(flank), Surface::Cylinder(cylinder)) => {
+            ruled::cylinder_flank(cylinder, flank, a_patch)
+        }
         _ => None,
     }
 }

@@ -20,6 +20,7 @@ use crate::{
         wrap_into,
     },
     surface::Surface,
+    tally,
     tolerance::LINEAR_RESOLUTION,
 };
 
@@ -1065,6 +1066,7 @@ impl<'a> Tracer<'a> {
 
         while steps < MAX_STEPS {
             interrupt::check()?;
+            tally::add_marched_step();
             steps += 1;
 
             let Some(current) = contacts.last().copied() else {

@@ -11,7 +11,7 @@ use crate::{
     parametric::Parametric,
     sense::Sense,
     shared::SharedBuffer,
-    surface::{Surface, SurfaceSide},
+    surface::{BSplineSurface, Surface, SurfaceSide},
     tolerance::{LINEAR_RESOLUTION, PCURVE_TOLERANCE},
 };
 
@@ -282,24 +282,26 @@ fn along_side(
     }
 
     let (u, v) = (spline.u_domain(), spline.v_domain());
-    let (side, pivot) = SIDES.into_iter().find_map(|side| {
-        let edge = spline.side(side)?;
 
-        if same_spline(row, &edge) {
-            return Some((side, None));
-        }
-
-        let pivot = edge.domain().start() + edge.domain().end();
-        same_spline(row, &edge.reversed()).then_some((side, Some(pivot)))
-    })?;
+    let (line, pivot) = SIDES
+        .into_iter()
+        .find_map(|side| {
+            let edge = spline.side(side)?;
+            let line = match side {
+                SurfaceSide::VStart => IsoLine::AlongU(v.start()),
+                SurfaceSide::VEnd => IsoLine::AlongU(v.end()),
+                SurfaceSide::UStart => IsoLine::AlongV(u.start()),
+                SurfaceSide::UEnd => IsoLine::AlongV(u.end()),
+            };
+            matching(row, &edge).map(|pivot| (line, pivot))
+        })
+        .or_else(|| ruled_row_along(spline, row))?;
 
     let uv_at = |parameter: f64| {
         let along = pivot.map_or(parameter, |pivot| pivot - parameter);
-        match side {
-            SurfaceSide::VStart => Point2::new(along, v.start()),
-            SurfaceSide::VEnd => Point2::new(along, v.end()),
-            SurfaceSide::UStart => Point2::new(u.start(), along),
-            SurfaceSide::UEnd => Point2::new(u.end(), along),
+        match line {
+            IsoLine::AlongU(v) => Point2::new(along, v),
+            IsoLine::AlongV(u) => Point2::new(u, along),
         }
     };
     let sample = |parameter: f64| PcurveSample {
@@ -314,6 +316,52 @@ fn along_side(
         vec![last, first]
     };
     Pcurve::new(samples, shape_tolerance(curve, interval)).ok()
+}
+
+#[derive(Clone, Copy)]
+enum IsoLine {
+    AlongU(f64),
+    AlongV(f64),
+}
+
+fn matching(row: &BSplineCurve, line: &BSplineCurve) -> Option<Option<f64>> {
+    if same_spline(row, line) {
+        return Some(None);
+    }
+
+    let pivot = line.domain().start() + line.domain().end();
+    same_spline(row, &line.reversed()).then_some(Some(pivot))
+}
+
+fn ruled_row_along(spline: &BSplineSurface, row: &BSplineCurve) -> Option<(IsoLine, Option<f64>)> {
+    let last = spline.columns().checked_sub(1)?;
+    let start = *row.control_points().first()?;
+    let weight = |index: usize| {
+        spline
+            .weights()
+            .map_or(Some(1.0), |weights| weights.get(index).copied())
+    };
+
+    [0, last].into_iter().find_map(|column| {
+        let (near, far) = (
+            spline.control_point(column, 0)?,
+            spline.control_point(column, 1)?,
+        );
+        let (near_weight, far_weight) = (weight(column)?, weight(spline.columns() + column)?);
+
+        let ruling = far - near;
+        let share = (start - near).dot(ruling) / ruling.length_squared();
+
+        if (near + ruling * share).distance(start) > SIDE_MATCH {
+            return None;
+        }
+
+        let fraction = share * near_weight / (share * near_weight + (1.0 - share) * far_weight);
+
+        let line = spline.ruled_row(fraction)?;
+        let v = spline.v_domain().at(fraction);
+        matching(row, &line).map(|pivot| (IsoLine::AlongU(v), pivot))
+    })
 }
 
 fn same_spline(a: &BSplineCurve, b: &BSplineCurve) -> bool {

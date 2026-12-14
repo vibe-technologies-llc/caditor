@@ -7,18 +7,17 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 ## Kernel
 
 - [medium · hard] A modelled thread is still slow to cut: in release an M4×20 shaft threaded its
-  whole length takes 0.26 to 0.32 s and an M8 bore 12 mm deep 0.1 s. Of the M4's cut, nearly
-  two fifths is marching the crest where each of the 60 one-turn flanks meets the shaft's cylinder
-  (about 2 ms a flank), a fifth tracing the flanks and the wall, an eighth healing (merging the
-  turns of the land and of the root into one face each, joining the crest's pieces across the
-  seam) and a tenth finding where edges meet faces; classifying (a few fragments, the rest taking
-  their region's class) and validation (new faces only) are a few milliseconds each. The crest is
-  exactly an iso-v row of each ruled flank, whose two helices are coaxial circles in plan, so its
-  radius is linear in v: an analytic intersection of a coaxial cylinder with such a flank would
-  give it without marching, but would change every thread's crest from a marched curve to a
-  spline. With the groove's far face exactly on the shaft (no 5 % reach) the crest would be the
-  groove's own helix, but coincident faces were left out until they are known to hold on every
-  face kind.
+  whole length took 0.22 s and an M8 bore 12 mm deep 0.11 s, measured once on a machine busy with
+  other builds (0.26 to 0.32 s and 0.1 s when measured before). Back to back in the test profile,
+  finding each crest as the flank's exact row rather than marching it (`ruled.rs`) halved both
+  cuts (M4×20 0.53 to 0.26 s, M8 0.22 to 0.13 s) and took the 66 crest intersections of the
+  M4×20 from 205 ms to 6 ms. Of the M4's cut before that, a fifth was tracing the flanks and the
+  wall, an eighth healing (merging the turns of the land and of the root into one face each,
+  joining the crest's pieces across the seam) and a tenth finding where edges meet faces;
+  classifying (a few fragments, the rest taking their region's class) and validation (new faces
+  only) are a few milliseconds each. These are now most of the cut. With the groove's far face
+  exactly on the shaft (no 5 % reach) the crest would be the groove's own helix, but coincident
+  faces were left out until they are known to hold on every face kind.
 - [medium · hard] A boolean still makes passes over every face, edge and loop of the body that the
   tool leaves alone, though the geometry work on them is carried, so a sequence of hole features
   stays quadratic: in release the 144th hole of a block takes 4.2 ms against 1.05 for the first

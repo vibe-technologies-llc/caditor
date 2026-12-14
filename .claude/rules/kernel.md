@@ -59,7 +59,8 @@ paths:
   deterministic and count work from every thread, or by `tally` units for what has no poll: box
   tree nodes visited, intersection-curve segments handed to a closest-point search, half-edges of
   the cycles `Arrangement::contains` tests, and the boolean's faces meshed for validation, loops
-  meshed and fragments judged by sampling (`tally::measure_judged_fragments`). Never by time
+  meshed and fragments judged by sampling (`tally::measure_judged_fragments`), and steps marched
+  along surface intersections (`tally::measure_marched_steps`). Never by time
   (`rust-style.md`).
 
 ## Helper threads (`fan_out.rs`)
@@ -199,7 +200,10 @@ paths:
   degree and knots, control points within `SIDE_MATCH`, weights alike, either way round) is
   fitted as the straight pcurve along that side without sampling (`pcurve::along_side`), exact
   since the side's parameter is the surface's: a loft's rows and a fillet's feet and joint arcs,
-  whose many spans would otherwise each take six seeds and their projections.
+  whose many spans would otherwise each take six seeds and their projections. On a ruled spline
+  (linear across two rows) an edge that is an interior row (`BSplineSurface::ruled_row`, the rows'
+  homogeneous blend, matched the same way from where its first control point lies on an end
+  ruling) is the straight pcurve along that row: a thread's crest on its flanks.
 - Geometry data is shared, never copied: pcurve samples, spline knots, control points and weights,
   a spline surface's net and an intersection curve's nodes are `Arc` slices, so cloning is a
   pointer copy and successive solids share what an operation did not change. Anything producing a

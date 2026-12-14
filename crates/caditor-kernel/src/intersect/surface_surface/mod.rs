@@ -4,6 +4,7 @@ mod isolated;
 mod march;
 mod overlap;
 mod recognize;
+mod ruled;
 mod subdivision;
 
 use std::cell::Cell;

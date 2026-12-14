@@ -1502,10 +1502,16 @@ paths:
 - Faces are `FaceName::thread(feature, part)` with `FaceOrigin::Side { feature, entity: part }`:
   `GROOVE_PARTS` numbers root, leading flank, far face and trailing flank 1 to 4 plus `per_turn`
   (8) times the turn from the start, and the start and end caps 5 and 6.
-- Cost: an M4x20 shaft threaded its whole length takes about 0.26 to 0.32 s in release, an M8 bore
-  12 mm deep about 0.1 s (`thread/tests.rs` prints the times), most of it marching the crests;
-  the fragments are judged once per region (`boolean/`); volumes agree with the analytic
-  groove volume within 1e-4. Its exact mass (`mass_properties`) integrates every face, the flanks
+- Cost: an M4x20 shaft threaded its whole length takes about 0.22 s in release, an M8 bore
+  12 mm deep about 0.1 s (`thread/tests.rs` prints the times). Each crest, where a flank meets
+  the threaded face's cylinder, is the flank's exact row found without marching
+  (`kernel-intersect.md`), a rational B-spline edge with a straight pcurve on its flank; only the
+  flanks crossing the end planes are marched, so the marched steps do not grow with the length
+  (`a_thread_s_crests_are_found_without_marching_however_long_it_is`, 90 for the M4x20 where it was
+  3,748). The fragments are judged once per region (`boolean/`); shafts and bores of M3 to M12 are
+  valid with the analytic groove volume within 1e-6
+  (`shafts_and_bores_of_m3_to_m12_cut_valid_solids_of_the_groove_s_volume`), within 2e-8 of the
+  marched crests' volumes. Its exact mass (`mass_properties`) integrates every face, the flanks
   and crest band stripping across v (`kernel.md`), within 2e-8 of the analytic groove.
 
 # Coils (`coil/`)

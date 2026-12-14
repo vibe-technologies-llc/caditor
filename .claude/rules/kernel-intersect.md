@@ -88,6 +88,19 @@ paths:
   torus through its axis, and cylinders against cylinders. `coaxial.rs` takes every coaxial pair of
   rotational surfaces by intersecting meridians in (r, z) as 2D curves: each point is a circle,
   tangent points tangent circles, points on the axis isolated points.
+- A cylinder against a coaxial ruled flank (`ruled.rs`) is the flank's row where the flank's
+  radius is the cylinder's, emitted as that exact row (`BSplineSurface::ruled_row`, a rational
+  B-spline) with no marching: a thread's crest, which was 2 ms of marching a flank. The flank must
+  be linear across two rows of equal weights, its other direction rational quadratic Bézier spans
+  (`helix_knots`), each span of the first row a circular arc about the cylinder's axis in plan
+  (ends on the radius, middle weight the cosine of half the arc, middle point where the end
+  tangents meet), and the second row's plan the first's scaled by one factor, all within
+  `NET_MATCH` (1e-9); the plan radius is then linear across the rows whatever the rows do along
+  the axis (helices of any pitch, the turn's run-out, a coil's square face), so the row is exact.
+  Sampled at three points a span it must also lie within a tenth of the resolution of the
+  cylinder. A row outside the patch's v range by more than the resolution is no intersection, and
+  within the resolution of its v bounds (or any test failing) the pair is marched as before. The
+  row's parameter is the flank's u, so its pcurve on the flank is straight (`kernel.md`).
 - A plane along a cylinder's axis to within the resolution across the window meets it in lines on
   the wall, placed where the plane stands at the window's middle so they keep within half the
   resolution of it: measured at the axis's origin, a block turned 2.8e-7 radians across a bore
