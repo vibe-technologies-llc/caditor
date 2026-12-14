@@ -16,11 +16,11 @@ been set from a full turn.
 - Choose extrusions, revolves, holes, embossed outlines or primitives in the tree to repeat only
   those features on their body, such as a row of holes or a raised mark.
 - An extrusion ending up to the next face, up to a face or through all, a revolve turning up to
-  the next face, a plane, a face or a body, and a hole not blind, are worked out again where each
-  copy lands: a boss up to the next face stands on whatever face is under each copy, so copies
-  across a stepped body end at different heights, a revolve up to the next face turns each copy
-  until it meets the body where it lands, and a hole through all goes through what is under each
-  copy. A datum or principal plane stays where it is for every copy. A copy whose end finds
+  the next face, a face of the body it stops at or a body, and a hole not blind, are worked out
+  again where each copy lands: a boss up to the next face stands on whatever face is under each
+  copy, so copies across a stepped body end at different heights, a revolve up to the next face
+  turns each copy until it meets the body where it lands, and a hole through all goes through
+  what is under each copy. A revolve up to a plane is repeated as it is. A copy whose end finds
   nothing there, such as one past the edge of the body, makes the pattern fail naming that copy;
   leave it out or change the spacing. Other features are repeated as they are.
 - Choose fillets and chamfers with them to round or bevel each copy the same way: a filleted boss

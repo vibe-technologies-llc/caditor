@@ -38,9 +38,10 @@ on the same body instead, always adding to it, such as a hole on one side copied
 a shell chosen with them round, bevel or hollow the mirrored copy the same way, as in a
 [pattern](patterns).
 An extrusion ending up to the next face, up to a face or through all, a revolve turning up to the
-next face, a plane, a face or a body, and a hole not blind, are worked out again on the mirrored
-side, so a boss up to the next face stands on the face under its image and a revolve turns the
-other way until its image meets the body; when nothing is found there the mirror fails saying so.
+next face, a face of the body it stops at or a body, and a hole not blind, are worked out again
+on the mirrored side, so a boss up to the next face stands on the face under its image and a
+revolve turns the other way until its image meets the body; when nothing is found there the
+mirror fails saying so. A revolve up to a plane is mirrored as it is.
 
 ## Mirroring faces
 

@@ -14,7 +14,7 @@ use crate::{
     pattern::Instance,
     recompute::{CancelToken, Failure, FeatureError, FeatureResult, FixTarget, Inputs},
     repeat_blend::{Repeat, RepeatCause},
-    solid::{self, Extrude, Revolve, SolidFeature},
+    solid::{self, Extrude, Revolve, RevolveExtent, SolidFeature},
     values::ParameterValues,
 };
 
@@ -210,10 +210,15 @@ impl<'a> Lander<'a> {
                     .any(|end| end.distance().is_none());
                 lands.then_some(Self::Extrude { solid, extrude })
             }
-            SolidFeature::Revolve(revolve) => revolve
-                .extent
-                .turns_up_to()
-                .then_some(Self::Revolve { solid, revolve }),
+            SolidFeature::Revolve(revolve) => {
+                let lands = matches!(
+                    revolve.extent,
+                    RevolveExtent::UpToNext { .. }
+                        | RevolveExtent::UpToSurface { .. }
+                        | RevolveExtent::UpToBody { .. }
+                );
+                lands.then_some(Self::Revolve { solid, revolve })
+            }
             SolidFeature::Sweep(_) => None,
         }
     }

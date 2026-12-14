@@ -785,3 +785,69 @@ fn a_revolve_copy_starting_inside_a_wall_fails_the_pattern_naming_the_copy() {
     );
     assert_eq!(error.fix, Some(FixTarget::Feature(pattern)));
 }
+
+#[test]
+fn a_circular_pattern_of_a_revolve_up_to_a_datum_plane_places_its_tool_again() {
+    let mut document = Document::default();
+
+    let mut transaction = document.transaction("Build");
+
+    let plate_outline = transaction.add_feature(
+        "Plate outline",
+        FeatureKind::from(rectangle((-6.0, -6.0), (6.0, 6.0))),
+    );
+    let plate = transaction.add_feature(
+        "Plate",
+        extrude(
+            plate_outline,
+            ExtrudeExtent::one_side(length("1 mm"), true),
+            BodyOperation::NewBody,
+        ),
+    );
+    let stop = transaction.add_feature(
+        "Stop",
+        FeatureKind::Datum(Datum::Plane(DatumPlane {
+            base: PlaneReference::Principal(PrincipalPlane::Yz),
+            rotation: None,
+            offset: length("1 mm"),
+        })),
+    );
+    let mut section = outline(
+        Plane::XZ,
+        &[&[(3.0, -0.5), (5.0, -0.5), (5.0, 2.0), (3.0, 2.0)]],
+    );
+
+    let axis = section.add_line(Point2::new(1.0, -1.0), Point2::new(1.0, 3.0));
+    let section = transaction.add_feature("Section", FeatureKind::from(section));
+
+    let ring = transaction.add_feature(
+        "Ring",
+        FeatureKind::Solid(SolidFeature::Revolve(Revolve {
+            sketch: section,
+            regions: RegionChoice::All,
+            axis: RevolveAxis::Sketch(axis),
+            extent: RevolveExtent::up_to(PlaneReference::Datum(stop), false),
+            operation: BodyOperation::Add(plate),
+            start: None,
+            other_bodies: Vec::new(),
+            side: None,
+            wall: None,
+        })),
+    );
+
+    document.apply(transaction.finish()).unwrap();
+
+    let pattern = Pattern::new(plate, about_z("2", "180 deg")).repeating(vec![ring]);
+
+    add(&mut document, "Pattern 1", FeatureKind::from(pattern));
+
+    let evaluation = evaluate(&document, &mut Recompute::default());
+
+    assert_eq!(evaluation.failed_count(), 0);
+    assert!(!keeps_landing(&evaluation, ring));
+
+    assert_volume(
+        volume(&evaluation, plate),
+        PLATE + 2.0 * turned_through(PI / 2.0),
+    );
+}

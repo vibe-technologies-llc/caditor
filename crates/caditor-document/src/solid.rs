@@ -1590,6 +1590,7 @@ pub(crate) fn evaluate(
 
     let started = started_plane(&context, inputs, solid, sketch.geometry.plane())?;
     let mut reached = Vec::new();
+    let mut lands_per_copy = true;
 
     let tool = match solid {
         SolidFeature::Extrude(definition) => {
@@ -1606,18 +1607,23 @@ pub(crate) fn evaluate(
             }
             .assembled(built.parts)?)
         }
-        SolidFeature::Revolve(definition) => Ok(turned(
-            &context,
-            inputs,
-            definition,
-            Turning {
-                sketch,
-                cutters,
-                regions: &regions,
-            },
-            started,
-            None,
-        )?),
+        SolidFeature::Revolve(definition) => {
+            let turned = turned(
+                &context,
+                inputs,
+                definition,
+                Turning {
+                    sketch,
+                    cutters,
+                    regions: &regions,
+                },
+                started,
+                None,
+            )?;
+
+            lands_per_copy = turned.stopped;
+            Ok(turned.tool)
+        }
         SolidFeature::Sweep(definition) => {
             Ok(swept(&context, inputs, (&started, &regions), definition)?)
         }
@@ -1679,14 +1685,17 @@ pub(crate) fn evaluate(
             ));
         }
     }
-    Ok(FeatureResult::Solid(
-        SolidResult::new(body, solid)
-            .reaching(reached)
-            .with_others(others)
-            .cutting(cut)
-            .joining(joined)
-            .landing_on(feature, inputs),
-    ))
+
+    let result = SolidResult::new(body, solid)
+        .reaching(reached)
+        .with_others(others)
+        .cutting(cut)
+        .joining(joined);
+    Ok(FeatureResult::Solid(if lands_per_copy {
+        result.landing_on(feature, inputs)
+    } else {
+        result
+    }))
 }
 
 struct Profiled<'a> {
@@ -1898,7 +1907,7 @@ pub(crate) fn land_turned(
         started,
         Some(landing),
     )?;
-    landed(&context, inputs, landing, definition.operation, &tool)
+    landed(&context, inputs, landing, definition.operation, &tool.tool)
 }
 
 fn landed(
@@ -1937,6 +1946,11 @@ fn started_plane(
     }
 }
 
+struct Turned {
+    tool: Solid,
+    stopped: bool,
+}
+
 struct Turning<'a> {
     sketch: &'a SketchResult,
     cutters: &'a [ProfileCurve],
@@ -1950,7 +1964,7 @@ fn turned(
     profile: Turning<'_>,
     started: Plane,
     landing: Option<&Landing<'_>>,
-) -> Result<Solid, Failure> {
+) -> Result<Turned, Failure> {
     let axis = match &definition.axis {
         RevolveAxis::Sketch(line) => revolution_axis(context, *line)?,
         RevolveAxis::Model(reference) => model_axis(
@@ -1999,9 +2013,12 @@ fn turned(
         .map_err(|error| sweep_failure(context, "revolution", &error))?;
 
     let Some(stop) = stop else {
-        return Ok(tool);
+        return Ok(Turned {
+            tool,
+            stopped: false,
+        });
     };
-    Stopping {
+    let tool = Stopping {
         context,
         inputs,
         operation: definition.operation,
@@ -2009,7 +2026,11 @@ fn turned(
         regions,
         landing,
     }
-    .trim_turning(tool, stop)
+    .trim_turning(tool, stop)?;
+    Ok(Turned {
+        tool,
+        stopped: true,
+    })
 }
 
 fn cut_others(

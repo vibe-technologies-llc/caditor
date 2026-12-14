@@ -654,7 +654,8 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   its end as up to next's). A body the profile never meets as it turns, part of the profile
   turning past it, a body the profile is still inside a full turn round (one lying across the
   turn's start) and anything the kernel cannot build fail as `TurnUnpassed` (`Unpassed`). A
-  pattern or mirror turns every up-to revolve again where each copy lands (Landing copies below).
+  pattern or mirror turns a revolve up to next, surface or body again where each copy lands
+  (Landing copies below); one up to a plane or face places its tool rigidly.
 - Each of the four up-to revolve extents may carry an `offset`, a signed angle expression (boxed,
   zero stored as absent, counted among the feature's expressions): on a plane the turn goes that far
   past it or stops short of it (`TurnOffsetShort` when that turns back past the start), on a stop
@@ -1635,40 +1636,41 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
 - Landing copies (`landing.rs`, shared with the mirror): a repeated feature whose end depends on
   the body (`Lander::of`: an extrusion with any end not a distance, up to next, face, surface or
   body or through all, an up to body end running through the standing body when it names the
-  pattern's; a revolve turning up to (`RevolveExtent::turns_up_to`: a plane or face, next,
-  surface or body); a hole not blind and not a modelled tapped one) is not placed rigidly but
-  built again at each copy, one after another on the body as it stands (earlier copies
-  included): `solid::land_extruded`, `solid::land_turned` and `hole::land` run the feature's own
-  evaluation (`extruded`, `turned`, `Context::bore`) with the sketch plane mapped by the copy's
-  placement (`Landing::plane`; a reflection flips the plane so the profile and the revolve's axis
-  keep their 2D coordinates, and flips the extent with it, `ExtrudeExtent::mirrored`,
-  `RevolveExtent::mirrored` turning the other way, a hole's `reversed`), a direction mapped the
-  same way, and the pattern's body read as the standing one (`Landing::body` through
-  `standing_body`, in `Ends`, `Turn` and `Stopping`, turning stops included). The
-  pattern sees only its own inputs, so such a feature's result keeps the inputs it was evaluated
-  from (`SolidResult::landing`, a `LandingInputs` of its view's `Arc`s, counted in the history's
-  measure) and the copies are evaluated against them. Only a feature some pattern or mirror lists
-  keeps them (`landing::repeated_landers`, read once per run; `recompute::compute` drops them from
-  any other), and whether it does is part of its cache key (`Key::keeps_landing`), so adding the
-  pattern recomputes the feature once with them and removing it once without, while a run of
-  holes nothing repeats holds no body before each. `same_shapes` compares landing inputs by
-  pointer only where both results keep them, so the features below see the same body either way
-  and are reused. A long chain of them (each holding the body before it), or of shells (a
-  `ShellRecipe` holds the body before it), is dropped without recursion (`Drop for LandingInputs`
-  and `Drop for ShellRecipe` unlink the results they solely own, landing inputs and shell recipes
-  alike, into one list, `landing::unlink`):
-  up-to targets, a start plane and other bodies resolve as the original's (world planes stay where
-  they are, so a copy meets the same face or plane where it lands; a revolve copy whose moved axis
-  no longer lies in a datum or principal plane it turns up to fails as `NotThroughAxis`). Since
-  the pattern's parameter values hold only the readings it reads itself, `LandingInputs` also
-  keeps the values the original read of parameters following a measurement
-  (`ParameterValues::readings_among` of its own parameters, none when it reads no measurement),
-  laid over the pattern's for the copies, so a hole sized by a measurement lands at the original's
-  size. Each copy's tool is named as a rigid copy's (kernel `pattern_copies` at
-  `Similarity::IDENTITY`) before it is combined, so names and `FaceOrigin::Copy` are the same
-  either way. A copy whose end fails fails the pattern or mirror as `RepeatCause::CopyEnd`, naming
-  the feature and the copy with the feature's own reason, the fix on the pattern. Every other
-  repeated feature keeps the rigid placement.
+  pattern's; a revolve up to next, surface or body that the original stopped where it met the
+  body (`Turned::stopped`; one ending on a plane holding its axis keeps no landing inputs, so
+  its tool is placed rigidly as before); a hole not blind and not a modelled tapped one) is not
+  placed rigidly but built again at each copy, one after another on the body as it stands
+  (earlier copies included): `solid::land_extruded`, `solid::land_turned` and `hole::land` run
+  the feature's own evaluation (`extruded`, `turned`, `Context::bore`) with the sketch plane
+  mapped by the copy's placement (`Landing::plane`; a reflection flips the plane so the profile
+  and the revolve's axis keep their 2D coordinates, and flips the extent with it,
+  `ExtrudeExtent::mirrored`, `RevolveExtent::mirrored` turning the other way, a hole's
+  `reversed`), a direction mapped the same way, and the pattern's body read as the standing one
+  (`Landing::body` through `standing_body`, in `Ends`, `Turn` and `Stopping`, turning stops
+  included). The pattern sees only its own inputs, so such a feature's result keeps the inputs it
+  was evaluated from (`SolidResult::landing`, a `LandingInputs` of its view's `Arc`s, counted in the
+  history's measure) and the copies are evaluated against them. Only a feature some pattern or
+  mirror lists keeps them (`landing::repeated_landers`, read once per run; `recompute::compute`
+  drops them from any other), and whether it does is part of its cache key (`Key::keeps_landing`),
+  so adding the pattern recomputes the feature once with them and removing it once without, while a
+  run of holes nothing repeats holds no body before each. `same_shapes` compares landing inputs by
+  pointer only where both results keep them, so the features below see the same body either way and
+  are reused. A long chain of them (each holding the body before it), or of shells (a `ShellRecipe`
+  holds the body before it), is dropped without recursion (`Drop for LandingInputs` and `Drop for
+  ShellRecipe` unlink the results they solely own, landing inputs and shell recipes alike, into one
+  list, `landing::unlink`): up-to targets, a start plane and other bodies resolve as the original's
+  (world planes stay where they are, so a copy meets the same face or plane where it lands). A
+  revolve up to a plane or face (`RevolveExtent::UpTo`) is never landed: a fixed plane would no
+  longer hold a copy's moved axis, so landing it would fail patterns saved when copies were placed
+  rigidly. Since the pattern's parameter values hold only the readings it reads itself,
+  `LandingInputs` also keeps the values the original read of parameters following a measurement
+  (`ParameterValues::readings_among` of its own parameters, none when it reads no measurement), laid
+  over the pattern's for the copies, so a hole sized by a measurement lands at the original's size.
+  Each copy's tool is named as a rigid copy's (kernel `pattern_copies` at `Similarity::IDENTITY`)
+  before it is combined, so names and `FaceOrigin::Copy` are the same either way. A copy whose end
+  fails fails the pattern or mirror as `RepeatCause::CopyEnd`, naming the feature and the copy with
+  the feature's own reason, the fix on the pattern. Every other repeated feature keeps the rigid
+  placement.
 - Repeated blends (`repeat_blend.rs`, shared with the mirror): a blend's result keeps a
   `BlendRecipe` (`SolidResult::blending`): its `BlendShape` and, per edge it blended, the
   `EdgeReference` and the faces (names and origins) around each end, captured on the body before it.
