@@ -8,7 +8,7 @@ use crate::{
         self, Accept, Held, Hold, Lookup, NOT_KEPT_THERE, ON_THE_GRID, Pointer, Screen, Snapped,
         Target,
     },
-    snap_index::SnapIndex,
+    snap_index::{EndingAt, SnapIndex},
     trimming,
 };
 
@@ -44,12 +44,17 @@ pub struct Acquired {
 }
 
 impl Acquired {
-    pub fn note(&mut self, sketch: &Sketch, target: Target, at: Point2) {
+    pub fn note(
+        &mut self,
+        (sketch, index): (&Sketch, Option<&SnapIndex>),
+        target: Target,
+        at: Point2,
+    ) {
         match target {
             Target::Pending(_) | Target::Body(_) | Target::BodyMidway(..) => {}
             Target::Point(point) => {
                 self.anchor(target, at);
-                for line in lines_ending_at(sketch, point) {
+                for line in EndingAt::lines(index, sketch, point).ids(sketch) {
                     self.line(line);
                 }
             }
@@ -157,16 +162,6 @@ impl Acquired {
     pub fn targets(&self) -> Vec<Target> {
         self.anchors.iter().map(|anchor| anchor.target).collect()
     }
-}
-
-fn lines_ending_at(sketch: &Sketch, point: EntityId) -> Vec<EntityId> {
-    sketch
-        .entities()
-        .filter_map(|(id, entity)| match entity {
-            Entity::Line { start, end } if *start == point || *end == point => Some(id),
-            _ => None,
-        })
-        .collect()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -986,9 +981,9 @@ mod tests {
         let mut acquired = Acquired::default();
 
         for point in &points {
-            acquired.note(&sketch, Target::Point(*point), Point2::ZERO);
+            acquired.note((&sketch, None), Target::Point(*point), Point2::ZERO);
         }
-        acquired.note(&sketch, Target::Point(points[3]), Point2::ZERO);
+        acquired.note((&sketch, None), Target::Point(points[3]), Point2::ZERO);
 
         assert_eq!(acquired.targets().len(), MAX_ACQUIRED_POINTS);
         assert_eq!(acquired.targets().first(), Some(&Target::Point(points[3])));
@@ -1005,8 +1000,12 @@ mod tests {
         let end = sketch.entity(line).unwrap().points()[1];
         let mut acquired = Acquired::default();
 
-        acquired.note(&sketch, Target::Curve(circle), Point2::new(7.0, 5.0));
-        acquired.note(&sketch, Target::Point(end), Point2::new(10.0, 0.0));
+        acquired.note(
+            (&sketch, None),
+            Target::Curve(circle),
+            Point2::new(7.0, 5.0),
+        );
+        acquired.note((&sketch, None), Target::Point(end), Point2::new(10.0, 0.0));
 
         assert_eq!(
             acquired.targets(),
@@ -1156,7 +1155,7 @@ mod tests {
         let other = sketch.add_point(Point2::new(50.0, 0.0));
         let mut acquired = Acquired::default();
 
-        acquired.note(&sketch, Target::Point(end), Point2::new(30.0, 40.0));
+        acquired.note((&sketch, None), Target::Point(end), Point2::new(30.0, 40.0));
         acquired.point(other);
 
         let screen = Scaled(10.0);
@@ -1256,7 +1255,7 @@ mod tests {
         let mut acquired = Acquired::default();
         let label = sketch.entity_label(line);
 
-        acquired.note(&sketch, Target::Midpoint(line), middle);
+        acquired.note((&sketch, None), Target::Midpoint(line), middle);
 
         let level = placed_at(&sketch, &acquired, Point2::new(45.0, 20.3)).unwrap();
         let upright = placed_at(&sketch, &acquired, Point2::new(15.3, -10.0)).unwrap();
@@ -1314,7 +1313,11 @@ mod tests {
         let line = sketch.add_line(Point2::new(10.0, 10.0), Point2::new(50.0, 10.0));
         let mut acquired = Acquired::default();
 
-        acquired.note(&sketch, Target::Midpoint(line), Point2::new(30.0, 10.0));
+        acquired.note(
+            (&sketch, None),
+            Target::Midpoint(line),
+            Point2::new(30.0, 10.0),
+        );
 
         let above = tracks_at(&sketch, &acquired, Point2::new(30.2, 40.0));
 
@@ -1361,7 +1364,7 @@ mod tests {
         let mut acquired = Acquired::default();
 
         for snapped in [crossing, centre, far_end] {
-            acquired.note(&sketch, snapped.target, snapped.position);
+            acquired.note((&sketch, None), snapped.target, snapped.position);
         }
 
         let level_with_crossing = placed_at(&sketch, &acquired, Point2::new(-30.0, 10.2)).unwrap();
@@ -1427,9 +1430,9 @@ mod tests {
         let crossing = Target::Intersection(line.min(circle), line.max(circle));
         let mut acquired = Acquired::default();
 
-        acquired.note(&sketch, crossing, Point2::new(10.0, 0.0));
-        acquired.note(&sketch, crossing, Point2::new(-10.0, 0.0));
-        acquired.note(&sketch, crossing, Point2::new(10.0, 0.0));
+        acquired.note((&sketch, None), crossing, Point2::new(10.0, 0.0));
+        acquired.note((&sketch, None), crossing, Point2::new(-10.0, 0.0));
+        acquired.note((&sketch, None), crossing, Point2::new(10.0, 0.0));
 
         let right = placed_at(&sketch, &acquired, Point2::new(10.2, 30.0)).unwrap();
         let left = placed_at(&sketch, &acquired, Point2::new(-10.2, 30.0)).unwrap();
@@ -1458,8 +1461,8 @@ mod tests {
         };
         let mut acquired = Acquired::default();
 
-        acquired.note(&sketch, right, Point2::new(10.0, 0.0));
-        acquired.note(&sketch, top, Point2::new(0.0, 10.0));
+        acquired.note((&sketch, None), right, Point2::new(10.0, 0.0));
+        acquired.note((&sketch, None), top, Point2::new(0.0, 10.0));
 
         let level_with_centre = tracks_at(&sketch, &acquired, Point2::new(40.0, 0.2));
         let level_with_top = tracks_at(&sketch, &acquired, Point2::new(40.0, 10.2));
@@ -1503,7 +1506,11 @@ mod tests {
         let line = sketch.add_line(Point2::new(10.0, 10.0), Point2::new(50.0, 10.0));
         let mut acquired = Acquired::default();
 
-        acquired.note(&sketch, Target::Midpoint(line), Point2::new(30.0, 10.0));
+        acquired.note(
+            (&sketch, None),
+            Target::Midpoint(line),
+            Point2::new(30.0, 10.0),
+        );
 
         let above = pointer(Point2::new(30.2, 40.0));
         let screen = Scaled(10.0);

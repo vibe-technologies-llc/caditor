@@ -21,6 +21,7 @@ pub struct SnapIndex {
     centres: Vec<OutlineCentre>,
     centre_cells: Cells,
     line_ends: Vec<(EntityId, EntityId)>,
+    arc_ends: Vec<(EntityId, EntityId)>,
 }
 
 impl SnapIndex {
@@ -35,21 +36,24 @@ impl SnapIndex {
             .iter()
             .map(|centre| Some((centre.snapped.position, centre.snapped.position)))
             .collect();
-        let mut line_ends: Vec<(EntityId, EntityId)> = sketch
-            .entities()
-            .filter_map(|(id, entity)| match *entity {
-                Entity::Line { start, end } => Some([(start, id), (end, id)]),
+        let mut line_ends = Vec::new();
+        let mut arc_ends = Vec::new();
+
+        for (id, entity) in sketch.entities() {
+            match *entity {
+                Entity::Line { start, end } => line_ends.extend([(start, id), (end, id)]),
+                Entity::Arc { start, end, .. } => arc_ends.extend([(start, id), (end, id)]),
                 Entity::Point(_)
                 | Entity::Circle { .. }
-                | Entity::Arc { .. }
                 | Entity::Spline { .. }
                 | Entity::Ellipse { .. }
-                | Entity::EllipticalArc { .. } => None,
-            })
-            .flatten()
-            .collect();
-
-        line_ends.sort_unstable();
+                | Entity::EllipticalArc { .. } => {}
+            }
+        }
+        for ends in [&mut line_ends, &mut arc_ends] {
+            ends.sort_unstable();
+            ends.dedup();
+        }
         Self {
             ids,
             next_id: sketch.next_id(),
@@ -57,6 +61,7 @@ impl SnapIndex {
             centre_cells: Cells::of(&centre_bounds),
             centres,
             line_ends,
+            arc_ends,
         }
     }
 
@@ -101,14 +106,81 @@ impl SnapIndex {
         })
     }
 
-    fn lines_ending_at(&self, point: EntityId) -> impl Iterator<Item = EntityId> + '_ {
-        let from = self.line_ends.partition_point(|(end, _)| *end < point);
-        self.line_ends
-            .get(from..)
+    fn ending_at(&self, kind: Ending, point: EntityId) -> &[(EntityId, EntityId)] {
+        let ends = match kind {
+            Ending::Line => &self.line_ends,
+            Ending::Arc => &self.arc_ends,
+        };
+        let from = ends.partition_point(|(end, _)| *end < point);
+        let to = ends.partition_point(|(end, _)| *end <= point);
+        ends.get(from..to).unwrap_or_default()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Ending {
+    Line,
+    Arc,
+}
+
+impl Ending {
+    fn ends_at(self, entity: &Entity, point: EntityId) -> bool {
+        match (self, entity) {
+            (Self::Line, Entity::Line { start, end })
+            | (Self::Arc, Entity::Arc { start, end, .. }) => *start == point || *end == point,
+            _ => false,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct EndingAt<'a> {
+    kind: Ending,
+    point: EntityId,
+    listed: Option<&'a [(EntityId, EntityId)]>,
+}
+
+impl<'a> EndingAt<'a> {
+    pub fn lines(index: Option<&'a SnapIndex>, sketch: &Sketch, point: EntityId) -> Self {
+        Self::of(Ending::Line, index, sketch, point)
+    }
+
+    pub fn arcs(index: Option<&'a SnapIndex>, sketch: &Sketch, point: EntityId) -> Self {
+        Self::of(Ending::Arc, index, sketch, point)
+    }
+
+    fn of(kind: Ending, index: Option<&'a SnapIndex>, sketch: &Sketch, point: EntityId) -> Self {
+        Self {
+            kind,
+            point,
+            listed: index
+                .filter(|index| index.fits(sketch))
+                .map(|index| index.ending_at(kind, point)),
+        }
+    }
+
+    pub fn ids<'s>(&'s self, sketch: &'s Sketch) -> impl Iterator<Item = EntityId> + 's {
+        let whole = self
+            .listed
+            .is_none()
+            .then(|| sketch.entities())
+            .into_iter()
+            .flatten();
+        let listed = self
+            .listed
             .unwrap_or_default()
             .iter()
-            .take_while(move |(end, _)| *end == point)
-            .map(|(_, line)| *line)
+            .filter_map(|(_, id)| Some((*id, sketch.entity(*id)?)));
+        whole
+            .chain(listed)
+            .filter(|(_, entity)| self.kind.ends_at(entity, self.point))
+            .map(|(id, _)| id)
+    }
+
+    #[cfg(test)]
+    pub fn examined(&self, sketch: &Sketch) -> usize {
+        self.listed
+            .map_or(sketch.entities().len(), |listed| listed.len())
     }
 }
 
@@ -149,7 +221,12 @@ impl<'a> Scope<'a> {
 
     pub fn with_lines_ending_at(mut self, point: Option<EntityId>) -> Self {
         if let (Some(index), Some(near), Some(point)) = (self.index, &mut self.near, point) {
-            near.entities.extend(index.lines_ending_at(point));
+            near.entities.extend(
+                index
+                    .ending_at(Ending::Line, point)
+                    .iter()
+                    .map(|(_, line)| *line),
+            );
             near.entities.sort_unstable();
             near.entities.dedup();
         }
@@ -431,9 +508,10 @@ pub mod tests {
     use crate::{
         inference::Inferences,
         snap::{
-            Accept, Lookup, POINT_TOLERANCE, Pointer, SCOPE_REACH, circle_tangents_from, held,
-            nearest_moved, point_within, resolve_inferring, tangents_from,
+            Accept, Lookup, POINT_TOLERANCE, Pointer, SCOPE_REACH, Target, circle_tangents_from,
+            held, nearest_moved, point_within, resolve_inferring, tangents_from,
         },
+        tracking::Acquired,
         viewport::SketchScreen,
     };
 
@@ -840,8 +918,79 @@ pub mod tests {
             lookup(Some(&index), Accept::Anything),
         );
 
+        let Some(Entity::Line { start, .. }) = grown.entity(line).cloned() else {
+            panic!("the added line is a line");
+        };
+        let ending = EndingAt::lines(Some(&index), &grown, start);
+
         assert_eq!(scope.visited(&grown), grown.entities().len());
         assert!(snapped.is_some_and(|snapped| snapped.target.entity() == Some(line)));
+        assert_eq!(ending.ids(&grown).collect::<Vec<_>>(), [line]);
+        assert_eq!(ending.examined(&grown), grown.entities().len());
+    }
+
+    fn ending_at_each_point(sketch: &Sketch, every: usize) -> usize {
+        let index = SnapIndex::of(sketch);
+        let mut most_examined = 0;
+        let mut found = (0, 0);
+
+        let points: Vec<EntityId> = sketch
+            .entities()
+            .filter_map(|(id, entity)| matches!(entity, Entity::Point(_)).then_some(id))
+            .step_by(every)
+            .collect();
+
+        for point in points {
+            let ways = [
+                (
+                    EndingAt::lines(Some(&index), sketch, point),
+                    EndingAt::lines(None, sketch, point),
+                ),
+                (
+                    EndingAt::arcs(Some(&index), sketch, point),
+                    EndingAt::arcs(None, sketch, point),
+                ),
+            ];
+
+            for (indexed, walked) in &ways {
+                let ids: Vec<EntityId> = indexed.ids(sketch).collect();
+
+                assert_eq!(ids, walked.ids(sketch).collect::<Vec<_>>());
+                assert_eq!(walked.examined(sketch), sketch.entities().len());
+
+                most_examined = most_examined.max(indexed.examined(sketch));
+            }
+
+            let mut indexed = Acquired::default();
+            let mut walked = Acquired::default();
+
+            indexed.note((sketch, Some(&index)), Target::Point(point), Point2::ZERO);
+            walked.note((sketch, None), Target::Point(point), Point2::ZERO);
+
+            assert_eq!(indexed, walked);
+
+            found.0 += ways[0].0.ids(sketch).count();
+            found.1 += ways[1].0.ids(sketch).count();
+        }
+
+        assert!(found.0 > 0 && found.1 > 0, "{found:?} lines and arcs found");
+        most_examined
+    }
+
+    #[test]
+    fn the_lines_and_arcs_ending_at_a_point_are_looked_up_among_those_there_however_large_the_sketch()
+     {
+        let small = assorted(7);
+        let large = crate::viewport::timing::large_sketch();
+
+        let in_small = ending_at_each_point(&small, 1);
+        let in_large = ending_at_each_point(&large, 499);
+
+        assert!(large.entities().len() > 50 * small.entities().len());
+        assert!(
+            (1..=2).contains(&in_small) && (1..=2).contains(&in_large),
+            "{in_small} and {in_large} examined"
+        );
     }
 
     fn large_sketch_screen(from: Vector3, distance: f64) -> SketchScreen {

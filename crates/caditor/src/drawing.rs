@@ -32,7 +32,7 @@ use crate::{
     size_steps::SizeSteps,
     sketch_tools,
     snap::{self, Accept, Held, Hold, Lookup, ON_THE_GRID, Pointer, Screen, Snapped, Target},
-    snap_index::{Scope, SnapIndex},
+    snap_index::{EndingAt, Scope, SnapIndex},
     symmetric_drawing,
     tracking::{self, Acquired, ShownOutlines, Tracked, Tracks},
     typed_point::{Measured, Placed, Reach, SizeTarget, TypedDimension, WidthTarget},
@@ -1584,7 +1584,7 @@ impl Drawing {
             .and_then(|hover| Some((hover.snap.target()?, hover.position)))
         {
             Some((Target::Body(body), at)) => self.acquired.note_body(&self.bodies, body, at),
-            Some((target, at)) => self.acquired.note(sketch, target, at),
+            Some((target, at)) => self.acquired.note((sketch, index), target, at),
             None => {}
         }
         self.outlines.keep(
@@ -3667,7 +3667,7 @@ impl Drawing {
             _ => None,
         };
         let rounded = if shape.starts_its_line() {
-            round_under(sketch, start)
+            round_under((sketch, index), start)
         } else {
             None
         };
@@ -3796,13 +3796,13 @@ impl Drawing {
     }
 }
 
-fn round_under(sketch: &Sketch, start: Placement) -> Option<(EntityId, Point2)> {
+fn round_under(
+    (sketch, index): (&Sketch, Option<&SnapIndex>),
+    start: Placement,
+) -> Option<(EntityId, Point2)> {
     let curve = match start.snap.target()? {
         Target::Curve(curve) | Target::Quadrant { curve, .. } | Target::Tangent(curve) => curve,
-        Target::Point(point) => sketch.entities().find_map(|(id, entity)| match entity {
-            Entity::Arc { start, end, .. } if *start == point || *end == point => Some(id),
-            _ => None,
-        })?,
+        Target::Point(point) => EndingAt::arcs(index, sketch, point).ids(sketch).next()?,
         Target::Pending(_)
         | Target::Extension(_)
         | Target::Midpoint(_)
@@ -5395,6 +5395,30 @@ mod tests {
             scope.visited(&sketch)
         );
         assert!(indexed_projections < walked_projections / 10);
+    }
+
+    #[test]
+    fn a_line_started_on_an_arc_end_is_rounded_from_that_arc_through_the_index_as_by_the_walk() {
+        let sketch = assorted(13);
+        let index = SnapIndex::of(&sketch);
+        let mut rounded = 0;
+
+        for (id, entity) in sketch.entities() {
+            let Entity::Point(at) = entity else {
+                continue;
+            };
+            let start = Placement::snapped(Snapped {
+                position: *at,
+                target: Target::Point(id),
+            });
+            let indexed = round_under((&sketch, Some(&index)), start);
+
+            rounded += usize::from(indexed.is_some());
+
+            assert_eq!(indexed, round_under((&sketch, None), start));
+        }
+
+        assert_eq!(rounded, 50);
     }
 
     #[test]

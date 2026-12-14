@@ -111,10 +111,8 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   pass in place of the several walks a frame took before but still linear in the sketch. The
   nearest lines for parallel and perpendicular inference reach `NEARBY_REACH` (400 points) round
   the pointer and the start, so at a view showing the whole sketch they visit about everything on
-  screen. A hover over a point still walks the entities for the lines ending there
-  (`tracking::lines_ending_at`), and a line started on a point for an arc ending there
-  (`drawing::round_under`), without projecting them. The body items are bounded (`body_snap.rs`
-  `Bounds`) but a body or arc edge crossing the camera's near plane is scanned whole.
+  screen. The body items are bounded (`body_snap.rs` `Bounds`) but a body or arc edge crossing the
+  camera's near plane is scanned whole.
 
 
 ## Memory

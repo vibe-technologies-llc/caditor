@@ -835,7 +835,11 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   ellipse's exact box, a spline's control points while its weights are positive; an entity with no
   bounds, or covering more than `WIDEST_ITEM_CELLS` cells, is visited by every query), every centre
   `snap::outline_centres` finds with the pieces and corners that drop it when they move (so no
-  outline search runs per hover), and the lines ending at each point. `Scope::around` takes discs
+  outline search runs per hover), and the lines and the arcs ending at each point, sorted by point
+  then id. `EndingAt` answers from those lists (each found entity checked against the sketch) for
+  the lines a hovered point acquires (`Acquired::note`) and the arc a line started on a point is
+  rounded from (`drawing::round_under`), so either costs the entities at that point; it walks the
+  sketch only without an index that fits it. `Scope::around` takes discs
   on screen, asks the screen for the sketch-plane box holding each one's preimage
   (`Screen::reach_on_sketch`; `SketchScreen` unprojects the corners of the square round the disc,
   exact because a perspective or parallel map takes a square lying wholly on the plane's side of
@@ -852,7 +856,9 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   without the index over seven views (one near the horizon, one from under the plane, one
   parallel) and degenerate sketches, and bound the entities visited and points projected on
   `viewport::timing::large_sketch` (73,000 entities): a hover visits about 40, a drag of 40 points
-  about 400, the nearest lines about 500, and a disc reaching the horizon the whole sketch.
+  about 400, the nearest lines about 500, and a disc reaching the horizon the whole sketch; the lines
+  and arcs ending at a point are looked up among at most two entities there on that sketch as on
+  a small one, and found as the walk finds them.
 - A line's end within `POINT_TOLERANCE` of where a line from its start would touch a circle, arc,
   ellipse or elliptical arc (`snap::tangents_from`) lands there (`Target::Tangent`): a `Coincident` and
   a `Tangent`. It wins over curve snaps, not over point-like ones (`Target::is_point_like`). A line

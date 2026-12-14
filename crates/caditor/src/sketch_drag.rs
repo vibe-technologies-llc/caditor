@@ -300,28 +300,31 @@ impl Grab {
         let offset = cursor - self.from;
         let landed = snapping.and_then(|(sketch, index, screen)| {
             Some((
-                sketch,
+                (sketch, index),
                 self.snapper_landing((sketch, index), screen, offset, hold, grid)?,
             ))
         });
 
-        match landed.and_then(|(sketch, (_, _, landing))| Some((sketch, landing.target?, landing)))
+        match landed
+            .and_then(|(looked_up, (_, _, landing))| Some((looked_up, landing.target?, landing)))
         {
             Some((_, Target::Body(body), landing)) => {
                 self.acquired
                     .note_body(&self.bodies.0, body, landing.position);
             }
-            Some((sketch, target, landing)) => self.acquired.note(sketch, target, landing.position),
+            Some((looked_up, target, landing)) => {
+                self.acquired.note(looked_up, target, landing.position);
+            }
             None => {}
         }
         self.guides = landed
-            .map(|(sketch, (_, _, landing))| landing.guides(sketch))
+            .map(|((sketch, _), (_, _, landing))| landing.guides(sketch))
             .unwrap_or_default();
         self.joins = landed
-            .map(|(sketch, (point, _, landing))| landing.joins(sketch, point))
+            .map(|((sketch, _), (point, _, landing))| landing.joins(sketch, point))
             .unwrap_or_default();
         match landed {
-            Some((sketch, (_, _, landing))) => self.outlines.keep(
+            Some(((sketch, _), (_, _, landing))) => self.outlines.keep(
                 sketch,
                 landing.target.into_iter().chain(landing.tracks.anchors()),
             ),
