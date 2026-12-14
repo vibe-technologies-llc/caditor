@@ -1,11 +1,14 @@
+use std::iter;
+
 use caditor_document::{
     Annotation, AnnotationId, CentreMark, DEFAULT_DIMENSION_DECIMALS, DimensionMeasure,
-    DimensionRefusal, Drawing, DrawingCallout, DrawingDimension, DrawingNote, DrawnLines,
-    DrawnView, EdgePick, FeatureId, LinePick, MAX_NOTE_CHARS, NoteLeader, SheetPlan,
-    callout_feature, dimension_from_picks, is_measured_view, measured_lines_of, new_centres,
-    note_place, pick_centre, pick_edge, pick_line, view_place,
+    DimensionRefusal, DimensionSet, DimensionSetKind, Drawing, DrawingCallout, DrawingDimension,
+    DrawingNote, DrawnLines, DrawnView, EdgePick, EdgePoint, FeatureId, LinePick,
+    MAX_DIMENSION_SET_MEMBERS, MAX_NOTE_CHARS, NoteLeader, SetAxis, SheetPlan, callout_feature,
+    default_set_place, dimension_from_picks, is_measured_view, measured_lines_of, new_centres,
+    note_place, pick_centre, pick_edge, pick_line, set_point_at, view_place,
 };
-use caditor_geometry::Point2;
+use caditor_geometry::{Aabb2, Point2};
 use egui::{Id, Key, KeyboardShortcut, Modifiers, Response, TextEdit, Ui};
 
 use crate::{
@@ -20,6 +23,21 @@ pub const NOTE_TOOL: &str = "Add a note";
 pub const CENTRE_TOOL: &str = "Add a centre mark or centreline";
 pub const CENTRE_MARKS: &str = "Add centre marks to this view";
 pub const CALLOUT_TOOL: &str = "Add a callout to a hole";
+pub const BASELINE_TOOL: &str = "Add baseline dimensions";
+pub const ORDINATE_TOOL: &str = "Add ordinate dimensions";
+pub const ADD_SET_POINTS: &str = "Add points to a set of dimensions";
+pub const MOVE_SET: &str = "Move set of dimensions";
+pub const DELETE_SET: &str = "Delete set of dimensions";
+pub const PLACE_SET: &str = "Place the set";
+pub const ADD_THE_POINTS: &str = "Add the points";
+pub const SET_ORIGIN: &str = "Click the corner, edge end or circle the set measures from: its \
+                              origin.";
+pub const SET_FIRST_POINT: &str = "Click a corner, edge end or circle to measure from the origin.";
+pub const SET_MORE_POINTS: &str = "Click more corners, edge ends or circles to measure; click \
+                                   where the set stands, or press Enter, to place it.";
+pub const SET_MORE_POINTS_ADDED: &str = "Click more corners, edge ends or circles to measure, then \
+                                         press Enter or Add the points.";
+const POINT_TAKEN: &str = "That point is already in the set. Click another.";
 pub const ADD_CENTRE_MARK: &str = "Add centre mark";
 pub const ADD_CENTRE_MARKS: &str = "Add centre marks";
 pub const ADD_CALLOUT: &str = "Add callout";
@@ -73,6 +91,19 @@ pub enum SheetTool {
     Callout {
         pick: Option<(EdgePick, FeatureId)>,
     },
+    Set {
+        kind: DimensionSetKind,
+        origin: Option<SetPick>,
+        members: Vec<SetPick>,
+        extending: Option<AnnotationId>,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SetPick {
+    pub pick: EdgePick,
+    pub point: EdgePoint,
+    pub at: Point2,
 }
 
 impl SheetTool {
@@ -105,8 +136,41 @@ impl SheetTool {
         Self::Callout { pick: None }
     }
 
+    pub fn set(kind: DimensionSetKind) -> Self {
+        Self::Set {
+            kind,
+            origin: None,
+            members: Vec::new(),
+            extending: None,
+        }
+    }
+
+    pub fn extending(set: &DimensionSet) -> Self {
+        Self::Set {
+            kind: set.kind,
+            origin: Some(SetPick {
+                pick: EdgePick {
+                    view: set.view,
+                    edge: set.origin.edge,
+                    at: Point2::ZERO,
+                },
+                point: set.origin,
+                at: Point2::ZERO,
+            }),
+            members: Vec::new(),
+            extending: Some(set.id),
+        }
+    }
+
     pub fn same_kind(&self, other: &Self) -> bool {
-        std::mem::discriminant(self) == std::mem::discriminant(other)
+        match (self, other) {
+            (Self::Set { kind, .. }, Self::Set { kind: other, .. }) => kind == other,
+            _ => std::mem::discriminant(self) == std::mem::discriminant(other),
+        }
+    }
+
+    pub fn set_ready(&self) -> bool {
+        matches!(self, Self::Set { origin: Some(_), members, .. } if !members.is_empty())
     }
 
     pub fn hint(&self) -> &'static str {
@@ -119,6 +183,12 @@ impl SheetTool {
             Self::Centre => CENTRE_PICK,
             Self::Callout { pick: None } => CALLOUT_EDGE,
             Self::Callout { .. } => CALLOUT_PLACE,
+            Self::Set { origin: None, .. } => SET_ORIGIN,
+            Self::Set { members, .. } if members.is_empty() => SET_FIRST_POINT,
+            Self::Set {
+                extending: Some(_), ..
+            } => SET_MORE_POINTS_ADDED,
+            Self::Set { .. } => SET_MORE_POINTS,
         }
     }
 
@@ -132,7 +202,19 @@ impl SheetTool {
                 text.clear();
             }
             Self::Callout { pick } if pick.is_some() => *pick = None,
-            Self::Dimension { .. } | Self::Note { .. } | Self::Centre | Self::Callout { .. } => {
+            Self::Set { members, .. } if !members.is_empty() => {
+                members.pop();
+            }
+            Self::Set {
+                origin,
+                extending: None,
+                ..
+            } if origin.is_some() => *origin = None,
+            Self::Dimension { .. }
+            | Self::Note { .. }
+            | Self::Centre
+            | Self::Callout { .. }
+            | Self::Set { .. } => {
                 return false;
             }
         }
@@ -144,6 +226,13 @@ impl SheetTool {
             Self::Dimension { first, second, .. } => first.iter().chain(second).copied().collect(),
             Self::Note { leader, .. } => leader.iter().copied().map(LinePick::from).collect(),
             Self::Callout { pick } => pick.iter().map(|(pick, _)| (*pick).into()).collect(),
+            Self::Set {
+                origin, members, ..
+            } => origin
+                .iter()
+                .chain(members)
+                .map(|picked| picked.pick.into())
+                .collect(),
             Self::Centre => Vec::new(),
         }
     }
@@ -153,14 +242,15 @@ impl SheetTool {
     }
 
     pub fn places(&self) -> bool {
-        matches!(
-            self,
-            Self::Dimension {
-                first: Some(_),
-                second: Some(_),
-                ..
-            } | Self::Callout { pick: Some(_) }
-        )
+        self.set_ready()
+            || matches!(
+                self,
+                Self::Dimension {
+                    first: Some(_),
+                    second: Some(_),
+                    ..
+                } | Self::Callout { pick: Some(_) }
+            )
     }
 }
 
@@ -376,6 +466,7 @@ pub fn clicked(
             None => *at = Some(point),
         },
         SheetTool::Centre => return place_centre(context, point, reach, actions),
+        SheetTool::Set { .. } => return set_clicked(tool, context, point, reach, actions),
         SheetTool::Callout { pick: Some(_) } => {
             return place_callout(tool, context, point, actions);
         }
@@ -486,6 +577,181 @@ fn place_callout(
     }
     *tool = SheetTool::callout();
     Clicked::Placed(Annotation::Callout(draft.id))
+}
+
+pub fn draft_set(
+    tool: &SheetTool,
+    context: &ToolContext<'_>,
+    pointer: Option<Point2>,
+) -> Option<DimensionSet> {
+    let SheetTool::Set {
+        kind,
+        origin: Some(origin),
+        members,
+        extending,
+    } = tool
+    else {
+        return None;
+    };
+
+    if members.is_empty() {
+        return None;
+    }
+
+    let added = members.iter().map(|member| member.point);
+
+    if let Some(id) = extending {
+        let mut set = context.drawing.dimension_set(*id)?.clone();
+
+        set.members.extend(added);
+        return Some(set);
+    }
+
+    let placed = context.plan.placed(origin.pick.view)?;
+    let points: Vec<Point2> = iter::once(origin.at)
+        .chain(members.iter().map(|member| member.at))
+        .collect();
+
+    let (axis, place) = match pointer {
+        Some(pointer) => {
+            let place = view_place(placed, pointer);
+            (SetAxis::from_place(&points, place), place)
+        }
+        None => {
+            let middle = Aabb2::from_points(points.iter().copied())?.center();
+            let axis = SetAxis::from_place(&points, middle);
+            (axis, default_set_place(&points, axis, placed.scale))
+        }
+    };
+    Some(DimensionSet {
+        id: AnnotationId::from_raw(context.drawing.first_free_annotation()),
+        view: origin.pick.view,
+        kind: *kind,
+        axis,
+        origin: origin.point,
+        members: added.collect(),
+        place,
+        decimals: DEFAULT_DIMENSION_DECIMALS,
+    })
+}
+
+pub fn with_draft_set(drawing: &mut Drawing, set: DimensionSet) {
+    match drawing.dimension_set_mut(set.id) {
+        Some(kept) => *kept = set,
+        None => drawing.dimension_sets.push(set),
+    }
+}
+
+pub fn finish_set(
+    tool: &mut SheetTool,
+    context: &ToolContext<'_>,
+    pointer: Option<Point2>,
+    actions: &mut Vec<Action>,
+) -> Clicked {
+    let Some(draft) = draft_set(tool, context, pointer) else {
+        return Clicked::Kept;
+    };
+    let SheetTool::Set {
+        kind, extending, ..
+    } = tool
+    else {
+        return Clicked::Kept;
+    };
+
+    let (kind, extending) = (*kind, extending.is_some());
+
+    let label = match (extending, kind) {
+        (true, _) => ADD_SET_POINTS,
+        (false, DimensionSetKind::Baseline) => BASELINE_TOOL,
+        (false, DimensionSetKind::Ordinate) => ORDINATE_TOOL,
+    };
+
+    let built = context
+        .model
+        .document()
+        .changing_drawing(context.drawing.id, label, |drawing| {
+            if let Some(kept) = drawing.dimension_set_mut(draft.id) {
+                kept.members.clone_from(&draft.members);
+            } else {
+                let id = drawing.new_annotation_id();
+
+                drawing.dimension_sets.push(DimensionSet {
+                    id,
+                    ..draft.clone()
+                });
+            }
+        });
+
+    if !apply_or_say(built, actions) {
+        return Clicked::Kept;
+    }
+    if extending {
+        return Clicked::Done;
+    }
+    *tool = SheetTool::set(kind);
+    Clicked::Placed(Annotation::DimensionSet(draft.id))
+}
+
+fn set_pick(context: &ToolContext<'_>, pick: EdgePick) -> Result<SetPick, DimensionRefusal> {
+    let (point, at) = set_point_at(context.drawing, &context.lines(), pick)?;
+    Ok(SetPick { pick, point, at })
+}
+
+fn set_clicked(
+    tool: &mut SheetTool,
+    context: &ToolContext<'_>,
+    point: Point2,
+    reach: f64,
+    actions: &mut Vec<Action>,
+) -> Clicked {
+    let say = |actions: &mut Vec<Action>, text: String| {
+        actions.push(Action::Inform(Notice::info(text)));
+    };
+    let picked = context.pick(point, reach);
+    let SheetTool::Set {
+        origin, members, ..
+    } = tool
+    else {
+        return Clicked::Kept;
+    };
+
+    match (origin.as_ref(), picked) {
+        (None, None) => say(actions, NO_EDGE.to_owned()),
+        (None, Some(pick)) => match set_pick(context, pick) {
+            Ok(found) => *origin = Some(found),
+            Err(refusal) => say(actions, format!("That cannot be measured from: {refusal}.")),
+        },
+        (Some(_), None) if members.is_empty() => say(actions, NO_EDGE.to_owned()),
+        (Some(_), None) => return finish_set(tool, context, Some(point), actions),
+        (Some(from), Some(pick)) => {
+            let taken = |found: &SetPick| {
+                iter::once(from)
+                    .chain(members.iter())
+                    .any(|held| held.point == found.point || held.at.distance(found.at) <= 1e-9)
+            };
+
+            match set_pick(context, pick) {
+                _ if pick.view != from.pick.view => say(
+                    actions,
+                    format!(
+                        "That cannot be measured: {}.",
+                        DimensionRefusal::DifferentViews
+                    ),
+                ),
+                _ if members.len() >= MAX_DIMENSION_SET_MEMBERS => say(
+                    actions,
+                    format!(
+                        "A set measures at most {MAX_DIMENSION_SET_MEMBERS} points. Place this \
+                         one and start another."
+                    ),
+                ),
+                Ok(found) if taken(&found) => say(actions, POINT_TAKEN.to_owned()),
+                Ok(found) => members.push(found),
+                Err(refusal) => say(actions, format!("That cannot be measured: {refusal}.")),
+            }
+        }
+    }
+    Clicked::Kept
 }
 
 pub fn add_centre_marks(
@@ -605,6 +871,25 @@ pub fn tool_row(
 
     ui.label(widgets::muted(tool.hint(), ui));
 
+    if tool.set_ready() {
+        let name = match tool {
+            SheetTool::Set {
+                extending: Some(_), ..
+            } => ADD_THE_POINTS,
+            _ => PLACE_SET,
+        };
+
+        if widgets::icon_button(ui, icons::DONE, name)
+            .on_hover_text("Place the set below or beside what it measures (Enter)")
+            .clicked()
+        {
+            match finish_set(tool, context, None, actions) {
+                Clicked::Placed(annotation) => return ToolRow::Placed(annotation),
+                Clicked::Done => return ToolRow::Stopped,
+                Clicked::Kept => {}
+            }
+        }
+    }
     if let SheetTool::Note {
         at: Some(_),
         text,

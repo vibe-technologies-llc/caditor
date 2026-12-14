@@ -188,9 +188,9 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   (today typed in the panel), several sheets per drawing, a title block whose cells the user lays
   out, and section hatching chosen per material (today one 45° pattern,
   alternating direction per cut body).
-- [medium · hard] Annotations beyond dimensions, notes, centre marks, callouts and tolerances:
-  ordinate and baseline dimensions, geometric tolerances with datum features (ISO 1101), surface
-  texture symbols (ISO 21920) and weld symbols (ISO 2553).
+- [medium · hard] Annotations beyond dimensions, baseline and ordinate sets, notes, centre marks,
+  callouts and tolerances: geometric tolerances with datum features (ISO 1101), surface texture
+  symbols (ISO 21920) and weld symbols (ISO 2553).
 
 ## Application
 

@@ -21,6 +21,8 @@ paths:
   - "crates/caditor-document/src/drawing_sheet.rs"
   - "crates/caditor-document/src/drawing_revisions.rs"
   - "crates/caditor-document/src/drawing_revisions_tests.rs"
+  - "crates/caditor-document/src/drawing_sets.rs"
+  - "crates/caditor-document/src/drawing_sets_tests.rs"
   - "crates/caditor-file/src/drawings.rs"
   - "crates/caditor-file/src/tests/drawings.rs"
   - "crates/caditor-file/src/export/drawing_sheet.rs"
@@ -28,6 +30,7 @@ paths:
   - "crates/caditor/src/drawings_panel.rs"
   - "crates/caditor/src/drawing_revisions.rs"
   - "crates/caditor/src/drawing_auxiliaries.rs"
+  - "crates/caditor/src/drawing_sets.rs"
   - "crates/caditor/src/sheet_views.rs"
   - "crates/caditor/src/sheet_canvas.rs"
   - "crates/caditor/src/sheet_export.rs"
@@ -36,6 +39,7 @@ paths:
   - "crates/caditor/src/ui_tests/drawing_marks.rs"
   - "crates/caditor/src/ui_tests/drawing_revisions.rs"
   - "crates/caditor/src/ui_tests/drawing_auxiliaries.rs"
+  - "crates/caditor/src/ui_tests/drawing_sets.rs"
   - "crates/caditor/guide/drawings.md"
 ---
 
@@ -43,7 +47,8 @@ paths:
 
 A drawing lays out standard views, section views, detail views and auxiliary views of the model's
 bodies, any but a detail cropped to a rectangle if wanted, on an ISO sheet with a frame and a title block, with
-dimensions measured from the model (toleranced if wanted), notes, centre marks and centrelines,
+dimensions measured from the model (toleranced if wanted), baseline and ordinate sets, notes,
+centre marks and centrelines,
 hole and thread callouts and a revision table, and exports it as PDF, SVG or DXF. It is model
 content, worked out from the kernel's hidden lines, never a picture of the 3D view.
 
@@ -186,6 +191,18 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   callout is a view, the `FeatureId` of the hole or thread it reads (stored and counted like a
   drawing's bodies in `set_drawings`), the `EdgeName` its leader points at and `at` (sheet
   millimetres like a note, `CalloutPlaceOutOfRange` past `MAX_VIEW_PLACE`).
+
+- `dimension_sets` (`DimensionSet`, `drawing_sets.rs`) share the annotation counter and
+  `MAX_ANNOTATIONS`, a set counting once. A set is a view, a `kind` (`DimensionSetKind::Baseline`
+  or `Ordinate`), an `axis` (`SetAxis::Horizontal` or `Vertical` in the view's frame), an `origin`
+  and its `members`, each an `EdgePoint` like a linear dimension's ends (so a set follows edits by
+  `EdgeName`), a `place` in the view's own model coordinates like a dimension's (moved and scaled
+  the same way, `Rescaler::view_shift`) and `decimals`. `DimensionSet::checked` refuses a set with
+  no member (`DimensionSetEmpty`), more than `MAX_DIMENSION_SET_MEMBERS` (40,
+  `DimensionSetTooLarge`), a point twice or a member equal to the origin
+  (`DimensionSetPointRepeated`), and a place or decimals as a dimension's. Members are kept in the
+  order they were picked; the layout sorts them. Deleting a section or detail forgets the sets on
+  it with the other marks (`forget_marks_on`).
 
 - `revisions` (`DrawingRevision`, `drawing_revisions.rs`) are the drawing's revision table, oldest
   first, at most `MAX_REVISIONS` (20, so the table leaves room for views on an A4 landscape sheet):
@@ -377,6 +394,47 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
 - `moved_annotation` moves a dimension's place by a sheet vector over its view's scale and a note
   or callout by the vector, clamped into the view area like positions; a centre mark does not move.
   `annotation_at` finds the nearest within reach (text box or any mark).
+
+## Baseline and ordinate sets (`drawing_sets.rs`)
+
+- `set_geometry` reads the origin and each member on the view's measured lines as a linear
+  dimension's ends (`seen_edge`, `SeenEdge::spot`, `cropped_away` for a cropped view): a view gone
+  or the isometric view loses the whole set (`ViewGone`, `Isometric`), as does an origin that
+  cannot be read; a member that cannot be read is lost alone. `SetGeometry::values` measures along
+  the axis from the origin: a baseline member's distance (`Degenerate` at nothing), an ordinate
+  member's signed coordinate. `set_value_text` writes them, an ordinate below zero with a real
+  minus.
+- `SheetPlan::annotate` lays every set out (`sheet_set`) after centre marks, notes and callouts and
+  before the dimensions, each set as one `SheetAnnotation` per value, all keyed
+  `Annotation::DimensionSet(id)`, so a lost member is drawn, counted and exported lost alone; its
+  texts and lines go into the clearance (`Clearance::add`), so dimensions dodge them, and its values
+  into `ValueGaps`, so other dimensions' lines and hatching break round them. Sets never dodge
+  (their stacking is their layout) and their own lines are never broken.
+  `SheetPlan::annotation_bounds` unions a set's pieces for the picked and hovered outline;
+  `annotation_at` and `moved_annotation` (the place by the vector over the view's scale) treat it
+  as one annotation.
+- Baseline (ISO 129-1 parallel dimensioning): the members sorted by value each get a linear
+  dimension from the origin (`linear_on_sheet`, with its arrows, extension lines and `SpanLayout`,
+  measure `SheetMeasure::Linear`), the shortest on the line through the place and each next one
+  `BASELINE_SPACING` (7 mm) further from the points (away from the mean height of the origin and
+  members across the axis), so shorter ones stand inside and no extension line crosses a value.
+- Ordinate (ISO 129-1 running dimensions, simplified): the origin reads `0` and each member its
+  coordinate, every value written along its extension line (`readable_angle`) beyond the common
+  line through the place, `LEADER_TEXT_GAP` past it, with no dimension lines or arrows. The values
+  are sorted along the axis and spread by `spread_apart`, the least-squares placement keeping
+  neighbours `ORDINATE_PITCH` (5 mm) apart (pool-adjacent-violators on positions less their rank
+  times the pitch), so crowded values move as little as they can and others stay on their point.
+  A moved value's extension line runs straight from its point (`EXTENSION_GAP` clear), then jogs
+  diagonally over `JOG_RUN` text heights to the value's position `JOG_LEG` text heights before the
+  common line (`ordinate_leader`).
+- A lost member, or every value of a set lost whole, is a short line and `?` with its problem: a
+  baseline one on the next free level at the place, an ordinate one a pitch past the last value.
+- `set_point_at` turns an `EdgePick` into the `EdgePoint` the tool stores (the nearest end of a
+  straight edge, the centre of a round one; a spline or the isometric view is a `DimensionRefusal`),
+  with its view coordinates. `SetAxis::from_place` takes the axis whose span the place lies across
+  (horizontal when the place is above or below the points, vertical beside them, else along their
+  wider spread) and `default_set_place` stands `SET_STANDOFF` (10 mm on the sheet) below or left
+  of the points' box.
 
 ## Centre marks (`drawing_centres.rs`)
 
@@ -618,6 +676,15 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   id past the storable ones. Positions, crops and annotations name it as view `auxiliary` with a
   letter; an older reader, not knowing the field or that view key, drops the views and what names
   them with its usual reports. The corpus holds `auxiliary-views`.
+- `dimension_sets`: a list of `id`, `view` (as positions write it), `kind` (`baseline` or
+  `ordinate`), `axis` (`horizontal` or `vertical`), `origin` and `members` (edge points as a
+  linear dimension writes them, each member `Lenient`), `place` and `decimals`. Loading leaves out,
+  with one report per drawing, a set unreadable, with an unknown kind, an unreadable origin or
+  view, a place out of range, a repeated id (shared with every annotation) or no member left; an
+  unknown axis is horizontal, unreadable or repeated members (or one equal to the origin) are
+  dropped, members past `MAX_DIMENSION_SET_MEMBERS` cut and more decimals than the most cut to it,
+  each reported. Drawings from before it read with none, and an older reader drops the field,
+  losing only the sets. The corpus holds `dimension-sets`.
 - `revisions`: a list of `mark` and, each written only when not empty, `description`, `date` and
   `approved`. Loading tidies each to one line, leaves out with one report per drawing a revision
   unreadable or without a mark, cuts a field past its most with a report, and leaves out those past
@@ -645,7 +712,9 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   `Shape::Dimension` (a DXF `DIMENSION` with its own block, a `CylinderDiameter` a rotated linear
   one whose text keeps the `⌀`; marks and value in SVG and PDF, a tolerance's further texts in
   `Dimension::more`, drawn in the block, and the DXF text override all of them joined), a note or
-  callout as its lines and texts, and centre marks and centrelines on `Layer::Centre` ("Centre
+  callout as its lines and texts, a baseline set's values each a `Shape::Dimension` like a linear
+  dimension, an ordinate set's values as their lines and texts (counted in `dimensions`), and
+  centre marks and centrelines on `Layer::Centre` ("Centre
   lines", 0.25 mm long-dash-dot like cutting lines, `DASHDOT` in DXF). A lost dimension, centre
   mark or callout is left out and a lost leader not drawn, each counted in `SheetExported::left_out`
   beside `dimensions`, `notes`, `centres` and `callouts`, which the export notice reports. Lines,
@@ -773,6 +842,22 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   ("Centre mark 3 of a circle in the top view") and callout ("Callout 4 of Hole 1 in the top view",
   its words on hover) with Delete and an error callout when lost. Angles take no tolerance in the
   panel, since its fields are lengths.
+- Baseline and ordinate sets (`sheet_tools.rs`, `drawing_sets.rs`): Add baseline dimensions and
+  Add ordinate dimensions (toolbar buttons and the commands `DrawingBaseline`, `DrawingOrdinate`,
+  in the Model menu and the palette) start `SheetTool::Set`: a click on an edge is the origin
+  (`set_point_at`), each next click on an edge of the same view a member (refused in words in
+  another view, on a point already in the set, or past the most), and once a member is picked a
+  click off every edge, a drop, Enter on the focused sheet (at the pointer when over the sheet)
+  or Place the set in the tool row (at `default_set_place`) places it as one Add baseline
+  dimensions or Add ordinate dimensions change, the new set picked and the tool kept for the next.
+  Escape takes back the last member, then the origin, then ends the tool. The preview
+  (`draft_set`) follows the pointer, its axis from `SetAxis::from_place`. The panel's rows
+  (`drawing_sets::set_rows`, after the callouts) name each set ("Baseline dimensions 3: 2 points
+  horizontal from an origin in the front view") with Add points to … (`SheetTool::extending`: the
+  origin fixed, the new members appended by one Add points to a set of dimensions change on Enter
+  or Add the points, which ends the tool) and Delete; Measures (Horizontal, Vertical) and Decimals;
+  and one row per member with its value and Remove point … (disabled for the last one, which
+  deleting the set replaces), an error callout per lost member and one for a lost origin.
 - Centre marks and callouts (`sheet_tools.rs`): Add a centre mark or centreline and Add a callout
   to a hole (toolbar buttons and the commands of those names) start `SheetTool::Centre` (one click
   on a circle or a cylinder's outline adds one, refused in words on anything else or on what is
@@ -782,7 +867,9 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   picked view in one Add centre marks change; it is refused without a picked view
   (`SheetRefusal::NoViewPicked`) and says so when nothing is left to mark. A picked centre mark is
   deleted like any annotation but never dragged or nudged (its move buttons say why).
-- Keyboard: a click picks the view under it and focuses the sheet. With the sheet focused and a
+- Keyboard: a click picks the view under it and focuses the sheet. The sheet's id is fixed
+  (`SHEET` under its parent), not counted, so a tool row gaining a button (Add the points) keeps
+  the focus on it. With the sheet focused and a
   view picked, the arrow keys move that view `NUDGE` (1 mm on the sheet; `FAR_NUDGE`, 10 mm, with
   Shift), each press one undoable change through `SheetPlan::moved` (so a top or side view keeps
   its alignment), and Escape lets the view go; with none picked the arrow keys pan. The sheet holds

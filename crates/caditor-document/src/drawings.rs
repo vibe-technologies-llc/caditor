@@ -9,6 +9,7 @@ use crate::{
     document::{Document, FeatureId, ParameterUser},
     drawing_fits::IsoFit,
     drawing_revisions::DrawingRevision,
+    drawing_sets::DimensionSet,
     edit::{Edit, EditError, Transaction},
     tolerance,
     views::view_name,
@@ -819,12 +820,17 @@ pub enum Annotation {
     Note(AnnotationId),
     Centre(AnnotationId),
     Callout(AnnotationId),
+    DimensionSet(AnnotationId),
 }
 
 impl Annotation {
     pub fn id(self) -> AnnotationId {
         match self {
-            Self::Dimension(id) | Self::Note(id) | Self::Centre(id) | Self::Callout(id) => id,
+            Self::Dimension(id)
+            | Self::Note(id)
+            | Self::Centre(id)
+            | Self::Callout(id)
+            | Self::DimensionSet(id) => id,
         }
     }
 }
@@ -849,6 +855,7 @@ pub struct Drawing {
     pub notes: Vec<DrawingNote>,
     pub centres: Vec<CentreMark>,
     pub callouts: Vec<DrawingCallout>,
+    pub dimension_sets: Vec<DimensionSet>,
     pub next_annotation: u64,
     pub revisions: Vec<DrawingRevision>,
 }
@@ -881,6 +888,7 @@ impl Drawing {
             notes: Vec::new(),
             centres: Vec::new(),
             callouts: Vec::new(),
+            dimension_sets: Vec::new(),
             next_annotation: 0,
             revisions: Vec::new(),
         }
@@ -910,6 +918,12 @@ impl Drawing {
             + self.notes.iter().map(|note| note.text.len()).sum::<usize>()
             + size_of_val(self.centres.as_slice())
             + size_of_val(self.callouts.as_slice())
+            + size_of_val(self.dimension_sets.as_slice())
+            + self
+                .dimension_sets
+                .iter()
+                .map(DimensionSet::heap_size)
+                .sum::<usize>()
             + size_of_val(self.revisions.as_slice())
             + self
                 .revisions
@@ -938,7 +952,11 @@ impl Drawing {
     }
 
     pub fn annotation_count(&self) -> usize {
-        self.dimensions.len() + self.notes.len() + self.centres.len() + self.callouts.len()
+        self.dimensions.len()
+            + self.notes.len()
+            + self.centres.len()
+            + self.callouts.len()
+            + self.dimension_sets.len()
     }
 
     pub fn annotations(&self) -> impl Iterator<Item = Annotation> + '_ {
@@ -956,6 +974,11 @@ impl Drawing {
                     .iter()
                     .map(|callout| Annotation::Callout(callout.id)),
             )
+            .chain(
+                self.dimension_sets
+                    .iter()
+                    .map(|set| Annotation::DimensionSet(set.id)),
+            )
     }
 
     pub fn has_annotation(&self, annotation: Annotation) -> bool {
@@ -964,7 +987,16 @@ impl Drawing {
             Annotation::Note(id) => self.note(id).is_some(),
             Annotation::Centre(id) => self.centre(id).is_some(),
             Annotation::Callout(id) => self.callout(id).is_some(),
+            Annotation::DimensionSet(id) => self.dimension_set(id).is_some(),
         }
+    }
+
+    pub fn dimension_set(&self, id: AnnotationId) -> Option<&DimensionSet> {
+        self.dimension_sets.iter().find(|set| set.id == id)
+    }
+
+    pub fn dimension_set_mut(&mut self, id: AnnotationId) -> Option<&mut DimensionSet> {
+        self.dimension_sets.iter_mut().find(|set| set.id == id)
     }
 
     pub fn centre(&self, id: AnnotationId) -> Option<&CentreMark> {
@@ -1020,6 +1052,7 @@ impl Drawing {
             Annotation::Note(id) => self.notes.retain(|note| note.id != id),
             Annotation::Centre(id) => self.centres.retain(|centre| centre.id != id),
             Annotation::Callout(id) => self.callouts.retain(|callout| callout.id != id),
+            Annotation::DimensionSet(id) => self.dimension_sets.retain(|set| set.id != id),
         }
     }
 
@@ -1065,6 +1098,9 @@ impl Drawing {
             if let Some(tolerance) = dimension.tolerance {
                 tolerance.checked(&dimension.measure)?;
             }
+        }
+        for set in &self.dimension_sets {
+            set.checked()?;
         }
         if self
             .callouts

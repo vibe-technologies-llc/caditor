@@ -18,7 +18,7 @@ use crate::{
     sheet_tools::{CALLOUT_PLACE, PLACE_DIMENSION, SECOND_EDGE},
 };
 
-const HOLE_CENTRE: Point2 = Point2::new(20.0, 20.0);
+pub(super) const HOLE_CENTRE: Point2 = Point2::new(20.0, 20.0);
 
 fn hole_of(harness: &Harness, plate: FeatureId, diameter: &str) -> Hole {
     let document = harness.document();
@@ -37,7 +37,7 @@ fn hole_of(harness: &Harness, plate: FeatureId, diameter: &str) -> Hole {
     }
 }
 
-fn drilled_plate_in_view() -> (Harness, FeatureId) {
+pub(super) fn drilled_plate_in_view() -> (Harness, FeatureId) {
     let mut harness = Harness::new();
 
     let (plate, _) = extruded_plate(&mut harness);
@@ -92,7 +92,7 @@ fn widened(harness: &mut Harness, hole: FeatureId, diameter: &str) {
     harness.frame();
 }
 
-fn on_view(harness: &Harness, view: StandardView, point: Point2) -> Point2 {
+pub(super) fn on_view(harness: &Harness, view: StandardView, point: Point2) -> Point2 {
     plan(harness)
         .placed(DrawnView::Standard(view))
         .unwrap()

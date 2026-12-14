@@ -2,13 +2,13 @@ use std::{borrow::Cow, collections::BTreeMap};
 
 use caditor_document::{
     Annotation, AnnotationId, CalloutLine, CentreTarget, DetailParent, DetailScale, DetailView,
-    DimensionDirection, DimensionMeasure, DimensionTolerance, Document, Drawing, DrawingDimension,
-    DrawingId, DrawingScale, DrawingViewError, DrawnView, FIT_GRADES, FeatureId, FitLetter, IsoFit,
-    MAX_DIMENSION_DECIMALS, MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS, MAX_FIT_SIZE, MAX_TEXT_OFFSET,
-    MIN_CROP_SIZE, MIN_DETAIL_RADIUS, Projection, ScaleRatio, SectionPlace, SectionPlane,
-    SectionView, SheetOrientation, SheetPlan, SheetSize, StandardView, TitleFields, Transaction,
-    ValuePlaces, ViewCrop, callout_lines, callout_texts, deviation_text, dimension_problem,
-    edge_on_datums, lay_out_sheet,
+    DimensionDirection, DimensionMeasure, DimensionSetKind, DimensionTolerance, Document, Drawing,
+    DrawingDimension, DrawingId, DrawingScale, DrawingViewError, DrawnView, FIT_GRADES, FeatureId,
+    FitLetter, IsoFit, MAX_DIMENSION_DECIMALS, MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS, MAX_FIT_SIZE,
+    MAX_TEXT_OFFSET, MIN_CROP_SIZE, MIN_DETAIL_RADIUS, Projection, ScaleRatio, SectionPlace,
+    SectionPlane, SectionView, SheetOrientation, SheetPlan, SheetSize, StandardView, TitleFields,
+    Transaction, ValuePlaces, ViewCrop, callout_lines, callout_texts, deviation_text,
+    dimension_problem, edge_on_datums, lay_out_sheet,
 };
 use caditor_expression::{Dimension, Expression, format_decimals};
 use caditor_geometry::{Point2, Vector2};
@@ -20,6 +20,7 @@ use crate::{
     commands::{Command, CommandFrame, Keymap, Reason},
     drawing_auxiliaries::{self, ChosenFace},
     drawing_revisions::{self, RevisionEditor},
+    drawing_sets,
     feature_tree::count,
     field::{self, ExpressionError},
     files::FileCommand,
@@ -454,6 +455,12 @@ pub fn commands(
     }
     if commands.invoke(Command::DrawingCallout, &exportable) {
         tool.start_tool(SheetTool::callout());
+    }
+    if commands.invoke(Command::DrawingBaseline, &exportable) {
+        tool.start_tool(SheetTool::set(DimensionSetKind::Baseline));
+    }
+    if commands.invoke(Command::DrawingOrdinate, &exportable) {
+        tool.start_tool(SheetTool::set(DimensionSetKind::Ordinate));
     }
 
     let drawing = tool.current(model.document());
@@ -1150,6 +1157,9 @@ pub fn forget_marks_on(drawing: &mut Drawing, gone: &[DrawnView]) {
     drawing.dimensions.retain(|mark| !gone.contains(&mark.view));
     drawing.centres.retain(|mark| !gone.contains(&mark.view));
     drawing.callouts.retain(|mark| !gone.contains(&mark.view));
+    drawing
+        .dimension_sets
+        .retain(|mark| !gone.contains(&mark.view));
     for note in &mut drawing.notes {
         if note
             .leader
@@ -1890,7 +1900,7 @@ pub fn show(
     }
 }
 
-fn number(id: AnnotationId) -> u64 {
+pub fn number(id: AnnotationId) -> u64 {
     id.raw().saturating_add(1)
 }
 
@@ -1911,7 +1921,7 @@ pub fn note_field_id(drawing: DrawingId, id: AnnotationId) -> Id {
     Id::unique(("drawing-note-text", drawing.raw(), id.raw()))
 }
 
-fn decimals_label(decimals: u8) -> String {
+pub fn decimals_label(decimals: u8) -> String {
     match decimals {
         0 => "Whole numbers".to_owned(),
         1 => "1 decimal".to_owned(),
@@ -2661,6 +2671,9 @@ fn annotation_rows(
     note_rows(ui, model, tool, drawing, plan, actions);
     centre_rows(ui, model, drawing, plan, actions);
     callout_rows(ui, model, drawing, plan, actions);
+    if let Some(started) = drawing_sets::set_rows(ui, model, &tool.sheet, drawing, actions) {
+        tool.start_tool(started);
+    }
 }
 
 fn position_label(view: DrawnView) -> String {

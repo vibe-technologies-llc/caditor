@@ -992,8 +992,8 @@ impl Rescaler {
             }
 
             let details = drawing.details.clone();
-            for dimension in &mut drawing.dimensions {
-                let parent = match dimension.view {
+            let measured_shift = |view: DrawnView| {
+                let parent = match view {
                     DrawnView::Standard(view) => Some(DetailParent::Standard(view)),
                     DrawnView::Section(letter) => Some(DetailParent::Section(letter)),
                     DrawnView::Detail(letter) => details
@@ -1002,13 +1002,19 @@ impl Rescaler {
                         .map(|detail| detail.parent),
                     DrawnView::Auxiliary(_) => None,
                 };
-                let shift = match (dimension.view, parent) {
+                match (view, parent) {
                     (DrawnView::Auxiliary(letter), _) => self.auxiliary_shift(id, letter),
                     (_, Some(parent)) => self.view_shift(parent, sections),
                     (_, None) => Point2::ZERO,
-                };
+                }
+            };
 
-                dimension.place = dimension.place * self.factor + shift;
+            for dimension in &mut drawing.dimensions {
+                dimension.place = dimension.place * self.factor + measured_shift(dimension.view);
+                changed = true;
+            }
+            for set in &mut drawing.dimension_sets {
+                set.place = set.place * self.factor + measured_shift(set.view);
                 changed = true;
             }
         }

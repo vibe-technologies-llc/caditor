@@ -4,15 +4,16 @@ use arbitrary::{Result, Unstructured};
 use caditor_document::{
     AnnotationId, AuxiliaryView, Between, BodyAppearance, CentreMark, CentreTarget, Configuration,
     ConfigurationId, Configurations, ConfiguredValue, Datum, DatumPoint, DetailParent, DetailScale,
-    DetailView, DimensionDirection, DimensionMeasure, DimensionTolerance, Drawing, DrawingCallout,
-    DrawingDimension, DrawingId, DrawingNote, DrawingRevision, DrawingScale, Drawings, DrawnView,
-    EdgePoint, EdgeSpot, Edit, FaceAttachment, FaceColour, FeatureId, FeatureKind, Finish,
-    FitLetter, IsoFit, MeasuredItem, Measurement, ModelProperties, ModelProperty, NamedView,
-    NoteLeader, Outline, ParameterOwner, PieceStandIns, Pieces, PlaneReference, PointReference,
-    PrincipalAxis, PrincipalGeometry, PrincipalPlane, PrincipalShowing, Projection,
-    ProjectionSource, Reading, Rgb, RollbackBar, SavedView, SavedViews, ScaleRatio, SectionPlace,
-    SectionPlane, SectionView, SelectionSet, SelectionSets, SetMember, Setting, SheetOrientation,
-    SheetSize, SketchAttachment, StandardView, Transaction, VIEW_LETTERS, ViewCrop,
+    DetailView, DimensionDirection, DimensionMeasure, DimensionSet, DimensionSetKind,
+    DimensionTolerance, Drawing, DrawingCallout, DrawingDimension, DrawingId, DrawingNote,
+    DrawingRevision, DrawingScale, Drawings, DrawnView, EdgePoint, EdgeSpot, Edit, FaceAttachment,
+    FaceColour, FeatureId, FeatureKind, Finish, FitLetter, IsoFit, MeasuredItem, Measurement,
+    ModelProperties, ModelProperty, NamedView, NoteLeader, Outline, ParameterOwner, PieceStandIns,
+    Pieces, PlaneReference, PointReference, PrincipalAxis, PrincipalGeometry, PrincipalPlane,
+    PrincipalShowing, Projection, ProjectionSource, Reading, Rgb, RollbackBar, SavedView,
+    SavedViews, ScaleRatio, SectionPlace, SectionPlane, SectionView, SelectionSet, SelectionSets,
+    SetAxis, SetMember, Setting, SheetOrientation, SheetSize, SketchAttachment, StandardView,
+    Transaction, VIEW_LETTERS, ViewCrop,
 };
 use caditor_expression::{Expression, Unit};
 use caditor_geometry::{Point3, Rotation3, Vector2};
@@ -1040,7 +1041,35 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
             );
         }
     }
+    for _ in 0..input.int_in_range(0u8..=2)? {
+        let origin = edge_point(input)?;
+        let mut members = Vec::new();
+
+        for _ in 0..input.int_in_range(1u8..=3)? {
+            members.push(edge_point(input)?);
+        }
+        drawing.dimension_sets.push(DimensionSet {
+            id: AnnotationId::from_raw(input.int_in_range(8u64..=12)?),
+            view: drawn_view(input)?,
+            kind: *input.choose(&DimensionSetKind::ALL)?,
+            axis: *input.choose(&SetAxis::ALL)?,
+            origin,
+            members,
+            place: Vector2::new(
+                f64::from(input.int_in_range(-200i32..=200)?),
+                f64::from(input.int_in_range(-200i32..=200)?),
+            ),
+            decimals: input.int_in_range(0u8..=5)?,
+        });
+    }
     Ok(drawing)
+}
+
+fn edge_point(input: &mut Unstructured) -> Result<EdgePoint> {
+    Ok(EdgePoint {
+        edge: edge_name(input)?,
+        spot: *input.choose(&EdgeSpot::ALL)?,
+    })
 }
 
 fn tolerance(input: &mut Unstructured) -> Result<Option<DimensionTolerance>> {
@@ -1089,16 +1118,10 @@ fn face_name(input: &mut Unstructured) -> Result<FaceName> {
 }
 
 fn dimension_measure(input: &mut Unstructured) -> Result<DimensionMeasure> {
-    let point = |input: &mut Unstructured| -> Result<EdgePoint> {
-        Ok(EdgePoint {
-            edge: edge_name(input)?,
-            spot: *input.choose(&EdgeSpot::ALL)?,
-        })
-    };
     Ok(match input.int_in_range(0u8..=5)? {
         0 => DimensionMeasure::Linear {
-            from: point(input)?,
-            to: point(input)?,
+            from: edge_point(input)?,
+            to: edge_point(input)?,
             direction: *input.choose(&DimensionDirection::ALL)?,
         },
         1 => DimensionMeasure::Parallel {

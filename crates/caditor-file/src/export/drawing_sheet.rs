@@ -255,7 +255,7 @@ fn annotation_shapes(figure: &mut Figure, laid: &SheetAnnotation, exported: &mut
     let marks = || laid.marks.iter().map(mark_shape);
 
     match (laid.annotation, laid.measure) {
-        (Annotation::Dimension(_), Some(measure)) if !lost => {
+        (Annotation::Dimension(_) | Annotation::DimensionSet(_), Some(measure)) if !lost => {
             let mut written = texts();
 
             let Some(text) = written.next() else {
@@ -291,7 +291,19 @@ fn annotation_shapes(figure: &mut Figure, laid: &SheetAnnotation, exported: &mut
                 figure.push(Layer::Annotation, shape);
             }
         }
-        (Annotation::Dimension(_) | Annotation::Centre(_) | Annotation::Callout(_), _) => {}
+        (Annotation::DimensionSet(_), None) if !lost => {
+            exported.dimensions += 1;
+            for shape in marks().chain(texts().map(Shape::Text)) {
+                figure.push(Layer::Annotation, shape);
+            }
+        }
+        (
+            Annotation::Dimension(_)
+            | Annotation::Centre(_)
+            | Annotation::Callout(_)
+            | Annotation::DimensionSet(_),
+            _,
+        ) => {}
     }
 }
 

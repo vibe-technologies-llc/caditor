@@ -17,6 +17,7 @@ use crate::{
     drawing_callouts::{CalloutTexts, sheet_callout},
     drawing_centres::{cylinder_axis, sheet_centre},
     drawing_clearance::{Clash, Clearance, LABEL_CLEARANCE},
+    drawing_sets::sheet_set,
     drawing_sheet::{
         PlacedView, SheetMark, SheetPlan, SheetText, TextAnchor, line_pitch, text_width,
     },
@@ -44,7 +45,7 @@ const LEADER_SHOULDER: f64 = 1.0;
 const SLIDES: [f64; 4] = [0.5, -0.5, 1.0, -1.0];
 const LEADER_TURN: f64 = PI / 12.0;
 const LEADER_TURNS: usize = 12;
-const UNKNOWN_VALUE: &str = "?";
+pub(crate) const UNKNOWN_VALUE: &str = "?";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
 pub enum AnnotationProblem {
@@ -173,7 +174,7 @@ impl SeenEdge {
         })
     }
 
-    fn spot(&self, spot: EdgeSpot) -> Result<Point2, AnnotationProblem> {
+    pub(crate) fn spot(&self, spot: EdgeSpot) -> Result<Point2, AnnotationProblem> {
         match spot {
             EdgeSpot::Centre => self
                 .round()
@@ -185,7 +186,7 @@ impl SeenEdge {
         }
     }
 
-    fn nearest_spot(&self, at: Point2) -> EdgeSpot {
+    pub(crate) fn nearest_spot(&self, at: Point2) -> EdgeSpot {
         if self.round().is_some() {
             return EdgeSpot::Centre;
         }
@@ -1105,15 +1106,15 @@ impl ValueLines {
     }
 }
 
-struct Laid {
-    lines: Vec<SheetMark>,
-    arrows: Vec<SheetMark>,
-    texts: Vec<SheetText>,
-    measure: SheetMeasure,
+pub(crate) struct Laid {
+    pub(crate) lines: Vec<SheetMark>,
+    pub(crate) arrows: Vec<SheetMark>,
+    pub(crate) texts: Vec<SheetText>,
+    pub(crate) measure: SheetMeasure,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Dodge {
+pub(crate) enum Dodge {
     Kept,
     Slid(f64),
     OtherEnd,
@@ -1168,7 +1169,7 @@ impl Dodge {
     }
 }
 
-fn linear_on_sheet(
+pub(crate) fn linear_on_sheet(
     (first, second): (Point2, Point2),
     along: Vector2,
     place: Point2,
@@ -1761,6 +1762,16 @@ impl SheetPlan {
             clearance.add(laid);
         }
 
+        let sets: Vec<SheetAnnotation> = drawing
+            .dimension_sets
+            .iter()
+            .flat_map(|set| sheet_set(drawing, set, self, lines))
+            .collect();
+
+        for laid in &sets {
+            clearance.add(laid);
+        }
+
         let mut by_id: Vec<&DrawingDimension> = drawing.dimensions.iter().collect();
 
         by_id.sort_by_key(|dimension| dimension.id);
@@ -1803,6 +1814,7 @@ impl SheetPlan {
         self.annotations = centres
             .into_iter()
             .chain(dimensions)
+            .chain(sets)
             .chain(notes)
             .chain(laid_callouts)
             .collect();
@@ -1837,6 +1849,14 @@ impl SheetPlan {
         self.annotations
             .iter()
             .find(|laid| laid.annotation == annotation)
+    }
+
+    pub fn annotation_bounds(&self, annotation: Annotation) -> Option<Aabb2> {
+        self.annotations
+            .iter()
+            .filter(|laid| laid.annotation == annotation)
+            .filter_map(SheetAnnotation::bounds)
+            .reduce(Aabb2::union)
     }
 
     pub fn annotation_at(&self, point: Point2, reach: f64) -> Option<Annotation> {
@@ -1882,6 +1902,20 @@ impl SheetPlan {
 
                 if let Some(callout) = drawing.callout_mut(id) {
                     callout.at = moved;
+                }
+            }
+            Annotation::DimensionSet(id) => {
+                let Some(set) = drawing.dimension_set(id) else {
+                    return;
+                };
+                let Some(placed) = self.placed(set.view) else {
+                    return;
+                };
+
+                let moved = set.place + by / placed.scale.max(f64::MIN_POSITIVE);
+
+                if let Some(set) = drawing.dimension_set_mut(id) {
+                    set.place = moved;
                 }
             }
             Annotation::Centre(_) => {}

@@ -277,6 +277,33 @@ The symbols are drawn as lines, so they come out the same in every format. A cal
 or moved like a note. One whose hole or edge is gone is drawn dashed in the error colour as `?`,
 and the panel says what it lost.
 
+## Baseline and ordinate dimensions
+
+A set measures several points of one view from a common origin, as ISO 129-1 lays them out:
+
+- {command:model.drawing_baseline} (or **Add baseline dimensions** above the sheet) gives each
+  point an ordinary dimension from the origin, the shortest nearest the part and each longer one
+  7 mm further out, so no extension line crosses a value.
+- {command:model.drawing_ordinate} (or **Add ordinate dimensions** above the sheet) writes each
+  point's coordinate from the origin, which reads `0`, along a short extension line ending on a
+  common line, with no dimension lines; a point before the origin reads negative. Values that would
+  stand closer than 5 mm are spread apart as little as they need, their extension lines jogged
+  near the end.
+
+Click the corner, edge end or circle to measure from (the end of an edge nearest the click, or the
+centre of a circle or arc), then each point to measure in the same view; Escape takes back the
+last click. Then click where the set stands, or press Enter (or **Place the set**) to put it
+beside what it measures. It measures across when it stands above or below its points and up when
+it stands beside them; **Measures** in the panel turns it.
+
+The set is one annotation: a click on any of its values picks it, a drag or the arrow keys move it,
+Delete removes it, and each is one step to undo. In the panel **Add points to …** picks more points
+for it (Enter or **Add the points** adds them), each point is listed with its value and a button to
+remove it, and **Decimals** sets how many decimals its values show. Each point follows its edge
+through edits; one whose edge is gone shows `?` dashed in the error colour and the panel says
+which, while the rest of the set stands. A set whose origin is gone is lost as a whole. Baseline
+sets are exported as DXF dimensions, ordinate sets as their lines and values.
+
 ## Revision table
 
 The panel's **Revisions** section keeps the drawing's revision table. **Add a revision** opens a
@@ -322,15 +349,16 @@ size in millimetres, with every view where the sheet shows it, as:
 - **DXF**, for other CAD programs, with the outlines on layer `Visible`, hidden lines on a dashed
   layer `Hidden`, section hatching on `Hatching`, cutting lines on a dash-dot layer `Cutting`,
   centre marks and centrelines on a dash-dot layer `Centre lines`, dimensions (as DXF dimensions,
-  their tolerance part of the text, a diameter across a cylinder's outline as a linear one), notes and callouts on `Annotations` and the frame, title
-  block and revision table on `Frame`.
+  their tolerance part of the text, a diameter across a cylinder's outline as a linear one),
+  baseline sets (as DXF dimensions), ordinate sets (as lines and values), notes and callouts on
+  `Annotations` and the frame, title block and revision table on `Frame`.
 
 The file dialog proposes the format the last sheet was written in, PDF at first; type another of
 the three extensions to change it.
 
 Lines, circles, arcs and ellipses stay exact; other curves are written as short straight pieces,
-and the notice says how many. A dimension, centre mark or callout that lost what it refers to is
-left out of the file, and a note whose edge is gone is written without its leader; the notice
-says how many. A view that could not be drawn is left out of the file as well, and the notice is
-a warning naming it, so a sheet is never taken for complete when it is not; correct the view in
-the panel and export again.
+and the notice says how many. A dimension, a point of a set, a centre mark or a callout that lost
+what it refers to is left out of the file, and a note whose edge is gone is written without its
+leader; the notice says how many. A view that could not be drawn is left out of the file as well,
+and the notice is a warning naming it, so a sheet is never taken for complete when it is not;
+correct the view in the panel and export again.

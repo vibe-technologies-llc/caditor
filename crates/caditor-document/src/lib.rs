@@ -26,6 +26,7 @@ mod drawing_dimensions;
 mod drawing_fits;
 mod drawing_revisions;
 mod drawing_sections;
+mod drawing_sets;
 mod drawing_sheet;
 mod drawing_views;
 mod drawings;
@@ -184,6 +185,11 @@ pub use crate::{
     drawing_sections::{
         HATCH_ANGLES, HATCH_SPACING, ResolvedPlace, ResolvedSection, cutting_plane, datum_plane,
         drawn_hatching, edge_on_datums, hatch_lines, section_view,
+    },
+    drawing_sets::{
+        BASELINE_SPACING, DimensionSet, DimensionSetKind, JOG_LEG, JOG_RUN,
+        MAX_DIMENSION_SET_MEMBERS, ORDINATE_PITCH, SET_STANDOFF, SetAxis, SetGeometry,
+        default_set_place, set_geometry, set_point_at, set_value_text, spread_apart,
     },
     drawing_sheet::{
         PlacedView, REVISION_ROW, REVISION_TEXT_HEIGHT, SheetMark, SheetPlan, SheetText,
@@ -382,6 +388,8 @@ mod drawing_dimensions_tests;
 mod drawing_fits_tests;
 #[cfg(test)]
 mod drawing_revisions_tests;
+#[cfg(test)]
+mod drawing_sets_tests;
 #[cfg(test)]
 mod drawings_tests;
 #[cfg(test)]

@@ -2,10 +2,11 @@ use std::{collections::BTreeSet, fs};
 
 use caditor_document::{
     AnnotationId, AuxiliaryView, CentreMark, CentreTarget, DetailParent, DetailScale, DetailView,
-    DimensionDirection, DimensionMeasure, DimensionTolerance, Drawing, DrawingCallout,
-    DrawingDimension, DrawingId, DrawingNote, DrawingRevision, DrawingScale, Drawings, DrawnView,
-    EdgePoint, EdgeSpot, FaceAttachment, IsoFit, NoteLeader, Projection, ScaleRatio, SectionPlace,
-    SectionPlane, SectionView, SheetOrientation, SheetSize, StandardView, ViewCrop,
+    DimensionDirection, DimensionMeasure, DimensionSet, DimensionSetKind, DimensionTolerance,
+    Drawing, DrawingCallout, DrawingDimension, DrawingId, DrawingNote, DrawingRevision,
+    DrawingScale, Drawings, DrawnView, EdgePoint, EdgeSpot, FaceAttachment, IsoFit, NoteLeader,
+    Projection, ScaleRatio, SectionPlace, SectionPlane, SectionView, SetAxis, SheetOrientation,
+    SheetSize, StandardView, ViewCrop,
 };
 use caditor_geometry::Point2;
 use caditor_kernel::{EdgeName, FaceName, FaceReference};
@@ -1609,4 +1610,154 @@ fn an_auxiliary_view_that_cannot_be_read_is_left_out_and_reported() {
         "An auxiliary view of the drawing “Shop” could not be read"
     ));
     assert!(issues_mention(&loaded, "Where a view of the drawing"));
+}
+
+pub(super) fn dimension_set_drawings_of(base: FeatureId) -> Drawings {
+    let mut drawings = auxiliary_drawings_of(base);
+    let point = |digest, spot| EdgePoint {
+        edge: EdgeName::from_digest(digest),
+        spot,
+    };
+
+    if let Some(workshop) = drawings.drawings.first_mut() {
+        workshop.dimension_sets = vec![
+            DimensionSet {
+                id: AnnotationId::from_raw(0),
+                view: DrawnView::Standard(StandardView::Front),
+                kind: DimensionSetKind::Baseline,
+                axis: SetAxis::Horizontal,
+                origin: point(0xf1, EdgeSpot::Start),
+                members: vec![point(0xf2, EdgeSpot::End), point(0xf3, EdgeSpot::Centre)],
+                place: Point2::new(10.0, -6.5),
+                decimals: 1,
+            },
+            DimensionSet {
+                id: AnnotationId::from_raw(1),
+                view: DrawnView::Auxiliary('B'),
+                kind: DimensionSetKind::Ordinate,
+                axis: SetAxis::Vertical,
+                origin: point(0xf4, EdgeSpot::End),
+                members: vec![point(0xf5, EdgeSpot::Start)],
+                place: Point2::new(-12.0, 3.0),
+                decimals: 2,
+            },
+        ];
+        workshop.next_annotation = 3;
+    }
+    drawings
+}
+
+pub(super) fn with_dimension_sets() -> (Document, Transaction) {
+    let (document, base, _) = solid_model();
+    let change = Transaction::single(
+        "Dimension sets",
+        Edit::SetDrawings {
+            drawings: Box::new(dimension_set_drawings_of(base)),
+        },
+    );
+    (document, change)
+}
+
+#[test]
+fn baseline_and_ordinate_sets_survive_saving_and_the_journal() {
+    let (mut document, change) = with_dimension_sets();
+
+    let undo = document.apply(change.clone()).unwrap();
+
+    let text = encode(&document).unwrap();
+    let loaded = decode_text(&text);
+    let journaled: format::TransactionRecord =
+        through_binary(&serde_json::to_string(&format::transaction_record(&change)).unwrap());
+    let undone: format::TransactionRecord =
+        through_binary(&serde_json::to_string(&format::transaction_record(&undo)).unwrap());
+    let sets = &loaded.document.drawings().drawings[0].dimension_sets;
+
+    assert!(
+        text.contains(r#""dimension_sets":[{"axis":"horizontal","decimals":1,"id":0,"kind":"baseline","members":[{"edge":"#),
+        "{text}"
+    );
+    assert!(text.contains(r#""kind":"ordinate""#), "{text}");
+    assert_eq!(loaded.issues, Vec::<String>::new());
+    assert_eq!(loaded.document, document);
+    assert_eq!(sets.len(), 2);
+    assert_eq!(sets[0].members.len(), 2);
+    assert_eq!(sets[1].axis, SetAxis::Vertical);
+    assert_eq!(sets[1].view, DrawnView::Auxiliary('B'));
+    assert_eq!(format::restore_transaction(journaled), Some(change));
+    assert_eq!(format::restore_transaction(undone), Some(undo));
+}
+
+#[test]
+fn drawings_saved_before_dimension_sets_load_with_none() {
+    let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("corpus");
+    let bytes = fs::read(corpus.join("model-1/auxiliary-views.caditor")).unwrap();
+    let loaded = decode(&bytes).unwrap();
+    let journal = fs::read(corpus.join("journal-1/dimensions-and-notes.journal")).unwrap();
+    let contents = journal::decode_journal(&journal).unwrap();
+    let replayed = journal::replay(contents.base, contents.entries);
+
+    let without_sets = |drawings: &Drawings| {
+        !drawings.is_empty()
+            && drawings
+                .drawings
+                .iter()
+                .all(|drawing| drawing.dimension_sets.is_empty())
+    };
+
+    assert_eq!(loaded.issues, Vec::<String>::new());
+    assert!(without_sets(loaded.document.drawings()));
+    assert!(
+        !loaded.document.drawings().drawings[0]
+            .auxiliaries
+            .is_empty()
+    );
+    assert_eq!(contents.issues, Vec::<String>::new());
+    assert!(without_sets(replayed.editor.document().drawings()));
+    assert!(
+        !replayed.editor.document().drawings().drawings[0]
+            .dimensions
+            .is_empty()
+    );
+}
+
+#[test]
+fn dimension_sets_that_cannot_be_read_are_repaired_or_left_out_and_reported() {
+    let (document, _, _) = solid_model();
+    let point = |digest: &str| format!(r#"{{"edge":"{digest}","spot":"start"}}"#);
+    let (a, b, c) = (
+        point("000000000000000000000000000000a1"),
+        point("000000000000000000000000000000a2"),
+        point("000000000000000000000000000000a3"),
+    );
+    let drawings = format!(
+        r#"{{"drawings":{{"drawings":[{{"id":1,"name":"Shop","views":["front"],"dimensions":[{{"id":4,"view":{{"standard":"front"}},"measure":{{"radius":"000000000000000000000000000000b1"}},"place":[0.0,0.0]}}],"dimension_sets":[{{"id":0,"view":{{"standard":"front"}},"kind":"baseline","axis":"diagonal","origin":{a},"members":[{b},{a},{b},"junk",{c}],"place":[1.0,2.0],"decimals":9}},{{"id":1,"view":{{"standard":"front"}},"kind":"chain","axis":"vertical","origin":{a},"members":[{b}],"place":[0.0,0.0]}},{{"id":2,"view":{{"standard":"front"}},"kind":"ordinate","axis":"vertical","origin":{a},"members":[{a}],"place":[0.0,0.0]}},{{"id":4,"view":{{"standard":"front"}},"kind":"ordinate","axis":"vertical","origin":{a},"members":[{b}],"place":[0.0,0.0]}},{{"id":5,"view":{{"standard":"top"}},"kind":"ordinate","origin":{a},"members":[{c}],"place":[0.0,0.0]}}]}}],"next_id":2}}}}"#
+    );
+    let text = format!(
+        "{}
+{drawings}",
+        encode(&document).unwrap()
+    );
+
+    let loaded = decode_text(&text);
+    let shop = &loaded.document.drawings().drawings[0];
+    let ids: Vec<u64> = shop.dimension_sets.iter().map(|set| set.id.raw()).collect();
+
+    assert_eq!(ids, [0, 5]);
+    assert_eq!(shop.dimension_sets[0].axis, SetAxis::Horizontal);
+    assert_eq!(shop.dimension_sets[0].members.len(), 2);
+    assert_eq!(shop.dimension_sets[0].decimals, 4);
+    assert_eq!(shop.dimension_sets[1].kind, DimensionSetKind::Ordinate);
+    assert_eq!(shop.next_annotation, 6);
+    assert!(issues_mention(
+        &loaded,
+        "Which way a set of dimensions of the drawing “Shop” measures was not understood"
+    ));
+    assert!(issues_mention(
+        &loaded,
+        "3 points of a set of dimensions of the drawing “Shop” could not be read"
+    ));
+    assert!(issues_mention(
+        &loaded,
+        "3 sets of dimensions of the drawing “Shop” could not be read, so they were left out."
+    ));
 }

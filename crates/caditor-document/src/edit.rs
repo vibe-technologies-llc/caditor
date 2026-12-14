@@ -30,6 +30,7 @@ use crate::{
         list_names,
     },
     drawing_revisions::{MAX_REVISIONS, RevisionField},
+    drawing_sets::MAX_DIMENSION_SET_MEMBERS,
     drawings::{
         Drawing, Drawings, MAX_ANNOTATIONS, MAX_AUXILIARY_VIEWS, MAX_DETAIL_EXTENT,
         MAX_DETAIL_VIEWS, MAX_DEVIATION, MAX_DIMENSION_DECIMALS, MAX_DRAWING_BODIES,
@@ -579,7 +580,7 @@ pub enum EditError {
     )]
     CropOutOfRange { view: String },
     #[error(
-        "A drawing holds at most {MAX_ANNOTATIONS} dimensions, notes, centre marks and callouts together, and '{name}' would have {annotations}. Delete some first."
+        "A drawing holds at most {MAX_ANNOTATIONS} dimensions, sets of dimensions, notes, centre marks and callouts together, and '{name}' would have {annotations}. Delete some first."
     )]
     DrawingTooManyAnnotations { name: String, annotations: usize },
     #[error("Two annotations of one drawing have the number {0}")]
@@ -604,6 +605,14 @@ pub enum EditError {
     DimensionPlaceOutOfRange,
     #[error("A dimension shows at most {MAX_DIMENSION_DECIMALS} decimals, not {0}")]
     DimensionDecimals(u8),
+    #[error("A set of baseline or ordinate dimensions needs at least one point besides its origin")]
+    DimensionSetEmpty,
+    #[error(
+        "A set of baseline or ordinate dimensions holds at most {MAX_DIMENSION_SET_MEMBERS} points besides its origin, and this one would hold {members}"
+    )]
+    DimensionSetTooLarge { members: usize },
+    #[error("A set of baseline or ordinate dimensions measures each point once")]
+    DimensionSetPointRepeated,
     #[error("A note needs some text")]
     DrawingNoteEmpty,
     #[error("A note may be at most {MAX_NOTE_CHARS} characters long, and this one has {length}")]

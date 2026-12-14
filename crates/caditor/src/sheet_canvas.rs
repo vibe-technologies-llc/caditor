@@ -1,11 +1,11 @@
 use std::{borrow::Cow, f64::consts::TAU};
 
 use caditor_document::{
-    Annotation, Drawing, DrawnView, EditError, LinePick, MAX_DETAIL_EXTENT, MIN_DETAIL_RADIUS,
-    PlacedView, SheetAnnotation, SheetMark, SheetPlan, SheetText, TextAnchor, Transaction,
-    ValueGaps, ValuePlaces, ViewLines, ViewMovement, drawn_hatching, seen_line,
+    Annotation, DimensionSetKind, Drawing, DrawnView, EditError, LinePick, MAX_DETAIL_EXTENT,
+    MIN_DETAIL_RADIUS, PlacedView, SheetAnnotation, SheetMark, SheetPlan, SheetText, TextAnchor,
+    Transaction, ValueGaps, ValuePlaces, ViewLines, ViewMovement, drawn_hatching, seen_line,
 };
-use caditor_geometry::{Point2, Vector2};
+use caditor_geometry::{Aabb2, Point2, Vector2};
 use caditor_kernel::{Curve2, Interval, ViewPiece, Visibility};
 use egui::{
     Align2, Color32, CursorIcon, Event, EventFilter, FontId, Key, Modifiers, Painter, Pos2, Rect,
@@ -19,9 +19,10 @@ use crate::{
     icons,
     model::{Action, Model, Notice},
     sheet_tools::{
-        self, CALLOUT_TOOL, CENTRE_MARKS, CENTRE_TOOL, Clicked, DELETE_CALLOUT, DELETE_CENTRE_MARK,
-        DELETE_DIMENSION, DELETE_NOTE, DIMENSION_TOOL, MOVE_CALLOUT, MOVE_DIMENSION, MOVE_NOTE,
-        NOTE_TOOL, SheetTool, ToolContext, ToolRow,
+        self, BASELINE_TOOL, CALLOUT_TOOL, CENTRE_MARKS, CENTRE_TOOL, Clicked, DELETE_CALLOUT,
+        DELETE_CENTRE_MARK, DELETE_DIMENSION, DELETE_NOTE, DELETE_SET, DIMENSION_TOOL,
+        MOVE_CALLOUT, MOVE_DIMENSION, MOVE_NOTE, MOVE_SET, NOTE_TOOL, ORDINATE_TOOL, SheetTool,
+        ToolContext, ToolRow,
     },
     sheet_views::SheetViews,
     widgets,
@@ -55,6 +56,10 @@ pub const CENTRE_MARKS_HOVER: &str = "Mark the centre of every circle seen round
 pub const CALLOUT_HOVER: &str = "Call out a hole or a thread: its size, depth, counterbore or \
                                  countersink and thread, read from the feature so it follows \
                                  every edit";
+pub const BASELINE_HOVER: &str = "Add baseline dimensions: several distances measured from one \
+                                  origin, stacked one above the other";
+pub const ORDINATE_HOVER: &str = "Add ordinate dimensions: the coordinate of each point from an \
+                                  origin marked 0, written along short extension lines";
 pub const PICK_VIEW_FIRST: &str = "Click a view on the sheet to pick it first";
 pub const CENTRE_STAYS: &str = "A centre mark stays on what it marks; it does not move";
 pub const PICK_FIRST: &str = "Click a view, dimension or note on the sheet to pick it first";
@@ -192,6 +197,7 @@ impl Grip {
             Self::Annotation(Annotation::Dimension(_)) => MOVE_DIMENSION,
             Self::Annotation(Annotation::Note(_)) => MOVE_NOTE,
             Self::Annotation(Annotation::Callout(_)) => MOVE_CALLOUT,
+            Self::Annotation(Annotation::DimensionSet(_)) => MOVE_SET,
             Self::Annotation(Annotation::Centre(_)) => CENTRE_STAYS,
         }
     }
@@ -454,6 +460,7 @@ pub fn delete_annotation(
         Annotation::Note(_) => DELETE_NOTE,
         Annotation::Centre(_) => DELETE_CENTRE_MARK,
         Annotation::Callout(_) => DELETE_CALLOUT,
+        Annotation::DimensionSet(_) => DELETE_SET,
     };
 
     apply_or_say(
@@ -572,6 +579,18 @@ pub fn toolbar(
             CALLOUT_TOOL,
             CALLOUT_HOVER,
             SheetTool::callout(),
+        ),
+        (
+            icons::SHEET_BASELINE,
+            BASELINE_TOOL,
+            BASELINE_HOVER,
+            SheetTool::set(DimensionSetKind::Baseline),
+        ),
+        (
+            icons::SHEET_ORDINATE,
+            ORDINATE_TOOL,
+            ORDINATE_HOVER,
+            SheetTool::set(DimensionSetKind::Ordinate),
         ),
     ];
 
@@ -870,11 +889,7 @@ impl Paint<'_> {
         }
     }
 
-    fn annotation_outline(&self, laid: &SheetAnnotation, picked: bool) {
-        let Some(bounds) = laid.bounds() else {
-            return;
-        };
-
+    fn annotation_outline(&self, bounds: Aabb2, picked: bool) {
         self.outline_rect(
             Rect::from_two_pos(
                 self.mapping.screen(bounds.min()),
@@ -966,8 +981,8 @@ impl Paint<'_> {
                 }
             }
             Grip::Annotation(annotation) => {
-                if let Some(laid) = plan.annotation(annotation) {
-                    self.annotation_outline(laid, false);
+                if let Some(bounds) = plan.annotation_bounds(annotation) {
+                    self.annotation_outline(bounds, false);
                 }
             }
         }
@@ -1119,6 +1134,11 @@ fn shown_with_tool(
 
             shown.callouts.push(draft);
         }
+        SheetTool::Set { .. } => {
+            let draft = sheet_tools::draft_set(tool, &tool_context(context), pointer)?;
+
+            sheet_tools::with_draft_set(&mut shown, draft);
+        }
         SheetTool::Note { .. } | SheetTool::Centre => return None,
     }
     Some(shown)
@@ -1177,8 +1197,8 @@ pub fn canvas(
         canvas.picked_annotation = None;
     }
 
-    let (rect, response) =
-        ui.allocate_exact_size(size.max(Vec2::splat(1.0)), Sense::click_and_drag());
+    let (rect, _) = ui.allocate_exact_size(size.max(Vec2::splat(1.0)), Sense::hover());
+    let response = ui.interact(rect, ui.make_persistent_id(SHEET), Sense::click_and_drag());
     let response = widgets::named(response, SHEET).on_hover_text(SHEET_HOVER);
 
     if std::mem::take(&mut canvas.focus_pending) {
@@ -1285,6 +1305,15 @@ pub fn canvas(
     {
         delete_annotation(context.model, context.drawing, annotation, actions);
     }
+    if response.has_focus()
+        && canvas.tool.as_ref().is_some_and(SheetTool::set_ready)
+        && !ui.ctx().text_edit_focused()
+        && ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Enter))
+    {
+        let pointer = response.hover_pos().map(|pointer| mapping.sheet(pointer));
+
+        set_finished(canvas, context, pointer, actions);
+    }
     steered(ui, canvas, &response, plan);
 
     let mapping = canvas.camera.mapping(rect, plan, scale);
@@ -1329,11 +1358,11 @@ pub fn canvas(
     if let Some(placed) = canvas.picked.and_then(|view| shown_plan.placed(view)) {
         paint.outline(placed, true);
     }
-    if let Some(laid) = canvas
+    if let Some(bounds) = canvas
         .picked_annotation
-        .and_then(|annotation| shown_plan.annotation(annotation))
+        .and_then(|annotation| shown_plan.annotation_bounds(annotation))
     {
-        paint.annotation_outline(laid, true);
+        paint.annotation_outline(bounds, true);
     }
 
     if let Some(tool) = canvas.tool.as_ref() {
@@ -1370,6 +1399,23 @@ pub fn canvas(
         widgets::paint_focus_ring(ui, rect);
     }
     canvas.mapping = Some(mapping);
+}
+
+fn set_finished(
+    canvas: &mut SheetCanvas,
+    context: &SheetContext<'_>,
+    pointer: Option<Point2>,
+    actions: &mut Vec<Action>,
+) {
+    let Some(tool) = canvas.tool.as_mut() else {
+        return;
+    };
+
+    match sheet_tools::finish_set(tool, &tool_context(context), pointer, actions) {
+        Clicked::Kept => {}
+        Clicked::Placed(annotation) => canvas.picked_annotation = Some(annotation),
+        Clicked::Done => canvas.tool = None,
+    }
 }
 
 fn tool_clicked(

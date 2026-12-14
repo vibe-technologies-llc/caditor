@@ -206,6 +206,8 @@ pub enum Command {
     DrawingUncrop,
     DrawingCentreMark,
     DrawingCallout,
+    DrawingBaseline,
+    DrawingOrdinate,
     FitView,
     ZoomToBox,
     PreviousView,
@@ -1012,6 +1014,8 @@ plain_commands! {
     DrawingUncrop,
     DrawingCentreMark,
     DrawingCallout,
+    DrawingBaseline,
+    DrawingOrdinate,
     FinishSketch,
     CancelSketch,
     ReverseArc,
@@ -1359,6 +1363,8 @@ impl Command {
             Self::DrawingUncrop => "model.drawing_uncrop",
             Self::DrawingCentreMark => "model.drawing_centre_mark",
             Self::DrawingCallout => "model.drawing_callout",
+            Self::DrawingBaseline => "model.drawing_baseline",
+            Self::DrawingOrdinate => "model.drawing_ordinate",
             Self::FitView => "view.fit",
             Self::ZoomToBox => "view.zoom_box",
             Self::PreviousView => "view.previous",
@@ -1719,6 +1725,8 @@ impl Command {
             Self::DrawingUncrop => "Remove the crop of this view",
             Self::DrawingCentreMark => "Add a centre mark or centreline",
             Self::DrawingCallout => "Add a callout to a hole",
+            Self::DrawingBaseline => "Add baseline dimensions",
+            Self::DrawingOrdinate => "Add ordinate dimensions",
             Self::FitView => "Fit view",
             Self::ZoomToBox => "Zoom to box",
             Self::PreviousView => "Go back to the previous view",
@@ -2177,6 +2185,25 @@ impl Command {
                 "depth",
                 "annotate",
             ],
+            Self::DrawingBaseline => &[
+                "technical drawing",
+                "sheet",
+                "parallel dimensions",
+                "datum dimensions",
+                "stacked",
+                "measure",
+                "annotate",
+            ],
+            Self::DrawingOrdinate => &[
+                "technical drawing",
+                "sheet",
+                "running dimensions",
+                "coordinate dimensions",
+                "datum",
+                "zero",
+                "measure",
+                "annotate",
+            ],
             Self::SheetInView => &[
                 "technical drawing",
                 "sheet",
@@ -2460,6 +2487,8 @@ impl Command {
             | Self::DrawingUncrop
             | Self::DrawingCentreMark
             | Self::DrawingCallout
+            | Self::DrawingBaseline
+            | Self::DrawingOrdinate
             | Self::Recompute
             | Self::CancelRecompute
             | Self::RenameFeature
@@ -2774,6 +2803,8 @@ impl Command {
             | Self::DrawingUncrop
             | Self::DrawingCentreMark
             | Self::DrawingCallout
+            | Self::DrawingBaseline
+            | Self::DrawingOrdinate
             | Self::ModelProperties
             | Self::ExportSketch
             | Self::ExportFace

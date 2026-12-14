@@ -128,6 +128,8 @@ pub const SHEET_CENTRE_MARK: &str = phosphor::CROSSHAIR_SIMPLE;
 pub const SHEET_CROP: &str = phosphor::CROP;
 pub const SHEET_UNCROP: &str = phosphor::ARROWS_OUT_CARDINAL;
 pub const SHEET_CALLOUT: &str = phosphor::ARROW_ELBOW_DOWN_LEFT;
+pub const SHEET_BASELINE: &str = phosphor::ALIGN_LEFT;
+pub const SHEET_ORDINATE: &str = phosphor::NUMBER_CIRCLE_ZERO;
 pub const MOVE_LEFT: &str = phosphor::ARROW_LEFT;
 pub const MOVE_RIGHT: &str = phosphor::ARROW_RIGHT;
 pub const ANALYSIS: &str = phosphor::GAUGE;
@@ -299,6 +301,8 @@ pub fn command(command: Command) -> &'static str {
         Command::DrawingUncrop => SHEET_UNCROP,
         Command::DrawingCentreMark => SHEET_CENTRE_MARK,
         Command::DrawingCallout => SHEET_CALLOUT,
+        Command::DrawingBaseline => SHEET_BASELINE,
+        Command::DrawingOrdinate => SHEET_ORDINATE,
         Command::FitView => phosphor::FRAME_CORNERS,
         Command::ZoomToBox => phosphor::CORNERS_OUT,
         Command::PreviousView => phosphor::ARROW_BEND_UP_LEFT,

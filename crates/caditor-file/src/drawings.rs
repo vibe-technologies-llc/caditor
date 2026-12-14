@@ -2,15 +2,16 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use caditor_document::{
     AnnotationId, AuxiliaryView, CentreMark, CentreTarget, DEFAULT_DIMENSION_DECIMALS,
-    DetailParent, DetailScale, DetailView, DimensionDirection, DimensionMeasure,
-    DimensionTolerance, Document, Drawing, DrawingCallout, DrawingDimension, DrawingId,
-    DrawingNote, DrawingRevision, DrawingScale, Drawings, DrawnView, EdgePoint, EdgeSpot,
-    FIRST_UNSTORABLE_ID, FeatureId, IsoFit, MAX_ANNOTATIONS, MAX_AUXILIARY_VIEWS,
-    MAX_DETAIL_EXTENT, MAX_DETAIL_VIEWS, MAX_DIMENSION_DECIMALS, MAX_DRAWING_BODIES,
-    MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS, MAX_NOTE_CHARS, MAX_REVISIONS, MAX_SECTION_OFFSET,
-    MAX_SECTION_VIEWS, MAX_TEXT_OFFSET, MAX_VIEW_PLACE, MIN_DETAIL_RADIUS, NoteLeader, Projection,
-    RevisionField, ScaleRatio, SectionPlace, SectionPlane, SectionView, SheetOrientation,
-    SheetSize, StandardView, VIEW_LETTERS, ViewCrop, drawing_name, note_text,
+    DetailParent, DetailScale, DetailView, DimensionDirection, DimensionMeasure, DimensionSet,
+    DimensionSetKind, DimensionTolerance, Document, Drawing, DrawingCallout, DrawingDimension,
+    DrawingId, DrawingNote, DrawingRevision, DrawingScale, Drawings, DrawnView, EdgePoint,
+    EdgeSpot, FIRST_UNSTORABLE_ID, FeatureId, IsoFit, MAX_ANNOTATIONS, MAX_AUXILIARY_VIEWS,
+    MAX_DETAIL_EXTENT, MAX_DETAIL_VIEWS, MAX_DIMENSION_DECIMALS, MAX_DIMENSION_SET_MEMBERS,
+    MAX_DRAWING_BODIES, MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS, MAX_NOTE_CHARS, MAX_REVISIONS,
+    MAX_SECTION_OFFSET, MAX_SECTION_VIEWS, MAX_TEXT_OFFSET, MAX_VIEW_PLACE, MIN_DETAIL_RADIUS,
+    NoteLeader, Projection, RevisionField, ScaleRatio, SectionPlace, SectionPlane, SectionView,
+    SetAxis, SheetOrientation, SheetSize, StandardView, VIEW_LETTERS, ViewCrop, drawing_name,
+    note_text,
 };
 use caditor_expression::{EvalError, Expression, ParameterId};
 use caditor_geometry::Point2;
@@ -74,6 +75,23 @@ pub(crate) struct DrawingRecord {
     pub next_annotation: u64,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub revisions: Vec<Lenient<RevisionRecord>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dimension_sets: Vec<Lenient<DimensionSetRecord>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub(crate) struct DimensionSetRecord {
+    pub id: u64,
+    pub view: Lenient<ViewKeyRecord>,
+    pub kind: String,
+    #[serde(default)]
+    pub axis: String,
+    pub origin: EdgePointRecord,
+    #[serde(default)]
+    pub members: Vec<Lenient<EdgePointRecord>>,
+    pub place: [f64; 2],
+    #[serde(default = "default_decimals")]
+    pub decimals: u8,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -257,6 +275,23 @@ fn dimension_record(dimension: &DrawingDimension) -> DimensionRecord {
         tolerance: dimension
             .tolerance
             .map(|tolerance| Lenient::Read(tolerance_record(tolerance))),
+    }
+}
+
+fn dimension_set_record(set: &DimensionSet) -> DimensionSetRecord {
+    DimensionSetRecord {
+        id: set.id.raw(),
+        view: Lenient::Read(view_key_record(set.view)),
+        kind: set.kind.key().to_owned(),
+        axis: set.axis.key().to_owned(),
+        origin: edge_point_record(set.origin),
+        members: set
+            .members
+            .iter()
+            .map(|member| Lenient::Read(edge_point_record(*member)))
+            .collect(),
+        place: [set.place.x, set.place.y],
+        decimals: set.decimals,
     }
 }
 
@@ -544,6 +579,11 @@ fn drawing_record(drawing: &Drawing) -> DrawingRecord {
                     approved: revision.approved.clone(),
                 })
             })
+            .collect(),
+        dimension_sets: drawing
+            .dimension_sets
+            .iter()
+            .map(|set| Lenient::Read(dimension_set_record(set)))
             .collect(),
     }
 }
@@ -1335,6 +1375,84 @@ fn restored_callout(record: &CalloutRecord) -> Option<DrawingCallout> {
     })
 }
 
+fn restored_dimension_set(
+    record: &DimensionSetRecord,
+    name: &str,
+    issues: &mut Vec<String>,
+) -> Option<DimensionSet> {
+    let [x, y] = record.place;
+
+    let place = Point2::new(x, y);
+    let usable = place.is_finite() && x.abs() <= MAX_DETAIL_EXTENT && y.abs() <= MAX_DETAIL_EXTENT;
+
+    if !usable {
+        return None;
+    }
+
+    let view = restored_view_key(&record.view)?;
+    let kind = DimensionSetKind::from_key(&record.kind)?;
+    let origin = restored_edge_point(&record.origin)?;
+    let axis = SetAxis::from_key(&record.axis).unwrap_or_else(|| {
+        issues.push(format!(
+            "Which way a set of dimensions of the drawing “{name}” measures was not \
+             understood, so it measures across."
+        ));
+        SetAxis::Horizontal
+    });
+    let mut members: Vec<EdgePoint> = Vec::new();
+    let mut unread = 0_usize;
+
+    for member in &record.members {
+        match member {
+            Lenient::Read(member) => match restored_edge_point(member) {
+                Some(point) if point != origin && !members.contains(&point) => {
+                    members.push(point);
+                }
+                Some(_) | None => unread += 1,
+            },
+            Lenient::Unreadable(_) => unread += 1,
+        }
+    }
+    match unread {
+        0 => {}
+        1 => issues.push(format!(
+            "A point of a set of dimensions of the drawing “{name}” could not be read, so the \
+             set measures the rest."
+        )),
+        _ => issues.push(format!(
+            "{unread} points of a set of dimensions of the drawing “{name}” could not be read, \
+             so the set measures the rest."
+        )),
+    }
+    if members.len() > MAX_DIMENSION_SET_MEMBERS {
+        members.truncate(MAX_DIMENSION_SET_MEMBERS);
+        issues.push(format!(
+            "A set of dimensions of the drawing “{name}” measured more than \
+             {MAX_DIMENSION_SET_MEMBERS} points, so it measures the first \
+             {MAX_DIMENSION_SET_MEMBERS}."
+        ));
+    }
+    if members.is_empty() {
+        return None;
+    }
+    if record.decimals > MAX_DIMENSION_DECIMALS {
+        issues.push(format!(
+            "A set of dimensions of the drawing “{name}” asked for more than \
+             {MAX_DIMENSION_DECIMALS} decimals, so it shows {MAX_DIMENSION_DECIMALS}."
+        ));
+    }
+    Some(DimensionSet {
+        id: AnnotationId::from_raw(record.id),
+        view,
+        kind,
+        axis,
+        origin,
+        members,
+        place,
+        decimals: record.decimals.min(MAX_DIMENSION_DECIMALS),
+    })
+}
+
 fn restored_leader(record: &Lenient<LeaderRecord>) -> Option<NoteLeader> {
     let Lenient::Read(record) = record else {
         return None;
@@ -1483,6 +1601,19 @@ fn restored_annotations(record: &DrawingRecord, drawing: &mut Drawing, issues: &
 
     drawing.callouts = callouts;
     left_out(&mut reported, lost, ("callout", "callouts"), &name);
+
+    let (sets, lost) = taken.kept(&record.dimension_sets, |record| {
+        let set = restored_dimension_set(record, &name, &mut reported)?;
+        Some((set.id, set))
+    });
+
+    drawing.dimension_sets = sets;
+    left_out(
+        &mut reported,
+        lost,
+        ("set of dimensions", "sets of dimensions"),
+        &name,
+    );
     if taken.beyond {
         reported.push(format!(
             "A drawing holds at most {MAX_ANNOTATIONS} annotations, so the rest of those of \
@@ -1640,6 +1771,7 @@ pub(crate) fn restore_drawings(
             notes: Vec::new(),
             centres: Vec::new(),
             callouts: Vec::new(),
+            dimension_sets: Vec::new(),
             next_annotation: 0,
             revisions: Vec::new(),
             name,

@@ -3840,6 +3840,127 @@ fn dimensions_and_notes_are_written_in_every_sheet_format_and_a_lost_one_is_left
 }
 
 #[test]
+fn baseline_sets_are_written_as_dimensions_and_ordinate_sets_as_lines_and_values() {
+    use caditor_document::{
+        AnnotationId, DimensionSet, DimensionSetKind, DrawnLines, DrawnView, EdgePoint, EdgeSpot,
+        SetAxis, StandardView,
+    };
+    use caditor_kernel::{Curve2, EdgeName, ViewSource};
+
+    let block = block();
+    let mut drawing =
+        caditor_document::Drawing::new(caditor_document::DrawingId::from_raw(0), "Sets".to_owned());
+
+    drawing.views = [StandardView::Front].into_iter().collect();
+
+    let lines = sheet_lines(&drawing, &[&block]);
+    let front_lines = &lines[0];
+    let uprights: Vec<(EdgeName, f64)> = front_lines
+        .pieces
+        .iter()
+        .filter_map(|piece| match (piece.source, &piece.curve) {
+            (ViewSource::Edge { name, .. }, Curve2::Line(_)) => {
+                let start = piece.curve.point(piece.range.start());
+                let end = piece.curve.point(piece.range.end());
+                ((start.x - end.x).abs() < 1e-9).then_some((name, start.x))
+            }
+            _ => None,
+        })
+        .collect();
+    let at = |x: f64| EdgePoint {
+        edge: uprights
+            .iter()
+            .find(|(_, at)| (at - x).abs() < 1e-9)
+            .map(|(name, _)| *name)
+            .unwrap(),
+        spot: EdgeSpot::Start,
+    };
+    let front = DrawnView::Standard(StandardView::Front);
+
+    let set = |id: u64, kind: DimensionSetKind, place: Point2| DimensionSet {
+        id: AnnotationId::from_raw(id),
+        view: front,
+        kind,
+        axis: SetAxis::Horizontal,
+        origin: at(0.0),
+        members: vec![
+            at(40.0),
+            EdgePoint {
+                edge: EdgeName::from_digest(0xdead),
+                spot: EdgeSpot::Start,
+            },
+        ],
+        place,
+        decimals: 2,
+    };
+
+    drawing.dimension_sets = vec![
+        set(0, DimensionSetKind::Baseline, Point2::new(20.0, -10.0)),
+        set(1, DimensionSetKind::Ordinate, Point2::new(20.0, 40.0)),
+    ];
+
+    let extents = lines
+        .iter()
+        .filter_map(|lines| Some((lines.view, lines.bounds?)))
+        .collect();
+    let mut plan = caditor_document::lay_out_sheet(
+        &drawing,
+        &caditor_document::TitleFields::default(),
+        &extents,
+        &BTreeMap::new(),
+    );
+
+    plan.annotate(
+        &drawing,
+        &DrawnLines::from([(front, front_lines)]),
+        &caditor_document::CalloutTexts::new(),
+    );
+
+    let views: Vec<SheetView<'_>> = plan
+        .views
+        .iter()
+        .map(|placed| SheetView {
+            placed: *placed,
+            lines: front_lines,
+        })
+        .collect();
+    let folder = TempDir::new().unwrap();
+    let path = |format: SheetFormat| folder.path().join(format!("sets.{}", format.extension()));
+
+    let written: Vec<SheetExported> = SheetFormat::ALL
+        .into_iter()
+        .map(|format| {
+            export_sheet(
+                &path(format),
+                &plan,
+                &views,
+                false,
+                format,
+                &CancelToken::never(),
+            )
+            .unwrap()
+        })
+        .collect();
+    let svg = std::fs::read_to_string(path(SheetFormat::Svg)).unwrap();
+    let dxf = std::fs::read_to_string(path(SheetFormat::Dxf)).unwrap();
+
+    let first = written[0];
+
+    assert!(written.iter().all(|exported| *exported == first));
+    assert_eq!((first.dimensions, first.left_out), (3, 2));
+    assert_eq!(
+        dxf.matches("DIMENSION\n100\nAcDbEntity").count(),
+        1,
+        "{dxf}"
+    );
+    assert!(dxf.contains("\n  1\n40\n"), "{dxf}");
+    assert!(dxf.contains("\n  1\n0\n"), "{dxf}");
+    assert_eq!(svg.matches(">40</text>").count(), 2, "{svg}");
+    assert!(svg.contains(">0</text>"), "{svg}");
+    assert!(!svg.contains(">?</text>"), "{svg}");
+}
+
+#[test]
 fn a_dimension_too_short_for_its_value_is_written_with_the_value_where_the_sheet_shows_it() {
     use caditor_document::{
         Annotation, AnnotationId, DimensionDirection, DimensionMeasure, DrawingDimension,
