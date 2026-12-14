@@ -5,14 +5,14 @@ use caditor_document::{
     AnnotationId, Between, BodyAppearance, CentreMark, CentreTarget, Configuration,
     ConfigurationId, Configurations, ConfiguredValue, Datum, DatumPoint, DetailParent, DetailScale,
     DetailView, DimensionDirection, DimensionMeasure, DimensionTolerance, Drawing, DrawingCallout,
-    DrawingDimension, DrawingId, DrawingNote, DrawingScale, Drawings, DrawnView, EdgePoint,
-    EdgeSpot, Edit, FaceColour, FeatureId, FeatureKind, Finish, FitLetter, IsoFit, MeasuredItem,
-    Measurement, ModelProperties, ModelProperty, NamedView, NoteLeader, Outline, ParameterOwner,
-    PieceStandIns, Pieces, PlaneReference, PointReference, PrincipalAxis, PrincipalGeometry,
-    PrincipalPlane, PrincipalShowing, Projection, ProjectionSource, Reading, Rgb, RollbackBar,
-    SavedView, SavedViews, ScaleRatio, SectionPlace, SectionPlane, SectionView, SelectionSet,
-    SelectionSets, SetMember, Setting, SheetOrientation, SheetSize, SketchAttachment, StandardView,
-    Transaction, VIEW_LETTERS, ViewCrop,
+    DrawingDimension, DrawingId, DrawingNote, DrawingRevision, DrawingScale, Drawings, DrawnView,
+    EdgePoint, EdgeSpot, Edit, FaceColour, FeatureId, FeatureKind, Finish, FitLetter, IsoFit,
+    MeasuredItem, Measurement, ModelProperties, ModelProperty, NamedView, NoteLeader, Outline,
+    ParameterOwner, PieceStandIns, Pieces, PlaneReference, PointReference, PrincipalAxis,
+    PrincipalGeometry, PrincipalPlane, PrincipalShowing, Projection, ProjectionSource, Reading,
+    Rgb, RollbackBar, SavedView, SavedViews, ScaleRatio, SectionPlace, SectionPlane, SectionView,
+    SelectionSet, SelectionSets, SetMember, Setting, SheetOrientation, SheetSize, SketchAttachment,
+    StandardView, Transaction, VIEW_LETTERS, ViewCrop,
 };
 use caditor_expression::{Expression, Unit};
 use caditor_geometry::{Point3, Rotation3, Vector2};
@@ -998,6 +998,14 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
         let crop = ViewCrop::spanning(corner(input)?, corner(input)?);
 
         drawing.crops.insert(view, crop);
+    }
+    for _ in 0..input.int_in_range(0u8..=2)? {
+        drawing.revisions.push(DrawingRevision {
+            mark: text(input)?,
+            description: text(input)?,
+            date: text(input)?,
+            approved: text(input)?,
+        });
     }
     Ok(drawing)
 }

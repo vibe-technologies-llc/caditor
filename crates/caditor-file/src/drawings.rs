@@ -3,13 +3,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use caditor_document::{
     AnnotationId, CentreMark, CentreTarget, DEFAULT_DIMENSION_DECIMALS, DetailParent, DetailScale,
     DetailView, DimensionDirection, DimensionMeasure, DimensionTolerance, Document, Drawing,
-    DrawingCallout, DrawingDimension, DrawingId, DrawingNote, DrawingScale, Drawings, DrawnView,
-    EdgePoint, EdgeSpot, FIRST_UNSTORABLE_ID, FeatureId, IsoFit, MAX_ANNOTATIONS,
-    MAX_DETAIL_EXTENT, MAX_DETAIL_VIEWS, MAX_DIMENSION_DECIMALS, MAX_DRAWING_BODIES,
-    MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS, MAX_NOTE_CHARS, MAX_SECTION_OFFSET, MAX_SECTION_VIEWS,
-    MAX_TEXT_OFFSET, MAX_VIEW_PLACE, MIN_DETAIL_RADIUS, NoteLeader, Projection, ScaleRatio,
-    SectionPlace, SectionPlane, SectionView, SheetOrientation, SheetSize, StandardView,
-    VIEW_LETTERS, ViewCrop, drawing_name, note_text,
+    DrawingCallout, DrawingDimension, DrawingId, DrawingNote, DrawingRevision, DrawingScale,
+    Drawings, DrawnView, EdgePoint, EdgeSpot, FIRST_UNSTORABLE_ID, FeatureId, IsoFit,
+    MAX_ANNOTATIONS, MAX_DETAIL_EXTENT, MAX_DETAIL_VIEWS, MAX_DIMENSION_DECIMALS,
+    MAX_DRAWING_BODIES, MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS, MAX_NOTE_CHARS, MAX_REVISIONS,
+    MAX_SECTION_OFFSET, MAX_SECTION_VIEWS, MAX_TEXT_OFFSET, MAX_VIEW_PLACE, MIN_DETAIL_RADIUS,
+    NoteLeader, Projection, RevisionField, ScaleRatio, SectionPlace, SectionPlane, SectionView,
+    SheetOrientation, SheetSize, StandardView, VIEW_LETTERS, ViewCrop, drawing_name, note_text,
 };
 use caditor_expression::{EvalError, Expression, ParameterId};
 use caditor_geometry::Point2;
@@ -67,6 +67,19 @@ pub(crate) struct DrawingRecord {
     pub callouts: Vec<Lenient<CalloutRecord>>,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub next_annotation: u64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub revisions: Vec<Lenient<RevisionRecord>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub(crate) struct RevisionRecord {
+    pub mark: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub date: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub approved: String,
 }
 
 fn is_zero(value: &u64) -> bool {
@@ -492,6 +505,18 @@ fn drawing_record(drawing: &Drawing) -> DrawingRecord {
             .map(|callout| Lenient::Read(callout_record(callout)))
             .collect(),
         next_annotation: drawing.next_annotation,
+        revisions: drawing
+            .revisions
+            .iter()
+            .map(|revision| {
+                Lenient::Read(RevisionRecord {
+                    mark: revision.mark.clone(),
+                    description: revision.description.clone(),
+                    date: revision.date.clone(),
+                    approved: revision.approved.clone(),
+                })
+            })
+            .collect(),
     }
 }
 
@@ -1346,6 +1371,75 @@ fn restored_annotations(record: &DrawingRecord, drawing: &mut Drawing, issues: &
     issues.append(&mut reported);
 }
 
+fn restored_revision(
+    record: &RevisionRecord,
+    name: &str,
+    issues: &mut Vec<String>,
+) -> Option<DrawingRevision> {
+    let mut revision = DrawingRevision {
+        mark: record.mark.clone(),
+        description: record.description.clone(),
+        date: record.date.clone(),
+        approved: record.approved.clone(),
+    }
+    .normalized();
+
+    if revision.mark.is_empty() {
+        return None;
+    }
+    for field in RevisionField::ALL {
+        let most = field.max_chars();
+        let text = revision.get_mut(field);
+
+        if text.chars().count() > most {
+            *text = text
+                .chars()
+                .take(most)
+                .collect::<String>()
+                .trim_end()
+                .to_owned();
+            issues.push(format!(
+                "The {} of revision {} of the drawing “{name}” was longer than {most} characters, \
+                 so its end was cut off.",
+                field.in_sentence(),
+                revision.mark
+            ));
+        }
+    }
+    Some(revision)
+}
+
+fn restored_revisions(
+    records: &[Lenient<RevisionRecord>],
+    name: &str,
+    issues: &mut Vec<String>,
+) -> Vec<DrawingRevision> {
+    let mut revisions = Vec::new();
+    let mut lost = 0_usize;
+
+    for record in records {
+        if revisions.len() >= MAX_REVISIONS {
+            issues.push(format!(
+                "A drawing's revision table holds at most {MAX_REVISIONS} revisions, so the \
+                 newest of those of “{name}” were left out."
+            ));
+            break;
+        }
+
+        let restored = match record {
+            Lenient::Read(record) => restored_revision(record, name, issues),
+            Lenient::Unreadable(_) => None,
+        };
+
+        match restored {
+            Some(revision) => revisions.push(revision),
+            None => lost += 1,
+        }
+    }
+    left_out(issues, lost, ("revision", "revisions"), name);
+    revisions
+}
+
 pub(crate) fn restore_drawings(
     record: DrawingsRecord,
     exists: &dyn Fn(ParameterId) -> bool,
@@ -1422,12 +1516,14 @@ pub(crate) fn restore_drawings(
             centres: Vec::new(),
             callouts: Vec::new(),
             next_annotation: 0,
+            revisions: Vec::new(),
             name,
         };
 
         restored.positions = restored_positions(&drawing.positions, &restored, issues);
         restored.crops = restored_crops(&drawing.crops, &restored, issues);
         restored_annotations(&drawing, &mut restored, issues);
+        restored.revisions = restored_revisions(&drawing.revisions, &restored.name, issues);
         restored.next_annotation = drawing
             .next_annotation
             .max(restored.first_free_annotation());

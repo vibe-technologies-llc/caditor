@@ -39,7 +39,7 @@ use super::{
     drawings::{
         parameter_offset_document, with_annotations, with_cropped_views, with_cylinder_diameters,
         with_datum_sections, with_detail_views, with_drawings, with_marks, with_placed_views,
-        with_section_views,
+        with_revisions, with_section_views,
     },
     seeds::seed_journal_by_reference,
     selection_sets::sets_of,
@@ -65,7 +65,15 @@ const ENTITY_FLAGS: [&str; 2] = ["construction", "split_from"];
 const SLICE: usize = 512;
 const STEP_PART: &str = include_str!("../../../../fuzz/seeds/step/horn_torus.step");
 
-const KEPT: [(&str, &str); 107] = [
+const KEPT: [(&str, &str); 109] = [
+    (
+        "journal-1/revisions.journal",
+        "cf99ba4b5f444a346e58a2ab0307d455429e907276f579d694bb7a794d2a90b4",
+    ),
+    (
+        "model-1/revisions.caditor",
+        "2b6f5575b60296f67a821fc772832d2dca92d60fce019ab65434500fcb16c56e",
+    ),
     (
         "journal-1/cropped-views.journal",
         "2031e337af418ef9396112accfbb56e01b6e692ac5f43ded42f4e470182a470e",
@@ -1326,6 +1334,8 @@ fn corpus_of_this_version() -> Vec<(String, Vec<u8>)> {
             saved(&cylinder_diameter_model(), "Cylinder diameters"),
         ),
         (journal("cylinder-diameters"), cylinder_diameters_journal()),
+        (model("revisions"), saved(&revised_model(), "Revisions")),
+        (journal("revisions"), revisions_journal()),
         (
             model("section-parameter-offsets"),
             saved(&parameter_offset_sections(), "Section parameter offsets"),
@@ -2395,6 +2405,33 @@ fn cylinder_diameters_journal() -> Vec<u8> {
     let on_disk = decode(&model).unwrap().digest.unwrap();
     let head = JournalHead {
         file: Some(Path::new("/models/cylinder-diameters.caditor")),
+        on_disk: Some(&on_disk),
+        loaded_with_problems: false,
+        folded: 0,
+    };
+    encode_journal(&head, &base, &session.entries).unwrap()
+}
+
+fn revised_model() -> Document {
+    let (mut document, change) = with_revisions();
+
+    document.apply(change).unwrap();
+    document
+}
+
+fn revisions_journal() -> Vec<u8> {
+    let (base, change) = with_revisions();
+    let mut session = Session {
+        editor: Editor::new(base.clone()),
+        entries: Vec::new(),
+    };
+
+    session.apply(change);
+
+    let model = save_bytes(&base, None, at(1_700_000_000), Some("Revisions")).unwrap();
+    let on_disk = decode(&model).unwrap().digest.unwrap();
+    let head = JournalHead {
+        file: Some(Path::new("/models/revisions.caditor")),
         on_disk: Some(&on_disk),
         loaded_with_problems: false,
         folded: 0,

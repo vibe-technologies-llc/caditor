@@ -29,6 +29,7 @@ use crate::{
         Document, FIRST_UNSTORABLE_ID, Feature, FeatureId, FeatureKind, Parameter, RollbackBar,
         list_names,
     },
+    drawing_revisions::{MAX_REVISIONS, RevisionField},
     drawings::{
         Drawing, Drawings, MAX_ANNOTATIONS, MAX_DETAIL_EXTENT, MAX_DETAIL_VIEWS, MAX_DEVIATION,
         MAX_DIMENSION_DECIMALS, MAX_DRAWING_BODIES, MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS,
@@ -597,6 +598,18 @@ pub enum EditError {
     DrawingNoteTooLong { length: usize },
     #[error("A note stands at most {MAX_VIEW_PLACE} mm from the middle of the sheet's view area")]
     DrawingNotePlaceOutOfRange,
+    #[error(
+        "A drawing's revision table holds at most {MAX_REVISIONS} revisions, and '{name}' would have {revisions}. Delete one first."
+    )]
+    DrawingTooManyRevisions { name: String, revisions: usize },
+    #[error("A revision needs a mark, such as A or 1")]
+    RevisionMarkEmpty,
+    #[error(
+        "A revision's {} may be at most {} characters long, and this one has {length}",
+        field.in_sentence(),
+        field.max_chars()
+    )]
+    RevisionTooLong { field: RevisionField, length: usize },
     #[error("A configuration needs a name")]
     ConfigurationNameEmpty,
     #[error(

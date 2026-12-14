@@ -36,7 +36,7 @@ paths:
   `section-views`, `detail-views`, `placed-views` (views placed by hand), `cropped-views` (a
   standard and a section view cropped), `dimensions-and-notes`,
   `centre-marks-callouts-and-tolerances`, `cylinder-diameters` (a diameter across a cylinder's
-  outline), `section-parameter-offsets` (a section offset naming a parameter), `section-datums` (sections
+  outline), `revisions` (a drawing's revision table), `section-parameter-offsets` (a section offset naming a parameter), `section-datums` (sections
   along a datum plane)), `journal-1/` (every
   journaled edit, apply, undo and redo whole and by reference, a rebased snapshot, sliced content,
   `reference-images.journal` writing each picture once, `written-by.journal` whose header names its

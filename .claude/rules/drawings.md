@@ -17,17 +17,21 @@ paths:
   - "crates/caditor-document/src/drawing_fits.rs"
   - "crates/caditor-document/src/drawing_fits_tests.rs"
   - "crates/caditor-document/src/drawing_sheet.rs"
+  - "crates/caditor-document/src/drawing_revisions.rs"
+  - "crates/caditor-document/src/drawing_revisions_tests.rs"
   - "crates/caditor-file/src/drawings.rs"
   - "crates/caditor-file/src/tests/drawings.rs"
   - "crates/caditor-file/src/export/drawing_sheet.rs"
   - "crates/caditor-file/src/export/pdf.rs"
   - "crates/caditor/src/drawings_panel.rs"
+  - "crates/caditor/src/drawing_revisions.rs"
   - "crates/caditor/src/sheet_views.rs"
   - "crates/caditor/src/sheet_canvas.rs"
   - "crates/caditor/src/sheet_export.rs"
   - "crates/caditor/src/sheet_tools.rs"
   - "crates/caditor/src/ui_tests/drawings.rs"
   - "crates/caditor/src/ui_tests/drawing_marks.rs"
+  - "crates/caditor/src/ui_tests/drawing_revisions.rs"
   - "crates/caditor/guide/drawings.md"
 ---
 
@@ -35,9 +39,9 @@ paths:
 
 A drawing lays out standard views, section views and detail views of the model's bodies, any but a
 detail cropped to a rectangle if wanted, on an ISO sheet with a frame and a title block, with
-dimensions measured from the model (toleranced if wanted), notes, centre marks and centrelines, and
-hole and thread callouts, and exports it as PDF, SVG or DXF. It is model content, worked out from
-the kernel's hidden lines, never a picture of the 3D view.
+dimensions measured from the model (toleranced if wanted), notes, centre marks and centrelines,
+hole and thread callouts and a revision table, and exports it as PDF, SVG or DXF. It is model
+content, worked out from the kernel's hidden lines, never a picture of the 3D view.
 
 ## In the document (`drawings.rs`)
 
@@ -156,6 +160,17 @@ the kernel's hidden lines, never a picture of the 3D view.
   callout is a view, the `FeatureId` of the hole or thread it reads (stored and counted like a
   drawing's bodies in `set_drawings`), the `EdgeName` its leader points at and `at` (sheet
   millimetres like a note, `CalloutPlaceOutOfRange` past `MAX_VIEW_PLACE`).
+
+- `revisions` (`DrawingRevision`, `drawing_revisions.rs`) are the drawing's revision table, oldest
+  first, at most `MAX_REVISIONS` (20, so the table leaves room for views on an A4 landscape sheet):
+  each a `mark` (needed: `RevisionMarkEmpty`), `description`, `date` and `approved`, all free text
+  the user types, the date never parsed. `RevisionField` names the four (label, table caption,
+  `max_chars`: 20, 200, 40 and 60, `RevisionTooLong` past them); `normalized` makes each one line
+  (`revision_text` collapses whitespace). Rows have no ids: nothing refers to a revision, and the
+  table is ordered by when they were made. `new_revision(date)` takes `next_revision_mark` after
+  the newest (letters count on as A, B … Z, AA, numbers keep their width, anything else is the
+  count plus one), the first being A. The app adds, changes and deletes one through
+  `changing_drawing` ("Add revision", "Change revision", "Delete revision").
 
 ## ISO 286 fits (`drawing_fits.rs`)
 
@@ -424,9 +439,18 @@ the kernel's hidden lines, never a picture of the 3D view.
   marks at each side's middle. Title block `TITLE_BLOCK_WIDTH` by `TITLE_BLOCK_HEIGHT` at the
   frame's bottom right: Title (falling back to the model's name), Part number, Revision,
   Organisation, Drawn by (author), Drawing (its name), Scale, Size, Projection with the ISO 128
-  symbol drawn as marks, Units (mm) and Sheet 1 / 1 (`TitleFields::of` the model properties). Text
+  symbol drawn as marks, Units (mm) and Sheet 1 / 1 (`TitleFields::of` the model properties, the
+  Revision cell taking the newest revision's mark instead when the drawing has any). Text
   heights are cap heights; widths come from `caditor-lettering`'s Inter (`text_width`), so an
   overlong value is shrunk to 2 mm then cut with an ellipsis, never run past its cell.
+- A drawing with revisions has an ISO 7200 revision table on the title block, as wide, its header
+  row (Rev., Description, Date, Approved; columns 15, 95, 30 and 40 mm) on the block and one
+  `REVISION_ROW` (6 mm) row per revision above it, newest on top, text at `REVISION_TEXT_HEIGHT`
+  (2.5 mm) fitted to its cell like the title block's. It is marks and texts of the plan like the
+  title block (so values dodge it and every export writes it), and `SheetPlan::revision_table` is
+  its box. The view area starts above it (`revision_table_height`), so the automatic layout and
+  `Fit` keep views off it; a position is kept from the view area's middle, so adding a revision
+  shifts views placed by hand up by half a row.
 - Views sit in a 3 by 3 grid of the view area: the front in the middle, the others lined up with it
   by projection (first angle: top below, right view on the left; third angle the opposite), the
   isometric top right; each row and column as wide as its largest view, `VIEW_GAP` between. Section
@@ -522,6 +546,12 @@ the kernel's hidden lines, never a picture of the 3D view.
   tidied by `note_text`), an unreadable leader dropped (each reported); a dimension in a view the
   drawing lacks is kept, shown lost. `next_annotation` becomes at least the first free id. The
   corpus holds `dimensions-and-notes`.
+- `revisions`: a list of `mark` and, each written only when not empty, `description`, `date` and
+  `approved`. Loading tidies each to one line, leaves out with one report per drawing a revision
+  unreadable or without a mark, cuts a field past its most with a report, and leaves out those past
+  `MAX_REVISIONS`, reported. Drawings from before it read with none, and an older reader drops the
+  field, losing only the table and showing the model's revision in the title block. The corpus
+  holds `revisions`.
 - A dimension's `tolerance` (`symmetric` with a number, `deviations` or `limits` with `upper` and
   `lower`, or `fit` with its code and `deviations`), `centres` (`id`, `view`, `target` as `circle`
   or `cylinder` with a hex name) and `callouts` (`id`, `view`, `feature`, `edge` as hex, `at`).
@@ -537,19 +567,19 @@ the kernel's hidden lines, never a picture of the 3D view.
   real size from the same `SheetPlan` the app shows, so views placed by hand are written where the
   sheet shows them: view pieces on `Layer::Visible` and `Layer::Hidden`, hatch lines
   (`drawn_hatching`, clipped to a detail's circle and broken round the values) on
-  `Layer::Hatching`, cutting chain lines on
-  `Layer::Cutting` with their thick ends on `Visible`, frame, marks (arrows included) and title
-  block on `Layer::Frame`, and the plan's annotations on `Layer::Annotation` ("Annotations", 0.25
-  mm): a dimension as one `Shape::Dimension` (a DXF `DIMENSION` with its own block, a
-  `CylinderDiameter` a rotated linear one whose text keeps the `⌀`; marks and value in SVG and PDF,
-  a tolerance's further texts in `Dimension::more`, drawn in the block, and the DXF text override
-  all of them joined), a note or callout as its lines and texts, and centre marks and centrelines on
-  `Layer::Centre` ("Centre lines", 0.25 mm long-dash-dot like cutting lines, `DASHDOT` in DXF). A
-  lost dimension, centre mark or callout is left out and a lost leader not drawn, each counted in
-  `SheetExported::left_out` beside `dimensions`, `notes`, `centres` and `callouts`, which the export
-  notice reports. Lines, circles, arcs and ellipses stay exact; other curves become polylines within
-  the sheet chord and are counted in `SheetExported::approximated`. Written atomically.
-  `SheetFormat::of` reads the extension; an unknown one writes PDF.
+  `Layer::Hatching`, cutting chain lines on `Layer::Cutting` with their thick ends on `Visible`,
+  frame, marks (arrows included), title block and revision table on `Layer::Frame`, and the plan's
+  annotations on `Layer::Annotation` ("Annotations", 0.25 mm): a dimension as one
+  `Shape::Dimension` (a DXF `DIMENSION` with its own block, a `CylinderDiameter` a rotated linear
+  one whose text keeps the `⌀`; marks and value in SVG and PDF, a tolerance's further texts in
+  `Dimension::more`, drawn in the block, and the DXF text override all of them joined), a note or
+  callout as its lines and texts, and centre marks and centrelines on `Layer::Centre` ("Centre
+  lines", 0.25 mm long-dash-dot like cutting lines, `DASHDOT` in DXF). A lost dimension, centre
+  mark or callout is left out and a lost leader not drawn, each counted in `SheetExported::left_out`
+  beside `dimensions`, `notes`, `centres` and `callouts`, which the export notice reports. Lines,
+  circles, arcs and ellipses stay exact; other curves become polylines within the sheet chord and
+  are counted in `SheetExported::approximated`. Written atomically. `SheetFormat::of` reads the
+  extension; an unknown one writes PDF.
 - SVG is the page itself (`width`/`height` in mm, viewBox the sheet), strokes per layer (0.5 mm
   visible, 0.25 mm hidden dashed 3/1.5, 0.25 mm hatching, 0.25 mm cutting chain 12/3/0.5/3,
   0.35 mm frame); PDF the same widths and dash patterns. DXF names its layers with lineweights,
@@ -687,6 +717,16 @@ the kernel's hidden lines, never a picture of the 3D view.
   and Show the sheet in this panel, and the canvas is focused once. Escape (no dialog, no text
   field) first lets a picked view go, then shows the model again; so do the command, both buttons,
   closing the panel and editing a sketch.
+- The panel's Revisions rows (after Annotations, `drawing_revisions.rs`) list the revisions newest
+  first like the table ("Revision B, 2026-12-14: Bore widened (approved by …)") with Change
+  revision … and Delete revision … (one Delete revision change). Add a revision (disabled at
+  `MAX_REVISIONS` with the reason on hover) and Change open a draft under the row: Revision,
+  Description, Date and Approved by fields (a new one marked by `new_revision` and dated today,
+  `YYYY-MM-DD` in the system time zone, its Description focused; a changed one its Revision), kept
+  by Enter in any field or Add the revision / Keep the revision's new text as one Add revision or
+  Change revision change, dropped by Escape or the close button. A refused draft stays open with
+  the refusal in a notice; a draft closes when another drawing is shown or its revision changes
+  under it (an undo).
 - Rename opens a name field focused with the name selected (once the click's release has passed,
   since egui drops focus then); a refused name is said in a notice and stays in the field to be
   corrected. New drawing is disabled at `MAX_DRAWINGS` with the refusal on hover, and the empty

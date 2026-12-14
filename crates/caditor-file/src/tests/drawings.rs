@@ -3,9 +3,9 @@ use std::{collections::BTreeSet, fs};
 use caditor_document::{
     AnnotationId, CentreMark, CentreTarget, DetailParent, DetailScale, DetailView,
     DimensionDirection, DimensionMeasure, DimensionTolerance, Drawing, DrawingCallout,
-    DrawingDimension, DrawingId, DrawingNote, DrawingScale, Drawings, DrawnView, EdgePoint,
-    EdgeSpot, IsoFit, NoteLeader, Projection, ScaleRatio, SectionPlace, SectionPlane, SectionView,
-    SheetOrientation, SheetSize, StandardView, ViewCrop,
+    DrawingDimension, DrawingId, DrawingNote, DrawingRevision, DrawingScale, Drawings, DrawnView,
+    EdgePoint, EdgeSpot, IsoFit, NoteLeader, Projection, ScaleRatio, SectionPlace, SectionPlane,
+    SectionView, SheetOrientation, SheetSize, StandardView, ViewCrop,
 };
 use caditor_geometry::Point2;
 use caditor_kernel::{EdgeName, FaceName};
@@ -279,6 +279,39 @@ pub(super) fn cylinder_diameter_drawings_of(base: FeatureId) -> Drawings {
         workshop.next_annotation = 13;
     }
     drawings
+}
+
+pub(super) fn revised_drawings_of(base: FeatureId) -> Drawings {
+    let mut drawings = cylinder_diameter_drawings_of(base);
+
+    if let Some(workshop) = drawings.drawings.first_mut() {
+        workshop.revisions = vec![
+            DrawingRevision {
+                mark: "A".to_owned(),
+                description: "First issue".to_owned(),
+                date: "2026-11-02".to_owned(),
+                approved: "Workshop lead".to_owned(),
+            },
+            DrawingRevision {
+                mark: "B".to_owned(),
+                description: "Bore widened to ⌀8".to_owned(),
+                date: "2026-12-14".to_owned(),
+                approved: String::new(),
+            },
+        ];
+    }
+    drawings
+}
+
+pub(super) fn with_revisions() -> (Document, Transaction) {
+    let (document, base, _) = solid_model();
+    let change = Transaction::single(
+        "Revisions",
+        Edit::SetDrawings {
+            drawings: Box::new(revised_drawings_of(base)),
+        },
+    );
+    (document, change)
 }
 
 pub(super) fn with_cylinder_diameters() -> (Document, Transaction) {
@@ -1365,5 +1398,86 @@ fn a_cylinder_diameter_whose_face_cannot_be_read_is_left_out_and_reported() {
     assert!(issues_mention(
         &loaded,
         "2 dimensions of the drawing “Shop” could not be read"
+    ));
+}
+
+#[test]
+fn revisions_survive_saving_and_the_journal() {
+    let (mut document, change) = with_revisions();
+
+    let undo = document.apply(change.clone()).unwrap();
+
+    let text = encode(&document).unwrap();
+    let loaded = decode_text(&text);
+    let journaled: format::TransactionRecord =
+        through_binary(&serde_json::to_string(&format::transaction_record(&change)).unwrap());
+    let undone: format::TransactionRecord =
+        through_binary(&serde_json::to_string(&format::transaction_record(&undo)).unwrap());
+    let workshop = &loaded.document.drawings().drawings[0];
+
+    assert!(
+        text.contains(r#""revisions":[{"approved":"Workshop lead","date":"2026-11-02","description":"First issue","mark":"A"},{"date":"2026-12-14","description":"Bore widened to ⌀8","mark":"B"}]"#),
+        "{text}"
+    );
+    assert_eq!(loaded.issues, Vec::<String>::new());
+    assert_eq!(loaded.document, document);
+    assert_eq!(workshop.revisions.len(), 2);
+    assert_eq!(workshop.revisions[1].approved, "");
+    assert!(loaded.document.drawings().drawings[1].revisions.is_empty());
+    assert_eq!(format::restore_transaction(journaled), Some(change));
+    assert_eq!(format::restore_transaction(undone), Some(undo));
+}
+
+#[test]
+fn drawings_saved_before_revisions_load_with_none() {
+    let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("corpus");
+    let bytes = fs::read(corpus.join("model-1/cylinder-diameters.caditor")).unwrap();
+    let loaded = decode(&bytes).unwrap();
+    let journal = fs::read(corpus.join("journal-1/cylinder-diameters.journal")).unwrap();
+    let contents = journal::decode_journal(&journal).unwrap();
+    let replayed = journal::replay(contents.base, contents.entries);
+
+    let unrevised = |drawings: &Drawings| {
+        !drawings.is_empty()
+            && drawings
+                .drawings
+                .iter()
+                .all(|drawing| drawing.revisions.is_empty())
+    };
+
+    assert_eq!(loaded.issues, Vec::<String>::new());
+    assert!(unrevised(loaded.document.drawings()));
+    assert_eq!(contents.issues, Vec::<String>::new());
+    assert!(unrevised(replayed.editor.document().drawings()));
+}
+
+#[test]
+fn revisions_that_cannot_be_read_are_left_out_or_cut_and_reported() {
+    let (document, _, _) = solid_model();
+    let long = "x".repeat(250);
+    let drawings = format!(
+        r#"{{"drawings":{{"drawings":[{{"id":1,"name":"Shop","views":["front"],"revisions":[{{"mark":" A ","description":"First\n  issue"}},{{"mark":"   "}},{{"description":"No mark"}},7,{{"mark":"B","description":"{long}","approved":"Lead"}}]}}],"next_id":2}}}}"#
+    );
+    let text = format!("{}\n{drawings}", encode(&document).unwrap());
+
+    let loaded = decode_text(&text);
+    let shop = &loaded.document.drawings().drawings[0];
+    let marks: Vec<&str> = shop
+        .revisions
+        .iter()
+        .map(|revision| revision.mark.as_str())
+        .collect();
+
+    assert_eq!(marks, ["A", "B"]);
+    assert_eq!(shop.revisions[0].description, "First issue");
+    assert_eq!(shop.revisions[1].description.chars().count(), 200);
+    assert_eq!(shop.revisions[1].approved, "Lead");
+    assert!(issues_mention(
+        &loaded,
+        "3 revisions of the drawing “Shop” could not be read"
+    ));
+    assert!(issues_mention(
+        &loaded,
+        "The description of revision B of the drawing “Shop” was longer than 200 characters"
     ));
 }

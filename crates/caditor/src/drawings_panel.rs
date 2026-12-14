@@ -18,6 +18,7 @@ use thiserror::Error;
 use crate::{
     appearance::{self, SPACE_M, SPACE_S},
     commands::{Command, CommandFrame, Keymap, Reason},
+    drawing_revisions::{self, RevisionEditor},
     feature_tree::count,
     field::{self, ExpressionError},
     files::FileCommand,
@@ -158,6 +159,7 @@ pub struct DrawingsTool {
     export_pending: Option<PendingExport>,
     note_editing: Option<(DrawingId, AnnotationId, String)>,
     note_focus_pending: bool,
+    revisions: RevisionEditor,
 }
 
 struct PendingExport {
@@ -190,6 +192,7 @@ impl DrawingsTool {
         self.renaming = None;
         self.note_editing = None;
         self.note_focus_pending = false;
+        self.revisions.forget();
         self.export_pending = None;
         self.in_view = false;
         self.canvas.reset();
@@ -252,6 +255,7 @@ impl DrawingsTool {
             self.in_view = false;
             self.note_editing = None;
             self.note_focus_pending = false;
+            self.revisions.forget();
             return;
         };
 
@@ -268,6 +272,7 @@ impl DrawingsTool {
             self.note_editing = None;
             self.note_focus_pending = false;
         }
+        self.revisions.refresh(drawing);
         self.sheet = self.views.refresh(model, drawing);
 
         let shown = drawing.id;
@@ -1858,6 +1863,7 @@ pub fn show(
             layout_rows(ui, model, drawing, actions);
             crops_rows(ui, model, drawing, &tool.sheet, actions);
             annotation_rows(ui, model, tool, drawing, plan, actions);
+            drawing_revisions::rows(ui, model, &mut tool.revisions, drawing, actions);
         },
     );
 

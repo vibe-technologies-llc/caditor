@@ -5,6 +5,7 @@ use caditor_lettering::{Alignment, Style, lettered};
 
 use crate::{
     drawing_dimensions::SheetAnnotation,
+    drawing_revisions::{DrawingRevision, RevisionField},
     drawings::{
         DetailView, Drawing, DrawingScale, DrawnView, Projection, ScaleRatio, SectionView,
         SheetOrientation, SheetSize, StandardView,
@@ -43,6 +44,14 @@ const ARROW_LENGTH: f64 = 8.0;
 const ARROW_HEAD_LENGTH: f64 = 3.0;
 const ARROW_HEAD_HALF_WIDTH: f64 = 1.0;
 const LETTER_GAP: f64 = 2.0;
+pub const REVISION_ROW: f64 = 6.0;
+pub const REVISION_TEXT_HEIGHT: f64 = 2.5;
+const REVISION_COLUMNS: [(RevisionField, f64); 4] = [
+    (RevisionField::Mark, 15.0),
+    (RevisionField::Description, 95.0),
+    (RevisionField::Date, 30.0),
+    (RevisionField::Approved, 40.0),
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextAnchor {
@@ -94,7 +103,9 @@ impl TitleFields {
         Self {
             title,
             part_number: properties.part_number.clone(),
-            revision: properties.revision.clone(),
+            revision: drawing
+                .newest_revision()
+                .map_or_else(|| properties.revision.clone(), |newest| newest.mark.clone()),
             author: properties.author.clone(),
             organisation: properties.organisation.clone(),
             drawing: drawing.name.clone(),
@@ -182,6 +193,7 @@ pub struct SheetPlan {
     pub scale: ScaleRatio,
     pub fits: bool,
     pub annotations: Vec<SheetAnnotation>,
+    pub revision_table: Option<Aabb2>,
 }
 
 impl SheetPlan {
@@ -537,6 +549,82 @@ fn title_block(
         origin.x + 110.0 - CELL_INSET,
         origin.y + (TITLE_ROW - CAPTION_HEIGHT) / 2.0,
     );
+}
+
+pub fn revision_table_height(revisions: usize) -> f64 {
+    if revisions == 0 {
+        return 0.0;
+    }
+    REVISION_ROW * revisions.saturating_add(1) as f64
+}
+
+fn revision_row(
+    texts: &mut Vec<SheetText>,
+    left: f64,
+    bottom: f64,
+    cell: impl Fn(RevisionField) -> String,
+) {
+    let mut x = left;
+
+    for (field, width) in REVISION_COLUMNS {
+        let value = cell(field);
+
+        if !value.is_empty() {
+            let (content, height) =
+                fitted_text(&value, REVISION_TEXT_HEIGHT, width - 2.0 * CELL_INSET);
+
+            texts.push(SheetText {
+                at: Point2::new(x + CELL_INSET, bottom + (REVISION_ROW - height) / 2.0),
+                height,
+                content,
+                anchor: TextAnchor::Start,
+                angle: 0.0,
+            });
+        }
+        x += width;
+    }
+}
+
+fn revision_table(
+    marks: &mut Vec<SheetMark>,
+    texts: &mut Vec<SheetText>,
+    frame: Aabb2,
+    revisions: &[DrawingRevision],
+) -> Option<Aabb2> {
+    if revisions.is_empty() {
+        return None;
+    }
+
+    let left = frame.max().x - TITLE_BLOCK_WIDTH;
+    let right = frame.max().x;
+    let base = frame.min().y + TITLE_BLOCK_HEIGHT;
+    let top = base + revision_table_height(revisions.len());
+
+    let at = |x: f64, y: f64| Point2::new(x, y);
+
+    marks.push(SheetMark::Line(at(left, base), at(left, top)));
+    marks.push(SheetMark::Line(at(left, top), at(right, top)));
+    marks.push(SheetMark::Line(at(right, top), at(right, base)));
+    for row in 1..=revisions.len() {
+        let y = base + REVISION_ROW * row as f64;
+
+        marks.push(SheetMark::Line(at(left, y), at(right, y)));
+    }
+
+    let mut x = left;
+
+    for (_, width) in REVISION_COLUMNS.iter().take(REVISION_COLUMNS.len() - 1) {
+        x += width;
+        marks.push(SheetMark::Line(at(x, base), at(x, top)));
+    }
+
+    revision_row(texts, left, base, |field| field.caption().to_owned());
+    for (row, revision) in revisions.iter().enumerate() {
+        let bottom = base + REVISION_ROW * (row + 1) as f64;
+
+        revision_row(texts, left, bottom, |field| revision.get(field).to_owned());
+    }
+    Some(Aabb2::from_point(at(left, base)).including(at(right, top)))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -1071,8 +1159,10 @@ pub fn lay_out_sheet(
     let (width, height) = sheet_size(drawing.size, drawing.orientation);
 
     let frame = frame_of(drawing.size, width, height);
+    let below_views = TITLE_BLOCK_HEIGHT + revision_table_height(drawing.revisions.len());
+
     let view_area = Aabb2::from_point(
-        frame.min() + Vector2::new(VIEW_AREA_PADDING, TITLE_BLOCK_HEIGHT + VIEW_AREA_PADDING),
+        frame.min() + Vector2::new(VIEW_AREA_PADDING, below_views + VIEW_AREA_PADDING),
     )
     .including(frame.max() - Vector2::splat(VIEW_AREA_PADDING));
     let grid = Grid::of(drawing, extents);
@@ -1084,6 +1174,8 @@ pub fn lay_out_sheet(
     rectangle(&mut marks, frame);
     centring_marks(&mut marks, width, height, frame);
     title_block(&mut marks, &mut texts, frame, fields, drawing, scale);
+
+    let revision_table = revision_table(&mut marks, &mut texts, frame, &drawing.revisions);
 
     let mut marking = Marking {
         marks: &mut marks,
@@ -1118,5 +1210,6 @@ pub fn lay_out_sheet(
         scale,
         fits,
         annotations: Vec::new(),
+        revision_table,
     }
 }

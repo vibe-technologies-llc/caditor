@@ -85,7 +85,8 @@ its text without the leader. Undo brings it all back together.
 
 The title block takes the title, part number, revision, author and organisation from
 [model properties](templates) (the title falls back to the model's file name), and shows the scale,
-sheet size, projection with its ISO symbol, the units (mm) and the drawing's name.
+sheet size, projection with its ISO symbol, the units (mm) and the drawing's name. Once the drawing
+has a revision table (below), its Revision cell shows the newest revision's mark instead.
 
 ## Placing views by hand
 
@@ -249,6 +250,21 @@ The symbols are drawn as lines, so they come out the same in every format. A cal
 or moved like a note. One whose hole or edge is gone is drawn dashed in the error colour as `?`,
 and the panel says what it lost.
 
+## Revision table
+
+The panel's **Revisions** section keeps the drawing's revision table. **Add a revision** opens a
+new row marked after the newest one (A, then B, and so on; 1, then 2 when you number them) and
+dated today; type what changed in **Description**, who approved it in **Approved by**, change the
+**Revision** or **Date** if you like (both are plain text), and press Enter or **Add the
+revision**. Escape leaves the drawing as it was. Each revision is listed with **Change revision**
+and **Delete revision** buttons, and every addition, change and deletion is one step to undo.
+
+The table stands on the title block, as wide as it, in the ISO 7200 way: a header row (Rev.,
+Description, Date, Approved) on the block and one row per revision above it, the newest on top.
+The views are laid out above it, so each revision makes the space for views a row shorter; a
+drawing keeps at most 20 revisions. Text too long for its cell is drawn smaller, then cut with
+an ellipsis, as in the title block. The table is part of the sheet, so every export writes it.
+
 ## The sheet in the view
 
 {command:view.drawing_sheet} (also **Show the sheet in the view** under the panel's preview, and
@@ -278,8 +294,8 @@ size in millimetres, with every view where the sheet shows it, as:
 - **DXF**, for other CAD programs, with the outlines on layer `Visible`, hidden lines on a dashed
   layer `Hidden`, section hatching on `Hatching`, cutting lines on a dash-dot layer `Cutting`,
   centre marks and centrelines on a dash-dot layer `Centre lines`, dimensions (as DXF dimensions,
-  their tolerance part of the text, a diameter across a cylinder's outline as a linear one), notes and callouts on `Annotations` and the frame and title
-  block on `Frame`.
+  their tolerance part of the text, a diameter across a cylinder's outline as a linear one), notes and callouts on `Annotations` and the frame, title
+  block and revision table on `Frame`.
 
 The file dialog proposes the format the last sheet was written in, PDF at first; type another of
 the three extensions to change it.

@@ -7,6 +7,7 @@ use caditor_kernel::{EdgeName, FaceName, MAX_SIZE};
 use crate::{
     document::{Document, FeatureId, ParameterUser},
     drawing_fits::IsoFit,
+    drawing_revisions::DrawingRevision,
     edit::{Edit, EditError, Transaction},
     views::view_name,
 };
@@ -813,6 +814,7 @@ pub struct Drawing {
     pub centres: Vec<CentreMark>,
     pub callouts: Vec<DrawingCallout>,
     pub next_annotation: u64,
+    pub revisions: Vec<DrawingRevision>,
 }
 
 impl Drawing {
@@ -843,6 +845,7 @@ impl Drawing {
             centres: Vec::new(),
             callouts: Vec::new(),
             next_annotation: 0,
+            revisions: Vec::new(),
         }
     }
 
@@ -864,6 +867,12 @@ impl Drawing {
             + self.notes.iter().map(|note| note.text.len()).sum::<usize>()
             + size_of_val(self.centres.as_slice())
             + size_of_val(self.callouts.as_slice())
+            + size_of_val(self.revisions.as_slice())
+            + self
+                .revisions
+                .iter()
+                .map(DrawingRevision::heap_size)
+                .sum::<usize>()
     }
 
     pub fn same_content(&self, other: &Self) -> bool {
@@ -1351,6 +1360,7 @@ impl Drawings {
                     }
                     .without_strays()
                     .with_notes_tidied()
+                    .with_revisions_tidied()
                 })
                 .collect(),
             next_id: self.next_id,
@@ -1415,6 +1425,7 @@ impl Drawings {
             drawing.checked_positions()?;
             drawing.checked_crops()?;
             drawing.checked_annotations()?;
+            drawing.checked_revisions()?;
         }
         Ok(drawings)
     }

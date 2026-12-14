@@ -23,6 +23,7 @@ mod drawing_clip;
 mod drawing_details;
 mod drawing_dimensions;
 mod drawing_fits;
+mod drawing_revisions;
 mod drawing_sections;
 mod drawing_sheet;
 mod drawing_views;
@@ -173,14 +174,19 @@ pub use crate::{
         pick_edge, pick_line, seen_edge, seen_line, text_corners, value_lines, view_place,
     },
     drawing_fits::{FIT_GRADES, FitLetter, IsoFit, MAX_FIT_SIZE},
+    drawing_revisions::{
+        DrawingRevision, MAX_REVISION_APPROVAL_CHARS, MAX_REVISION_DATE_CHARS,
+        MAX_REVISION_DESCRIPTION_CHARS, MAX_REVISION_MARK_CHARS, MAX_REVISIONS, RevisionField,
+        next_revision_mark, revision_text,
+    },
     drawing_sections::{
         HATCH_ANGLES, HATCH_SPACING, ResolvedPlace, ResolvedSection, cutting_plane, datum_plane,
         drawn_hatching, edge_on_datums, hatch_lines, section_view,
     },
     drawing_sheet::{
-        PlacedView, SheetMark, SheetPlan, SheetText, TITLE_BLOCK_HEIGHT, TITLE_BLOCK_WIDTH,
-        TextAnchor, TitleFields, VIEW_GAP, ViewMovement, lay_out_sheet, line_pitch, sheet_size,
-        text_width,
+        PlacedView, REVISION_ROW, REVISION_TEXT_HEIGHT, SheetMark, SheetPlan, SheetText,
+        TITLE_BLOCK_HEIGHT, TITLE_BLOCK_WIDTH, TextAnchor, TitleFields, VIEW_GAP, ViewMovement,
+        lay_out_sheet, line_pitch, revision_table_height, sheet_size, text_width,
     },
     drawing_views::{
         CylinderRadii, DrawingViewError, DrawnBodies, HatchRegion, SectionLines, ViewLines,
@@ -369,6 +375,8 @@ mod drawing_clearance_tests;
 mod drawing_dimensions_tests;
 #[cfg(test)]
 mod drawing_fits_tests;
+#[cfg(test)]
+mod drawing_revisions_tests;
 #[cfg(test)]
 mod drawings_tests;
 #[cfg(test)]

@@ -3014,6 +3014,123 @@ fn a_drawing_sheet_writes_its_views_and_title_block_as_pdf_svg_and_dxf() {
     assert!(!read_back.construction.is_empty());
 }
 
+fn sheet_written_as(
+    drawing: &caditor_document::Drawing,
+    solids: &[&Solid],
+    folder: &Path,
+) -> (caditor_document::SheetPlan, String, String, String) {
+    let lines = sheet_lines(drawing, solids);
+    let extents = lines
+        .iter()
+        .filter_map(|lines| Some((lines.view, lines.bounds?)))
+        .collect();
+    let fields = caditor_document::TitleFields::of(&ModelProperties::default(), "Bracket", drawing);
+
+    let plan = caditor_document::lay_out_sheet(drawing, &fields, &extents, &BTreeMap::new());
+    let views: Vec<SheetView<'_>> = plan
+        .views
+        .iter()
+        .filter_map(|placed| {
+            Some(SheetView {
+                placed: *placed,
+                lines: lines.iter().find(|lines| lines.view == placed.view)?,
+            })
+        })
+        .collect();
+
+    let read = |format: SheetFormat| {
+        let path = folder.join(format!("sheet.{}", format.extension()));
+
+        export_sheet(&path, &plan, &views, true, format, &CancelToken::never()).unwrap();
+        String::from_utf8_lossy(&std::fs::read(path).unwrap()).into_owned()
+    };
+
+    let (pdf, svg, dxf) = (
+        read(SheetFormat::Pdf),
+        read(SheetFormat::Svg),
+        read(SheetFormat::Dxf),
+    );
+    (plan, pdf, svg, dxf)
+}
+
+#[test]
+fn a_drawings_revision_table_is_written_above_the_title_block_as_pdf_svg_and_dxf() {
+    let (block, pin) = (block(), pin());
+    let mut drawing = caditor_document::Drawing::new(
+        caditor_document::DrawingId::from_raw(0),
+        "Sheet".to_owned(),
+    );
+    let folder = TempDir::new().unwrap();
+
+    let (bare, bare_pdf, bare_svg, _) = sheet_written_as(&drawing, &[&block, &pin], folder.path());
+
+    drawing.revisions = vec![
+        caditor_document::DrawingRevision {
+            mark: "A".to_owned(),
+            description: "First issue".to_owned(),
+            date: "2026-11-02".to_owned(),
+            approved: "Lead".to_owned(),
+        },
+        caditor_document::DrawingRevision {
+            mark: "B".to_owned(),
+            description: "Bore widened".to_owned(),
+            date: "2026-12-14".to_owned(),
+            approved: String::new(),
+        },
+    ];
+
+    let (plan, pdf, svg, dxf) = sheet_written_as(&drawing, &[&block, &pin], folder.path());
+    let table = plan.revision_table.unwrap();
+    let top_rule = format!(
+        "{} {} m\n{} {} l\n",
+        table.min().x,
+        table.max().y,
+        table.max().x,
+        table.max().y
+    );
+    let fills = |pdf: &str| pdf.lines().filter(|line| *line == "f").count();
+    let written: Vec<&str> = plan
+        .texts
+        .iter()
+        .map(|text| text.content.as_str())
+        .collect();
+
+    assert_eq!(bare.revision_table, None);
+    assert_eq!(
+        (table.min().x, table.min().y, table.max().x, table.max().y),
+        (230.0, 46.0, 410.0, 64.0)
+    );
+
+    for content in [
+        "Rev.",
+        "Description",
+        "Date",
+        "Approved",
+        "First issue",
+        "2026-11-02",
+        "Lead",
+        "Bore widened",
+        "2026-12-14",
+    ] {
+        assert!(written.contains(&content), "{content}");
+        assert!(svg.contains(&format!(">{content}</text>")), "{content}");
+        assert!(dxf.contains(&format!("\n{content}\n")), "{content}");
+        assert!(
+            !bare_svg.contains(&format!(">{content}</text>")),
+            "{content}"
+        );
+    }
+
+    assert_eq!(
+        written.iter().filter(|content| **content == "B").count(),
+        2,
+        "the newest mark stands in its row and in the title block"
+    );
+    assert!(pdf.contains(&top_rule), "{top_rule}");
+    assert!(!bare_pdf.contains(&top_rule));
+    assert!(fills(&pdf) > fills(&bare_pdf));
+}
+
 #[test]
 fn a_section_view_is_written_hatched_with_its_cutting_line_on_its_parent() {
     let (block, pin) = (block(), pin());

@@ -184,8 +184,8 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   own axes, stepped (offset) and aligned sections, half and
   broken-out sections, auxiliary views square to an inclined face, broken views shortening a long
   part, crops to a drawn outline other than a rectangle and a crop's sides dragged on the sheet
-  (today typed in the panel), several sheets per drawing, a revision table, a title block whose
-  cells the user lays out, and section hatching chosen per material (today one 45° pattern,
+  (today typed in the panel), several sheets per drawing, a title block whose cells the user lays
+  out, and section hatching chosen per material (today one 45° pattern,
   alternating direction per cut body).
 - [medium · hard] Annotations beyond dimensions, notes, centre marks, callouts and tolerances:
   ordinate and baseline dimensions, geometric tolerances with datum features (ISO 1101), surface
