@@ -9,6 +9,7 @@ mod look_tests;
 mod loose;
 mod offset;
 mod presentation;
+mod rebuild;
 mod region;
 #[cfg(test)]
 mod seeds;
@@ -48,12 +49,13 @@ use crate::{
         geometry::{Crossings, Geometry, MAX_WORK, Work},
         graph::{Entity, Graph, Problem},
         presentation::{Consulted, Look, Presentation, SolidParts},
+        rebuild::{turnings, unreadable_edges},
         structure::{
             MAX_DEPTH, MAX_INSTANCES as MAX_SHARED_COPIES, Placements, Structure, Unplaced,
         },
         topology::{
-            Bending, Built, Faceting, Healing, Lost, Snapping, SolidShells, Topology, short,
-            unreadable_faces,
+            Bending, Built, Faceting, Healing, Lost, Rebuilt, Snapping, SolidShells, Topology,
+            Unreadable, short, unreadable_faces,
         },
         units::Units,
     },
@@ -378,6 +380,7 @@ fn read_placed<T>(
     let mut snapped_bodies = Vec::new();
     let mut unchecked_notes = Vec::new();
     let mut lost_notes = Vec::new();
+    let mut rebuilt_notes = Vec::new();
     let encloses = |entity: &Entity<'_>| {
         entity.fields().is_ok_and(|fields| {
             fields.references(1).is_ok_and(|shells| {
@@ -482,7 +485,11 @@ fn read_placed<T>(
                 snapped,
                 faces,
                 lost,
+                rebuilt,
             }) => {
+                if let Some(rebuilt) = rebuilt {
+                    rebuilt_notes.push(rebuilt_note(&name, &rebuilt));
+                }
                 match lost {
                     Some(lost) => lost_notes.push(lost_note(&name, &lost)),
                     None => {
@@ -551,6 +558,7 @@ fn read_placed<T>(
             "“{name}” could not be imported, because its entity {problem}."
         ));
     }
+    model.notes.extend(rebuilt_notes);
     model.notes.extend(lost_notes);
     model.notes.extend(
         unplaced
@@ -729,15 +737,43 @@ fn faceted_note(name: &str, faceting: Faceting, precision: Option<f64>) -> Strin
     }
 }
 
-fn lost_note(name: &str, lost: &Lost) -> String {
-    let reason = format!("its entity {}", lost.problem);
-    let faces: Vec<String> = lost.faces.iter().map(|face| format!("#{face}")).collect();
-    let listed = match faces.as_slice() {
+fn rebuilt_note(name: &str, rebuilt: &Rebuilt) -> String {
+    match rebuilt.edges.as_slice() {
+        [edge] => format!(
+            "In “{name}”, the curve of edge #{edge} could not be read, because its entity {}; \
+             it was rebuilt where the edge's two faces meet.",
+            rebuilt.problem
+        ),
+        edges => format!(
+            "In “{name}”, the curves of {} edges, {}, could not be read, the first because its \
+             entity {}; they were rebuilt where each edge's two faces meet.",
+            edges.len(),
+            listed(edges),
+            rebuilt.problem
+        ),
+    }
+}
+
+fn listed(entities: &[u64]) -> String {
+    let named: Vec<String> = entities.iter().map(|entity| format!("#{entity}")).collect();
+    match named.as_slice() {
         [] => String::new(),
         [only] => only.clone(),
         [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
+fn lost_note(name: &str, lost: &Lost) -> String {
+    let reason = match lost.edge {
+        Some(edge) => format!(
+            "the curve of its edge #{edge} could not be read (its entity {}) nor rebuilt where \
+             the edge's faces meet",
+            lost.problem
+        ),
+        None => format!("its entity {}", lost.problem),
     };
-    let plural = faces.len() > 1;
+    let listed = listed(&lost.faces);
+    let plural = lost.faces.len() > 1;
 
     if lost.voids + lost.lumps == 0 {
         return format!(
@@ -1043,6 +1079,18 @@ fn build_one<'a>(
 fn healed(geometry: &Geometry<'_>, id: u64, shells: &SolidShells) -> Result<Built, Problem> {
     let built = |healing| Topology::new(geometry, healing).solid(id, shells);
     built(Healing::Exact).or_else(|problem| {
+        for turned in turnings(geometry, shells) {
+            if check_interrupt().is_err() {
+                return Err(problem);
+            }
+            if let Ok(rebuilt) = Topology::new(geometry, Healing::Exact)
+                .turning(turned)
+                .solid(id, shells)
+            {
+                return Ok(rebuilt);
+            }
+        }
+
         let looser: &[Healing] = match geometry.units.precision {
             Some(_) => &[
                 Healing::Extended,
@@ -1071,7 +1119,21 @@ fn without_unreadable(
     shells: &SolidShells,
     problem: Problem,
 ) -> Result<Built, Problem> {
-    let unreadable = unreadable_faces(geometry, shells);
+    let mut unreadable = unreadable_faces(geometry, shells);
+
+    for edge in unreadable_edges(geometry, shells) {
+        for face in edge.faces {
+            if unreadable.iter().all(|known| known.face != face) {
+                unreadable.push(Unreadable {
+                    shell: edge.shell,
+                    face,
+                    edge: Some(edge.edge),
+                    problem: edge.problem.clone(),
+                });
+            }
+        }
+    }
+
     let Some(first) = unreadable.first() else {
         return Err(problem);
     };
@@ -1114,6 +1176,7 @@ fn without_unreadable(
         } else {
             lost_faces.into_iter().collect()
         },
+        edge: named.edge,
         problem: named.problem.clone(),
         voids,
         lumps: dropped.len() - voids,

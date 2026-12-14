@@ -270,9 +270,12 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
     0.75e-6 mm the trace of its plane edge pins an end within, and the edge ends 1.0e-6 mm short;
     bent, three splines at another corner have no common point within 0.0006 mm.
 - [low · hard] A face whose surface cannot be read is left out (`step-read.md`, "Unreadable
-  faces"), but from the outer shell that turns the whole body into flat facets, since the kernel
-  holds only closed solids, and a lost face with holes is not closed at all; an edge whose curve
-  cannot be read still loses the whole body.
+  faces and edges"), but from the outer shell that turns the whole body into flat facets, since
+  the kernel holds only closed solids, and a lost face with holes is not closed at all: fanning its
+  outer loop and its holes separately would cover each hole's opening twice, once each way, so it
+  needs the outer loop triangulated with the holes cut out. An edge whose curve cannot be read is
+  rebuilt where its faces meet, but a seam (an edge of one face) is not, nor are more than four
+  such edges of a body tried the other way round, so their faces are lost the same way.
 
 ## Viewer
 

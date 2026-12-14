@@ -1182,6 +1182,148 @@ fn a_hollow_with_a_face_that_cannot_be_read_is_left_out_and_the_rest_kept_exact(
     );
 }
 
+fn defined_as(text: &str, kind: &str, nth: usize) -> String {
+    text.lines()
+        .filter_map(|line| line.split_once(&format!("={kind}(")))
+        .nth(nth)
+        .map(|(id, _)| id.to_owned())
+        .unwrap()
+}
+
+fn unreadable_curve(text: &str, curve: &str) -> String {
+    let line = text
+        .lines()
+        .find(|line| line.starts_with(&format!("{curve}=")))
+        .unwrap();
+    let kind = &line[curve.len() + 1..line.find('(').unwrap()];
+
+    text.replacen(line, &line.replacen(kind, "CLOTHOID", 1), 1)
+}
+
+#[test]
+fn an_edge_whose_curve_cannot_be_read_is_rebuilt_where_its_faces_meet_and_imports_exact() {
+    let plate = fixtures::plate_with_hole();
+    let text = written("Plate", &plate);
+    let circle = defined_as(&text, "CIRCLE", 1);
+
+    let edge = entity_using(&text, "EDGE_CURVE", &circle);
+
+    let model = sample(&unreadable_curve(&text, &circle));
+
+    assert_eq!(
+        model.notes,
+        vec![format!(
+            "In “Plate”, the curve of edge {edge} could not be read, because its entity {circle} \
+             is a clothoid edge, which caditor cannot import yet; it was rebuilt where the edge's \
+             two faces meet."
+        )]
+    );
+
+    assert_same_shape("Plate", &plate, &model.solids[0].solid);
+}
+
+#[test]
+fn half_circles_whose_curves_cannot_be_read_are_rebuilt_the_way_round_their_faces_run() {
+    let prism = half_round_prism();
+    let text = written("Half round", &prism);
+    let (bottom, top) = (
+        defined_as(&text, "CIRCLE", 0),
+        defined_as(&text, "CIRCLE", 1),
+    );
+
+    let edges = [&bottom, &top].map(|circle| entity_using(&text, "EDGE_CURVE", circle));
+
+    let model = sample(&unreadable_curve(&unreadable_curve(&text, &bottom), &top));
+
+    assert_eq!(
+        model.notes,
+        vec![format!(
+            "In “Half round”, the curves of 2 edges, {} and {}, could not be read, the first \
+             because its entity {bottom} is a clothoid edge, which caditor cannot import yet; \
+             they were rebuilt where each edge's two faces meet.",
+            edges[0], edges[1]
+        )]
+    );
+
+    assert_same_shape("Half round", &prism, &model.solids[0].solid);
+}
+
+#[test]
+fn arcs_past_a_half_turn_whose_curves_cannot_be_read_are_rebuilt_the_long_way_round() {
+    use caditor_geometry::{Plane, Point2};
+    use caditor_kernel::ProfileCurve;
+
+    let corner = 5.0 * std::f64::consts::FRAC_1_SQRT_2;
+    let (start, end) = (Point2::new(corner, -corner), Point2::new(-corner, -corner));
+
+    let prism = fixtures::swept(
+        Plane::XY,
+        &[
+            ProfileCurve::arc(1, Point2::ZERO, start, end),
+            ProfileCurve::line(2, end, start),
+        ],
+        10.0,
+    );
+    let text = written("Keyhole", &prism);
+    let (bottom, top) = (
+        defined_as(&text, "CIRCLE", 0),
+        defined_as(&text, "CIRCLE", 1),
+    );
+
+    let model = sample(&unreadable_curve(&unreadable_curve(&text, &bottom), &top));
+
+    assert_eq!(model.notes.len(), 1, "{:?}", model.notes);
+    assert!(
+        model.notes[0].ends_with("they were rebuilt where each edge's two faces meet."),
+        "{:?}",
+        model.notes
+    );
+
+    assert_same_shape("Keyhole", &prism, &model.solids[0].solid);
+    assert_volume(
+        &model.solids[0].solid,
+        (0.75 * std::f64::consts::PI * 25.0 + 12.5) * 10.0,
+    );
+}
+
+#[test]
+fn faces_along_an_edge_whose_curve_cannot_be_read_nor_rebuilt_are_lost_and_the_hole_closed() {
+    let plate = fixtures::plate_with_hole();
+    let text = written("Plate", &plate);
+    let circle = defined_as(&text, "CIRCLE", 0);
+
+    let circle_edge = entity_using(&text, "EDGE_CURVE", &circle);
+    let corner = arguments(&text, &circle_edge)[1];
+    let seam = text
+        .lines()
+        .find(|line| {
+            line.contains(&format!("=EDGE_CURVE('',{corner},"))
+                && !line.contains(&format!("{corner},{corner},"))
+        })
+        .and_then(|line| line.split_once('='))
+        .map(|(id, _)| id.to_owned())
+        .unwrap();
+    let line = arguments(&text, &seam)[3];
+    let cylinder = defined_as(&text, "CYLINDRICAL_SURFACE", 0);
+
+    let face = entity_using(&text, "ADVANCED_FACE", &cylinder);
+
+    let model = sample(&unreadable_curve(&text, line));
+
+    assert_eq!(model.solids.len(), 1);
+    assert_eq!(
+        model.notes,
+        vec![format!(
+            "“Plate” was imported without its face {face}, because the curve of its edge {seam} \
+             could not be read (its entity {line} is a clothoid edge, which caditor cannot \
+             import yet) nor rebuilt where the edge's faces meet; the hole it left was closed \
+             with flat facets, so its curved faces are approximated by flat ones."
+        )]
+    );
+
+    assert_volume(&model.solids[0].solid, 40.0 * 30.0 * 10.0);
+}
+
 fn half_round_prism() -> caditor_kernel::Solid {
     use caditor_geometry::{Plane, Point2};
     use caditor_kernel::ProfileCurve;

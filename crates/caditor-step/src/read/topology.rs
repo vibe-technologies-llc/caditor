@@ -18,6 +18,7 @@ use crate::read::{
     geometry::{Crossings, Geometry},
     graph::{Entity, Graph, Problem, Read},
     loose::{exact_kind, farthest, met_at_ends},
+    rebuild::arcs_between,
     snap::{seam_through, snap},
 };
 
@@ -70,6 +71,8 @@ pub(crate) struct Topology<'g, 'a> {
     kept_in_order: BTreeMap<u64, Point3>,
     collapsed: BTreeSet<u64>,
     merged: BTreeMap<u64, u64>,
+    turned: BTreeSet<u64>,
+    rebuilt: BTreeMap<u64, Problem>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -145,6 +148,7 @@ impl SolidShells {
 pub(crate) struct Unreadable {
     pub shell: u64,
     pub face: u64,
+    pub edge: Option<u64>,
     pub problem: Problem,
 }
 
@@ -165,6 +169,7 @@ pub(crate) fn unreadable_faces(geometry: &Geometry<'_>, shells: &SolidShells) ->
                 found.push(Unreadable {
                     shell,
                     face,
+                    edge: None,
                     problem,
                 });
             }
@@ -204,6 +209,7 @@ pub(crate) struct Built {
     pub snapped: Snapping,
     pub faces: Vec<Option<u64>>,
     pub lost: Option<Lost>,
+    pub rebuilt: Option<Rebuilt>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -215,9 +221,16 @@ pub(crate) enum Faceting {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Lost {
     pub faces: Vec<u64>,
+    pub edge: Option<u64>,
     pub problem: Problem,
     pub voids: usize,
     pub lumps: usize,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Rebuilt {
+    pub edges: Vec<u64>,
+    pub problem: Problem,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -281,11 +294,18 @@ impl<'g, 'a> Topology<'g, 'a> {
             kept_in_order: BTreeMap::new(),
             collapsed: BTreeSet::new(),
             merged: BTreeMap::new(),
+            turned: BTreeSet::new(),
+            rebuilt: BTreeMap::new(),
         }
     }
 
     pub fn leaving_out(mut self, faces: BTreeSet<u64>) -> Self {
         self.left_out = faces;
+        self
+    }
+
+    pub fn turning(mut self, edges: BTreeSet<u64>) -> Self {
+        self.turned = edges;
         self
     }
 
@@ -422,6 +442,10 @@ impl<'g, 'a> Topology<'g, 'a> {
             faces: self.conformed.faces_bent,
             farthest: self.conformed.farthest,
         });
+        let rebuilt = self.rebuilt.values().next().map(|problem| Rebuilt {
+            edges: self.rebuilt.keys().copied().collect(),
+            problem: problem.clone(),
+        });
         let faces = if faceted {
             faceted_faces
         } else {
@@ -436,11 +460,14 @@ impl<'g, 'a> Topology<'g, 'a> {
             snapped: self.snapping,
             faces,
             lost: None,
+            rebuilt,
         })
     }
 
     fn again(self) -> Self {
-        let mut again = Topology::new(self.geometry, self.healing).leaving_out(self.left_out);
+        let mut again = Topology::new(self.geometry, self.healing)
+            .leaving_out(self.left_out)
+            .turning(self.turned);
 
         again.collapsed = self.collapsed;
         again
@@ -730,7 +757,12 @@ impl<'g, 'a> Topology<'g, 'a> {
             };
 
             let (first_point, second_point) = (point(first)?, point(second)?);
-            let curve = self.geometry.curve(fields.reference(3)?)?;
+            let Ok(curve) = fields
+                .reference(3)
+                .and_then(|curve| self.geometry.curve(curve))
+            else {
+                continue;
+            };
             let ends = if fields.logical(4)? {
                 [first, second]
             } else {
@@ -1366,7 +1398,13 @@ impl<'g, 'a> Topology<'g, 'a> {
             return Ok(entry);
         }
 
-        let curve = self.geometry.curve(fields.reference(3)?)?;
+        let curve = match fields
+            .reference(3)
+            .and_then(|curve| self.geometry.curve(curve))
+        {
+            Ok(curve) => curve,
+            Err(problem) => return self.rebuilt_edge(id, [start, end], same_sense, problem),
+        };
         let curve = match self.builder.vertex_point(start) {
             Some(vertex) if start == end => restarted_at_vertex(curve, vertex),
             _ => curve,
@@ -1414,6 +1452,77 @@ impl<'g, 'a> Topology<'g, 'a> {
 
         self.edges.insert(id, entry);
         Ok(entry)
+    }
+
+    fn rebuilt_edge(
+        &mut self,
+        id: u64,
+        [start, end]: [VertexId; 2],
+        same_sense: bool,
+        problem: Problem,
+    ) -> Read<(EdgeId, bool)> {
+        if self.healing == Healing::Faceted {
+            return Err(problem);
+        }
+
+        let faces = self.edge_faces.get(&id).cloned().unwrap_or_default();
+        let surfaces = self.surfaces_of(Some(&faces));
+        let ends = self
+            .builder
+            .vertex_point(start)
+            .zip(self.builder.vertex_point(end));
+
+        let (Some((from, to)), [first, second]) = (ends, surfaces.as_slice()) else {
+            return Err(problem);
+        };
+
+        let around = self.points_of(&faces);
+        let choice = usize::from(self.turned.contains(&id));
+
+        let arcs = arcs_between([first, second], [from, to], start == end, &around);
+        let Some((curve, interval)) = arcs.into_iter().nth(choice) else {
+            return Err(problem);
+        };
+
+        let edge = self
+            .builder
+            .edge(curve.clone(), interval, start, end)
+            .map_err(|error| Problem::new(id, self.describe(&error)))?;
+
+        self.curves.insert(edge, (curve, interval));
+        self.rebuilt.insert(id, problem);
+
+        let entry = (edge, !same_sense);
+
+        self.edges.insert(id, entry);
+        Ok(entry)
+    }
+
+    fn points_of(&self, faces: &BTreeSet<u64>) -> Vec<Point3> {
+        let on_faces = |of: &BTreeSet<u64>| !of.is_disjoint(faces);
+        let corners = self
+            .vertex_faces
+            .iter()
+            .filter(|(_, of)| on_faces(of))
+            .filter_map(|(vertex, _)| self.written_vertex(*vertex));
+        let along = self
+            .edge_faces
+            .iter()
+            .filter(|(_, of)| on_faces(of))
+            .filter_map(|(edge, _)| {
+                let (curve, ends) = self.written_edge(*edge)?;
+                let [from, to] = ends.map(|vertex| self.written_vertex(vertex));
+
+                let interval = parameter_range(&curve, from?, to?, ends[0] == ends[1])?;
+                Some(
+                    interval
+                        .split(LOOP_SAMPLES)
+                        .map(|parameter| curve.point(parameter))
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .flatten();
+        corners.chain(along).collect()
     }
 
     fn heal_edge(

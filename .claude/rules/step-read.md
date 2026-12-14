@@ -52,8 +52,9 @@ paths:
   parsing, per entity and per style visited while the presentation is read, per representation and
   per parent the placement walk follows (`Structure::placements`), and before each solid, answering
   `ReadError::Cancelled`; nothing installs one by default. A body's build also polls it before each
-  looser healing and before trying without its unreadable faces (`healed`, `build_one`), since each
-  retry rebuilds and may mesh the whole body again.
+  looser healing, each other way round of its rebuilt edges and before trying without its
+  unreadable faces (`healed`, `build_one`), since each retry rebuilds and may mesh the whole body
+  again.
 - Solids are built in parallel (`Builds::of`, `built_together`): each distinct solid (one per shells
   and units) is a job over scoped threads, each with its own geometry memo per units and the
   caller's interrupt (`current_interrupt`), against the file's one `MAX_WORK` budget (`Work`,
@@ -372,14 +373,32 @@ paths:
   curve between its vertices. A side moving farther than the precision refuses the mode; the note
   gives the faces bent and the largest bend.
 
-## Unreadable faces
+## Unreadable faces and edges (`rebuild.rs`)
 
+- An edge whose curve cannot be read (a kind caditor does not read, a broken spline, a bad
+  reference) is rebuilt where its two faces meet in every build but the faceted one
+  (`Topology::rebuilt_edge`): `arcs_between` intersects their surfaces (`intersect_surfaces`) over a
+  window holding the vertices and readable edges of both faces, that box grown by its diagonal on
+  every side (a periodic direction or bounded domain taken whole), and keeps every piece of a
+  branch, either way along it, running between the edge's settled vertices. The shortest is taken
+  first; a closed edge's two ways round tie, the branch's own first. When that build fails the
+  exact build is tried again with each combination of the body's unreadable edges, at most
+  `MOST_TURNED_EDGES`, taking its next piece instead (`turnings`, `Topology::turning`), before any
+  looser healing; the kernel's loop checks refuse a piece running the wrong way round
+  (`arcs_past_a_half_turn_whose_curves_cannot_be_read_are_rebuilt_the_long_way_round`). A seam
+  (an edge of one face) is not rebuilt. Snapping and bending study only edges whose curve reads.
+  `Built::rebuilt` words the note: which edges, and why the first one's curve could not be read
+  (`an_edge_whose_curve_cannot_be_read_is_rebuilt_where_its_faces_meet_and_imports_exact`).
 - A body every build refuses is tried once more without the faces whose surface cannot be read
-  (`unreadable_faces`; edges and other entities still refuse the body). A void or extra lump holding
-  one is left out and the rest built exact. Faces lost from the outer shell are left out of a
-  `Healing::Faceted` build whose mesh is closed by `closed_over`: open loops after welding are
-  fanned from their centres (a lost face with holes does not close and the original refusal stands).
-  `Built::lost` words the note: which faces, why, and how the hole was closed or what was left out.
+  (`unreadable_faces`) and both faces along each edge whose curve cannot be read (`unreadable_edges`;
+  other entities still refuse the body). A void or extra lump holding one is left out and the rest
+  built exact. Faces lost from the outer shell are left out of a `Healing::Faceted` build whose mesh
+  is closed by `closed_over`: open loops after welding are fanned from their centres (a lost face
+  with holes does not close and the original refusal stands: the outer loop's fan would cover each
+  hole's opening and the hole's own fan cover it again the other way). `Built::lost` words the
+  note: which faces, why (the edge, when one was lost with its curve), and how the hole was closed
+  or what was left out
+  (`faces_along_an_edge_whose_curve_cannot_be_read_nor_rebuilt_are_lost_and_the_hole_closed`).
 
 ## Faceted fallback
 
