@@ -2508,6 +2508,25 @@ fn a_torus_dipping_under_an_extruded_spline_bottom_edge_combines() {
 }
 
 #[test]
+fn a_frustum_bottom_rim_rising_out_of_a_torus_combines() {
+    let frustum = crate::fixtures::frustum(4.0, 2.0, 5.0);
+    let axis = Vector3::new(0.8090110112205466, 0.06655389964680736, -0.527159869091713);
+    let offset = (-3.471080043966837, -0.1605561313804138, 1.1791300432414547);
+
+    let ring = moved(
+        rotated(crate::fixtures::torus(6.0, 2.0), axis, 0.2670074279073364),
+        offset,
+    );
+
+    check_every_operation(
+        "frustum rim rising out of a torus",
+        &frustum,
+        &ring,
+        (140.0 * PI / 3.0, 48.0 * PI * PI),
+    );
+}
+
+#[test]
 fn extruded_splines_turned_over_each_other_combine() {
     let first = crate::fixtures::extruded_spline(5.0);
     let axis = Vector3::new(

@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, slice};
 
 use caditor_geometry::{Aabb, Aabb2, Point2, Point3, larger};
 
@@ -238,21 +238,21 @@ pub(super) fn untangle_beside_carried(
     Ok(())
 }
 
-pub(super) fn open_flat(
+pub(super) fn settle_winding(
     arrangement: &Arrangement,
     chart: &Chart,
     traced: &mut TracedLoop,
 ) -> Result<(), BooleanError> {
     for _ in 0..MAX_ROUNDS {
         interrupt::check()?;
-        if traced.area.is_finite() && traced.area != 0.0 {
-            break;
-        }
 
+        let thickness = thickness(slice::from_ref(traced), chart.surface);
         let mut refined_any = false;
 
         for coedge in &mut traced.coedges {
-            refined_any |= halve(arrangement, chart, coedge)?;
+            if coedge.pcurve.tolerance() > thickness {
+                refined_any |= halve(arrangement, chart, coedge)?;
+            }
         }
         if !refined_any {
             break;
@@ -322,18 +322,26 @@ fn loop_perimeter(traced: &TracedLoop) -> f64 {
     along + last.distance(first)
 }
 
-fn surely_deep(fragment: &Fragment, surface: &Surface, tolerance: f64) -> bool {
-    let Some(bounds) = Aabb2::from_points(fragment.loops.iter().flat_map(loop_points)) else {
-        return false;
+fn thickness(loops: &[TracedLoop], surface: &Surface) -> f64 {
+    let Some(bounds) = Aabb2::from_points(loops.iter().flat_map(loop_points)) else {
+        return 0.0;
     };
-    let area: f64 = fragment.loops.iter().map(|traced| traced.area).sum();
-    let perimeter: f64 = fragment.loops.iter().map(loop_perimeter).sum();
+    let area: f64 = loops.iter().map(|traced| traced.area).sum();
+    let perimeter: f64 = loops.iter().map(loop_perimeter).sum();
     let center = bounds.center();
     let derivatives = surface.evaluate(center.x, center.y);
     let speed = derivatives.du.length().min(derivatives.dv.length());
 
     let thickness = area.abs() / perimeter * speed;
-    thickness.is_finite() && thickness >= DEEP_GATE * tolerance
+    if thickness.is_finite() {
+        thickness
+    } else {
+        0.0
+    }
+}
+
+fn surely_deep(fragment: &Fragment, surface: &Surface, tolerance: f64) -> bool {
+    thickness(&fragment.loops, surface) >= DEEP_GATE * tolerance
 }
 
 #[cfg(test)]

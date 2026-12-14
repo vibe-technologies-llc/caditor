@@ -65,16 +65,15 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   spline's flat side, `a_torus_dipping_under_an_extruded_spline_bottom_edge_combines`) combines
   since: a marching step leapt the stretch of the section outside the side face's patch. On that
   fix seeds 2, 21, 1398, 1483, 1962 to 1965, 2844, 3717, 4092, 4207, 4879 and 5838 were run again
-  and all combine, 4879 failing only its refused difference. 6797 still fails `Open` in every
-  operation, and failed the same before that fix: a frustum (`frustum(4.0, 2.0, 5.0)`) and a torus
-  (`torus(6.0, 2.0)`) turned about (0.8090110112205466, 0.06655389964680736,
-  -0.527159869091713) by 0.2670074279073364 and moved by (-3.471080043966837,
-  -0.1605561313804138, 1.1791300432414547). The frustum's bottom rim lies inside the torus but
-  for 0.02 radians round (3.495, 1.946, 0) to (3.454, 2.017, 0), where it rises at most 3.1e-5
-  out of it; the torus's section with the frustum's wall runs that far above the rim there,
-  leaving on the wall a sliver 0.08 long and at most 3e-5 high between the rim piece and the
-  section piece joining the same two vertices, and the result does not close beside it (site on
-  both operands' face 0 at (3.4747, 1.9815, 3.1e-5)). Seeds beyond 6835 are unsurveyed.
+  and all combine, 4879 failing only its refused difference. 6797 (a frustum (`frustum(4.0, 2.0,
+  5.0)`) whose bottom rim rises at most 3.1e-5 out of a torus over 0.08, `Open` in every operation
+  before and after that fix, `a_frustum_bottom_rim_rising_out_of_a_torus_combines`) combines
+  since: the lens the torus's sections with the wall and the bottom leave on the torus between the
+  two points where the rim crosses it was fitted too coarsely for the sign of its area, so it was
+  taken for a hole and its reverse for the lens. On that fix seeds 2, 21, 1398, 1483, 1962 to 1965,
+  2844, 3717, 4092, 4207, 4879 and 5838 were run again and all combine, 4879 failing only its
+  refused difference, and seeds 6836 to 6845 were surveyed: all combined, none hung and no boolean
+  took over 5 s (the slowest 0.31 s). Seeds beyond 6845 are unsurveyed.
   Tori that nearly coincide are surveyed only down to turns of 1e-5 radians: a torus and its
   copy turned 1e-4 about nine chosen axes, X and Y, and 1e-5 about six more,
   combine (the four `a_torus_and_its_copy_turned_…_combine` tests), as

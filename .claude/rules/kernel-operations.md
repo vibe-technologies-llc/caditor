@@ -503,11 +503,19 @@ paths:
   loops together (`bridges`, seams lying a period apart being left alone): it is dropped and the
   face traced again. A block's edge lying 1.4e-6 along another block's face, from where it enters
   that face to where it leaves past the face's edge, tied the hole a corner of the block cuts there
-  to the face's outer loop (`Invalid`). A traced loop whose fitted pcurves enclose no area has its
-  coedges halved round after round (`untangle::open_flat`) before it is refused as `Split`: a
-  cylinder's cap meeting a frustum's wall in an ellipse that leaves the top rim and rejoins it 0.055
-  along, never more than 4.1e-5 below it, had both edges fitted from their ends alone at a tolerance
-  wider than that.
+  to the face's outer loop (`Invalid`). The sign of a traced loop's area decides whether it is an
+  outer loop or a hole (`group`), so before grouping a loop thinner than its coarsest pcurve
+  tolerance (its area over its perimeter, times the slower surface speed at the middle of its uv
+  box, `untangle::thickness`) has the coedges coarser than that thickness halved round after round
+  (`untangle::settle_winding`), down to a tenth of the resolution; a loop still enclosing no area is
+  refused as `Split`. A cylinder's cap meeting a frustum's wall in an ellipse that leaves the top rim
+  and rejoins it 0.055 along, never more than 4.1e-5 below it, had both edges fitted from their ends
+  alone at a tolerance wider than that, enclosing no area. A torus cutting a frustum's bottom rim
+  so that the rim rises 3.1e-5 out of it for 0.08 (survey seed 6797) leaves on the torus a lens
+  between its sections with the wall and the bottom, 4.7e-5 across; fitted at `PCURVE_TOLERANCE`,
+  the wall section's single chord lay beyond the bottom section's bulge, the lens and its reverse
+  swapped signs, the lens was taken for a hole of the torus and its reverse kept as the lens, and
+  every operation was `Open` there.
 - Traced pcurves are sharpened until they hold the face's shape (`untangle.rs`): coedges whose uv
   polygons properly cross (compared only where boxes overlap; a turn within `COLLINEAR_SINE` counts
   as none, so the two traversals of one iso-parametric edge never cross) are refined to half their
