@@ -68,6 +68,7 @@ pub struct DatumPointing {
     pub distance: Option<Amount>,
     pub middle_of: Option<OnEdge>,
     pub centre_of: Option<OnFace>,
+    pub midway: Option<[PointChoice; 2]>,
     pub name: Option<String>,
 }
 
@@ -99,6 +100,10 @@ pub enum DatumError {
         "a datum axis goes along an axis, where two planes meet, through two points, square to a plane or square to a curved face: give along, planes, through_points, square_to_plane or square_to_face"
     )]
     NoDatumAxis,
+    #[error(
+        "midway takes two different points: both name the same one, so give another as the second"
+    )]
+    MidwayOnePoint,
 }
 
 struct Way<W> {
@@ -675,6 +680,7 @@ enum PointWay {
     Along,
     Middle,
     Centre,
+    Midway,
 }
 
 fn point_way(datum: &Datum) -> Option<PointWay> {
@@ -687,7 +693,7 @@ fn point_way(datum: &Datum) -> Option<PointWay> {
             PointBy::Along(_) => PointWay::Along,
             PointBy::EdgeMiddle { .. } => PointWay::Middle,
             PointBy::FaceCentre { .. } => PointWay::Centre,
-            PointBy::Midway(..) => return None,
+            PointBy::Midway(..) => PointWay::Midway,
         },
         Datum::Plane(_) | Datum::PlaneThrough(_) | Datum::Axis(_) | Datum::Frame(_) => {
             return None;
@@ -819,6 +825,23 @@ fn point_by(
                 })
             })?
         }
+        PointWay::Midway => {
+            let kept = match kept {
+                Some(PointBy::Midway(first, second)) => Some((first.clone(), second.clone())),
+                _ => None,
+            };
+            let point = |choice: &PointChoice| places::point(document, evaluation, choice);
+
+            let (first, second) =
+                part(asked.midway.as_ref(), kept, "midway", |[first, second]| {
+                    Ok((point(first)?, point(second)?))
+                })?;
+
+            if first == second {
+                return Err(DatumError::MidwayOnePoint.into());
+            }
+            PointBy::Midway(first, second)
+        }
         PointWay::At => return Err(FeatureError::Missing { field: "at" }.into()),
     })
 }
@@ -871,6 +894,11 @@ pub fn datum_point_built(
             given: asked.centre_of.is_some(),
             way: PointWay::Centre,
             field: "centre_of",
+        },
+        Way {
+            given: asked.midway.is_some(),
+            way: PointWay::Midway,
+            field: "midway",
         },
     ];
     let way = chosen_way("point", &ways, base.and_then(point_way))?.unwrap_or(PointWay::At);

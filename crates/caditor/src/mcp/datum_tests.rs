@@ -412,6 +412,90 @@ fn datum_axes_points_and_coordinate_systems_are_placed_and_edited() {
 }
 
 #[test]
+fn datum_points_lie_midway_between_two_points_and_keep_that_way_when_edited() {
+    let folder = TempDir::new().unwrap();
+    let mut client = started(&folder);
+
+    let block = box_of(&mut client, [40.0, 30.0, 20.0], [0.0, 0.0], "Block");
+    let roller = added(
+        &mut client,
+        "add_primitive",
+        json!({ "kind": "cylinder", "diameter": 10, "height": 10, "plane": "XY", "at": [100, 0], "anchor": "base_centre", "operation": "new_body", "name": "Roller" }),
+    );
+    let edges = client.tool("list_edges", json!({ "body": roller }));
+    let top_rim = edges["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|edge| edge["kind"] == "circle" && close(number(&edge["center"][2]), 10.0))
+        .unwrap()["edge"]
+        .clone();
+
+    let across = added(
+        &mut client,
+        "add_datum_point",
+        json!({ "midway": [corner(&block, [0.0, 0.0, 0.0]), corner(&block, [40.0, 30.0, 20.0])], "name": "Across" }),
+    );
+
+    assert_eq!(
+        probe_point(&mut client, json!({ "datum": across })),
+        [20.0, 15.0, 10.0]
+    );
+
+    let between = added(
+        &mut client,
+        "add_datum_point",
+        json!({ "midway": [{ "body": roller, "edge": top_rim }, corner(&block, [40.0, 0.0, 20.0])] }),
+    );
+
+    assert_eq!(
+        probe_point(&mut client, json!({ "datum": between })),
+        [70.0, 0.0, 15.0]
+    );
+
+    added(
+        &mut client,
+        "edit_feature",
+        json!({ "feature": across, "name": "Still across" }),
+    );
+
+    assert_eq!(
+        probe_point(&mut client, json!({ "datum": across })),
+        [20.0, 15.0, 10.0]
+    );
+
+    added(
+        &mut client,
+        "edit_feature",
+        json!({ "feature": across, "midway": ["origin", corner(&block, [40.0, 0.0, 0.0])] }),
+    );
+
+    assert_eq!(
+        probe_point(&mut client, json!({ "datum": across })),
+        [20.0, 0.0, 0.0]
+    );
+
+    let one_point = client.tool_error(
+        "add_datum_point",
+        json!({ "midway": [corner(&block, [40.0, 0.0, 0.0]), corner(&block, [40.0, 0.0, 0.0])] }),
+    );
+    let two_ways = client.tool_error(
+        "add_datum_point",
+        json!({ "midway": ["origin", corner(&block, [40.0, 0.0, 0.0])], "at": "origin" }),
+    );
+    let no_corner = client.tool_error(
+        "add_datum_point",
+        json!({ "midway": ["origin", corner(&block, [1.0, 2.0, 3.0])] }),
+    );
+
+    assert!(one_point.contains("two different points"), "{one_point}");
+    assert!(two_ways.contains("one way"), "{two_ways}");
+    assert!(no_corner.contains("has no corner"), "{no_corner}");
+
+    client.finish();
+}
+
+#[test]
 fn mates_move_bodies_onto_faces_axes_and_points_and_keep_their_kind() {
     let folder = TempDir::new().unwrap();
     let mut client = started(&folder);

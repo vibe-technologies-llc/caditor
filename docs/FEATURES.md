@@ -77,8 +77,7 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 - [low · medium] The midpoint between two selected items (Measure's Midpoint, `PointBy::Midway`)
   is no snap while sketching or placing: body snaps (`body_snap.rs`) are single named body items
   a sketch projects, so snapping to it needs a projected reference naming two items; until then a
-  datum point made from the pair is the way to sketch or place a hole on it. The MCP server's
-  datum point tool has no way to make one either (`mcp/datums.rs`, `PointWay`).
+  datum point made from the pair is the way to sketch or place a hole on it.
 - [low · medium] Mirror faces closes an opening only in one plane or on one elementary face beside
   it: an opening on an extrusion, revolution or spline face, one running all the way around a
   round face (a collar or a groove), or one spanning several curved faces is refused, since

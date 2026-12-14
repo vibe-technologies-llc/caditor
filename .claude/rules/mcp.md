@@ -162,7 +162,9 @@ and the session log as the app does. The user guide page is `guide/mcp.md`.
   square to an axis at a point, tangent to a curved face toward a point, or square to an edge at a
   distance (`CurveStation`); axes `Along`, `Intersection`, `Points`, `NormalTo` a plane or
   `SquareToFace`; points at a point with an offset (`DatumPoint`) or `PointBy` crossing lines, an
-  axis and a plane, three planes, a distance along an edge, an edge's middle or a face's centre;
+  axis and a plane, three planes, a distance along an edge, an edge's middle, a face's centre or
+  `midway` between two points (`PointBy::Midway`, one point named twice refused,
+  `DatumError::MidwayOnePoint`);
   coordinate systems (`DatumFrame`) from an origin, an X axis and a plane, the missing one chosen as
   the tool does (`datum_tools::least_steep`). `mates.rs` builds a `Mate` whose `MatePair` follows
   from the parts given (flush, concentric, both, an angle, a round face resting on a plane, a flat

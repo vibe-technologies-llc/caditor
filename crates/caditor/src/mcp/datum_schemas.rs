@@ -72,6 +72,7 @@ pub fn datum_point() -> Value {
             "distance": amount("With along_edge: how far along the edge from its start, 0 by default"),
             "middle_of": on_edge(),
             "centre_of": on_face(),
+            "midway": pair(point(), "Midway between two points, such as two corners or the centres of two round edges"),
             "name": name()
         }),
         &[],
