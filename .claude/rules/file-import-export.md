@@ -327,11 +327,12 @@ paths:
   millimetres; centimetres is offered but never guessed. `UnitReading::size` is the bounding box as
   written, so a dialog shows the part's size in any unit without building it. The import-report note
   says which unit was used and why (assumed, guessed with the sizes it rests on, or chosen).
-- Triangles become solids through the kernel's `faceted_solids` with `FaceFitting::Cylinders`
+- Triangles become solids through the kernel's `faceted_solids` with `FaceFitting::Rounds`
   (`kernel.md`), each canonicalised like a STEP body and imported as an `Import` named after the
-  file; what the kernel repaired or left out becomes import-report notes, and `cylinder_notes` says
-  how many round faces were rebuilt and the tolerance their corners hold to (two significant
-  figures), and how many fitted a cylinder but kept their facets. A corner that is not a finite number is damage
+  file; what the kernel repaired or left out becomes import-report notes, and `round_notes` says
+  how many round faces were rebuilt, as how many exact cylinders and cones, and the tolerance their
+  corners hold to (two significant figures), and how many fitted a cylinder or cone but kept their
+  facets. A corner that is not a finite number is damage
   (`DamagedMesh`), and one past the kernel's `MAX_SIZE` is `MeshTooFar`. Failures are their own
   `ImportError` variants (`DamagedMesh`, `ModelTooManyElements`, `ModelPlacesTooMuch`,
   `MissingModelPart`, `ModelPartOutsidePackage`, `ComponentCycle`, `MeshNotClosed`,

@@ -389,26 +389,46 @@ paths:
   weighted system is nearly singular for a corner on one plane alone (a cap's fan centre) and
   Cramer's rule lost a ten-thousandth of the coordinates to cancellation, so a slanted rod's caps
   never joined (`a_rod_lying_on_a_slant_becomes_one_round_face_between_two_flat_caps`).
-- `FaceFitting::Cylinders` (mesh import; the STEP reader's facet fallback takes `Flat`) also
-  rebuilds round faces (`faceted/cylinder.rs`, least squares in `cylinder_fit.rs`). The tolerance
+- `FaceFitting::Rounds` (mesh import; the STEP reader's facet fallback takes `Flat`) also
+  rebuilds cylinders and cones (`faceted/round.rs`, least squares in `round_fit.rs`, where a
+  `RoundFit` is an axis, a radius at its origin and a slope, zero for a cylinder). The tolerance
   (`FacetedSolids::fit_tolerance`) is a thousandth of the median edge length, at most 0.05 mm and
-  at least the coordinate noise. From each planar region, edge-joined regions turning at most 30.5°
-  from the one they join are grown while every corner stays within the tolerance of one cylinder
-  (axis first from the normals, then a five-parameter Gauss-Newton fit, refitted per candidate up to
-  16 regions and then on each quarter's growth) and every normal within 5° of square to its axis;
-  a region spanning under 60° round its axis stays faceted, and a 30° turn limit keeps octagons
-  and cubes flat. A cylinder is built only when its boundary is two whole rims (a ring) or one loop
-  alternating rims and rulings, every neighbour a joined plane square to or along its axis, no
-  corner shared by a third face; then the rim planes of cylinders sharing one get one direction (an
-  area-weighted mean), planes along an axis are turned square to it, and a plane within the
-  tolerance of tangent fixes the circle (the fit constrained by tangent planes already fixed) or
-  is moved onto it, each refused if a corner would leave the tolerance. A ring gets a seam at its
-  lowest vertex, carried along a ruling to the nearest vertex of the other rim; a patch is framed
-  from the middle of its span so it never crosses the frame's seam. Corners go where the ruling in
-  the line plane meets the rim plane; rims become circle edges, rulings line edges. A cylinder
-  whose region fails assembly or validation (blamed faces and their cylinder neighbours, every
-  cylinder when no blame reaches one) is left faceted and the shell rebuilt, counted in
-  `unbuilt_cylinders`; `cylinders` counts those built.
+  at least the coordinate noise. Cylinders are grown first from every planar region, then cones
+  from the regions left, so a cone never takes a cylinder's facets. Edge-joined regions turning at
+  most 30.5° from the one they join are grown while every corner stays within the tolerance of one
+  surface and every normal within 5° of the angle the surface's normals make with its axis (square
+  for a cylinder). A cylinder's axis comes first from the normals (the direction they spread least
+  along), then a five-parameter Gauss-Newton fit, refitted per candidate up to 16 regions and then
+  on each quarter's growth. A cone's axis is the normal of the plane through its normals' tips
+  (they all make one angle with it), its centre from an algebraic fit with the radius squared
+  quadratic in height and its radius and slope from a line through radius against height, then a
+  six-parameter fit; a cone takes the smoothest turn first while its fit is undetermined, stays
+  undetermined through up to 8 regions while no sane fit holds, refits before refusing a candidate
+  and offers its refused candidates once more each time it has grown, since its fit over a narrow
+  arc is far less certain than a cylinder's. A region spanning under 60° round its axis stays
+  faceted, and a 30° turn limit keeps octagons and cubes flat (for a cone, measured round its
+  axis, since its facets' normals turn less than their sides). A cone must change radius by more
+  than the tolerance, its normals lie at least 10° off its axis (a near-plane fit of a few noisy
+  facets is no cone), and no corner lie past its apex. A cylinder is built only when its boundary
+  is two whole rims (a ring) or one loop alternating rims and rulings, a cone only as a ring; every
+  neighbour is a joined plane square to or along its axis or, across a whole rim, a recognised
+  cylinder or cone about an axis within 5° of its own, no corner shared by a third face. A round
+  whose coaxial neighbour is not itself classified is dropped with it. Then the rim planes of
+  rounds sharing one, or joined across a rim, get one direction (an area-weighted mean), planes
+  along an axis are turned square to it, and a plane within the tolerance of tangent fixes the
+  circle (the fit constrained by tangent planes already fixed) or is moved onto it, each refused if
+  a corner would leave the tolerance. A lone cylinder is settled as a circle in that direction;
+  rounds joined across rims share one axis line, fitted together (one centre, a radius per round
+  and a slope per cone), and stand or fall together. Where two meet, the circle at the height where
+  their radii agree is their shared rim, refused if a corner on it lies more than twice the
+  tolerance away. A ring gets a seam at its lowest vertex, or at a vertex a round joined to it has
+  already placed, carried along a ruling to the nearest unplaced vertex of the other rim, so a
+  shared rim keeps one vertex when both seams meet it; a patch is framed from the middle of its
+  span so it never crosses the frame's seam. Corners go where the ruling in the line plane meets
+  the rim plane; rims become circle edges (of the cone's radius at the rim's height), rulings line
+  edges. A round whose region fails assembly or validation (blamed faces and their round
+  neighbours, every round when no blame reaches one) is left faceted and the shell rebuilt, counted
+  in `unbuilt_rounds` with those grown but not built; `cylinders` and `cones` count those built.
 
 ## Measuring (`measure/`)
 

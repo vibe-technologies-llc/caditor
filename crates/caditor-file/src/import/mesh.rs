@@ -125,7 +125,7 @@ pub fn parse_mesh_in(
         Some(reading) => (reading.scale(mesh), vec![reading.note()]),
         None => (mesh, Vec::new()),
     };
-    let built = faceted_solids(&mesh, FaceFitting::Cylinders).map_err(|error| match error {
+    let built = faceted_solids(&mesh, FaceFitting::Rounds).map_err(|error| match error {
         FacetedError::NoTriangles => ImportError::DamagedMesh(format),
         FacetedError::NotClosed { open_edges } => ImportError::MeshNotClosed { open_edges },
         FacetedError::TooDetailed { faces } => ImportError::MeshTooDetailed { faces },
@@ -139,7 +139,7 @@ pub fn parse_mesh_in(
 
     notes.extend(reading_notes);
     notes.extend(repair_notes(&built.repairs));
-    notes.extend(cylinder_notes(&built));
+    notes.extend(round_notes(&built));
 
     let name = if name.is_empty() { "Mesh" } else { name };
     let mut bodies = Vec::with_capacity(built.solids.len());
@@ -175,34 +175,58 @@ pub fn parse_mesh_in(
     })
 }
 
-fn cylinder_notes(built: &FacetedSolids) -> Vec<String> {
+fn round_notes(built: &FacetedSolids) -> Vec<String> {
     let within = millimetres(built.fit_tolerance);
     let mut notes = Vec::new();
 
-    match built.cylinders {
-        0 => {}
-        1 => notes.push(format!(
+    match (built.cylinders, built.cones) {
+        (0, 0) => {}
+        (1, 0) => notes.push(format!(
             "1 round face was rebuilt as an exact cylinder, its corners lying within {within} \
              of it."
         )),
-        many => notes.push(format!(
+        (0, 1) => notes.push(format!(
+            "1 round face was rebuilt as an exact cone, its corners lying within {within} of it."
+        )),
+        (many, 0) => notes.push(format!(
             "{many} round faces were rebuilt as exact cylinders, their corners lying within \
              {within} of them."
         )),
+        (0, many) => notes.push(format!(
+            "{many} round faces were rebuilt as exact cones, their corners lying within \
+             {within} of them."
+        )),
+        (cylinders, cones) => notes.push(format!(
+            "{} round faces were rebuilt as {} and {}, their corners lying within {within} of \
+             them.",
+            cylinders + cones,
+            counted(cylinders, "exact cylinder", "exact cylinders"),
+            counted(cones, "exact cone", "exact cones"),
+        )),
     }
-    match built.unbuilt_cylinders {
+    match built.unbuilt_rounds {
         0 => {}
         1 => notes.push(
             "1 round face keeps its facets, since it meets faces other than flat ones square to \
-             or along its axis, or could not be joined to them exactly."
+             or along its axis and round ones about the same axis, or could not be joined to \
+             them exactly."
                 .to_owned(),
         ),
         many => notes.push(format!(
             "{many} round faces keep their facets, since they meet faces other than flat ones \
-             square to or along their axes, or could not be joined to them exactly."
+             square to or along their axes and round ones about the same axes, or could not be \
+             joined to them exactly."
         )),
     }
     notes
+}
+
+fn counted(count: usize, one: &str, many: &str) -> String {
+    if count == 1 {
+        format!("1 {one}")
+    } else {
+        format!("{count} {many}")
+    }
 }
 
 fn millimetres(value: f64) -> String {

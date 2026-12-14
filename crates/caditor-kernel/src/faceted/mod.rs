@@ -1,7 +1,9 @@
-mod cylinder;
-mod cylinder_fit;
+#[cfg(test)]
+mod cone_tests;
 #[cfg(test)]
 mod cylinder_tests;
+mod round;
+mod round_fit;
 #[cfg(test)]
 mod tests;
 
@@ -13,13 +15,16 @@ use std::{
 use caditor_geometry::{Aabb, Maths, Plane, Point2, Point3, Vector3, larger};
 use thiserror::Error;
 
-use self::cylinder::{Round, Rounded, fit_tolerance, rounded};
+use self::{
+    round::{Round, Rounded, fit_tolerance, junction, rounded, wrapped},
+    round_fit::Form,
+};
 use crate::{
     curve::Circle,
     interrupt::{self, Interrupted},
     interval::Interval,
     sense::Sense,
-    surface::{Cylinder, PlaneSurface, Surface},
+    surface::{PlaneSurface, Surface},
     tessellation::EdgePolyline,
     tolerance::{LINEAR_RESOLUTION, MAX_SIZE},
     topology::{BuildError, EdgeId, FaceId, ShellId, Solid, SolidBuilder, VertexId},
@@ -68,7 +73,7 @@ pub struct MeshRepairs {
 pub enum FaceFitting {
     #[default]
     Flat,
-    Cylinders,
+    Rounds,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -78,7 +83,8 @@ pub struct FacetedSolids {
     pub faces: usize,
     pub sources: Vec<Vec<Vec<usize>>>,
     pub cylinders: usize,
-    pub unbuilt_cylinders: usize,
+    pub cones: usize,
+    pub unbuilt_rounds: usize,
     pub fit_tolerance: f64,
 }
 
@@ -159,25 +165,27 @@ fn faceted_welded(
     }
 
     let noise = noise_of(&positions);
-    let cylinder_tolerance = match fitting {
+    let round_tolerance = match fitting {
         FaceFitting::Flat => None,
-        FaceFitting::Cylinders => Some(fit_tolerance(&positions, &triangles, noise)),
+        FaceFitting::Rounds => Some(fit_tolerance(&positions, &triangles, noise)),
     };
     let mut solids = Vec::with_capacity(shells.len());
     let mut face_sources = Vec::with_capacity(shells.len());
     let mut faces = 0usize;
     let mut cylinders = 0usize;
-    let mut unbuilt_cylinders = 0usize;
+    let mut cones = 0usize;
+    let mut unbuilt_rounds = 0usize;
 
     for shell in &shells {
         interrupt::check()?;
 
         let room = MAX_FACETED_FACES.saturating_sub(faces);
-        let built = shell_solid(&positions, shell, noise, room, cylinder_tolerance)?;
+        let built = shell_solid(&positions, shell, noise, room, round_tolerance)?;
 
         faces += built.faces;
         cylinders += built.cylinders;
-        unbuilt_cylinders += built.unbuilt_cylinders;
+        cones += built.cones;
+        unbuilt_rounds += built.unbuilt_rounds;
         if built.kept_triangles {
             repairs.kept_triangles += 1;
         }
@@ -190,8 +198,9 @@ fn faceted_welded(
         faces,
         sources: face_sources,
         cylinders,
-        unbuilt_cylinders,
-        fit_tolerance: cylinder_tolerance.unwrap_or(0.0),
+        cones,
+        unbuilt_rounds,
+        fit_tolerance: round_tolerance.unwrap_or(0.0),
     })
 }
 
@@ -831,7 +840,8 @@ struct Built {
     sources: Vec<Vec<usize>>,
     kept_triangles: bool,
     cylinders: usize,
-    unbuilt_cylinders: usize,
+    cones: usize,
+    unbuilt_rounds: usize,
 }
 
 #[derive(Clone)]
@@ -843,21 +853,21 @@ struct Region {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Fit {
     Plane { normal: Vector3, offset: f64 },
-    Cylinder(Round),
+    Round(Round),
 }
 
 impl Region {
     fn plane(&self) -> Option<(Vector3, f64)> {
         match self.fit {
             Fit::Plane { normal, offset } => Some((normal, offset)),
-            Fit::Cylinder(_) => None,
+            Fit::Round(_) => None,
         }
     }
 
     fn round(&self) -> Option<&Round> {
         match &self.fit {
             Fit::Plane { .. } => None,
-            Fit::Cylinder(round) => Some(round),
+            Fit::Round(round) => Some(round),
         }
     }
 
@@ -878,10 +888,10 @@ impl Layout {
         self.region_of.get(triangle).copied().unwrap_or(usize::MAX)
     }
 
-    fn rounds(&self) -> usize {
+    fn rounds(&self, form: Form) -> usize {
         self.regions
             .iter()
-            .filter(|region| region.round().is_some())
+            .filter(|region| region.round().is_some_and(|round| round.form == form))
             .count()
     }
 
@@ -914,12 +924,12 @@ fn shell_solid(
     shell: &Shell,
     noise: f64,
     room: usize,
-    cylinder_tolerance: Option<f64>,
+    round_tolerance: Option<f64>,
 ) -> Result<Built, FacetedError> {
     let triangles = &shell.triangles;
     let mut split: BTreeSet<usize> = BTreeSet::new();
     let mut rejected: BTreeSet<usize> = BTreeSet::new();
-    let mut refused_cylinders = 0usize;
+    let mut refused_rounds = 0usize;
     let everything: BTreeSet<usize> = (0..triangles.len()).collect();
     let mut attempt = 0;
     loop {
@@ -932,7 +942,7 @@ fn shell_solid(
         }
 
         let planar = layout(positions, triangles, &split, noise);
-        let Rounded { layout, unbuilt } = match cylinder_tolerance {
+        let Rounded { layout, unbuilt } = match round_tolerance {
             Some(tolerance)
                 if !keeping_triangles
                     && planar.regions.len() <= room.saturating_mul(RECOGNITION_REACH) =>
@@ -985,8 +995,9 @@ fn shell_solid(
                     faces: layout.regions.len(),
                     sources,
                     kept_triangles: keeping_triangles,
-                    cylinders: layout.rounds(),
-                    unbuilt_cylinders: unbuilt + refused_cylinders,
+                    cylinders: layout.rounds(Form::Cylinder),
+                    cones: layout.rounds(Form::Cone),
+                    unbuilt_rounds: unbuilt + refused_rounds,
                 });
             }
             Err(failure) => failure,
@@ -1018,7 +1029,7 @@ fn shell_solid(
             for region in near {
                 if let Some(region) = layout.regions.get(region) {
                     rejected.extend(region.triangles.iter().copied());
-                    refused_cylinders += 1;
+                    refused_rounds += 1;
                 }
             }
             continue;
@@ -1310,12 +1321,12 @@ impl Assembler<'_> {
                     })?
             }
             Some((round_region, round)) => {
-                let plane_region = if round_region == region {
+                let rim_region = if round_region == region {
                     other
                 } else {
                     region
                 };
-                self.round_edge(&key, &round, plane_region)
+                self.round_edge(&key, &round, rim_region)
                     .ok_or(Assembly::Region(round_region))?
             }
         };
@@ -1324,21 +1335,26 @@ impl Assembler<'_> {
         Ok((edge, sense))
     }
 
-    fn round_edge(&mut self, key: &[usize], round: &Round, plane_region: usize) -> Option<EdgeId> {
-        let (normal, offset) = self.layout.regions.get(plane_region)?.plane()?;
+    fn round_edge(&mut self, key: &[usize], round: &Round, rim_region: usize) -> Option<EdgeId> {
         let (start, end) = (*key.first()?, *key.last()?);
         let from = self.vertex(start).ok()?;
         let to = self.vertex(end).ok()?;
         let axis = round.frame.normal();
 
-        let along = normal.dot(axis);
+        let (center, radius) = match &self.layout.regions.get(rim_region)?.fit {
+            Fit::Plane { normal, offset } => {
+                let along = normal.dot(axis);
 
-        if along.abs() <= 0.5 {
-            return self.builder.line_edge(from, to).ok();
-        }
+                if along.abs() <= 0.5 {
+                    return self.builder.line_edge(from, to).ok();
+                }
 
-        let center =
-            round.frame.origin() + axis * ((offset - normal.dot(round.frame.origin())) / along);
+                let up = (offset - normal.dot(round.frame.origin())) / along;
+
+                (round.frame.origin() + axis * up, round.fit().radius_at(up))
+            }
+            Fit::Round(other) => junction(&round.fit(), &other.fit())?,
+        };
         let angle = |frame: &Plane, vertex: usize| {
             let local = frame.to_local(point(self.positions, vertex));
             local.y.atan2_libm(local.x)
@@ -1346,9 +1362,7 @@ impl Assembler<'_> {
         let swept: f64 = key
             .windows(2)
             .filter_map(|pair| match pair {
-                [a, b] => Some(cylinder::wrapped(
-                    angle(&round.frame, *b) - angle(&round.frame, *a),
-                )),
+                [a, b] => Some(wrapped(angle(&round.frame, *b) - angle(&round.frame, *a))),
                 _ => None,
             })
             .sum();
@@ -1366,7 +1380,7 @@ impl Assembler<'_> {
             }
             Interval::new(first, first + length)?
         };
-        let circle = Circle::new(frame, round.radius).ok()?;
+        let circle = Circle::new(frame, radius).ok()?;
 
         self.builder.edge(circle.into(), interval, from, to).ok()
     }
@@ -1569,32 +1583,29 @@ fn round_face(
     loops: &[Vec<Chain>],
 ) -> Result<(), Assembly> {
     let failed = || Assembly::Region(index);
-    let surface = Cylinder::new(round.frame, round.radius)
-        .map(Surface::from)
-        .map_err(|_| failed())?;
+    let surface = round.surface().map_err(|_| failed())?;
     let face = assembler
         .builder
         .face(shell, surface, round.sense)
         .map_err(Assembly::build)?;
     let coedges = match (round.seam, loops) {
         (Some([low, high]), [one, other]) => {
-            let starting = |chains: &[Chain], vertex: usize| match chains {
-                [chain] => chain.vertices.first() == Some(&vertex),
-                _ => false,
-            };
-            let (first, second) = if starting(one, low) && starting(other, high) {
-                (one, other)
-            } else if starting(other, low) && starting(one, high) {
-                (other, one)
-            } else {
-                return Err(failed());
+            let (first, second) = match (from_vertex(one, low), from_vertex(other, high)) {
+                (Some(first), Some(second)) => (first, second),
+                _ => match (from_vertex(other, low), from_vertex(one, high)) {
+                    (Some(first), Some(second)) => (first, second),
+                    _ => return Err(failed()),
+                },
             };
 
-            let (Some(first), Some(second)) = (first.first(), second.first()) else {
-                return Err(failed());
-            };
-            let rim_low = assembler.chain_edge(first, index)?;
-            let rim_high = assembler.chain_edge(second, index)?;
+            let rim_low = first
+                .iter()
+                .map(|chain| assembler.chain_edge(chain, index))
+                .collect::<Result<Vec<_>, _>>()?;
+            let rim_high = second
+                .iter()
+                .map(|chain| assembler.chain_edge(chain, index))
+                .collect::<Result<Vec<_>, _>>()?;
             let from = assembler.vertex(low).map_err(|_| failed())?;
             let to = assembler.vertex(high).map_err(|_| failed())?;
 
@@ -1603,12 +1614,12 @@ fn round_face(
                 .line_edge(from, to)
                 .map_err(|_| failed())?;
 
-            vec![
-                rim_low,
-                (seam, Sense::Same),
-                rim_high,
-                (seam, Sense::Reversed),
-            ]
+            rim_low
+                .into_iter()
+                .chain([(seam, Sense::Same)])
+                .chain(rim_high)
+                .chain([(seam, Sense::Reversed)])
+                .collect()
         }
         (None, [single]) => single
             .iter()
@@ -1622,6 +1633,14 @@ fn round_face(
         .add_loop(face, &coedges)
         .map_err(|_| failed())?;
     Ok(())
+}
+
+fn from_vertex(chains: &[Chain], vertex: usize) -> Option<Vec<&Chain>> {
+    let at = chains
+        .iter()
+        .position(|chain| chain.vertices.first() == Some(&vertex))?;
+
+    Some(chains.iter().cycle().skip(at).take(chains.len()).collect())
 }
 
 fn region_plane(positions: &[Point3], triangles: &[[usize; 3]], region: &Region) -> Option<Plane> {

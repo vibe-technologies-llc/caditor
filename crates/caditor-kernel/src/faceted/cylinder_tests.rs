@@ -5,18 +5,18 @@ use caditor_geometry::{Maths, Point2, Point3, Rotation3, Vector3};
 use super::*;
 use crate::{Curve, measure::mass_properties_tessellating};
 
-fn volume(solid: &Solid) -> f64 {
+pub(super) fn volume(solid: &Solid) -> f64 {
     mass_properties_tessellating(solid, &solid.default_tolerance())
         .unwrap()
         .properties
         .volume
 }
 
-fn around(sides: usize, side: usize) -> (f64, f64) {
+pub(super) fn around(sides: usize, side: usize) -> (f64, f64) {
     (TAU * side as f64 / sides as f64).sin_cos_libm()
 }
 
-fn lathe(profile: &[(f64, f64)], sides: usize) -> TriangleMesh {
+pub(super) fn lathe(profile: &[(f64, f64)], sides: usize) -> TriangleMesh {
     let mut positions = Vec::new();
     let mut rings = Vec::new();
 
@@ -140,14 +140,14 @@ fn arc(center: Point2, radius: f64, from: f64, to: f64, pieces: usize) -> Vec<Po
         .collect()
 }
 
-fn only(built: &FacetedSolids) -> &Solid {
+pub(super) fn only(built: &FacetedSolids) -> &Solid {
     let [solid] = built.solids.as_slice() else {
         panic!("expected one solid, found {}", built.solids.len());
     };
     solid
 }
 
-fn cylinders(solid: &Solid) -> Vec<(f64, Sense)> {
+pub(super) fn cylinders(solid: &Solid) -> Vec<(f64, Sense)> {
     solid
         .faces()
         .filter_map(|(_, face)| match face.surface() {
@@ -157,7 +157,7 @@ fn cylinders(solid: &Solid) -> Vec<(f64, Sense)> {
         .collect()
 }
 
-fn circle_radii(solid: &Solid) -> Vec<f64> {
+pub(super) fn circle_radii(solid: &Solid) -> Vec<f64> {
     solid
         .edges()
         .filter_map(|(_, edge)| match edge.curve() {
@@ -167,8 +167,8 @@ fn circle_radii(solid: &Solid) -> Vec<f64> {
         .collect()
 }
 
-fn rebuilt(mesh: &TriangleMesh) -> FacetedSolids {
-    faceted_solids(mesh, FaceFitting::Cylinders).unwrap()
+pub(super) fn rebuilt(mesh: &TriangleMesh) -> FacetedSolids {
+    faceted_solids(mesh, FaceFitting::Rounds).unwrap()
 }
 
 #[test]
@@ -177,7 +177,7 @@ fn a_plate_with_a_drilled_hole_gets_one_round_wall_with_circular_rims() {
     let solid = only(&built);
 
     assert_eq!(built.cylinders, 1);
-    assert_eq!(built.unbuilt_cylinders, 0);
+    assert_eq!(built.unbuilt_rounds, 0);
     assert_eq!(solid.faces().count(), 7);
     assert_eq!(solid.edges().count(), 15);
     assert_eq!(cylinders(solid), vec![(5.0, Sense::Reversed)]);
@@ -326,7 +326,7 @@ fn a_round_strip_of_thirty_degrees_stays_faceted() {
     let built = rebuilt(&extruded(&outline, 4.0));
 
     assert_eq!(built.cylinders, 0);
-    assert_eq!(built.unbuilt_cylinders, 0);
+    assert_eq!(built.unbuilt_rounds, 0);
     assert_eq!(only(&built).faces().count(), 11);
 }
 
@@ -351,7 +351,7 @@ fn a_rod_cut_on_a_slant_keeps_its_facets_and_counts_the_round_face_left_unbuilt(
     let built = rebuilt(&rod);
 
     assert_eq!(built.cylinders, 0);
-    assert_eq!(built.unbuilt_cylinders, 1);
+    assert_eq!(built.unbuilt_rounds, 1);
     assert_eq!(only(&built).faces().count(), 42);
 }
 
