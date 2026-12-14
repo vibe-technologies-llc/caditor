@@ -784,10 +784,18 @@ paths:
   touching a corner of it does not cross: feet meeting exactly across a face use it up, a skirt's
   fill meeting a rim chamfer, two top edges of a block chamfered or filleted half its width each
   into a ridge or a half round), whose foot crosses another blend's on that face (`feet.rs`; edges
-  sharing a vertex excepted). An edge whose faces meet back to back (opposite normals, where two
-  bores touch) is `BackToBack`, since no size fits there. A sample past the plane of a flat face at
-  one of the edge's ends (`end_planes`) fits whatever face it lands on, since that end extends or
-  clips the tool there.
+  sharing a vertex or in one smooth chain excepted, the chain's edges between them, too small an arc
+  say, refusing on their own and naming the edge at fault). The feet are checked twice, at 63
+  samples, over the edges' own runs before the corners and seams are found, then over the runs their
+  ends reach (each end as `end_at` finds it: a free end's extension and a corner's setback count, a
+  clipped, trimmed or seam end and one it refuses stay at the vertex, since a plane, round or seam
+  cuts the rest away), so feet crossing only past an edge's end, still on the face (the uprights of
+  a boss tapered so steeply that their fillets meet near its narrow top, where they extend up to the
+  slanted top), are refused too; a foot sample counts only inside the face, not on its boundary or
+  in the air an extension sweeps through. An arc edge's run stays its own angle. An edge whose faces
+  meet back to back (opposite normals, where two bores touch) is `BackToBack`, since no size fits
+  there. A sample past the plane of a flat face at one of the edge's ends (`end_planes`) fits
+  whatever face it lands on, since that end extends or clips the tool there.
 - Convex tools are lifted clear of the faces they cut and subtracted; concave ones are flush and
   added. All concave edges go first, then the convex ones are re-found by reference in the filled
   solid (errors about unchosen edges of the filled solid are `AfterFill` without an id). One not

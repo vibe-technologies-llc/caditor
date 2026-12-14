@@ -160,11 +160,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   widening so far that its rim is thinner than a quarter of the fillet's reach is `UnsupportedEnd`,
   the sunk tool having no room and the crease no end; and an upright in a lofted chain still falls
   back to the crease or the refusal.
-- [low · medium] Fillets of neighbouring uprights whose feet cross near the narrow top of a steeply
-  tapered boss meet along a crease instead of being refused: a 40 by 30 boss tapered 30 degrees
-  over 20 mm on a plate, its four uprights filleted 5 mm, leaves two creased edges between the
-  fillets where the 6.9 mm end faces reach the top (with or without its foot rounded first), where
-  `feet_that_cross_on_the_side_of_a_box_are_refused` refuses an upright box.
 - [low · medium] Edge references now carry a placement-independent rank (`naming/rank.rs`), but
   names still number same-named edges by world-axis grid order: one feature rounding two edges of
   one group can swap its fillet faces' names when that order flips, the lit-edge highlighting

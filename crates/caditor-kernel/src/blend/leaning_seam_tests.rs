@@ -91,11 +91,15 @@ fn top_rounded(angle: f64) -> Solid {
     run(&body, &top, fillet(EARLIER))
 }
 
-fn foot_rounded(angle: f64) -> Solid {
+fn bossed(angle: f64) -> Solid {
     let plate = cuboid(Vector3::new(60.0, 50.0, PLATE));
     let boss = tapered_box(angle, (10.0, 10.0, PLATE), HEIGHT);
 
-    let bossed = boolean(&plate, &boss, BooleanOperation::Union).unwrap();
+    boolean(&plate, &boss, BooleanOperation::Union).unwrap()
+}
+
+fn foot_rounded(angle: f64) -> Solid {
+    let bossed = bossed(angle);
     let foot = level_edges(&bossed, PLATE, Some((5.0, 55.0)));
     run(&bossed, &foot, fillet(EARLIER))
 }
@@ -703,5 +707,25 @@ fn past_the_run_down_range_a_chamfer_at_a_rounded_foot_is_refused_at_the_foot() 
         };
 
         assert!(footed.vertex(at_the_foot).unwrap().point().z < PLATE + 2.0 * EARLIER);
+    }
+}
+
+#[test]
+fn fillets_of_uprights_whose_feet_cross_near_the_narrow_top_of_a_tapered_boss_are_refused() {
+    for (name, body) in [
+        ("bare foot", bossed(30.0)),
+        ("rounded foot", foot_rounded(30.0)),
+    ] {
+        let uprights = rising_edges(&body, (PLATE, PLATE + HEIGHT));
+
+        let refused = blend(&body, &uprights, fillet(5.0), 60);
+        let short_of_the_top = blend(&body, &uprights, fillet(3.5), 60).unwrap();
+
+        assert_eq!(uprights.len(), 4, "{name}");
+        assert!(
+            matches!(refused, Err(BlendError::TooLarge(edge)) if uprights.contains(&edge)),
+            "{name}: {refused:?}"
+        );
+        assert_eq!(short_of_the_top.validate(), Ok(()), "{name}");
     }
 }

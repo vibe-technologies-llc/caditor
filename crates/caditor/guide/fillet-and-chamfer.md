@@ -33,6 +33,10 @@ faces beside it, say), the failure in its row has **Leave this edge out**, which
 (expanding a face, body or rule entry into its explicit edges less the failing one); an edge only
 reached by following a chain has no such button.
 
+Two chosen edges whose fillets or chamfers would run over each other on a face they share fail as
+too large for that face, even where they would meet only near the end of the edges, as on the
+narrow top of a steeply tapered boss whose upright edges are filleted.
+
 A pocket's rim chamfered together with its inside corners is bevelled on round the corners'
 bevels, so the top is bevelled all the way round however little of each wall the corners leave.
 

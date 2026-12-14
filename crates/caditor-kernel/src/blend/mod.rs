@@ -425,6 +425,14 @@ impl End {
             Self::OntoSeam(extension) => extension,
         }
     }
+
+    fn uncut_extension(self) -> f64 {
+        match self {
+            Self::Extended(extension) => extension,
+            Self::Setback(distance) => -distance,
+            Self::Flush | Self::Clipped { .. } | Self::Trimmed { .. } | Self::OntoSeam(_) => 0.0,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1228,6 +1236,21 @@ fn ends(
         faces: [start_face, end_face],
         beside: [beside_start, beside_end],
     })))
+}
+
+fn extensions(around: &Surroundings<'_>, geometry: &EdgeGeometry, reach: f64) -> [f64; 2] {
+    let Some(definition) = around
+        .solid
+        .edge(geometry.edge)
+        .filter(|edge| !edge.is_closed())
+    else {
+        return [0.0; 2];
+    };
+    let blended = geometry.blended();
+    [definition.start(), definition.end()].map(|vertex| {
+        end_at(around, &blended, vertex, reach, SquareEnd::Flush)
+            .map_or(0.0, |(end, _)| end.uncut_extension())
+    })
 }
 
 fn faces_at(solid: &Solid, topology: &Topology, vertex: VertexId) -> BTreeSet<FaceId> {
@@ -2706,12 +2729,21 @@ fn applied_plan(
         planned.push((geometry, blend, reach));
     }
 
-    let feet: Vec<(EdgeGeometry, Blend)> = planned
+    let chains: BTreeMap<EdgeId, usize> = chain::chains(solid, topology, &chosen_set)
         .iter()
-        .map(|(geometry, blend, _)| (*geometry, *blend))
+        .enumerate()
+        .flat_map(|(index, chain)| chain.edges().into_iter().map(move |edge| (edge, index)))
+        .collect();
+    let feet: Vec<feet::Placed<'_>> = planned
+        .iter()
+        .map(|(geometry, blend, _)| feet::Placed {
+            geometry,
+            blend,
+            extensions: [0.0; 2],
+        })
         .collect();
 
-    if let Some(edge) = feet::crossing(solid, &feet) {
+    if let Some(edge) = feet::crossing(solid, &classifier, &chains, &feet) {
         return Err(BlendError::TooLarge(edge));
     }
 
@@ -2777,6 +2809,22 @@ fn applied_plan(
         corners: &corners,
         seams: &seams,
     };
+
+    let mut reached = Vec::with_capacity(planned.len());
+
+    for (geometry, blend, reach) in &planned {
+        interrupt::check()?;
+
+        reached.push(feet::Placed {
+            geometry,
+            blend,
+            extensions: extensions(&around, geometry, *reach),
+        });
+    }
+
+    if let Some(edge) = feet::crossing(solid, &classifier, &chains, &reached) {
+        return Err(BlendError::TooLarge(edge));
+    }
 
     let mut tools = Vec::with_capacity(planned.len() + corners.len() + chamfer_corners.len());
     let mut blend_names = BTreeMap::new();

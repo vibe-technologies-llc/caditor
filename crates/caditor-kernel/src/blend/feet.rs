@@ -1,4 +1,7 @@
-use std::f64::consts::{PI, TAU};
+use std::{
+    collections::BTreeMap,
+    f64::consts::{PI, TAU},
+};
 
 use caditor_geometry::{Maths, Point2, Point3};
 
@@ -8,18 +11,37 @@ use super::{
 };
 use crate::{
     tolerance::LINEAR_RESOLUTION,
-    topology::{EdgeId, Solid},
+    topology::{EdgeId, FaceContainment, FaceId, Solid, SolidClassifier},
 };
 
-const FOOT_SAMPLES: usize = 8;
+const FOOT_SAMPLES: usize = 64;
 const CLEARANCE: f64 = 10.0 * LINEAR_RESOLUTION;
 
-struct Placed<'a> {
-    geometry: &'a EdgeGeometry,
-    blend: &'a Blend,
+pub(super) struct Placed<'a> {
+    pub geometry: &'a EdgeGeometry,
+    pub blend: &'a Blend,
+    pub extensions: [f64; 2],
 }
 
 impl Placed<'_> {
+    fn reached(&self) -> (f64, f64) {
+        let [start, end] = self.extensions;
+        match self.geometry.sweep {
+            Sweep::Along { length } if length > LINEAR_RESOLUTION => {
+                (-start / length, 1.0 + end / length)
+            }
+            Sweep::Along { .. } | Sweep::Around { .. } => (0.0, 1.0),
+        }
+    }
+
+    fn foot_points(&self, foot: Point2) -> impl Iterator<Item = Point3> + '_ {
+        let (from, to) = self.reached();
+        (1..FOOT_SAMPLES).filter_map(move |step| {
+            let fraction = from + (to - from) * step as f64 / FOOT_SAMPLES as f64;
+            self.geometry.place(foot, fraction)
+        })
+    }
+
     fn section_point(&self, point: Point3) -> Point2 {
         let frame = &self.geometry.frame;
         match self.geometry.sweep {
@@ -40,8 +62,9 @@ impl Placed<'_> {
         let frame = &self.geometry.frame;
         match self.geometry.sweep {
             Sweep::Along { length } => {
+                let [start, end] = self.extensions;
                 let along = frame.signed_distance(point);
-                along >= -CLEARANCE && along <= length + CLEARANCE
+                along >= -start - CLEARANCE && along <= length + end + CLEARANCE
             }
             Sweep::Around { angle, closed } => {
                 let offset = point - frame.origin();
@@ -103,32 +126,55 @@ fn share_a_vertex(solid: &Solid, first: EdgeId, second: EdgeId) -> bool {
         .any(|vertex| *vertex == second.start() || *vertex == second.end())
 }
 
-pub(super) fn crossing(solid: &Solid, planned: &[(EdgeGeometry, Blend)]) -> Option<EdgeId> {
-    for (index, (geometry, blend)) in planned.iter().enumerate() {
-        for (other, (other_geometry, other_blend)) in planned.iter().enumerate() {
-            if other == index || share_a_vertex(solid, geometry.edge, other_geometry.edge) {
+fn on_face(solid: &Solid, classifier: &SolidClassifier<'_>, face: FaceId, point: Point3) -> bool {
+    let Some(surface) = solid.face(face).map(|face| face.surface()) else {
+        return false;
+    };
+    let uv = surface.project(point, None);
+    surface.point_at(uv).distance(point) <= CLEARANCE
+        && classifier.point_in_face(face, uv) == Some(FaceContainment::Inside)
+}
+
+fn one_chain(chains: &BTreeMap<EdgeId, usize>, first: EdgeId, second: EdgeId) -> bool {
+    chains
+        .get(&first)
+        .is_some_and(|chain| chains.get(&second) == Some(chain))
+}
+
+pub(super) fn crossing(
+    solid: &Solid,
+    classifier: &SolidClassifier<'_>,
+    chains: &BTreeMap<EdgeId, usize>,
+    planned: &[Placed<'_>],
+) -> Option<EdgeId> {
+    for (index, placed) in planned.iter().enumerate() {
+        let geometry = placed.geometry;
+        for (other, neighbour) in planned.iter().enumerate() {
+            let (edge, other_edge) = (geometry.edge, neighbour.geometry.edge);
+
+            if other == index
+                || share_a_vertex(solid, edge, other_edge)
+                || one_chain(chains, edge, other_edge)
+            {
                 continue;
             }
 
-            let neighbour = Placed {
-                geometry: other_geometry,
-                blend: other_blend,
-            };
             for (side, face) in geometry.faces.iter().enumerate() {
-                let Some(other_side) = other_geometry
+                let Some(other_side) = neighbour
+                    .geometry
                     .faces
                     .iter()
                     .position(|candidate| candidate == face)
                 else {
                     continue;
                 };
-                let Some(foot) = blend.feet.get(side) else {
+                let Some(foot) = placed.blend.feet.get(side) else {
                     continue;
                 };
 
-                let crosses = (1..FOOT_SAMPLES)
-                    .filter_map(|step| geometry.place(*foot, step as f64 / FOOT_SAMPLES as f64))
-                    .any(|point| neighbour.covers(other_side, point));
+                let crosses = placed.foot_points(*foot).any(|point| {
+                    neighbour.covers(other_side, point) && on_face(solid, classifier, *face, point)
+                });
                 if crosses {
                     return Some(geometry.edge);
                 }
