@@ -359,6 +359,15 @@ enum Sweep {
     Around { angle: f64, closed: bool },
 }
 
+impl Sweep {
+    fn extent(self) -> f64 {
+        match self {
+            Self::Along { length } => length,
+            Self::Around { angle, .. } => angle,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct EdgeGeometry {
     edge: EdgeId,
@@ -385,16 +394,22 @@ impl EdgeGeometry {
     }
 
     fn place(&self, point: Point2, fraction: f64) -> Option<Point3> {
+        self.place_at(point, fraction * self.sweep.extent())
+    }
+
+    fn place_at(&self, point: Point2, travelled: f64) -> Option<Point3> {
         let local = self.frame.to_world(point);
         match self.sweep {
-            Sweep::Along { length } => Some(local + self.frame.normal() * (fraction * length)),
-            Sweep::Around { angle, .. } => RigidTransform::rotation_about(
-                self.frame.origin(),
-                self.frame.y_axis(),
-                fraction * angle,
-            )
-            .map(|turn| turn.apply_point(local)),
+            Sweep::Along { .. } => Some(local + self.frame.normal() * travelled),
+            Sweep::Around { .. } => {
+                RigidTransform::rotation_about(self.frame.origin(), self.frame.y_axis(), travelled)
+                    .map(|turn| turn.apply_point(local))
+            }
         }
+    }
+
+    fn own_run(&self) -> [f64; 2] {
+        [0.0, self.sweep.extent()]
     }
 }
 
@@ -1260,6 +1275,25 @@ fn extensions(around: &Surroundings<'_>, geometry: &EdgeGeometry, reach: f64) ->
     })
 }
 
+fn reached_run(
+    around: &Surroundings<'_>,
+    geometry: &EdgeGeometry,
+    blend: &Blend,
+    reach: f64,
+) -> [f64; 2] {
+    let extensions = extensions(around, geometry, reach);
+    let [start, end] = extensions;
+    match geometry.sweep {
+        Sweep::Along { length } => [-start, length + end],
+        Sweep::Around { angle, .. } => swept_profile(geometry, blend, reach)
+            .map(|curves| innermost(&curves))
+            .filter(|innermost| *innermost > SMALLEST_RADIUS)
+            .map_or([0.0, angle], |innermost| {
+                turned_extent(angle, innermost, extensions)
+            }),
+    }
+}
+
 fn faces_at(solid: &Solid, topology: &Topology, vertex: VertexId) -> BTreeSet<FaceId> {
     topology
         .edges_at(vertex)
@@ -1649,15 +1683,10 @@ fn tool(
     ];
     let reach = geometry.section.reach(blend);
     let [start, end] = ends.at;
-    let curves = if geometry.section.convex {
-        geometry
-            .section
-            .cleared_profile(blend, CLEARANCE * reach)
-            .ok_or(BlendError::TooLarge(geometry.edge))?
-    } else if onto_seam(&ends.at) {
+    let curves = if !geometry.section.convex && onto_seam(&ends.at) {
         sunk_profile(solid, geometry, blend, &ends.at, reach)?
     } else {
-        geometry.section.profile(blend)
+        swept_profile(geometry, blend, reach).ok_or(BlendError::TooLarge(geometry.edge))?
     };
     let regions = Profile::new(&curves)?.select(&Selection::EvenDepth)?;
 
@@ -1680,14 +1709,8 @@ fn tool(
                     return Err(BlendError::TooLarge(geometry.edge));
                 }
 
-                let (from, to) = if unextended {
-                    (0.0, angle)
-                } else {
-                    (
-                        -start.extension() / innermost,
-                        angle + end.extension() / innermost,
-                    )
-                };
+                let [from, to] =
+                    turned_extent(angle, innermost, [start.extension(), end.extension()]);
 
                 if to - from >= TAU {
                     return Err(BlendError::WrapsAround(geometry.edge));
@@ -1723,6 +1746,22 @@ fn tool(
         convex: geometry.section.convex,
         edge: Some(geometry.edge),
     })
+}
+
+fn swept_profile(geometry: &EdgeGeometry, blend: &Blend, reach: f64) -> Option<Vec<ProfileCurve>> {
+    if geometry.section.convex {
+        geometry.section.cleared_profile(blend, CLEARANCE * reach)
+    } else {
+        Some(geometry.section.profile(blend))
+    }
+}
+
+fn turned_extent(angle: f64, innermost: f64, [start, end]: [f64; 2]) -> [f64; 2] {
+    if start == 0.0 && end == 0.0 {
+        [0.0, angle]
+    } else {
+        [-start / innermost, angle + end / innermost]
+    }
 }
 
 fn onto_seam(ends: &[End; 2]) -> bool {
@@ -2785,7 +2824,7 @@ fn applied_plan(
         .map(|(geometry, blend, _)| feet::Placed {
             geometry,
             blend,
-            extensions: [0.0; 2],
+            run: geometry.own_run(),
         })
         .collect();
 
@@ -2866,7 +2905,7 @@ fn applied_plan(
         reached.push(feet::Placed {
             geometry,
             blend,
-            extensions: extensions(&around, geometry, *reach),
+            run: reached_run(&around, geometry, blend, *reach),
         });
     }
 

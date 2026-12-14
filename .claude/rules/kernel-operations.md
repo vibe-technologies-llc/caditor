@@ -824,9 +824,13 @@ paths:
   cuts the rest away), so feet crossing only past an edge's end, still on the face (the uprights of
   a boss tapered so steeply that their fillets meet near its narrow top, where they extend up to the
   slanted top), are refused too; a foot sample counts only inside the face, not on its boundary or
-  in the air an extension sweeps through. An arc edge's run stays its own angle. An edge whose faces
-  meet back to back (opposite normals, where two bores touch) is `BackToBack`, since no size fits
-  there. A sample past the plane of a flat face at one of the edge's ends (`end_planes`) fits
+  in the air an extension sweeps through. An arc edge's run goes on round its circle by the angle
+  its tool turns past each end (`turned_extent`: the end's length over the innermost radius of the
+  swept profile, `swept_profile`, which the tool and the check share), so a rim rounded on into a
+  face it shares with a straight edge's fillet is refused where the two would meet in a crease (a
+  tab narrowing to an arc, `feet_crossing_past_the_end_of_an_arc_edge_are_refused`). An edge whose
+  faces meet back to back (opposite normals, where two bores touch) is `BackToBack`, since no size
+  fits there. A sample past the plane of a flat face at one of the edge's ends (`end_planes`) fits
   whatever face it lands on, since that end extends or clips the tool there.
 - Convex tools are lifted clear of the faces they cut and subtracted; concave ones are flush and
   added. All concave edges go first, then the convex ones are re-found by reference in the filled

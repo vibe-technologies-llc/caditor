@@ -20,25 +20,15 @@ const CLEARANCE: f64 = 10.0 * LINEAR_RESOLUTION;
 pub(super) struct Placed<'a> {
     pub geometry: &'a EdgeGeometry,
     pub blend: &'a Blend,
-    pub extensions: [f64; 2],
+    pub run: [f64; 2],
 }
 
 impl Placed<'_> {
-    fn reached(&self) -> (f64, f64) {
-        let [start, end] = self.extensions;
-        match self.geometry.sweep {
-            Sweep::Along { length } if length > LINEAR_RESOLUTION => {
-                (-start / length, 1.0 + end / length)
-            }
-            Sweep::Along { .. } | Sweep::Around { .. } => (0.0, 1.0),
-        }
-    }
-
     fn foot_points(&self, foot: Point2) -> impl Iterator<Item = Point3> + '_ {
-        let (from, to) = self.reached();
+        let [from, to] = self.run;
         (1..FOOT_SAMPLES).filter_map(move |step| {
-            let fraction = from + (to - from) * step as f64 / FOOT_SAMPLES as f64;
-            self.geometry.place(foot, fraction)
+            let travelled = from + (to - from) * step as f64 / FOOT_SAMPLES as f64;
+            self.geometry.place_at(foot, travelled)
         })
     }
 
@@ -60,18 +50,19 @@ impl Placed<'_> {
 
     fn within_extent(&self, point: Point3) -> bool {
         let frame = &self.geometry.frame;
+        let [from, to] = self.run;
         match self.geometry.sweep {
-            Sweep::Along { length } => {
-                let [start, end] = self.extensions;
+            Sweep::Along { .. } => {
                 let along = frame.signed_distance(point);
-                along >= -start - CLEARANCE && along <= length + end + CLEARANCE
+                along >= from - CLEARANCE && along <= to + CLEARANCE
             }
-            Sweep::Around { angle, closed } => {
+            Sweep::Around { closed, .. } => {
                 let offset = point - frame.origin();
-                let turned = (-offset.dot(frame.normal()))
-                    .atan2_libm(offset.dot(frame.x_axis()))
-                    .rem_euclid(TAU);
-                closed || turned <= angle + CLEARANCE || turned >= TAU - CLEARANCE
+                let past_the_start =
+                    ((-offset.dot(frame.normal())).atan2_libm(offset.dot(frame.x_axis())) - from
+                        + CLEARANCE)
+                        .rem_euclid(TAU);
+                closed || past_the_start <= to - from + 2.0 * CLEARANCE
             }
         }
     }

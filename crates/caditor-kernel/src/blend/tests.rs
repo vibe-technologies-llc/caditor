@@ -1,4 +1,4 @@
-use std::f64::consts::{FRAC_1_SQRT_2, PI};
+use std::f64::consts::{FRAC_1_SQRT_2, PI, SQRT_2};
 
 use caditor_geometry::{Maths, Plane, Point3, RigidTransform, Vector3};
 
@@ -908,6 +908,44 @@ fn feet_that_cross_on_the_side_of_a_box_are_refused() {
     let result = run(&solid, &horizontal, fillet(4.0));
 
     assert_eq!(result.validate(), Ok(()));
+}
+
+fn tab_narrowing_to_an_arc() -> (Solid, [EdgeId; 2]) {
+    let shoulder = 10.0 * SQRT_2;
+    let heel = 10.0 * 3.0_f64.sqrt();
+
+    let tab = swept(
+        Plane::XY,
+        &[
+            line(1, (6.0, -10.0), (heel, -10.0)),
+            arc(2, (0.0, 0.0), (heel, -10.0), (shoulder, shoulder)),
+            line(3, (shoulder, shoulder), (6.0, shoulder)),
+            line(4, (6.0, shoulder), (6.0, -10.0)),
+        ],
+        10.0,
+    );
+
+    let rim = edge_through(&tab, (20.0, 0.0, 10.0));
+    let side = edge_through(&tab, (6.0, 0.0, 10.0));
+    (tab, [rim, side])
+}
+
+#[test]
+fn feet_crossing_past_the_end_of_an_arc_edge_are_refused() {
+    let (tab, edges) = tab_narrowing_to_an_arc();
+
+    let refused = blend(&tab, &edges, fillet(4.0), 50);
+    let short_of_the_side = run(&tab, &edges, fillet(2.0));
+
+    assert!(
+        matches!(refused, Err(BlendError::TooLarge(edge)) if edges.contains(&edge)),
+        "{refused:?}"
+    );
+    assert_eq!(short_of_the_side.validate(), Ok(()));
+
+    for edge in edges {
+        assert_eq!(run(&tab, &[edge], fillet(4.0)).validate(), Ok(()));
+    }
 }
 
 #[test]
