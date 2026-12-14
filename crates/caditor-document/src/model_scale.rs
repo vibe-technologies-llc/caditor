@@ -20,7 +20,10 @@ use crate::{
     },
     document::{Document, Feature, FeatureId, FeatureKind},
     drawing_sections::datum_plane,
-    drawings::{DetailParent, DrawingId, DrawnView, SectionPlace, SectionView, ViewCrop},
+    drawings::{
+        AxisPlace, DetailParent, DrawingId, DrawnView, SectionExtent, SectionPlace, SectionView,
+        ViewCrop,
+    },
     edit::{Edit, Transaction},
     hole::{HoleDepth, HoleShape, HoleStyle},
     mate::{AngleSides, AxisMate, FaceAxisMate, Mate, MatePair, PointMate, PointTarget},
@@ -960,6 +963,21 @@ impl Rescaler {
                     self.placed(offset, along, &name)?;
                     changed |= *offset != before;
                 }
+            }
+
+            let unscaled = drawing.sections.clone();
+
+            for section in &mut drawing.sections {
+                let SectionExtent::Half(half) = &mut section.extent else {
+                    continue;
+                };
+                let AxisPlace::At(at) = &mut half.through else {
+                    continue;
+                };
+                let shift = self.view_shift(DetailParent::Section(section.letter), &unscaled);
+
+                *at = *at * self.factor + half.axis.across(shift);
+                changed = true;
             }
 
             let sections = &drawing.sections;

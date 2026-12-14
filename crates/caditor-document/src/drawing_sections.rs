@@ -4,26 +4,30 @@ use std::{
 };
 
 use caditor_expression::Dimension;
-use caditor_geometry::{Aabb, Plane, Point2, Point3, Vector2, Vector3};
+use caditor_geometry::{Aabb, Aabb2, Plane, Point2, Point3, Vector2, Vector3};
 use caditor_kernel::{
-    BooleanError, BooleanOperation, HiddenLineError, HiddenLineView, LINEAR_RESOLUTION,
-    MeshQuality, SamplingTolerance, Solid, SweepError, boolean, check_interrupt,
+    BooleanError, BooleanOperation, Face, FaceOrigin, HiddenLineError, HiddenLineView,
+    LINEAR_RESOLUTION, LinearExtent, MeshQuality, SamplingTolerance, Solid, SweepError, ViewPiece,
+    ViewSource, boolean, check_interrupt,
 };
 
 use crate::{
     datum::{DatumKind, DatumResult},
     document::{Document, Feature, FeatureId},
+    drawing_centres::CENTRE_OVERSHOOT,
     drawing_clearance::ValueGaps,
     drawing_sheet::PlacedView,
     drawing_views::{
-        DrawingViewError, HatchRegion, SectionLines, ViewLines, lines_seen, scene_extent,
+        DrawingViewError, HatchRegion, SectionLines, SymmetryLine, ViewLines, lines_seen,
+        scene_extent,
     },
     drawings::{
-        DrawnView, MAX_SECTION_OFFSET, SectionPlace, SectionPlane, SectionView, StandardView,
+        AxisPlace, DrawnView, HalfSection, MAX_SECTION_OFFSET, SectionPlace, SectionPlane,
+        SectionView, StandardView, SymmetryAxis,
     },
     recompute::{Evaluation, FeatureResult, FeatureState},
     section::is_cut_face,
-    split::{HalfSpaceError, half_space_solid, heights},
+    split::{HalfSpaceError, Heights, half_space_solid, heights, rectangle_solid},
     tolerance,
     values::ParameterValues,
 };
@@ -202,19 +206,137 @@ fn side_of(solid: &Solid, cutting: &Plane) -> Side {
     }
 }
 
-fn cut(solid: &Solid, cutting: &Plane) -> Result<Option<Solid>, DrawingViewError> {
-    let kept_side = half_space_solid(solid, cutting, false, SECTION_CUT.raw()).map_err(
-        |error| match error {
-            HalfSpaceError::Sweep(SweepError::Cancelled(_)) => DrawingViewError::Cancelled,
-            other => DrawingViewError::CuttingSpace(other),
-        },
-    )?;
-    match boolean(solid, &kept_side, BooleanOperation::Intersection) {
+fn half_side_of(solid: &Solid, cutting: &Plane, symmetry: &SymmetryLine) -> Side {
+    let depth = heights(solid, cutting, cutting.normal());
+    let beside = heights(solid, &symmetry.plane, symmetry.plane.normal());
+
+    let (Some(depth), Some(beside)) = (depth, beside) else {
+        return Side::Removed;
+    };
+
+    let behind = depth.low >= -LINEAR_RESOLUTION;
+    let in_front = depth.high <= LINEAR_RESOLUTION;
+    let on_cut_half = beside.low >= -LINEAR_RESOLUTION;
+    let on_seen_half = beside.high <= LINEAR_RESOLUTION;
+
+    if behind || on_seen_half {
+        Side::Whole
+    } else if in_front && on_cut_half {
+        Side::Removed
+    } else {
+        Side::Cut
+    }
+}
+
+fn space_error(error: HalfSpaceError) -> DrawingViewError {
+    match error {
+        HalfSpaceError::Sweep(SweepError::Cancelled(_)) => DrawingViewError::Cancelled,
+        other => DrawingViewError::CuttingSpace(other),
+    }
+}
+
+fn kept_by(
+    solid: &Solid,
+    tool: &Solid,
+    operation: BooleanOperation,
+) -> Result<Option<Solid>, DrawingViewError> {
+    match boolean(solid, tool, operation) {
         Ok(kept) => Ok(Some(kept)),
         Err(BooleanError::Empty) => Ok(None),
         Err(BooleanError::Cancelled(_)) => Err(DrawingViewError::Cancelled),
         Err(other) => Err(DrawingViewError::Cut(other)),
     }
+}
+
+fn cut(solid: &Solid, cutting: &Plane) -> Result<Option<Solid>, DrawingViewError> {
+    let kept_side =
+        half_space_solid(solid, cutting, false, SECTION_CUT.raw()).map_err(space_error)?;
+    kept_by(solid, &kept_side, BooleanOperation::Intersection)
+}
+
+fn removed_quarter(
+    solid: &Solid,
+    cutting: &Plane,
+    symmetry: &SymmetryLine,
+) -> Result<Solid, DrawingViewError> {
+    let frame = Plane::from_frame(
+        symmetry.plane.origin(),
+        cutting.normal(),
+        symmetry.plane.normal(),
+    )
+    .ok_or(DrawingViewError::Lines(HiddenLineError::NoLookDirection))?;
+    let Heights {
+        low,
+        margin,
+        across,
+        ..
+    } = heights(solid, &frame, frame.normal()).ok_or(space_error(HalfSpaceError::NoExtent))?;
+
+    let reach = Aabb2::from_point(Point2::new(0.0, across.min().y))
+        .including(Point2::new(across.max().x.max(margin), across.max().y));
+    let extent = LinearExtent::new(low.min(0.0) - margin, 0.0)
+        .map_err(|error| space_error(HalfSpaceError::Sweep(error)))?;
+    rectangle_solid(&frame, &reach, extent, SECTION_CUT.raw()).map_err(space_error)
+}
+
+fn cut_half(
+    solid: &Solid,
+    cutting: &Plane,
+    symmetry: &SymmetryLine,
+) -> Result<Option<Solid>, DrawingViewError> {
+    let quarter = removed_quarter(solid, cutting, symmetry)?;
+    kept_by(solid, &quarter, BooleanOperation::Difference)
+}
+
+fn symmetry_of(
+    half: HalfSection,
+    frame: &Plane,
+    cutting: &Plane,
+    solids: &[&Solid],
+) -> Result<SymmetryLine, DrawingViewError> {
+    let across = match half.axis {
+        SymmetryAxis::Vertical => frame.x_axis(),
+        SymmetryAxis::Horizontal => frame.y_axis(),
+    };
+    let at = match half.through {
+        AxisPlace::At(at) => at,
+        AxisPlace::Centre => {
+            bodies_centre(solids).map_or(0.0, |centre| half.axis.across(frame.to_local(centre)))
+        }
+    };
+
+    let cut_through = half.axis.across(frame.to_local(cutting.origin()));
+    let origin = cutting.origin() + across * (at - cut_through);
+    let plane = Plane::new(origin, across * half.cut.sign())
+        .ok_or(DrawingViewError::Lines(HiddenLineError::NoLookDirection))?;
+    Ok(SymmetryLine {
+        axis: half.axis,
+        at,
+        plane,
+    })
+}
+
+fn is_symmetry_face(face: &Face) -> bool {
+    matches!(
+        face.origin(),
+        Some(FaceOrigin::Side { feature, .. }) if feature == SECTION_CUT.raw()
+    )
+}
+
+fn bounds_symmetry_face(piece: &ViewPiece, shown: &[&Solid]) -> bool {
+    let ViewSource::Edge { solid, edge, .. } = piece.source else {
+        return false;
+    };
+    let Some(solid) = shown.get(solid) else {
+        return false;
+    };
+    solid.edge(edge).is_some_and(|edge| {
+        edge.coedges()
+            .iter()
+            .filter_map(|coedge| solid.coedge_face(*coedge))
+            .filter_map(|face| solid.face(face))
+            .any(is_symmetry_face)
+    })
 }
 
 fn cut_face_edges(
@@ -254,15 +376,27 @@ fn sectioned(
 
     let looking = HiddenLineView::new(look, up)?;
     let cutting = cutting_plane(section, resolved, solids)?;
+
+    let symmetry = section
+        .extent
+        .half()
+        .map(|half| symmetry_of(half, looking.frame(), &cutting, solids))
+        .transpose()?;
     let mut whole = Vec::new();
     let mut cut_solids = Vec::new();
 
     for solid in solids {
         check_interrupt().map_err(|_| DrawingViewError::Cancelled)?;
-        match side_of(solid, &cutting) {
-            Side::Removed => {}
-            Side::Whole => whole.push(*solid),
-            Side::Cut => cut_solids.extend(cut(solid, &cutting)?),
+
+        let side = match &symmetry {
+            Some(symmetry) => half_side_of(solid, &cutting, symmetry),
+            None => side_of(solid, &cutting),
+        };
+        match (side, &symmetry) {
+            (Side::Removed, _) => {}
+            (Side::Whole, _) => whole.push(*solid),
+            (Side::Cut, Some(symmetry)) => cut_solids.extend(cut_half(solid, &cutting, symmetry)?),
+            (Side::Cut, None) => cut_solids.extend(cut(solid, &cutting)?),
         }
     }
     if cut_solids.is_empty() {
@@ -271,6 +405,13 @@ fn sectioned(
 
     let shown: Vec<&Solid> = whole.into_iter().chain(cut_solids.iter()).collect();
     let mut lines = lines_seen(DrawnView::Section(section.letter), &looking, &shown)?;
+
+    if symmetry.is_some() {
+        lines
+            .pieces
+            .retain(|piece| !bounds_symmetry_face(piece, &shown));
+    }
+
     let tolerance = MeshQuality::SMOOTH.tolerance(scene_extent(&shown));
     let hatching = cut_solids
         .iter()
@@ -282,7 +423,11 @@ fn sectioned(
         .filter(|region| !region.edges.is_empty())
         .collect();
 
-    lines.section = Some(SectionLines { cutting, hatching });
+    lines.section = Some(SectionLines {
+        cutting,
+        hatching,
+        symmetry,
+    });
     Ok(lines)
 }
 
@@ -377,4 +522,37 @@ pub fn drawn_hatching(
         })
         .flat_map(|segment| gaps.segment_pieces(segment, None))
         .collect()
+}
+
+pub fn drawn_symmetry_line(lines: &ViewLines, placed: &PlacedView) -> Option<(Point2, Point2)> {
+    let symmetry = lines.section.as_ref()?.symmetry?;
+    let bounds = lines.bounds?;
+    let (least, most) = (bounds.min(), bounds.max());
+    let at = symmetry.at;
+
+    let (start, end, along, spans) = match symmetry.axis {
+        SymmetryAxis::Vertical => (
+            Point2::new(at, least.y),
+            Point2::new(at, most.y),
+            Vector2::Y,
+            (least.x..=most.x).contains(&at),
+        ),
+        SymmetryAxis::Horizontal => (
+            Point2::new(least.x, at),
+            Point2::new(most.x, at),
+            Vector2::X,
+            (least.y..=most.y).contains(&at),
+        ),
+    };
+
+    if !spans {
+        return None;
+    }
+
+    let from = placed.on_sheet(start) - along * CENTRE_OVERSHOOT;
+    let to = placed.on_sheet(end) + along * CENTRE_OVERSHOOT;
+    match lines.clip.map(|clip| clip.scaled_onto(placed)) {
+        Some(clip) => clip.clip_segment(from, to),
+        None => Some((from, to)),
+    }
 }

@@ -327,6 +327,119 @@ impl SectionPlace {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SymmetryAxis {
+    #[default]
+    Vertical,
+    Horizontal,
+}
+
+impl SymmetryAxis {
+    pub const ALL: [Self; 2] = [Self::Vertical, Self::Horizontal];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Vertical => "Vertical",
+            Self::Horizontal => "Horizontal",
+        }
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Vertical => "vertical",
+            Self::Horizontal => "horizontal",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|axis| axis.key() == key)
+    }
+
+    pub fn across(self, point: Point2) -> f64 {
+        match self {
+            Self::Vertical => point.x,
+            Self::Horizontal => point.y,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CutHalf {
+    #[default]
+    High,
+    Low,
+}
+
+impl CutHalf {
+    pub const ALL: [Self; 2] = [Self::High, Self::Low];
+
+    pub fn name(self, axis: SymmetryAxis) -> &'static str {
+        match (self, axis) {
+            (Self::High, SymmetryAxis::Vertical) => "Right",
+            (Self::Low, SymmetryAxis::Vertical) => "Left",
+            (Self::High, SymmetryAxis::Horizontal) => "Upper",
+            (Self::Low, SymmetryAxis::Horizontal) => "Lower",
+        }
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::High => "high",
+            Self::Low => "low",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|half| half.key() == key)
+    }
+
+    pub fn sign(self) -> f64 {
+        match self {
+            Self::High => 1.0,
+            Self::Low => -1.0,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum AxisPlace {
+    #[default]
+    Centre,
+    At(f64),
+}
+
+impl AxisPlace {
+    pub fn is_usable(self) -> bool {
+        match self {
+            Self::Centre => true,
+            Self::At(at) => at.is_finite() && at.abs() <= MAX_DETAIL_EXTENT,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct HalfSection {
+    pub axis: SymmetryAxis,
+    pub through: AxisPlace,
+    pub cut: CutHalf,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum SectionExtent {
+    #[default]
+    Full,
+    Half(HalfSection),
+}
+
+impl SectionExtent {
+    pub fn half(self) -> Option<HalfSection> {
+        match self {
+            Self::Full => None,
+            Self::Half(half) => Some(half),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct SectionView {
     pub letter: char,
@@ -334,6 +447,7 @@ pub struct SectionView {
     pub plane: SectionPlane,
     pub place: SectionPlace,
     pub reversed: bool,
+    pub extent: SectionExtent,
 }
 
 impl SectionView {
@@ -1244,6 +1358,7 @@ impl Drawing {
             plane,
             place: SectionPlace::Centre,
             reversed: false,
+            extent: SectionExtent::Full,
         })
     }
 
@@ -1384,6 +1499,13 @@ impl Drawing {
                     plane: section.plane.name(),
                     view: section.parent.name(),
                 });
+            }
+            if section
+                .extent
+                .half()
+                .is_some_and(|half| !half.through.is_usable())
+            {
+                return Err(EditError::SectionAxisOutOfRange { letter });
             }
             if let SectionPlace::Offset(offset) = &section.place
                 && offset

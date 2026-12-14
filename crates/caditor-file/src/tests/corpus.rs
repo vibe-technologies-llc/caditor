@@ -39,7 +39,8 @@ use super::{
     drawings::{
         parameter_offset_document, with_annotations, with_auxiliary_views, with_cropped_views,
         with_cylinder_diameters, with_datum_sections, with_detail_views, with_dimension_sets,
-        with_drawings, with_marks, with_placed_views, with_revisions, with_section_views,
+        with_drawings, with_half_sections, with_marks, with_placed_views, with_revisions,
+        with_section_views,
     },
     seeds::seed_journal_by_reference,
     selection_sets::sets_of,
@@ -65,7 +66,15 @@ const ENTITY_FLAGS: [&str; 2] = ["construction", "split_from"];
 const SLICE: usize = 512;
 const STEP_PART: &str = include_str!("../../../../fuzz/seeds/step/horn_torus.step");
 
-const KEPT: [(&str, &str); 115] = [
+const KEPT: [(&str, &str); 117] = [
+    (
+        "journal-1/half-sections.journal",
+        "5de2c3b107f6aa4ee469418232720083064845ba28285615c665fe86f77a54ce",
+    ),
+    (
+        "model-1/half-sections.caditor",
+        "40eac9bf55b5aafe0b7b7f6d3d9851e63620ec83883d684d91da8c4393428855",
+    ),
     (
         "journal-1/dimension-sets.journal",
         "ad23605e2281d64b552272244a2c4255b65420c74a32cd96f3bbd532895479ea",
@@ -1376,6 +1385,11 @@ fn corpus_of_this_version() -> Vec<(String, Vec<u8>)> {
         ),
         (journal("dimension-sets"), dimension_sets_journal()),
         (
+            model("half-sections"),
+            saved(&half_sections_model(), "Half sections"),
+        ),
+        (journal("half-sections"), half_sections_journal()),
+        (
             model("section-parameter-offsets"),
             saved(&parameter_offset_sections(), "Section parameter offsets"),
         ),
@@ -2525,6 +2539,33 @@ fn dimension_sets_journal() -> Vec<u8> {
     let on_disk = decode(&model).unwrap().digest.unwrap();
     let head = JournalHead {
         file: Some(Path::new("/models/dimension-sets.caditor")),
+        on_disk: Some(&on_disk),
+        loaded_with_problems: false,
+        folded: 0,
+    };
+    encode_journal(&head, &base, &session.entries).unwrap()
+}
+
+fn half_sections_model() -> Document {
+    let (mut document, change) = with_half_sections();
+
+    document.apply(change).unwrap();
+    document
+}
+
+fn half_sections_journal() -> Vec<u8> {
+    let (base, change) = with_half_sections();
+    let mut session = Session {
+        editor: Editor::new(base.clone()),
+        entries: Vec::new(),
+    };
+
+    session.apply(change);
+
+    let model = save_bytes(&base, None, at(1_700_000_000), Some("Half sections")).unwrap();
+    let on_disk = decode(&model).unwrap().digest.unwrap();
+    let head = JournalHead {
+        file: Some(Path::new("/models/half-sections.caditor")),
         on_disk: Some(&on_disk),
         loaded_with_problems: false,
         folded: 0,

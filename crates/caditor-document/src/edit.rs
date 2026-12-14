@@ -568,6 +568,10 @@ pub enum EditError {
         view: &'static str,
     },
     #[error(
+        "The symmetry line of half section {letter}\u{2013}{letter} must lie within {MAX_DETAIL_EXTENT} mm of the view's origin"
+    )]
+    SectionAxisOutOfRange { letter: char },
+    #[error(
         "The {view} cannot be placed there; a view stands at most {MAX_VIEW_PLACE} mm from the middle of the sheet's view area"
     )]
     ViewPlaceOutOfRange { view: String },

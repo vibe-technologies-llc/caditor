@@ -1,12 +1,13 @@
 use std::{collections::BTreeSet, fs};
 
 use caditor_document::{
-    AnnotationId, AuxiliaryView, CentreMark, CentreTarget, DetailParent, DetailScale, DetailView,
-    DimensionDirection, DimensionMeasure, DimensionSet, DimensionSetKind, DimensionTolerance,
-    Drawing, DrawingCallout, DrawingDimension, DrawingId, DrawingNote, DrawingRevision,
-    DrawingScale, Drawings, DrawnView, EdgePoint, EdgeSpot, FaceAttachment, IsoFit, NoteLeader,
-    Projection, ScaleRatio, SectionPlace, SectionPlane, SectionView, SetAxis, SheetOrientation,
-    SheetSize, StandardView, ViewCrop,
+    AnnotationId, AuxiliaryView, AxisPlace, CentreMark, CentreTarget, CutHalf, DetailParent,
+    DetailScale, DetailView, DimensionDirection, DimensionMeasure, DimensionSet, DimensionSetKind,
+    DimensionTolerance, Drawing, DrawingCallout, DrawingDimension, DrawingId, DrawingNote,
+    DrawingRevision, DrawingScale, Drawings, DrawnView, EdgePoint, EdgeSpot, FaceAttachment,
+    HalfSection, IsoFit, NoteLeader, Projection, ScaleRatio, SectionExtent, SectionPlace,
+    SectionPlane, SectionView, SetAxis, SheetOrientation, SheetSize, StandardView, SymmetryAxis,
+    ViewCrop,
 };
 use caditor_geometry::Point2;
 use caditor_kernel::{EdgeName, FaceName, FaceReference};
@@ -44,6 +45,7 @@ pub(super) fn sectioned_drawings_of(base: FeatureId) -> Drawings {
                 plane: SectionPlane::Yz,
                 place: SectionPlace::Centre,
                 reversed: false,
+                extent: SectionExtent::Full,
             },
             SectionView {
                 letter: 'C',
@@ -51,6 +53,7 @@ pub(super) fn sectioned_drawings_of(base: FeatureId) -> Drawings {
                 plane: SectionPlane::Xy,
                 place: SectionPlace::offset(-2.5),
                 reversed: true,
+                extent: SectionExtent::Full,
             },
         ];
     }
@@ -603,6 +606,7 @@ pub(super) fn with_datum_sections() -> (Document, Transaction) {
                 plane: SectionPlane::Datum(plane),
                 place: SectionPlace::offset(-0.5),
                 reversed: false,
+                extent: SectionExtent::Full,
             },
             SectionView {
                 letter: 'B',
@@ -610,6 +614,7 @@ pub(super) fn with_datum_sections() -> (Document, Transaction) {
                 plane: SectionPlane::Datum(plane),
                 place: SectionPlace::Centre,
                 reversed: true,
+                extent: SectionExtent::Full,
             },
             SectionView {
                 letter: 'C',
@@ -617,6 +622,7 @@ pub(super) fn with_datum_sections() -> (Document, Transaction) {
                 plane: SectionPlane::Xy,
                 place: SectionPlace::Centre,
                 reversed: false,
+                extent: SectionExtent::Full,
             },
         ];
     }
@@ -723,6 +729,7 @@ pub(super) fn parameter_offset_document() -> (Document, Transaction) {
             plane: SectionPlane::Xz,
             place: SectionPlace::Offset(offset),
             reversed: false,
+            extent: SectionExtent::Full,
         }];
     }
 
@@ -1760,4 +1767,157 @@ fn dimension_sets_that_cannot_be_read_are_repaired_or_left_out_and_reported() {
         &loaded,
         "3 sets of dimensions of the drawing “Shop” could not be read, so they were left out."
     ));
+}
+
+pub(super) fn half_sectioned_drawings_of(base: FeatureId) -> Drawings {
+    let mut drawings = dimension_set_drawings_of(base);
+
+    if let Some(workshop) = drawings.drawings.first_mut() {
+        workshop.sections.push(SectionView {
+            letter: 'E',
+            parent: StandardView::Front,
+            plane: SectionPlane::Yz,
+            place: SectionPlace::offset(1.5),
+            reversed: false,
+            extent: SectionExtent::Half(HalfSection {
+                axis: SymmetryAxis::Horizontal,
+                through: AxisPlace::At(-2.25),
+                cut: CutHalf::Low,
+            }),
+        });
+        if let Some(first) = workshop.sections.first_mut() {
+            first.extent = SectionExtent::Half(HalfSection::default());
+        }
+    }
+    drawings
+}
+
+pub(super) fn with_half_sections() -> (Document, Transaction) {
+    let (document, base, _) = solid_model();
+    let change = Transaction::single(
+        "Half sections",
+        Edit::SetDrawings {
+            drawings: Box::new(half_sectioned_drawings_of(base)),
+        },
+    );
+    (document, change)
+}
+
+#[test]
+fn half_sections_survive_saving_and_the_journal() {
+    let (mut document, change) = with_half_sections();
+
+    let undo = document.apply(change.clone()).unwrap();
+
+    let text = encode(&document).unwrap();
+    let loaded = decode_text(&text);
+    let journaled: format::TransactionRecord =
+        through_binary(&serde_json::to_string(&format::transaction_record(&change)).unwrap());
+    let undone: format::TransactionRecord =
+        through_binary(&serde_json::to_string(&format::transaction_record(&undo)).unwrap());
+    let sections = &loaded.document.drawings().drawings[0].sections;
+    let extents: Vec<SectionExtent> = sections.iter().map(|section| section.extent).collect();
+
+    assert!(
+        text.contains(r#""half":{"axis":"vertical","cut":"high"}"#),
+        "{text}"
+    );
+    assert!(
+        text.contains(r#""half":{"at":-2.25,"axis":"horizontal","cut":"low"}"#),
+        "{text}"
+    );
+    assert_eq!(text.matches(r#""half""#).count(), 2, "{text}");
+    assert_eq!(loaded.issues, Vec::<String>::new());
+    assert_eq!(loaded.document, document);
+    assert_eq!(
+        extents,
+        [
+            SectionExtent::Half(HalfSection::default()),
+            SectionExtent::Full,
+            SectionExtent::Half(HalfSection {
+                axis: SymmetryAxis::Horizontal,
+                through: AxisPlace::At(-2.25),
+                cut: CutHalf::Low,
+            }),
+        ]
+    );
+    assert_eq!(format::restore_transaction(journaled), Some(change));
+    assert_eq!(format::restore_transaction(undone), Some(undo));
+}
+
+#[test]
+fn sections_saved_before_half_sections_load_as_full_sections() {
+    let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("corpus");
+    let bytes = fs::read(corpus.join("model-1/section-views.caditor")).unwrap();
+    let journal = fs::read(corpus.join("journal-1/section-views.journal")).unwrap();
+
+    let loaded = decode(&bytes).unwrap();
+    let contents = journal::decode_journal(&journal).unwrap();
+    let replayed = journal::replay(contents.base, contents.entries);
+
+    let all_full = |drawings: &Drawings| {
+        drawings
+            .drawings
+            .iter()
+            .any(|drawing| !drawing.sections.is_empty())
+            && drawings
+                .drawings
+                .iter()
+                .flat_map(|drawing| &drawing.sections)
+                .all(|section| section.extent == SectionExtent::Full)
+    };
+
+    assert_eq!(loaded.issues, Vec::<String>::new());
+    assert!(all_full(loaded.document.drawings()));
+    assert_eq!(contents.issues, Vec::<String>::new());
+    assert!(all_full(replayed.editor.document().drawings()));
+}
+
+#[test]
+fn half_sections_that_cannot_be_read_are_repaired_and_reported() {
+    let (document, _, _) = solid_model();
+    let drawings = r#"{"drawings":{"drawings":[{"id":1,"name":"Shop","size":"a3","orientation":"landscape","projection":"first_angle","views":["front"],"sections":[{"letter":"A","parent":"front","plane":"yz","half":{"axis":"slanted","cut":"middle"}},{"letter":"B","parent":"front","plane":"yz","half":{"axis":"horizontal","cut":"low","at":1e300}},{"letter":"C","parent":"front","plane":"yz","half":7},{"letter":"D","parent":"front","plane":"yz","half":{"axis":"vertical","cut":"low","at":4.5}}]}],"next_id":2}}"#;
+    let text = format!("{}\n{drawings}", encode(&document).unwrap());
+
+    let loaded = decode_text(&text);
+    let extents: Vec<SectionExtent> = loaded.document.drawings().drawings[0]
+        .sections
+        .iter()
+        .map(|section| section.extent)
+        .collect();
+
+    assert_eq!(
+        extents,
+        [
+            SectionExtent::Half(HalfSection::default()),
+            SectionExtent::Half(HalfSection {
+                axis: SymmetryAxis::Horizontal,
+                through: AxisPlace::Centre,
+                cut: CutHalf::Low,
+            }),
+            SectionExtent::Full,
+            SectionExtent::Half(HalfSection {
+                axis: SymmetryAxis::Vertical,
+                through: AxisPlace::At(4.5),
+                cut: CutHalf::Low,
+            }),
+        ]
+    );
+    assert!(issues_mention(
+        &loaded,
+        "The symmetry line of half section A\u{2013}A was not understood"
+    ));
+    assert!(issues_mention(
+        &loaded,
+        "The half of section A\u{2013}A that is cut was not understood, so it is the right half."
+    ));
+    assert!(issues_mention(
+        &loaded,
+        "The symmetry line of half section B\u{2013}B lay too far out"
+    ));
+    assert!(issues_mention(
+        &loaded,
+        "The half section of section C\u{2013}C could not be read, so it is a full section."
+    ));
+    assert_eq!(loaded.issues.len(), 4);
 }

@@ -457,6 +457,7 @@ fn section(letter: char, plane: SectionPlane, place: SectionPlace) -> SectionVie
         plane,
         place,
         reversed: false,
+        extent: SectionExtent::Full,
     }
 }
 
@@ -862,7 +863,8 @@ fn section_views_stand_beside_the_others_labelled_and_cut_on_their_parent() {
                 caditor_geometry::Point3::new(50.0, 0.0, 0.0),
                 -caditor_geometry::Vector3::X,
             )
-            .unwrap(),
+            .unwrap()
+            .into(),
         ),
         (
             'B',
@@ -870,7 +872,8 @@ fn section_views_stand_beside_the_others_labelled_and_cut_on_their_parent() {
                 caditor_geometry::Point3::new(0.0, 30.0, 0.0),
                 caditor_geometry::Vector3::Y,
             )
-            .unwrap(),
+            .unwrap()
+            .into(),
         ),
     ]);
 

@@ -1,17 +1,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use caditor_document::{
-    AnnotationId, AuxiliaryView, CentreMark, CentreTarget, DEFAULT_DIMENSION_DECIMALS,
-    DetailParent, DetailScale, DetailView, DimensionDirection, DimensionMeasure, DimensionSet,
-    DimensionSetKind, DimensionTolerance, Document, Drawing, DrawingCallout, DrawingDimension,
-    DrawingId, DrawingNote, DrawingRevision, DrawingScale, Drawings, DrawnView, EdgePoint,
-    EdgeSpot, FIRST_UNSTORABLE_ID, FeatureId, IsoFit, MAX_ANNOTATIONS, MAX_AUXILIARY_VIEWS,
-    MAX_DETAIL_EXTENT, MAX_DETAIL_VIEWS, MAX_DIMENSION_DECIMALS, MAX_DIMENSION_SET_MEMBERS,
-    MAX_DRAWING_BODIES, MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS, MAX_NOTE_CHARS, MAX_REVISIONS,
-    MAX_SECTION_OFFSET, MAX_SECTION_VIEWS, MAX_TEXT_OFFSET, MAX_VIEW_PLACE, MIN_DETAIL_RADIUS,
-    NoteLeader, Projection, RevisionField, ScaleRatio, SectionPlace, SectionPlane, SectionView,
-    SetAxis, SheetOrientation, SheetSize, StandardView, VIEW_LETTERS, ViewCrop, drawing_name,
-    note_text,
+    AnnotationId, AuxiliaryView, AxisPlace, CentreMark, CentreTarget, CutHalf,
+    DEFAULT_DIMENSION_DECIMALS, DetailParent, DetailScale, DetailView, DimensionDirection,
+    DimensionMeasure, DimensionSet, DimensionSetKind, DimensionTolerance, Document, Drawing,
+    DrawingCallout, DrawingDimension, DrawingId, DrawingNote, DrawingRevision, DrawingScale,
+    Drawings, DrawnView, EdgePoint, EdgeSpot, FIRST_UNSTORABLE_ID, FeatureId, HalfSection, IsoFit,
+    MAX_ANNOTATIONS, MAX_AUXILIARY_VIEWS, MAX_DETAIL_EXTENT, MAX_DETAIL_VIEWS,
+    MAX_DIMENSION_DECIMALS, MAX_DIMENSION_SET_MEMBERS, MAX_DRAWING_BODIES, MAX_DRAWING_NAME_CHARS,
+    MAX_DRAWINGS, MAX_NOTE_CHARS, MAX_REVISIONS, MAX_SECTION_OFFSET, MAX_SECTION_VIEWS,
+    MAX_TEXT_OFFSET, MAX_VIEW_PLACE, MIN_DETAIL_RADIUS, NoteLeader, Projection, RevisionField,
+    ScaleRatio, SectionExtent, SectionPlace, SectionPlane, SectionView, SetAxis, SheetOrientation,
+    SheetSize, StandardView, SymmetryAxis, VIEW_LETTERS, ViewCrop, drawing_name, note_text,
 };
 use caditor_expression::{EvalError, Expression, ParameterId};
 use caditor_geometry::Point2;
@@ -420,6 +420,29 @@ pub(crate) struct SectionRecord {
     pub place: Lenient<PlaceRecord>,
     #[serde(default)]
     pub reversed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub half: Option<Lenient<HalfRecord>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub(crate) struct HalfRecord {
+    #[serde(default)]
+    pub axis: String,
+    #[serde(default)]
+    pub cut: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<f64>,
+}
+
+fn half_record(half: HalfSection) -> HalfRecord {
+    HalfRecord {
+        axis: half.axis.key().to_owned(),
+        cut: half.cut.key().to_owned(),
+        at: match half.through {
+            AxisPlace::Centre => None,
+            AxisPlace::At(at) => Some(at),
+        },
+    }
 }
 
 fn centre() -> Lenient<PlaceRecord> {
@@ -457,6 +480,10 @@ fn section_record(section: &SectionView) -> SectionRecord {
             SectionPlace::Offset(offset) => place_record(offset),
         }),
         reversed: section.reversed,
+        half: section
+            .extent
+            .half()
+            .map(|half| Lenient::Read(half_record(half))),
     }
 }
 
@@ -778,6 +805,51 @@ fn restored_place(
     }
 }
 
+fn restored_extent(
+    record: Option<&Lenient<HalfRecord>>,
+    label: &str,
+    issues: &mut Vec<String>,
+) -> SectionExtent {
+    let record = match record {
+        None => return SectionExtent::Full,
+        Some(Lenient::Read(record)) => record,
+        Some(Lenient::Unreadable(_)) => {
+            issues.push(format!(
+                "The half section of section {label} could not be read, so it is a full section."
+            ));
+            return SectionExtent::Full;
+        }
+    };
+
+    let axis = SymmetryAxis::from_key(&record.axis).unwrap_or_else(|| {
+        issues.push(format!(
+            "The symmetry line of half section {label} was not understood, so it is vertical."
+        ));
+        SymmetryAxis::Vertical
+    });
+    let cut = CutHalf::from_key(&record.cut).unwrap_or_else(|| {
+        let fallback = CutHalf::default();
+
+        issues.push(format!(
+            "The half of section {label} that is cut was not understood, so it is the {} half.",
+            fallback.name(axis).to_lowercase()
+        ));
+        fallback
+    });
+    let through = match record.at.map(AxisPlace::At) {
+        None => AxisPlace::Centre,
+        Some(at) if at.is_usable() => at,
+        Some(_) => {
+            issues.push(format!(
+                "The symmetry line of half section {label} lay too far out, so it runs through \
+                 the middle of the bodies."
+            ));
+            AxisPlace::Centre
+        }
+    };
+    SectionExtent::Half(HalfSection { axis, through, cut })
+}
+
 fn restored_plane(record: &SectionRecord) -> Option<SectionPlane> {
     if record.plane != SectionPlane::DATUM_KEY {
         return SectionPlane::from_key(&record.plane);
@@ -834,6 +906,7 @@ fn restored_section(
         plane,
         place: restored_place(&record.place, &label, exists, issues),
         reversed: record.reversed,
+        extent: restored_extent(record.half.as_ref(), &label, issues),
     })
 }
 

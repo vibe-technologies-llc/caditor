@@ -11,9 +11,9 @@ use std::{
 
 use caditor_document::{
     AuxiliaryView, DetailView, Drawing, DrawingId, DrawingViewError, DrawnBodies, DrawnView,
-    FeatureId, FeatureResult, ResolvedAuxiliary, ResolvedSection, SectionView, StandardView,
-    ViewCrop, ViewLines, auxiliary_view, cropped_view, detail_view, drawing_view, drawn_bodies,
-    section_view,
+    FeatureId, FeatureResult, ResolvedAuxiliary, ResolvedSection, SectionView, SheetCut,
+    StandardView, ViewCrop, ViewLines, auxiliary_view, cropped_view, detail_view, drawing_view,
+    drawn_bodies, section_view,
 };
 use caditor_geometry::Plane;
 use caditor_kernel::interruptible;
@@ -232,12 +232,12 @@ impl SheetViews {
         })
     }
 
-    pub fn cuts(&self) -> BTreeMap<char, Plane> {
+    pub fn cuts(&self) -> BTreeMap<char, SheetCut> {
         self.finished()
             .filter_map(|(view, lines)| match (view, &lines.section) {
-                (DrawnView::Section(letter), Some(section)) => Some((letter, section.cutting)),
+                (DrawnView::Section(letter), Some(section)) => Some((letter, section.sheet_cut())),
                 (DrawnView::Auxiliary(letter), _) => {
-                    self.faces.get(&letter).map(|face| (letter, *face))
+                    self.faces.get(&letter).map(|face| (letter, (*face).into()))
                 }
                 _ => None,
             })

@@ -625,19 +625,28 @@ pub(crate) fn half_space_solid(
         return Err(HalfSpaceError::Misses);
     }
 
-    let corners = rectangle(&across);
-    let curves: Vec<ProfileCurve> = HALF_SPACE_SIDES
-        .iter()
-        .zip(corners.iter().zip(corners.iter().cycle().skip(1)))
-        .map(|(side, (start, end))| ProfileCurve::line(*side, *start, *end))
-        .collect();
-    let profile = Profile::new(&curves).map_err(HalfSpaceError::Profile)?;
     let extent = if flipped {
         LinearExtent::new(low - margin, 0.0)
     } else {
         LinearExtent::new(0.0, high + margin)
     }
     .map_err(HalfSpaceError::Sweep)?;
+    rectangle_solid(plane, &across, extent, feature)
+}
+
+pub(crate) fn rectangle_solid(
+    plane: &Plane,
+    bounds: &Aabb2,
+    extent: LinearExtent,
+    feature: u64,
+) -> Result<Solid, HalfSpaceError> {
+    let corners = rectangle(bounds);
+    let curves: Vec<ProfileCurve> = HALF_SPACE_SIDES
+        .iter()
+        .zip(corners.iter().zip(corners.iter().cycle().skip(1)))
+        .map(|(side, (start, end))| ProfileCurve::line(*side, *start, *end))
+        .collect();
+    let profile = Profile::new(&curves).map_err(HalfSpaceError::Profile)?;
     extrude(plane, profile.regions(), extent, feature).map_err(HalfSpaceError::Sweep)
 }
 

@@ -11,6 +11,7 @@ use crate::{
         SheetOrientation, SheetSize, StandardView,
     },
     properties::ModelProperties,
+    tolerance,
 };
 
 pub const VIEW_GAP: f64 = 15.0;
@@ -114,6 +115,18 @@ impl TitleFields {
             organisation: properties.organisation.clone(),
             drawing: drawing.name.clone(),
         }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SheetCut {
+    pub plane: Plane,
+    pub half: Option<Plane>,
+}
+
+impl From<Plane> for SheetCut {
+    fn from(plane: Plane) -> Self {
+        Self { plane, half: None }
     }
 }
 
@@ -1136,9 +1149,36 @@ impl Marking<'_> {
     }
 }
 
+struct Trace {
+    through: Point2,
+    along: Vector2,
+    low: f64,
+    high: f64,
+}
+
+impl Trace {
+    fn turn(&self, half: &Plane, frame: &Plane, parent_look: Vector3) -> Option<(f64, bool)> {
+        let normal = half.normal();
+
+        if !tolerance::perpendicular(normal, parent_look) {
+            return None;
+        }
+
+        let toward = Vector2::new(frame.x_axis().dot(normal), frame.y_axis().dot(normal));
+        let facing = self.along.dot(toward);
+
+        if facing.abs() <= STILL {
+            return None;
+        }
+
+        let at = (frame.to_local(half.origin()) - self.through).dot(toward) / facing;
+        Some((at.clamp(self.low, self.high), facing > 0.0))
+    }
+}
+
 fn cutting_line(
     section: &SectionView,
-    cutting: &Plane,
+    cut: &SheetCut,
     parent: &PlacedView,
     bounds: Aabb2,
     marking: &mut Marking<'_>,
@@ -1148,12 +1188,12 @@ fn cutting_line(
     };
     let looking = view.hidden_line_view().ok()?;
     let frame = looking.frame();
-    let normal = cutting.normal();
+    let normal = cut.plane.normal();
 
     let pointing =
         Vector2::new(frame.x_axis().dot(normal), frame.y_axis().dot(normal)).try_normalize()?;
     let along = pointing.perp();
-    let through = frame.to_local(cutting.origin());
+    let through = frame.to_local(cut.plane.origin());
     let (least, most) = (bounds.min(), bounds.max());
 
     let (low, high) = [
@@ -1174,21 +1214,47 @@ fn cutting_line(
 
     let start = parent.on_sheet(through + along * low) - along * CUTTING_OVERSHOOT;
     let end = parent.on_sheet(through + along * high) + along * CUTTING_OVERSHOOT;
+    let trace = Trace {
+        through,
+        along,
+        low,
+        high,
+    };
+    let turn = cut
+        .half
+        .and_then(|half| trace.turn(&half, frame, view.look_and_up().0));
 
-    marking.arrow(start, pointing, section.letter);
-    marking.arrow(end, pointing, section.letter);
+    let Some((at, cut_beyond)) = turn else {
+        marking.arrow(start, pointing, section.letter);
+        marking.arrow(end, pointing, section.letter);
+        return Some(CuttingLine {
+            letter: section.letter,
+            chain: (start, end),
+            ends: [
+                (start, start + along * CUTTING_END),
+                (end, end - along * CUTTING_END),
+            ],
+        });
+    };
+
+    let corner = parent.on_sheet(through + along * at);
+    let leg = (corner, corner - pointing * CUTTING_END);
+    let (outer, inward) = if cut_beyond {
+        (end, -along)
+    } else {
+        (start, along)
+    };
+
+    marking.arrow(outer, pointing, section.letter);
     Some(CuttingLine {
         letter: section.letter,
-        chain: (start, end),
-        ends: [
-            (start, start + along * CUTTING_END),
-            (end, end - along * CUTTING_END),
-        ],
+        chain: (corner, outer),
+        ends: [(outer, outer + inward * CUTTING_END), leg],
     })
 }
 
 struct Cuts<'a> {
-    planes: &'a BTreeMap<char, Plane>,
+    planes: &'a BTreeMap<char, SheetCut>,
     extents: &'a BTreeMap<DrawnView, Aabb2>,
 }
 
@@ -1202,7 +1268,7 @@ fn cutting_lines(
     let mut unmarked = Vec::new();
 
     for section in &drawing.sections {
-        let Some(cutting) = cuts.planes.get(&section.letter) else {
+        let Some(cut) = cuts.planes.get(&section.letter) else {
             continue;
         };
         let parent = DrawnView::Standard(section.parent);
@@ -1211,7 +1277,7 @@ fn cutting_lines(
             .iter()
             .find(|placed| placed.view == parent)
             .zip(cuts.extents.get(&parent))
-            .and_then(|(placed, bounds)| cutting_line(section, cutting, placed, *bounds, marking));
+            .and_then(|(placed, bounds)| cutting_line(section, cut, placed, *bounds, marking));
         match line {
             Some(line) => lines.push(line),
             None => unmarked.push(section.letter),
@@ -1336,7 +1402,7 @@ struct Arranged {
 struct Placing<'a> {
     drawing: &'a Drawing,
     extents: &'a BTreeMap<DrawnView, Aabb2>,
-    cuts: &'a BTreeMap<char, Plane>,
+    cuts: &'a BTreeMap<char, SheetCut>,
     areas: &'a Areas,
 }
 
@@ -1400,9 +1466,11 @@ impl Placing<'_> {
                 .find(|placed| placed.view == DrawnView::Standard(auxiliary.parent))
                 .copied();
 
-            let (Some(parent), Some(face), Some(bounds)) =
-                (parent, self.cuts.get(&letter), self.extents.get(&view))
-            else {
+            let (Some(parent), Some(face), Some(bounds)) = (
+                parent,
+                self.cuts.get(&letter).map(|cut| cut.plane),
+                self.extents.get(&view),
+            ) else {
                 continue;
             };
             let Some(across) = seen_across(auxiliary.parent, face.normal()) else {
@@ -1464,7 +1532,7 @@ impl Placing<'_> {
                 let projectable = self
                     .cuts
                     .get(&auxiliary.letter)
-                    .and_then(|face| seen_across(auxiliary.parent, face.normal()))
+                    .and_then(|cut| seen_across(auxiliary.parent, cut.plane.normal()))
                     .is_some();
 
                 !(parent_drawn && projectable)
@@ -1500,7 +1568,7 @@ fn arrow_off(parent: &PlacedView, standard: StandardView, face: &Plane, across: 
 fn auxiliary_marks(
     drawing: &Drawing,
     arranged: &Arranged,
-    cuts: &BTreeMap<char, Plane>,
+    cuts: &BTreeMap<char, SheetCut>,
     marking: &mut Marking<'_>,
 ) -> Vec<char> {
     let mut unmarked = Vec::new();
@@ -1530,12 +1598,13 @@ fn auxiliary_marks(
             .find(|placed| placed.view == DrawnView::Standard(auxiliary.parent));
         let pointing = cuts
             .get(&letter)
+            .map(|cut| cut.plane)
             .zip(projected)
             .map(|(face, projected)| (face, projected.along * projection_way(drawing.projection)));
 
         match parent.zip(pointing) {
             Some((parent, (face, across))) => {
-                let tip = arrow_off(parent, auxiliary.parent, face, across);
+                let tip = arrow_off(parent, auxiliary.parent, &face, across);
 
                 marking.arrow(tip, -across, letter);
             }
@@ -1549,7 +1618,7 @@ pub fn lay_out_sheet(
     drawing: &Drawing,
     fields: &TitleFields,
     extents: &BTreeMap<DrawnView, Aabb2>,
-    cuts: &BTreeMap<char, Plane>,
+    cuts: &BTreeMap<char, SheetCut>,
 ) -> SheetPlan {
     let (width, height) = sheet_size(drawing.size, drawing.orientation);
 

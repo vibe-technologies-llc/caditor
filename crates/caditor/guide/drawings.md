@@ -44,6 +44,13 @@ are left out, as ISO 128 advises); a drawing holds up to 23.
   until it can.
 - **Look the other way** keeps the bodies on the other side of the plane and looks at them from
   this side.
+- **Half section** cuts only one half of a symmetrical part and shows the other half as seen
+  (ISO 128-50), with no hidden lines in either half: the cut stops at a symmetry line drawn as a
+  thin chain line across the section view. **Symmetry line** runs it up the view (**Vertical**)
+  or across it (**Horizontal**), **Cut half** picks which side is cut (right or left, upper or
+  lower), and **Line through** puts it through the middle of the drawn bodies or at an
+  **Offset**, its distance **Line at** across (or up) the view from the view's origin, which takes
+  units and parameters. A turned part centred on its axis needs nothing more than ticking the box.
 
 The cutting plane is drawn on its view as a thin chain line with thick ends, with arrows pointing
 the way the section is seen and its letter at each arrow (ISO 128-44). The section view stands
@@ -52,7 +59,11 @@ at 45°, 2.5 mm apart on the sheet whatever the scale, and each cut body takes t
 from the one before it, so neighbouring parts read apart (ISO 128-50). The bodies behind the plane
 are drawn as in the other views, but without hidden lines, which sections leave out. A plane that
 crosses none of the bodies says so in the panel. When the view a section is cut on is not on the
-sheet, the panel says its cutting line is not drawn.
+sheet, the panel says its cutting line is not drawn. On a half section whose symmetry line the
+view it is cut on sees as a line (a horizontal symmetry line on the front view of a section along
+YZ, for one), the cutting line runs only from the cut side to the symmetry line, where a thick
+stroke shows it turning along it (ISO 128-44), with a single arrow and letter at its outer end;
+otherwise it runs across the whole view as for a full section.
 
 A section along a datum plane follows the datum: move it, or change what it is placed by, and
 the cut moves with it. When the datum plane is deleted, fails, or is turned so that the view the
@@ -348,7 +359,8 @@ size in millimetres, with every view where the sheet shows it, as:
 - **SVG**, for documents and the web.
 - **DXF**, for other CAD programs, with the outlines on layer `Visible`, hidden lines on a dashed
   layer `Hidden`, section hatching on `Hatching`, cutting lines on a dash-dot layer `Cutting`,
-  centre marks and centrelines on a dash-dot layer `Centre lines`, dimensions (as DXF dimensions,
+  centre marks, centrelines and the symmetry line of a half section on a dash-dot layer
+  `Centre lines`, dimensions (as DXF dimensions,
   their tolerance part of the text, a diameter across a cylinder's outline as a linear one),
   baseline sets (as DXF dimensions), ordinate sets (as lines and values), notes and callouts on
   `Annotations` and the frame, title block and revision table on `Frame`.

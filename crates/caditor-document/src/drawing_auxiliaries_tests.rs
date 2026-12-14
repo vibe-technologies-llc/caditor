@@ -400,7 +400,7 @@ fn an_auxiliary_view_of_a_lost_face_or_body_fails_alone_in_words() {
 fn wedge_sheet(
     wedge: &Wedge,
     drawing: &Drawing,
-) -> (BTreeMap<DrawnView, Aabb2>, BTreeMap<char, Plane>) {
+) -> (BTreeMap<DrawnView, Aabb2>, BTreeMap<char, SheetCut>) {
     let mut extents: BTreeMap<DrawnView, Aabb2> = drawing
         .views
         .iter()
@@ -417,7 +417,7 @@ fn wedge_sheet(
         let (lines, resolved) = auxiliary_lines(wedge, looking).unwrap();
 
         extents.insert(DrawnView::Auxiliary(looking.letter), lines.bounds.unwrap());
-        cuts.insert(looking.letter, resolved.face);
+        cuts.insert(looking.letter, resolved.face.into());
     }
     (extents, cuts)
 }

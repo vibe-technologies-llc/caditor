@@ -1,11 +1,11 @@
 use std::f64::consts::SQRT_2;
 
 use caditor_document::{
-    Annotation, AnnotationId, AxisReference, Clip, Datum, DatumPlane, DetailParent, DetailScale,
-    DimensionMeasure, DrawingDimension, DrawingId, DrawingNote, DrawnView, EdgePoint, EdgeSpot,
-    FeatureKind, MAX_DRAWINGS, NoteLeader, PlaneReference, PlaneRotation, PrincipalAxis,
-    PrincipalPlane, Projection, ResolvedPlace, ScaleRatio, SectionPlace, SectionPlane, SheetPlan,
-    StandardView,
+    Annotation, AnnotationId, AxisPlace, AxisReference, Clip, CutHalf, Datum, DatumPlane,
+    DetailParent, DetailScale, DimensionMeasure, DrawingDimension, DrawingId, DrawingNote,
+    DrawnView, EdgePoint, EdgeSpot, FeatureKind, HalfSection, MAX_DRAWINGS, NoteLeader,
+    PlaneReference, PlaneRotation, PrincipalAxis, PrincipalPlane, Projection, ResolvedPlace,
+    ScaleRatio, SectionExtent, SectionPlace, SectionPlane, SheetPlan, StandardView, SymmetryAxis,
 };
 use caditor_expression::{Expression, Unit};
 use caditor_geometry::{Point2, Vector2, Vector3};
@@ -17,10 +17,11 @@ use super::{Harness, Wheel, drag_screen, extruded_plate, run_from_palette};
 use crate::{
     commands::Command,
     drawings_panel::{
-        ADD_DETAIL, ADD_SECTION, AT_OFFSET, CENTRE, CHOOSE_A_VIEW, CUT_DATUM, DATUM_PLANE,
-        DELETED_DATUM, DISTANCE, EXPORT, LAID_OUT, LEAVE_SHEET_VIEW, NEW, NO_ANNOTATIONS, NO_CROPS,
-        NO_DETAILS, NO_SECTIONS, NONE_YET, RENAME, SHEET_IN_VIEW_NOTE, SHEET_TO_PANEL,
-        SHEET_TO_VIEW, TEXT_OFFSET, WORKING, crop_field_id, detail_field_id, offset_field_id,
+        ADD_DETAIL, ADD_SECTION, AT_OFFSET, CENTRE, CHOOSE_A_VIEW, CUT_DATUM, CUT_HALF,
+        DATUM_PLANE, DELETED_DATUM, DISTANCE, EXPORT, HALF_SECTION, LAID_OUT, LEAVE_SHEET_VIEW,
+        LINE_AT, NEW, NO_ANNOTATIONS, NO_CROPS, NO_DETAILS, NO_SECTIONS, NONE_YET, RENAME,
+        SHEET_IN_VIEW_NOTE, SHEET_TO_PANEL, SHEET_TO_VIEW, SYMMETRY_LINE, TEXT_OFFSET, WORKING,
+        crop_field_id, detail_field_id, offset_field_id, symmetry_field_id,
     },
     model::{Action, NoticeKind},
     sheet_canvas::{MOVE_DOWN, MOVE_LEFT, RESET_POSITION, ZOOM_IN},
@@ -261,6 +262,106 @@ fn a_section_view_is_added_in_the_panel_moved_undoably_and_exported_with_the_she
     harness.frame();
 
     assert_eq!(sections(&harness).len(), 1);
+}
+
+#[test]
+fn a_section_is_made_a_half_section_in_the_panel_its_line_turned_moved_and_undone() {
+    let mut harness = Harness::new();
+
+    extruded_plate(&mut harness);
+    run_from_palette(&mut harness, "New drawing");
+    harness.frame();
+
+    let drawing = harness.document().drawings().drawings[0].id;
+
+    wait_for_views(&mut harness);
+    harness.click(ADD_SECTION);
+    harness.frame();
+    wait_for_views(&mut harness);
+
+    let extent =
+        |harness: &Harness| harness.document().drawing(drawing).unwrap().sections[0].extent;
+    let cut = |harness: &Harness| {
+        let job = harness.workspace.drawings.job(&harness.model).unwrap();
+        let (_, outcome) = job
+            .views
+            .iter()
+            .find(|(placed, _)| placed.view == DrawnView::Section('A'))
+            .unwrap();
+        outcome.as_ref().as_ref().unwrap().section.clone().unwrap()
+    };
+
+    assert_eq!(extent(&harness), SectionExtent::Full);
+    assert!(cut(&harness).symmetry.is_none());
+
+    harness.click(HALF_SECTION);
+    harness.frame();
+    wait_for_views(&mut harness);
+
+    let halved = cut(&harness);
+    let symmetry = halved.symmetry.unwrap();
+
+    assert_eq!(
+        extent(&harness),
+        SectionExtent::Half(HalfSection::default())
+    );
+    assert!(harness.shows(SYMMETRY_LINE) && harness.shows(CUT_HALF));
+    assert!((symmetry.at - 20.0).abs() < 1e-6);
+    assert!(
+        halved
+            .hatching
+            .iter()
+            .flat_map(|region| &region.edges)
+            .all(|(from, to)| from.x >= 20.0 - 1e-6 && to.x >= 20.0 - 1e-6)
+    );
+
+    harness.click(SymmetryAxis::Horizontal.name());
+    harness.frame();
+    harness.click(CutHalf::Low.name(SymmetryAxis::Horizontal));
+    harness.frame();
+
+    assert_eq!(
+        extent(&harness),
+        SectionExtent::Half(HalfSection {
+            axis: SymmetryAxis::Horizontal,
+            through: AxisPlace::Centre,
+            cut: CutHalf::Low,
+        })
+    );
+
+    wait_for_views(&mut harness);
+
+    let centre = cut(&harness).symmetry.unwrap().at;
+
+    harness.click_lowest_button(AT_OFFSET);
+    harness.frame();
+
+    assert_eq!(
+        extent(&harness).half().map(|half| half.through),
+        Some(AxisPlace::At(centre))
+    );
+    assert!(harness.shows(LINE_AT));
+
+    harness.type_into_field(symmetry_field_id(drawing, 'A'), "1 mm");
+
+    assert_eq!(
+        extent(&harness).half().map(|half| half.through),
+        Some(AxisPlace::At(1.0))
+    );
+
+    harness.key(Key::Z, Modifiers::COMMAND);
+    harness.frame();
+
+    assert_eq!(
+        extent(&harness).half().map(|half| half.through),
+        Some(AxisPlace::At(centre))
+    );
+
+    harness.click(HALF_SECTION);
+    harness.frame();
+
+    assert_eq!(extent(&harness), SectionExtent::Full);
+    assert!(!harness.shows(SYMMETRY_LINE));
 }
 
 fn choose_the_datum_plane(harness: &mut Harness) {

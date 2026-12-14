@@ -1,13 +1,14 @@
 use std::{borrow::Cow, collections::BTreeMap};
 
 use caditor_document::{
-    Annotation, AnnotationId, CalloutLine, CentreTarget, DetailParent, DetailScale, DetailView,
-    DimensionDirection, DimensionMeasure, DimensionSetKind, DimensionTolerance, Document, Drawing,
-    DrawingDimension, DrawingId, DrawingScale, DrawingViewError, DrawnView, FIT_GRADES, FeatureId,
-    FitLetter, IsoFit, MAX_DIMENSION_DECIMALS, MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS, MAX_FIT_SIZE,
-    MAX_TEXT_OFFSET, MIN_CROP_SIZE, MIN_DETAIL_RADIUS, Projection, ScaleRatio, SectionPlace,
-    SectionPlane, SectionView, SheetOrientation, SheetPlan, SheetSize, StandardView, TitleFields,
-    Transaction, ValuePlaces, ViewCrop, callout_lines, callout_texts, deviation_text,
+    Annotation, AnnotationId, AxisPlace, CalloutLine, CentreTarget, CutHalf, DetailParent,
+    DetailScale, DetailView, DimensionDirection, DimensionMeasure, DimensionSetKind,
+    DimensionTolerance, Document, Drawing, DrawingDimension, DrawingId, DrawingScale,
+    DrawingViewError, DrawnView, FIT_GRADES, FeatureId, FitLetter, HalfSection, IsoFit,
+    MAX_DIMENSION_DECIMALS, MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS, MAX_FIT_SIZE, MAX_TEXT_OFFSET,
+    MIN_CROP_SIZE, MIN_DETAIL_RADIUS, Projection, ScaleRatio, SectionExtent, SectionPlace,
+    SectionPlane, SectionView, SheetOrientation, SheetPlan, SheetSize, StandardView, SymmetryAxis,
+    TitleFields, Transaction, ValuePlaces, ViewCrop, callout_lines, callout_texts, deviation_text,
     dimension_problem, edge_on_datums, lay_out_sheet,
 };
 use caditor_expression::{Dimension, Expression, format_decimals};
@@ -70,6 +71,11 @@ pub const CENTRE: &str = "Centre";
 pub const AT_OFFSET: &str = "Offset";
 pub const DISTANCE: &str = "Distance";
 pub const LOOK_BACK: &str = "Look the other way";
+pub const HALF_SECTION: &str = "Half section";
+pub const SYMMETRY_LINE: &str = "Symmetry line";
+pub const CUT_HALF: &str = "Cut half";
+pub const LINE_THROUGH: &str = "Line through";
+pub const LINE_AT: &str = "Line at";
 pub const NO_SECTIONS: &str = "A section view cuts the bodies along a plane seen as a line in \
                                one of the views, and shows the cut faces hatched.";
 pub const DETAIL_VIEWS: &str = "Detail views";
@@ -993,12 +999,141 @@ fn section_datum_row(
     }
 }
 
+fn half_rows(
+    ui: &mut Ui,
+    model: &Model,
+    drawing: DrawingId,
+    section: &SectionView,
+    axis_at: Option<f64>,
+    edit: &SectionEdit<'_>,
+    actions: &mut Vec<Action>,
+) {
+    let letter = section.letter;
+
+    let Some(half) = section.extent.half() else {
+        return;
+    };
+    let set = |label: &str, actions: &mut Vec<Action>, changed: HalfSection| {
+        edit(label, actions, &|section| {
+            section.extent = SectionExtent::Half(changed);
+        });
+    };
+
+    widgets::property(ui, SYMMETRY_LINE, |ui| {
+        let choices = [
+            (
+                SymmetryAxis::Vertical.name(),
+                "The symmetry line runs up the section view",
+            ),
+            (
+                SymmetryAxis::Horizontal.name(),
+                "The symmetry line runs across the section view",
+            ),
+        ];
+        let selected = usize::from(half.axis == SymmetryAxis::Horizontal);
+
+        if let Some(index) = widgets::segmented(ui, &choices, selected)
+            && let Some(axis) = SymmetryAxis::ALL.get(index).copied()
+        {
+            set(
+                "Turn the symmetry line",
+                actions,
+                HalfSection {
+                    axis,
+                    through: AxisPlace::Centre,
+                    ..half
+                },
+            );
+        }
+    });
+    widgets::property(ui, CUT_HALF, |ui| {
+        let hovers = CutHalf::ALL.map(|cut| {
+            format!(
+                "Cut the {} half and show the other as seen",
+                cut.name(half.axis).to_lowercase()
+            )
+        });
+        let choices: Vec<(&str, &str)> = CutHalf::ALL
+            .iter()
+            .zip(&hovers)
+            .map(|(cut, hover)| (cut.name(half.axis), hover.as_str()))
+            .collect();
+        let selected = usize::from(half.cut == CutHalf::Low);
+
+        if let Some(index) = widgets::segmented(ui, &choices, selected)
+            && let Some(cut) = CutHalf::ALL.get(index).copied()
+        {
+            set("Cut the other half", actions, HalfSection { cut, ..half });
+        }
+    });
+    widgets::property(ui, LINE_THROUGH, |ui| {
+        let choices = [
+            (CENTRE, "Through the middle of the drawn bodies"),
+            (AT_OFFSET, "At a distance from the view's origin"),
+        ];
+        let selected = usize::from(matches!(half.through, AxisPlace::At(_)));
+
+        match widgets::segmented(ui, &choices, selected) {
+            Some(0) => set(
+                "Put the symmetry line through the centre",
+                actions,
+                HalfSection {
+                    through: AxisPlace::Centre,
+                    ..half
+                },
+            ),
+            Some(1) => set(
+                "Move the symmetry line",
+                actions,
+                HalfSection {
+                    through: AxisPlace::At(axis_at.unwrap_or(0.0)),
+                    ..half
+                },
+            ),
+            _ => {}
+        }
+    });
+    if let AxisPlace::At(at) = half.through {
+        let across = match half.axis {
+            SymmetryAxis::Vertical => "across",
+            SymmetryAxis::Horizontal => "up",
+        };
+        let hover = format!(
+            "How far {across} the section view the symmetry line stands from its origin; units \
+             and parameters may be typed"
+        );
+
+        if let Some(moved) = length_row(
+            ui,
+            model,
+            symmetry_field_id(drawing, letter),
+            LINE_AT,
+            at,
+            false,
+            &hover,
+        ) {
+            set(
+                "Move the symmetry line",
+                actions,
+                HalfSection {
+                    through: AxisPlace::At(moved),
+                    ..half
+                },
+            );
+        }
+    }
+}
+
+pub fn symmetry_field_id(drawing: DrawingId, letter: char) -> Id {
+    Id::unique(("drawing-section-symmetry", drawing.raw(), letter))
+}
+
 fn section_settings(
     ui: &mut Ui,
     model: &Model,
     drawing: DrawingId,
     section: &SectionView,
-    cut_at: Option<f64>,
+    (cut_at, axis_at): (Option<f64>, Option<f64>),
     actions: &mut Vec<Action>,
 ) {
     let letter = section.letter;
@@ -1065,13 +1200,40 @@ fn section_settings(
         }
     });
 
-    let mut reversed = section.reversed;
-    if widgets::checkbox(ui, &mut reversed, LOOK_BACK)
-        .on_hover_text("Keep the other side of the plane and look at it from this side")
-        .changed()
-    {
-        edit("Turn section view", actions, &|section| {
-            section.reversed = reversed;
+    ui.horizontal_wrapped(|ui| {
+        let mut reversed = section.reversed;
+
+        if widgets::checkbox(ui, &mut reversed, LOOK_BACK)
+            .on_hover_text("Keep the other side of the plane and look at it from this side")
+            .changed()
+        {
+            edit("Turn section view", actions, &|section| {
+                section.reversed = reversed;
+            });
+        }
+
+        let mut halved = section.extent.half().is_some();
+        if widgets::checkbox(ui, &mut halved, HALF_SECTION)
+            .on_hover_text("Cut one half up to a symmetry line and show the other half as seen")
+            .changed()
+        {
+            let (label, extent) = if halved {
+                (
+                    "Make a half section",
+                    SectionExtent::Half(HalfSection::default()),
+                )
+            } else {
+                ("Make a full section", SectionExtent::Full)
+            };
+
+            edit(label, actions, &|section| {
+                section.extent = extent;
+            });
+        }
+    });
+    if section.extent.half().is_some() {
+        widgets::properties(ui, ("drawing-section-half", drawing.raw(), letter), |ui| {
+            half_rows(ui, model, drawing, section, axis_at, &edit, actions);
         });
     }
 }
@@ -1125,14 +1287,22 @@ fn sections_rows(
         });
 
         let reference = section.reference(model.document(), model.evaluation()).ok();
-        let cut_at = cuts
-            .get(&letter)
-            .zip(reference)
-            .map(|(cutting, reference)| {
-                (cutting.origin() - reference.origin()).dot(reference.normal())
-            });
+        let cut_at = cuts.get(&letter).zip(reference).map(|(cut, reference)| {
+            (cut.plane.origin() - reference.origin()).dot(reference.normal())
+        });
+        let axis_at = sheet
+            .outcome(DrawnView::Section(letter))
+            .and_then(|outcome| {
+                outcome
+                    .as_ref()
+                    .as_ref()
+                    .ok()
+                    .and_then(|lines| lines.section.as_ref())
+                    .and_then(|cut| cut.symmetry)
+            })
+            .map(|symmetry| symmetry.at);
 
-        section_settings(ui, model, drawing.id, section, cut_at, actions);
+        section_settings(ui, model, drawing.id, section, (cut_at, axis_at), actions);
     }
     ui.add_space(SPACE_S);
 

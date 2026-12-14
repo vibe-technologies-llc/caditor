@@ -3145,6 +3145,7 @@ fn a_section_view_is_written_hatched_with_its_cutting_line_on_its_parent() {
         plane: caditor_document::SectionPlane::Yz,
         place: caditor_document::SectionPlace::offset(20.0),
         reversed: false,
+        extent: caditor_document::SectionExtent::Full,
     }];
 
     let lines = sheet_lines(&drawing, &[&block, &pin]);
@@ -3156,7 +3157,7 @@ fn a_section_view_is_written_hatched_with_its_cutting_line_on_its_parent() {
         .iter()
         .filter_map(|lines| match (lines.view, &lines.section) {
             (caditor_document::DrawnView::Section(letter), Some(section)) => {
-                Some((letter, section.cutting))
+                Some((letter, section.sheet_cut()))
             }
             _ => None,
         })
@@ -3217,6 +3218,100 @@ fn a_section_view_is_written_hatched_with_its_cutting_line_on_its_parent() {
 }
 
 #[test]
+fn a_half_section_is_written_hatched_on_its_cut_half_with_its_symmetry_line_as_a_centre_line() {
+    let block = block();
+    let mut drawing = caditor_document::Drawing::new(
+        caditor_document::DrawingId::from_raw(0),
+        "Half section".to_owned(),
+    );
+
+    drawing.sections = vec![caditor_document::SectionView {
+        letter: 'A',
+        parent: caditor_document::StandardView::Front,
+        plane: caditor_document::SectionPlane::Yz,
+        place: caditor_document::SectionPlace::offset(20.0),
+        reversed: false,
+        extent: caditor_document::SectionExtent::Half(caditor_document::HalfSection::default()),
+    }];
+
+    let lines = sheet_lines(&drawing, &[&block]);
+    let extents = lines
+        .iter()
+        .filter_map(|lines| Some((lines.view, lines.bounds?)))
+        .collect();
+    let cuts = lines
+        .iter()
+        .filter_map(|lines| match (lines.view, &lines.section) {
+            (caditor_document::DrawnView::Section(letter), Some(section)) => {
+                Some((letter, section.sheet_cut()))
+            }
+            _ => None,
+        })
+        .collect();
+
+    let plan = caditor_document::lay_out_sheet(
+        &drawing,
+        &caditor_document::TitleFields::default(),
+        &extents,
+        &cuts,
+    );
+    let views: Vec<SheetView<'_>> = plan
+        .views
+        .iter()
+        .filter_map(|placed| {
+            Some(SheetView {
+                placed: *placed,
+                lines: lines.iter().find(|lines| lines.view == placed.view)?,
+            })
+        })
+        .collect();
+    let section = views
+        .iter()
+        .find(|view| view.placed.view == caditor_document::DrawnView::Section('A'))
+        .unwrap();
+    let axis_x = section.placed.on_sheet(Point2::new(10.0, 0.0)).x;
+
+    let (figure, exported) = super::drawing_sheet::sheet_figure(&plan, &views, true);
+    let on = |wanted: Layer| {
+        figure
+            .shapes
+            .iter()
+            .filter(move |(layer, _)| *layer == wanted)
+            .filter_map(|(_, shape)| match shape {
+                Shape::Line(from, to) => Some((*from, *to)),
+                _ => None,
+            })
+    };
+    let centre: Vec<(Point2, Point2)> = on(Layer::Centre).collect();
+    let hatching: Vec<(Point2, Point2)> = on(Layer::Hatching).collect();
+    let folder = TempDir::new().unwrap();
+    let svg_path = folder.path().join("half.svg");
+
+    export_sheet(
+        &svg_path,
+        &plan,
+        &views,
+        true,
+        SheetFormat::Svg,
+        &CancelToken::never(),
+    )
+    .unwrap();
+
+    let svg = std::fs::read_to_string(&svg_path).unwrap();
+
+    assert_eq!(centre.len(), 1);
+    assert!((centre[0].0.x - axis_x).abs() < 1e-9 && (centre[0].1.x - axis_x).abs() < 1e-9);
+    assert!(exported.hatching > 0);
+    assert!(
+        hatching
+            .iter()
+            .all(|(from, to)| from.x >= axis_x - 1e-9 && to.x >= axis_x - 1e-9)
+    );
+    assert_eq!(plan.cutting.len(), 1);
+    assert!(svg.contains(r#"<g id="Centre lines""#));
+}
+
+#[test]
 fn an_auxiliary_view_is_written_with_its_letter_and_the_arrow_on_its_parent() {
     let (block, pin) = (block(), pin());
 
@@ -3256,7 +3351,7 @@ fn an_auxiliary_view_is_written_with_its_letter_and_the_arrow_on_its_parent() {
         .iter()
         .filter_map(|lines| Some((lines.view, lines.bounds?)))
         .collect();
-    let cuts = BTreeMap::from([('A', resolved.face)]);
+    let cuts = BTreeMap::from([('A', resolved.face.into())]);
 
     let plan = caditor_document::lay_out_sheet(
         &drawing,
@@ -3321,6 +3416,7 @@ fn detail_views_are_written_clipped_with_their_circles_and_labels() {
         plane: caditor_document::SectionPlane::Yz,
         place: caditor_document::SectionPlace::offset(20.0),
         reversed: false,
+        extent: caditor_document::SectionExtent::Full,
     }];
 
     let mut lines = sheet_lines(&drawing, &solids);
@@ -3371,7 +3467,7 @@ fn detail_views_are_written_clipped_with_their_circles_and_labels() {
         .iter()
         .filter_map(|lines| match (lines.view, &lines.section) {
             (caditor_document::DrawnView::Section(letter), Some(section)) => {
-                Some((letter, section.cutting))
+                Some((letter, section.sheet_cut()))
             }
             _ => None,
         })
@@ -3452,7 +3548,7 @@ fn sheet_written(
         .iter()
         .filter_map(|lines| match (lines.view, &lines.section) {
             (caditor_document::DrawnView::Section(letter), Some(section)) => {
-                Some((letter, section.cutting))
+                Some((letter, section.sheet_cut()))
             }
             _ => None,
         })
@@ -3529,6 +3625,7 @@ fn cropped_views_are_written_with_only_what_their_crops_keep() {
         plane: caditor_document::SectionPlane::Yz,
         place: caditor_document::SectionPlace::offset(20.0),
         reversed: false,
+        extent: caditor_document::SectionExtent::Full,
     }];
 
     let whole = sheet_lines(&drawing, &[&block, &pin]);

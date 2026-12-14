@@ -9,6 +9,7 @@ use crate::{
     drawing_dimensions::{
         DIMENSION_TEXT_HEIGHT, DrawnLines, SheetAnnotation, arc_point, text_corners,
     },
+    drawing_sections::drawn_symmetry_line,
     drawing_sheet::{PlacedView, SheetMark, SheetPlan, SheetText},
     drawings::Annotation,
     tally,
@@ -594,10 +595,14 @@ impl Clearance {
             let Some(view_lines) = lines.get(&placed.view) else {
                 continue;
             };
+
             for piece in view_lines.drawn_pieces(hidden) {
                 for segment in piece_segments(piece, placed) {
                     clearance.lines.add(segment, None);
                 }
+            }
+            if let Some(segment) = drawn_symmetry_line(view_lines, placed) {
+                clearance.lines.add(segment, None);
             }
         }
         for cutting in &plan.cutting {

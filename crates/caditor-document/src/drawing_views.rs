@@ -15,7 +15,8 @@ use thiserror::Error;
 use crate::{
     document::{Document, FeatureId},
     drawing_clip::Clip,
-    drawings::{Drawing, DrawnView, StandardView},
+    drawing_sheet::SheetCut,
+    drawings::{Drawing, DrawnView, StandardView, SymmetryAxis},
     recompute::{Evaluation, FeatureResult},
     split::HalfSpaceError,
 };
@@ -109,10 +110,27 @@ pub struct HatchRegion {
     pub angle: f64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SymmetryLine {
+    pub axis: SymmetryAxis,
+    pub at: f64,
+    pub plane: Plane,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct SectionLines {
     pub cutting: Plane,
     pub hatching: Vec<HatchRegion>,
+    pub symmetry: Option<SymmetryLine>,
+}
+
+impl SectionLines {
+    pub fn sheet_cut(&self) -> SheetCut {
+        SheetCut {
+            plane: self.cutting,
+            half: self.symmetry.map(|symmetry| symmetry.plane),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

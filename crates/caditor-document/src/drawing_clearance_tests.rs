@@ -816,6 +816,7 @@ fn sectioned_block() -> Sectioned {
         plane: SectionPlane::Yz,
         place: SectionPlace::Centre,
         reversed: false,
+        extent: SectionExtent::Full,
     }];
 
     let evaluation = evaluate(&document, &mut Recompute::default());
@@ -839,7 +840,7 @@ fn sectioned_plan(sectioned: &Sectioned) -> SheetPlan {
         (front(StandardView::Front), sectioned.front.bounds.unwrap()),
         (section_view, sectioned.section.bounds.unwrap()),
     ]);
-    let cuts = BTreeMap::from([('A', sectioned.section.section.as_ref().unwrap().cutting)]);
+    let cuts = BTreeMap::from([('A', sectioned.section.section.as_ref().unwrap().sheet_cut())]);
     let drawn = DrawnLines::from([
         (front(StandardView::Front), &sectioned.front),
         (section_view, &sectioned.section),

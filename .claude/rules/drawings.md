@@ -4,6 +4,7 @@ paths:
   - "crates/caditor-document/src/drawings_tests.rs"
   - "crates/caditor-document/src/drawing_views.rs"
   - "crates/caditor-document/src/drawing_sections.rs"
+  - "crates/caditor-document/src/drawing_half_sections_tests.rs"
   - "crates/caditor-document/src/drawing_details.rs"
   - "crates/caditor-document/src/drawing_auxiliaries.rs"
   - "crates/caditor-document/src/drawing_auxiliaries_tests.rs"
@@ -90,7 +91,8 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   plane feature of the model), a `place` (`SectionPlace::Centre` of the drawn bodies' box, or
   `Offset`, the plane's distance from its reference along the reference's normal: the origin
   along the axis, or the datum plane's origin along its evaluated normal; an `Expression` of length
-  kept as typed so it follows the parameters it names) and `reversed`. A datum is held by id like
+  kept as typed so it follows the parameters it names), `reversed` and `extent` (`SectionExtent::Full`,
+  the default, or `Half(HalfSection)`, below). A datum is held by id like
   a callout's feature (`Drawings::section_datums`, checked storable and raising the feature
   counter in `set_drawings`), never refused when stored: whether it exists, is a datum plane and is
   seen edge-on depends on the evaluation, so it is found out when the view is worked out, and a
@@ -107,6 +109,15 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   plane equal to YZ or XY is seen as those are; either looks the other way when `reversed`, and
   the kept bodies are on the side it looks toward. `DrawnView` (`Standard`, `Section(letter)`,
   `Detail(letter)` or `Auxiliary(letter)`) keys every drawn view.
+- A `HalfSection` (ISO 128-50) is an `axis` (`SymmetryAxis::Vertical` or `Horizontal` in the
+  section view's own frame), `through` (`AxisPlace::Centre`, the drawn bodies' box centre in that
+  view, or `At(mm)`, the line's coordinate across the view, x for a vertical line and y for a
+  horizontal one, in the view's own model coordinates like a crop) and `cut` (`CutHalf::High`, the
+  right of a vertical line or the upper side of a horizontal one, or `Low`). The symmetry line is
+  this line of the view, never detected from the geometry: the user puts it on the part's axis,
+  and through the centre already is for a part centred in its box. `At` is a plain number checked
+  like a crop's corner (`SectionAxisOutOfRange` past `MAX_DETAIL_EXTENT` or not finite);
+  `Document::scaled` scales it and shifts it by `Rescaler::view_shift` of the section's frame.
 - A `DetailView` is a `letter` (the same `VIEW_LETTERS` pool, so a letter is a section or a detail,
   never both: `ViewLetterRepeated`; at most `MAX_DETAIL_VIEWS`), its `parent` (`DetailParent`: a
   `StandardView`, drawn or not, or a section's letter, which the drawing must have:
@@ -521,6 +532,24 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   `SECTION_CUT`) sampled at the view's tolerance into segments in view coordinates, at
   `HATCH_ANGLES` 45° and 135° alternately per cut body (ISO 128-50 neighbours told apart).
   `drawn_pieces` of a section leaves hidden pieces out whatever the drawing says.
+- A half section (`SectionView::extent` `Half`) removes only the quarter in front of the plane on
+  the cut half: `symmetry_of` resolves the `SymmetryLine` (`axis`, `at` and `plane`, the plane
+  through the line square to the view with its normal toward the cut half; through the centre takes
+  the drawn bodies' box centre in the view), `half_side_of` keeps a body whole when it lies behind
+  the cutting plane or wholly on the seen half and leaves it out when wholly inside the quarter,
+  and the rest lose `removed_quarter`: a box made by `split::rectangle_solid` on a frame at the
+  line on the cutting plane (normal the look, x toward the cut half), reaching from the line past
+  the body across and from the plane past its near side, extruded under `SECTION_CUT`, taken away
+  by a `Difference` boolean. The quarter's cap on the cutting plane is a `StartCap`/`EndCap` face
+  of `SECTION_CUT`, so `is_cut_face` hatches it and nothing on the seen half; its face along the
+  symmetry line is a `Side` face, seen edge-on, and every edge bounding it (`bounds_symmetry_face`)
+  is dropped from the view's pieces, since ISO 128-50 divides the halves by the centre line, not
+  an outline. Hidden lines stay out of both halves as in any section. `SectionLines::symmetry`
+  keeps the line; a detail carries it with its parent's `section`. `drawn_symmetry_line(lines,
+  placed)` is it on the sheet: across the view's `bounds` along the line, `CENTRE_OVERSHOOT` past
+  each end, clipped to a detail's circle or a crop like hatching, none when the line misses the
+  bounds; the canvas draws it chained, export writes it on `Layer::Centre`, and the clearance
+  counts it as a line.
 - `hatch_lines(region, placed)` works on the sheet: lines at the region's angle `HATCH_SPACING`
   (2.5 mm) apart on the sheet whatever the scale (fewer, wider apart, past `MOST_HATCH_LINES`),
   each scan line cut even-odd against the boundary segments (half-open crossings, so a vertex
@@ -559,12 +588,20 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   label rows and gaps are fixed sheet lengths. `Fit` takes the largest preferred ratio at which the
   grid and the column fit (`Grid::fits`, tried from 50:1 down); a chosen ratio that does not fit
   still lays out, with `SheetPlan::fits` false for the app to say so.
-- `lay_out_sheet`'s `cuts` are each finished section's cutting plane by letter. A section's
+- `lay_out_sheet`'s `cuts` are `SheetCut`s by letter (`SectionLines::sheet_cut`: each finished
+  section's cutting `plane` and, for a half section, `half`, the symmetry line's plane; an
+  auxiliary view's face plane converts with `From<Plane>`). A section's
   `CuttingLine` on the parent view (ISO 128-44) runs across the parent's extent
   `CUTTING_OVERSHOOT` past it each way, as a chain line with `CUTTING_END` thick ends; open arrows
   (`SheetMark` lines) touch each end pointing the way the section looks and the letter stands
-  beyond each tail. A section whose parent is not on the sheet (or not yet worked out) is in
-  `SheetPlan::unmarked`.
+  beyond each tail. A half section whose symmetry plane the parent sees edge-on (`Trace::turn`:
+  its normal square to the parent's look) draws only the cut leg: the chain from the turn, where
+  the symmetry plane crosses the cutting line (clamped to the parent's extent), to the overshoot
+  on the cut side, a thick end there and a thick leg of `CUTTING_END` at the turn running along the
+  symmetry plane toward the viewer's side (against the arrows), and one arrow and letter at the
+  outer end. One whose symmetry plane the parent sees face on runs across the whole view as a full
+  section does, since there the cut covers the whole trace. A section whose parent is not on the
+  sheet (or not yet worked out) is in `SheetPlan::unmarked`.
 - `cuts` also carries each finished auxiliary view's face plane by its letter (the letter pool is
   shared, so keys never clash; `cutting_lines` reads only sections'). An auxiliary view whose parent
   is drawn and placed and whose face is still seen across it (`seen_across`: the normal's direction
@@ -639,7 +676,11 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   expression is a plain number, which older readers still read, else `expression` in stored text;
   loading repairs an expression that does not read or names a missing parameter
   (`restore_drawings` is given what exists) to the centre, with a report. The corpus holds
-  `section-views` and (model only) `section-parameter-offsets`.
+  `section-views` and (model only) `section-parameter-offsets`. A half section writes `half`
+  (`axis` and `cut` keys, `at` only when not through the centre), a field written only for one, so
+  a full section's record is what it was before; an older reader drops it and draws a full
+  section. Loading makes an unreadable `half` a full section, an unknown axis vertical, an unknown
+  cut `high` and an unusable `at` the centre, each reported. The corpus holds `half-sections`.
 - `details`: a detail is `letter`, `parent` (`standard` with a view key, or `section` with a
   letter), `centre` as two numbers, `radius` and `scale` (`enlarged` or `ratio`). Loading takes the
   letters the sections left (a repeated or unusable letter takes the next free one), leaves out
@@ -714,7 +755,7 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   `Dimension::more`, drawn in the block, and the DXF text override all of them joined), a note or
   callout as its lines and texts, a baseline set's values each a `Shape::Dimension` like a linear
   dimension, an ordinate set's values as their lines and texts (counted in `dimensions`), and
-  centre marks and centrelines on `Layer::Centre` ("Centre
+  centre marks, centrelines and a half section's symmetry line on `Layer::Centre` ("Centre
   lines", 0.25 mm long-dash-dot like cutting lines, `DASHDOT` in DXF). A lost dimension, centre
   mark or callout is left out and a lost leader not drawn, each counted in `SheetExported::left_out`
   beside `dimensions`, `notes`, `centres` and `callouts`, which the export notice reports. Lines,
@@ -744,7 +785,7 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   drawing). Every setting in the panel is one
   undoable `changing_drawing`; Delete is undoable.
 - `DrawingViews` works out each wanted view (standard, section, detail and auxiliary) on its own
-  `drawing views` thread, keyed by the view (a section by its whole `SectionView` and its resolved
+  `drawing views` thread, keyed by the view (a section by its whole `SectionView`, its extent included, and its resolved
   place, so a parameter edit redoes it and a failing offset is its outcome) and the drawn bodies'
   result `Arc`s, so a view is redone only when a body it draws or its section settings change; a
   newer basis bumps a shared ticket that interrupts the view in flight. A panic becomes `Panicked`.
@@ -765,7 +806,12 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   datum: choosing it cuts through the first, `Offset` 0), Datum (a combo of the offered datums,
   shown for a datum section, "A deleted datum plane" when its datum is gone), Through Centre or
   Offset (switching takes the plane's current place from its reference) with a Distance value field
-  (units and parameters, the value kept), Look the other way and Delete; Add a section view adds
+  (units and parameters, the value kept), Look the other way and Half section (checkboxes on one
+  wrapped line, so a full section's rows are no taller than before) and Delete; a half section adds
+  a second grid (`half_rows`): Symmetry line (Vertical, Horizontal; turning it puts the line back
+  through the centre), Cut half (Right and Left, or Upper and Lower, `CutHalf::name`), Line through
+  (Centre, Offset: switching takes the line's current place from the finished view) and Line at
+  (`length_row`, `symmetry_field_id`), each one undoable `changing_drawing`; Add a section view adds
   one. A section whose cutting line is not drawn (`unmarked`) is a warning callout; one whose datum
   cannot be used is an error callout saying what to do.
 - The panel's Detail views rows set each detail's parent (the drawing's views and its sections,
