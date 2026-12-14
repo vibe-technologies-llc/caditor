@@ -433,7 +433,7 @@ paths:
   faces (the precision alone when the file declares the kernel's resolution, which claims exact
   geometry), the unvalidated body is meshed (`SolidBuilder::unvalidated_mesh`, `SMOOTH`, then
   coarser while `faceted_solids` finds too many faces) and imported as the planar solid
-  `faceted_solids` makes, with a note per body; otherwise the exact refusal stands. A shell
+  `faceted_solids` makes with `FaceFitting::Flat`, with a note per body; otherwise the exact refusal stands. A shell
   Autodesk wrote around separate pieces (a USB-C socket's pins in one closed shell) meshes into
   several closed solids, joined into one body of several lumps (`Solid::joined`, refused when they
   overlap). Every piece must have thickness (three times its volume over its area beyond the

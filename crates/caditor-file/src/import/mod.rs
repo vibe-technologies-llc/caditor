@@ -4,6 +4,8 @@ mod dxf;
 mod entity_tests;
 mod mesh;
 #[cfg(test)]
+mod mesh_cylinder_tests;
+#[cfg(test)]
 pub(crate) mod mesh_tests;
 mod mesh_unit;
 mod model;

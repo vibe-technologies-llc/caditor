@@ -42,7 +42,13 @@ Acrylic (Clear), comes in see-through), their finishes (an appearance named for 
 sheen, such as Steel - Satin, Aluminum - Anodized or Plastic - Matte, comes in with the matching
 [finish](bodies)), and layers; a copy coloured on its own in an assembly keeps its own
 colour, and a body whose faces differ takes the colour most of them share, the others keeping
-theirs. STL, OBJ and 3MF meshes come in as bodies made of flat facets. 3MF files state their unit;
+theirs. STL, OBJ and 3MF meshes come in as bodies whose flat areas are joined into flat faces.
+Round areas (a drilled hole, a boss, a rod, a rounded end) come back as true round faces wherever
+the facets lie on one cylinder within a tolerance taken from the mesh itself (a thousandth of its
+typical edge length, at most 0.05 mm) and meet flat faces square to or along it, so a hole's rim
+takes a fillet and the hole its axis; the report says how many and within what. Other curved areas,
+round strips spanning less than a sixth of a turn and cylinders cut by a slanted face keep their
+facets. 3MF files state their unit;
 STL and OBJ files carry none, so they are read as millimetres unless the size is implausible for
 that (a part 0.05 across, say, is far more likely to be in metres than a twentieth of a
 millimetre, and one tens of thousands across more likely in micrometres). Then a dialog asks

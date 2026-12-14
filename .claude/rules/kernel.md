@@ -385,6 +385,30 @@ paths:
   corner on a straight edge between two such faces is left out, so a box imports with 12 edges.
   More than `MAX_FACETED_FACES` faces in all is refused. `FacetedSolids::sources` lists, per solid
   and face, the input triangles it was made of (hole-closing fans have none).
+- A corner is snapped by solving for its move from where it lies, not for its position, since the
+  weighted system is nearly singular for a corner on one plane alone (a cap's fan centre) and
+  Cramer's rule lost a ten-thousandth of the coordinates to cancellation, so a slanted rod's caps
+  never joined (`a_rod_lying_on_a_slant_becomes_one_round_face_between_two_flat_caps`).
+- `FaceFitting::Cylinders` (mesh import; the STEP reader's facet fallback takes `Flat`) also
+  rebuilds round faces (`faceted/cylinder.rs`, least squares in `cylinder_fit.rs`). The tolerance
+  (`FacetedSolids::fit_tolerance`) is a thousandth of the median edge length, at most 0.05 mm and
+  at least the coordinate noise. From each planar region, edge-joined regions turning at most 30.5°
+  from the one they join are grown while every corner stays within the tolerance of one cylinder
+  (axis first from the normals, then a five-parameter Gauss-Newton fit, refitted per candidate up to
+  16 regions and then on each quarter's growth) and every normal within 5° of square to its axis;
+  a region spanning under 60° round its axis stays faceted, and a 30° turn limit keeps octagons
+  and cubes flat. A cylinder is built only when its boundary is two whole rims (a ring) or one loop
+  alternating rims and rulings, every neighbour a joined plane square to or along its axis, no
+  corner shared by a third face; then the rim planes of cylinders sharing one get one direction (an
+  area-weighted mean), planes along an axis are turned square to it, and a plane within the
+  tolerance of tangent fixes the circle (the fit constrained by tangent planes already fixed) or
+  is moved onto it, each refused if a corner would leave the tolerance. A ring gets a seam at its
+  lowest vertex, carried along a ruling to the nearest vertex of the other rim; a patch is framed
+  from the middle of its span so it never crosses the frame's seam. Corners go where the ruling in
+  the line plane meets the rim plane; rims become circle edges, rulings line edges. A cylinder
+  whose region fails assembly or validation (blamed faces and their cylinder neighbours, every
+  cylinder when no blame reaches one) is left faceted and the shell rebuilt, counted in
+  `unbuilt_cylinders`; `cylinders` counts those built.
 
 ## Measuring (`measure/`)
 

@@ -3,8 +3,8 @@ use std::{path::Path, rc::Rc};
 use caditor_document::{CancelToken, Import};
 use caditor_geometry::Point3;
 use caditor_kernel::{
-    FacetedError, Interrupted, MAX_FILLED_HOLE_EDGES, MeshRepairs, TriangleMesh, check_interrupt,
-    faceted_solids, interruptible,
+    FaceFitting, FacetedError, FacetedSolids, Interrupted, MAX_FILLED_HOLE_EDGES, MeshRepairs,
+    TriangleMesh, check_interrupt, faceted_solids, interruptible,
 };
 
 use crate::{
@@ -125,7 +125,7 @@ pub fn parse_mesh_in(
         Some(reading) => (reading.scale(mesh), vec![reading.note()]),
         None => (mesh, Vec::new()),
     };
-    let built = faceted_solids(&mesh).map_err(|error| match error {
+    let built = faceted_solids(&mesh, FaceFitting::Cylinders).map_err(|error| match error {
         FacetedError::NoTriangles => ImportError::DamagedMesh(format),
         FacetedError::NotClosed { open_edges } => ImportError::MeshNotClosed { open_edges },
         FacetedError::TooDetailed { faces } => ImportError::MeshTooDetailed { faces },
@@ -139,6 +139,7 @@ pub fn parse_mesh_in(
 
     notes.extend(reading_notes);
     notes.extend(repair_notes(&built.repairs));
+    notes.extend(cylinder_notes(&built));
 
     let name = if name.is_empty() { "Mesh" } else { name };
     let mut bodies = Vec::with_capacity(built.solids.len());
@@ -172,6 +173,45 @@ pub fn parse_mesh_in(
         notes,
         unit,
     })
+}
+
+fn cylinder_notes(built: &FacetedSolids) -> Vec<String> {
+    let within = millimetres(built.fit_tolerance);
+    let mut notes = Vec::new();
+
+    match built.cylinders {
+        0 => {}
+        1 => notes.push(format!(
+            "1 round face was rebuilt as an exact cylinder, its corners lying within {within} \
+             of it."
+        )),
+        many => notes.push(format!(
+            "{many} round faces were rebuilt as exact cylinders, their corners lying within \
+             {within} of them."
+        )),
+    }
+    match built.unbuilt_cylinders {
+        0 => {}
+        1 => notes.push(
+            "1 round face keeps its facets, since it meets faces other than flat ones square to \
+             or along its axis, or could not be joined to them exactly."
+                .to_owned(),
+        ),
+        many => notes.push(format!(
+            "{many} round faces keep their facets, since they meet faces other than flat ones \
+             square to or along their axes, or could not be joined to them exactly."
+        )),
+    }
+    notes
+}
+
+fn millimetres(value: f64) -> String {
+    let decimals = if value > 0.0 && value.is_finite() {
+        (1.0 - value.log10().floor()).clamp(0.0, 9.0) as usize
+    } else {
+        0
+    };
+    format!("{value:.decimals$} mm")
 }
 
 fn repair_notes(repairs: &MeshRepairs) -> Vec<String> {

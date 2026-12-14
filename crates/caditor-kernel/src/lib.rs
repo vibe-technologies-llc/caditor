@@ -75,8 +75,8 @@ pub use crate::{
     enclose::{Bounds, Enclosure, EnclosureError, enclose_faces},
     error::GeometryError,
     faceted::{
-        FaceMesh, FacetedError, FacetedSolids, MAX_FACETED_FACES, MAX_FILLED_HOLE_EDGES,
-        MeshRepairs, TriangleMesh, faceted_solids,
+        FaceFitting, FaceMesh, FacetedError, FacetedSolids, MAX_FACETED_FACES,
+        MAX_FILLED_HOLE_EDGES, MeshRepairs, TriangleMesh, faceted_solids,
     },
     fan_out::{HelperThreads, available_threads},
     hidden_lines::{

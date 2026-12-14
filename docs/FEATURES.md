@@ -162,15 +162,20 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Mesh import and export
 
-- [medium · hard] Mesh import (STL, OBJ, 3MF) repairs simple defects and joins flat areas into
-  planar faces, but curved areas stay faceted, a sealed hollow is filled, non-manifold edges and
-  gaps of more than `MAX_FILLED_HOLE_EDGES` edges lose their whole shell, and a mesh of more than
-  `MAX_FACETED_FACES` faces after joining (most scans and organic prints) is refused. An imported
-  solid is stored as STEP text like any import, and the source mesh is not kept. What remains:
-  - Rebuild real faces: group triangles into regions and recognise planes, cylinders, cones,
-    spheres and tori within a tolerance the import chooses from the mesh's own noise (adjustable
-    with a live preview), fit splines to what remains, and join them into a B-rep whose faces and
-    edges are named, so a flat side takes a sketch, a hole edge a fillet and a bore its axis.
+- [medium · hard] Mesh import (STL, OBJ, 3MF) repairs simple defects, joins flat areas into
+  planar faces and rebuilds cylinders whose every boundary is with flat faces square to or along
+  their axis, but other curved areas stay faceted, a sealed hollow is filled, non-manifold edges
+  and gaps of more than `MAX_FILLED_HOLE_EDGES` edges lose their whole shell, and a mesh of more
+  than `MAX_FACETED_FACES` faces after joining (most scans and organic prints) is refused. An
+  imported solid is stored as STEP text like any import, and the source mesh is not kept. What
+  remains:
+  - Rebuild the other real faces: recognise cones, spheres and tori, and cylinders meeting slanted
+    or curved faces (elliptical rims, cylinder against cylinder, a ring whose rim has corners),
+    within a tolerance the import chooses from the mesh's own noise and adjustable with a live
+    preview (cylinders take a thousandth of the median edge length today, planes only coordinate
+    noise, so a noisy mesh's flat areas stay faceted and its cylinders with them), fit splines to
+    what remains, and join them into a B-rep whose faces and edges are named, so a flat side takes
+    a sketch and a sphere its centre.
   - Fall back gracefully: what cannot be fitted stays faceted but still part of a valid solid that
     booleans, shells and direct edits (Modelling) accept, so the import never fails as a
     whole over a bad region.

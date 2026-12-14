@@ -6,9 +6,9 @@ use std::{
 use caditor_expression::format_decimals;
 use caditor_geometry::{Aabb, Plane, Point2, Point3, Vector3, larger};
 use caditor_kernel::{
-    BSpline, BuildError, Circle, CrossingCheck, Curve, EdgeId, FaceId, FaceMesh, FacetedError,
-    IntersectionCurve, Interval, LINEAR_RESOLUTION, Line, MeshQuality, PlaneSurface, Sense,
-    ShellId, Solid, SolidBuilder, Surface, TriangleMesh, VertexId, faceted_solids,
+    BSpline, BuildError, Circle, CrossingCheck, Curve, EdgeId, FaceFitting, FaceId, FaceMesh,
+    FacetedError, IntersectionCurve, Interval, LINEAR_RESOLUTION, Line, MeshQuality, PlaneSurface,
+    Sense, ShellId, Solid, SolidBuilder, Surface, TriangleMesh, VertexId, faceted_solids,
     mass_properties_tessellating,
 };
 
@@ -2011,7 +2011,7 @@ fn facets(builder: &SolidBuilder, lost: Option<&[BTreeSet<EdgeId>]>) -> Result<F
                 holes_kept: 0,
             },
         };
-        match faceted_solids(&mesh) {
+        match faceted_solids(&mesh, FaceFitting::Flat) {
             Ok(built) if built.solids.is_empty() => return Err(Fault::NotOneSolid),
             Ok(mut built) => {
                 let solid = match built.solids.len() {

@@ -79,7 +79,7 @@ fn counts(solid: &Solid) -> (usize, usize, usize) {
 
 #[test]
 fn a_triangulated_cube_becomes_six_square_faces() {
-    let built = faceted_solids(&cube()).unwrap();
+    let built = faceted_solids(&cube(), FaceFitting::Flat).unwrap();
 
     let [solid] = built.solids.as_slice() else {
         panic!("expected one solid, found {}", built.solids.len());
@@ -97,7 +97,7 @@ fn each_face_lists_the_triangles_it_was_made_of() {
 
     mesh.triangles.insert(0, [0, 0, 1]);
 
-    let built = faceted_solids(&mesh).unwrap();
+    let built = faceted_solids(&mesh, FaceFitting::Flat).unwrap();
 
     let [solid] = built.solids.as_slice() else {
         panic!("expected one solid, found {}", built.solids.len());
@@ -133,7 +133,7 @@ fn a_triangle_soup_is_welded_and_an_inside_out_one_turned_around() {
         triangle.swap(1, 2);
     }
 
-    let built = faceted_solids(&inverted).unwrap();
+    let built = faceted_solids(&inverted, FaceFitting::Flat).unwrap();
 
     assert_eq!(built.repairs.welded, 36 - 8);
     assert_eq!(built.repairs.inverted_shells, 1);
@@ -158,7 +158,7 @@ fn copies_of_a_corner_closer_than_the_resolution_are_welded_whatever_the_cells()
         nudged.positions[*index] = corner + Vector3::X * (step as f64 * 2e-7);
     }
 
-    let built = faceted_solids(&nudged).unwrap();
+    let built = faceted_solids(&nudged, FaceFitting::Flat).unwrap();
 
     assert!(copies.len() > 2);
     assert_eq!(built.repairs.welded, 36 - 8);
@@ -212,11 +212,11 @@ fn a_shared_mesh_whose_sliver_welding_would_pinch_is_welded_only_along_its_edges
     let mesh = cube_with_top(&points, &top);
 
     assert!(matches!(
-        faceted_welded(&mesh, Welding::Near),
+        faceted_welded(&mesh, Welding::Near, FaceFitting::Flat),
         Err(FacetedError::NotClosed { .. })
     ));
 
-    let built = faceted_solids(&mesh).unwrap();
+    let built = faceted_solids(&mesh, FaceFitting::Flat).unwrap();
 
     let [solid] = built.solids.as_slice() else {
         panic!("expected one solid");
@@ -288,7 +288,7 @@ fn triangles_against_their_neighbours_are_flipped_and_degenerate_ones_dropped() 
     mesh.triangles.push([0, 0, 1]);
     mesh.triangles.push(mesh.triangles[0]);
 
-    let built = faceted_solids(&mesh).unwrap();
+    let built = faceted_solids(&mesh, FaceFitting::Flat).unwrap();
 
     assert_eq!(built.repairs.flipped, 1);
     assert_eq!(built.repairs.degenerate, 1);
@@ -302,7 +302,7 @@ fn a_small_hole_is_closed_and_a_mesh_without_any_closed_part_is_refused() {
 
     holed.triangles.remove(5);
 
-    let built = faceted_solids(&holed).unwrap();
+    let built = faceted_solids(&holed, FaceFitting::Flat).unwrap();
 
     assert_eq!(built.repairs.filled_holes, 1);
     assert!((volume(&built.solids[0]) - 1000.0).abs() < 1e-6);
@@ -318,11 +318,11 @@ fn a_small_hole_is_closed_and_a_mesh_without_any_closed_part_is_refused() {
     };
 
     assert!(matches!(
-        faceted_solids(&sheet),
+        faceted_solids(&sheet, FaceFitting::Flat),
         Err(FacetedError::NotClosed { .. })
     ));
     assert_eq!(
-        faceted_solids(&TriangleMesh::default()),
+        faceted_solids(&TriangleMesh::default(), FaceFitting::Flat),
         Err(FacetedError::NoTriangles)
     );
 }
@@ -339,7 +339,10 @@ fn a_mesh_reaching_past_the_largest_size_is_refused_rather_than_welded_into_a_po
         triangles: vec![[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]],
     };
 
-    assert_eq!(faceted_solids(&far), Err(FacetedError::TooFar));
+    assert_eq!(
+        faceted_solids(&far, FaceFitting::Flat),
+        Err(FacetedError::TooFar)
+    );
 }
 
 #[test]
@@ -364,7 +367,7 @@ fn a_point_splitting_a_straight_edge_is_left_out_of_the_solid() {
         [middle, 1, 5],
     ]);
 
-    let built = faceted_solids(&mesh).unwrap();
+    let built = faceted_solids(&mesh, FaceFitting::Flat).unwrap();
 
     assert_eq!(counts(&built.solids[0]), (6, 12, 8));
 }
@@ -402,7 +405,7 @@ fn prism(sides: usize, radius: f64, height: f64, offset: Vector3) -> TriangleMes
 
 #[test]
 fn a_faceted_cylinder_keeps_one_face_per_flat_side_and_two_caps() {
-    let built = faceted_solids(&prism(32, 5.0, 8.0, Vector3::ZERO)).unwrap();
+    let built = faceted_solids(&prism(32, 5.0, 8.0, Vector3::ZERO), FaceFitting::Flat).unwrap();
 
     let [solid] = built.solids.as_slice() else {
         panic!("expected one solid");
@@ -430,7 +433,7 @@ fn separate_shells_become_separate_solids_and_a_sealed_hollow_is_left_out() {
             .map(|triangle| triangle.map(|corner| corner + shift)),
     );
 
-    let built = faceted_solids(&two).unwrap();
+    let built = faceted_solids(&two, FaceFitting::Flat).unwrap();
 
     assert_eq!(built.solids.len(), 2);
 
@@ -450,7 +453,7 @@ fn separate_shells_become_separate_solids_and_a_sealed_hollow_is_left_out() {
             .map(|triangle| triangle.map(|corner| corner + shift)),
     );
 
-    let built = faceted_solids(&hollow).unwrap();
+    let built = faceted_solids(&hollow, FaceFitting::Flat).unwrap();
 
     assert_eq!(built.solids.len(), 1);
     assert_eq!(built.repairs.sealed_voids, 1);
@@ -474,7 +477,7 @@ fn a_tilted_block_read_at_single_precision_is_snapped_onto_its_planes() {
         triangles: block.triangles,
     };
 
-    let built = faceted_solids(&rounded).unwrap();
+    let built = faceted_solids(&rounded, FaceFitting::Flat).unwrap();
 
     let [solid] = built.solids.as_slice() else {
         panic!("expected one solid");
@@ -487,7 +490,7 @@ fn a_tilted_block_read_at_single_precision_is_snapped_onto_its_planes() {
 
 #[test]
 fn a_mesh_of_thousands_of_faces_builds() {
-    let built = faceted_solids(&prism(1500, 40.0, 10.0, Vector3::ZERO)).unwrap();
+    let built = faceted_solids(&prism(1500, 40.0, 10.0, Vector3::ZERO), FaceFitting::Flat).unwrap();
 
     assert_eq!(built.faces, 1502);
 }
