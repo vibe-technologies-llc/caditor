@@ -432,38 +432,75 @@ paths:
   (a whole ball, with none, takes Z). A facet's normal may stray from the surface's at its
   centroid by 5° plus the tilt its corners allow (the sagitta across its longest span over its
   height, so the slivers of a tessellated pole pass), and no facet spans more than 30.5° round
-  the axis unless it surrounds it. A torus or sphere needs at least 12 regions; the regions of a
-  growth that ends without one are not seeds again for that kind.
-- A cylinder is built only when its boundary is two whole rims (a ring) or one loop alternating
-  rims and rulings; a cone or torus only as a ring; a sphere as a ring, a cap (one rim, closing at
-  a pole on its axis) or a whole ball. Every neighbour is a joined plane square to or along its
-  axis or, across a whole rim, a recognised round about an axis within 5° of its own, no corner
-  shared by a third face. A round whose coaxial neighbour is not itself classified is dropped with
-  it. Then the rim planes of rounds sharing one, or joined across a rim, get one direction (an
-  area-weighted mean; the rounds' axes when the group has no rim plane, a capsule), planes along
-  an axis are turned square to it, and a plane within the tolerance of tangent fixes the circle
-  (the fit constrained by tangent planes already fixed) or is moved onto it, each refused if a
-  corner would leave the tolerance. A lone cylinder is settled as a circle in that direction;
-  other rounds joined across rims share one axis line, fitted together (one centre, a radius per
+  the axis unless it surrounds it, nor more than 30.5° round the tube (else a fillet's long first
+  strip and a corner's pole slivers fit a torus together). A torus or sphere needs at least 12
+  regions; the regions of a growth that ends without one are not seeds again for that kind, and a
+  torus growth that turns out spherical spends every region the sphere holds, flooded from its
+  members, so a filleted box's eight corners are not each reseeded from every facet. A sphere
+  whose boundary loops give no axis (a corner where three fillets meet) is partial and takes any
+  axis square to the mean direction from its centre to its points.
+- A round is built when its boundary is two whole rims (a ring), for a whole sphere one rim
+  closing at a pole on its axis (a cap) or none (a ball), or one loop of chains each shared with
+  one neighbour, every chain starting at a corner that the round, that neighbour and the one
+  before touch, every other vertex touched by the round and that neighbour alone (a patch, a
+  round stopping short of a full turn). A patch alternates rims and lines, at least four chains
+  winding zero times round its axis. A rim is a plane square to the axis or a round about an axis
+  within 5° of its own (joined); a line is a plane along the axis whose shared vertices lie on one
+  meridian (for a cone any plane through a ruling) or a link. A link ties a cylinder or cone to a
+  partial sphere (a rim on the cylinder or cone, the sphere's centre on its axis) or to a torus
+  whose axis is within 5° of square to its own (a line on the torus, its tube's meridian arc, and
+  a rim on the cylinder at the height of the torus axis): a fillet round a rounded corner running
+  into the straight fillets beside it. A partial sphere's one loop (`Boundary::Circles`) may meet
+  only joined planes and linked cylinders or cones. A round whose joined or linked round is not
+  itself classified is dropped with it, until nothing changes. Before classifying, `untangled`
+  moves the triangles that growth gave the wrong side of a link: the plane square to the
+  cylinder or cone axis through the sphere's centre, or through where it crosses the torus axis,
+  parts the two, and a triangle on the other's side whose corners the other round holds goes to
+  it, splitting the planar region it was in; the graph is then rebuilt.
+- Then the rim planes of rounds sharing one, or joined across a rim, get one direction (an
+  area-weighted mean; the rounds' axes when the group has no rim plane, a capsule), and planes
+  along an axis are turned square to it. A lone cylinder with neither rim nor joined round (a
+  box's edge fillet, bounded by two side planes and two links) waits for the other groups and
+  takes the direction two of its line planes cross along. Rounds tied by links share one radius
+  (`held_radii`, the mean of each cylinder's radius and each torus's or sphere's tube weighted by
+  points), held as an equality in their fits, so a corner sphere and the fillets round it meet on
+  whole circles. A plane within the tolerance of tangent fixes the circle (the fit constrained by
+  tangent planes already fixed, and the held radius) or is moved onto it, each refused if a corner
+  would leave the tolerance. A lone cylinder is settled as a circle in that direction; other
+  rounds joined across rims share one axis line, fitted together (one centre, a radius per
   cylinder, a radius and slope per cone, a height and radius per sphere, a ring radius, height and
-  tube per torus), and stand or fall together. A torus within twice the tolerance of tangent to a
-  rim plane, or a torus or sphere to a cylinder or cone across a rim, after that fit, is fitted
-  again with each such tangency an equality (Lagrange multipliers), so a fillet meets its
-  neighbours exactly. Where two meet in the meridian half-plane (`meridian::meet`), lines meet
-  where their radii agree, and an arc meets a line, a level or another arc at the crossing
-  nearest the rim's corners, or at the foot of its centre when it misses by under a tenth of
-  `LINEAR_RESOLUTION` (a tangency fitted exactly); refused if a corner on it lies more than twice
-  the tolerance away. A ring gets a seam at its
-  lowest vertex, or at a vertex a round joined to it has already placed, carried to the nearest
-  unplaced vertex of the other rim (along a ruling, or for a torus or sphere along the meridian
-  arc of its tube that covers the face's corners), so a shared rim keeps one vertex when both
-  seams meet it; a cap's seam runs from a rim vertex to a pole vertex and a ball's from pole to
-  pole, each used twice by its face as `revolve` does. A patch is framed from the middle of its
-  span so it never crosses the frame's seam. Corners go where the ruling in the line plane meets
-  the rim plane; rims become circle edges, rulings line edges. A round whose region fails
-  assembly or validation (blamed faces and their round neighbours, every round when no blame
-  reaches one) is left faceted and the shell rebuilt, counted in `unbuilt_rounds` with those grown
-  but not built; `cylinders`, `cones`, `spheres` and `tori` count those built.
+  tube per torus, with held radii and tangent line planes of cylinders as constraint rows), and
+  stand or fall together. A partial sphere is then centred on the point nearest its linked rounds'
+  axes, refused when any misses it by more than a tenth of `LINEAR_RESOLUTION`. A cone's ruling
+  plane is turned through its apex (both apexes when two cones share it) and onto the tangent
+  plane touching its cone, a torus's meridian plane is moved onto the torus axis, each refused
+  with its rounds if a corner would leave the tolerance. A torus within twice the tolerance of
+  tangent to a rim plane, or a torus or sphere to a cylinder or cone across a rim, after that fit,
+  is fitted again with each such tangency an equality (Lagrange multipliers), so a fillet meets
+  its neighbours exactly. Where two coaxial rounds meet in the meridian half-plane
+  (`meridian::meet`), lines meet where their radii agree, and an arc meets a line, a level or
+  another arc at the crossing nearest the rim's corners, or at the foot of its centre when it
+  misses by under a tenth of `LINEAR_RESOLUTION` (a tangency fitted exactly); refused if a corner
+  on it lies more than twice the tolerance away. Sets tied by links stand or fall together.
+- A ring gets a seam at its lowest vertex, or at a vertex a round joined to it has already
+  placed, carried to the nearest unplaced vertex of the other rim (along a ruling, or for a torus
+  or sphere along the meridian arc of its tube that covers the face's corners), so a shared rim
+  keeps one vertex when both seams meet it; a cap's seam runs from a rim vertex to a pole vertex
+  and a ball's from pole to pole, each used twice by its face as `revolve` does. A patch is framed
+  from the middle of its span so it never crosses the frame's seam. Its corners lie on the rim's
+  circle at the angle round the axis where the line meets it: where the line plane cuts the
+  circle (for a cone where its tangent plane touches), or for a link where the other round's axis
+  crosses. A partial sphere's corners lie where the circles of its two neighbours meet on it (a
+  plane's section, a linked round's rim). `plane_meeting` and `meeting_circle` give the edges: a
+  sphere meets any plane in its section and a linked round on that round's rim; a plane through a
+  cone's apex meets it in a ruling line, otherwise a plane whose normal lies within 60° of a
+  cylinder's or cone's axis meets it in a circle and any other in a line; a torus meets its meridian plane in a tube arc and a linked
+  cylinder or cone on the rim through where their axes cross. A circle edge is framed from the
+  round's own frame when it lies square to the axis, otherwise from its first vertex. A round
+  whose region fails assembly or validation (blamed faces and their round neighbours, every
+  round when no blame reaches one) is left faceted and the shell rebuilt, counted in
+  `unbuilt_rounds` with those grown but not built; `cylinders`, `cones`, `spheres` and `tori`
+  count those built.
 
 ## Measuring (`measure/`)
 

@@ -163,19 +163,20 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 ## Mesh import and export
 
 - [medium · hard] Mesh import (STL, OBJ, 3MF) repairs simple defects, joins flat areas into
-  planar faces and rebuilds cylinders, cones, tori and spheres whose every boundary is with flat
-  faces square to or along their axis or, all the way round, with a coaxial round face (cones and
-  tori only as whole rings, spheres as whole rings, caps closing at a pole or whole balls), but
-  other curved areas stay faceted, a sealed hollow is filled, non-manifold edges
-  and gaps of more than `MAX_FILLED_HOLE_EDGES` edges lose their whole shell, and a mesh of more
-  than `MAX_FACETED_FACES` faces after joining (most scans and organic prints) is refused. An
-  imported solid is stored as STEP text like any import, and the source mesh is not kept. What
-  remains:
-  - Rebuild the other real faces: cones, tori and spheres that stop short of a full turn, cones
-    ending in a point, a torus closing on its axis or with no boundary (a whole ring), and
-    rounds meeting slanted or curved faces (elliptical rims,
+  planar faces and rebuilds cylinders, cones, tori and spheres, whole or stopping short of a full
+  turn, whose every boundary is a circle about their axis or a line or arc along it shared with a
+  flat face or another round face (a fillet round a rounded corner as a quarter torus, a chamfer
+  round it as part of a cone, three fillets meeting in a sphere octant), but other curved areas
+  stay faceted, a sealed hollow is filled, non-manifold edges and gaps of more than
+  `MAX_FILLED_HOLE_EDGES` edges lose their whole shell, and a mesh of more than
+  `MAX_FACETED_FACES` faces after joining (most scans and organic prints) is refused. An imported
+  solid is stored as STEP text like any import, and the source mesh is not kept. What remains:
+  - Rebuild the other real faces: cones ending in a point, a torus closing on its axis or with
+    no boundary (a whole ring), and rounds meeting slanted or curved faces (elliptical rims,
     cylinder against cylinder across their axes, a fillet along an edge that is not a circle
-    about one axis, a ring whose rim has corners), within a tolerance the import chooses from the
+    about one axis, a ring whose rim has corners, a coarse mesh's corner where a flat side, its
+    chamfer, a cylinder and a cone all meet, whose separate fits miss that point by a few
+    hundredths of the kernel's resolution), within a tolerance the import chooses from the
     mesh's own noise and adjustable with a live preview (rounds take a thousandth of the median
     edge length today, planes only coordinate noise, so a noisy mesh's flat areas stay faceted
     and its round faces with them),

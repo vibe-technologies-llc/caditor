@@ -332,7 +332,9 @@ paths:
   file; what the kernel repaired or left out becomes import-report notes, and `round_notes` says
   how many round faces were rebuilt, as how many exact cylinders, cones, spheres and tori (only
   the kinds present, listed in that order), and the tolerance their corners hold to (two
-  significant figures), and how many fitted one of them but kept their facets. A corner that is not a finite number is damage
+  significant figures), and how many fitted one of them but kept their facets, since they meet a
+  slanted or curved face away from their rims or could not be joined exactly; whole and partial
+  rounds count alike (a filleted box reads as 12 cylinders and 8 spheres). A corner that is not a finite number is damage
   (`DamagedMesh`), and one past the kernel's `MAX_SIZE` is `MeshTooFar`. Failures are their own
   `ImportError` variants (`DamagedMesh`, `ModelTooManyElements`, `ModelPlacesTooMuch`,
   `MissingModelPart`, `ModelPartOutsidePackage`, `ComponentCycle`, `MeshNotClosed`,

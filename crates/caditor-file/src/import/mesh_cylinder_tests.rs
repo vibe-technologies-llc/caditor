@@ -3,7 +3,8 @@ use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI, TAU};
 use caditor_document::{CancelToken, ModelProperties};
 use caditor_geometry::{Plane, Point2, Point3, Vector2, Vector3};
 use caditor_kernel::{
-    AngularExtent, Axis2, Curve, Profile, ProfileCurve, Selection, Solid, Surface, revolve,
+    AngularExtent, Axis2, BlendShape, Curve, LinearExtent, Profile, ProfileCurve, Selection, Solid,
+    Surface, blend, extrude, revolve,
 };
 use tempfile::TempDir;
 
@@ -373,10 +374,14 @@ fn turned(outline: &[(f64, f64)]) -> Solid {
 }
 
 fn exported_and_read_back(part: &Solid) -> ModelImport {
+    exported_at(part, MeshResolution::Fine)
+}
+
+fn exported_at(part: &Solid, resolution: MeshResolution) -> ModelImport {
     let dir = TempDir::new().unwrap();
     let path = dir.path().join("turned.stl");
     let options = MeshOptions {
-        resolution: MeshResolution::Fine,
+        resolution,
         ..MeshOptions::default()
     };
 
@@ -524,6 +529,144 @@ fn an_stl_pin_with_a_round_end_comes_in_with_an_exact_sphere_and_says_so() {
     assert!(
         imported.notes.iter().any(|note| note
             .starts_with("2 round faces were rebuilt as 1 exact cylinder and 1 exact sphere")),
+        "{:?}",
+        imported.notes
+    );
+}
+
+fn extruded(curves: &[ProfileCurve], height: f64) -> Solid {
+    let regions = Profile::new(curves)
+        .unwrap()
+        .select(&Selection::EvenDepth)
+        .unwrap();
+
+    extrude(
+        &Plane::XY,
+        &regions,
+        LinearExtent::one_side(height).unwrap(),
+        1,
+    )
+    .unwrap()
+}
+
+fn noted(imported: &ModelImport, start: &str) -> bool {
+    imported.notes.iter().any(|note| note.starts_with(start))
+}
+
+#[test]
+fn a_filleted_box_exported_as_stl_comes_back_with_a_cylinder_per_edge_and_a_sphere_per_corner() {
+    let point = Point2::new;
+    let corners = [
+        point(0.0, 0.0),
+        point(30.0, 0.0),
+        point(30.0, 20.0),
+        point(0.0, 20.0),
+    ];
+    let sides: Vec<ProfileCurve> = (0..4)
+        .map(|side| ProfileCurve::line(side as u64, corners[side], corners[(side + 1) % 4]))
+        .collect();
+    let block = extruded(&sides, 10.0);
+    let edges: Vec<_> = block.edges().map(|(id, _)| id).collect();
+
+    let part = blend(&block, &edges, BlendShape::Fillet { radius: 2.0 }, 2).unwrap();
+
+    let imported = exported_at(&part, MeshResolution::Standard);
+    let solid = only(&imported);
+
+    let radii = round_faces(solid);
+    let balls = sphere_faces(solid);
+    let exact = 5168.0 + 608.0 * PI / 3.0;
+
+    assert_eq!(solid.faces().count(), 26, "{:?}", imported.notes);
+    assert_eq!(radii.len(), 12);
+    assert!(radii.iter().all(|radius| (radius - 2.0).abs() < 1e-3));
+    assert_eq!(balls.len(), 8);
+    assert!(balls.iter().all(|radius| (radius - 2.0).abs() < 1e-3));
+    assert!((volume(solid) - exact).abs() < 0.05);
+    assert!(
+        noted(
+            &imported,
+            "20 round faces were rebuilt as 12 exact cylinders and 8 exact spheres"
+        ),
+        "{:?}",
+        imported.notes
+    );
+}
+
+fn rounded_plate(shape: BlendShape) -> Solid {
+    let point = Point2::new;
+    let plate = extruded(
+        &[
+            ProfileCurve::line(0, point(6.0, 0.0), point(34.0, 0.0)),
+            ProfileCurve::arc(1, point(34.0, 6.0), point(34.0, 0.0), point(40.0, 6.0)),
+            ProfileCurve::line(2, point(40.0, 6.0), point(40.0, 24.0)),
+            ProfileCurve::arc(3, point(34.0, 24.0), point(40.0, 24.0), point(34.0, 30.0)),
+            ProfileCurve::line(4, point(34.0, 30.0), point(6.0, 30.0)),
+            ProfileCurve::arc(5, point(6.0, 24.0), point(6.0, 30.0), point(0.0, 24.0)),
+            ProfileCurve::line(6, point(0.0, 24.0), point(0.0, 6.0)),
+            ProfileCurve::arc(7, point(6.0, 6.0), point(0.0, 6.0), point(6.0, 0.0)),
+        ],
+        8.0,
+    );
+    let top: Vec<_> = plate
+        .edges()
+        .filter(|(_, edge)| (edge.curve().point(edge.interval().middle()).z - 8.0).abs() < 1e-9)
+        .map(|(id, _)| id)
+        .collect();
+
+    blend(&plate, &top, shape, 2).unwrap()
+}
+
+#[test]
+fn a_rounded_plate_with_filleted_top_edges_exported_as_stl_comes_back_with_a_quarter_torus_per_corner()
+ {
+    let part = rounded_plate(BlendShape::Fillet { radius: 2.0 });
+
+    let imported = exported_and_read_back(&part);
+    let solid = only(&imported);
+
+    let fillets = torus_faces(solid);
+
+    assert_eq!(solid.faces().count(), 18, "{:?}", imported.notes);
+    assert_eq!(round_faces(solid).len(), 8);
+    assert_eq!(fillets.len(), 4);
+    assert!(
+        fillets
+            .iter()
+            .all(|(ring, tube)| (ring - 4.0).abs() < 1e-3 && (tube - 2.0).abs() < 1e-3),
+        "{fillets:?}"
+    );
+    assert!((volume(solid) - volume(&part)).abs() < 0.05);
+    assert!(
+        noted(
+            &imported,
+            "12 round faces were rebuilt as 8 exact cylinders and 4 exact tori"
+        ),
+        "{:?}",
+        imported.notes
+    );
+}
+
+#[test]
+fn a_rounded_plate_with_chamfered_top_edges_exported_as_stl_comes_back_with_a_partial_cone_per_corner()
+ {
+    let part = rounded_plate(BlendShape::Chamfer { distance: 2.0 });
+
+    let imported = exported_at(&part, MeshResolution::Standard);
+    let solid = only(&imported);
+
+    let cones = cone_faces(solid);
+
+    assert_eq!(solid.faces().count(), 18, "{:?}", imported.notes);
+    assert_eq!(round_faces(solid).len(), 4);
+    assert_eq!(cones.len(), 4);
+    assert!(cones.iter().all(|angle| (angle - FRAC_PI_4).abs() < 1e-3));
+    assert!((volume(solid) - volume(&part)).abs() < 0.05);
+    assert!(
+        noted(
+            &imported,
+            "8 round faces were rebuilt as 4 exact cylinders and 4 exact cones"
+        ),
         "{:?}",
         imported.notes
     );

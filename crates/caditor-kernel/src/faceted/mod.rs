@@ -3,6 +3,8 @@ mod cone_tests;
 #[cfg(test)]
 mod cylinder_tests;
 mod meridian;
+#[cfg(test)]
+mod partial_tests;
 mod round;
 mod round_fit;
 #[cfg(test)]
@@ -19,7 +21,10 @@ use caditor_geometry::{Aabb, Maths, Plane, Point2, Point3, Vector3, larger};
 use thiserror::Error;
 
 use self::{
-    round::{Round, Rounded, Seam, fit_tolerance, meet_circle, plane_circle, rounded, wrapped},
+    round::{
+        Meeting, Round, Rounded, Seam, fit_tolerance, meeting_circle, plane_meeting, rounded,
+        wrapped,
+    },
     round_fit::Form,
 };
 use crate::{
@@ -44,6 +49,7 @@ const COLLINEAR_FRACTION: f64 = 1e-9;
 const MERGE_ATTEMPTS: usize = 8;
 const VOID_VOLUME_FRACTION: f64 = 1e-12;
 const RECOGNITION_REACH: usize = 16;
+const AXIS_ALIGNED: f64 = 1e-9;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TriangleMesh {
@@ -1130,31 +1136,9 @@ fn layout(
             }
         }
 
-        let summed: Vector3 = members
-            .iter()
-            .filter_map(|index| triangles.get(*index))
-            .map(|triangle| area_vector(positions, *triangle))
-            .sum();
-        let fitted = summed.normalize_or_zero();
-        let corners: BTreeSet<usize> = members
-            .iter()
-            .filter_map(|index| triangles.get(*index))
-            .flatten()
-            .copied()
-            .collect();
-
-        let offset = corners
-            .iter()
-            .map(|corner| fitted.dot(point(positions, *corner)))
-            .sum::<f64>()
-            / corners.len().max(1) as f64;
-
         regions.push(Region {
+            fit: planar_fit(positions, triangles, &members),
             triangles: members,
-            fit: Fit::Plane {
-                normal: fitted,
-                offset,
-            },
         });
     }
     Layout {
@@ -1163,6 +1147,29 @@ fn layout(
         placed: BTreeMap::new(),
         seams: BTreeSet::new(),
     }
+}
+
+fn planar_fit(positions: &[Point3], triangles: &[[usize; 3]], members: &[usize]) -> Fit {
+    let summed: Vector3 = members
+        .iter()
+        .filter_map(|index| triangles.get(*index))
+        .map(|triangle| area_vector(positions, *triangle))
+        .sum();
+    let normal = summed.normalize_or_zero();
+    let corners: BTreeSet<usize> = members
+        .iter()
+        .filter_map(|index| triangles.get(*index))
+        .flatten()
+        .copied()
+        .collect();
+
+    let offset = corners
+        .iter()
+        .map(|corner| normal.dot(point(positions, *corner)))
+        .sum::<f64>()
+        / corners.len().max(1) as f64;
+
+    Fit::Plane { normal, offset }
 }
 
 fn snap(
@@ -1357,29 +1364,53 @@ impl Assembler<'_> {
         let axis = round.frame.normal();
         let near = point(self.positions, start);
 
-        let (center, radius) = match &self.layout.regions.get(rim_region)?.fit {
-            Fit::Plane { normal, offset } => {
-                if normal.dot(axis).abs() <= 0.5 {
-                    return self.builder.line_edge(from, to).ok();
+        let meeting = match &self.layout.regions.get(rim_region)?.fit {
+            Fit::Plane { normal, offset } => plane_meeting(round, (*normal, *offset), near)?,
+            Fit::Round(other) => {
+                let (center, normal, radius) =
+                    meeting_circle((&round.fit(), round.form), (&other.fit(), other.form), near)?;
+
+                Meeting::Circle {
+                    center,
+                    normal,
+                    radius,
                 }
-                plane_circle(&round.fit(), (*normal, *offset), near)?
             }
-            Fit::Round(other) => meet_circle(&round.fit(), &other.fit(), near)?,
         };
+        let Meeting::Circle {
+            center,
+            normal,
+            radius,
+        } = meeting
+        else {
+            return self.builder.line_edge(from, to).ok();
+        };
+
+        let reference = if normal.cross(axis).length() <= AXIS_ALIGNED {
+            round.frame.x_axis()
+        } else {
+            near - center
+        };
+        let base = Plane::with_x_axis(center, normal, reference)?;
         let angle = |frame: &Plane, vertex: usize| {
             let local = frame.to_local(point(self.positions, vertex));
             local.y.atan2_libm(local.x)
         };
+
         let swept: f64 = key
             .windows(2)
             .filter_map(|pair| match pair {
-                [a, b] => Some(wrapped(angle(&round.frame, *b) - angle(&round.frame, *a))),
+                [a, b] => Some(wrapped(angle(&base, *b) - angle(&base, *a))),
                 _ => None,
             })
             .sum();
-        let turning = if swept >= 0.0 { axis } else { -axis };
+        let turning = if swept >= 0.0 {
+            base.normal()
+        } else {
+            -base.normal()
+        };
 
-        let frame = Plane::from_frame(center, turning, round.frame.x_axis())?;
+        let frame = Plane::from_frame(center, turning, base.x_axis())?;
         let interval = if start == end {
             (swept.abs() > PI).then_some(Interval::FULL_TURN)?
         } else {

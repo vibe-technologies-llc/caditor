@@ -138,6 +138,31 @@ pub(super) struct TangentLine {
     pub offset: f64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Held {
+    pub round: usize,
+    pub value: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Touching {
+    pub round: usize,
+    pub line: TangentLine,
+}
+
+#[derive(Clone, Copy, Default)]
+pub(super) struct Bounds<'a> {
+    pub tangencies: &'a [Tangency],
+    pub lines: &'a [Touching],
+    pub held: &'a [Held],
+}
+
+impl Bounds<'_> {
+    pub fn is_empty(&self) -> bool {
+        self.tangencies.is_empty() && self.lines.is_empty() && self.held.is_empty()
+    }
+}
+
 pub(super) struct Coaxial<'a> {
     pub points: &'a [Point3],
     pub form: Form,
@@ -884,11 +909,62 @@ fn tangency_row(
     Some((row, value))
 }
 
+fn line_row(
+    touching: &Touching,
+    rounds: &[Coaxial],
+    columns: &[usize],
+    profiles: &[Profile],
+    center: Point2,
+    size: usize,
+) -> Option<(Vec<f64>, f64)> {
+    let form = rounds.get(touching.round)?.form;
+    let start = *columns.get(touching.round)?;
+    let profile = profiles.get(touching.round)?;
+    let line = touching.line;
+
+    if form != Form::Cylinder {
+        return None;
+    }
+
+    let mut row = vec![0.0; size];
+
+    *row.get_mut(0)? = line.normal.x;
+    *row.get_mut(1)? = line.normal.y;
+    *row.get_mut(column(form, start, Unknown::Radius)?)? = line.side;
+
+    Some((
+        row,
+        line.normal.dot(center) + line.side * profile.radius - line.offset,
+    ))
+}
+
+fn held_row(
+    held: &Held,
+    rounds: &[Coaxial],
+    columns: &[usize],
+    profiles: &[Profile],
+    size: usize,
+) -> Option<(Vec<f64>, f64)> {
+    let form = rounds.get(held.round)?.form;
+    let start = *columns.get(held.round)?;
+    let profile = profiles.get(held.round)?;
+
+    let (unknown, current) = match form {
+        Form::Cylinder => (Unknown::Radius, profile.radius),
+        Form::Torus | Form::Sphere => (Unknown::Tube, profile.tube),
+        Form::Cone => return None,
+    };
+    let mut row = vec![0.0; size];
+
+    *row.get_mut(column(form, start, unknown)?)? = 1.0;
+    Some((row, current - held.value))
+}
+
 pub(super) fn coaxial_within(
     frame: &Plane,
     start: Point2,
     rounds: &[Coaxial],
-    tangencies: &[Tangency],
+    bounds: Bounds,
 ) -> Option<(Point2, Vec<Meridian>)> {
     let mut columns = Vec::with_capacity(rounds.len());
     let mut size = 2;
@@ -921,12 +997,25 @@ pub(super) fn coaxial_within(
             }
         }
 
-        let step = if tangencies.is_empty() {
+        let step = if bounds.is_empty() {
             damped_solve(size, normal, gradient)?
         } else {
-            let constraints = tangencies
+            let tangent = bounds
+                .tangencies
                 .iter()
-                .map(|tangency| tangency_row(tangency, rounds, &columns, &profiles, size))
+                .map(|tangency| tangency_row(tangency, rounds, &columns, &profiles, size));
+            let lines = bounds
+                .lines
+                .iter()
+                .map(|line| line_row(line, rounds, &columns, &profiles, center, size));
+            let held = bounds
+                .held
+                .iter()
+                .map(|held| held_row(held, rounds, &columns, &profiles, size));
+
+            let constraints = tangent
+                .chain(lines)
+                .chain(held)
                 .collect::<Option<Vec<_>>>()?;
 
             constrained_solve(size, normal, gradient, &constraints)?
@@ -1027,12 +1116,15 @@ pub(super) fn circle_within(
     points: &[Point2],
     tangents: &[TangentLine],
     start: (Point2, f64),
+    held: Option<f64>,
 ) -> Option<(Point2, f64)> {
-    if tangents.len() > 3 {
+    let holding = usize::from(held.is_some());
+
+    if tangents.len() + holding > 3 {
         return None;
     }
 
-    let size = 3 + tangents.len();
+    let size = 3 + tangents.len() + holding;
     let (mut center, mut radius) = start;
 
     for _ in 0..FITTING_STEPS {
@@ -1083,6 +1175,19 @@ pub(super) fn circle_within(
             }
             if let Some(slot) = right.get_mut(row) {
                 *slot = missing;
+            }
+        }
+        if let Some(value) = held {
+            let row = 3 + tangents.len();
+
+            if let Some(slot) = system.get_mut(row * size + 2) {
+                *slot = 1.0;
+            }
+            if let Some(slot) = system.get_mut(2 * size + row) {
+                *slot = 1.0;
+            }
+            if let Some(slot) = right.get_mut(row) {
+                *slot = value - radius;
             }
         }
 

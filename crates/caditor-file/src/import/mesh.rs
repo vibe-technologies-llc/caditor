@@ -216,15 +216,13 @@ fn round_notes(built: &FacetedSolids) -> Vec<String> {
     match built.unbuilt_rounds {
         0 => {}
         1 => notes.push(
-            "1 round face keeps its facets, since it meets faces other than flat ones square to \
-             or along its axis and round ones about the same axis, or could not be joined to \
-             them exactly."
+            "1 round face keeps its facets, since it meets a slanted or curved face away from its \
+             rims, or could not be joined to its neighbours exactly."
                 .to_owned(),
         ),
         many => notes.push(format!(
-            "{many} round faces keep their facets, since they meet faces other than flat ones \
-             square to or along their axes and round ones about the same axes, or could not be \
-             joined to them exactly."
+            "{many} round faces keep their facets, since they meet slanted or curved faces away \
+             from their rims, or could not be joined to their neighbours exactly."
         )),
     }
     notes

@@ -8,20 +8,22 @@ use caditor_geometry::{Maths, Plane, Point2, Point3, Vector3};
 use super::{
     Fit, Layout, Region, area_vector, edge_users, half_edges,
     meridian::{Meridian, meet},
-    point,
+    planar_fit, point,
     round_fit::{
-        Coaxial, FacetLine, Form, RoundFit, Tangency, TangentLine, Toward, axis_of_lines,
-        axis_of_normals, circle_within, coaxial_within, cone_axis_of_normals, fit_round,
-        fit_sphere, fit_torus, off_one_circle, plane_normal, refined,
+        Bounds, Coaxial, FacetLine, Form, Held, RoundFit, Tangency, TangentLine, Touching, Toward,
+        axis_of_lines, axis_of_normals, circle_within, coaxial_within, cone_axis_of_normals,
+        fit_round, fit_sphere, fit_torus, off_one_circle, plane_normal, refined,
     },
 };
 use crate::{
     curve::Circle,
     error::GeometryError,
     interrupt::{self, Interrupted},
+    intersect::solve_dense,
     interval::Interval,
     sense::Sense,
     surface::{Cone, Cylinder, Sphere, Surface, Torus},
+    tolerance::LINEAR_RESOLUTION,
 };
 
 const FIT_FRACTION: f64 = 1e-3;
@@ -42,6 +44,8 @@ const MIN_ARC_REGIONS: usize = 12;
 const PLANE_AXES: usize = 2;
 const ARC_ATTEMPT_EVERY: usize = 2;
 const MIN_NORMAL_SCATTER: f64 = 4.0 * FIT_FRACTION;
+const BALL_REACH: f64 = 0.1 * LINEAR_RESOLUTION;
+const COAXIAL_COSINE: f64 = 1.0 - 1e-12;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Seam {
@@ -148,6 +152,101 @@ pub(super) fn plane_circle(
     )?;
 
     Some((fit.origin + fit.axis * met.y, met.x))
+}
+
+fn about(sphere: &RoundFit, axis: Vector3) -> RoundFit {
+    RoundFit {
+        origin: sphere.origin,
+        axis,
+        radius: 0.0,
+        slope: 0.0,
+        tube: sphere.tube,
+    }
+}
+
+fn crossing(straight: &RoundFit, torus: &RoundFit) -> Option<(Point3, f64)> {
+    let mixed = straight.axis.dot(torus.axis);
+    let apart = straight.origin - torus.origin;
+
+    let denominator = 1.0 - mixed * mixed;
+    let along = (mixed * torus.axis.dot(apart) - straight.axis.dot(apart)) / denominator;
+
+    (along.is_finite() && denominator > PERPENDICULAR_SLACK).then(|| {
+        (
+            straight.origin + straight.axis * along,
+            straight.radius_at(along),
+        )
+    })
+}
+
+pub(super) enum Meeting {
+    Line,
+    Circle {
+        center: Point3,
+        normal: Vector3,
+        radius: f64,
+    },
+}
+
+pub(super) fn meeting_circle(
+    (first, first_form): (&RoundFit, Form),
+    (second, second_form): (&RoundFit, Form),
+    near: Point3,
+) -> Option<(Point3, Vector3, f64)> {
+    if first.axis.dot(second.axis).abs() >= COAXIAL_COSINE {
+        return meet_circle(first, second, near)
+            .map(|(center, radius)| (center, first.axis, radius));
+    }
+
+    let (straight, other, other_form) = match (first_form, second_form) {
+        (Form::Sphere, Form::Sphere) => return None,
+        (_, Form::Sphere) | (Form::Cylinder | Form::Cone, Form::Torus) => {
+            (first, second, second_form)
+        }
+        (Form::Sphere, _) | (Form::Torus, Form::Cylinder | Form::Cone) => {
+            (second, first, first_form)
+        }
+        _ => return None,
+    };
+
+    let (center, radius) = match other_form {
+        Form::Sphere => meet_circle(straight, &about(other, straight.axis), near)?,
+        _ => crossing(straight, other)?,
+    };
+
+    Some((center, straight.axis, radius))
+}
+
+pub(super) fn plane_meeting(round: &Round, plane: (Vector3, f64), near: Point3) -> Option<Meeting> {
+    let fit = round.fit();
+    let tilt = plane.0.dot(fit.axis).abs();
+    let circle = |(center, radius): (Point3, f64), normal: Vector3| Meeting::Circle {
+        center,
+        normal,
+        radius,
+    };
+
+    match round.form {
+        Form::Sphere if tilt < COAXIAL_COSINE => {
+            section(&fit, plane).map(|found| circle(found, plane.0))
+        }
+        Form::Cone
+            if apex(&fit).is_some_and(|apex| (plane.0.dot(apex) - plane.1).abs() <= BALL_REACH) =>
+        {
+            Some(Meeting::Line)
+        }
+        _ if tilt > 0.5 => plane_circle(&fit, plane, near).map(|found| circle(found, fit.axis)),
+        Form::Cylinder | Form::Cone => Some(Meeting::Line),
+        Form::Torus => {
+            let radial = fit.radial(near).try_normalize()?;
+
+            Some(circle(
+                (fit.origin + radial * fit.radius, fit.tube),
+                plane.0,
+            ))
+        }
+        Form::Sphere => None,
+    }
 }
 
 fn circle_distance(point: Point3, (center, radius): (Point3, f64), axis: Vector3) -> f64 {
@@ -274,6 +373,7 @@ struct Grown {
     members: Vec<usize>,
     fit: RoundFit,
     form: Form,
+    partial: bool,
 }
 
 enum Growth {
@@ -291,8 +391,8 @@ enum Side {
 
 struct Corner {
     vertex: usize,
-    rim: usize,
-    line: usize,
+    rim: Side,
+    line: Side,
 }
 
 enum Boundary {
@@ -307,6 +407,16 @@ enum Boundary {
         corners: Vec<Corner>,
         vertices: Vec<usize>,
     },
+    Circles {
+        corners: Vec<(usize, [Side; 2])>,
+    },
+}
+
+#[derive(Clone, Copy)]
+struct Known {
+    fit: RoundFit,
+    form: Form,
+    partial: bool,
 }
 
 struct Shape {
@@ -316,7 +426,9 @@ struct Shape {
     fit: RoundFit,
     rims: BTreeSet<usize>,
     lines: BTreeSet<usize>,
+    rulings: BTreeSet<usize>,
     joined: BTreeSet<usize>,
+    links: BTreeSet<usize>,
     boundary: Boundary,
     sense: Sense,
     points: Vec<Point3>,
@@ -342,6 +454,43 @@ pub(super) fn rounded(
         }
     }
 
+    let first = Context {
+        positions,
+        triangles,
+        layout: &planar,
+        graph,
+        owner,
+        incident,
+        tolerance,
+    };
+    let mut grown = recognised(&first, rejected)?;
+
+    if grown.is_empty() {
+        return Ok(Rounded {
+            layout: planar,
+            unbuilt: 0,
+        });
+    }
+
+    let untangled = untangled(&first, &grown);
+    let Context {
+        graph,
+        owner,
+        incident,
+        ..
+    } = first;
+    let (planar, graph) = match untangled {
+        Some((layout, members)) => {
+            for (found, members) in grown.iter_mut().zip(members) {
+                found.members = members;
+            }
+
+            let graph = self::graph(positions, triangles, &layout);
+            (layout, graph)
+        }
+        None => (planar, graph),
+    };
+
     let context = Context {
         positions,
         triangles,
@@ -351,14 +500,6 @@ pub(super) fn rounded(
         incident,
         tolerance,
     };
-    let grown = recognised(&context, rejected)?;
-
-    if grown.is_empty() {
-        return Ok(Rounded {
-            layout: planar,
-            unbuilt: 0,
-        });
-    }
 
     let mut taken = vec![None; planar.regions.len()];
 
@@ -370,19 +511,26 @@ pub(super) fn rounded(
         }
     }
 
-    let fits: Vec<RoundFit> = grown.iter().map(|found| found.fit).collect();
+    let known: Vec<Known> = grown
+        .iter()
+        .map(|found| Known {
+            fit: found.fit,
+            form: found.form,
+            partial: found.partial,
+        })
+        .collect();
     let found = grown.len();
     let mut shapes: Vec<Shape> = grown
         .into_iter()
         .enumerate()
-        .filter_map(|(index, found)| shape(&context, index, found, &taken, &fits))
+        .filter_map(|(index, found)| shape(&context, index, found, &taken, &known))
         .collect();
 
     loop {
         let present: BTreeSet<usize> = shapes.iter().map(|shape| shape.grown).collect();
         let before = shapes.len();
 
-        shapes.retain(|shape| shape.joined.is_subset(&present));
+        shapes.retain(|shape| shape.joined.is_subset(&present) && shape.links.is_subset(&present));
         if shapes.len() == before {
             break;
         }
@@ -395,6 +543,171 @@ pub(super) fn rounded(
     let layout = relaid(&context, planned);
 
     Ok(Rounded { layout, unbuilt })
+}
+
+fn parting(straight: &Grown, other: &Grown) -> Option<(Vector3, Point3)> {
+    if !matches!(straight.form, Form::Cylinder | Form::Cone) {
+        return None;
+    }
+
+    let fit = &straight.fit;
+    let at = match other.form {
+        Form::Sphere if other.partial => fit.origin + fit.axis * fit.height(other.fit.origin),
+        Form::Torus if fit.axis.dot(other.fit.axis).abs() <= TILT_SINE => {
+            crossing(fit, &other.fit)?.0
+        }
+        Form::Cylinder | Form::Cone | Form::Torus | Form::Sphere => return None,
+    };
+
+    Some((fit.axis, at))
+}
+
+fn untangled(context: &Context, grown: &[Grown]) -> Option<(Layout, Vec<Vec<usize>>)> {
+    let layout = context.layout;
+    let mut owners: Vec<Option<usize>> = vec![None; layout.regions.len()];
+
+    for (index, found) in grown.iter().enumerate() {
+        for member in &found.members {
+            if let Some(slot) = owners.get_mut(*member) {
+                *slot = Some(index);
+            }
+        }
+    }
+
+    let owner_of = |triangle: usize| owners.get(context.region_at(triangle)).copied().flatten();
+    let mut pairs: BTreeSet<(usize, usize)> = BTreeSet::new();
+
+    for (triangle, corners) in context.triangles.iter().enumerate() {
+        let Some(here) = owner_of(triangle) else {
+            continue;
+        };
+
+        for (from, to) in half_edges(*corners) {
+            if let Some(there) = context
+                .owner
+                .get(&(to, from))
+                .and_then(|twin| owner_of(*twin))
+                .filter(|there| *there != here)
+            {
+                pairs.insert((here, there));
+            }
+        }
+    }
+
+    let centroid = |triangle: usize| -> Option<(Point3, Vec<Point3>)> {
+        let points: Vec<Point3> = context
+            .triangles
+            .get(triangle)?
+            .iter()
+            .map(|corner| point(context.positions, *corner))
+            .collect();
+
+        Some((points.iter().copied().sum::<Point3>() / 3.0, points))
+    };
+    let mut moves: BTreeMap<usize, usize> = BTreeMap::new();
+
+    for (straight, other) in pairs {
+        let (Some(first), Some(second)) = (grown.get(straight), grown.get(other)) else {
+            continue;
+        };
+
+        let Some((normal, at)) = parting(first, second) else {
+            continue;
+        };
+
+        let side = |member: &usize| normal.dot(context.centroid(*member) - at);
+        let own = first.members.iter().map(side).sum::<f64>().signum();
+
+        for (from, to, keeps) in [(first, other, -own), (second, straight, own)] {
+            let target = grown.get(to).map(|found| found.fit);
+
+            for member in &from.members {
+                for triangle in layout
+                    .regions
+                    .get(*member)
+                    .map_or(&[][..], |region| region.triangles.as_slice())
+                {
+                    let Some((middle, points)) = centroid(*triangle) else {
+                        continue;
+                    };
+
+                    if normal.dot(middle - at) * keeps > 0.0
+                        && target.is_some_and(|fit| fit.holds(&points, context.tolerance))
+                    {
+                        moves.insert(*triangle, to);
+                    }
+                }
+            }
+        }
+    }
+
+    if moves.is_empty() {
+        return None;
+    }
+
+    let mut regions = layout.regions.clone();
+    let mut region_of = layout.region_of.clone();
+    let mut members: Vec<Vec<usize>> = grown.iter().map(|found| found.members.clone()).collect();
+    let mut emptied = BTreeSet::new();
+
+    for (triangle, to) in &moves {
+        let region = context.region_at(*triangle);
+        let whole = layout
+            .regions
+            .get(region)
+            .is_some_and(|original| original.triangles.iter().all(|t| moves.get(t) == Some(to)));
+
+        if whole {
+            if emptied.insert(region) {
+                for list in &mut members {
+                    list.retain(|member| *member != region);
+                }
+                if let Some(list) = members.get_mut(*to) {
+                    list.push(region);
+                }
+            }
+            continue;
+        }
+
+        let index = regions.len();
+
+        regions.push(Region {
+            triangles: vec![*triangle],
+            fit: planar_fit(context.positions, context.triangles, &[*triangle]),
+        });
+        if let Some(slot) = region_of.get_mut(*triangle) {
+            *slot = index;
+        }
+        if let Some(remaining) = regions.get_mut(region) {
+            remaining.triangles.retain(|kept| kept != triangle);
+        }
+        if let Some(list) = members.get_mut(*to) {
+            list.push(index);
+        }
+    }
+    for (index, region) in regions.iter_mut().enumerate() {
+        if index < layout.regions.len() && !emptied.contains(&index) && !region.triangles.is_empty()
+        {
+            let changed = layout
+                .regions
+                .get(index)
+                .is_some_and(|original| original.triangles.len() != region.triangles.len());
+
+            if changed {
+                region.fit = planar_fit(context.positions, context.triangles, &region.triangles);
+            }
+        }
+    }
+
+    Some((
+        Layout {
+            region_of,
+            regions,
+            placed: BTreeMap::new(),
+            seams: BTreeSet::new(),
+        },
+        members,
+    ))
 }
 
 fn graph(positions: &[Point3], triangles: &[[usize; 3]], layout: &Layout) -> Graph {
@@ -751,9 +1064,9 @@ fn grow(
 
                     if form == Form::Torus
                         && chosen.len().is_multiple_of(ARC_ATTEMPT_EVERY)
-                        && spherical(context, &chosen, &all)
+                        && let Some(sphere) = spherical(context, &chosen, &all)
                     {
-                        return Ok(Growth::Spent(members));
+                        return Ok(Growth::Spent(on_sphere(context, &members, &sphere, free)));
                     }
 
                     let (tried, posed) = first_fit(
@@ -845,12 +1158,15 @@ fn grow(
     let Some(fit) = fit.and_then(|fit| refined(&points, fit, form)) else {
         return Ok(Growth::Spent(members));
     };
-    let fit = match form {
+    let (fit, partial) = match form {
         Form::Sphere => match sphere_axis(context, &members, &fit) {
-            Some(axis) => RoundFit { axis, ..fit },
-            None => return Ok(Growth::Spent(members)),
+            Some(axis) => (RoundFit { axis, ..fit }, false),
+            None => match free_axis(&points, &fit) {
+                Some(axis) => (RoundFit { axis, ..fit }, true),
+                None => return Ok(Growth::Spent(members)),
+            },
         },
-        Form::Cylinder | Form::Cone | Form::Torus => fit,
+        Form::Cylinder | Form::Cone | Form::Torus => (fit, false),
     };
     let whole = members.len() >= if form.is_arc() { MIN_ARC_REGIONS } else { 2 }
         && fit.holds(&points, tolerance)
@@ -866,7 +1182,12 @@ fn grow(
         };
 
     Ok(if whole {
-        Growth::Found(Grown { members, fit, form })
+        Growth::Found(Grown {
+            members,
+            fit,
+            form,
+            partial,
+        })
     } else {
         Growth::Spent(members)
     })
@@ -881,10 +1202,35 @@ fn doubly_curved(context: &Context, members: &[usize]) -> bool {
     members.len() >= MIN_ARC_MEMBERS && off_one_circle(&weighted) >= MIN_NORMAL_SCATTER
 }
 
-fn spherical(context: &Context, chosen: &[usize], points: &[Point3]) -> bool {
-    doubly_curved(context, chosen)
-        && fit_sphere(points, &context.facet_lines(chosen))
-            .is_some_and(|sphere| sphere.holds(points, context.tolerance))
+fn spherical(context: &Context, chosen: &[usize], points: &[Point3]) -> Option<RoundFit> {
+    if !doubly_curved(context, chosen) {
+        return None;
+    }
+    fit_sphere(points, &context.facet_lines(chosen))
+        .filter(|sphere| sphere.holds(points, context.tolerance))
+}
+
+fn on_sphere(
+    context: &Context,
+    start: &[usize],
+    sphere: &RoundFit,
+    free: &dyn Fn(usize) -> bool,
+) -> Vec<usize> {
+    let mut reached: BTreeSet<usize> = start.iter().copied().collect();
+    let mut queue: VecDeque<usize> = start.iter().copied().collect();
+
+    while let Some(region) = queue.pop_front() {
+        for other in context.graph.neighbours.get(region).into_iter().flatten() {
+            if !reached.contains(other)
+                && free(*other)
+                && sphere.holds(&context.corner_points(*other), context.tolerance)
+            {
+                reached.insert(*other);
+                queue.push_back(*other);
+            }
+        }
+    }
+    reached.into_iter().collect()
 }
 
 fn arced(context: &Context, members: &[usize], fit: &RoundFit) -> bool {
@@ -904,7 +1250,8 @@ fn arced(context: &Context, members: &[usize], fit: &RoundFit) -> bool {
     doubly_curved(context, members)
         && members.iter().all(|member| {
             let turn = turned(*member);
-            turn <= widest || turn >= PI
+            (turn <= widest || turn >= PI)
+                && tube_sweep(&context.corner_points(*member), fit) <= widest
         })
 }
 
@@ -941,6 +1288,18 @@ fn sphere_axis(context: &Context, members: &[usize], fit: &RoundFit) -> Option<V
     Some(axis.unwrap_or(Vector3::Z))
 }
 
+fn outward(points: &[Point3], center: Point3) -> Option<Vector3> {
+    points
+        .iter()
+        .map(|point| (*point - center).normalize_or_zero())
+        .sum::<Vector3>()
+        .try_normalize()
+}
+
+fn free_axis(points: &[Point3], fit: &RoundFit) -> Option<Vector3> {
+    outward(points, fit.origin).map(|toward| toward.any_orthonormal_vector())
+}
+
 fn sphere_like(context: &Context, members: &[usize], points: &[Point3], fit: &RoundFit) -> bool {
     let reach = points
         .iter()
@@ -965,6 +1324,18 @@ fn toroidal(context: &Context, members: &[usize], points: &[Point3], fit: &Round
             || points
                 .iter()
                 .all(|point| fit.radial(*point).length() >= fit.radius - context.tolerance))
+}
+
+fn tube_sweep(points: &[Point3], fit: &RoundFit) -> f64 {
+    let turned: Vec<f64> = points
+        .iter()
+        .map(|point| {
+            let at = local_meridian(fit, *point);
+            at.y.atan2_libm(at.x - fit.radius)
+        })
+        .collect();
+
+    largest_gap(turned).map_or(0.0, |(gap, _)| TAU - gap)
 }
 
 fn member_triangles(context: &Context, members: &[usize]) -> Vec<usize> {
@@ -1094,12 +1465,71 @@ enum Kind {
     Line,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Role {
+    Rim,
+    Line,
+    Ruling,
+    Joined,
+    Link(Kind),
+}
+
+impl Role {
+    fn kind(self) -> Kind {
+        match self {
+            Self::Rim | Self::Joined => Kind::Rim,
+            Self::Line | Self::Ruling => Kind::Line,
+            Self::Link(kind) => kind,
+        }
+    }
+}
+
+fn chains_of(boundary: &[(usize, Side)]) -> Option<Vec<(Side, Vec<usize>)>> {
+    let count = boundary.len();
+    let start = (0..count).find(|index| {
+        let previous = (index + count - 1) % count;
+        boundary.get(*index).map(|edge| edge.1) != boundary.get(previous).map(|edge| edge.1)
+    })?;
+    let mut chains: Vec<(Side, Vec<usize>)> = Vec::new();
+
+    for (vertex, side) in boundary.iter().cycle().skip(start).take(count) {
+        if *side == Side::Member {
+            return None;
+        }
+        match chains.last_mut() {
+            Some((current, chain)) if current == side => chain.push(*vertex),
+            _ => chains.push((*side, vec![*vertex])),
+        }
+    }
+    Some(chains)
+}
+
+fn on_meridian(context: &Context, fit: &RoundFit, vertices: &[usize]) -> bool {
+    let radials: Vec<Vector3> = vertices
+        .iter()
+        .map(|vertex| fit.radial(point(context.positions, *vertex)))
+        .collect();
+    let Some(reference) = radials
+        .iter()
+        .copied()
+        .max_by(|a, b| a.length_squared().total_cmp(&b.length_squared()))
+        .and_then(Vector3::try_normalize)
+    else {
+        return false;
+    };
+
+    radials.iter().all(|radial| {
+        radial.cross(reference).length() <= EDGE_SLACK * context.tolerance
+            && radial.dot(reference) >= -context.tolerance
+    })
+}
+
 fn shape(
     context: &Context,
     index: usize,
     grown: Grown,
     taken: &[Option<usize>],
-    fits: &[RoundFit],
+    known: &[Known],
 ) -> Option<Shape> {
     let members: BTreeSet<usize> = grown.members.iter().copied().collect();
     let inside = |triangle: usize| members.contains(&context.region_at(triangle));
@@ -1120,13 +1550,16 @@ fn shape(
         .collect();
 
     let fit = grown.fit;
-    let plane_kind = |region: usize| {
-        if !context
+    let merged = |region: usize| {
+        context
             .layout
             .regions
             .get(region)
             .is_some_and(Region::merged)
-        {
+    };
+
+    let plane_kind = |region: usize| {
+        if !merged(region) {
             return None;
         }
 
@@ -1142,9 +1575,9 @@ fn shape(
 
     let kind = |side: Side| match side {
         Side::Region(region) => plane_kind(region),
-        Side::Round(other) => fits
+        Side::Round(other) => known
             .get(other)
-            .is_some_and(|other| other.axis.dot(fit.axis).abs() >= RIM_COSINE)
+            .is_some_and(|other| !other.partial && other.fit.axis.dot(fit.axis).abs() >= RIM_COSINE)
             .then_some(Kind::Rim),
         Side::Member => None,
     };
@@ -1179,7 +1612,9 @@ fn shape(
 
     let mut rims = BTreeSet::new();
     let mut lines = BTreeSet::new();
+    let mut rulings = BTreeSet::new();
     let mut joined = BTreeSet::new();
+    let mut links = BTreeSet::new();
 
     let rim_loop = |boundary: &Vec<(usize, Side)>| -> Option<(Vec<usize>, Side)> {
         let (_, neighbour) = *boundary.first()?;
@@ -1205,6 +1640,52 @@ fn shape(
         }
         Side::Member => None,
     };
+    let role = |side: Side, along: &[usize]| -> Option<Role> {
+        match side {
+            Side::Region(region) => {
+                if !merged(region) {
+                    return None;
+                }
+
+                let tilt = context.normal(region).dot(fit.axis).abs();
+
+                match grown.form {
+                    _ if tilt >= RIM_COSINE => Some(Role::Rim),
+                    Form::Cylinder if tilt <= TILT_SINE && on_meridian(context, &fit, along) => {
+                        Some(Role::Line)
+                    }
+                    Form::Torus if tilt <= TILT_SINE && on_meridian(context, &fit, along) => {
+                        Some(Role::Line)
+                    }
+                    Form::Cone if on_meridian(context, &fit, along) => Some(Role::Ruling),
+                    Form::Cylinder | Form::Cone | Form::Torus | Form::Sphere => None,
+                }
+            }
+            Side::Round(other) => {
+                let other = known.get(other)?;
+                let tilt = other.fit.axis.dot(fit.axis).abs();
+                let straight = matches!(grown.form, Form::Cylinder | Form::Cone);
+
+                if other.form == Form::Sphere && other.partial {
+                    straight.then_some(Role::Link(Kind::Rim))
+                } else if tilt >= RIM_COSINE {
+                    Some(Role::Joined)
+                } else if tilt > TILT_SINE {
+                    None
+                } else if grown.form == Form::Torus
+                    && matches!(other.form, Form::Cylinder | Form::Cone)
+                    && on_meridian(context, &fit, along)
+                {
+                    Some(Role::Link(Kind::Line))
+                } else if straight && other.form == Form::Torus {
+                    Some(Role::Link(Kind::Rim))
+                } else {
+                    None
+                }
+            }
+            Side::Member => None,
+        }
+    };
 
     let boundary = match loops.as_slice() {
         [first, second] => {
@@ -1220,114 +1701,108 @@ fn shape(
                 loops: [first, second],
             }
         }
-        [single] if grown.form == Form::Sphere => {
+        [single] if grown.form == Form::Sphere && !grown.partial => {
             let rim = rim_loop(single)?;
 
             record(rim.1)?;
             Boundary::Cap { rim }
         }
-        [] if grown.form == Form::Sphere => Boundary::Ball,
-        [single] if grown.form == Form::Cylinder => {
-            let single: Vec<(usize, usize)> = single
-                .iter()
-                .map(|(vertex, side)| match side {
-                    Side::Region(region) => Some((*vertex, *region)),
-                    Side::Member | Side::Round(_) => None,
-                })
-                .collect::<Option<_>>()?;
-            let vertices: Vec<usize> = single.iter().map(|(vertex, _)| *vertex).collect();
-
-            if winding(&vertices)? != 0 {
-                return None;
-            }
-
-            let start = (0..single.len()).find(|index| {
-                let previous = (index + single.len() - 1) % single.len();
-                single.get(*index).map(|edge| edge.1) != single.get(previous).map(|edge| edge.1)
-            })?;
-            let rotated: Vec<(usize, usize)> = single
-                .iter()
-                .cycle()
-                .skip(start)
-                .take(single.len())
-                .copied()
-                .collect();
-            let mut chains: Vec<(usize, Vec<usize>)> = Vec::new();
-
-            for (vertex, neighbour) in &rotated {
-                match chains.last_mut() {
-                    Some((current, chain)) if current == neighbour => chain.push(*vertex),
-                    _ => chains.push((*neighbour, vec![*vertex])),
-                }
-            }
-
+        [] if grown.form == Form::Sphere && !grown.partial => Boundary::Ball,
+        [single] => {
+            let chains = chains_of(single)?;
             let count = chains.len();
             let mut corners = Vec::with_capacity(count);
+            let mut kinds = Vec::with_capacity(count);
 
-            for (index, (neighbour, chain)) in chains.iter().enumerate() {
+            for (index, (side, chain)) in chains.iter().enumerate() {
                 let (previous, _) = chains.get((index + count - 1) % count)?;
-                let (following, following_chain) = chains.get((index + 1) % count)?;
-                let class = plane_kind(*neighbour)?;
-
-                if plane_kind(*previous)? == class || plane_kind(*following)? == class {
-                    return None;
-                }
-
+                let (_, following) = chains.get((index + 1) % count)?;
                 let (first, rest) = chain.split_first()?;
-                let alone = BTreeSet::from([Side::Member, Side::Region(*neighbour)]);
 
-                if touching(*first)
-                    != BTreeSet::from([
-                        Side::Member,
-                        Side::Region(*previous),
-                        Side::Region(*neighbour),
-                    ])
+                let wanted = BTreeSet::from([Side::Member, *previous, *side]);
+                let alone = BTreeSet::from([Side::Member, *side]);
+
+                if previous == side
+                    || !touching(*first).is_superset(&wanted)
                     || rest.iter().any(|vertex| touching(*vertex) != alone)
                 {
                     return None;
                 }
-                match class {
-                    Kind::Rim => {
-                        rims.insert(*neighbour);
-                        corners.push(Corner {
-                            vertex: *first,
-                            rim: *neighbour,
-                            line: *previous,
-                        });
-                    }
-                    Kind::Line => {
-                        lines.insert(*neighbour);
-                        corners.push(Corner {
-                            vertex: *first,
-                            rim: *previous,
-                            line: *neighbour,
-                        });
-
-                        let end = following_chain.first()?;
-                        let along: Vec<Point3> = chain
-                            .iter()
-                            .chain([end])
-                            .map(|vertex| fit.radial(point(context.positions, *vertex)))
-                            .collect();
-                        let reference = *along.first()?;
-
-                        if along.iter().any(|radial| {
-                            radial.distance(reference) > EDGE_SLACK * context.tolerance
-                        }) {
-                            return None;
+                if grown.form == Form::Sphere {
+                    match side {
+                        Side::Region(region) if merged(*region) => {}
+                        Side::Round(other)
+                            if known.get(*other).is_some_and(|other| {
+                                matches!(other.form, Form::Cylinder | Form::Cone)
+                            }) =>
+                        {
+                            links.insert(*other);
                         }
+                        Side::Region(_) | Side::Round(_) | Side::Member => return None,
                     }
+                    corners.push((*first, [*previous, *side]));
+                    continue;
                 }
+
+                let along: Vec<usize> = chain.iter().chain(following.first()).copied().collect();
+                let role = role(*side, &along)?;
+
+                match (role, side) {
+                    (Role::Rim, Side::Region(region)) => rims.insert(*region),
+                    (Role::Line, Side::Region(region)) => lines.insert(*region),
+                    (Role::Ruling, Side::Region(region)) => rulings.insert(*region),
+                    (Role::Joined, Side::Round(other)) => joined.insert(*other),
+                    (Role::Link(_), Side::Round(other)) => links.insert(*other),
+                    _ => return None,
+                };
+                kinds.push((*first, *side, role.kind()));
             }
-            Boundary::Patch {
-                corners,
-                vertices: rotated.iter().map(|(vertex, _)| *vertex).collect(),
+
+            if grown.form == Form::Sphere {
+                if count < 2 {
+                    return None;
+                }
+                Boundary::Circles { corners }
+            } else {
+                let vertices: Vec<usize> = chains
+                    .iter()
+                    .flat_map(|(_, chain)| chain.iter().copied())
+                    .collect();
+
+                if count < 4 || winding(&vertices)? != 0 {
+                    return None;
+                }
+
+                let mut patch = Vec::with_capacity(count);
+
+                for (index, (vertex, side, kind)) in kinds.iter().enumerate() {
+                    let (_, before, earlier) = kinds.get((index + count - 1) % count)?;
+
+                    if earlier == kind {
+                        return None;
+                    }
+
+                    let (rim, line) = match kind {
+                        Kind::Rim => (*side, *before),
+                        Kind::Line => (*before, *side),
+                    };
+
+                    patch.push(Corner {
+                        vertex: *vertex,
+                        rim,
+                        line,
+                    });
+                }
+                Boundary::Patch {
+                    corners: patch,
+                    vertices,
+                }
             }
         }
         _ => return None,
     };
 
-    if !rims.is_disjoint(&lines) {
+    if !rims.is_disjoint(&lines) || !rims.is_disjoint(&rulings) {
         return None;
     }
 
@@ -1362,7 +1837,9 @@ fn shape(
         fit,
         rims,
         lines,
+        rulings,
         joined,
+        links,
         boundary,
         sense: if outward > 0.0 {
             Sense::Same
@@ -1379,6 +1856,11 @@ struct Planned {
     placed: BTreeMap<usize, Point3>,
     seams: BTreeSet<usize>,
     refused: usize,
+}
+
+struct SetPlaced {
+    made: Vec<(Vec<usize>, Round)>,
+    trial: BTreeMap<usize, Point3>,
 }
 
 struct Groups {
@@ -1423,6 +1905,68 @@ fn plane_within(context: &Context, region: usize, normal: Vector3) -> Option<(Ve
         .then_some((normal, offset))
 }
 
+fn turned(
+    context: &Context,
+    planes: &mut [Option<(Vector3, f64)>],
+    fixed_normals: &mut BTreeSet<usize>,
+    lines: &BTreeSet<usize>,
+    direction: Vector3,
+) -> bool {
+    for line in lines {
+        let current = planes.get(*line).copied().flatten();
+        let kept = if fixed_normals.contains(line) {
+            current.filter(|(normal, _)| normal.dot(direction).abs() <= PERPENDICULAR_SLACK)
+        } else {
+            current
+                .and_then(|(normal, _)| {
+                    (normal - direction * normal.dot(direction)).try_normalize()
+                })
+                .and_then(|normal| plane_within(context, *line, normal))
+        };
+
+        match (kept, planes.get_mut(*line)) {
+            (Some(plane), Some(slot)) => {
+                *slot = Some(plane);
+                fixed_normals.insert(*line);
+            }
+            _ => return false,
+        }
+    }
+    true
+}
+
+fn crossing_lines(planes: &[Option<(Vector3, f64)>], shape: &Shape) -> Option<Vector3> {
+    if shape.form != Form::Cylinder || !shape.joined.is_empty() || !shape.rims.is_empty() {
+        return None;
+    }
+
+    let normals: Vec<Vector3> = shape
+        .lines
+        .iter()
+        .filter_map(|line| planes.get(*line).copied().flatten())
+        .map(|(normal, _)| normal)
+        .collect();
+
+    normals.iter().enumerate().find_map(|(index, first)| {
+        normals.iter().skip(index + 1).find_map(|second| {
+            let across = first.cross(*second);
+
+            (across.length() >= TILT_SINE)
+                .then(|| across.try_normalize())
+                .flatten()
+                .map(|direction| direction * direction.dot(shape.fit.axis).signum())
+        })
+    })
+}
+
+fn ball_radius(shape: &Shape) -> Option<f64> {
+    match shape.form {
+        Form::Cylinder => Some(shape.fit.radius),
+        Form::Torus | Form::Sphere => Some(shape.fit.tube),
+        Form::Cone => None,
+    }
+}
+
 fn plan(context: &Context, shapes: Vec<Shape>) -> Planned {
     let regions = context.layout.regions.len();
     let mut planes: Vec<Option<(Vector3, f64)>> =
@@ -1437,16 +1981,14 @@ fn plan(context: &Context, shapes: Vec<Shape>) -> Planned {
         .enumerate()
         .map(|(index, shape)| (shape.grown, index))
         .collect();
-    let joined: Vec<Vec<usize>> = shapes
-        .iter()
-        .map(|shape| {
-            shape
-                .joined
-                .iter()
-                .filter_map(|grown| index_of.get(grown).copied())
-                .collect()
-        })
-        .collect();
+    let indices = |grown: &BTreeSet<usize>| -> Vec<usize> {
+        grown
+            .iter()
+            .filter_map(|grown| index_of.get(grown).copied())
+            .collect()
+    };
+    let joined: Vec<Vec<usize>> = shapes.iter().map(|shape| indices(&shape.joined)).collect();
+    let linked: Vec<Vec<usize>> = shapes.iter().map(|shape| indices(&shape.links)).collect();
 
     for (index, shape) in shapes.iter().enumerate() {
         for rim in &shape.rims {
@@ -1472,8 +2014,18 @@ fn plan(context: &Context, shapes: Vec<Shape>) -> Planned {
     }
 
     let mut fixed_normals: BTreeSet<usize> = BTreeSet::new();
+    let mut deferred: BTreeSet<usize> = BTreeSet::new();
 
     for (rims, indices) in members.values() {
+        if let [only] = indices.as_slice()
+            && shapes
+                .get(*only)
+                .is_some_and(|shape| crossing_lines(&planes, shape).is_some())
+        {
+            deferred.insert(*only);
+            continue;
+        }
+
         let Some(reference) = indices.first().and_then(|index| shapes.get(*index)) else {
             continue;
         };
@@ -1526,35 +2078,45 @@ fn plan(context: &Context, shapes: Vec<Shape>) -> Planned {
     }
 
     for (index, shape) in shapes.iter().enumerate() {
+        if deferred.contains(&index) || !alive.get(index).copied().unwrap_or(false) {
+            continue;
+        }
+
         let direction = directions.get(index).copied().unwrap_or(Vector3::ZERO);
 
-        for line in &shape.lines {
-            if !alive.get(index).copied().unwrap_or(false) {
-                break;
-            }
+        if !turned(
+            context,
+            &mut planes,
+            &mut fixed_normals,
+            &shape.lines,
+            direction,
+        ) && let Some(slot) = alive.get_mut(index)
+        {
+            *slot = false;
+        }
+    }
+    for index in &deferred {
+        let Some(shape) = shapes.get(*index) else {
+            continue;
+        };
 
-            let current = planes.get(*line).copied().flatten();
-            let kept = if fixed_normals.contains(line) {
-                current.filter(|(normal, _)| normal.dot(direction).abs() <= PERPENDICULAR_SLACK)
-            } else {
-                current
-                    .and_then(|(normal, _)| {
-                        (normal - direction * normal.dot(direction)).try_normalize()
-                    })
-                    .and_then(|normal| plane_within(context, *line, normal))
-            };
-
-            match kept {
-                Some(plane) => {
-                    if let Some(slot) = planes.get_mut(*line) {
-                        *slot = Some(plane);
-                    }
-                    fixed_normals.insert(*line);
+        match crossing_lines(&planes, shape) {
+            Some(direction)
+                if turned(
+                    context,
+                    &mut planes,
+                    &mut fixed_normals,
+                    &shape.lines,
+                    direction,
+                ) =>
+            {
+                if let Some(slot) = directions.get_mut(*index) {
+                    *slot = direction;
                 }
-                None => {
-                    if let Some(slot) = alive.get_mut(index) {
-                        *slot = false;
-                    }
+            }
+            _ => {
+                if let Some(slot) = alive.get_mut(*index) {
+                    *slot = false;
                 }
             }
         }
@@ -1563,10 +2125,18 @@ fn plan(context: &Context, shapes: Vec<Shape>) -> Planned {
     let mut coaxial = Groups {
         parent: (0..shapes.len()).collect(),
     };
+    let mut tied = Groups {
+        parent: (0..shapes.len()).collect(),
+    };
 
     for (index, others) in joined.iter().enumerate() {
         for other in others {
             coaxial.join(*other, index);
+        }
+    }
+    for (index, others) in linked.iter().enumerate() {
+        for other in others {
+            tied.join(*other, index);
         }
     }
 
@@ -1580,63 +2150,177 @@ fn plan(context: &Context, shapes: Vec<Shape>) -> Planned {
 
     sets.sort_by_key(|set| set.first().copied());
 
+    let held = held_radii(&shapes, &linked, &mut tied);
+    let forms: BTreeMap<usize, Form> = shapes
+        .iter()
+        .map(|shape| (shape.grown, shape.form))
+        .collect();
     let mut tangent_fixed: BTreeSet<usize> = BTreeSet::new();
+    let mut fitted: BTreeMap<usize, RoundFit> = BTreeMap::new();
+    let mut ready = vec![false; sets.len()];
+
+    for (position, set) in sets.iter().enumerate() {
+        let members: Option<Vec<&Shape>> = set
+            .iter()
+            .filter(|index| alive.get(**index).copied().unwrap_or(false))
+            .map(|index| shapes.get(*index))
+            .collect();
+        let Some(members) = members.filter(|members| members.len() == set.len()) else {
+            continue;
+        };
+        let Some(direction) = set
+            .first()
+            .and_then(|first| directions.get(*first).copied())
+        else {
+            continue;
+        };
+
+        let fits = match members.as_slice() {
+            [shape] if matches!(shape.boundary, Boundary::Circles { .. }) => continue,
+            [shape] if shape.form == Form::Cylinder => settled(
+                context,
+                shape,
+                direction,
+                &mut planes,
+                &mut tangent_fixed,
+                held.get(&shape.grown).copied(),
+            )
+            .map(|fit| vec![fit]),
+            _ => coaxial_settled(
+                context,
+                &members,
+                direction,
+                &planes,
+                &mut tangent_fixed,
+                &held,
+            ),
+        };
+
+        if let Some(fits) = fits {
+            for (shape, fit) in members.iter().zip(fits) {
+                fitted.insert(shape.grown, fit);
+            }
+            if let Some(slot) = ready.get_mut(position) {
+                *slot = true;
+            }
+        }
+    }
+    for (position, set) in sets.iter().enumerate() {
+        let [only] = set.as_slice() else {
+            continue;
+        };
+        let Some(shape) = shapes
+            .get(*only)
+            .filter(|shape| matches!(shape.boundary, Boundary::Circles { .. }))
+        else {
+            continue;
+        };
+
+        if !alive.get(*only).copied().unwrap_or(false) {
+            continue;
+        }
+
+        let axes: Vec<RoundFit> = shape
+            .links
+            .iter()
+            .filter_map(|other| fitted.get(other).copied())
+            .collect();
+
+        if let Some(fit) = ball_settled(context, shape, &axes, held.get(&shape.grown).copied()) {
+            fitted.insert(shape.grown, fit);
+            if let Some(slot) = ready.get_mut(position) {
+                *slot = true;
+            }
+        }
+    }
+
+    let sideways = sideways_planes(
+        context,
+        &shapes,
+        &fitted,
+        &mut planes,
+        &fixed_normals,
+        &tangent_fixed,
+    );
+
+    let mut outcomes: Vec<Option<SetPlaced>> = sets
+        .iter()
+        .zip(&ready)
+        .map(|(set, ready)| {
+            if !*ready
+                || set.iter().any(|index| {
+                    shapes
+                        .get(*index)
+                        .is_none_or(|shape| sideways.contains(&shape.grown))
+                })
+            {
+                return None;
+            }
+
+            let mut trial = BTreeMap::new();
+            let mut made = Vec::with_capacity(set.len());
+
+            for index in set {
+                let shape = shapes.get(*index)?;
+                let fit = *fitted.get(&shape.grown)?;
+
+                let (round, vertices) = placement(
+                    context,
+                    shape,
+                    fit,
+                    &planes,
+                    &tangent_fixed,
+                    (&fitted, &forms),
+                    &trial,
+                )?;
+
+                trial.extend(vertices);
+                made.push((shape.members.clone(), round));
+            }
+            Some(SetPlaced { made, trial })
+        })
+        .collect();
+
+    let set_of: BTreeMap<usize, usize> = sets
+        .iter()
+        .enumerate()
+        .flat_map(|(position, set)| set.iter().map(move |index| (*index, position)))
+        .collect();
+
+    loop {
+        let failing: Vec<usize> = linked
+            .iter()
+            .enumerate()
+            .filter_map(|(index, others)| {
+                let here = *set_of.get(&index)?;
+                let standing =
+                    |position: usize| outcomes.get(position).is_some_and(Option::is_some);
+
+                (standing(here)
+                    && others
+                        .iter()
+                        .any(|other| set_of.get(other).is_none_or(|there| !standing(*there))))
+                .then_some(here)
+            })
+            .collect();
+
+        if failing.is_empty() {
+            break;
+        }
+        for position in failing {
+            if let Some(slot) = outcomes.get_mut(position) {
+                *slot = None;
+            }
+        }
+    }
+
     let mut rounds = Vec::new();
     let mut placed = BTreeMap::new();
     let mut seams = BTreeSet::new();
 
-    for set in &sets {
-        let built = set
-            .iter()
-            .all(|index| alive.get(*index).copied().unwrap_or(false))
-            .then(|| {
-                let first = *set.first()?;
-                let direction = directions.get(first).copied()?;
-                let members: Vec<&Shape> = set
-                    .iter()
-                    .map(|index| shapes.get(*index))
-                    .collect::<Option<_>>()?;
-
-                let fits = match members.as_slice() {
-                    [shape] if shape.form == Form::Cylinder => {
-                        vec![settled(
-                            context,
-                            shape,
-                            direction,
-                            &mut planes,
-                            &mut tangent_fixed,
-                        )?]
-                    }
-                    _ => coaxial_settled(context, &members, direction, &planes)?,
-                };
-                let fitted: BTreeMap<usize, RoundFit> = members
-                    .iter()
-                    .zip(&fits)
-                    .map(|(shape, fit)| (shape.grown, *fit))
-                    .collect();
-                let mut trial = BTreeMap::new();
-                let mut made = Vec::with_capacity(members.len());
-
-                for (shape, fit) in members.iter().zip(fits) {
-                    let (round, vertices) = placement(
-                        context,
-                        shape,
-                        fit,
-                        &planes,
-                        &tangent_fixed,
-                        &fitted,
-                        &trial,
-                    )?;
-
-                    trial.extend(vertices);
-                    made.push((shape.members.clone(), round));
-                }
-                Some((made, trial))
-            })
-            .flatten();
-
-        match built {
-            Some((made, trial)) => {
+    for (set, outcome) in sets.iter().zip(outcomes) {
+        match outcome {
+            Some(SetPlaced { made, trial }) => {
                 for (_, round) in &made {
                     match round.seam {
                         Some(Seam::Rims([first, second])) => {
@@ -1671,11 +2355,233 @@ fn plan(context: &Context, shapes: Vec<Shape>) -> Planned {
     }
 }
 
+fn held_radii(shapes: &[Shape], linked: &[Vec<usize>], tied: &mut Groups) -> BTreeMap<usize, f64> {
+    let roots: Vec<usize> = (0..shapes.len()).map(|index| tied.root(index)).collect();
+    let mut sums: BTreeMap<usize, (f64, f64)> = BTreeMap::new();
+    let balls = || {
+        shapes
+            .iter()
+            .zip(linked)
+            .zip(&roots)
+            .filter(|((_, others), _)| !others.is_empty())
+            .filter_map(|((shape, _), root)| Some((shape, ball_radius(shape)?, *root)))
+    };
+
+    for (shape, radius, root) in balls() {
+        let weight = shape.points.len() as f64;
+        let entry = sums.entry(root).or_default();
+
+        entry.0 += radius * weight;
+        entry.1 += weight;
+    }
+
+    balls()
+        .filter_map(|(shape, _, root)| {
+            let (sum, weight) = sums.get(&root)?;
+
+            (*weight > 0.0).then(|| (shape.grown, sum / weight))
+        })
+        .collect()
+}
+
+fn ball_settled(
+    context: &Context,
+    shape: &Shape,
+    axes: &[RoundFit],
+    held: Option<f64>,
+) -> Option<RoundFit> {
+    let center = match axes {
+        [] => shape.fit.origin,
+        [only] => only.origin + only.axis * only.height(shape.fit.origin),
+        _ => nearest_to_lines(axes)?,
+    };
+    let reach = BALL_REACH;
+
+    if axes.iter().any(|axis| axis.radial(center).length() > reach) {
+        return None;
+    }
+
+    let fit = RoundFit {
+        origin: center,
+        axis: shape.fit.axis,
+        radius: 0.0,
+        slope: 0.0,
+        tube: held.unwrap_or(shape.fit.tube),
+    };
+
+    (fit.tube > 0.0 && fit.holds(&shape.points, context.tolerance)).then_some(fit)
+}
+
+fn nearest_to_lines(lines: &[RoundFit]) -> Option<Point3> {
+    let mut normal = vec![0.0; 9];
+    let mut right = vec![0.0; 3];
+
+    for line in lines {
+        let axis = line.axis;
+        let rows = [
+            Vector3::X - axis * axis.x,
+            Vector3::Y - axis * axis.y,
+            Vector3::Z - axis * axis.z,
+        ];
+
+        for (row, projected) in rows.iter().enumerate() {
+            for (column, value) in projected.to_array().into_iter().enumerate() {
+                if let Some(slot) = normal.get_mut(row * 3 + column) {
+                    *slot += value;
+                }
+            }
+            if let Some(slot) = right.get_mut(row) {
+                *slot += projected.dot(line.origin);
+            }
+        }
+    }
+
+    let solved = solve_dense(3, normal, right)?;
+
+    Some(Point3::new(
+        solved.first().copied()?,
+        solved.get(1).copied()?,
+        solved.get(2).copied()?,
+    ))
+}
+
+fn apex(fit: &RoundFit) -> Option<Point3> {
+    let height = -fit.radius / fit.slope;
+
+    height.is_finite().then(|| fit.origin + fit.axis * height)
+}
+
+fn sideways_planes(
+    context: &Context,
+    shapes: &[Shape],
+    fitted: &BTreeMap<usize, RoundFit>,
+    planes: &mut [Option<(Vector3, f64)>],
+    fixed_normals: &BTreeSet<usize>,
+    tangent_fixed: &BTreeSet<usize>,
+) -> BTreeSet<usize> {
+    let mut users: BTreeMap<usize, Vec<(usize, Form, RoundFit)>> = BTreeMap::new();
+
+    for shape in shapes {
+        let Some(fit) = fitted.get(&shape.grown) else {
+            continue;
+        };
+        let sideways = match shape.form {
+            Form::Cone => &shape.rulings,
+            Form::Torus => &shape.lines,
+            Form::Cylinder | Form::Sphere => continue,
+        };
+
+        for region in sideways {
+            users
+                .entry(*region)
+                .or_default()
+                .push((shape.grown, shape.form, *fit));
+        }
+    }
+
+    let mut failed = BTreeSet::new();
+
+    for (region, using) in users {
+        let current = planes.get(region).copied().flatten();
+        let moved = current.and_then(|current| match using.as_slice() {
+            [(_, Form::Torus, fit)] if !tangent_fixed.contains(&region) => {
+                Some((current.0, current.0.dot(fit.origin)))
+            }
+            [(_, Form::Cone, fit)] => ruled(current, &[*fit]),
+            [(_, Form::Cone, first), (_, Form::Cone, second)] => ruled(current, &[*first, *second]),
+            _ => None,
+        });
+
+        let kept = moved.filter(|(normal, offset)| {
+            let unmoved =
+                current.is_some_and(|(was, _)| was.dot(*normal) >= 1.0 - PERPENDICULAR_SLACK);
+
+            (unmoved || !fixed_normals.contains(&region))
+                && !tangent_fixed.contains(&region)
+                && context
+                    .corner_points(region)
+                    .iter()
+                    .all(|corner| (normal.dot(*corner) - offset).abs() <= context.tolerance)
+        });
+
+        match (kept, planes.get_mut(region)) {
+            (Some(plane), Some(slot)) => *slot = Some(plane),
+            _ => failed.extend(using.iter().map(|(grown, _, _)| *grown)),
+        }
+    }
+    failed
+}
+
+fn ruling_normal(fit: &RoundFit, radial: Vector3) -> Option<Vector3> {
+    (radial - fit.axis * fit.slope).try_normalize()
+}
+
+fn cone_normal(fit: &RoundFit, toward: Vector3) -> Option<Vector3> {
+    let radial = (toward - fit.axis * toward.dot(fit.axis)).try_normalize()?;
+
+    [radial, -radial]
+        .into_iter()
+        .filter_map(|radial| ruling_normal(fit, radial))
+        .map(|normal| normal * normal.dot(toward).signum())
+        .max_by(|a, b| a.dot(toward).total_cmp(&b.dot(toward)))
+}
+
+fn ruled((normal, _): (Vector3, f64), cones: &[RoundFit]) -> Option<(Vector3, f64)> {
+    let apexes: Vec<Point3> = cones.iter().map(apex).collect::<Option<_>>()?;
+
+    let tangent_to = |fit: &RoundFit| -> Option<Vector3> {
+        let Some(other) = apexes.get(1) else {
+            return cone_normal(fit, normal);
+        };
+        let first = apexes.first()?;
+
+        let along = (*other - *first).try_normalize()?;
+        let across = along - fit.axis * along.dot(fit.axis);
+        let frame = Plane::with_x_axis(Point3::ZERO, fit.axis, across)?;
+
+        let ratio = fit.slope * along.dot(fit.axis) / across.length();
+
+        if !ratio.is_finite() || ratio.abs() > 1.0 {
+            return None;
+        }
+
+        let opening = ratio.acos_libm();
+
+        [opening, -opening]
+            .into_iter()
+            .filter_map(|angle| {
+                let (sin, cos) = angle.sin_cos_libm();
+
+                let radial = frame.x_axis() * cos + frame.y_axis() * sin;
+
+                ruling_normal(fit, radial)
+            })
+            .map(|candidate| candidate * candidate.dot(normal).signum())
+            .max_by(|a, b| a.dot(normal).total_cmp(&b.dot(normal)))
+    };
+
+    cones.iter().find_map(|fit| {
+        let turned = tangent_to(fit)?;
+        let first = apexes.first()?;
+
+        let offset = turned.dot(*first);
+        let crossing = |other: &RoundFit| {
+            let across = turned - other.axis * turned.dot(other.axis);
+
+            (-turned.dot(other.axis) / (other.slope * across.length())).abs() <= 1.0 + TANGENT_SLACK
+        };
+
+        cones.iter().all(crossing).then_some((turned, offset))
+    })
+}
+
 fn coaxial_settled(
     context: &Context,
     shapes: &[&Shape],
     direction: Vector3,
     planes: &[Option<(Vector3, f64)>],
+    tangent_fixed: &mut BTreeSet<usize>,
+    held: &BTreeMap<usize, f64>,
 ) -> Option<Vec<RoundFit>> {
     let reference = shapes.first()?;
     let frame = Plane::new(reference.fit.origin, direction)?;
@@ -1694,10 +2600,28 @@ fn coaxial_settled(
         })
         .collect();
 
-    let (center, settled) = coaxial_within(&frame, start, &rounds, &[])?;
-    let tangencies = tangencies(context, shapes, &frame, planes, &settled);
+    let (center, settled) = coaxial_within(&frame, start, &rounds, Bounds::default())?;
+    let (tangencies, levels) = tangencies(context, shapes, &frame, planes, &settled);
 
-    let (center, settled) = if tangencies.is_empty() {
+    let (lines, touched) = touching_lines(context, shapes, &frame, planes, (center, &settled));
+    let holding: Vec<Held> = shapes
+        .iter()
+        .enumerate()
+        .filter_map(|(round, shape)| {
+            Some(Held {
+                round,
+                value: *held.get(&shape.grown)?,
+            })
+        })
+        .collect();
+
+    let bounds = Bounds {
+        tangencies: &tangencies,
+        lines: &lines,
+        held: &holding,
+    };
+
+    let (center, settled) = if bounds.is_empty() {
         (center, settled)
     } else {
         let started: Vec<Coaxial> = rounds
@@ -1709,11 +2633,11 @@ fn coaxial_settled(
             })
             .collect();
 
-        coaxial_within(&frame, center, &started, &tangencies)?
+        coaxial_within(&frame, center, &started, bounds)?
     };
     let axis_point = frame.to_world(center);
 
-    shapes
+    let fits = shapes
         .iter()
         .zip(settled)
         .map(|(shape, meridian)| {
@@ -1750,7 +2674,54 @@ fn coaxial_settled(
 
             (sound && fit.holds(&shape.points, context.tolerance)).then_some(fit)
         })
-        .collect()
+        .collect::<Option<Vec<_>>>()?;
+
+    tangent_fixed.extend(levels);
+    tangent_fixed.extend(touched);
+    Some(fits)
+}
+
+fn touching_lines(
+    context: &Context,
+    shapes: &[&Shape],
+    frame: &Plane,
+    planes: &[Option<(Vector3, f64)>],
+    (center, settled): (Point2, &[Meridian]),
+) -> (Vec<Touching>, Vec<usize>) {
+    let mut found = Vec::new();
+    let mut regions = Vec::new();
+
+    for (round, (shape, meridian)) in shapes.iter().zip(settled).enumerate() {
+        let Meridian::Line { radius, .. } = *meridian else {
+            continue;
+        };
+
+        if shape.form != Form::Cylinder {
+            continue;
+        }
+        for line in &shape.lines {
+            let Some((normal, offset)) = planes.get(*line).copied().flatten() else {
+                continue;
+            };
+            let across = Point2::new(normal.dot(frame.x_axis()), normal.dot(frame.y_axis()));
+
+            let reach = offset - normal.dot(frame.origin());
+            let apart = reach - across.dot(center);
+
+            if (apart.abs() - radius).abs() <= context.tolerance {
+                found.push(Touching {
+                    round,
+                    line: TangentLine {
+                        normal: across,
+                        side: apart.signum(),
+                        offset: reach,
+                    },
+                });
+                regions.push(*line);
+            }
+        }
+    }
+    (found, regions)
 }
 
 fn tangencies(
@@ -1759,24 +2730,26 @@ fn tangencies(
     frame: &Plane,
     planes: &[Option<(Vector3, f64)>],
     settled: &[Meridian],
-) -> Vec<Tangency> {
+) -> (Vec<Tangency>, Vec<usize>) {
     let reach = EDGE_SLACK * context.tolerance;
     let position = |grown: usize| shapes.iter().position(|shape| shape.grown == grown);
     let mut found = Vec::new();
+    let mut levels = Vec::new();
 
     for (index, (shape, arc)) in shapes.iter().zip(settled).enumerate() {
         if !shape.form.is_arc() {
             continue;
         }
 
-        let sides: Vec<Side> = match &shape.boundary {
+        let sides: BTreeSet<Side> = match &shape.boundary {
             Boundary::Ring { loops } => loops.iter().map(|(_, side)| *side).collect(),
-            Boundary::Cap { rim } => vec![rim.1],
-            Boundary::Ball | Boundary::Patch { .. } => Vec::new(),
+            Boundary::Cap { rim } => BTreeSet::from([rim.1]),
+            Boundary::Patch { corners, .. } => corners.iter().map(|corner| corner.rim).collect(),
+            Boundary::Ball | Boundary::Circles { .. } => BTreeSet::new(),
         };
 
         for side in sides {
-            let (toward, other) = match side {
+            let (toward, other, level) = match side {
                 Side::Region(region) if shape.form == Form::Torus => {
                     let Some((normal, offset)) = planes.get(region).copied().flatten() else {
                         continue;
@@ -1788,7 +2761,7 @@ fn tangencies(
                     }
 
                     let height = (offset - normal.dot(frame.origin())) / along;
-                    (Toward::Level(height), Meridian::Level(height))
+                    (Toward::Level(height), Meridian::Level(height), Some(region))
                 }
                 Side::Round(grown) => {
                     let Some(other) = position(grown) else {
@@ -1801,7 +2774,7 @@ fn tangencies(
                     if !matches!(meridian, Meridian::Line { .. }) {
                         continue;
                     }
-                    (Toward::Round(other), *meridian)
+                    (Toward::Round(other), *meridian, None)
                 }
                 Side::Region(_) | Side::Member => continue,
             };
@@ -1814,10 +2787,11 @@ fn tangencies(
                     toward,
                     side,
                 });
+                levels.extend(level);
             }
         }
     }
-    found
+    (found, levels)
 }
 
 fn settled(
@@ -1826,6 +2800,7 @@ fn settled(
     direction: Vector3,
     planes: &mut [Option<(Vector3, f64)>],
     tangent_fixed: &mut BTreeSet<usize>,
+    held: Option<f64>,
 ) -> Option<RoundFit> {
     let tolerance = context.tolerance;
     let frame = Plane::new(shape.fit.origin, direction)?;
@@ -1839,6 +2814,7 @@ fn settled(
         &flat,
         &[],
         (frame.to_local(shape.fit.origin), shape.fit.radius),
+        held,
     )?;
     let mut tangents = Vec::new();
     let mut to_fix = Vec::new();
@@ -1864,7 +2840,7 @@ fn settled(
         }
     }
 
-    let (center, radius) = circle_within(&flat, &tangents, (center, radius))?;
+    let (center, radius) = circle_within(&flat, &tangents, (center, radius), held)?;
 
     if flat
         .iter()
@@ -1897,11 +2873,52 @@ fn settled(
     Some(RoundFit::line(origin, frame.normal(), radius, 0.0))
 }
 
-fn height(planes: &[Option<(Vector3, f64)>], rim: usize, fit: &RoundFit) -> Option<f64> {
-    let (normal, offset) = planes.get(rim).copied().flatten()?;
-    let along = normal.dot(fit.axis);
+fn section(fit: &RoundFit, (normal, offset): (Vector3, f64)) -> Option<(Point3, f64)> {
+    let apart = normal.dot(fit.origin) - offset;
+    let squared = fit.tube * fit.tube - apart * apart;
 
-    (along.abs() > 0.5).then(|| (offset - normal.dot(fit.origin)) / along)
+    (squared >= 0.0).then(|| (fit.origin - normal * apart, squared.sqrt()))
+}
+
+fn circles_meet(
+    sphere: &RoundFit,
+    [(first_center, first_normal), (second_center, second_normal)]: [(Point3, Vector3); 2],
+    near: Point3,
+) -> Option<Point3> {
+    let direction = first_normal.cross(second_normal);
+    let squared = direction.length_squared();
+
+    if squared <= PERPENDICULAR_SLACK {
+        return None;
+    }
+
+    let (first, second) = (
+        first_normal.dot(first_center),
+        second_normal.dot(second_center),
+    );
+    let mixed = first_normal.dot(second_normal);
+
+    let base = (first_normal * (first * second_normal.length_squared() - second * mixed)
+        + second_normal * (second * first_normal.length_squared() - first * mixed))
+        / squared;
+
+    let unit = direction / squared.sqrt();
+    let offset = base - sphere.origin;
+
+    let along = -offset.dot(unit);
+    let foot = offset + unit * along;
+    let left = sphere.tube * sphere.tube - foot.length_squared();
+
+    if left < -sphere.tube * sphere.tube * TANGENT_SLACK {
+        return None;
+    }
+
+    let half = left.max(0.0).sqrt();
+
+    [along - half, along + half]
+        .into_iter()
+        .map(|step| base + unit * step)
+        .min_by(|a, b| a.distance(near).total_cmp(&b.distance(near)))
 }
 
 fn placement(
@@ -1910,7 +2927,7 @@ fn placement(
     fit: RoundFit,
     planes: &[Option<(Vector3, f64)>],
     tangent_fixed: &BTreeSet<usize>,
-    fitted: &BTreeMap<usize, RoundFit>,
+    (fitted, forms): (&BTreeMap<usize, RoundFit>, &BTreeMap<usize, Form>),
     trial: &BTreeMap<usize, Point3>,
 ) -> Option<(Round, Vec<(usize, Point3)>)> {
     let mut placed = Vec::new();
@@ -1935,6 +2952,13 @@ fn placement(
                 circle_distance(point(context.positions, *vertex), circle, fit.axis)
                     > EDGE_SLACK * context.tolerance
             })
+    };
+    let meeting = |other: usize, near: Point3| {
+        meeting_circle(
+            (&fit, shape.form),
+            (fitted.get(&other)?, *forms.get(&other)?),
+            near,
+        )
     };
 
     let (frame, seam, sweep) = match &shape.boundary {
@@ -2057,6 +3081,33 @@ fn placement(
             ])),
             PI,
         ),
+        Boundary::Circles { corners } => {
+            let toward = outward(&shape.points, fit.origin)?;
+            let frame = Plane::with_x_axis(fit.origin, toward.any_orthonormal_vector(), toward)?;
+            let circle_of = |side: Side, near: Point3| match side {
+                Side::Region(region) => {
+                    let plane = planes.get(region).copied().flatten()?;
+
+                    section(&fit, plane).map(|(center, _)| (center, plane.0))
+                }
+                Side::Round(other) => {
+                    meeting(other, near).map(|(center, normal, _)| (center, normal))
+                }
+                Side::Member => None,
+            };
+
+            for (vertex, [before, after]) in corners {
+                let near = point(context.positions, *vertex);
+                let corner = circles_meet(
+                    &fit,
+                    [circle_of(*before, near)?, circle_of(*after, near)?],
+                    near,
+                )?;
+
+                placed.push((*vertex, corner));
+            }
+            (frame, None, 0.0)
+        }
         Boundary::Patch { corners, vertices } => {
             let points: Vec<Point3> = vertices
                 .iter()
@@ -2071,35 +3122,36 @@ fn placement(
             let frame = Plane::with_x_axis(fit.origin, fit.axis, x)?;
 
             for corner in corners {
-                let (normal, offset) = planes.get(corner.line).copied().flatten()?;
-                let across = Point2::new(normal.dot(frame.x_axis()), normal.dot(frame.y_axis()));
-
-                let reach = offset - normal.dot(fit.origin);
-                let ratio = reach / (fit.radius * across.length());
-
-                if !ratio.is_finite()
-                    || (!tangent_fixed.contains(&corner.line) && ratio.abs() > 1.0)
-                    || ratio.abs() > 1.0 + TANGENT_SLACK
-                {
-                    return None;
-                }
-
-                let toward = across.y.atan2_libm(across.x);
-                let opening = ratio.clamp(-1.0, 1.0).acos_libm();
-                let seen = frame.to_local(point(context.positions, corner.vertex));
-                let near = seen.y.atan2_libm(seen.x);
-
-                let angle = [toward - opening, toward + opening]
-                    .into_iter()
-                    .min_by(|a, b| wrapped(a - near).abs().total_cmp(&wrapped(b - near).abs()))?;
-                let up = height(planes, corner.rim, &fit)?;
+                let near = point(context.positions, corner.vertex);
+                let (center, radius) = match corner.rim {
+                    Side::Region(region) => {
+                        plane_circle(&fit, planes.get(region).copied().flatten()?, near)?
+                    }
+                    Side::Round(other) => {
+                        meeting(other, near).map(|(center, _, radius)| (center, radius))?
+                    }
+                    Side::Member => return None,
+                };
+                let angle = meridian_angle(
+                    &fit,
+                    shape.form,
+                    &frame,
+                    corner.line,
+                    near,
+                    Beside {
+                        planes,
+                        tangent_fixed,
+                        fitted,
+                    },
+                )?;
+                let up = (center - fit.origin).dot(fit.axis);
                 let (sin, cos) = angle.sin_cos_libm();
 
                 placed.push((
                     corner.vertex,
                     fit.origin
                         + fit.axis * up
-                        + (frame.x_axis() * cos + frame.y_axis() * sin) * fit.radius,
+                        + (frame.x_axis() * cos + frame.y_axis() * sin) * radius,
                 ));
             }
             (frame, None, 0.0)
@@ -2119,6 +3171,67 @@ fn placement(
         },
         placed,
     ))
+}
+
+struct Beside<'a> {
+    planes: &'a [Option<(Vector3, f64)>],
+    tangent_fixed: &'a BTreeSet<usize>,
+    fitted: &'a BTreeMap<usize, RoundFit>,
+}
+
+fn meridian_angle(
+    fit: &RoundFit,
+    form: Form,
+    frame: &Plane,
+    line: Side,
+    near: Point3,
+    Beside {
+        planes,
+        tangent_fixed,
+        fitted,
+    }: Beside,
+) -> Option<f64> {
+    let seen = frame.to_local(near);
+    let toward_near = seen.y.atan2_libm(seen.x);
+
+    let region = match line {
+        Side::Region(region) => region,
+        Side::Round(other) => {
+            let (on_axis, _) = crossing(fitted.get(&other)?, fit)?;
+            let local = frame.to_local(on_axis);
+
+            return Some(local.y.atan2_libm(local.x));
+        }
+        Side::Member => return None,
+    };
+    let (normal, offset) = planes.get(region).copied().flatten()?;
+    let across = Point2::new(normal.dot(frame.x_axis()), normal.dot(frame.y_axis()));
+    let width = across.length();
+
+    let ratio = match form {
+        Form::Cylinder => (offset - normal.dot(fit.origin)) / (fit.radius * width),
+        Form::Cone => -normal.dot(fit.axis) / (fit.slope * width),
+        Form::Torus => 0.0,
+        Form::Sphere => return None,
+    };
+
+    if !ratio.is_finite()
+        || (form == Form::Cylinder && !tangent_fixed.contains(&region) && ratio.abs() > 1.0)
+        || ratio.abs() > 1.0 + TANGENT_SLACK
+    {
+        return None;
+    }
+
+    let toward = across.y.atan2_libm(across.x);
+    let opening = ratio.clamp(-1.0, 1.0).acos_libm();
+
+    [toward - opening, toward + opening]
+        .into_iter()
+        .min_by(|a, b| {
+            wrapped(a - toward_near)
+                .abs()
+                .total_cmp(&wrapped(b - toward_near).abs())
+        })
 }
 
 fn meridian_sweep(fit: &RoundFit, from: Point2, to: Point2, points: &[Point3]) -> f64 {
