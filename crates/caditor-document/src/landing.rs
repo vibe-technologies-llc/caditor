@@ -14,7 +14,7 @@ use crate::{
     pattern::Instance,
     recompute::{CancelToken, Failure, FeatureError, FeatureResult, FixTarget, Inputs},
     repeat_blend::{Repeat, RepeatCause},
-    solid::{self, Extrude, SolidFeature},
+    solid::{self, Extrude, Revolve, SolidFeature},
     values::ParameterValues,
 };
 
@@ -185,6 +185,10 @@ pub(crate) enum Lander<'a> {
         solid: &'a SolidFeature,
         extrude: &'a Extrude,
     },
+    Revolve {
+        solid: &'a SolidFeature,
+        revolve: &'a Revolve,
+    },
     Hole(&'a Hole),
 }
 
@@ -197,15 +201,21 @@ impl<'a> Lander<'a> {
         }
 
         let solid = kind.solid()?;
-        let SolidFeature::Extrude(extrude) = solid else {
-            return None;
-        };
-        let lands = extrude
-            .extent
-            .ends()
-            .iter()
-            .any(|end| end.distance().is_none());
-        lands.then_some(Self::Extrude { solid, extrude })
+        match solid {
+            SolidFeature::Extrude(extrude) => {
+                let lands = extrude
+                    .extent
+                    .ends()
+                    .iter()
+                    .any(|end| end.distance().is_none());
+                lands.then_some(Self::Extrude { solid, extrude })
+            }
+            SolidFeature::Revolve(revolve) => revolve
+                .extent
+                .turns_up_to()
+                .then_some(Self::Revolve { solid, revolve }),
+            SolidFeature::Sweep(_) => None,
+        }
     }
 }
 
@@ -248,7 +258,10 @@ impl Copies<'_> {
             };
             let landed = match self.lander {
                 Lander::Extrude { solid, extrude } => {
-                    solid::land(self.feature, solid, extrude, inputs, &landing)
+                    solid::land_extruded(self.feature, solid, extrude, inputs, &landing)
+                }
+                Lander::Revolve { solid, revolve } => {
+                    solid::land_turned(self.feature, solid, revolve, inputs, &landing)
                 }
                 Lander::Hole(definition) => {
                     hole::land(self.feature, definition, inputs, &landing, cancel)

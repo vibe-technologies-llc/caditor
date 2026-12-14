@@ -543,6 +543,23 @@ impl RevolveExtent {
         }
     }
 
+    pub(crate) fn mirrored(&self) -> Self {
+        if let Some(flipped) = self.flipped_up_to() {
+            return flipped;
+        }
+        match self {
+            Self::OneSide { angle, reversed } => Self::OneSide {
+                angle: angle.clone(),
+                reversed: !reversed,
+            },
+            Self::TwoSides { forward, backward } => Self::TwoSides {
+                forward: backward.clone(),
+                backward: forward.clone(),
+            },
+            other => other.clone(),
+        }
+    }
+
     fn expressions(&self) -> Vec<&Expression> {
         match self {
             Self::Full => Vec::new(),
@@ -1571,15 +1588,7 @@ pub(crate) fn evaluate(
         return Err(Failure::Cancelled);
     }
 
-    let plane = sketch.geometry.plane();
-    let raw = feature.id().raw();
-    let started = match solid.start() {
-        Some(start) => start_plane(&context, inputs, solid.shape(), plane, start)?,
-        None => plane,
-    };
-    let mut turned_stop = None;
-    let kept;
-    let mut stopped_regions: &[Region] = &regions;
+    let started = started_plane(&context, inputs, solid, sketch.geometry.plane())?;
     let mut reached = Vec::new();
 
     let tool = match solid {
@@ -1597,55 +1606,23 @@ pub(crate) fn evaluate(
             }
             .assembled(built.parts)?)
         }
-        SolidFeature::Revolve(definition) => {
-            let axis = match &definition.axis {
-                RevolveAxis::Sketch(line) => revolution_axis(&context, *line)?,
-                RevolveAxis::Model(reference) => {
-                    model_axis(&context, feature, inputs, &plane, reference)?
-                }
-            };
-            let turned: &[Region] = match (definition.side, &definition.wall) {
-                (Some(_), Some(_)) => {
-                    return Err(context.error(SolidCause::WallWithSide));
-                }
-                (Some(side), None) => {
-                    kept = one_side(&context, sketch, cutters, &regions, axis, side)?;
-                    &kept
-                }
-                (None, _) => &regions,
-            };
-
-            let turn = Turn {
-                context: &context,
-                inputs,
-                plane: &started,
-                axis,
-                regions: turned,
-            };
-            let (extent, stop) = turn.extent(&definition.extent, definition.operation)?;
-
-            turned_stop = stop;
-            stopped_regions = turned;
-            revolve(&started, turned, axis, extent, raw)
-        }
+        SolidFeature::Revolve(definition) => Ok(turned(
+            &context,
+            inputs,
+            definition,
+            Turning {
+                sketch,
+                cutters,
+                regions: &regions,
+            },
+            started,
+            None,
+        )?),
         SolidFeature::Sweep(definition) => {
             Ok(swept(&context, inputs, (&started, &regions), definition)?)
         }
     }
     .map_err(|error| sweep_failure(&context, solid.shape(), &error))?;
-    let stopping = Stopping {
-        context: &context,
-        inputs,
-        operation: solid.operation(),
-        plane: &started,
-        regions: stopped_regions,
-        landing: None,
-    };
-
-    let tool = match turned_stop {
-        Some(stop) => stopping.trim_turning(tool, stop)?,
-        None => tool,
-    };
 
     if cancel.is_cancelled() {
         return Err(Failure::Cancelled);
@@ -1859,7 +1836,7 @@ fn extruded(
     Ok(Extruded { parts, reached })
 }
 
-pub(crate) fn land(
+pub(crate) fn land_extruded(
     feature: &Feature,
     solid: &SolidFeature,
     definition: &Extrude,
@@ -1869,12 +1846,8 @@ pub(crate) fn land(
     let Profiled {
         context, regions, ..
     } = profiled(feature, solid, inputs)?;
-    let plane = context.sketch.plane();
+    let started = started_plane(&context, inputs, solid, context.sketch.plane())?;
 
-    let started = match solid.start() {
-        Some(start) => start_plane(&context, inputs, solid.shape(), plane, start)?,
-        None => plane,
-    };
     let built = extruded(
         &context,
         inputs,
@@ -1894,14 +1867,55 @@ pub(crate) fn land(
         landing: Some(landing),
     }
     .assembled(built.parts)?;
-    let tool = landing.named(&tool)?;
+    landed(&context, inputs, landing, definition.operation, &tool)
+}
+
+pub(crate) fn land_turned(
+    feature: &Feature,
+    solid: &SolidFeature,
+    definition: &Revolve,
+    inputs: &Inputs<'_>,
+    landing: &Landing<'_>,
+) -> Result<Landed, Failure> {
+    let Profiled {
+        context,
+        sketch,
+        regions,
+        cutters,
+    } = profiled(feature, solid, inputs)?;
+
+    let started = started_plane(&context, inputs, solid, sketch.geometry.plane())?;
+
+    let tool = turned(
+        &context,
+        inputs,
+        definition,
+        Turning {
+            sketch,
+            cutters,
+            regions: &regions,
+        },
+        started,
+        Some(landing),
+    )?;
+    landed(&context, inputs, landing, definition.operation, &tool)
+}
+
+fn landed(
+    context: &Context<'_>,
+    inputs: &Inputs<'_>,
+    landing: &Landing<'_>,
+    operation: BodyOperation,
+    tool: &Solid,
+) -> Result<Landed, Failure> {
+    let tool = landing.named(tool)?;
     let body = boolean(landing.standing, &tool, landing.operation).map_err(|error| {
         boolean_failure(
-            &context,
+            context,
             inputs,
             [landing.standing, &tool],
             landing.body,
-            definition.operation,
+            operation,
             &error,
         )
     })?;
@@ -1909,6 +1923,93 @@ pub(crate) fn land(
         body,
         tools: vec![tool],
     })
+}
+
+fn started_plane(
+    context: &Context<'_>,
+    inputs: &Inputs<'_>,
+    solid: &SolidFeature,
+    plane: Plane,
+) -> Result<Plane, Failure> {
+    match solid.start() {
+        Some(start) => start_plane(context, inputs, solid.shape(), plane, start),
+        None => Ok(plane),
+    }
+}
+
+struct Turning<'a> {
+    sketch: &'a SketchResult,
+    cutters: &'a [ProfileCurve],
+    regions: &'a [Region],
+}
+
+fn turned(
+    context: &Context<'_>,
+    inputs: &Inputs<'_>,
+    definition: &Revolve,
+    profile: Turning<'_>,
+    started: Plane,
+    landing: Option<&Landing<'_>>,
+) -> Result<Solid, Failure> {
+    let axis = match &definition.axis {
+        RevolveAxis::Sketch(line) => revolution_axis(context, *line)?,
+        RevolveAxis::Model(reference) => model_axis(
+            context,
+            context.feature,
+            inputs,
+            &profile.sketch.geometry.plane(),
+            reference,
+        )?,
+    };
+    let kept;
+
+    let regions: &[Region] = match (definition.side, &definition.wall) {
+        (Some(_), Some(_)) => return Err(context.error(SolidCause::WallWithSide)),
+        (Some(side), None) => {
+            kept = one_side(
+                context,
+                profile.sketch,
+                profile.cutters,
+                profile.regions,
+                axis,
+                side,
+            )?;
+            &kept
+        }
+        (None, _) => profile.regions,
+    };
+    let (plane, extent) = match landing {
+        Some(landing) if landing.mirrored() => {
+            (landing.plane(&started), definition.extent.mirrored())
+        }
+        Some(landing) => (landing.plane(&started), definition.extent.clone()),
+        None => (started, definition.extent.clone()),
+    };
+
+    let turn = Turn {
+        context,
+        inputs,
+        plane: &plane,
+        axis,
+        regions,
+        landing,
+    };
+    let (angles, stop) = turn.extent(&extent, definition.operation)?;
+    let tool = revolve(&plane, regions, axis, angles, context.feature.id().raw())
+        .map_err(|error| sweep_failure(context, "revolution", &error))?;
+
+    let Some(stop) = stop else {
+        return Ok(tool);
+    };
+    Stopping {
+        context,
+        inputs,
+        operation: definition.operation,
+        plane: &plane,
+        regions,
+        landing,
+    }
+    .trim_turning(tool, stop)
 }
 
 fn cut_others(
@@ -2462,6 +2563,17 @@ fn feature_name(inputs: &Inputs<'_>, feature: FeatureId) -> String {
     inputs.document.body_label(feature).unwrap_or_default()
 }
 
+fn standing_body<'a>(
+    inputs: &'a Inputs<'_>,
+    landing: Option<&'a Landing<'_>>,
+    body: FeatureId,
+) -> Result<&'a Solid, Failure> {
+    if let Some(standing) = landing.and_then(|landing| landing.body(body)) {
+        return Ok(standing);
+    }
+    inputs.body(body).ok_or_else(|| inputs.missing_body(body))
+}
+
 struct Ends<'a> {
     context: &'a Context<'a>,
     inputs: &'a Inputs<'a>,
@@ -2691,12 +2803,7 @@ impl Ends<'_> {
     }
 
     fn body(&self, body: FeatureId) -> Result<&Solid, Failure> {
-        if let Some(standing) = self.landing.and_then(|landing| landing.body(body)) {
-            return Ok(standing);
-        }
-        self.inputs
-            .body(body)
-            .ok_or_else(|| self.inputs.missing_body(body))
+        standing_body(self.inputs, self.landing, body)
     }
 
     fn through_all(&self, side: Side) -> Result<LinearBound, Failure> {
@@ -2992,14 +3099,7 @@ impl Stopping<'_> {
     }
 
     fn trim(&self, tool: Solid, stop: StopAt) -> Result<Solid, Failure> {
-        let standing = self.landing.and_then(|landing| landing.body(stop.body));
-        let body = match standing {
-            Some(standing) => standing,
-            None => self
-                .inputs
-                .body(stop.body)
-                .ok_or_else(|| self.inputs.missing_body(stop.body))?,
-        };
+        let body = standing_body(self.inputs, self.landing, stop.body)?;
         let trimmed = match stop.kind {
             StopKind::Meets => {
                 let stopped = stop_at_body(
@@ -3061,10 +3161,7 @@ impl Stopping<'_> {
     }
 
     fn trim_turning(&self, tool: Solid, stop: TurnStop) -> Result<Solid, Failure> {
-        let body = self
-            .inputs
-            .body(stop.body)
-            .ok_or_else(|| self.inputs.missing_body(stop.body))?;
+        let body = standing_body(self.inputs, self.landing, stop.body)?;
 
         if stop.kind == TurnKind::Leaves {
             let passed = stop_turning_past_body(
@@ -3350,6 +3447,7 @@ struct Turn<'a> {
     plane: &'a Plane,
     axis: Axis2,
     regions: &'a [Region],
+    landing: Option<&'a Landing<'a>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -3459,10 +3557,7 @@ impl Turn<'_> {
         reversed: bool,
         offset: f64,
     ) -> Result<(AngularExtent, Option<TurnStop>), Failure> {
-        let solid = self
-            .inputs
-            .body(face.body)
-            .ok_or_else(|| self.inputs.missing_body(face.body))?;
+        let solid = standing_body(self.inputs, self.landing, face.body)?;
         let found = face.face.resolve(solid).map_err(|error| {
             self.error(SolidCause::TurnSurfaceFace {
                 body: feature_name(self.inputs, face.body),

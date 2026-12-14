@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, f64::consts::PI, sync::Arc, thread};
 use caditor_expression::Expression;
 use caditor_geometry::{Plane, Point2, Point3, Vector3};
 use caditor_kernel::Solid;
-use caditor_sketch::Sketch;
+use caditor_sketch::{EntityId, Sketch};
 
 use crate::{
     combine_tests::{evaluate, rectangle, volume},
@@ -593,4 +593,195 @@ fn a_long_chain_of_landing_inputs_is_measured_and_dropped_on_a_small_stack() {
             .join()
             .unwrap();
     });
+}
+
+const PLATE: f64 = 12.0 * 12.0 * 1.0;
+const WALLS: f64 = 1.0 * 4.0 * 4.0 + 3.5 * 4.0;
+const SECTION_HEIGHT: f64 = 2.0;
+
+fn outline(plane: Plane, loops: &[&[(f64, f64)]]) -> Sketch {
+    let mut sketch = Sketch::new(plane);
+
+    for corners in loops {
+        for (index, start) in corners.iter().enumerate() {
+            let end = corners[(index + 1) % corners.len()];
+
+            sketch.add_line(Point2::new(start.0, start.1), Point2::new(end.0, end.1));
+        }
+    }
+    sketch
+}
+
+struct Walled {
+    document: Document,
+    plate: FeatureId,
+    ring: FeatureId,
+}
+
+fn walled() -> Walled {
+    let mut document = Document::default();
+
+    let mut transaction = document.transaction("Build");
+
+    let plate_outline = transaction.add_feature(
+        "Plate outline",
+        FeatureKind::from(rectangle((-6.0, -6.0), (6.0, 6.0))),
+    );
+    let plate = transaction.add_feature(
+        "Plate",
+        extrude(
+            plate_outline,
+            ExtrudeExtent::one_side(length("1 mm"), true),
+            BodyOperation::NewBody,
+        ),
+    );
+    let walls_outline = transaction.add_feature(
+        "Walls outline",
+        FeatureKind::from(outline(
+            Plane::XY,
+            &[
+                &[(-1.0, 1.0), (0.0, 1.0), (0.0, 5.0), (-1.0, 5.0)],
+                &[(-0.5, -0.5), (-4.0, -4.0), (-4.0, -5.0), (-0.5, -1.5)],
+            ],
+        )),
+    );
+
+    transaction.add_feature(
+        "Walls",
+        extrude(
+            walls_outline,
+            ExtrudeExtent::one_side(length("4 mm"), false),
+            BodyOperation::Add(plate),
+        ),
+    );
+
+    let section = transaction.add_feature(
+        "Section",
+        FeatureKind::from(outline(
+            Plane::XZ,
+            &[&[(2.0, 1.0), (4.0, 1.0), (4.0, 3.0), (2.0, 3.0)]],
+        )),
+    );
+    let ring = transaction.add_feature(
+        "Ring",
+        FeatureKind::Solid(SolidFeature::Revolve(Revolve {
+            sketch: section,
+            regions: RegionChoice::All,
+            axis: RevolveAxis::Sketch(EntityId::VERTICAL_AXIS),
+            extent: RevolveExtent::up_to_next(false),
+            operation: BodyOperation::Add(plate),
+            start: None,
+            other_bodies: Vec::new(),
+            side: None,
+            wall: None,
+        })),
+    );
+
+    document.apply(transaction.finish()).unwrap();
+    Walled {
+        document,
+        plate,
+        ring,
+    }
+}
+
+fn about_z(count: &str, angle: &str) -> PatternKind {
+    PatternKind::Circular(CircularPattern {
+        axis: Some(AxisReference::Principal(PrincipalAxis::Z)),
+        count: length(count),
+        angle: Expression::parse(angle, &|_| None).unwrap(),
+        reversed: false,
+    })
+}
+
+fn turned_through(angle: f64) -> f64 {
+    angle * (4.0 * 4.0 - 2.0 * 2.0) / 2.0 * SECTION_HEIGHT
+}
+
+fn turned_up_to_the_wall_side() -> f64 {
+    let swept_beside = |radius: f64| {
+        radius * radius / 2.0 * (1.0 / radius).acos() - (radius * radius - 1.0).sqrt() / 2.0
+    };
+    (swept_beside(4.0) - swept_beside(2.0)) * SECTION_HEIGHT
+}
+
+#[test]
+fn a_circular_pattern_of_a_revolve_up_to_next_turns_each_copy_to_the_wall_it_meets() {
+    let mut walled = walled();
+
+    let pattern = Pattern::new(walled.plate, about_z("2", "180 deg")).repeating(vec![walled.ring]);
+
+    add(
+        &mut walled.document,
+        "Pattern 1",
+        FeatureKind::from(pattern),
+    );
+
+    let evaluation = evaluate(&walled.document, &mut Recompute::default());
+
+    assert_eq!(evaluation.failed_count(), 0);
+    assert!(keeps_landing(&evaluation, walled.ring));
+
+    assert_volume(
+        volume(&evaluation, walled.plate),
+        PLATE + WALLS + turned_through(PI / 2.0) + turned_through(PI / 4.0),
+    );
+}
+
+#[test]
+fn a_mirrored_revolve_up_to_next_turns_the_other_way_to_the_wall_its_image_meets() {
+    let mut walled = walled();
+
+    let mirror = Mirror::new(walled.plate, PlaneReference::Principal(PrincipalPlane::Yz))
+        .mirroring(vec![walled.ring]);
+
+    add(
+        &mut walled.document,
+        "Mirror 1",
+        FeatureKind::Mirror(mirror),
+    );
+
+    let evaluation = evaluate(&walled.document, &mut Recompute::default());
+
+    assert_eq!(evaluation.failed_count(), 0);
+    assert!(keeps_landing(&evaluation, walled.ring));
+
+    assert_volume(
+        volume(&evaluation, walled.plate),
+        PLATE + WALLS + turned_through(PI / 2.0) + turned_up_to_the_wall_side(),
+    );
+}
+
+#[test]
+fn a_revolve_copy_starting_inside_a_wall_fails_the_pattern_naming_the_copy() {
+    let mut walled = walled();
+
+    let pattern = Pattern::new(walled.plate, about_z("2", "100 deg")).repeating(vec![walled.ring]);
+    let pattern = add(
+        &mut walled.document,
+        "Pattern 1",
+        FeatureKind::from(pattern),
+    );
+
+    let evaluation = evaluate(&walled.document, &mut Recompute::default());
+    let error = failure(&evaluation, pattern);
+
+    assert!(
+        error
+            .reason()
+            .starts_with("Ring could not be repeated on copy 1, where its end is found again"),
+        "{}",
+        error.reason()
+    );
+    assert!(
+        error.reason().contains("starts inside the body of Plate"),
+        "{}",
+        error.reason()
+    );
+    assert!(
+        error.remedy().contains("leave copy 1 out"),
+        "{}",
+        error.remedy()
+    );
+    assert_eq!(error.fix, Some(FixTarget::Feature(pattern)));
 }
