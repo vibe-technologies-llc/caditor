@@ -284,35 +284,69 @@ pub struct Prompt<'a> {
     pub keys: &'a HintList,
 }
 
-fn title_size(painter: &Painter, text: &str, width: f32) -> Vec2 {
-    canvas::Label::new(painter, text, canvas::title(), Color32::PLACEHOLDER, width).size()
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Slot {
+    Beside,
+    Below,
+    Across,
 }
 
-fn prompt_place(painter: &Painter, text: &str, view: Rect, bands: PromptBands) -> (Rect, f32) {
+fn text_size(painter: &Painter, text: &str, font: &FontId, width: f32) -> Vec2 {
+    canvas::Label::new(painter, text, font.clone(), Color32::PLACEHOLDER, width).size()
+}
+
+fn word_slot(
+    painter: &Painter,
+    text: &str,
+    font: &FontId,
+    max_width: f32,
+    view: Rect,
+    bands: PromptBands,
+) -> (Rect, Slot) {
     let widest_word = text
         .split_whitespace()
-        .map(|word| title_size(painter, word, f32::INFINITY).x)
+        .map(|word| text_size(painter, word, font, f32::INFINITY).x)
         .fold(0.0, f32::max);
-    let top = view.top() + PROMPT_MARGIN;
 
     let slack = (widest_word - bands.beside.width()).max(0.0);
 
     if slack <= canvas::MARGIN {
-        return (bands.beside.expand2(vec2(slack / 2.0, 0.0)), top);
+        return (bands.beside.expand2(vec2(slack / 2.0, 0.0)), Slot::Beside);
     }
 
-    let below_width = bands.below.width().min(PROMPT_MAX_WIDTH);
-    let below_height = title_size(painter, text, below_width).y;
+    let below_width = bands.below.width().min(max_width);
+    let below_height = text_size(painter, text, font, below_width).y;
 
     if widest_word <= bands.below.width() && bands.below.top() + below_height <= view.bottom() {
-        return (bands.below, bands.below.top());
+        return (bands.below, Slot::Below);
     }
 
     let across = Rect::from_min_max(
-        pos2(view.left() + canvas::MARGIN, view.top()),
+        pos2(view.left() + canvas::MARGIN, view.top() + canvas::MARGIN),
         pos2(view.right() - canvas::MARGIN, view.bottom()),
     );
-    (across, top)
+    (across, Slot::Across)
+}
+
+fn prompt_place(painter: &Painter, text: &str, view: Rect, bands: PromptBands) -> (Rect, f32) {
+    let (band, slot) = word_slot(
+        painter,
+        text,
+        &canvas::title(),
+        PROMPT_MAX_WIDTH,
+        view,
+        bands,
+    );
+
+    let top = match slot {
+        Slot::Below => band.top(),
+        Slot::Beside | Slot::Across => view.top() + PROMPT_MARGIN,
+    };
+    (band, top)
+}
+
+pub fn description_place(painter: &Painter, text: &str, view: Rect, bands: PromptBands) -> Rect {
+    word_slot(painter, text, &canvas::body(), f32::INFINITY, view, bands).0
 }
 
 pub fn show_prompt(

@@ -209,7 +209,11 @@ paths:
   than `canvas::MARGIN` (a 200% view beside a right-hand panel) gives way to the view's width under
   the cube and display picker (`band_below`) when its lines fit there, else to the view's width
   across the top, over them
-  (`the_prompt_of_a_gear_being_edited_wraps_at_words_in_a_narrow_view`). The axis triad and
+  (`the_prompt_of_a_gear_being_edited_wraps_at_words_in_a_narrow_view`). The description kept in the
+  band (`ViewportState::paint_keyboard_description`) takes the same three places by its own longest
+  word (`canvas_guidance::description_place`, sharing `word_slot` with the prompt), below the
+  prompt when it would meet it
+  (`the_description_of_a_gear_being_edited_wraps_at_words_in_a_narrow_view`). The axis triad and
   readouts start right of a bottom-left cube and the navigation hints end left of a bottom-right one
   (`bottom_strip_left`, `bottom_strip_right`); labels beside the pointer, the grid spacing label (a
   screen-reader `Label`), cursor readout and navigation hints avoid each other as `app-input.md`

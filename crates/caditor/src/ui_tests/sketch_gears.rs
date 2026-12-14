@@ -305,50 +305,95 @@ fn the_footer_of_a_gear_being_edited_wraps_inside_a_narrow_panel() {
     }
 }
 
+fn narrow_workspace(scale: f32) -> Workspace {
+    let mut workspace = Workspace::new();
+
+    workspace.preferences.appearance.scale = scale;
+    workspace
+        .panels
+        .set_right_width(Some(layout::MIN_RIGHT_WIDTH));
+    workspace
+}
+
+fn edit_the_gear(harness: &mut Harness, highlighting: bool) {
+    let feature = edit_free_sketch(harness, Sketch::new(Plane::XY));
+
+    run_from_palette(harness, SPUR_GEAR);
+    harness.click(&gear_panel::draw_label(None, None));
+    harness.settle();
+
+    let gear = only_gear(harness.sketch(feature));
+
+    harness.key(Key::Escape, Modifiers::NONE);
+    harness.frame();
+    if highlighting {
+        run_from_palette(harness, "Highlight the next item in the view");
+        harness.settle();
+    }
+    harness.select([Pickable::SketchEntity {
+        feature,
+        entity: gear,
+    }]);
+    run_from_palette(harness, SPUR_GEAR);
+    harness.settle();
+}
+
+fn assert_wraps_at_words_inside_view(harness: &Harness, text: &str, scale: f32) {
+    let rows = harness.rows_of(text).unwrap();
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let laid: Vec<&str> = rows.iter().flat_map(|row| row.split_whitespace()).collect();
+
+    assert_eq!(laid, words, "{scale}: {rows:?}");
+
+    let view = harness.workspace.viewport.rect().unwrap();
+    let shown = harness
+        .texts
+        .iter()
+        .find_map(|(shown, rect)| (shown == text).then_some(*rect))
+        .unwrap();
+
+    assert!(view.contains_rect(shown), "{scale}: {shown:?} in {view:?}");
+}
+
 #[test]
 fn the_prompt_of_a_gear_being_edited_wraps_at_words_in_a_narrow_view() {
     for scale in [1.0, 2.0] {
-        let mut workspace = Workspace::new();
-
-        workspace.preferences.appearance.scale = scale;
-        workspace
-            .panels
-            .set_right_width(Some(layout::MIN_RIGHT_WIDTH));
-
         let dir = TempDir::new().unwrap();
-        let mut harness = Harness::starting(Some(dir.path()), Document::default(), workspace);
+        let mut harness = Harness::starting(
+            Some(dir.path()),
+            Document::default(),
+            narrow_workspace(scale),
+        );
 
-        let feature = edit_free_sketch(&mut harness, Sketch::new(Plane::XY));
+        edit_the_gear(&mut harness, false);
 
-        run_from_palette(&mut harness, SPUR_GEAR);
-        harness.click(&gear_panel::draw_label(None, None));
-        harness.settle();
+        assert_wraps_at_words_inside_view(&harness, gearing::EDIT_PROMPT, scale);
+    }
+}
 
-        let gear = only_gear(harness.sketch(feature));
+#[test]
+fn the_description_of_a_gear_being_edited_wraps_at_words_in_a_narrow_view() {
+    for scale in [1.0, 2.0] {
+        let dir = TempDir::new().unwrap();
+        let mut harness = Harness::starting(
+            Some(dir.path()),
+            Document::default(),
+            narrow_workspace(scale),
+        );
 
-        harness.key(Key::Escape, Modifiers::NONE);
-        harness.frame();
-        harness.select([Pickable::SketchEntity {
-            feature,
-            entity: gear,
-        }]);
-        run_from_palette(&mut harness, SPUR_GEAR);
-        harness.settle();
+        edit_the_gear(&mut harness, true);
 
-        let rows = harness.rows_of(gearing::EDIT_PROMPT).unwrap();
-        let words: Vec<&str> = gearing::EDIT_PROMPT.split_whitespace().collect();
-        let laid: Vec<&str> = rows.iter().flat_map(|row| row.split_whitespace()).collect();
+        assert!(harness.workspace.viewport.keyboard_highlight().is_some());
 
-        assert_eq!(laid, words, "{scale}: {rows:?}");
-
-        let view = harness.workspace.viewport.rect().unwrap();
-        let shown = harness
+        let description = harness
             .texts
             .iter()
-            .find_map(|(text, rect)| (text == gearing::EDIT_PROMPT).then_some(*rect))
-            .unwrap();
+            .map(|(text, _)| text.as_str())
+            .find(|text| text.starts_with("Editing Gear"))
+            .unwrap()
+            .to_owned();
 
-        assert!(view.contains_rect(shown), "{scale}: {shown:?} in {view:?}");
+        assert_wraps_at_words_inside_view(&harness, &description, scale);
     }
 }
 

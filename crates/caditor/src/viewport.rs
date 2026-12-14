@@ -7645,7 +7645,9 @@ impl ViewportState {
 
         taken.extend(self.pointer_labels.iter().copied());
         if let Some(described) = keyboard_description {
-            taken.push(self.paint_keyboard_description(ui, key_hints, band, prompt, &described));
+            taken.push(
+                self.paint_keyboard_description(ui, rect, key_hints, bands, prompt, &described),
+            );
         }
         self.show_crowded_marks_note(ui, rect, editing, cube_corner, &mut taken);
 
@@ -8082,12 +8084,15 @@ impl ViewportState {
     fn paint_keyboard_description(
         &self,
         ui: &Ui,
+        view: Rect,
         key_hints: &KeyHints,
-        band: Rect,
+        bands: canvas_guidance::PromptBands,
         prompt: Option<Rect>,
         description: &str,
     ) -> Rect {
         let painter = ui.painter();
+        let band = canvas_guidance::description_place(painter, description, view, bands);
+
         let label = canvas::Label::new(
             painter,
             description,

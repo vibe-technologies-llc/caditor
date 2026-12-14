@@ -286,14 +286,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   holds only closed solids, and a lost face with holes is not closed at all; an edge whose curve
   cannot be read still loses the whole body.
 
-## Interface
-
-- [medium · easy] At 200% with the Spur gear panel at 240 points editing a gear, the description
-  shown in the prompt's band ("Editing Gear 2", `ViewportState::paint_keyboard_description`) is
-  laid out at the width of the narrow band beside the view cube (`top_band`) and breaks inside
-  words, one letter per line, down the middle of the view. It should wrap at word boundaries as
-  the prompt now does (`canvas_guidance::prompt_place`).
-
 ## Viewer
 
 - [low · medium · blocked by: wgpu's GL backend] On GL and other devices without texture view
