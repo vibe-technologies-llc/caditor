@@ -189,13 +189,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   B-spline one between two rows where `n·d` shows no turn at them. A contour folding across a
   bounding edge between two samples is cut only where the slopes at both samples show the turn
   (`turning_points`), not where two folds share the gap.
-- [low · hard] A pocket's corners chamfered 2 mm with only one of its rim edges still jump in volume
-  when the walls are used up exactly: widths just over 4 mm lead back to 956.64 mm³ of a 10 mm
-  block, the 4 mm pocket keeps 954.02, since there the far ends of the bevelled diagonals meet the
-  next diagonals at a right angle instead of the next sliver's rim (`pocket_of_width`; the 4 mm
-  case is "one rim edge and the corners" in
-  `fills_using_up_a_pocket_s_walls_carry_its_rim_onto_the_corner_bevels`). With every rim edge
-  chosen the step is only the four mitred corners, which is geometric.
 
 ## Sketch solver
 

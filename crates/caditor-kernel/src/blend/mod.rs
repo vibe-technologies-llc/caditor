@@ -26,6 +26,7 @@ mod station;
 mod survey;
 #[cfg(test)]
 mod tests;
+mod wall_end;
 
 use std::{
     cmp::Reverse,
@@ -45,6 +46,7 @@ use self::{
     section::{
         BLEND_CURVE, Blend, FIRST_SIDE, Miss, SECOND_SIDE, Section, SectionCurve, SectionSide, Side,
     },
+    wall_end::{Filled, WallEnds},
 };
 pub use self::{
     chord::{ChordError, chord_fillet_radius},
@@ -795,6 +797,7 @@ struct Surroundings<'a> {
     chosen: &'a BTreeSet<EdgeId>,
     corners: &'a BTreeMap<VertexId, Corner>,
     seams: &'a BTreeMap<VertexId, Seam>,
+    walls: &'a WallEnds,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -816,6 +819,7 @@ fn end_at(
         chosen,
         corners,
         seams,
+        walls,
     } = *around;
     let edge = geometry.edge;
 
@@ -874,6 +878,9 @@ fn end_at(
 
     if !free && let Some(mitre) = mitre(around, geometry, vertex, point, end_face, reach) {
         return Ok((mitre, Some(end_face)));
+    }
+    if let Some(clipped) = walls.end(solid, geometry, (vertex, point), out, reach) {
+        return Ok((clipped, Some(end_face)));
     }
     if planar && square == SquareEnd::Flush && cosine.abs() >= 1.0 - PERPENDICULAR_END {
         return Ok((End::Flush, Some(end_face)));
@@ -2074,16 +2081,16 @@ impl BlendError {
 fn planned_and_applied(
     solid: &Solid,
     topology: &Topology,
-    chosen: &[EdgeId],
+    (chosen, walls): (&[EdgeId], &WallEnds),
     shape: BlendShape,
     feature: u64,
 ) -> Result<Solid, BlendError> {
-    let plan = Plan::of(solid, topology, chosen, Swept::Exactly)?;
+    let plan = Plan::of(solid, topology, chosen, Swept::Exactly)?.ending_at(walls);
     match apply_plan(solid, topology, &plan, shape, feature) {
         Err(error) if error.retried_lofted() && !plan.exact.is_empty() => {
             interrupt::check()?;
 
-            let lofted = Plan::of(solid, topology, chosen, Swept::Lofted)?;
+            let lofted = Plan::of(solid, topology, chosen, Swept::Lofted)?.ending_at(walls);
             apply_plan(solid, topology, &lofted, shape, feature).map_err(|_| error)
         }
         outcome => outcome,
@@ -2094,6 +2101,7 @@ struct Plan {
     exact: Vec<EdgeGeometry>,
     general: Vec<Chain>,
     convex: BTreeMap<EdgeId, bool>,
+    walls: WallEnds,
 }
 
 impl Plan {
@@ -2151,7 +2159,15 @@ impl Plan {
             exact: exact.into_values().collect(),
             general,
             convex,
+            walls: WallEnds::default(),
         })
+    }
+
+    fn ending_at(self, walls: &WallEnds) -> Self {
+        Self {
+            walls: walls.clone(),
+            ..self
+        }
     }
 
     fn sided(&self) -> (Vec<EdgeId>, Vec<EdgeId>) {
@@ -2184,7 +2200,13 @@ fn blend_edges(
     let (convex, concave) = plan.sided();
 
     if concave.is_empty() || convex.is_empty() {
-        return planned_and_applied(solid, &topology, &chosen, shape, feature);
+        return planned_and_applied(
+            solid,
+            &topology,
+            (&chosen, &WallEnds::default()),
+            shape,
+            feature,
+        );
     }
 
     let naming = EdgeNaming::new(solid);
@@ -2241,7 +2263,13 @@ fn concave_first(
 ) -> Result<Solid, BlendError> {
     let references = references_in(naming, sides.convex)?;
     let filling = propagate(solid, topology, sides.concave)?;
-    let filled = planned_and_applied(solid, topology, &filling, shape, feature)?;
+    let filled = planned_and_applied(
+        solid,
+        topology,
+        (&filling, &WallEnds::default()),
+        shape,
+        feature,
+    )?;
     let bevels = bevels_of(solid, &filling, shape, feature);
 
     let mut original = find_again(&filled, &references, |reference| {
@@ -2260,8 +2288,18 @@ fn concave_first(
         original.entry(piece).or_insert(edge);
     }
 
-    let remaining: Vec<EdgeId> = original.keys().copied().collect();
-    apply(&filled, &remaining, shape, feature)
+    let pieces: BTreeSet<EdgeId> = original.keys().copied().collect();
+    let walls = WallEnds::found(
+        solid,
+        &Filled {
+            solid: &filled,
+            bevels: &bevels,
+            made: shape.origin(feature),
+        },
+        &pieces,
+    );
+    let remaining: Vec<EdgeId> = pieces.into_iter().collect();
+    apply(&filled, (&remaining, &walls), shape, feature)
         .map_err(|error| error.remapped(|edge| original.get(&edge).copied()))
 }
 
@@ -2275,7 +2313,13 @@ fn convex_first(
 ) -> Result<Solid, BlendError> {
     let references = references_in(naming, sides.concave)?;
     let cutting = propagate(solid, topology, sides.convex)?;
-    let cut = planned_and_applied(solid, topology, &cutting, shape, feature)?;
+    let cut = planned_and_applied(
+        solid,
+        topology,
+        (&cutting, &WallEnds::default()),
+        shape,
+        feature,
+    )?;
 
     let original = find_again(&cut, &references, |_| Vec::new())?;
     let mut remaining: BTreeSet<EdgeId> = original.keys().copied().collect();
@@ -2283,7 +2327,7 @@ fn convex_first(
     remaining.extend(carried_round(&cut, &remaining, shape.origin(feature)));
 
     let remaining: Vec<EdgeId> = remaining.into_iter().collect();
-    apply(&cut, &remaining, shape, feature)
+    apply(&cut, (&remaining, &WallEnds::default()), shape, feature)
         .map_err(|error| error.remapped(|edge| original.get(&edge).copied()))
 }
 
@@ -2539,13 +2583,13 @@ fn find_again(
 
 fn apply(
     solid: &Solid,
-    edges: &[EdgeId],
+    (edges, walls): (&[EdgeId], &WallEnds),
     shape: BlendShape,
     feature: u64,
 ) -> Result<Solid, BlendError> {
     let topology = Topology::new(solid);
     let chosen = propagate(solid, &topology, edges)?;
-    planned_and_applied(solid, &topology, &chosen, shape, feature)
+    planned_and_applied(solid, &topology, (&chosen, walls), shape, feature)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2588,6 +2632,7 @@ fn apply_plan(
 struct SeamSearch<'a> {
     search: seam::Search<'a>,
     corners: &'a BTreeMap<VertexId, Corner>,
+    walls: &'a WallEnds,
     shape: BlendShape,
 }
 
@@ -2604,6 +2649,7 @@ fn seam_corners(
         chosen: seams.search.chosen,
         corners: seams.corners,
         seams: &unrolled,
+        walls: seams.walls,
     };
     let mut found = BTreeMap::new();
 
@@ -2793,6 +2839,7 @@ fn applied_plan(
                     feature,
                 },
                 corners: &corners,
+                walls: &plan.walls,
                 shape,
             },
             &planned,
@@ -2808,6 +2855,7 @@ fn applied_plan(
         chosen: &chosen_set,
         corners: &corners,
         seams: &seams,
+        walls: &plan.walls,
     };
 
     let mut reached = Vec::with_capacity(planned.len());

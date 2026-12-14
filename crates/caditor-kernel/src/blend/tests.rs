@@ -1258,6 +1258,7 @@ fn fills_using_up_a_pocket_s_walls_carry_its_rim_onto_the_corner_bevels() {
     let funnel_under_the_diamond = 8.0;
     let rim_bevel = (2.0 * 2.0 / 2.0) * 2.0 * 2f64.sqrt();
     let rim_bevel_mitre = 4.0 / 3.0;
+    let cut_off_by_the_next_wall = 2.0 * 2.0 * 2.0 / 6.0;
     let rim_round_the_bore = spandrel(2.0) * 2.0 * PI * (2.0 + 2.0 * SPANDREL_CENTROID);
     let bore_over_the_ball = PI * 2.0 * 2.0 * 2.0;
     let ball_under_the_bore = 2.0 / 3.0 * PI * 2.0 * 2.0 * 2.0;
@@ -1290,7 +1291,8 @@ fn fills_using_up_a_pocket_s_walls_carry_its_rim_onto_the_corner_bevels() {
     check(
         "one rim edge and the corners",
         &one_wall,
-        pocketed_volume + corner_bevels - 2.0 * (rim_bevel + rim_bevel_mitre),
+        pocketed_volume + corner_bevels
+            - 2.0 * (rim_bevel + rim_bevel_mitre - cut_off_by_the_next_wall),
     );
     check(
         "rim and corners rounded",
@@ -1372,6 +1374,75 @@ fn a_pocket_a_sliver_wider_than_two_chamfers_bevels_its_rim_round_the_corner_bev
     assert!(has_edge_through(&slivered[1], (corner, corner, 8.0)));
     assert!(!has_edge_through(&slivered[1], (5.0, wall, 10.0)));
     assert!(has_edge_through(&slivered[1], (5.0, wall - 2.0, 10.0)));
+}
+
+#[test]
+fn one_rim_edge_of_a_pocket_with_chamfered_corners_follows_the_width_onto_the_next_walls() {
+    let chamfered = |width: f64| {
+        let pocketed = pocket_of_width(width);
+        let reach = width / 2.0 + 1e-6;
+
+        let corners = edges_where(&pocketed, |middle| {
+            (middle.x - 5.0).abs() <= reach
+                && (middle.y - 5.0).abs() <= reach
+                && (middle.z - 8.0).abs() < 1e-9
+        });
+        let rim = edge_through(&pocketed, (5.0, 5.0 - width / 2.0, 10.0));
+
+        let chosen: Vec<EdgeId> = [rim].into_iter().chain(corners).collect();
+
+        assert_eq!(chosen.len(), 5, "{width} mm pocket");
+
+        run(&pocketed, &chosen, BlendShape::Chamfer { distance: 2.0 })
+    };
+    let step = 0.005;
+    let widths = [4.0 + step, 4.0 + 2.0 * step];
+    let pocketed_volume = 1000.0 - 4.0 * 4.0 * 4.0;
+    let corner_bevels = 4.0 * (2.0 * 2.0 / 2.0) * 4.0;
+    let along_two_corner_bevels = 2.0 * (2.0 * 2.0 / 2.0) * 2.0 * 2f64.sqrt();
+    let mitre = 2.0 * 2.0 * 2.0 / 3.0;
+    let cut_off_by_the_next_walls = 2.0 * (2.0 * 2.0 * 2.0 / 6.0);
+
+    let by_hand = pocketed_volume + corner_bevels - along_two_corner_bevels - mitre
+        + cut_off_by_the_next_walls;
+    let mitred_beyond_the_facet = (2.0 - 2f64.sqrt()).powi(2) / 2.0 * 2f64.powi(3) / 3.0;
+
+    let exact = chamfered(4.0);
+    let slivered: Vec<Solid> = widths.iter().map(|width| chamfered(*width)).collect();
+    let volumes: Vec<f64> = slivered.iter().map(volume).collect();
+
+    let first_step = volumes[0] - volume(&exact) - mitred_beyond_the_facet;
+    let second_step = volumes[1] - volumes[0];
+    let wall = 5.0 + (4.0 + step) / 2.0;
+
+    check("4 mm pocket", &exact, by_hand);
+
+    for (width, solid) in widths.iter().zip(&slivered) {
+        assert_eq!(solid.validate(), Ok(()), "{width} mm pocket");
+
+        assert_watertight(
+            &format!("{width} mm pocket"),
+            &solid.tessellate(&solid.default_tolerance()).unwrap(),
+        );
+    }
+
+    assert!(
+        (volume(&exact) - by_hand).abs() <= 1e-6,
+        "the 4 mm pocket keeps {} instead of {by_hand}",
+        volume(&exact)
+    );
+    assert!(
+        second_step < 0.0 && (first_step - second_step).abs() <= step,
+        "widening the pocket from 4 mm by {step} mm changes its volume by {first_step} beside its \
+         mitred corner, and by {second_step} the next {step} mm"
+    );
+    assert!(has_edge_through(&exact, (7.0, 4.0, 10.0)));
+    assert!(has_edge_through(&exact, (3.0, 4.0, 10.0)));
+    assert!(has_edge_through(&slivered[0], (wall, 4.0, 10.0)));
+    assert!(!has_edge_through(
+        &exact,
+        (7.0 + FRAC_1_SQRT_2, 5.0 - FRAC_1_SQRT_2, 10.0)
+    ));
 }
 
 fn has_edge_through(solid: &Solid, point: (f64, f64, f64)) -> bool {

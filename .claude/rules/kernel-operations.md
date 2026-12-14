@@ -810,7 +810,13 @@ paths:
   (`continued_onto_bevels`), so the rim runs on round the corner bevels and the result follows the
   width; only the corners differ from walls used up exactly, the bevels there meeting mitred
   instead of across the sliver's facet
-  (`a_pocket_a_sliver_wider_than_two_chamfers_bevels_its_rim_round_the_corner_bevels`). A boss's
+  (`a_pocket_a_sliver_wider_than_two_chamfers_bevels_its_rim_round_the_corner_bevels`). A straight
+  carried or continued edge whose far end meets no other edge of the blend stops in the plane of
+  the wall its fill was cut against there, whether a sliver of that wall is left or the next fill
+  used it up (`WallEnds`, `wall_end.rs`), extended past the end only as far as its own two faces
+  reach beyond that plane, so its lifted clearance never notches the next fill; one rim edge of a
+  pocket with chamfered corners thus keeps its volume as the walls are used up
+  (`one_rim_edge_of_a_pocket_with_chamfered_corners_follows_the_width_onto_the_next_walls`). A boss's
   upright chosen with one base edge is not continued down the end of the base fill, which runs
   into the other side's concave base edge
   (`a_convex_edge_rising_from_one_bevelled_concave_edge_keeps_the_bevel_s_end_sharp`). When that
