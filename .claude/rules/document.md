@@ -646,7 +646,16 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   inside the body, a removal first entering it, part of the profile turning past it, a profile
   straddling it and a body wholly inside the turn fail as `TurnUnstopped` (`Unstopped`), worded for
   a revolution.
-- Each of the three up-to revolve extents may carry an `offset`, a signed angle expression (boxed,
+- `RevolveExtent::UpToBody { body, reversed, offset }` turns until the profile has passed wholly
+  through a chosen body (by its stable id, counted among `end_bodies`, renamed on paste, nothing to
+  heal), the revolve's form of an extrusion's `UpToBody`: it needs no target body, and starting
+  inside the body is fine. It turns `SEARCHED_TURN` and is cut back where the profile last leaves
+  the body (kernel `stop_turning_past_body`, a `TurnStop` of `TurnKind::Leaves`, so offsets move
+  its end as up to next's). A body the profile never meets as it turns, part of the profile
+  turning past it, a body the profile is still inside a full turn round (one lying across the
+  turn's start) and anything the kernel cannot build fail as `TurnUnpassed` (`Unpassed`). A
+  pattern or mirror places such a revolve's tool rigidly, as every revolve's.
+- Each of the four up-to revolve extents may carry an `offset`, a signed angle expression (boxed,
   zero stored as absent, counted among the feature's expressions): on a plane the turn goes that far
   past it or stops short of it (`TurnOffsetShort` when that turns back past the start), on a stop
   the cut back tool's end is turned about the axis by it (`TurnStop::shift`, kernel `move_end`

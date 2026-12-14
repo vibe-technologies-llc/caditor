@@ -582,9 +582,13 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   or turn Up to face (`solid_panel::TURN_UP_TO`): the selected flat face or plane (`UpTo`), else a
   selected curved face (`UpToSurface`, `selected_surface` as an extrusion's end), else choosing in
   the view (`Slot::RevolveTarget`); a curved face shows as a reference row with its picker. Up to
-  next and Up to face keep their Reverse direction row (`reverse_turn_row`) and take an angle offset
-  field (`solid_panel::END_OFFSET`, key `turn-offset`, `turn_offset_row`; any sign, zero clearing),
-  kept when the end switches between the kinds or takes another face. Its Profile switch (Whole, One
+  body (`solid_panel::TURN_UP_TO_BODY`) takes the one body selected (`selected_body`, made before
+  the revolve), else starts choosing a body in the view (`Slot::RevolveBody`, which hovers and
+  picks whole bodies), and its Up to row names the body with Use selected or Choose in the view
+  (`revolve_body_change`, refusing the body it already turns through). Up to next, Up to face and
+  Up to body keep their Reverse direction row (`reverse_turn_row`) and take an angle offset field
+  (`solid_panel::END_OFFSET`, key `turn-offset`, `turn_offset_row`; any sign, zero clearing), kept
+  when the end switches between the kinds or takes another face or body. Its Profile switch (Whole, One
   side) keeps one side of the axis, starting from the side holding more of the chosen regions' area
   (`solid_panel::larger_side`), with Keep the other side of the axis to swap.
 - A removal's panel lists under Body the other bodies it Also cuts, each with a stop button, and an Add

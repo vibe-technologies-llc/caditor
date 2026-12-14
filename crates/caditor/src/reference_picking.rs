@@ -42,6 +42,7 @@ pub enum Slot {
     HoleTarget,
     HolePlace,
     RevolveTarget,
+    RevolveBody,
     ExtrudeDirection,
     MirrorPlane,
     MirrorBodies,
@@ -144,6 +145,7 @@ impl Slot {
             | Self::ImageCalibration
             | Self::HoleAdd
             | Self::ExtrudeBody(_)
+            | Self::RevolveBody
             | Self::OperationBody
             | Self::AlsoCutBody
             | Self::MoveBodies
@@ -291,6 +293,10 @@ pub fn prompt(model: &Model, picking: Picking) -> String {
         }
         Slot::RevolveTarget => {
             "Click a face, or a plane through the axis, to turn up to".to_owned()
+        }
+        Slot::RevolveBody => {
+            "Click a body for the revolution to turn through, ending where its profile leaves it"
+                .to_owned()
         }
         Slot::StartPlane => {
             "Click a flat face or plane parallel to the sketch to start from".to_owned()
@@ -536,6 +542,10 @@ pub fn change(
         }
         (Slot::RevolveTarget, FeatureKind::Solid(SolidFeature::Revolve(revolve))) => {
             solid_panel::revolve_target_change(model, selection, feature, revolve)
+                .map_err(ChangeError::from)
+        }
+        (Slot::RevolveBody, FeatureKind::Solid(SolidFeature::Revolve(revolve))) => {
+            solid_panel::revolve_body_change(model, selection, feature, revolve)
                 .map_err(ChangeError::from)
         }
         (Slot::HoleTarget, FeatureKind::Hole(hole)) => {

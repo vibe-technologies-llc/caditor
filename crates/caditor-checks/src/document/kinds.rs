@@ -787,7 +787,7 @@ fn solid(input: &mut Unstructured, scene: &Scene) -> Result<Option<FeatureKind>>
         } else {
             RevolveAxis::Model(scene.axis(input)?)
         };
-        let extent = match input.int_in_range(0u8..=6)? {
+        let extent = match input.int_in_range(0u8..=7)? {
             0 => RevolveExtent::Full,
             1 => RevolveExtent::OneSide {
                 angle: scene.turn(input)?,
@@ -806,6 +806,11 @@ fn solid(input: &mut Unstructured, scene: &Scene) -> Result<Option<FeatureKind>>
             },
             5 => RevolveExtent::UpToSurface {
                 face: Box::new(scene.face_attachment(input)?),
+                reversed: input.arbitrary()?,
+                offset: optional_turn(input, scene)?,
+            },
+            6 => RevolveExtent::UpToBody {
+                body: scene.body(input)?,
                 reversed: input.arbitrary()?,
                 offset: optional_turn(input, scene)?,
             },

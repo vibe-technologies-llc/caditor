@@ -65,7 +65,7 @@ const ENTITY_FLAGS: [&str; 2] = ["construction", "split_from"];
 const SLICE: usize = 512;
 const STEP_PART: &str = include_str!("../../../../fuzz/seeds/step/horn_torus.step");
 
-const KEPT: [(&str, &str); 112] = [
+const KEPT: [(&str, &str); 113] = [
     (
         "journal-1/auxiliary-views.journal",
         "7ee9b261f9354ebd9d49302975d75da9d13cd093556b932473f23557971f6fa2",
@@ -333,6 +333,10 @@ const KEPT: [(&str, &str); 112] = [
     (
         "model-1/body-ends.caditor",
         "19f9a468954b75826fc85ca834ca487efb618032e4de172b8480acb8b7325bba",
+    ),
+    (
+        "model-1/revolve-body-ends.caditor",
+        "e47f43795d7af2e80fbd4f5af6375748432a73ca9471e326171d3cdfdefb1cc6",
     ),
     (
         "model-1/helix-points.caditor",
@@ -1187,6 +1191,10 @@ fn corpus_of_this_version() -> Vec<(String, Vec<u8>)> {
             saved(&stop_offsets(), "Stop offsets"),
         ),
         (model("body-ends"), saved(&body_ends(), "Body ends")),
+        (
+            model("revolve-body-ends"),
+            saved(&revolve_body_ends(), "Revolve body ends"),
+        ),
         (model("lofts"), saved(&lofts(), "Lofts")),
         (model("loft-ends"), saved(&loft_ends(), "Loft ends")),
         (
@@ -3458,6 +3466,36 @@ pub(super) fn body_ends() -> Document {
 
     for (name, extrude) in extrusions {
         transaction.add_feature(name, FeatureKind::Solid(SolidFeature::Extrude(extrude)));
+    }
+    document.apply(transaction.finish()).unwrap();
+    document
+}
+
+fn revolve_body_ends() -> Document {
+    let (mut document, base, _) = solid_model();
+    let sketch = named(&document, "Outline");
+    let parse = |text: &str| Expression::parse_stored(text).unwrap();
+    let mut transaction = document.transaction("Revolve body ends");
+
+    let revolutions = [
+        (
+            "Through the base",
+            Revolve {
+                extent: RevolveExtent::up_to_body(base, true),
+                ..plain_revolve(sketch, BodyOperation::NewBody)
+            },
+        ),
+        (
+            "Past the base",
+            Revolve {
+                extent: RevolveExtent::up_to_body(base, false).with_offset(Some(parse("3 deg"))),
+                ..plain_revolve(sketch, BodyOperation::Add(base))
+            },
+        ),
+    ];
+
+    for (name, revolve) in revolutions {
+        transaction.add_feature(name, FeatureKind::Solid(SolidFeature::Revolve(revolve)));
     }
     document.apply(transaction.finish()).unwrap();
     document

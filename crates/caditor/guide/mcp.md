@@ -94,7 +94,8 @@ first, so two programs never change one model at once.
   curved face or where its profile leaves a body, go both ways from the sketch with each side
   ending in a distance, through all or up to a face or body, start off its plane, run along an axis instead of square, taper, use only the
   regions around chosen points and make a thin wall (or take it off again); a revolve can turn
-  both ways or up to a plane, use chosen regions and make a thin wall.
+  both ways, up to the next face, a plane or a face, or until its profile leaves a body, use chosen
+  regions and make a thin wall.
 - Drill a [hole](hole) at every free point of a sketch, plain, counterbored, countersunk or stepped,
   round or a slot, flat or with a drill point, sized by a diameter, by the circles drawn or by a
   metric screw size with a clearance, tapped or insert fit, its tapped thread modelled or

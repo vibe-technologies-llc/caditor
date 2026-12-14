@@ -327,6 +327,98 @@ fn a_revolve_turns_up_to_the_next_face_of_its_body_chosen_in_its_panel() {
 }
 
 #[test]
+fn a_revolve_turns_up_to_a_body_chosen_in_the_view_and_is_undone() {
+    let mut harness = Harness::new();
+    let mut wall = Sketch::new(Plane::XY);
+
+    rectangle(&mut wall, Point2::new(-0.5, 0.0), Point2::new(0.5, 10.0));
+    harness.add_sketch(wall);
+    harness.select([]);
+    harness.click("Extrude");
+    harness.settle();
+
+    let wall = open_solid(&harness);
+
+    harness.key(Key::Escape, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+
+    let wall_top = harness
+        .built()
+        .picks
+        .pickables()
+        .find(|pickable| {
+            pickable.describe(harness.document(), harness.model.evaluation())
+                == "Extrude 1 › Extrude 1 end face"
+        })
+        .expect("the wall's top is pickable");
+    let mut section = Sketch::new(Plane::XZ);
+
+    rectangle(&mut section, Point2::new(2.0, 0.5), Point2::new(4.0, 3.0));
+    harness.add_sketch(section);
+    harness.select([]);
+    harness.click("Revolve");
+    harness.settle();
+
+    let revolve = open_solid(&harness);
+
+    if harness.solid(revolve).operation() != BodyOperation::NewBody {
+        choose(&mut harness, "Add to body", "New body");
+    }
+    choose(
+        &mut harness,
+        "Full turn",
+        crate::solid_panel::TURN_UP_TO_BODY,
+    );
+
+    let asks_for_a_body = harness.shows(
+        "Click a body for the revolution to turn through, ending where its profile leaves it.",
+    );
+    let turned_of = |harness: &Harness| match harness.solid(revolve) {
+        SolidFeature::Revolve(revolve) => revolve.extent.clone(),
+        SolidFeature::Extrude(_) | SolidFeature::Sweep(_) => panic!("expected a revolve"),
+    };
+    let still_full = turned_of(&harness);
+
+    harness.workspace.viewport.advance(CAMERA_SETTLE);
+    harness.frame();
+    harness.click_pickable(Plane::XY, Point2::new(0.0, 5.0), wall_top);
+    harness.settle();
+
+    let picking_ended = harness.workspace.editing.picking().is_none();
+    let through = turned_of(&harness);
+    let volume = harness.body_volume(revolve);
+    let named = harness.shows("Extrude 1");
+
+    harness.perform(Action::Undo);
+    harness.settle();
+
+    let undone = turned_of(&harness);
+    let beside = |radius: f64| {
+        let at = |x: f64| {
+            x / 2.0 * (radius * radius - x * x).sqrt() + radius * radius / 2.0 * (x / radius).asin()
+        };
+        at(radius) - at(0.5)
+    };
+    let expected = 2.5 * (PI * (16.0 - 4.0) / 2.0 - (beside(4.0) - beside(2.0)));
+
+    assert!(asks_for_a_body);
+    assert_eq!(still_full, caditor_document::RevolveExtent::Full);
+    assert!(picking_ended);
+    assert_eq!(
+        through,
+        caditor_document::RevolveExtent::up_to_body(wall, false)
+    );
+    assert!(
+        (volume - expected).abs() < 0.01 * expected,
+        "{volume} {expected}"
+    );
+    assert!(named);
+    assert_eq!(undone, caditor_document::RevolveExtent::Full);
+    assert_eq!(harness.model.evaluation().failed_count(), 0);
+}
+
+#[test]
 fn a_revolve_turns_short_of_the_next_face_by_the_angle_typed_in_its_panel() {
     let mut harness = Harness::new();
     let mut wall = Sketch::new(Plane::XY);

@@ -9896,6 +9896,75 @@ fn ends_through_a_body_are_a_kind_older_readers_report() {
 }
 
 #[test]
+fn revolves_turning_through_a_body_are_a_kind_older_readers_report() {
+    use caditor_document::{
+        BodyOperation, RegionChoice, Revolve, RevolveAxis, RevolveExtent, SolidFeature,
+    };
+
+    let (mut document, base, _) = solid_model();
+    let sketch = document.features().next().unwrap().id();
+    let mut transaction = document.transaction("Bodies");
+    let revolve = |extent, operation| {
+        FeatureKind::Solid(SolidFeature::Revolve(Revolve {
+            sketch,
+            regions: RegionChoice::All,
+            axis: RevolveAxis::Sketch(EntityId::VERTICAL_AXIS),
+            extent,
+            operation,
+            start: None,
+            other_bodies: Vec::new(),
+            side: None,
+            wall: None,
+        }))
+    };
+
+    let through = transaction.add_feature(
+        "Through it",
+        revolve(
+            RevolveExtent::up_to_body(base, true),
+            BodyOperation::NewBody,
+        ),
+    );
+    let short = transaction.add_feature(
+        "Short of it",
+        revolve(
+            RevolveExtent::up_to_body(base, false)
+                .with_offset(Some(transaction.parse("-5 deg").unwrap())),
+            BodyOperation::Add(base),
+        ),
+    );
+
+    document.apply(transaction.finish()).unwrap();
+
+    let text = encode(&document).unwrap();
+    let loaded = decode_text(&text);
+    let older = decode_text(&text.replace("revolve_up_to_body", "revolve_up_to_bodz"));
+    let raw = base.raw();
+
+    assert!(text.contains(&format!(
+        "\"revolve_up_to_body\":{{\"body\":{raw},\"feature\":{{\"revolve\":"
+    )));
+    assert!(text.contains("\"revolve_offset\":{\"feature\":{\"revolve_up_to_body\":"));
+    assert!(text.contains("\"reversed\":true"));
+    assert_eq!(loaded.issues, Vec::<String>::new());
+    assert_eq!(loaded.document, document);
+    assert!(older.document.feature(through).is_none());
+    assert!(older.document.feature(short).is_none());
+    assert!(!older.issues.is_empty());
+
+    for feature in [through, short] {
+        let kind = document.feature(feature).unwrap().kind.clone();
+        let transaction = Transaction::single("Edit", Edit::SetFeatureKind { id: feature, kind });
+        let text = serde_json::to_string(&format::transaction_record(&transaction)).unwrap();
+
+        assert_eq!(
+            format::restore_transaction(through_binary(&text)),
+            Some(transaction)
+        );
+    }
+}
+
+#[test]
 fn ends_offset_from_the_faces_they_reach_are_a_kind_older_readers_report() {
     use caditor_document::{
         BodyOperation, Datum, DatumPlane, Extrude, ExtrudeEnd, ExtrudeExtent, PlaneReference,

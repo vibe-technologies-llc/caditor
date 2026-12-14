@@ -35,11 +35,17 @@ through a hidden sketch that follows their edges.
   the profile first meets that face, and is refused when the profile meets other faces of its body
   first. A datum or principal plane must contain the axis. A plane can be picked from the list as
   well as selected or clicked.
-- **Past the face** on an Up to next or Up to face turn is an angle: the end turns that far beyond
-  where the profile meets the face or plane, or short of it when negative. It must stay less than
-  the turn itself.
-- {command:model.reverse_direction} turns a one-sided, Up to next or Up to face revolve the other
-  way.
+- **Up to body** turns until the profile has passed wholly through a body you select, of any kind
+  of result, or click when nothing is selected: each part of the end stops where that part of the
+  profile last leaves the body, following the body's far side, flat or curved, whether the profile
+  starts before the body or inside it. It works for a new body, a join, a cut or an intersection.
+  A body the profile never meets as it turns, one part of the profile turns past, or one the
+  profile is still inside a full turn round, is refused in words.
+- **Past the face** on an Up to next, Up to face or Up to body turn is an angle: the end turns that
+  far beyond where the profile meets the face or plane, or leaves the body, or short of it when
+  negative. It must stay less than the turn itself.
+- {command:model.reverse_direction} turns a one-sided, Up to next, Up to face or Up to body revolve
+  the other way.
 - **Profile**: Whole, or One side keeping only the regions on one side of the axis; Keep the other
   side of the axis swaps.
 - **Start** begins at the sketch plane or another face or plane, as for [Extrude](extrude); the

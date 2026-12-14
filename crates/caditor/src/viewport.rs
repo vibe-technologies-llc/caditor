@@ -637,6 +637,7 @@ fn chooses_bodies(editing: &SketchEditing) -> bool {
                     | Slot::OperationBody
                     | Slot::AlsoCutBody
                     | Slot::ExtrudeBody(_)
+                    | Slot::RevolveBody
             )
         })
 }

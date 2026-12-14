@@ -83,7 +83,8 @@ pub fn reversed(feature: &Feature) -> Result<FeatureKind, ReverseError> {
                 RevolveExtent::OneSide { reversed, .. }
                 | RevolveExtent::UpTo { reversed, .. }
                 | RevolveExtent::UpToNext { reversed, .. }
-                | RevolveExtent::UpToSurface { reversed, .. } => {
+                | RevolveExtent::UpToSurface { reversed, .. }
+                | RevolveExtent::UpToBody { reversed, .. } => {
                     *reversed = !*reversed;
                 }
                 RevolveExtent::Full => {

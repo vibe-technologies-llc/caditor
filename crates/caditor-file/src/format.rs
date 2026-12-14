@@ -368,6 +368,7 @@ pub(crate) enum FeatureKindRecord {
     TurnedSketch(Box<TurnedSketchRecord>),
     PointMidway(Box<[PointReferenceRecord; 2]>),
     BodyEnds(Box<BodyEndsRecord>),
+    RevolveUpToBody(Box<RevolveUpToBodyRecord>),
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -1222,6 +1223,14 @@ pub(crate) struct RevolveUpToSurfaceRecord {
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub(crate) struct RevolveUpToBodyRecord {
+    pub feature: FeatureKindRecord,
+    pub body: u64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reversed: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub(crate) struct RevolveOffsetRecord {
     pub feature: FeatureKindRecord,
     pub offset: String,
@@ -1283,7 +1292,7 @@ pub(crate) const FEATURE_FIELDS: [&str; 5] = [
     "piece_stand_ins",
 ];
 
-pub(crate) const FEATURE_KINDS: [&str; 98] = [
+pub(crate) const FEATURE_KINDS: [&str; 99] = [
     "sketch",
     "extrude",
     "extrude_to",
@@ -1382,6 +1391,7 @@ pub(crate) const FEATURE_KINDS: [&str; 98] = [
     "body_edge_regions",
     "turned_sketch",
     "body_ends",
+    "revolve_up_to_body",
 ];
 
 #[derive(Clone, Debug)]
@@ -3610,6 +3620,20 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
         }));
     }
     if let FeatureKind::Solid(SolidFeature::Revolve(revolve)) = kind
+        && let RevolveExtent::UpToBody { body, reversed, .. } = &revolve.extent
+    {
+        let full = Revolve {
+            extent: RevolveExtent::Full,
+            ..revolve.clone()
+        };
+
+        return FeatureKindRecord::RevolveUpToBody(Box::new(RevolveUpToBodyRecord {
+            feature: unmarked_kind_record(&FeatureKind::Solid(SolidFeature::Revolve(full))),
+            body: body.raw(),
+            reversed: *reversed,
+        }));
+    }
+    if let FeatureKind::Solid(SolidFeature::Revolve(revolve)) = kind
         && let RevolveExtent::UpTo {
             target, reversed, ..
         } = &revolve.extent
@@ -4416,7 +4440,8 @@ fn revolve_from_record(revolve: &Revolve, start: &SolidStart) -> FeatureKindReco
         RevolveExtent::Full
         | RevolveExtent::UpTo { .. }
         | RevolveExtent::UpToNext { .. }
-        | RevolveExtent::UpToSurface { .. } => RevolveFromExtentRecord::Full,
+        | RevolveExtent::UpToSurface { .. }
+        | RevolveExtent::UpToBody { .. } => RevolveFromExtentRecord::Full,
         RevolveExtent::OneSide { angle, reversed } => RevolveFromExtentRecord::OneSide {
             angle: angle.to_stored_text(),
             reversed: *reversed,
@@ -5032,7 +5057,8 @@ fn revolve_record(revolve: &Revolve) -> FeatureKindRecord {
         RevolveExtent::Full
         | RevolveExtent::UpTo { .. }
         | RevolveExtent::UpToNext { .. }
-        | RevolveExtent::UpToSurface { .. } => RevolveExtentRecord::Full,
+        | RevolveExtent::UpToSurface { .. }
+        | RevolveExtent::UpToBody { .. } => RevolveExtentRecord::Full,
         RevolveExtent::OneSide { angle, reversed } => RevolveExtentRecord::OneSide {
             angle: angle.to_stored_text(),
             reversed: *reversed,
@@ -8136,6 +8162,21 @@ fn restore_kind(
                 _ => issues.push(format!(
                     "“{name}” was to turn up to a face, but it is not a revolution, so that was \
                      left out."
+                )),
+            }
+            kind
+        }
+        FeatureKindRecord::RevolveUpToBody(up_to) => {
+            let mut kind = restore_kind(&up_to.feature, name, texts, issues);
+
+            match &mut kind {
+                FeatureKind::Solid(SolidFeature::Revolve(revolve)) => {
+                    revolve.extent =
+                        RevolveExtent::up_to_body(FeatureId::from_raw(up_to.body), up_to.reversed);
+                }
+                _ => issues.push(format!(
+                    "“{name}” was to turn until its profile leaves a body, but it is not a \
+                     revolution, so that was left out."
                 )),
             }
             kind

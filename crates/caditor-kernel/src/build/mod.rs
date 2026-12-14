@@ -29,7 +29,7 @@ pub use self::{
     reach::{
         EndMoveError, Heights, NextFace, PassError, ReachError, StopError, Stopped, heights,
         heights_along, move_end, next_face, next_face_along, stop_at_body, stop_past_body,
-        stop_turning_at_body,
+        stop_turning_at_body, stop_turning_past_body,
     },
     revolve::revolve,
     sweep::{

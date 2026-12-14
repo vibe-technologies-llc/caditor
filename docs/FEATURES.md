@@ -20,11 +20,11 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 - [medium · hard] Offset face moves planes, cylinders, cones, spheres and tori only: a spline,
   extrusion or revolution face becomes its offset surface (which needs a surface fitted within
   tolerance), and a fillet moved beside a plane that stays is refused rather than re-blended.
-- [medium · hard] A revolve turns up to a datum or principal plane only when it holds the axis,
-  and cannot turn up to a whole body as an extrusion can; and an end offset on curved or several
-  faces or on a body moves the cut back end along the extrusion or hole, or about the revolve's
-  axis (not along the face's normal, so a slanted face keeps no slant), and a tapered extrusion
-  refuses it. The drag arrow for such an offset stands only where the face reached is flat.
+- [medium · hard] A revolve turns up to a datum or principal plane only when it holds the axis;
+  and an end offset on curved or several faces or on a body moves the cut back end along the
+  extrusion or hole, or about the revolve's axis (not along the face's normal, so a slanted face
+  keeps no slant), and a tapered extrusion refuses it. The drag arrow for such an offset stands
+  only where the face reached is flat.
 - [medium · hard] Blends: ends at steps and T-junctions refused, and a lofted chain (an edge that is
   no line along its faces nor a circle about their axis, and the tangent chain holding it) refused
   where it ends at a rounded corner; a lofted chain's feet are not checked against other blends'
@@ -65,8 +65,8 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   shell and it (`repeat_shell.rs` hollows again from the body before the shell, so later features
   would be lost), refusing otherwise.
   Only extrusion and hole ends are found again where each copy lands (`landing.rs`); every other
-  repeated feature is its tool placed again (a revolve up to a plane, a sweep, pipe or loft, a
-  modelled tapped hole), and one pattern cannot chain a shift, a turn and a mirror.
+  repeated feature is its tool placed again (a revolve up to a plane, face or body, a sweep, pipe
+  or loft, a modelled tapped hole), and one pattern cannot chain a shift, a turn and a mirror.
 - [medium · hard] Draft rebuilds only planes and cylinders or cones coaxial with the pull: a round
   face about another axis (a fillet along a top edge, `DraftCause::OffPull`), a sphere, torus,
   spline, extruded or revolved face (`DraftCause::NotDraftable`) is refused, since each needs its

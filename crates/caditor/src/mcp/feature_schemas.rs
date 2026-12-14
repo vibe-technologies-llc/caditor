@@ -202,7 +202,8 @@ pub fn revolve() -> Value {
                 "anyOf": [{ "type": "string", "enum": ["next"] }, plane()]
             },
             "up_to_surface": surface(),
-            "end_offset": amount("With up_to or up_to_surface: turn this far past it, or short of it when negative, such as \"5 deg\""),
+            "up_to_body": reference("A body, by id or name, to turn through instead of by an angle: it ends where its profile last leaves that body, following the body's far side"),
+            "end_offset": amount("With up_to, up_to_surface or up_to_body: turn this far past it, or short of it when negative, such as \"5 deg\""),
             "symmetric": { "type": "boolean", "description": "Half the angle each way from the sketch" },
             "reversed": { "type": "boolean", "description": "Turn the other way" },
             "regions": regions(),

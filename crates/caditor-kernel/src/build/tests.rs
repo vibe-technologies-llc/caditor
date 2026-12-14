@@ -7,6 +7,7 @@ use caditor_geometry::{Maths, Plane, Point2, Point3, RigidTransform, Vector2, Ve
 
 use super::*;
 use crate::{
+    boolean::{BooleanOperation, boolean},
     build::plan::{Plan, PlanCoedge, PlanError, PlanFace},
     curve::{Circle, Curve},
     interval::Interval,
@@ -1926,6 +1927,104 @@ fn a_revolution_passing_beside_a_body_does_not_stop() {
     let beside = stop_turning_at_body(&tool, &plate, &Plane::XY, &ring, axis, NEARLY_A_TURN);
 
     assert_eq!(beside, Err(StopError::PassesBeside));
+}
+
+fn below_height(radius: f64, height: f64) -> f64 {
+    height / 2.0 * (radius * radius - height * height).sqrt()
+        + radius * radius / 2.0 * (height / radius).asin_libm()
+}
+
+fn turned(ring: &[Region], axis: Axis2, turn: f64) -> Solid {
+    revolve(
+        &Plane::XY,
+        ring,
+        axis,
+        AngularExtent::one_side(turn).unwrap(),
+        2,
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_revolution_stops_where_its_profile_last_leaves_a_body_with_a_flat_or_curved_far_side() {
+    let plate = plate((-1.0, 3.0));
+    let rod = rod();
+    let ring = regions(&rectangle(2, (5.0, 0.0), (7.0, 2.0)));
+    let about_y = Axis2::new(Point2::ZERO, Vector2::Y).unwrap();
+    let band = regions(&rectangle(2, (1.0, 6.0), (2.0, 8.0)));
+    let about_x = Axis2::new(Point2::ZERO, Vector2::X).unwrap();
+
+    let upward = turned(&ring, about_y, -NEARLY_A_TURN);
+    let downward = turned(&ring, about_y, NEARLY_A_TURN);
+    let into_rod = turned(&band, about_x, NEARLY_A_TURN);
+
+    let up_through = stop_turning_past_body(
+        &upward,
+        &plate,
+        (&Plane::XY, &ring),
+        about_y,
+        -NEARLY_A_TURN,
+    )
+    .unwrap();
+    let round_through = stop_turning_past_body(
+        &downward,
+        &plate,
+        (&Plane::XY, &ring),
+        about_y,
+        NEARLY_A_TURN,
+    )
+    .unwrap();
+    let through_rod =
+        stop_turning_past_body(&into_rod, &rod, (&Plane::XY, &band), about_x, NEARLY_A_TURN)
+            .unwrap();
+    let before_rod =
+        stop_turning_at_body(&into_rod, &rod, &Plane::XY, &band, about_x, NEARLY_A_TURN).unwrap();
+    let within_rod = boolean(&into_rod, &rod, BooleanOperation::Intersection).unwrap();
+
+    for solid in [&up_through, &round_through, &through_rod] {
+        solid.validate().unwrap();
+
+        assert_eq!(solid.shells().count(), 1);
+    }
+
+    let annulus = |height: f64| below_height(7.0, height) - below_height(5.0, height);
+
+    close_to(
+        fine_mesh(&up_through).mass_properties().volume,
+        2.0 * annulus(4.0),
+    );
+    close_to(
+        fine_mesh(&round_through).mass_properties().volume,
+        2.0 * (PI * (49.0 - 25.0) - annulus(3.0)),
+    );
+    close_to(
+        fine_mesh(&through_rod).mass_properties().volume,
+        fine_mesh(&before_rod.solid).mass_properties().volume
+            + fine_mesh(&within_rod).mass_properties().volume,
+    );
+}
+
+#[test]
+fn a_revolution_never_meeting_a_body_passing_beside_it_or_ending_within_it_does_not_stop_past_it() {
+    let ring = regions(&rectangle(2, (5.0, 0.0), (7.0, 2.0)));
+    let axis = Axis2::new(Point2::ZERO, Vector2::Y).unwrap();
+
+    let tool = turned(&ring, axis, NEARLY_A_TURN);
+    let around_the_start = extrude(
+        &sketch_at(-1.0),
+        &regions(&rectangle(1, (4.0, -1.0), (8.0, 3.0))),
+        one_side(2.0),
+        1,
+    )
+    .unwrap();
+
+    let past = |body: &Solid| {
+        stop_turning_past_body(&tool, body, (&Plane::XY, &ring), axis, NEARLY_A_TURN)
+    };
+
+    assert_eq!(past(&plate((5.0, 6.0))), Err(PassError::Missed));
+    assert_eq!(past(&plate((0.5, 1.5))), Err(PassError::PassesBeside));
+    assert_eq!(past(&around_the_start), Err(PassError::Unpassed));
 }
 
 #[test]

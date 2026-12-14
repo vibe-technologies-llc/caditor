@@ -67,6 +67,7 @@ pub struct Revolution {
     pub second_angle: Option<Amount>,
     pub up_to: Option<UpTo>,
     pub up_to_surface: Option<OnFace>,
+    pub up_to_body: Option<Named>,
     pub end_offset: Option<Amount>,
     pub symmetric: Option<bool>,
     pub reversed: Option<bool>,
@@ -477,7 +478,8 @@ pub enum FeatureError {
     #[error("regions takes a point inside each region wanted, such as [[5, 5]], or \"all\"")]
     NoRegionPoints,
     #[error(
-        "a revolve ends up_to the next face, a plane or a face, or turns by an angle, not both"
+        "a revolve ends up_to the next face, a plane, a face or a body, or turns by an angle, not \
+         both"
     )]
     UpToWithAngle,
     #[error("the original stays; skipped names copies from 1 on (or [column, row] in a grid)")]
@@ -758,7 +760,8 @@ impl RevolveSides {
             }
             RevolveExtent::UpTo { reversed, .. }
             | RevolveExtent::UpToNext { reversed, .. }
-            | RevolveExtent::UpToSurface { reversed, .. } => (None, None, false, *reversed),
+            | RevolveExtent::UpToSurface { reversed, .. }
+            | RevolveExtent::UpToBody { reversed, .. } => (None, None, false, *reversed),
         };
         Self {
             angle,
@@ -836,10 +839,14 @@ pub fn revolve_built(
     };
     let turns = angle.is_some() || second.is_some() || asked.symmetric.is_some();
 
-    if (asked.up_to.is_some() || asked.up_to_surface.is_some()) && turns {
+    let ends = usize::from(asked.up_to.is_some())
+        + usize::from(asked.up_to_surface.is_some())
+        + usize::from(asked.up_to_body.is_some());
+
+    if ends > 0 && turns {
         return Err(FeatureError::UpToWithAngle.into());
     }
-    if asked.up_to.is_some() && asked.up_to_surface.is_some() {
+    if ends > 1 {
         return Err(ModellingError::TwoEnds.into());
     }
 
@@ -854,6 +861,10 @@ pub fn revolve_built(
         }
         (Some(UpTo::Plane(choice)), _, _) => {
             RevolveExtent::up_to(places::plane(document, evaluation, choice)?, reversed)
+                .with_offset(kept_offset)
+        }
+        (None, None, _) if let Some(body) = &asked.up_to_body => {
+            RevolveExtent::up_to_body(references::body(document, evaluation, body)?, reversed)
                 .with_offset(kept_offset)
         }
         (None, Some(on), _) => {

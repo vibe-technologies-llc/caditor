@@ -257,7 +257,8 @@ fn revolve_values(parameters: &ParameterValues, revolve: &Revolve) -> Vec<Found>
         RevolveExtent::Full
         | RevolveExtent::UpTo { .. }
         | RevolveExtent::UpToNext { .. }
-        | RevolveExtent::UpToSurface { .. } => Vec::new(),
+        | RevolveExtent::UpToSurface { .. }
+        | RevolveExtent::UpToBody { .. } => Vec::new(),
         RevolveExtent::OneSide { angle: turned, .. } => vec![found(
             ValueSlot::RevolveAngle,
             "Angle",

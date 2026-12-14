@@ -97,6 +97,54 @@ impl Unstopped {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Unpassed {
+    Missed,
+    PassesBeside,
+    EndsWithin,
+    Unbuilt,
+}
+
+impl Unpassed {
+    fn reason(self, sketch: &str, body: &str) -> String {
+        match self {
+            Self::Missed => format!(
+                "The profile of {sketch} never meets the body of {body} as it turns, so there is \
+                 nowhere for it to leave that body."
+            ),
+            Self::PassesBeside => format!(
+                "Part of the profile of {sketch} turns past the body of {body} without meeting \
+                 it, so the revolution has no end there past that body."
+            ),
+            Self::EndsWithin => format!(
+                "The profile of {sketch} is still within the body of {body} a full turn round, \
+                 so it never leaves that body for the last time."
+            ),
+            Self::Unbuilt => format!(
+                "The revolution of {sketch} could not be ended where its profile leaves the body \
+                 of {body}."
+            ),
+        }
+    }
+
+    fn remedy(self) -> &'static str {
+        match self {
+            Self::Missed => "Choose a body the profile turns into, or move the sketch or the axis.",
+            Self::PassesBeside => {
+                "Keep the whole profile in the way of the body, or turn up to a plane through the \
+                 axis or by an angle."
+            }
+            Self::EndsWithin => {
+                "Move the sketch out of the body, or turn by an angle or up to a plane through \
+                 the axis."
+            }
+            Self::Unbuilt => {
+                "Choose another body, or turn by an angle or up to a plane through the axis."
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CurveProblem {
     NoLength,
     BeyondModel,
@@ -392,6 +440,11 @@ pub(crate) enum SolidCause {
         sketch: String,
         body: String,
         why: Unstopped,
+    },
+    TurnUnpassed {
+        sketch: String,
+        body: String,
+        why: Unpassed,
     },
     AnglesOverflow,
     DirectionAlong {
@@ -748,6 +801,7 @@ impl SolidCause {
                  match it equally."
             ),
             Self::TurnUnstopped { sketch, body, why } => why.reason(sketch, body),
+            Self::TurnUnpassed { sketch, body, why } => why.reason(sketch, body),
             Self::AnglesOverflow => "The two angles add up to more than 360°.".to_owned(),
             Self::DirectionAlong { axis, sketch } => format!(
                 "{axis} runs along the plane of {sketch}, so the extrusion cannot follow it."
@@ -964,6 +1018,7 @@ impl SolidCause {
                 "Select a face and turn up to it, or enter an angle.".to_owned()
             }
             Self::TurnUnstopped { why, .. } => why.remedy().to_owned(),
+            Self::TurnUnpassed { why, .. } => why.remedy().to_owned(),
             Self::WouldNotTurn { .. } => {
                 "Choose another face or plane through the axis, or enter an angle.".to_owned()
             }

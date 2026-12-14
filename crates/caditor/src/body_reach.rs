@@ -328,7 +328,8 @@ impl Swept {
                     }
                     RevolveExtent::UpTo { .. }
                     | RevolveExtent::UpToNext { .. }
-                    | RevolveExtent::UpToSurface { .. } => return None,
+                    | RevolveExtent::UpToSurface { .. }
+                    | RevolveExtent::UpToBody { .. } => return None,
                 };
                 Motion::About {
                     axis: revolution_axis(

@@ -20,7 +20,7 @@ use caditor_kernel::{
     TessellationError, VertexId, VertexName, WallError, WallSide, boolean, extrude_tapered,
     extrude_tapered_along, heights, heights_along, mass_properties_tessellating, move_end,
     next_face, next_face_along, revolve, stop_at_body, stop_past_body, stop_turning_at_body,
-    vertex_names, wall_regions,
+    stop_turning_past_body, vertex_names, wall_regions,
 };
 use caditor_sketch::{Entity, EntityId, Reference, Sketch};
 
@@ -44,7 +44,7 @@ use crate::{
         MissingInput, SketchResult,
     },
     shell::ShellRecipe,
-    solid_cause::{CurveProblem, Gap, SolidCause, TargetFor, Unstopped},
+    solid_cause::{CurveProblem, Gap, SolidCause, TargetFor, Unpassed, Unstopped},
     sweep::{SWEEP_SHAPE, Sweep, SweepPath, swept},
     tolerance,
     trouble::{self, Adjust, boolean_trouble},
@@ -352,6 +352,11 @@ pub enum RevolveExtent {
         reversed: bool,
         offset: Option<Box<Expression>>,
     },
+    UpToBody {
+        body: FeatureId,
+        reversed: bool,
+        offset: Option<Box<Expression>>,
+    },
 }
 
 impl RevolveExtent {
@@ -378,11 +383,20 @@ impl RevolveExtent {
         }
     }
 
+    pub fn up_to_body(body: FeatureId, reversed: bool) -> Self {
+        Self::UpToBody {
+            body,
+            reversed,
+            offset: None,
+        }
+    }
+
     pub fn offset(&self) -> Option<&Expression> {
         match self {
             Self::UpTo { offset, .. }
             | Self::UpToNext { offset, .. }
-            | Self::UpToSurface { offset, .. } => offset.as_deref(),
+            | Self::UpToSurface { offset, .. }
+            | Self::UpToBody { offset, .. } => offset.as_deref(),
             Self::Full | Self::OneSide { .. } | Self::Symmetric { .. } | Self::TwoSides { .. } => {
                 None
             }
@@ -406,6 +420,11 @@ impl RevolveExtent {
                 reversed,
                 offset,
             },
+            Self::UpToBody { body, reversed, .. } => Self::UpToBody {
+                body,
+                reversed,
+                offset,
+            },
             other @ (Self::Full
             | Self::OneSide { .. }
             | Self::Symmetric { .. }
@@ -418,7 +437,8 @@ impl RevolveExtent {
             Self::Full => Vec::new(),
             Self::UpTo { offset, .. }
             | Self::UpToNext { offset, .. }
-            | Self::UpToSurface { offset, .. } => offset.as_deref_mut().into_iter().collect(),
+            | Self::UpToSurface { offset, .. }
+            | Self::UpToBody { offset, .. } => offset.as_deref_mut().into_iter().collect(),
             Self::OneSide { angle, .. } | Self::Symmetric { angle } => vec![angle],
             Self::TwoSides { forward, backward } => vec![forward, backward],
         }
@@ -432,7 +452,8 @@ impl RevolveExtent {
             | Self::Symmetric { .. }
             | Self::TwoSides { .. }
             | Self::UpToNext { .. }
-            | Self::UpToSurface { .. } => None,
+            | Self::UpToSurface { .. }
+            | Self::UpToBody { .. } => None,
         }
     }
 
@@ -444,14 +465,31 @@ impl RevolveExtent {
             | Self::Symmetric { .. }
             | Self::TwoSides { .. }
             | Self::UpTo { .. }
-            | Self::UpToNext { .. } => None,
+            | Self::UpToNext { .. }
+            | Self::UpToBody { .. } => None,
+        }
+    }
+
+    pub fn body(&self) -> Option<FeatureId> {
+        match self {
+            Self::UpToBody { body, .. } => Some(*body),
+            Self::Full
+            | Self::OneSide { .. }
+            | Self::Symmetric { .. }
+            | Self::TwoSides { .. }
+            | Self::UpTo { .. }
+            | Self::UpToNext { .. }
+            | Self::UpToSurface { .. } => None,
         }
     }
 
     pub fn turns_up_to(&self) -> bool {
         matches!(
             self,
-            Self::UpTo { .. } | Self::UpToNext { .. } | Self::UpToSurface { .. }
+            Self::UpTo { .. }
+                | Self::UpToNext { .. }
+                | Self::UpToSurface { .. }
+                | Self::UpToBody { .. }
         )
     }
 
@@ -461,6 +499,7 @@ impl RevolveExtent {
             Self::UpTo { reversed: true, .. }
                 | Self::UpToNext { reversed: true, .. }
                 | Self::UpToSurface { reversed: true, .. }
+                | Self::UpToBody { reversed: true, .. }
         )
     }
 
@@ -489,6 +528,15 @@ impl RevolveExtent {
                 reversed: !reversed,
                 offset: offset.clone(),
             }),
+            Self::UpToBody {
+                body,
+                reversed,
+                offset,
+            } => Some(Self::UpToBody {
+                body: *body,
+                reversed: !reversed,
+                offset: offset.clone(),
+            }),
             Self::Full | Self::OneSide { .. } | Self::Symmetric { .. } | Self::TwoSides { .. } => {
                 None
             }
@@ -500,7 +548,8 @@ impl RevolveExtent {
             Self::Full => Vec::new(),
             Self::UpTo { offset, .. }
             | Self::UpToNext { offset, .. }
-            | Self::UpToSurface { offset, .. } => offset.as_deref().into_iter().collect(),
+            | Self::UpToSurface { offset, .. }
+            | Self::UpToBody { offset, .. } => offset.as_deref().into_iter().collect(),
             Self::OneSide { angle, .. } | Self::Symmetric { angle } => vec![angle],
             Self::TwoSides { forward, backward } => vec![forward, backward],
         }
@@ -745,7 +794,8 @@ impl SolidFeature {
     pub fn end_bodies(&self) -> BTreeSet<FeatureId> {
         let passed = match self {
             Self::Extrude(extrude) => extrude.extent.bodies(),
-            Self::Revolve(_) | Self::Sweep(_) => Vec::new(),
+            Self::Revolve(revolve) => revolve.extent.body().into_iter().collect(),
+            Self::Sweep(_) => Vec::new(),
         };
         self.targets()
             .into_iter()
@@ -3015,6 +3065,23 @@ impl Stopping<'_> {
             .inputs
             .body(stop.body)
             .ok_or_else(|| self.inputs.missing_body(stop.body))?;
+
+        if stop.kind == TurnKind::Leaves {
+            let passed = stop_turning_past_body(
+                &tool,
+                body,
+                (self.plane, self.regions),
+                stop.axis,
+                stop.turn,
+            )
+            .map_err(|error| self.turned_past_failure(&tool, body, stop.body, error))?;
+
+            return match stop.shift {
+                Some(shift) => self.moved(passed, shift, stop.body),
+                None => Ok(passed),
+            };
+        }
+
         let stopped =
             stop_turning_at_body(&tool, body, self.plane, self.regions, stop.axis, stop.turn);
 
@@ -3077,6 +3144,44 @@ impl Stopping<'_> {
                 unstopped(Unstopped::Unbuilt)
             }
             StopError::Boolean(error) => boolean_failure(
+                self.context,
+                self.inputs,
+                [tool, body],
+                body_id,
+                self.operation,
+                &error,
+            ),
+        }
+    }
+
+    fn turned_past_failure(
+        &self,
+        tool: &Solid,
+        body: &Solid,
+        body_id: FeatureId,
+        error: PassError,
+    ) -> Failure {
+        let unpassed = |why| {
+            self.error(SolidCause::TurnUnpassed {
+                sketch: self.context.sketch_name.clone(),
+                body: feature_name(self.inputs, body_id),
+                why,
+            })
+        };
+        match error {
+            PassError::Cancelled(_) => Failure::Cancelled,
+            PassError::NoRegions => self.context.no_regions(),
+            PassError::Missed => unpassed(Unpassed::Missed),
+            PassError::PassesBeside => unpassed(Unpassed::PassesBeside),
+            PassError::Unpassed => unpassed(Unpassed::EndsWithin),
+            PassError::Tessellation(_) => {
+                log::warn!(
+                    "{} could not end its turn where its profile leaves a body: {error}",
+                    self.context.feature.name
+                );
+                unpassed(Unpassed::Unbuilt)
+            }
+            PassError::Boolean(error) => boolean_failure(
                 self.context,
                 self.inputs,
                 [tool, body],
@@ -3254,6 +3359,13 @@ struct TurnStop {
     axis: Axis2,
     turn: f64,
     shift: Option<EndShift>,
+    kind: TurnKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TurnKind {
+    Meets,
+    Leaves,
 }
 
 impl Turn<'_> {
@@ -3276,13 +3388,28 @@ impl Turn<'_> {
                 let body = operation
                     .target()
                     .ok_or_else(|| self.error(SolidCause::TurnNextNeedsBody))?;
-                self.stopping(body, None, *reversed, self.offset(offset.as_deref())?)
+                self.stopping(
+                    (body, None),
+                    *reversed,
+                    self.offset(offset.as_deref())?,
+                    TurnKind::Meets,
+                )
             }
             RevolveExtent::UpToSurface {
                 face,
                 reversed,
                 offset,
             } => self.up_to_surface(face, *reversed, self.offset(offset.as_deref())?),
+            RevolveExtent::UpToBody {
+                body,
+                reversed,
+                offset,
+            } => self.stopping(
+                (*body, None),
+                *reversed,
+                self.offset(offset.as_deref())?,
+                TurnKind::Leaves,
+            ),
             other @ (RevolveExtent::Full
             | RevolveExtent::OneSide { .. }
             | RevolveExtent::Symmetric { .. }
@@ -3352,15 +3479,15 @@ impl Turn<'_> {
         }
 
         let name = solid.face(found).map(|found| found.name());
-        self.stopping(face.body, name, reversed, offset)
+        self.stopping((face.body, name), reversed, offset, TurnKind::Meets)
     }
 
     fn stopping(
         &self,
-        body: FeatureId,
-        face: Option<FaceName>,
+        (body, face): (FeatureId, Option<FaceName>),
         reversed: bool,
         offset: f64,
+        kind: TurnKind,
     ) -> Result<(AngularExtent, Option<TurnStop>), Failure> {
         let turn = if reversed {
             -SEARCHED_TURN
@@ -3377,6 +3504,7 @@ impl Turn<'_> {
                 axis: self.axis,
                 turn,
                 shift: self.shift_of(turn, offset)?,
+                kind,
             }),
         ))
     }
@@ -3504,7 +3632,8 @@ fn angular_extent(
         RevolveExtent::Full
         | RevolveExtent::UpTo { .. }
         | RevolveExtent::UpToNext { .. }
-        | RevolveExtent::UpToSurface { .. } => Ok(AngularExtent::full()),
+        | RevolveExtent::UpToSurface { .. }
+        | RevolveExtent::UpToBody { .. } => Ok(AngularExtent::full()),
         RevolveExtent::OneSide {
             angle: value,
             reversed,

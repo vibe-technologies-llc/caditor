@@ -248,8 +248,11 @@ Extrusions and revolves:
   `offset_ends`), each the body's id only when that end runs up to one, the inner record holding
   through all there. It wraps any `surface_ends`, and an offset on a body end is the outer
   `offset_ends` around it, as for a surface end. Corpus: `body-ends.caditor`.
-- `revolve_offset`: a wrapper around `revolve_up_to`, `revolve_up_to_next` or
-  `revolve_up_to_surface` with `offset`, an angle's stored text (unreadable 0 deg); a wrapped kind
+- `revolve_up_to_body`: `body`, the id of the body turned through
+  (`RevolveExtent::UpToBody`), and `reversed` when set, around a full turn. Corpus:
+  `revolve-body-ends.caditor`.
+- `revolve_offset`: a wrapper around `revolve_up_to`, `revolve_up_to_next`,
+  `revolve_up_to_surface` or `revolve_up_to_body` with `offset`, an angle's stored text (unreadable 0 deg); a wrapped kind
   that turns up to nothing loses it, reported. Corpus: `stop-offsets.caditor`.
 - `sweep`: `sketch`, `regions` and `region_references` as an extrusion's, `path` (`unchosen`,
   `curves` with the path's `sketch` and its `curves` ids, or `edges` with `body` and edge records),

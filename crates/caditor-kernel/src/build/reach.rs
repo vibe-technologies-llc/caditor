@@ -341,18 +341,11 @@ pub fn stop_turning_at_body(
     axis: Axis2,
     turn: f64,
 ) -> Result<Stopped, StopError> {
-    let turning = Turning::of(plane, regions, axis, turn)?;
+    let turning = Turning::of(plane, regions, axis, turn).ok_or(StopError::NoRegions)?;
     let entering = entering_from(body, plane, regions, turning.onward)?;
     let piece = cut_back(tool, body, entering)?;
 
-    let spans = piece.shell_spans_by(
-        |point| turning.arc(point).map(|(angle, radius)| angle * radius),
-        |point| {
-            turning
-                .arc(point)
-                .map(|(angle, radius)| (angle - turning.far) * radius)
-        },
-    )?;
+    let spans = turning.spans(&piece)?;
     let solid = kept_from_start(&piece, &spans, 0.0)?;
     Ok(Stopped { solid, entering })
 }
@@ -368,14 +361,13 @@ struct Turning {
 }
 
 impl Turning {
-    fn of(plane: &Plane, regions: &[Region], axis: Axis2, turn: f64) -> Result<Self, StopError> {
+    fn of(plane: &Plane, regions: &[Region], axis: Axis2, turn: f64) -> Option<Self> {
         let near_axis = (profile_size(regions) * AXIS_CLEARANCE).max(RAY_START);
         let side = ray_origins(regions)
             .into_iter()
             .map(|origin| axis.signed_distance(origin))
             .max_by(|first, second| first.abs().total_cmp(&second.abs()))
-            .filter(|distance| distance.abs() > near_axis)
-            .ok_or(StopError::NoRegions)?;
+            .filter(|distance| distance.abs() > near_axis)?;
         let origin = plane.to_world(axis.origin());
         let along = plane.to_world(axis.origin() + axis.direction()) - origin;
         let left = plane.to_world(axis.origin() + axis.direction().perp()) - origin;
@@ -386,7 +378,7 @@ impl Turning {
             (left, plane.normal())
         };
         let far = turn.abs();
-        Ok(Self {
+        Some(Self {
             origin,
             along,
             outward,
@@ -416,6 +408,16 @@ impl Turning {
             angle
         };
         Some((angle, radius))
+    }
+
+    fn spans(&self, piece: &Solid) -> Result<BTreeMap<ShellId, ShellSpan>, TessellationError> {
+        piece.shell_spans_by(
+            |point| self.arc(point).map(|(angle, radius)| angle * radius),
+            |point| {
+                self.arc(point)
+                    .map(|(angle, radius)| (angle - self.far) * radius)
+            },
+        )
     }
 }
 
@@ -554,6 +556,54 @@ pub fn stop_past_body(
         Ok(kept) => Ok(kept),
         Err(BooleanError::Empty) => Err(PassError::Unpassed),
         Err(error) => Err(error.into()),
+    }
+}
+
+pub fn stop_turning_past_body(
+    tool: &Solid,
+    body: &Solid,
+    (plane, regions): (&Plane, &[Region]),
+    axis: Axis2,
+    turn: f64,
+) -> Result<Solid, PassError> {
+    let turning = Turning::of(plane, regions, axis, turn).ok_or(PassError::NoRegions)?;
+
+    let piece = match boolean(tool, body, BooleanOperation::Difference) {
+        Ok(piece) => piece,
+        Err(BooleanError::Empty) => return Err(PassError::Unpassed),
+        Err(error) => return Err(error.into()),
+    };
+    let spans = turning.spans(&piece)?;
+    let beyond: BTreeSet<ShellId> = spans
+        .iter()
+        .filter(|(_, span)| !span.void && span.most >= -RAY_START)
+        .map(|(shell, _)| *shell)
+        .collect();
+
+    if beyond
+        .iter()
+        .filter_map(|shell| spans.get(shell))
+        .any(|span| span.least <= RAY_START)
+    {
+        return Err(missed_or_beside(tool, body));
+    }
+
+    let past = piece
+        .keeping_shells(&beyond)
+        .filter(|_| !beyond.is_empty())
+        .ok_or(PassError::Unpassed)?;
+    match boolean(tool, &past, BooleanOperation::Difference) {
+        Ok(kept) => Ok(kept),
+        Err(BooleanError::Empty) => Err(PassError::Unpassed),
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn missed_or_beside(tool: &Solid, body: &Solid) -> PassError {
+    match boolean(tool, body, BooleanOperation::Intersection) {
+        Ok(_) => PassError::PassesBeside,
+        Err(BooleanError::Empty) => PassError::Missed,
+        Err(error) => error.into(),
     }
 }
 

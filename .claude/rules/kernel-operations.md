@@ -314,10 +314,19 @@ paths:
   the axis, wrapped at the middle of the unswept gap, times radius, `Solid::shell_spans_by`),
   ignoring points within `AXIS_CLEARANCE` of the profile's size of the axis. A kept shell must reach
   back to the start and stop short of the end cap (`PassesBeside` otherwise).
+- `stop_turning_past_body(tool, body, (plane, regions), axis, turn)` is `stop_past_body` for such a
+  revolve, its shells measured by arc as `stop_turning_at_body`'s (`Turning::spans`): the shells of
+  the tool less the body reaching the end cap are the part past the body and the tool less them is
+  kept. A shell of them also reaching back to the start means part of the profile turns without
+  meeting the body: `Missed` when the tool and the body do not meet at all (an intersection tried
+  only then), else `PassesBeside`. None reaching the end cap is `Unpassed`: the body covers the
+  turn's end, so the profile, starting inside it, is still inside it a full turn round. There are
+  no rays, since a turn short of a full one sweeps all round the axis.
 
 - `move_end(tool, (plane, regions), onward, shift, grow, feature)` moves the end of a tool cut back
-  by `stop_at_body`, `stop_past_body` or `stop_turning_at_body` by `shift` (a rigid translation along the sweep or a
-  rotation about the revolve's axis, always the forward move): growing joins the tool to a copy
+  by `stop_at_body`, `stop_past_body`, `stop_turning_at_body` or `stop_turning_past_body` by
+  `shift` (a rigid translation along the sweep or a rotation about the revolve's axis, always the
+  forward move): growing joins the tool to a copy
   moved forward (`pattern::placed_once`, the copy's faces named as the pattern copy `[0, 1]`, so no
   name repeats), shrinking intersects it with a copy moved back. The tool keeps its start; the
   result is one shell and covers every start probe (`EndMoveError::Detached` otherwise: the move is

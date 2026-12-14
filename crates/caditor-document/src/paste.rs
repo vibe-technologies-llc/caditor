@@ -714,6 +714,7 @@ impl FeatureKind {
                 match &mut revolve.extent {
                     RevolveExtent::UpTo { target, .. } => rename_plane(target, rename),
                     RevolveExtent::UpToSurface { face, .. } => face.body = rename(face.body),
+                    RevolveExtent::UpToBody { body, .. } => *body = rename(*body),
                     RevolveExtent::Full
                     | RevolveExtent::OneSide { .. }
                     | RevolveExtent::Symmetric { .. }

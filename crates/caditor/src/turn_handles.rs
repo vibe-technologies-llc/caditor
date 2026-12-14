@@ -403,7 +403,8 @@ fn grips(model: &Model, feature: FeatureId, extent: &RevolveExtent) -> [Option<G
         RevolveExtent::Full
         | RevolveExtent::UpTo { .. }
         | RevolveExtent::UpToNext { .. }
-        | RevolveExtent::UpToSurface { .. } => [None, None],
+        | RevolveExtent::UpToSurface { .. }
+        | RevolveExtent::UpToBody { .. } => [None, None],
     }
 }
 
@@ -760,7 +761,8 @@ pub fn field_rule(model: &Model, feature: FeatureId, end: TurnEnd) -> Rule {
         | RevolveExtent::Symmetric { .. }
         | RevolveExtent::UpTo { .. }
         | RevolveExtent::UpToNext { .. }
-        | RevolveExtent::UpToSurface { .. } => None,
+        | RevolveExtent::UpToSurface { .. }
+        | RevolveExtent::UpToBody { .. } => None,
     });
     match other {
         Some(other) => Rule::TurnBeside(degrees(model, feature, other).unwrap_or(0.0)),

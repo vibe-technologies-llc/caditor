@@ -1477,7 +1477,8 @@ fn revolve_anchored(revolve: &mut Revolve) -> Vec<Anchored<'_>> {
         | RevolveExtent::Symmetric { .. }
         | RevolveExtent::TwoSides { .. }
         | RevolveExtent::UpToNext { .. }
-        | RevolveExtent::UpToSurface { .. } => None,
+        | RevolveExtent::UpToSurface { .. }
+        | RevolveExtent::UpToBody { .. } => None,
     };
     axis.into_iter()
         .chain(start_anchored(start))

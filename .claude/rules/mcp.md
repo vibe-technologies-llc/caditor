@@ -100,6 +100,7 @@ and the session log as the app does. The user guide page is `guide/mcp.md`.
   as one `Create …` transaction, named as the tool names it (`editing::next_feature_name`): a
   revolve (`RevolveAxis::Sketch` or `Model`, full turn without an angle, `up_to` `"next"`
   (`UpToNext`) or a plane (`RevolveExtent::UpTo`), `up_to_surface` a face (`UpToSurface`),
+  `up_to_body` a body by id or name (`UpToBody`, one of the three only, `TwoEnds`),
   `end_offset` an angle past it, negative short of it, kept across edits that keep the stop
   (`OffsetWithoutUpTo` without a stop), `reversed` kept on an edit, `TwoSides` with `second_angle`,
   `solid_tools::default_operation` without an operation), fillets and chamfers

@@ -930,6 +930,97 @@ fn a_revolve_turns_up_to_the_next_face_or_a_face_off_its_axis() {
     client.finish();
 }
 
+#[test]
+fn a_revolve_turns_until_its_profile_leaves_a_body_offset_reversed_or_refused() {
+    let folder = TempDir::new().unwrap();
+    let mut client = started(&folder);
+
+    box_of(&mut client, [2.0, 50.0, 40.0], [-1.0, 0.0], "Wall");
+    box_of(&mut client, [10.0, 10.0, 10.0], [100.0, -5.0], "Far");
+
+    let sketch = client.tool("add_sketch", json!({ "plane": "XZ" }))["sketch"]["id"].clone();
+
+    client.tool(
+        "add_sketch_geometry",
+        json!({
+            "sketch": sketch,
+            "items": [{ "kind": "rectangle", "corner": [10, 5], "opposite": [20, 25] }]
+        }),
+    );
+
+    let boxes = 4000.0 + 1000.0;
+    let beside = |radius: f64| {
+        let at = |x: f64| {
+            x / 2.0 * (radius * radius - x * x).sqrt() + radius * radius / 2.0 * (x / radius).asin()
+        };
+        at(radius) - at(1.0)
+    };
+    let past_the_wall = beside(20.0) - beside(10.0);
+    let half_ring = PI * (400.0 - 100.0) / 2.0;
+    let near = |found: f64, wanted: f64| (found - wanted).abs() < 5e-3 * wanted;
+
+    let ring = added(
+        &mut client,
+        "add_revolve",
+        json!({ "sketch": sketch, "up_to_body": "Wall", "operation": "new_body" }),
+    );
+    let through = total_volume(&mut client) - boxes;
+
+    added(
+        &mut client,
+        "edit_feature",
+        json!({ "feature": ring, "end_offset": "10 deg" }),
+    );
+
+    let past = total_volume(&mut client) - boxes;
+
+    added(
+        &mut client,
+        "edit_feature",
+        json!({ "feature": ring, "reversed": true, "end_offset": "0 deg" }),
+    );
+
+    let reversed = total_volume(&mut client) - boxes;
+    let both = client.tool_error(
+        "add_revolve",
+        json!({ "sketch": sketch, "up_to_body": "Wall", "angle": "90 deg" }),
+    );
+    let two = client.tool_error(
+        "add_revolve",
+        json!({ "sketch": sketch, "up_to": "next", "up_to_body": "Wall" }),
+    );
+    let missing = client.tool(
+        "add_revolve",
+        json!({ "sketch": sketch, "up_to_body": "Far", "operation": "new_body" }),
+    );
+
+    assert!(
+        near(through, 20.0 * (half_ring - past_the_wall)),
+        "{through}"
+    );
+    assert!(
+        near(
+            past,
+            20.0 * (half_ring - past_the_wall + 150.0 * 10.0_f64.to_radians())
+        ),
+        "{past}"
+    );
+    assert!(
+        near(reversed, 20.0 * (2.0 * half_ring - past_the_wall)),
+        "{reversed}"
+    );
+    assert!(both.contains("not both"), "{both}");
+    assert!(two.contains("not more"), "{two}");
+    assert!(
+        missing["failing"]
+            .to_string()
+            .contains("never meets the body of Far as it turns"),
+        "{missing}"
+    );
+
+    client.finish();
+}
+
 fn hole_sketch(client: &mut Client, items: Value) -> Value {
     let datum = added(
         client,

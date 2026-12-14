@@ -87,6 +87,7 @@ pub fn end_offset_caption(reach: Reach) -> &'static str {
 pub const TAPER: &str = "Taper";
 pub const TURN_UP_TO: &str = "Up to face";
 pub const TURN_UP_TO_NEXT: &str = "Up to next";
+pub const TURN_UP_TO_BODY: &str = "Up to body";
 pub const SQUARE: &str = "Square to the sketch";
 pub const ALONG: &str = "Along an edge or axis";
 pub const THIN_WALL: &str = "Thin wall";
@@ -157,6 +158,8 @@ pub enum SolidChangeError {
     ExtrusionAlreadyAlongAxis,
     #[error("The revolution already turns up to the selected face or plane")]
     RevolutionAlreadyUpToTarget,
+    #[error("The revolution already turns up to where its profile leaves {name}")]
+    RevolutionAlreadyUpToBody { name: String },
     #[error("A sweep starts where its profile is drawn")]
     SweepStartsAtProfile,
     #[error("This feature already starts from the selected face or plane")]
@@ -284,7 +287,8 @@ pub fn captioned(solid: &SolidFeature) -> Vec<(&'static str, &Expression)> {
             RevolveExtent::Full => Vec::new(),
             RevolveExtent::UpTo { offset, .. }
             | RevolveExtent::UpToNext { offset, .. }
-            | RevolveExtent::UpToSurface { offset, .. } => offset
+            | RevolveExtent::UpToSurface { offset, .. }
+            | RevolveExtent::UpToBody { offset, .. } => offset
                 .as_deref()
                 .map(|offset| (END_OFFSET, offset))
                 .into_iter()
@@ -1217,7 +1221,8 @@ impl Panel<'_> {
                 RevolveExtent::Full
                 | RevolveExtent::UpTo { .. }
                 | RevolveExtent::UpToNext { .. }
-                | RevolveExtent::UpToSurface { .. } => solid_tools::degrees(DEFAULT_PARTIAL_ANGLE),
+                | RevolveExtent::UpToSurface { .. }
+                | RevolveExtent::UpToBody { .. } => solid_tools::degrees(DEFAULT_PARTIAL_ANGLE),
                 RevolveExtent::OneSide { angle, .. }
                 | RevolveExtent::Symmetric { angle }
                 | RevolveExtent::TwoSides { forward: angle, .. } => angle.clone(),
@@ -1229,7 +1234,8 @@ impl Panel<'_> {
                 | RevolveExtent::Symmetric { .. }
                 | RevolveExtent::UpTo { .. }
                 | RevolveExtent::UpToNext { .. }
-                | RevolveExtent::UpToSurface { .. } => panel.two_angles(&angle),
+                | RevolveExtent::UpToSurface { .. }
+                | RevolveExtent::UpToBody { .. } => panel.two_angles(&angle),
             };
 
             let mut choices: Vec<Choice<Action, SolidChangeError>> = [
@@ -1277,19 +1283,32 @@ impl Panel<'_> {
                 selected: current == TURN_UP_TO_NEXT,
                 change: next,
             });
+
+            let through =
+                match revolve_body_change(panel.model, panel.selection, panel.id(), revolve) {
+                    Ok(transaction) => Ok(Action::Apply(transaction)),
+                    Err(reason) if reason.selects_nothing() => Ok(Action::Editing(
+                        EditingCommand::Pick(Picking::new(panel.id(), Slot::RevolveBody)),
+                    )),
+                    Err(reason) => Err(reason),
+                };
+
             choices.push(Choice {
                 label: TURN_UP_TO.to_owned(),
                 selected: current == TURN_UP_TO,
                 change: up_to,
             });
+            choices.push(Choice {
+                label: TURN_UP_TO_BODY.to_owned(),
+                selected: current == TURN_UP_TO_BODY,
+                change: through,
+            });
             choices
         });
         if self.actions.len() > before && matches!(self.actions.last(), Some(Action::Apply(_))) {
-            feature_fields::stop_picking_if_for(
-                ui.ctx(),
-                (self.id(), Slot::RevolveTarget),
-                self.actions,
-            );
+            for slot in [Slot::RevolveTarget, Slot::RevolveBody] {
+                feature_fields::stop_picking_if_for(ui.ctx(), (self.id(), slot), self.actions);
+            }
         }
         ui.end_row();
     }
@@ -1510,6 +1529,9 @@ impl Panel<'_> {
         if revolve.extent.target().is_none() && revolve.extent.surface().is_none() {
             self.revolve_target_row(ui, revolve, None);
         }
+        if revolve.extent.body().is_none() && self.picking(ui, Slot::RevolveBody) {
+            self.revolve_body_row(ui, revolve, Shown::NoneChosen);
+        }
         match &revolve.extent {
             RevolveExtent::Full => {}
             RevolveExtent::UpTo { target, .. } => {
@@ -1523,6 +1545,16 @@ impl Panel<'_> {
                 self.reverse_turn_row(ui, revolve);
             }
             RevolveExtent::UpToNext { .. } => {
+                self.turn_offset_row(ui, revolve);
+                self.reverse_turn_row(ui, revolve);
+            }
+            RevolveExtent::UpToBody { body, .. } => {
+                let shown = match self.document().body_label(*body) {
+                    Some(name) => Shown::Named(name),
+                    None => Shown::NoneChosen,
+                };
+
+                self.revolve_body_row(ui, revolve, shown);
                 self.turn_offset_row(ui, revolve);
                 self.reverse_turn_row(ui, revolve);
             }
@@ -1665,6 +1697,24 @@ impl Panel<'_> {
             ),
             hover: "Turn up to the selected face, or plane through the axis, instead",
         }
+    }
+
+    fn revolve_body_row(&mut self, ui: &mut Ui, revolve: &Revolve, shown: Shown) {
+        let id = self.id();
+        let picker = Picker {
+            feature: id,
+            slot: Slot::RevolveBody,
+            selected: feature_fields::offered_change(
+                ui.ctx(),
+                self.model,
+                self.selection,
+                (id, Slot::RevolveBody),
+                || revolve_body_change(self.model, self.selection, id, revolve),
+            ),
+            hover: "Turn until the profile leaves the selected body instead",
+        };
+
+        feature_fields::reference_row(ui, self.model, "Up to", shown, picker, None, self.actions);
     }
 
     fn revolve_surface_row(&mut self, ui: &mut Ui, revolve: &Revolve, face: &FaceAttachment) {
@@ -2467,6 +2517,32 @@ pub fn revolve_target_change(
     )
 }
 
+pub fn revolve_body_change(
+    model: &Model,
+    selection: &Selection,
+    feature: FeatureId,
+    revolve: &Revolve,
+) -> Result<Transaction, SolidChangeError> {
+    let body = selected_body(model, selection, feature)?;
+
+    let extent = RevolveExtent::up_to_body(body, revolve.extent.reversed_up_to())
+        .with_offset(revolve.extent.offset().cloned());
+
+    if extent == revolve.extent {
+        return Err(SolidChangeError::RevolutionAlreadyUpToBody {
+            name: body_name(model, body),
+        });
+    }
+    change(
+        model,
+        feature,
+        SolidFeature::Revolve(Revolve {
+            extent,
+            ..revolve.clone()
+        }),
+    )
+}
+
 pub fn start_change(
     model: &Model,
     selection: &Selection,
@@ -2754,6 +2830,7 @@ fn turn_name(extent: &RevolveExtent) -> &'static str {
     match extent {
         RevolveExtent::UpTo { .. } | RevolveExtent::UpToSurface { .. } => TURN_UP_TO,
         RevolveExtent::UpToNext { .. } => TURN_UP_TO_NEXT,
+        RevolveExtent::UpToBody { .. } => TURN_UP_TO_BODY,
         RevolveExtent::Full => "Full turn",
         RevolveExtent::OneSide { .. } => "One side",
         RevolveExtent::Symmetric { .. } => "Symmetric",

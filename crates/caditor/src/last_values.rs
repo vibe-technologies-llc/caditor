@@ -371,7 +371,8 @@ fn held(kind: &FeatureKind) -> Vec<(Remembered, Held)> {
                 | RevolveExtent::TwoSides { .. }
                 | RevolveExtent::UpTo { .. }
                 | RevolveExtent::UpToNext { .. }
-                | RevolveExtent::UpToSurface { .. } => {}
+                | RevolveExtent::UpToSurface { .. }
+                | RevolveExtent::UpToBody { .. } => {}
             },
             SolidFeature::Sweep(_) => {}
         }
