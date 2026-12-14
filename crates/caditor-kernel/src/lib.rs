@@ -51,14 +51,14 @@ pub use crate::{
     build::{
         AngularExtent, Axis2, BendMiddle, BendMiddles, ChainedLeg, ChainedPath, EndMoveError,
         Heights, LinearBound, LinearExtent, LoftEnds, LoftError, LoftProfile, LoftSkin,
-        MAX_LOFT_PROFILES, MAX_TAPER_DEGREES, MIN_FLANK_DEGREES, NextFace, PathSegment,
+        MAX_LOFT_PROFILES, MAX_TAPER_DEGREES, MIN_FLANK_DEGREES, NextFace, PassError, PathSegment,
         PathSweepError, PipeCorner, PipeError, PipeSection, PipeShape, PipeStand, ReachError,
         ShapeStop, StopError, Stopped, SweepError, SweepOrientation, SweepShape, WindingAxis,
         WrapBand, WrapError, WrapNarrowing, chained_path, extrude, extrude_along, extrude_flared,
         extrude_tapered, extrude_tapered_along, heights, heights_along, loft, loft_through,
         move_end, next_face, next_face_along, pipe, pipe_stand, revolve, stop_at_body,
-        stop_turning_at_body, sweep, sweep_shaped, wrap_chain, wrap_regions, wrap_regions_within,
-        wrapped_stand,
+        stop_past_body, stop_turning_at_body, sweep, sweep_shaped, wrap_chain, wrap_regions,
+        wrap_regions_within, wrapped_stand,
     },
     coil::{
         COIL_PARTS, CoilError, CoilFace, CoilParts, CoilPlacement, CoilShape, CoilSpec,

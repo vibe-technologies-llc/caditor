@@ -82,6 +82,7 @@ pub struct SecondEnd {
     pub through_all: Option<bool>,
     pub up_to: Option<UpTo>,
     pub up_to_surface: Option<OnFace>,
+    pub up_to_body: Option<Named>,
     pub end_offset: Option<Amount>,
 }
 
@@ -93,6 +94,7 @@ pub struct Extrusion {
     pub through_all: Option<bool>,
     pub up_to: Option<UpTo>,
     pub up_to_surface: Option<OnFace>,
+    pub up_to_body: Option<Named>,
     pub end_offset: Option<Amount>,
     pub symmetric: Option<bool>,
     pub second_distance: Option<Amount>,
@@ -115,6 +117,7 @@ impl Extrusion {
             || self.through_all.is_some()
             || self.up_to.is_some()
             || self.up_to_surface.is_some()
+            || self.up_to_body.is_some()
             || self.end_offset.is_some()
             || self.symmetric.is_some()
             || self.second_distance.is_some()
@@ -274,6 +277,7 @@ enum End {
     Next,
     Plane(caditor_document::PlaneReference),
     Surface(FaceAttachment),
+    Body(caditor_document::FeatureId),
 }
 
 struct EndAsk<'a> {
@@ -281,6 +285,7 @@ struct EndAsk<'a> {
     through_all: bool,
     up_to: Option<&'a UpTo>,
     surface: Option<&'a OnFace>,
+    body: Option<&'a Named>,
 }
 
 fn end_asked(
@@ -291,27 +296,37 @@ fn end_asked(
     let given = usize::from(ask.distance.is_some())
         + usize::from(ask.through_all)
         + usize::from(ask.up_to.is_some())
-        + usize::from(ask.surface.is_some());
+        + usize::from(ask.surface.is_some())
+        + usize::from(ask.body.is_some());
 
     if given > 1 {
         return Err(ModellingError::TwoEnds.into());
     }
     Ok(
-        match (ask.distance, ask.through_all, ask.up_to, ask.surface) {
-            (Some(distance), _, _, _) => Some(End::Distance(distance)),
-            (None, true, _, _) => Some(End::ThroughAll),
-            (None, false, Some(UpTo::Next(NextFace::Next)), _) => Some(End::Next),
-            (None, false, Some(UpTo::Plane(choice)), _) => {
+        match (
+            ask.distance,
+            ask.through_all,
+            ask.up_to,
+            ask.surface,
+            ask.body,
+        ) {
+            (Some(distance), ..) => Some(End::Distance(distance)),
+            (None, true, ..) => Some(End::ThroughAll),
+            (None, false, Some(UpTo::Next(NextFace::Next)), ..) => Some(End::Next),
+            (None, false, Some(UpTo::Plane(choice)), ..) => {
                 Some(End::Plane(places::plane(document, evaluation, choice)?))
             }
-            (None, false, None, Some(on)) => {
+            (None, false, None, Some(on), _) => {
                 let (at, face) = places::face_at_bar(document, evaluation, on)?;
                 Some(End::Surface(FaceAttachment {
                     body: at.body,
                     face,
                 }))
             }
-            (None, false, None, None) => None,
+            (None, false, None, None, Some(body)) => {
+                Some(End::Body(references::body(document, evaluation, body)?))
+            }
+            (None, false, None, None, None) => None,
         },
     )
 }
@@ -324,6 +339,7 @@ impl End {
             Self::Next => ExtrudeEnd::up_to_next(),
             Self::Plane(plane) => ExtrudeEnd::up_to_face(plane),
             Self::Surface(face) => ExtrudeEnd::up_to_surface(face),
+            Self::Body(body) => ExtrudeEnd::up_to_body(body),
         }
     }
 
@@ -333,7 +349,7 @@ impl End {
             Self::ThroughAll => Ok(HoleDepth::ThroughAll),
             Self::Next => Ok(HoleDepth::up_to_next()),
             Self::Plane(plane) => Ok(HoleDepth::up_to_face(plane)),
-            Self::Surface(_) => Err(ModellingError::SurfaceEndOfHole),
+            Self::Surface(_) | Self::Body(_) => Err(ModellingError::SurfaceEndOfHole),
         }
     }
 }
@@ -506,6 +522,7 @@ pub fn extrude_built(
             through_all,
             up_to: asked.up_to.as_ref(),
             surface: asked.up_to_surface.as_ref(),
+            body: asked.up_to_body.as_ref(),
         },
     )?;
     let second_end = match second_ask {
@@ -517,6 +534,7 @@ pub fn extrude_built(
                 through_all: second_ask.through_all.unwrap_or(false),
                 up_to: second_ask.up_to.as_ref(),
                 surface: second_ask.up_to_surface.as_ref(),
+                body: second_ask.up_to_body.as_ref(),
             },
         )?,
         None => second.map(End::Distance),
@@ -930,6 +948,7 @@ pub fn drill_built(
             through_all: through,
             up_to: asked.up_to.as_ref(),
             surface: None,
+            body: None,
         },
     )?;
 

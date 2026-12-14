@@ -61,16 +61,23 @@ pub(super) fn surface() -> Value {
     })
 }
 
+fn up_to_body() -> Value {
+    reference(
+        "A body, by id or name, that it runs through: it ends where its profile last leaves that body, following the body's far side",
+    )
+}
+
 fn second_end() -> Value {
     json!({
         "type": "object",
-        "description": "The other side of the sketch plane ends in something other than a distance: give one of distance, through_all, up_to or up_to_surface, and for up_to an end_offset",
+        "description": "The other side of the sketch plane ends in something other than a distance: give one of distance, through_all, up_to, up_to_surface or up_to_body, and for the up-to ends an end_offset",
         "properties": {
             "distance": amount("How far it goes on the other side"),
             "through_all": flag("Cut through the whole body on the other side"),
             "up_to": up_to(),
             "up_to_surface": surface(),
-            "end_offset": amount("With up_to or up_to_surface: end this far past it, or short of it when negative")
+            "up_to_body": up_to_body(),
+            "end_offset": amount("With up_to, up_to_surface or up_to_body: end this far past it, or short of it when negative")
         },
         "additionalProperties": false
     })
@@ -160,7 +167,8 @@ pub fn extrusion() -> Value {
         "through_all": flag("Cut through the whole body"),
         "up_to": up_to(),
         "up_to_surface": surface(),
-        "end_offset": amount("With up_to or up_to_surface: end this far past it, or short of it when negative"),
+        "up_to_body": up_to_body(),
+        "end_offset": amount("With up_to, up_to_surface or up_to_body: end this far past it, or short of it when negative"),
         "symmetric": flag("Half the distance each way from the sketch plane"),
         "second_distance": amount("How far it also goes on the other side of the sketch plane"),
         "second_end": second_end(),

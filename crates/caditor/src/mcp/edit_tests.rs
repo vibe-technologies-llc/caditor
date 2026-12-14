@@ -1420,3 +1420,74 @@ fn a_mirror_of_faces_is_edited_with_the_faces_it_received() {
 
     client.finish();
 }
+
+#[test]
+fn an_extrusion_runs_up_to_where_its_profile_leaves_a_body_offset_or_refused() {
+    let folder = TempDir::new().unwrap();
+    let mut client = started(&folder);
+
+    let block = box_of(&mut client, [40.0, 30.0, 20.0], [0.0, 0.0], "Block");
+    let low = added(
+        &mut client,
+        "add_datum_plane",
+        json!({ "base": "XY", "offset": -10 }),
+    );
+    let sketch = client.tool("add_sketch", json!({ "datum": low }))["sketch"]["id"].clone();
+
+    client.tool(
+        "add_sketch_geometry",
+        json!({
+            "sketch": sketch,
+            "items": [
+                { "kind": "rectangle", "corner": [10, 10], "opposite": [12, 12] },
+                { "kind": "rectangle", "corner": [100, 10], "opposite": [102, 12] }
+            ]
+        }),
+    );
+
+    let solid = 40.0 * 30.0 * 20.0;
+    let column = added(
+        &mut client,
+        "add_extrusion",
+        json!({
+            "sketch": sketch,
+            "regions": [[11, 11]],
+            "up_to_body": block,
+            "operation": "new_body"
+        }),
+    );
+
+    assert!(close(total_volume(&mut client), solid + 4.0 * 30.0));
+
+    added(
+        &mut client,
+        "edit_feature",
+        json!({ "feature": column, "up_to_body": "Block", "end_offset": 5 }),
+    );
+
+    assert!(close(total_volume(&mut client), solid + 4.0 * 35.0));
+
+    let two = client.tool_error(
+        "add_extrusion",
+        json!({ "sketch": sketch, "up_to": "next", "up_to_body": block }),
+    );
+    let aside = client.tool(
+        "add_extrusion",
+        json!({
+            "sketch": sketch,
+            "regions": [[101, 11]],
+            "up_to_body": block,
+            "operation": "new_body"
+        }),
+    );
+
+    assert!(two.contains("not more"), "{two}");
+    assert!(
+        aside["failing"]
+            .to_string()
+            .contains("never meets the body of Block"),
+        "{aside}"
+    );
+
+    client.finish();
+}

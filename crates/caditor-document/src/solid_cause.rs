@@ -349,6 +349,21 @@ pub(crate) enum SolidCause {
         sketch: String,
         body: String,
     },
+    PassMissed {
+        sketch: String,
+        body: String,
+        side: Side,
+    },
+    PassBeside {
+        sketch: String,
+        body: String,
+    },
+    PassUnbuilt {
+        body: String,
+    },
+    PassOffsetTapered {
+        body: String,
+    },
     StopEnclosed {
         body: String,
     },
@@ -682,6 +697,22 @@ impl SolidCause {
                 "The profile of {sketch} starts partly inside the body of {body} and partly \
                  outside it, so there is no one next face to stop at."
             ),
+            Self::PassMissed { sketch, body, side } => format!(
+                "The profile of {sketch} never meets the body of {body} {}, so there is nowhere \
+                 for it to leave that body.",
+                side.ahead()
+            ),
+            Self::PassBeside { sketch, body } => format!(
+                "Part of the profile of {sketch} passes beside the body of {body}, so the \
+                 extrusion has no end there past that body."
+            ),
+            Self::PassUnbuilt { body } => format!(
+                "The extrusion could not be ended where its profile leaves the body of {body}."
+            ),
+            Self::PassOffsetTapered { body } => format!(
+                "The extrusion ends where its profile leaves the body of {body}, and with a taper \
+                 it can only end there without an offset."
+            ),
             Self::StopEnclosed { body } => format!(
                 "The body of {body} lies wholly within the extrusion, so it has no next face to \
                  stop at."
@@ -900,6 +931,22 @@ impl SolidCause {
             }
             Self::StopStraddles { .. } => {
                 "Use Up to face or a distance, or move the sketch.".to_owned()
+            }
+            Self::PassMissed { side, .. } => format!(
+                "{}, or choose a body the profile runs into.",
+                side.other_way()
+            ),
+            Self::PassBeside { .. } => {
+                "Keep the profile within the outline of the body, or choose a body it passes \
+                 through wholly."
+                    .to_owned()
+            }
+            Self::PassUnbuilt { .. } => {
+                "Choose another body, or use Up to face or a distance.".to_owned()
+            }
+            Self::PassOffsetTapered { .. } => {
+                "Clear the end offset or the taper, or use Up to face with a flat face or plane."
+                    .to_owned()
             }
             Self::StopEnclosed { .. } | Self::StopUnbuilt { .. } => {
                 "Use Up to face or enter a distance.".to_owned()

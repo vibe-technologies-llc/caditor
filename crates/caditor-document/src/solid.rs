@@ -14,12 +14,13 @@ use caditor_kernel::{
     Accuracy, AngularExtent, Axis2, BooleanError, BooleanOperation, CutProfile, DisplayMesh,
     EdgeId, EdgeName, EdgeReference, EndMoveError, FaceId, FaceName, FaceOrigin, GeometryError,
     Heights, LINEAR_RESOLUTION, LinearBound, LinearExtent, MAX_SIZE, MAX_TAPER_DEGREES,
-    MassProperties, MeasureError, Mesh, MeshQuality, MeshedSolid, OpenEnd, Profile, ProfileCurve,
-    ProfileError, ReachError, ReferenceError, Region, RegionKey, RegionMesh, RegionReference,
-    SamplingTolerance, Selection, Solid, StopError, Stopped, SweepError, TessellationError,
-    VertexId, VertexName, WallError, WallSide, boolean, extrude_tapered, extrude_tapered_along,
-    heights, heights_along, mass_properties_tessellating, move_end, next_face, next_face_along,
-    revolve, stop_at_body, stop_turning_at_body, vertex_names, wall_regions,
+    MassProperties, MeasureError, Mesh, MeshQuality, MeshedSolid, OpenEnd, PassError, Profile,
+    ProfileCurve, ProfileError, ReachError, ReferenceError, Region, RegionKey, RegionMesh,
+    RegionReference, SamplingTolerance, Selection, Solid, StopError, Stopped, SweepError,
+    TessellationError, VertexId, VertexName, WallError, WallSide, boolean, extrude_tapered,
+    extrude_tapered_along, heights, heights_along, mass_properties_tessellating, move_end,
+    next_face, next_face_along, revolve, stop_at_body, stop_past_body, stop_turning_at_body,
+    vertex_names, wall_regions,
 };
 use caditor_sketch::{Entity, EntityId, Reference, Sketch};
 
@@ -111,6 +112,10 @@ pub enum ExtrudeEnd {
         face: Box<FaceAttachment>,
         offset: Option<Box<Expression>>,
     },
+    UpToBody {
+        body: FeatureId,
+        offset: Option<Box<Expression>>,
+    },
 }
 
 impl ExtrudeEnd {
@@ -132,13 +137,18 @@ impl ExtrudeEnd {
         }
     }
 
+    pub fn up_to_body(body: FeatureId) -> Self {
+        Self::UpToBody { body, offset: None }
+    }
+
     pub fn distance(&self) -> Option<&Expression> {
         match self {
             Self::Distance(distance) => Some(distance),
             Self::ThroughAll
             | Self::UpToNext { .. }
             | Self::UpToFace { .. }
-            | Self::UpToSurface { .. } => None,
+            | Self::UpToSurface { .. }
+            | Self::UpToBody { .. } => None,
         }
     }
 
@@ -148,7 +158,8 @@ impl ExtrudeEnd {
             Self::Distance(_)
             | Self::ThroughAll
             | Self::UpToNext { .. }
-            | Self::UpToSurface { .. } => None,
+            | Self::UpToSurface { .. }
+            | Self::UpToBody { .. } => None,
         }
     }
 
@@ -158,7 +169,19 @@ impl ExtrudeEnd {
             Self::Distance(_)
             | Self::ThroughAll
             | Self::UpToNext { .. }
-            | Self::UpToFace { .. } => None,
+            | Self::UpToFace { .. }
+            | Self::UpToBody { .. } => None,
+        }
+    }
+
+    pub fn body(&self) -> Option<FeatureId> {
+        match self {
+            Self::UpToBody { body, .. } => Some(*body),
+            Self::Distance(_)
+            | Self::ThroughAll
+            | Self::UpToNext { .. }
+            | Self::UpToFace { .. }
+            | Self::UpToSurface { .. } => None,
         }
     }
 
@@ -166,7 +189,8 @@ impl ExtrudeEnd {
         match self {
             Self::UpToNext { offset }
             | Self::UpToFace { offset, .. }
-            | Self::UpToSurface { offset, .. } => offset.as_deref(),
+            | Self::UpToSurface { offset, .. }
+            | Self::UpToBody { offset, .. } => offset.as_deref(),
             Self::Distance(_) | Self::ThroughAll => None,
         }
     }
@@ -176,7 +200,8 @@ impl ExtrudeEnd {
             Self::Distance(distance) => vec![distance],
             Self::UpToNext { offset }
             | Self::UpToFace { offset, .. }
-            | Self::UpToSurface { offset, .. } => offset.as_deref_mut().into_iter().collect(),
+            | Self::UpToSurface { offset, .. }
+            | Self::UpToBody { offset, .. } => offset.as_deref_mut().into_iter().collect(),
             Self::ThroughAll => Vec::new(),
         }
     }
@@ -184,7 +209,10 @@ impl ExtrudeEnd {
     pub fn takes_offset(&self) -> bool {
         matches!(
             self,
-            Self::UpToNext { .. } | Self::UpToFace { .. } | Self::UpToSurface { .. }
+            Self::UpToNext { .. }
+                | Self::UpToFace { .. }
+                | Self::UpToSurface { .. }
+                | Self::UpToBody { .. }
         )
     }
 
@@ -195,6 +223,7 @@ impl ExtrudeEnd {
             Self::UpToNext { .. } => Self::UpToNext { offset },
             Self::UpToFace { target, .. } => Self::UpToFace { target, offset },
             Self::UpToSurface { face, .. } => Self::UpToSurface { face, offset },
+            Self::UpToBody { body, .. } => Self::UpToBody { body, offset },
             other @ (Self::Distance(_) | Self::ThroughAll) => other,
         }
     }
@@ -284,6 +313,13 @@ impl ExtrudeExtent {
         self.ends()
             .into_iter()
             .filter_map(ExtrudeEnd::surface)
+            .collect()
+    }
+
+    pub fn bodies(&self) -> Vec<FeatureId> {
+        self.ends()
+            .into_iter()
+            .filter_map(ExtrudeEnd::body)
             .collect()
     }
 }
@@ -707,10 +743,15 @@ impl SolidFeature {
     }
 
     pub fn end_bodies(&self) -> BTreeSet<FeatureId> {
+        let passed = match self {
+            Self::Extrude(extrude) => extrude.extent.bodies(),
+            Self::Revolve(_) | Self::Sweep(_) => Vec::new(),
+        };
         self.targets()
             .into_iter()
             .filter_map(PlaneReference::body)
             .chain(self.surfaces().into_iter().map(|face| face.body))
+            .chain(passed)
             .collect()
     }
 
@@ -1725,9 +1766,16 @@ fn extruded(
         None => 0.0,
     };
 
-    if taper != 0.0 && built.stops.iter().any(|stop| stop.shift.is_some()) {
-        return Err(context.error(SolidCause::StopOffsetTapered {
-            sketch: context.sketch_name.clone(),
+    if taper != 0.0
+        && let Some(stop) = built.stops.iter().find(|stop| stop.shift.is_some())
+    {
+        return Err(context.error(match stop.kind {
+            StopKind::Meets => SolidCause::StopOffsetTapered {
+                sketch: context.sketch_name.clone(),
+            },
+            StopKind::Leaves { .. } => SolidCause::PassOffsetTapered {
+                body: feature_name(inputs, stop.body),
+            },
         }));
     }
 
@@ -2384,6 +2432,13 @@ struct StopAt {
     reversed: bool,
     face: Option<FaceName>,
     shift: Option<EndShift>,
+    kind: StopKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum StopKind {
+    Meets,
+    Leaves { travel: Vector3, side: Side },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -2481,7 +2536,16 @@ impl Ends<'_> {
                 let offset = self.offset(offset.as_deref(), side)?;
                 self.up_to_surface(face, side, offset)
             }
+            ExtrudeEnd::UpToBody { body, offset } => {
+                let offset = self.offset(offset.as_deref(), side)?;
+                self.up_to_body(*body, side, offset)
+            }
         }
+    }
+
+    fn up_to_body(&self, body: FeatureId, side: Side, offset: f64) -> Result<LinearBound, Failure> {
+        let travel = self.travel(side);
+        self.stopped(body, side, offset, StopKind::Leaves { travel, side })
     }
 
     fn up_to_surface(
@@ -2669,6 +2733,16 @@ impl Ends<'_> {
     }
 
     fn stop_at(&self, body: FeatureId, side: Side, offset: f64) -> Result<LinearBound, Failure> {
+        self.stopped(body, side, offset, StopKind::Meets)
+    }
+
+    fn stopped(
+        &self,
+        body: FeatureId,
+        side: Side,
+        offset: f64,
+        kind: StopKind,
+    ) -> Result<LinearBound, Failure> {
         let bounds = self.body(body)?.bounding_box();
         let direction = self.plane.normal() * side.sign();
         let farthest = bounds.map_or(f64::NEG_INFINITY, |bounds| {
@@ -2681,6 +2755,14 @@ impl Ends<'_> {
         let margin =
             bounds.map_or(0.0, |bounds| bounds.diagonal()) * THROUGH_ALL_REACH + THROUGH_ALL_MARGIN;
 
+        if matches!(kind, StopKind::Leaves { .. }) && farthest <= LINEAR_RESOLUTION {
+            return Err(self.error(SolidCause::PassMissed {
+                sketch: self.context.sketch_name.clone(),
+                body: feature_name(self.inputs, body),
+                side,
+            }));
+        }
+
         let far = (farthest + margin).min(MAX_SIZE);
         let shift = self.shift_of(side, offset)?;
 
@@ -2690,6 +2772,7 @@ impl Ends<'_> {
             reversed: side.reversed(),
             face: None,
             shift,
+            kind,
         });
         Ok(LinearBound::Offset(side.sign() * far))
     }
@@ -2699,10 +2782,7 @@ impl Ends<'_> {
             return Ok(None);
         }
 
-        let travel = match self.along {
-            Some(direction) => direction / self.rise(),
-            None => self.plane.normal(),
-        } * side.sign();
+        let travel = self.travel(side);
         let by = RigidTransform::translation(travel * offset.abs()).ok_or_else(|| {
             self.error(SolidCause::EndNotMoved {
                 name: "the faces it stops at".to_owned(),
@@ -2715,6 +2795,14 @@ impl Ends<'_> {
             grow: offset > 0.0,
             offset,
         }))
+    }
+
+    fn travel(&self, side: Side) -> Vector3 {
+        let onward = match self.along {
+            Some(direction) => direction / self.rise(),
+            None => self.plane.normal(),
+        };
+        onward * side.sign()
     }
 
     fn next_failure(
@@ -2862,17 +2950,26 @@ impl Stopping<'_> {
                 .body(stop.body)
                 .ok_or_else(|| self.inputs.missing_body(stop.body))?,
         };
-        let stopped = stop_at_body(
-            &tool,
-            body,
-            self.plane,
-            self.regions,
-            stop.reversed,
-            stop.far,
-        );
+        let trimmed = match stop.kind {
+            StopKind::Meets => {
+                let stopped = stop_at_body(
+                    &tool,
+                    body,
+                    self.plane,
+                    self.regions,
+                    stop.reversed,
+                    stop.far,
+                );
 
-        let stopped = stopped.map_err(|error| self.swept_failure(&tool, body, stop.body, error))?;
-        let trimmed = self.finish(body, stop.body, stop.face, stopped)?;
+                let stopped =
+                    stopped.map_err(|error| self.swept_failure(&tool, body, stop.body, error))?;
+                self.finish(body, stop.body, stop.face, stopped)?
+            }
+            StopKind::Leaves { travel, side } => {
+                stop_past_body(&tool, body, (self.plane, self.regions), travel, stop.far)
+                    .map_err(|error| self.passed_failure(&tool, body, (stop.body, side), error))?
+            }
+        };
         match stop.shift {
             Some(shift) => self.moved(trimmed, shift, stop.body),
             None => Ok(trimmed),
@@ -3019,6 +3116,45 @@ impl Stopping<'_> {
                 self.error(SolidCause::StopUnbuilt { body: body_name })
             }
             StopError::Boolean(error) => boolean_failure(
+                self.context,
+                self.inputs,
+                [tool, body],
+                body_id,
+                self.operation,
+                &error,
+            ),
+        }
+    }
+
+    fn passed_failure(
+        &self,
+        tool: &Solid,
+        body: &Solid,
+        (body_id, side): (FeatureId, Side),
+        error: PassError,
+    ) -> Failure {
+        let body_name = feature_name(self.inputs, body_id);
+        let sketch = self.context.sketch_name.clone();
+        match error {
+            PassError::Cancelled(_) => Failure::Cancelled,
+            PassError::NoRegions => self.context.no_regions(),
+            PassError::Missed => self.error(SolidCause::PassMissed {
+                sketch,
+                body: body_name,
+                side,
+            }),
+            PassError::PassesBeside => self.error(SolidCause::PassBeside {
+                sketch,
+                body: body_name,
+            }),
+            PassError::Unpassed | PassError::Tessellation(_) => {
+                log::warn!(
+                    "{} could not end where its profile leaves a body: {error}",
+                    self.context.feature.name
+                );
+                self.error(SolidCause::PassUnbuilt { body: body_name })
+            }
+            PassError::Boolean(error) => boolean_failure(
                 self.context,
                 self.inputs,
                 [tool, body],

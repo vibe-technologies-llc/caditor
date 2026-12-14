@@ -147,6 +147,8 @@ pub enum SolidChangeError {
     SidesChanged,
     #[error("This end already runs up to the selected face or plane")]
     EndAlreadyUpToTarget,
+    #[error("This end already runs up to where its profile leaves {name}")]
+    EndAlreadyUpToBody { name: String },
     #[error("The extrusion already runs up to the selected face or plane")]
     ExtrusionAlreadyUpToTarget,
     #[error("Select a straight edge, an axis or a sketch line made before this feature")]
@@ -195,7 +197,9 @@ impl SolidChangeError {
     fn selects_nothing(&self) -> bool {
         matches!(
             self,
-            Self::Target(TargetError::NoneSelected) | Self::NoDirectionSelected
+            Self::Target(TargetError::NoneSelected)
+                | Self::NoDirectionSelected
+                | Self::NoBodySelected
         )
     }
 }
@@ -220,14 +224,16 @@ enum EndKind {
     ThroughAll,
     UpToNext,
     UpToFace,
+    UpToBody,
 }
 
 impl EndKind {
-    const ALL: [Self; 4] = [
+    const ALL: [Self; 5] = [
         Self::Distance,
         Self::ThroughAll,
         Self::UpToNext,
         Self::UpToFace,
+        Self::UpToBody,
     ];
 
     fn of(end: &ExtrudeEnd) -> Self {
@@ -236,6 +242,7 @@ impl EndKind {
             ExtrudeEnd::ThroughAll => Self::ThroughAll,
             ExtrudeEnd::UpToNext { .. } => Self::UpToNext,
             ExtrudeEnd::UpToFace { .. } | ExtrudeEnd::UpToSurface { .. } => Self::UpToFace,
+            ExtrudeEnd::UpToBody { .. } => Self::UpToBody,
         }
     }
 
@@ -245,9 +252,20 @@ impl EndKind {
             Self::ThroughAll => "Through all",
             Self::UpToNext => "Up to next",
             Self::UpToFace => "Up to face",
+            Self::UpToBody => UP_TO_BODY,
+        }
+    }
+
+    fn picks(self, side: Side) -> Option<Slot> {
+        match self {
+            Self::UpToFace => Some(Slot::ExtrudeTarget(side)),
+            Self::UpToBody => Some(Slot::ExtrudeBody(side)),
+            Self::Distance | Self::ThroughAll | Self::UpToNext => None,
         }
     }
 }
+
+pub const UP_TO_BODY: &str = "Up to body";
 
 pub const DISTANCE: &str = "Distance";
 pub const TOTAL_DISTANCE: &str = "Total distance";
@@ -617,18 +635,20 @@ impl Panel<'_> {
                         selected_end(self.model, self.selection, self.id(), end.offset().cloned())
                             .map_err(SolidChangeError::from)
                     }
+                    EndKind::UpToBody => {
+                        selected_body(self.model, self.selection, self.id()).map(|body| {
+                            ExtrudeEnd::up_to_body(body).with_offset(end.offset().cloned())
+                        })
+                    }
                 };
-                let change = match candidate {
-                    Ok(candidate) => self
+                let change = match (candidate, kind.picks(side)) {
+                    (Ok(candidate), _) => self
                         .change(with_extent_of(extrude, rebuild(candidate)))
                         .map(Action::Apply),
-                    Err(reason) if kind == EndKind::UpToFace && reason.selects_nothing() => {
-                        Ok(Action::Editing(EditingCommand::Pick(Picking::new(
-                            self.id(),
-                            Slot::ExtrudeTarget(side),
-                        ))))
-                    }
-                    Err(reason) => Err(reason),
+                    (Err(reason), Some(slot)) if reason.selects_nothing() => Ok(Action::Editing(
+                        EditingCommand::Pick(Picking::new(self.id(), slot)),
+                    )),
+                    (Err(reason), _) => Err(reason),
                 };
                 Choice {
                     label: kind.label().to_owned(),
@@ -651,13 +671,16 @@ impl Panel<'_> {
 
         let salt = format!("{}-end", rows.salt);
         let slot = Slot::ExtrudeTarget(rows.side);
+        let body_slot = Slot::ExtrudeBody(rows.side);
         let before = self.actions.len();
 
         self.combo(ui, &salt, EndKind::of(end).label(), |panel| {
             panel.end_choices(extrude, end, rows.side, rebuild)
         });
         if self.actions.len() > before && matches!(self.actions.last(), Some(Action::Apply(_))) {
-            feature_fields::stop_picking_if_for(ui.ctx(), (self.id(), slot), self.actions);
+            for slot in [slot, body_slot] {
+                feature_fields::stop_picking_if_for(ui.ctx(), (self.id(), slot), self.actions);
+            }
         }
         ui.end_row();
 
@@ -752,8 +775,21 @@ impl Panel<'_> {
                 self.offset_row(ui, rows, extrude, end, rebuild);
                 return;
             }
+            ExtrudeEnd::UpToBody { body, .. } => {
+                let shown = match self.document().body_label(*body) {
+                    Some(name) => Shown::Named(name),
+                    None => Shown::NoneChosen,
+                };
+
+                self.body_end_row(ui, rows, extrude, shown);
+                self.offset_row(ui, rows, extrude, end, rebuild);
+                return;
+            }
             ExtrudeEnd::UpToNext { .. } => self.offset_row(ui, rows, extrude, end, rebuild),
             ExtrudeEnd::ThroughAll => {}
+        }
+        if self.picking(ui, body_slot) {
+            self.body_end_row(ui, rows, extrude, Shown::NoneChosen);
         }
         if self.picking(ui, slot) {
             let row = PlaneRow {
@@ -770,6 +806,24 @@ impl Panel<'_> {
                 )
             });
         }
+    }
+
+    fn body_end_row(&mut self, ui: &mut Ui, rows: &EndRows<'_>, extrude: &Extrude, shown: Shown) {
+        let slot = Slot::ExtrudeBody(rows.side);
+        let picker = Picker {
+            feature: self.id(),
+            slot,
+            selected: feature_fields::offered_change(
+                ui.ctx(),
+                self.model,
+                self.selection,
+                (self.id(), slot),
+                || body_end_change(self.model, self.selection, self.id(), extrude, rows.side),
+            ),
+            hover: "Run until the profile leaves the selected body instead",
+        };
+
+        feature_fields::reference_row(ui, self.model, rows.face, shown, picker, None, self.actions);
     }
 
     fn reaches_far_past_the_body(&self, extrude: &Extrude, distance: &Expression) -> bool {
@@ -2299,6 +2353,29 @@ pub fn target_change(
 
     if extent == extrude.extent {
         return Err(SolidChangeError::EndAlreadyUpToTarget);
+    }
+    change(model, feature, with_extent_of(extrude, extent))
+}
+
+pub fn body_end_change(
+    model: &Model,
+    selection: &Selection,
+    feature: FeatureId,
+    extrude: &Extrude,
+    side: Side,
+) -> Result<Transaction, SolidChangeError> {
+    let kept = end_on(&extrude.extent, side)
+        .and_then(ExtrudeEnd::offset)
+        .cloned();
+    let body = selected_body(model, selection, feature)?;
+
+    let end = ExtrudeEnd::up_to_body(body).with_offset(kept);
+    let extent = with_end_on(&extrude.extent, side, end).ok_or(SolidChangeError::SidesChanged)?;
+
+    if extent == extrude.extent {
+        return Err(SolidChangeError::EndAlreadyUpToBody {
+            name: body_name(model, body),
+        });
     }
     change(model, feature, with_extent_of(extrude, extent))
 }

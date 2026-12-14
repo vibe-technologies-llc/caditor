@@ -90,9 +90,9 @@ first, so two programs never change one model at once.
   rotation) and copies geometry with its constraints within a sketch or from
   another, as [copy and paste](move-and-copy) do.
 - Add an [extrusion](extrude) or a [revolve](revolve), which decide whether to add, cut or start
-  a new body as their tools do unless told. An extrusion can run up to the next face, a plane or a
-  curved face, go both ways from the sketch with each side ending in a distance, through all or
-  up to a face, start off its plane, run along an axis instead of square, taper, use only the
+  a new body as their tools do unless told. An extrusion can run up to the next face, a plane, a
+  curved face or where its profile leaves a body, go both ways from the sketch with each side
+  ending in a distance, through all or up to a face or body, start off its plane, run along an axis instead of square, taper, use only the
   regions around chosen points and make a thin wall (or take it off again); a revolve can turn
   both ways or up to a plane, use chosen regions and make a thin wall.
 - Drill a [hole](hole) at every free point of a sketch, plain, counterbored, countersunk or stepped,

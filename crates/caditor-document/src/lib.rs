@@ -495,6 +495,8 @@ mod thread_tests;
 #[cfg(test)]
 mod tree_tests;
 #[cfg(test)]
+mod up_to_body_tests;
+#[cfg(test)]
 mod use_order_tests;
 #[cfg(test)]
 mod views_tests;

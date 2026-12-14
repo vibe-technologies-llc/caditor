@@ -465,14 +465,19 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   selected (`SolidChangeError::selects_nothing`) it starts choosing in the view, and so do Along,
   Turn up to and Start on face, while any other refusal (a plane made later, a curved face where
   only a flat one fits) is the disabled option's reason.
+  - Up to body (`solid_panel::UP_TO_BODY`) takes the one body selected (any pickable of it, through
+    `selected_body`, made before the extrusion), keeping the offset; with nothing selected it starts
+    choosing a body in the view (`Slot::ExtrudeBody(side)`, which hovers and picks whole bodies),
+    and its row (the end's Up to caption) names the body with Use selected or Choose in the view
+    (`body_end_change`, refusing the body it already runs up to).
   - A removing or intersecting extrusion whose end distance reaches past `FAR_PAST_THE_BODY_TIMES` the
     box diagonal of the bodies it cuts, as seen at the extrusion, gets an info callout
     (`solid_panel::FAR_PAST_THE_BODY`) whose Cut through all (`CUT_THROUGH_ALL`) switches that end to
     Through all in one change.
-  - An end Up to next, Up to face or up to a curved face has an offset field
+  - An end Up to next, Up to face, up to a curved face or Up to body has an offset field
     (`solid_panel::END_OFFSET`, key `<side>-offset`; any sign, negative stopping short, zero
-    clearing), kept when the end switches between the two or takes another face. Its on-screen arrow
-    stands only where the face reached is flat.
+    clearing), kept when the end switches between them or takes another face or body. Its
+    on-screen arrow stands only where the face reached is flat, so an Up to body end has none.
 - Direction row (`solid_panel::SQUARE`, `ALONG`): Along takes the one selected edge, axis, round face or
   sketch line (`datum_tools::only_axis`), else chooses one in the view (`Slot::ExtrudeDirection`), with
   a button back to square; an extrusion along a direction shows reach arrows oriented along

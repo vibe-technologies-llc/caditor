@@ -120,8 +120,9 @@ and the session log as the app does. The user guide page is `guide/mcp.md`.
 - `solids.rs` holds extrusions and holes. An extrusion's end is one of a distance, `through_all`,
   `up_to` (`"next"` or a plane, `ExtrudeEnd::UpToNext`/`UpToFace`, with `end_offset`) or
   `up_to_surface` (`{body, face}` of any shape through `places::face_at_bar`,
-  `ExtrudeEnd::UpToSurface`, with `end_offset`, positive past the face and negative short of it),
-  and it takes `second_distance` or the object `second_end` (`TwoSides`, the same ends and its own
+  `ExtrudeEnd::UpToSurface`, with `end_offset`, positive past the face and negative short of it)
+  or `up_to_body` (a body by id or name through `references::body`, `ExtrudeEnd::UpToBody`, with
+  `end_offset`; a hole refuses it as `SurfaceEndOfHole`), and it takes `second_distance` or the object `second_end` (`TwoSides`, the same ends and its own
   `end_offset`, the two refused together), `start_offset` (`SolidStart::Distance`), `taper`,
   `direction` (an axis as `places::axis` takes it, `"square"` clears it) and `thin_wall` with
   `wall_side` (`Wall`, centred by default; `"off"` clears it, shared with the revolve through

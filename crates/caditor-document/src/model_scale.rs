@@ -1451,7 +1451,8 @@ fn extrude_anchored(extrude: &mut Extrude) -> Vec<Anchored<'_>> {
             ExtrudeEnd::Distance(_)
             | ExtrudeEnd::ThroughAll
             | ExtrudeEnd::UpToNext { .. }
-            | ExtrudeEnd::UpToSurface { .. } => None,
+            | ExtrudeEnd::UpToSurface { .. }
+            | ExtrudeEnd::UpToBody { .. } => None,
         })
         .chain(start_anchored(start))
         .chain(direction.as_deref_mut().map(Anchored::Axis))

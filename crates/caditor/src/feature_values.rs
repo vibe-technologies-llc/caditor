@@ -228,7 +228,8 @@ fn extrude_values(extrude: &Extrude) -> Vec<Found> {
         ExtrudeEnd::ThroughAll
         | ExtrudeEnd::UpToNext { .. }
         | ExtrudeEnd::UpToFace { .. }
-        | ExtrudeEnd::UpToSurface { .. } => None,
+        | ExtrudeEnd::UpToSurface { .. }
+        | ExtrudeEnd::UpToBody { .. } => None,
     };
     match &extrude.extent {
         ExtrudeExtent::OneSide { end: only, .. } => end(Reach::Only, only, Rule::FlipWhenNegative)
@@ -889,7 +890,8 @@ fn set_end(end: &mut ExtrudeEnd, value: Expression) -> bool {
         ExtrudeEnd::ThroughAll
         | ExtrudeEnd::UpToNext { .. }
         | ExtrudeEnd::UpToFace { .. }
-        | ExtrudeEnd::UpToSurface { .. } => false,
+        | ExtrudeEnd::UpToSurface { .. }
+        | ExtrudeEnd::UpToBody { .. } => false,
     }
 }
 

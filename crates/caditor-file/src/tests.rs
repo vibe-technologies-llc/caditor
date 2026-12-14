@@ -9823,6 +9823,79 @@ fn ends_up_to_curved_faces_are_a_kind_older_readers_report() {
 }
 
 #[test]
+fn ends_through_a_body_are_a_kind_older_readers_report() {
+    use caditor_document::{
+        BodyOperation, Extrude, ExtrudeEnd, ExtrudeExtent, RegionChoice, SolidFeature,
+    };
+
+    let (mut document, base, _) = solid_model();
+    let sketch = document.features().next().unwrap().id();
+    let mut transaction = document.transaction("Bodies");
+    let extrude = |extent, operation| {
+        FeatureKind::Solid(SolidFeature::Extrude(Extrude {
+            sketch,
+            regions: RegionChoice::All,
+            extent,
+            operation,
+            start: None,
+            other_bodies: Vec::new(),
+            taper: None,
+            wall: None,
+            direction: None,
+        }))
+    };
+
+    let one = transaction.add_feature(
+        "Through it",
+        extrude(
+            ExtrudeExtent::OneSide {
+                end: ExtrudeEnd::up_to_body(base),
+                reversed: true,
+            },
+            BodyOperation::NewBody,
+        ),
+    );
+    let two = transaction.add_feature(
+        "Past it",
+        extrude(
+            ExtrudeExtent::TwoSides {
+                forward: ExtrudeEnd::Distance(transaction.parse("depth").unwrap()),
+                backward: ExtrudeEnd::up_to_body(base)
+                    .with_offset(Some(transaction.parse("-1 mm").unwrap())),
+            },
+            BodyOperation::Remove(base),
+        ),
+    );
+
+    document.apply(transaction.finish()).unwrap();
+
+    let text = encode(&document).unwrap();
+    let loaded = decode_text(&text);
+    let older = decode_text(&text.replace("body_ends", "body_endz"));
+    let raw = base.raw();
+
+    assert!(text.contains("\"body_ends\":{\"feature\":{\"extrude_to\""));
+    assert!(text.contains(&format!("\"backward\":{raw}")));
+    assert!(text.contains("\"offset_ends\":{\"backward\":\"-1 mm\",\"feature\":{\"body_ends\":"));
+    assert_eq!(loaded.issues, Vec::<String>::new());
+    assert_eq!(loaded.document, document);
+    assert!(older.document.feature(one).is_none());
+    assert!(older.document.feature(two).is_none());
+    assert!(!older.issues.is_empty());
+
+    for feature in [one, two] {
+        let kind = document.feature(feature).unwrap().kind.clone();
+        let transaction = Transaction::single("Edit", Edit::SetFeatureKind { id: feature, kind });
+        let text = serde_json::to_string(&format::transaction_record(&transaction)).unwrap();
+
+        assert_eq!(
+            format::restore_transaction(through_binary(&text)),
+            Some(transaction)
+        );
+    }
+}
+
+#[test]
 fn ends_offset_from_the_faces_they_reach_are_a_kind_older_readers_report() {
     use caditor_document::{
         BodyOperation, Datum, DatumPlane, Extrude, ExtrudeEnd, ExtrudeExtent, PlaneReference,

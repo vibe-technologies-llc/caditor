@@ -693,6 +693,7 @@ impl FeatureKind {
                     match end {
                         ExtrudeEnd::UpToFace { target, .. } => rename_plane(target, rename),
                         ExtrudeEnd::UpToSurface { face, .. } => face.body = rename(face.body),
+                        ExtrudeEnd::UpToBody { body, .. } => *body = rename(*body),
                         ExtrudeEnd::Distance(_)
                         | ExtrudeEnd::ThroughAll
                         | ExtrudeEnd::UpToNext { .. } => {}

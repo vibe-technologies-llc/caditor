@@ -528,7 +528,7 @@ fn optional_turn(input: &mut Unstructured, scene: &Scene) -> Result<Option<Box<E
 }
 
 fn extrude_end(input: &mut Unstructured, scene: &Scene) -> Result<ExtrudeEnd> {
-    Ok(match input.int_in_range(0u8..=4)? {
+    Ok(match input.int_in_range(0u8..=5)? {
         0 => ExtrudeEnd::ThroughAll,
         1 => ExtrudeEnd::UpToNext {
             offset: optional_distance(input, scene)?,
@@ -539,6 +539,10 @@ fn extrude_end(input: &mut Unstructured, scene: &Scene) -> Result<ExtrudeEnd> {
         },
         3 => ExtrudeEnd::UpToSurface {
             face: Box::new(scene.face_attachment(input)?),
+            offset: optional_distance(input, scene)?,
+        },
+        4 => ExtrudeEnd::UpToBody {
+            body: scene.body(input)?,
             offset: optional_distance(input, scene)?,
         },
         _ => ExtrudeEnd::Distance(scene.distance(input)?),

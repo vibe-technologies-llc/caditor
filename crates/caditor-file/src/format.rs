@@ -367,6 +367,7 @@ pub(crate) enum FeatureKindRecord {
     BodyEdgeRegions(Box<BodyEdgeRegionsRecord>),
     TurnedSketch(Box<TurnedSketchRecord>),
     PointMidway(Box<[PointReferenceRecord; 2]>),
+    BodyEnds(Box<BodyEndsRecord>),
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -1236,6 +1237,15 @@ pub(crate) struct SurfaceEndsRecord {
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub(crate) struct BodyEndsRecord {
+    pub feature: FeatureKindRecord,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forward: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backward: Option<u64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub(crate) struct OffsetEndsRecord {
     pub feature: FeatureKindRecord,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1273,7 +1283,7 @@ pub(crate) const FEATURE_FIELDS: [&str; 5] = [
     "piece_stand_ins",
 ];
 
-pub(crate) const FEATURE_KINDS: [&str; 97] = [
+pub(crate) const FEATURE_KINDS: [&str; 98] = [
     "sketch",
     "extrude",
     "extrude_to",
@@ -1371,6 +1381,7 @@ pub(crate) const FEATURE_KINDS: [&str; 97] = [
     "pitched_spiral",
     "body_edge_regions",
     "turned_sketch",
+    "body_ends",
 ];
 
 #[derive(Clone, Debug)]
@@ -3619,8 +3630,13 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
             .extent
             .ends()
             .into_iter()
-            .any(|end| end.surface().is_some() && end.offset().is_some())
+            .any(|end| (end.surface().is_some() || end.body().is_some()) && end.offset().is_some())
         && let Some(record) = offset_ends_record(extrude)
+    {
+        return record;
+    }
+    if let FeatureKind::Solid(SolidFeature::Extrude(extrude)) = kind
+        && let Some(record) = body_ends_record(extrude)
     {
         return record;
     }
@@ -4219,8 +4235,36 @@ fn end_record(end: &ExtrudeEnd) -> Lenient<ExtrudeEndRecord> {
         ExtrudeEnd::UpToFace { target, .. } => {
             ExtrudeEndRecord::UpToFace(plane_reference_record(target))
         }
-        ExtrudeEnd::UpToSurface { .. } => ExtrudeEndRecord::ThroughAll,
+        ExtrudeEnd::UpToSurface { .. } | ExtrudeEnd::UpToBody { .. } => {
+            ExtrudeEndRecord::ThroughAll
+        }
     })
+}
+
+fn body_ends_record(extrude: &Extrude) -> Option<FeatureKindRecord> {
+    let body = |end: &ExtrudeEnd| end.body().map(FeatureId::raw);
+    let (forward, backward) = match &extrude.extent {
+        ExtrudeExtent::OneSide { end, .. } => (body(end), None),
+        ExtrudeExtent::TwoSides { forward, backward } => (body(forward), body(backward)),
+        ExtrudeExtent::Symmetric { .. } => (None, None),
+    };
+
+    if forward.is_none() && backward.is_none() {
+        return None;
+    }
+
+    let mut plain = extrude.clone();
+
+    for end in plain.extent.ends_mut() {
+        if end.body().is_some() {
+            *end = ExtrudeEnd::ThroughAll;
+        }
+    }
+    Some(FeatureKindRecord::BodyEnds(Box::new(BodyEndsRecord {
+        feature: unmarked_kind_record(&FeatureKind::Solid(SolidFeature::Extrude(plain))),
+        forward,
+        backward,
+    })))
 }
 
 fn surface_ends_record(extrude: &Extrude) -> Option<FeatureKindRecord> {
@@ -8120,6 +8164,12 @@ fn restore_kind(
             restore_surfaces(&mut kind, surfaces, name, issues);
             kind
         }
+        FeatureKindRecord::BodyEnds(bodies) => {
+            let mut kind = restore_kind(&bodies.feature, name, texts, issues);
+
+            restore_body_ends(&mut kind, bodies, name, issues);
+            kind
+        }
         FeatureKindRecord::OffsetEnds(offsets) => {
             let mut kind = restore_kind(&offsets.feature, name, texts, issues);
 
@@ -8736,6 +8786,46 @@ fn restore_surfaces(
             }
             (None, _) => issues.push(format!(
                 "“{name}” has no {what} to run up to a face, so that face was left out."
+            )),
+        }
+    }
+}
+
+fn restore_body_ends(
+    kind: &mut FeatureKind,
+    record: &BodyEndsRecord,
+    name: &str,
+    issues: &mut Vec<String>,
+) {
+    let FeatureKind::Solid(SolidFeature::Extrude(extrude)) = kind else {
+        issues.push(format!(
+            "“{name}” ran up to where its profile leaves a body, but it is not an extrusion, so \
+             that was left out."
+        ));
+        return;
+    };
+    let (forward, backward): (Option<&mut ExtrudeEnd>, Option<&mut ExtrudeEnd>) =
+        match &mut extrude.extent {
+            ExtrudeExtent::OneSide { end, .. } => (Some(end), None),
+            ExtrudeExtent::TwoSides { forward, backward } => (Some(forward), Some(backward)),
+            ExtrudeExtent::Symmetric { .. } => (None, None),
+        };
+    let what = if backward.is_some() {
+        ("forward end", "backward end")
+    } else {
+        ("end", "backward end")
+    };
+    for ((end, body), what) in [(forward, record.forward), (backward, record.backward)]
+        .into_iter()
+        .zip([what.0, what.1])
+    {
+        let Some(body) = body else {
+            continue;
+        };
+        match end {
+            Some(end) => *end = ExtrudeEnd::up_to_body(FeatureId::from_raw(body)),
+            None => issues.push(format!(
+                "“{name}” has no {what} to run through a body, so that body was left out."
             )),
         }
     }

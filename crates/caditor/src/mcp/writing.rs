@@ -244,13 +244,13 @@ pub enum SketchingError {
 pub enum ModellingError {
     #[error("give the extrusion a distance, or through_all for a cut, or up_to")]
     NoDistance,
-    #[error("give one end: a distance, through_all or up_to, not more")]
+    #[error("give one end: a distance, through_all, up_to, up_to_surface or up_to_body, not more")]
     TwoEnds,
     #[error("through_all is for an extrusion that removes or intersects; give a distance")]
     ThroughAllAdds,
     #[error("a symmetric extrusion takes a distance, not through_all or up_to")]
     SymmetricThroughAll,
-    #[error("end_offset goes with an end up_to the next face, a plane or a face")]
+    #[error("end_offset goes with an end up_to the next face, a plane, a face or a body")]
     OffsetWithoutUpTo,
     #[error("wall_side goes with thin_wall, the wall's thickness")]
     SideWithoutWall,
@@ -287,7 +287,10 @@ pub enum ModellingError {
     PointAngleOnFlat,
     #[error("give second_distance or second_end, not both")]
     TwoSecondEnds,
-    #[error("a hole ends at a distance, through all or up to a plane, not up to a curved surface")]
+    #[error(
+        "a hole ends at a distance, through all or up to a plane, not up to a curved surface or \
+         a body"
+    )]
     SurfaceEndOfHole,
 }
 

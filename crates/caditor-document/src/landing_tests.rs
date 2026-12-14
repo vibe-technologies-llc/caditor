@@ -167,6 +167,45 @@ fn a_patterned_extrusion_up_to_next_stops_on_the_face_each_copy_meets() {
 }
 
 #[test]
+fn a_patterned_cut_through_its_body_leaves_the_body_where_each_copy_does() {
+    let mut stepped = stepped();
+
+    let drill_outline = add(
+        &mut stepped.document,
+        "Drill outline",
+        FeatureKind::from(on_plane(rectangle((4.0, 3.0), (8.0, 7.0)), 30.0)),
+    );
+    let drill = add(
+        &mut stepped.document,
+        "Drill",
+        extrude(
+            drill_outline,
+            ExtrudeExtent::OneSide {
+                end: ExtrudeEnd::up_to_body(stepped.base),
+                reversed: true,
+            },
+            BodyOperation::Remove(stepped.base),
+        ),
+    );
+    let pattern = Pattern::new(stepped.base, backwards("2", "12 mm")).repeating(vec![drill]);
+
+    add(
+        &mut stepped.document,
+        "Pattern 1",
+        FeatureKind::from(pattern),
+    );
+
+    let evaluation = evaluate(&stepped.document, &mut Recompute::default());
+
+    assert_eq!(evaluation.failed_count(), 0);
+
+    assert_volume(
+        volume(&evaluation, stepped.base),
+        BASE + STEP + PEG_SECTION * 10.0 - PEG_SECTION * 30.0 - PEG_SECTION * 10.0,
+    );
+}
+
+#[test]
 fn a_mirrored_extrusion_up_to_next_stops_on_the_face_its_image_meets() {
     let mut stepped = stepped();
 

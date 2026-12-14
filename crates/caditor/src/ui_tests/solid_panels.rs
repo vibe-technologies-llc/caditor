@@ -1099,3 +1099,55 @@ fn switching_the_result_away_from_a_removal_stops_picking_the_body_or_the_bodies
         ]
     );
 }
+
+#[test]
+fn an_extrusion_runs_up_to_a_body_chosen_in_the_view_and_is_undone() {
+    let mut harness = Harness::new();
+
+    let (plate, top) = extruded_plate(&mut harness);
+    let tower = extrusion_above_plate(&mut harness, 30.0);
+
+    harness.click_lowest(crate::feature_fields::REVERSE_DIRECTION);
+    harness.settle();
+
+    let measured = extent_of(&harness, tower);
+
+    open_combo(&mut harness, "End");
+    harness.click_lowest(crate::solid_panel::UP_TO_BODY);
+    harness.settle();
+
+    let asks_for_a_body = harness.shows(
+        "Click a body for the extrusion to run through, ending where its profile leaves it.",
+    );
+    let still_measured = extent_of(&harness, tower);
+
+    harness.workspace.viewport.advance(CAMERA_SETTLE);
+    harness.frame();
+    harness.click_pickable(Plane::XY, Point2::new(20.0, 20.0), top);
+    harness.settle();
+
+    let picking_ended = harness.workspace.editing.picking().is_none();
+    let through = extent_of(&harness, tower);
+    let volume = harness.body_volume(tower);
+    let named = harness.shows("Extrude 1");
+
+    harness.perform(Action::Undo);
+    harness.settle();
+
+    let undone = extent_of(&harness, tower);
+
+    assert!(asks_for_a_body);
+    assert_eq!(still_measured, measured);
+    assert!(picking_ended);
+    assert_eq!(
+        through,
+        ExtrudeExtent::OneSide {
+            end: caditor_document::ExtrudeEnd::up_to_body(plate),
+            reversed: true
+        }
+    );
+    assert!((volume - 3_000.0).abs() < 1.0, "{volume}");
+    assert!(named);
+    assert_eq!(undone, measured);
+    assert_eq!(harness.model.evaluation().failed_count(), 0);
+}

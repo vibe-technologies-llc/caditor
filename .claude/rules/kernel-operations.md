@@ -297,6 +297,16 @@ paths:
   name). A void shell is `Enclosed`, a kept shell reaching `far` `PassesBeside`, nothing kept
   `Nothing`. Spans and `far` are heights square to the sketch, so a tool swept along a slanted
   direction (`extrude_along`, `extrude_tapered_along`) is cut back the same way.
+- `stop_past_body(tool, body, (plane, regions), travel, far)` is its mirror: it cuts a sweep made
+  to `far` back to where the profile last leaves a body, each part of the end on the body's far
+  side along `travel` (the signed sweep direction, slanted or square). Rays from the regions along
+  `travel` all missing the body are `PassError::Missed` (a body behind the sketch included), some
+  missing `PassesBeside`. Then the shells of the tool less the body that reach `far` are the part
+  past the body; one also reaching back to the start plane passes beside it (`PassesBeside`), none
+  is `Unpassed`, and the tool less that part is the result: before, inside and between the body's
+  lumps, so it is one shell from the start wherever the profile meets the body, and curved far
+  faces are followed exactly, the cut being the body's own faces. The difference shares the tool's
+  sides, which booleans take as coincident.
 - `stop_turning_at_body(tool, body, plane, regions, axis, turn)` does the same for a revolve turned
   one-sided by `turn` (short of a full turn): the profile leaves its plane along the normal times the
   turn's sign, negated for a profile right of the axis (as `revolve` reverses the axis), so the start
@@ -306,7 +316,7 @@ paths:
   back to the start and stop short of the end cap (`PassesBeside` otherwise).
 
 - `move_end(tool, (plane, regions), onward, shift, grow, feature)` moves the end of a tool cut back
-  by `stop_at_body` or `stop_turning_at_body` by `shift` (a rigid translation along the sweep or a
+  by `stop_at_body`, `stop_past_body` or `stop_turning_at_body` by `shift` (a rigid translation along the sweep or a
   rotation about the revolve's axis, always the forward move): growing joins the tool to a copy
   moved forward (`pattern::placed_once`, the copy's faces named as the pattern copy `[0, 1]`, so no
   name repeats), shrinking intersects it with a copy moved back. The tool keeps its start; the

@@ -37,6 +37,7 @@ pub enum Side {
 pub enum Slot {
     RevolveAxis,
     ExtrudeTarget(Side),
+    ExtrudeBody(Side),
     StartPlane,
     HoleTarget,
     HolePlace,
@@ -142,6 +143,7 @@ impl Slot {
             Self::HolePlace
             | Self::ImageCalibration
             | Self::HoleAdd
+            | Self::ExtrudeBody(_)
             | Self::OperationBody
             | Self::AlsoCutBody
             | Self::MoveBodies
@@ -240,6 +242,10 @@ pub fn prompt(model: &Model, picking: Picking) -> String {
             format!("Click {AXIS} to turn about")
         }
         Slot::ExtrudeTarget(_) => "Click a face or plane to extrude up to".to_owned(),
+        Slot::ExtrudeBody(_) => {
+            "Click a body for the extrusion to run through, ending where its profile leaves it"
+                .to_owned()
+        }
         Slot::HoleTarget => "Click a flat face or plane to drill up to".to_owned(),
         Slot::CoilAxis => {
             format!("Click {AXIS} to wind the coil around, or press Escape to leave it where it is")
@@ -503,6 +509,10 @@ pub fn change(
         }
         (Slot::ExtrudeTarget(side), FeatureKind::Solid(SolidFeature::Extrude(extrude))) => {
             solid_panel::target_change(model, selection, feature, extrude, side)
+                .map_err(ChangeError::from)
+        }
+        (Slot::ExtrudeBody(side), FeatureKind::Solid(SolidFeature::Extrude(extrude))) => {
+            solid_panel::body_end_change(model, selection, feature, extrude, side)
                 .map_err(ChangeError::from)
         }
         (Slot::StartPlane, FeatureKind::Solid(solid)) => {

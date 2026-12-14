@@ -244,6 +244,10 @@ Extrusions and revolves:
   inner record may be an `offset_ends`. An offset on such an end is the outer `offset_ends` around
   the `surface_ends` (written only then; an older reader reports the offset as left out, since for
   it a surface end takes none).
+- `body_ends`: an end up to a body (`ExtrudeEnd::UpToBody`); `forward` and `backward` (as
+  `offset_ends`), each the body's id only when that end runs up to one, the inner record holding
+  through all there. It wraps any `surface_ends`, and an offset on a body end is the outer
+  `offset_ends` around it, as for a surface end. Corpus: `body-ends.caditor`.
 - `revolve_offset`: a wrapper around `revolve_up_to`, `revolve_up_to_next` or
   `revolve_up_to_surface` with `offset`, an angle's stored text (unreadable 0 deg); a wrapped kind
   that turns up to nothing loses it, reported. Corpus: `stop-offsets.caditor`.

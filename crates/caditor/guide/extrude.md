@@ -47,15 +47,22 @@ a face is not cut by its edges; place it on the face itself.
 - **One side** runs to an end; **Symmetric** runs the same distance both ways; **Two sides** gives
   each side its own end.
 - Each end is a **Distance**, **Through all**, **Up to next** (the next face of the body it
-  changes) or **Up to face** (a face or plane you select, or a plane picked from the list that
-  appears under the end). With nothing selected, Up to face asks you to click one; with a selection
-  that cannot serve, such as a plane made later in the tree, it is disabled and says why.
+  changes), **Up to face** (a face or plane you select, or a plane picked from the list that
+  appears under the end) or **Up to body** (a body you select, of any kind of result). With nothing
+  selected, Up to face and Up to body ask you to click one; with a selection that cannot serve,
+  such as a plane or body made later in the tree, they are disabled and say why.
+- **Up to body** runs until the profile has passed wholly through the body: each part of the end
+  stops where that part of the profile last leaves the body, following the body's far side, flat
+  or curved, wherever it starts (before the body or inside it). It works for a new body, a join, a
+  cut or an intersection, on one side or each side of Two sides. A body the profile never meets
+  ahead of the sketch, or one part of the profile passes beside, is refused in words.
 - A cut whose distance reaches more than ten times the size of the bodies it cuts offers **Cut
   through all instead**, which keeps cutting through however the bodies grow.
-- **Past the face** moves an Up to next or Up to face end beyond the face it reaches, or short of
-  it when negative. Where the face is curved, or Up to next meets several faces at different
-  heights, the whole end moves along the extrusion by that distance, and a taper allows no offset
-  there. It must stay less than the extrusion is long.
+- **Past the face** moves an Up to next, Up to face or Up to body end beyond the face it reaches,
+  or short of it when negative. Where the face is curved, Up to next meets several faces at
+  different heights, or the end runs up to a body, the whole end moves along the extrusion by that
+  distance, and a taper allows no offset there. It must stay less than the extrusion is long. An
+  Up to body end has no arrow for it; type the offset.
 - Up to next follows a curved next face, or several faces at different heights, and Up to face
   takes a curved face, on either side of Two sides.
 - While it is open, drag the arrow at the end in the view to change its distance. It stands over the

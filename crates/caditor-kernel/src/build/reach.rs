@@ -493,6 +493,102 @@ fn kept_from_start(
 }
 
 #[derive(Clone, Debug, PartialEq, Error)]
+pub enum PassError {
+    #[error("no region is chosen")]
+    NoRegions,
+    #[error("the profile never meets the body in this direction")]
+    Missed,
+    #[error("part of the profile passes beside the body")]
+    PassesBeside,
+    #[error("the sweep does not reach past the body")]
+    Unpassed,
+    #[error(transparent)]
+    Boolean(#[from] BooleanError),
+    #[error(transparent)]
+    Tessellation(#[from] TessellationError),
+    #[error(transparent)]
+    Cancelled(#[from] Interrupted),
+}
+
+pub fn stop_past_body(
+    tool: &Solid,
+    body: &Solid,
+    (plane, regions): (&Plane, &[Region]),
+    travel: Vector3,
+    far: f64,
+) -> Result<Solid, PassError> {
+    let rise = travel.dot(plane.normal());
+    let onward = if rise < 0.0 {
+        -plane.normal()
+    } else {
+        plane.normal()
+    };
+
+    met_throughout(body, plane, regions, travel)?;
+
+    let piece = match boolean(tool, body, BooleanOperation::Difference) {
+        Ok(piece) => piece,
+        Err(BooleanError::Empty) => return Err(PassError::Unpassed),
+        Err(error) => return Err(error.into()),
+    };
+    let spans = piece.shell_spans(plane.origin(), onward)?;
+    let beyond: BTreeSet<ShellId> = spans
+        .iter()
+        .filter(|(_, span)| !span.void && span.most >= far - RAY_START)
+        .map(|(shell, _)| *shell)
+        .collect();
+
+    if beyond
+        .iter()
+        .filter_map(|shell| spans.get(shell))
+        .any(|span| span.least <= RAY_START)
+    {
+        return Err(PassError::PassesBeside);
+    }
+
+    let past = piece
+        .keeping_shells(&beyond)
+        .filter(|_| !beyond.is_empty())
+        .ok_or(PassError::Unpassed)?;
+    match boolean(tool, &past, BooleanOperation::Difference) {
+        Ok(kept) => Ok(kept),
+        Err(BooleanError::Empty) => Err(PassError::Unpassed),
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn met_throughout(
+    body: &Solid,
+    plane: &Plane,
+    regions: &[Region],
+    travel: Vector3,
+) -> Result<(), PassError> {
+    let origins = ray_origins(regions);
+
+    if origins.is_empty() {
+        return Err(PassError::NoRegions);
+    }
+
+    let direction = travel.normalize_or_zero();
+    let classifier = body.classifier();
+    let (mut met, mut missed) = (0_usize, 0_usize);
+
+    for origin in origins {
+        interrupt::check()?;
+        match classifier.first_crossing(plane.to_world(origin), direction, RAY_START) {
+            RayCrossing::Crossing { .. } => met += 1,
+            RayCrossing::Nothing => missed += 1,
+            RayCrossing::Undecided => {}
+        }
+    }
+    match (met, missed) {
+        (0, 1..) => Err(PassError::Missed),
+        (1.., 1..) => Err(PassError::PassesBeside),
+        _ => Ok(()),
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Error)]
 pub enum EndMoveError {
     #[error("the end moves farther than the tool is long")]
     Detached,

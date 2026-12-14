@@ -20,9 +20,9 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 - [medium · hard] Offset face moves planes, cylinders, cones, spheres and tori only: a spline,
   extrusion or revolution face becomes its offset surface (which needs a surface fitted within
   tolerance), and a fillet moved beside a plane that stays is refused rather than re-blended.
-- [medium · hard] An end cannot end on a whole body (where the profile last leaves it); a revolve
-  turns up to a datum or principal plane only when it holds the axis; and an end offset on curved
-  or several faces moves the cut back end along the extrusion or hole, or about the revolve's
+- [medium · hard] A revolve turns up to a datum or principal plane only when it holds the axis,
+  and cannot turn up to a whole body as an extrusion can; and an end offset on curved or several
+  faces or on a body moves the cut back end along the extrusion or hole, or about the revolve's
   axis (not along the face's normal, so a slanted face keeps no slant), and a tapered extrusion
   refuses it. The drag arrow for such an offset stands only where the face reached is flat.
 - [medium · hard] Blends: ends at steps and T-junctions refused, and a lofted chain (an edge that is

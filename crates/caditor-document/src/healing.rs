@@ -843,7 +843,8 @@ fn visit_solid(solid: &mut SolidFeature, visitor: &mut impl ReferenceVisitor) {
                     }
                     ExtrudeEnd::Distance(_)
                     | ExtrudeEnd::ThroughAll
-                    | ExtrudeEnd::UpToNext { .. } => {}
+                    | ExtrudeEnd::UpToNext { .. }
+                    | ExtrudeEnd::UpToBody { .. } => {}
                 }
             }
             if let Some(SolidStart::Plane(target)) = &mut extrude.start {

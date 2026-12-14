@@ -1766,6 +1766,96 @@ fn a_sweep_passing_beside_a_curved_body_or_starting_half_inside_it_does_not_stop
     assert_eq!(half_inside, Err(StopError::Straddles));
 }
 
+fn close_to(found: f64, expected: f64) {
+    assert!(
+        (found - expected).abs() < 1e-3 * expected,
+        "{found} {expected}"
+    );
+}
+
+#[test]
+fn a_sweep_stops_where_the_profile_last_leaves_a_body_with_a_flat_or_curved_far_side() {
+    let rod = rod();
+    let block = extrude(
+        &sketch_at(5.0),
+        &regions(&rectangle(1, (-5.0, -5.0), (5.0, 5.0))),
+        one_side(10.0),
+        1,
+    )
+    .unwrap();
+    let strip = regions(&rectangle(2, (1.0, -1.0), (2.0, 1.0)));
+    let up = extrude(&Plane::XY, &strip, one_side(30.0), 2).unwrap();
+    let from_axis = extrude(&sketch_at(10.0), &strip, one_side(30.0), 2).unwrap();
+    let down = extrude(&sketch_at(30.0), &strip, one_side(-30.0), 2).unwrap();
+    let disc = regions(&[circle(2, (0.0, 0.0), 1.0)]);
+    let pin = extrude(&Plane::XY, &disc, one_side(30.0), 2).unwrap();
+
+    let through_block =
+        stop_past_body(&up, &block, (&Plane::XY, &strip), Vector3::Z, 30.0).unwrap();
+    let through_rod = stop_past_body(&up, &rod, (&Plane::XY, &strip), Vector3::Z, 30.0).unwrap();
+    let out_of_rod = stop_past_body(
+        &from_axis,
+        &rod,
+        (&sketch_at(10.0), &strip),
+        Vector3::Z,
+        30.0,
+    )
+    .unwrap();
+    let down_through_rod =
+        stop_past_body(&down, &rod, (&sketch_at(30.0), &strip), -Vector3::Z, 30.0).unwrap();
+    let round_through_block =
+        stop_past_body(&pin, &block, (&Plane::XY, &disc), Vector3::Z, 30.0).unwrap();
+
+    for solid in [
+        &through_block,
+        &through_rod,
+        &out_of_rod,
+        &down_through_rod,
+        &round_through_block,
+    ] {
+        solid.validate().unwrap();
+
+        assert_eq!(solid.shells().count(), 1);
+    }
+
+    close_to(fine_mesh(&through_block).mass_properties().volume, 30.0);
+    close_to(
+        fine_mesh(&through_rod).mass_properties().volume,
+        20.0 + under_the_rod(2.0),
+    );
+    close_to(
+        fine_mesh(&out_of_rod).mass_properties().volume,
+        under_the_rod(2.0),
+    );
+    close_to(
+        fine_mesh(&down_through_rod).mass_properties().volume,
+        40.0 + under_the_rod(2.0),
+    );
+    close_to(
+        fine_mesh(&round_through_block).mass_properties().volume,
+        fine_mesh(&pin).mass_properties().volume / 2.0,
+    );
+}
+
+#[test]
+fn a_sweep_never_meeting_a_body_or_passing_beside_it_does_not_stop_past_it() {
+    let rod = rod();
+    let aside = regions(&rectangle(2, (1.0, 20.0), (2.0, 22.0)));
+    let aside_tool = extrude(&Plane::XY, &aside, one_side(30.0), 2).unwrap();
+    let wide = regions(&rectangle(2, (1.0, -8.0), (2.0, 8.0)));
+    let wide_tool = extrude(&Plane::XY, &wide, one_side(30.0), 2).unwrap();
+    let strip = regions(&rectangle(2, (1.0, -1.0), (2.0, 1.0)));
+    let above = extrude(&sketch_at(20.0), &strip, one_side(30.0), 2).unwrap();
+
+    let missed = stop_past_body(&aside_tool, &rod, (&Plane::XY, &aside), Vector3::Z, 30.0);
+    let beside = stop_past_body(&wide_tool, &rod, (&Plane::XY, &wide), Vector3::Z, 30.0);
+    let behind = stop_past_body(&above, &rod, (&sketch_at(20.0), &strip), Vector3::Z, 50.0);
+
+    assert_eq!(missed, Err(PassError::Missed));
+    assert_eq!(beside, Err(PassError::PassesBeside));
+    assert_eq!(behind, Err(PassError::Missed));
+}
+
 const NEARLY_A_TURN: f64 = TAU - 0.02;
 
 fn plate(width: (f64, f64)) -> Solid {

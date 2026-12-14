@@ -65,7 +65,7 @@ const ENTITY_FLAGS: [&str; 2] = ["construction", "split_from"];
 const SLICE: usize = 512;
 const STEP_PART: &str = include_str!("../../../../fuzz/seeds/step/horn_torus.step");
 
-const KEPT: [(&str, &str); 111] = [
+const KEPT: [(&str, &str); 112] = [
     (
         "journal-1/auxiliary-views.journal",
         "7ee9b261f9354ebd9d49302975d75da9d13cd093556b932473f23557971f6fa2",
@@ -329,6 +329,10 @@ const KEPT: [(&str, &str); 111] = [
     (
         "model-1/stop-offsets.caditor",
         "6668fcf6619cef7f46c905b2f6b025a997a48e6b890f8252dc3eea32e3985336",
+    ),
+    (
+        "model-1/body-ends.caditor",
+        "19f9a468954b75826fc85ca834ca487efb618032e4de172b8480acb8b7325bba",
     ),
     (
         "model-1/helix-points.caditor",
@@ -1182,6 +1186,7 @@ fn corpus_of_this_version() -> Vec<(String, Vec<u8>)> {
             model("stop-offsets"),
             saved(&stop_offsets(), "Stop offsets"),
         ),
+        (model("body-ends"), saved(&body_ends(), "Body ends")),
         (model("lofts"), saved(&lofts(), "Lofts")),
         (model("loft-ends"), saved(&loft_ends(), "Loft ends")),
         (
@@ -3415,6 +3420,44 @@ pub(super) fn stop_offsets() -> Document {
 
     for (name, revolve) in revolutions {
         transaction.add_feature(name, FeatureKind::Solid(SolidFeature::Revolve(revolve)));
+    }
+    document.apply(transaction.finish()).unwrap();
+    document
+}
+
+pub(super) fn body_ends() -> Document {
+    let (mut document, base, _) = solid_model();
+    let sketch = named(&document, "Outline");
+    let parse = |text: &str| Expression::parse_stored(text).unwrap();
+    let mut transaction = document.transaction("Body ends");
+
+    let extrusions = [
+        (
+            "Through the base",
+            plain_extrude(
+                sketch,
+                ExtrudeExtent::OneSide {
+                    end: ExtrudeEnd::up_to_body(base),
+                    reversed: true,
+                },
+                BodyOperation::NewBody,
+            ),
+        ),
+        (
+            "Past the base both ways",
+            plain_extrude(
+                sketch,
+                ExtrudeExtent::TwoSides {
+                    forward: ExtrudeEnd::up_to_body(base).with_offset(Some(parse("2 mm"))),
+                    backward: ExtrudeEnd::up_to_next(),
+                },
+                BodyOperation::Add(base),
+            ),
+        ),
+    ];
+
+    for (name, extrude) in extrusions {
+        transaction.add_feature(name, FeatureKind::Solid(SolidFeature::Extrude(extrude)));
     }
     document.apply(transaction.finish()).unwrap();
     document

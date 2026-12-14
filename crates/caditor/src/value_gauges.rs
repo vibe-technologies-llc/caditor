@@ -260,7 +260,10 @@ fn end_mut(extent: &mut ExtrudeExtent, reach: Reach) -> Option<&mut ExtrudeEnd> 
 fn end_offset_mut(end: &mut ExtrudeEnd) -> Option<&mut Option<Box<Expression>>> {
     match end {
         ExtrudeEnd::UpToNext { offset } | ExtrudeEnd::UpToFace { offset, .. } => Some(offset),
-        ExtrudeEnd::Distance(_) | ExtrudeEnd::ThroughAll | ExtrudeEnd::UpToSurface { .. } => None,
+        ExtrudeEnd::Distance(_)
+        | ExtrudeEnd::ThroughAll
+        | ExtrudeEnd::UpToSurface { .. }
+        | ExtrudeEnd::UpToBody { .. } => None,
     }
 }
 
@@ -2567,7 +2570,8 @@ impl Builder<'_> {
                     ),
                     ExtrudeEnd::Distance(_)
                     | ExtrudeEnd::ThroughAll
-                    | ExtrudeEnd::UpToSurface { .. } => return None,
+                    | ExtrudeEnd::UpToSurface { .. }
+                    | ExtrudeEnd::UpToBody { .. } => return None,
                 };
                 let value = offset
                     .as_deref()

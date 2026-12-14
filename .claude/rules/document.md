@@ -613,6 +613,16 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   - `UpToSurface` (boxed `FaceAttachment`, optional `offset`) ends on any face: flat on its plane,
     curved by `stop_at_body` (failing naming the other faces met first). Its body counts among
     `end_bodies`, its origins among the feature's, healing keeps it.
+  - `UpToBody { body, offset }` runs until the profile has passed wholly through a chosen body (by
+    its stable body id, counted among `end_bodies`, renamed on paste, nothing to heal), as
+    Fusion's and SolidWorks's up to body: up to next with the opposite stop. The side is swept
+    through all to past that body's box and cut back where the profile last leaves it (kernel
+    `stop_past_body`, a `StopAt` of `StopKind::Leaves` carrying the travel and side, so slanted
+    directions, both sides, offsets by `move_end` and landing work as for up to next). It needs no
+    target body (a new body may run through one), and starting inside the body is fine. A body
+    wholly behind the sketch or never met ahead fails as `PassMissed`, part of the profile
+    passing beside it as `PassBeside`, an offset with a taper as `PassOffsetTapered`, anything
+    the kernel cannot build as `PassUnbuilt`.
   - Either up-to end may carry an `offset` (signed length expression, boxed, zero stored as
     absent) along the end plane's normal, so a slanted plane keeps its slant; it fails naming the
     offset if it brings the end back across the profile. Offsets count among the feature's
@@ -1614,8 +1624,9 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   nothing. The cut copies are the pattern's `cuts`; their faces are `FaceOrigin::Copy` of the
   pattern.
 - Landing copies (`landing.rs`, shared with the mirror): a repeated feature whose end depends on
-  the body (`Lander::of`: an extrusion with any end not a distance, up to next, face or surface or
-  through all; a hole not blind and not a modelled tapped one) is not placed rigidly but built
+  the body (`Lander::of`: an extrusion with any end not a distance, up to next, face, surface or
+  body or through all, an up to body end running through the standing body when it names the
+  pattern's; a hole not blind and not a modelled tapped one) is not placed rigidly but built
   again at each copy, one after another on the body as it stands (earlier copies included):
   `solid::land` and `hole::land` run the feature's own evaluation (`extruded`, `Context::bore`)
   with the sketch plane mapped by the copy's placement (`Landing::plane`; a reflection flips the
