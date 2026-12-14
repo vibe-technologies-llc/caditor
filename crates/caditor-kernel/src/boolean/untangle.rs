@@ -84,14 +84,9 @@ fn tracks(loops: &[TracedLoop]) -> Vec<Track> {
         .collect()
 }
 
-fn reach(coedge: &Coedge) -> Option<Aabb> {
-    Aabb::from_points(
-        coedge
-            .pcurve
-            .samples()
-            .iter()
-            .map(|sample| Point3::new(sample.uv.x, sample.uv.y, 0.0)),
-    )
+fn reach(coedge: &Coedge) -> Aabb {
+    let bounds = coedge.pcurve.uv_bounds();
+    flat_box([bounds.min(), bounds.max()])
 }
 
 fn tracks_cross(first: &Track, second: &Track) -> bool {
@@ -147,9 +142,7 @@ fn crossed_coedges(
     for (loop_index, traced) in carried.iter().enumerate() {
         interrupt::check()?;
         for (coedge_index, coedge) in traced.coedges.iter().enumerate() {
-            let near = reach(coedge)
-                .map(|bounds| tree.overlapping(&bounds, 0.0))
-                .unwrap_or_default();
+            let near = tree.overlapping(&reach(coedge), 0.0);
 
             if near.is_empty() {
                 continue;
@@ -303,31 +296,16 @@ pub(super) fn sharpen(
     Ok(())
 }
 
-fn loop_points(traced: &TracedLoop) -> impl Iterator<Item = Point2> + '_ {
-    traced
-        .coedges
-        .iter()
-        .flat_map(|coedge| coedge.pcurve.samples().iter().map(|sample| sample.uv))
-}
-
-fn loop_perimeter(traced: &TracedLoop) -> f64 {
-    let mut points = loop_points(traced);
-
-    let Some(first) = points.next() else {
-        return 0.0;
-    };
-    let (last, along) = points.fold((first, 0.0), |(previous, length), point| {
-        (point, length + previous.distance(point))
-    });
-    along + last.distance(first)
-}
-
 fn thickness(loops: &[TracedLoop], surface: &Surface) -> f64 {
-    let Some(bounds) = Aabb2::from_points(loops.iter().flat_map(loop_points)) else {
+    let Some(bounds) = loops
+        .iter()
+        .filter_map(TracedLoop::uv_bounds)
+        .reduce(Aabb2::union)
+    else {
         return 0.0;
     };
     let area: f64 = loops.iter().map(|traced| traced.area).sum();
-    let perimeter: f64 = loops.iter().map(loop_perimeter).sum();
+    let perimeter: f64 = loops.iter().map(TracedLoop::perimeter).sum();
     let center = bounds.center();
     let derivatives = surface.evaluate(center.x, center.y);
     let speed = derivatives.du.length().min(derivatives.dv.length());

@@ -607,6 +607,51 @@ fn drilling_searches_the_pooled_points_along_the_drills_edges_alone() {
     );
 }
 
+#[test]
+fn drilling_reads_the_samples_and_edge_boxes_beside_the_drill_alone() {
+    let columns = 8;
+    let mut body = plate(columns, columns);
+
+    let mut before_last = body.clone();
+    let mut read = Vec::new();
+
+    for index in 0..columns * columns {
+        let tool = drill(index, columns);
+
+        let ((drilled, samples), boxes) = tally::measure_boxed_curves(|| {
+            tally::measure_visited_samples(|| boolean(&body, &tool, BooleanOperation::Difference))
+        });
+
+        before_last = std::mem::replace(&mut body, drilled.unwrap());
+        read.push((samples, boxes));
+    }
+
+    let last = drill(columns * columns - 1, columns);
+    let ((_, rebuilt_samples), rebuilt_boxes) = tally::measure_boxed_curves(|| {
+        tally::measure_visited_samples(|| full(&before_last, &last, BooleanOperation::Difference))
+    });
+    let (first_samples, first_boxes) = read.first().copied().unwrap_or_default();
+
+    assert_eq!(body.faces().count(), 6 + columns * columns);
+    assert!(
+        read.iter()
+            .all(|(samples, _)| 10 * *samples <= 11 * first_samples),
+        "each hole reads the pcurve samples of the loops it reaches, not of the top's and \
+         bottom's earlier holes: {read:?}"
+    );
+    assert!(
+        read.iter()
+            .all(|(_, boxes)| 10 * *boxes <= 11 * first_boxes),
+        "each hole boxes the curves of the edges it makes or searches, carrying the boxes of \
+         the edges it leaves alone: {read:?}"
+    );
+    assert!(
+        rebuilt_samples > 5 * first_samples && rebuilt_boxes > 2 * first_boxes,
+        "the full pipeline reads every loop of the body: {rebuilt_samples} samples and \
+         {rebuilt_boxes} boxes against {first_samples} and {first_boxes}"
+    );
+}
+
 fn iso_form(face: ThreadedFace, major: f64, pitch: f64) -> ThreadForm {
     let depth = 5.0 / 8.0 * 3.0_f64.sqrt() / 2.0 * pitch;
     let flank_angle = 30.0_f64.to_radians();

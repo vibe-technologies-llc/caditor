@@ -1,33 +1,60 @@
 use std::sync::OnceLock;
 
-use caditor_geometry::{Aabb, Point2, Point3};
+use caditor_geometry::{Aabb, Aabb2, Point2, Point3};
 
-use crate::box_tree::BoxTree;
+use crate::{box_tree::BoxTree, topology::Pcurve};
 
 const RELATIVE_SLACK: f64 = 1e-9;
 const SCANNED_SEGMENTS: usize = 32;
 
 #[derive(Clone, Debug)]
 struct Ring {
-    segments: Vec<[Point2; 2]>,
+    pieces: Vec<Pcurve>,
     bounds: Aabb,
+    segments: OnceLock<Vec<[Point2; 2]>>,
     tree: OnceLock<BoxTree>,
 }
 
 impl Ring {
+    fn of(pieces: Vec<Pcurve>) -> Option<Self> {
+        let bounds = pieces.iter().map(Pcurve::uv_bounds).reduce(Aabb2::union)?;
+        Some(Self {
+            pieces,
+            bounds: flat_box(bounds.min(), bounds.max()),
+            segments: OnceLock::new(),
+            tree: OnceLock::new(),
+        })
+    }
+
+    fn segments(&self) -> &[[Point2; 2]] {
+        self.segments.get_or_init(|| {
+            let points: Vec<Point2> = self
+                .pieces
+                .iter()
+                .flat_map(|piece| piece.samples().iter().map(|sample| sample.uv))
+                .collect();
+            points
+                .iter()
+                .zip(points.iter().cycle().skip(1))
+                .map(|(a, b)| [*a, *b])
+                .collect()
+        })
+    }
+
     fn crossings(&self, point: Point2, toward: &Aabb, slack: f64) -> usize {
-        if self.segments.len() <= SCANNED_SEGMENTS {
-            return self
-                .segments
+        let segments = self.segments();
+
+        if segments.len() <= SCANNED_SEGMENTS {
+            return segments
                 .iter()
                 .filter(|[a, b]| crosses(*a, *b, point))
                 .count();
         }
         self.tree
-            .get_or_init(|| BoxTree::new(self.segments.iter().map(|[a, b]| flat_box(*a, *b))))
+            .get_or_init(|| BoxTree::new(segments.iter().map(|[a, b]| flat_box(*a, *b))))
             .overlapping(toward, slack)
             .into_iter()
-            .filter_map(|index| self.segments.get(index))
+            .filter_map(|index| segments.get(index))
             .filter(|[a, b]| crosses(*a, *b, point))
             .count()
     }
@@ -51,26 +78,8 @@ pub(crate) fn crosses(a: Point2, b: Point2, point: Point2) -> bool {
 }
 
 impl PolygonIndex {
-    pub fn new<'p>(polygons: impl IntoIterator<Item = &'p [Point2]>) -> Self {
-        let rings: Vec<Ring> = polygons
-            .into_iter()
-            .filter_map(|polygon| {
-                let segments: Vec<[Point2; 2]> = polygon
-                    .iter()
-                    .zip(polygon.iter().cycle().skip(1))
-                    .map(|(a, b)| [*a, *b])
-                    .collect();
-                let bounds = segments
-                    .iter()
-                    .map(|[a, b]| flat_box(*a, *b))
-                    .reduce(Aabb::union)?;
-                Some(Ring {
-                    segments,
-                    bounds,
-                    tree: OnceLock::new(),
-                })
-            })
-            .collect();
+    pub fn new(loops: impl IntoIterator<Item = Vec<Pcurve>>) -> Self {
+        let rings: Vec<Ring> = loops.into_iter().filter_map(Ring::of).collect();
         let extent = rings.iter().map(|ring| ring.bounds).reduce(Aabb::union);
         let reach = extent.map_or(0.0, |extent| extent.max().x);
         let slack = extent.map_or(0.0, |extent| {
@@ -104,7 +113,31 @@ mod tests {
     use caditor_geometry::Maths;
 
     use super::*;
-    use crate::{test_support::Random, topology::validate::inside_polygon};
+    use crate::{
+        test_support::Random,
+        topology::{PcurveSample, validate::inside_polygon},
+    };
+
+    fn piece(points: &[Point2]) -> Pcurve {
+        let samples = points
+            .iter()
+            .enumerate()
+            .map(|(index, uv)| PcurveSample {
+                parameter: index as f64,
+                uv: *uv,
+            })
+            .collect();
+        Pcurve::new(samples, 0.0).unwrap()
+    }
+
+    fn ring(points: &[Point2], pieces: usize) -> Vec<Pcurve> {
+        let step = points.len().div_ceil(pieces);
+
+        (0..points.len())
+            .step_by(step)
+            .map(|start| piece(&points[start..(start + step + 1).min(points.len())]))
+            .collect()
+    }
 
     #[test]
     fn agrees_with_a_scan_of_every_segment() {
@@ -126,8 +159,8 @@ mod tests {
             .map(|point| Point2::new(0.5, -0.25) + 0.15 * (point - Point2::new(0.5, -0.25)))
             .collect::<Vec<_>>();
 
-        let polygons = [outer.clone(), hole.clone()];
-        let index = PolygonIndex::new(polygons.iter().map(Vec::as_slice));
+        let index = PolygonIndex::new([ring(&outer, 1), ring(&hole, 1)]);
+        let in_pieces = PolygonIndex::new([ring(&outer, 7), ring(&hole, 3)]);
 
         let mut probes: Vec<Point2> = (0..2000)
             .map(|_| Point2::new(random.between(-6.0, 6.0), random.between(-6.0, 6.0)))
@@ -135,11 +168,12 @@ mod tests {
 
         probes.extend(outer.iter().chain(&hole).copied());
 
-        let scanned = PolygonIndex::new([small.as_slice()]);
+        let scanned = PolygonIndex::new([ring(&small, 1)]);
         for probe in probes {
             let expected = inside_polygon(&outer, probe) != inside_polygon(&hole, probe);
 
             assert_eq!(index.contains(probe), expected, "{probe:?}");
+            assert_eq!(in_pieces.contains(probe), expected, "{probe:?}");
             assert_eq!(
                 scanned.contains(probe),
                 inside_polygon(&small, probe),
@@ -150,7 +184,7 @@ mod tests {
 
     #[test]
     fn nothing_is_inside_no_polygon() {
-        let index = PolygonIndex::new(std::iter::empty());
+        let index = PolygonIndex::new(std::iter::empty::<Vec<Pcurve>>());
 
         assert!(!index.contains(Point2::ZERO));
     }

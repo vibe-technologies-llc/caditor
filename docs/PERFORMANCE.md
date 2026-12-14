@@ -19,25 +19,31 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   exactly on the shaft (no 5 % reach) the crest would be the groove's own helix, but coincident
   faces were left out until they are known to hold on every face kind.
 - [medium · hard] A boolean still makes passes over every face, edge and loop of the body that the
-  tool leaves alone, though the geometry work on them is carried, so a sequence of hole features
-  stays quadratic: in release the 144th hole of a block takes 4.2 ms against 1.05 for the first
-  (4.9 on the same machine before imprinting searched for points to split an edge at only along
-  the edges near the tool, 3 edges rather than 444,
-  `carry_tests::drilling_searches_the_pooled_points_along_the_drills_edges_alone`; 11.7 before a
-  plane given a new loop was meshed with only the carried loops beside it, 12.5 before quiet loops
-  were carried through untangling and validation;
-  `carry_tests::holes_drilled_one_by_one_and_blocks_joined_one_by_one_take_bounded_time`). What
-  remains is the input's face boxes and classifiers (0.6 ms), imprinting (0.5), mostly indexing the
-  top and bottom faces' polygons for the drill's edge hits, with every vertex pooled and every
-  edge boxed, the top and bottom faces' quiet loops copied with their areas, grouped and
-  sharpened (0.65 each, 0.4 of the two the depth gate of sharpening walking every sample for
-  the fragment's box and perimeter), and boxed once more in validation to find those beside the new loops,
-  selecting and healing every face (0.45) and `Plan::build`, whose vertex merging and naming visit
-  every edge (0.8). A face of another surface than a plane given a new loop, such as a tube's wall drilled
-  across, is still triangulated whole. A union touching one of 300 separated blocks takes 2.6 ms
-  (18.2 before the blocks it does not reach were left alone), mostly boxing, grouping and copying
-  those blocks. A result of several shells, such as a block with a void inside, is still meshed
-  whole for its volumes and placement.
+  tool leaves alone, though the geometry work on them is carried and no pass reads their samples
+  or boxes their curves again, so a sequence of hole features still grows: in release, back to
+  back on a machine busy with other builds, the 144th hole of a block takes 2.6 to 2.9 ms against
+  4.2 to 5.3 before and about 1.05 for the first, and the 144 holes 300 to 330 ms against 420 to
+  480 (`carry_tests::holes_drilled_one_by_one_and_blocks_joined_one_by_one_take_bounded_time`).
+  Face boxes, classifiers, polygon indices, quiet loops' areas, sharpening, grouping and edge boxes
+  now read what each pcurve and edge carries
+  (`carry_tests::drilling_reads_the_samples_and_edge_boxes_beside_the_drill_alone`: 11,101
+  samples and 61 curve boxes for every hole, where the 64th read 546,758 and 1,078). Earlier it
+  took 4.9 ms before imprinting searched for points to split an edge at only along the edges near
+  the tool (`carry_tests::drilling_searches_the_pooled_points_along_the_drills_edges_alone`), 11.7
+  before a plane given a new loop was meshed with only the carried loops beside it and 12.5 before
+  quiet loops were carried through untangling and validation. What remains of the 144th hole, by
+  phase: `Plan::build` and validation about 1 ms (every vertex merged and every edge and face
+  built again, validation's checks of every edge, loop and shell besides meshing the new wall and
+  the loops beside it), splitting faces 0.65 (mostly the new wall's own tracing and untangling,
+  with a pass over every face), healing 0.3 and selecting 0.25 (maps of every coedge's uses, built
+  several times), imprinting 0.25 (every vertex pooled, every edge cut into its pieces) and the
+  input's face boxes and classifiers 0.15 (a box per face from its coedges' boxes). Following the
+  contact there needs the result to reuse the operand's arrays, names and validation for what it
+  carries rather than build them again. A face of another surface than a plane given a new loop,
+  such as a tube's wall drilled across, is still triangulated whole. A union touching one of 300
+  separated blocks takes 2.6 ms (18.2 before the blocks it does not reach were left alone), mostly
+  boxing, grouping and copying those blocks. A result of several shells, such as a block with a
+  void inside, is still meshed whole for its volumes and placement.
 - [low · medium] A lofted blend's boolean is still most of its cost: in release the fillet round
   the eight-edge rim of a pocket with rounded corners in a cylinder takes about 49 ms
   (`lofted_tests::rounding_the_rim_of_a_pocket_with_rounded_corners_is_timed`, ignored; 57 ms on

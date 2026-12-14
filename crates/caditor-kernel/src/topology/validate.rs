@@ -317,7 +317,7 @@ fn loop_edge_boxes(solid: &Solid, loop_id: LoopId) -> Checked<Vec<Aabb>> {
                 .coedge(*coedge)
                 .and_then(|coedge| solid.edge(coedge.edge()))
                 .ok_or(ValidationError::MissingEntity)?;
-            Ok(edge.curve().bounding_box(edge.interval()))
+            Ok(edge.bounds())
         })
         .collect()
 }

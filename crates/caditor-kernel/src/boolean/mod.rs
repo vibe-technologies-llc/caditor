@@ -339,14 +339,14 @@ fn clear_of_axis(margin: f64, room: f64) -> f64 {
 }
 
 fn uv_box(solid: &Solid, face: &Face) -> Option<Aabb2> {
-    let uv = Aabb2::from_points(
-        face.loops()
-            .iter()
-            .filter_map(|loop_id| solid.face_loop(*loop_id))
-            .flat_map(|face_loop| face_loop.coedges().iter())
-            .filter_map(|coedge| solid.coedge(*coedge))
-            .flat_map(|coedge| coedge.pcurve().samples().iter().map(|sample| sample.uv)),
-    )?;
+    let uv = face
+        .loops()
+        .iter()
+        .filter_map(|loop_id| solid.face_loop(*loop_id))
+        .flat_map(|face_loop| face_loop.coedges().iter())
+        .filter_map(|coedge| solid.coedge(*coedge))
+        .map(|coedge| coedge.pcurve().uv_bounds())
+        .reduce(Aabb2::union)?;
     Some(widened(face.surface(), uv))
 }
 

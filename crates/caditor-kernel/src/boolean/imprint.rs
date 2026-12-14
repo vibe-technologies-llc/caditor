@@ -334,7 +334,7 @@ impl EdgeBoxes {
                 boxes.resize(id.index() + 1, None);
             }
             if let Some(slot) = boxes.get_mut(id.index()) {
-                *slot = Some(edge.curve().bounding_box(edge.interval()));
+                *slot = Some(edge.bounds());
             }
         }
         Self(boxes)

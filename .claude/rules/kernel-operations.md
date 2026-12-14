@@ -427,7 +427,20 @@ paths:
   than the resolution cannot stop on it. The 144th hole of a block searches along the drill's three
   edges rather than the 444 of body and drill
   (`drilling_searches_the_pooled_points_along_the_drills_edges_alone`,
-  `tally::measure_searched_edges`); the full pipeline still searches every edge.
+  `tally::measure_searched_edges`); the full pipeline still searches every edge. Face boxes,
+  classifiers, quiet loops' areas, the depth gate of sharpening (a fragment's box and perimeter),
+  grouping's hole boxes and untangling's reach of a carried coedge read the boxes, lengths and
+  shoelace sums each pcurve and edge holds (`kernel.md`) rather than their samples and curves: a
+  quiet loop's area is the sum of its pcurves' shoelace sums and the joins between them
+  (`TracedLoop::swept_area`; traced loops keep the polygon's), and a plan edge carried whole (the
+  operand edge's one piece over its whole interval) takes the operand edge's box
+  (`Plan::bounded_edge`). So each hole of a plate reads the samples and boxes the curves of what it
+  reaches alone: 11,101 samples and 61 curve boxes for every one of 64 holes, against 25,496 and
+  133 for the first and 546,758 and 1,078 for the 64th before, and the full pipeline's 467,825
+  and 2,523 (`drilling_reads_the_samples_and_edge_boxes_beside_the_drill_alone`,
+  `tally::measure_visited_samples`, `tally::measure_boxed_curves`). `Plan::build` finds each edge's
+  users once for merging, naming and shells, finds coincident vertices through a sorted cell
+  index rather than a map of cells, and names vertices only for edges whose names repeat.
 - Shells of a many-lump first operand that the second does not reach are left alone
   (`unreached.rs`): shells are grouped while their boxes (edges, plus doubly curved faces' patch
   boxes) lie within ten resolutions of each other, so a void goes with its lump, and the groups

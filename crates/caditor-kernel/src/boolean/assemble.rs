@@ -1,5 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use caditor_geometry::Aabb;
+
 use crate::{
     boolean::{
         BooleanError, FaceKey, Input, Planned, imprint::Arrangement, select::KeptFace,
@@ -52,6 +54,18 @@ fn original_coedge(
                 original.sense() == coedge.half_edge.sense && *original.pcurve() == coedge.pcurve
             })
         })
+}
+
+fn carried_bounds(input: &Input, arrangement: &Arrangement, piece: usize) -> Option<Aabb> {
+    let data = arrangement.piece(piece)?;
+    let (operand, edge) = arrangement.source(data.source)?.edge?;
+
+    let original = input.solid(operand).edge(edge)?;
+
+    (input.carrying
+        && arrangement.edge_pieces(operand, edge) == [piece]
+        && original.interval() == data.interval)
+        .then(|| original.bounds())
 }
 
 fn whole_loop(solid: &Solid, originals: &[Option<CoedgeId>]) -> bool {
@@ -143,7 +157,10 @@ pub(super) fn assemble_planned(
                         };
 
                         let ends = (vertex(data.start)?, vertex(data.end)?);
-                        let edge = plan.edge(curve.clone(), data.interval, ends, name);
+                        let bounds = carried_bounds(input, arrangement, piece);
+
+                        let edge =
+                            plan.bounded_edge(curve.clone(), data.interval, ends, name, bounds);
 
                         edges.insert(piece, edge);
                         edge

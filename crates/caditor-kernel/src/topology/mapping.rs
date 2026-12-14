@@ -94,6 +94,7 @@ impl Solid {
                 .interval(edge.interval)
                 .ok_or(GeometryError::NonFinite)?;
             edge.curve = curve;
+            edge.bounds = edge.curve.bounding_box(edge.interval);
             if similarity.scale() < 1.0 {
                 let length = edge.curve.length(edge.interval);
                 if length < LINEAR_RESOLUTION {
@@ -262,6 +263,7 @@ impl Solid {
             self.refit_pcurve(coedge_id, &curve, interval)?;
         }
         if let Some(edge) = self.edges.get_mut(id.index()) {
+            edge.bounds = curve.bounding_box(interval);
             edge.curve = curve;
             edge.interval = interval;
         }

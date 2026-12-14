@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use caditor_geometry::{Point2, Point3, Vector3};
+use caditor_geometry::{Aabb, Point2, Point3, Vector3};
 use thiserror::Error;
 
 use crate::{
@@ -20,25 +20,52 @@ use crate::{
 };
 
 type VertexCell = (i64, i64, i64);
+type Users = Vec<Vec<(usize, Sense)>>;
 
 fn vertex_cell(point: Point3) -> VertexCell {
     let index = |value: f64| (value / LINEAR_RESOLUTION).floor() as i64;
     (index(point.x), index(point.y), index(point.z))
 }
 
-fn neighbour_cells((x, y, z): VertexCell) -> impl Iterator<Item = VertexCell> {
+fn neighbour_columns((x, y, z): VertexCell) -> impl Iterator<Item = (VertexCell, VertexCell)> {
     let steps = [-1_i64, 0, 1];
     steps.into_iter().flat_map(move |dx| {
-        steps.into_iter().flat_map(move |dy| {
-            steps.into_iter().map(move |dz| {
-                (
-                    x.saturating_add(dx),
-                    y.saturating_add(dy),
-                    z.saturating_add(dz),
-                )
-            })
+        steps.into_iter().map(move |dy| {
+            let (column_x, column_y) = (x.saturating_add(dx), y.saturating_add(dy));
+            (
+                (column_x, column_y, z.saturating_sub(1)),
+                (column_x, column_y, z.saturating_add(1)),
+            )
         })
     })
+}
+
+struct CellIndex {
+    sorted: Vec<(VertexCell, usize, Point3)>,
+}
+
+impl CellIndex {
+    fn new(vertices: impl IntoIterator<Item = (usize, Point3)>) -> Self {
+        let mut sorted: Vec<(VertexCell, usize, Point3)> = vertices
+            .into_iter()
+            .map(|(vertex, point)| (vertex_cell(point), vertex, point))
+            .collect();
+
+        sorted.sort_unstable_by_key(|(cell, vertex, _)| (*cell, *vertex));
+        Self { sorted }
+    }
+
+    fn nearby(&self, point: Point3) -> impl Iterator<Item = (usize, Point3)> + '_ {
+        neighbour_columns(vertex_cell(point)).flat_map(move |(low, high)| {
+            let from = self.sorted.partition_point(|(cell, _, _)| *cell < low);
+            let to = self.sorted.partition_point(|(cell, _, _)| *cell <= high);
+            self.sorted
+                .get(from..to.max(from))
+                .unwrap_or_default()
+                .iter()
+                .map(|(_, vertex, point)| (*vertex, *point))
+        })
+    }
 }
 
 fn root_of(parents: &mut [usize], mut item: usize) -> usize {
@@ -138,6 +165,7 @@ pub(crate) struct PlanEdge {
     pub start: usize,
     pub end: usize,
     pub name: EdgeName,
+    pub bounds: Option<Aabb>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -256,8 +284,25 @@ impl Plan {
             start,
             end,
             name,
+            bounds: None,
         });
         self.edges.len() - 1
+    }
+
+    pub fn bounded_edge(
+        &mut self,
+        curve: Curve,
+        interval: Interval,
+        ends: (usize, usize),
+        name: EdgeName,
+        bounds: Option<Aabb>,
+    ) -> usize {
+        let edge = self.edge(curve, interval, ends, name);
+
+        if let Some(planned) = self.edges.get_mut(edge) {
+            planned.bounds = bounds;
+        }
+        edge
     }
 
     pub fn line(&mut self, start: usize, end: usize, name: EdgeName) -> Result<usize, SweepError> {
@@ -283,7 +328,7 @@ impl Plan {
         self.edges.iter().map(|edge| edge.name)
     }
 
-    fn users(&self) -> Vec<Vec<(usize, Sense)>> {
+    fn users(&self) -> Users {
         let mut users = vec![Vec::new(); self.edges.len()];
 
         for (index, face) in self.faces.iter().enumerate() {
@@ -296,17 +341,43 @@ impl Plan {
         users
     }
 
-    fn disambiguate(&mut self) {
-        let users = self.users();
+    fn disambiguate(&mut self, users: &Users) {
+        let mut groups: BTreeMap<EdgeName, Vec<usize>> = BTreeMap::new();
+
+        for (index, edge) in self.edges.iter().enumerate() {
+            groups.entry(edge.name).or_default().push(index);
+        }
+        groups.retain(|_, members| members.len() > 1);
+
+        if groups.is_empty() {
+            return;
+        }
+
+        let mut named = vec![false; self.vertices.len()];
+
+        for edge in groups
+            .values()
+            .flatten()
+            .filter_map(|index| self.edges.get(*index))
+        {
+            for vertex in [edge.start, edge.end] {
+                if let Some(slot) = named.get_mut(vertex) {
+                    *slot = true;
+                }
+            }
+        }
+
         let mut around: Vec<BTreeSet<FaceName>> = vec![BTreeSet::new(); self.vertices.len()];
 
-        for (edge, list) in self.edges.iter().zip(&users) {
+        for (edge, list) in self.edges.iter().zip(users) {
             for (face, _) in list {
                 let Some(face) = self.faces.get(*face) else {
                     continue;
                 };
                 for vertex in [edge.start, edge.end] {
-                    if let Some(set) = around.get_mut(vertex) {
+                    if named.get(vertex).copied().unwrap_or(false)
+                        && let Some(set) = around.get_mut(vertex)
+                    {
                         set.insert(face.name);
                     }
                 }
@@ -314,11 +385,6 @@ impl Plan {
         }
 
         let vertex_names: Vec<VertexName> = around.into_iter().map(VertexName::of_faces).collect();
-        let mut groups: BTreeMap<EdgeName, Vec<usize>> = BTreeMap::new();
-
-        for (index, edge) in self.edges.iter().enumerate() {
-            groups.entry(edge.name).or_default().push(index);
-        }
 
         let face_name = |face: Option<&(usize, Sense)>| {
             face.and_then(|(face, _)| self.faces.get(*face))
@@ -326,7 +392,7 @@ impl Plan {
         };
         let mut renamed: Vec<(usize, EdgeName)> = Vec::new();
 
-        for members in groups.values().filter(|members| members.len() > 1) {
+        for members in groups.values() {
             let mut named: Vec<(usize, EdgeName)> = members
                 .iter()
                 .filter_map(|index| {
@@ -372,10 +438,10 @@ impl Plan {
         }
     }
 
-    fn shells(&self) -> Vec<Vec<usize>> {
+    fn shells(&self, users: &Users) -> Vec<Vec<usize>> {
         let mut root: Vec<usize> = (0..self.faces.len()).collect();
 
-        for list in self.users() {
+        for list in users {
             let mut faces = list.iter().map(|(face, _)| *face);
 
             let Some(first) = faces.next() else {
@@ -397,8 +463,15 @@ impl Plan {
         shells.into_values().collect()
     }
 
+    #[cfg(test)]
     pub(super) fn merge_coincident_vertices(&mut self) {
-        let shells = self.shells();
+        let users = self.users();
+        let shells = self.shells(&users);
+
+        self.merge_vertices_within_shells(&users, &shells);
+    }
+
+    fn merge_vertices_within_shells(&mut self, users: &Users, shells: &[Vec<usize>]) {
         let mut shell_of_face = vec![usize::MAX; self.faces.len()];
 
         for (shell, faces) in shells.iter().enumerate() {
@@ -411,10 +484,10 @@ impl Plan {
 
         let mut members: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); shells.len()];
 
-        for (edge, list) in self.edges.iter().zip(self.users()) {
+        for (edge, list) in self.edges.iter().zip(users) {
             for (face, _) in list {
                 if let Some(set) = shell_of_face
-                    .get(face)
+                    .get(*face)
                     .and_then(|shell| members.get_mut(*shell))
                 {
                     set.extend([edge.start, edge.end]);
@@ -425,24 +498,24 @@ impl Plan {
         let mut representative: Vec<usize> = (0..self.vertices.len()).collect();
 
         for members in members {
-            let mut cells: BTreeMap<VertexCell, Vec<(Point3, usize)>> = BTreeMap::new();
-            for vertex in members {
-                let Some(point) = self.point(vertex) else {
-                    continue;
-                };
-                let cell = vertex_cell(point);
+            let placed: Vec<(usize, Point3)> = members
+                .iter()
+                .filter_map(|vertex| Some((*vertex, self.point(*vertex)?)))
+                .collect();
+            let cells = CellIndex::new(placed.iter().copied());
 
-                let earlier = neighbour_cells(cell)
-                    .filter_map(|neighbour| cells.get(&neighbour))
-                    .flatten()
-                    .filter(|(other, _)| other.distance(point) <= LINEAR_RESOLUTION)
-                    .map(|(_, id)| *id)
+            for (vertex, point) in placed {
+                let earlier = cells
+                    .nearby(point)
+                    .filter(|(other, at)| {
+                        *other < vertex && at.distance(point) <= LINEAR_RESOLUTION
+                    })
+                    .map(|(other, _)| other)
                     .min();
 
                 if let Some(earlier) = earlier {
                     join_under_lowest(&mut representative, vertex, earlier);
                 }
-                cells.entry(cell).or_default().push((point, vertex));
             }
         }
         for edge in &mut self.edges {
@@ -484,12 +557,20 @@ impl Plan {
     }
 
     pub fn build_placed(mut self) -> Result<(Solid, BTreeMap<FaceId, usize>), PlanError> {
-        self.merge_coincident_vertices();
-        self.disambiguate();
-        self.assemble().map_err(|culprit| self.blame(culprit))
+        let users = self.users();
+        let shells = self.shells(&users);
+
+        self.merge_vertices_within_shells(&users, &shells);
+        self.disambiguate(&users);
+        self.assemble(&users, shells)
+            .map_err(|culprit| self.blame(culprit))
     }
 
-    fn assemble(&self) -> Result<(Solid, BTreeMap<FaceId, usize>), Culprit> {
+    fn assemble(
+        &self,
+        users: &Users,
+        shells: Vec<Vec<usize>>,
+    ) -> Result<(Solid, BTreeMap<FaceId, usize>), Culprit> {
         let mut builder = SolidBuilder::new();
         let used: BTreeSet<usize> = self
             .kept_edges()
@@ -508,7 +589,6 @@ impl Plan {
         }
 
         let vertex = |index: usize| vertices.get(&index).copied().ok_or(PlanError::Unassembled);
-        let users = self.users();
         let mut edges: BTreeMap<usize, EdgeId> = BTreeMap::new();
 
         for (index, edge) in self.kept_edges() {
@@ -521,11 +601,11 @@ impl Plan {
                     .collect::<Vec<_>>()
             };
             let id = builder
-                .edge(
+                .bounded_edge(
                     edge.curve.clone(),
                     edge.interval,
-                    vertex(edge.start)?,
-                    vertex(edge.end)?,
+                    (vertex(edge.start)?, vertex(edge.end)?),
+                    edge.bounds,
                 )
                 .map_err(|error| Culprit::at(error, users_of_edge()))?;
 
@@ -537,7 +617,7 @@ impl Plan {
 
         let mut placed: BTreeMap<FaceId, usize> = BTreeMap::new();
 
-        for shell_faces in self.shells() {
+        for shell_faces in shells {
             let shell = builder.shell()?;
             for index in shell_faces {
                 interrupt::check().map_err(BuildError::from)?;

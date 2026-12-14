@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use caditor_geometry::{Point2, Point3, Vector2};
+use caditor_geometry::{Aabb, Point2, Point3, Vector2};
 use thiserror::Error;
 
 use crate::{
@@ -112,6 +112,16 @@ impl SolidBuilder {
         start: VertexId,
         end: VertexId,
     ) -> Result<EdgeId, BuildError> {
+        self.bounded_edge(curve, interval, (start, end), None)
+    }
+
+    pub(crate) fn bounded_edge(
+        &mut self,
+        curve: Curve,
+        interval: Interval,
+        (start, end): (VertexId, VertexId),
+        bounds: Option<Aabb>,
+    ) -> Result<EdgeId, BuildError> {
         let start_point = self.point_of(start)?;
         let end_point = self.point_of(end)?;
 
@@ -132,6 +142,7 @@ impl SolidBuilder {
         let id = EdgeId::from_index(self.solid.edges.len()).ok_or(BuildError::TooManyEntities)?;
 
         self.solid.edges.push(Edge {
+            bounds: bounds.unwrap_or_else(|| curve.bounding_box(interval)),
             curve,
             interval,
             start,

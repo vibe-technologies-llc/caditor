@@ -87,6 +87,7 @@ impl Vertex {
 pub struct Edge {
     curve: Curve,
     interval: Interval,
+    bounds: Aabb,
     start: VertexId,
     end: VertexId,
     name: EdgeName,
@@ -100,6 +101,10 @@ impl Edge {
 
     pub fn interval(&self) -> Interval {
         self.interval
+    }
+
+    pub(crate) fn bounds(&self) -> Aabb {
+        self.bounds
     }
 
     pub fn start(&self) -> VertexId {
@@ -365,10 +370,7 @@ impl Solid {
     }
 
     pub(crate) fn outline_box(&self) -> Option<Aabb> {
-        let edges = self
-            .edges
-            .iter()
-            .map(|edge| edge.curve.bounding_box(edge.interval));
+        let edges = self.edges.iter().map(|edge| edge.bounds);
         let vertices = self
             .vertices
             .iter()
@@ -449,8 +451,10 @@ impl Solid {
             .edges
             .iter()
             .map(|edge| {
+                let curve = edge.curve.transformed(transform)?;
                 Ok(Edge {
-                    curve: edge.curve.transformed(transform)?,
+                    bounds: curve.bounding_box(edge.interval),
+                    curve,
                     ..edge.clone()
                 })
             })

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use caditor_geometry::{Point2, Point3, Vector2, larger};
+use caditor_geometry::{Aabb2, Point2, Point3, Vector2, larger};
 use thiserror::Error;
 
 use crate::{
@@ -12,6 +12,7 @@ use crate::{
     sense::Sense,
     shared::SharedBuffer,
     surface::{BSplineSurface, Surface, SurfaceSide},
+    tally,
     tolerance::{LINEAR_RESOLUTION, PCURVE_TOLERANCE},
 };
 
@@ -49,10 +50,38 @@ pub struct PcurveSample {
     pub uv: Point2,
 }
 
+#[derive(Clone, Copy, Debug)]
+struct Polyline {
+    bounds: Aabb2,
+    length: f64,
+    swept: f64,
+}
+
+impl Polyline {
+    fn of(samples: &[PcurveSample]) -> Self {
+        let first = samples.first().map_or(Point2::ZERO, |sample| sample.uv);
+        let mut polyline = Self {
+            bounds: Aabb2::from_point(first),
+            length: 0.0,
+            swept: 0.0,
+        };
+
+        for pair in samples.windows(2) {
+            if let [from, to] = pair {
+                polyline.bounds = polyline.bounds.including(to.uv);
+                polyline.length += from.uv.distance(to.uv);
+                polyline.swept += from.uv.perp_dot(to.uv);
+            }
+        }
+        polyline
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Pcurve {
     samples: Arc<[PcurveSample]>,
     tolerance: f64,
+    polyline: Polyline,
 }
 
 impl PartialEq for Pcurve {
@@ -96,13 +125,31 @@ impl Pcurve {
         if !increasing && !decreasing {
             return Err(PcurveError::NotMonotone);
         }
-        Ok(Self {
-            samples: samples.into(),
+        Ok(Self::of_samples(samples.into(), tolerance))
+    }
+
+    fn of_samples(samples: Arc<[PcurveSample]>, tolerance: f64) -> Self {
+        Self {
+            polyline: Polyline::of(&samples),
+            samples,
             tolerance,
-        })
+        }
+    }
+
+    pub(crate) fn uv_bounds(&self) -> Aabb2 {
+        self.polyline.bounds
+    }
+
+    pub(crate) fn polyline_length(&self) -> f64 {
+        self.polyline.length
+    }
+
+    pub(crate) fn swept(&self) -> f64 {
+        self.polyline.swept
     }
 
     pub fn samples(&self) -> &[PcurveSample] {
+        tally::add_visited_samples(self.samples.len());
         &self.samples
     }
 
@@ -118,6 +165,15 @@ impl Pcurve {
 
     pub fn end(&self) -> Point2 {
         self.samples.last().map_or(Point2::ZERO, |sample| sample.uv)
+    }
+
+    pub(crate) fn middle(&self) -> Point2 {
+        match &*self.samples {
+            [first, second] => first.uv.lerp(second.uv, 0.5),
+            samples => samples
+                .get(samples.len() / 2)
+                .map_or(self.start(), |sample| sample.uv),
+        }
     }
 
     pub fn start_parameter(&self) -> f64 {
@@ -166,18 +222,12 @@ impl Pcurve {
         if let Some(last) = samples.last_mut() {
             last.uv = end;
         }
-        Self {
-            samples: samples.into(),
-            tolerance: self.tolerance,
-        }
+        Self::of_samples(samples.into(), self.tolerance)
     }
 
     #[must_use]
     pub fn reversed(&self) -> Self {
-        Self {
-            samples: self.samples.iter().rev().copied().collect(),
-            tolerance: self.tolerance,
-        }
+        Self::of_samples(self.samples.iter().rev().copied().collect(), self.tolerance)
     }
 
     pub(crate) fn refined(&self, surface: &Surface, curve: &Curve) -> Result<Self, PcurveError> {
@@ -197,6 +247,7 @@ impl Pcurve {
             return Ok(Self {
                 samples: Arc::clone(&self.samples),
                 tolerance,
+                polyline: self.polyline,
             });
         }
         Self::new(refined, tolerance)
@@ -207,17 +258,16 @@ impl Pcurve {
         if offset == Vector2::ZERO {
             return self.clone();
         }
-        Self {
-            samples: self
-                .samples
+        Self::of_samples(
+            self.samples
                 .iter()
                 .map(|sample| PcurveSample {
                     parameter: sample.parameter,
                     uv: sample.uv + offset,
                 })
                 .collect(),
-            tolerance: self.tolerance,
-        }
+            self.tolerance,
+        )
     }
 }
 

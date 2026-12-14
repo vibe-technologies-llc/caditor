@@ -10,7 +10,7 @@ use crate::{
     interrupt,
     sense::Sense,
     surface::Surface,
-    topology::{EdgeId, Face, LoopId, Solid, continues, fit_pcurve, signed_area},
+    topology::{EdgeId, Face, LoopId, Solid, continues, fit_pcurve},
 };
 
 #[derive(Clone, Debug)]
@@ -282,7 +282,7 @@ fn carried_loop(
     });
     let mut traced = TracedLoop { coedges, area: 0.0 };
 
-    traced.area = signed_area(&traced.polygon());
+    traced.area = traced.swept_area();
     (closed && traced.area.is_finite() && traced.area != 0.0).then_some(traced)
 }
 

@@ -37,7 +37,7 @@ fn shell_boxes(solid: &Solid) -> Option<Shells> {
                 .flat_map(|face_loop| face_loop.coedges().iter())
                 .filter_map(|coedge| solid.coedge(*coedge))
                 .filter_map(|coedge| solid.edge(coedge.edge()))
-                .map(|edge| edge.curve().bounding_box(edge.interval()));
+                .map(|edge| edge.bounds());
 
             bounds = edges.chain(bulge).chain(bounds).reduce(Aabb::union);
         }

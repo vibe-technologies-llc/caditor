@@ -17,7 +17,7 @@ use crate::{
     surface::Surface,
     tally,
     tolerance::{LINEAR_RESOLUTION, PCURVE_TOLERANCE},
-    topology::{CoedgeId, EdgeId, FaceId, LoopId, PolygonIndex, Solid, VertexId},
+    topology::{CoedgeId, EdgeId, Face, FaceId, LoopId, PolygonIndex, Solid, VertexId},
 };
 
 const TOLERANCE: f64 = LINEAR_RESOLUTION;
@@ -109,30 +109,100 @@ struct BoundaryCoedge {
 }
 
 #[derive(Clone, Debug)]
-struct FaceData {
-    id: FaceId,
-    polygons: Vec<Vec<Point2>>,
-    polygon_index: OnceLock<PolygonIndex>,
-    uv_box: Aabb2,
-    bounds: Aabb,
-    boundary: Vec<BoundaryCoedge>,
-    boundary_tree: OnceLock<BoxTree>,
-    boundary_ids: BTreeSet<CoedgeId>,
+struct Boundary {
+    coedges: Vec<BoundaryCoedge>,
+    tree: BoxTree,
+    ids: BTreeSet<CoedgeId>,
     seams: Vec<EdgeId>,
 }
 
-impl FaceData {
-    fn polygon_index(&self) -> &PolygonIndex {
-        self.polygon_index
-            .get_or_init(|| PolygonIndex::new(self.polygons.iter().map(Vec::as_slice)))
+impl Boundary {
+    fn of(solid: &Solid, face: &Face) -> Option<Self> {
+        let mut uses: BTreeMap<EdgeId, usize> = BTreeMap::new();
+
+        for loop_id in face.loops() {
+            for coedge in solid.face_loop(*loop_id)?.coedges() {
+                *uses.entry(solid.coedge(*coedge)?.edge()).or_insert(0) += 1;
+            }
+        }
+
+        let mut coedges = Vec::new();
+        let mut ids = BTreeSet::new();
+        let mut seams = Vec::new();
+
+        for loop_id in face.loops() {
+            let face_loop = solid.face_loop(*loop_id)?;
+            for coedge_id in face_loop.coedges() {
+                let coedge = solid.coedge(*coedge_id)?;
+                let seam = uses.get(&coedge.edge()).is_some_and(|count| *count > 1);
+
+                if seam {
+                    if !seams.contains(&coedge.edge()) {
+                        seams.push(coedge.edge());
+                    }
+                    continue;
+                }
+
+                let edge = solid.edge(coedge.edge())?;
+
+                ids.insert(*coedge_id);
+                coedges.push(BoundaryCoedge {
+                    id: *coedge_id,
+                    edge: coedge.edge(),
+                    face_loop: *loop_id,
+                    bounds: edge.bounds(),
+                });
+            }
+        }
+        Some(Self {
+            tree: BoxTree::new(coedges.iter().map(|coedge| coedge.bounds)),
+            coedges,
+            ids,
+            seams,
+        })
     }
 
-    fn boundary_near(&self, point: Point3) -> impl Iterator<Item = &BoundaryCoedge> {
-        self.boundary_tree
-            .get_or_init(|| BoxTree::new(self.boundary.iter().map(|coedge| coedge.bounds)))
+    fn near(&self, point: Point3) -> impl Iterator<Item = &BoundaryCoedge> {
+        self.tree
             .overlapping(&Aabb::from_point(point), NEAR_BOUNDARY)
             .into_iter()
-            .filter_map(|index| self.boundary.get(index))
+            .filter_map(|index| self.coedges.get(index))
+    }
+}
+
+#[derive(Clone, Debug)]
+struct FaceData {
+    id: FaceId,
+    uv_box: Aabb2,
+    bounds: Aabb,
+    boundary: OnceLock<Option<Boundary>>,
+    polygon_index: OnceLock<PolygonIndex>,
+}
+
+impl FaceData {
+    fn boundary(&self, solid: &Solid) -> Option<&Boundary> {
+        self.boundary
+            .get_or_init(|| Boundary::of(solid, solid.face(self.id)?))
+            .as_ref()
+    }
+
+    fn polygon_index(&self, solid: &Solid) -> &PolygonIndex {
+        self.polygon_index.get_or_init(|| {
+            let loops = solid
+                .face(self.id)
+                .into_iter()
+                .flat_map(|face| face.loops())
+                .filter_map(|loop_id| solid.face_loop(*loop_id))
+                .map(|face_loop| {
+                    face_loop
+                        .coedges()
+                        .iter()
+                        .filter_map(|coedge| solid.coedge(*coedge))
+                        .map(|coedge| coedge.pcurve().clone())
+                        .collect()
+                });
+            PolygonIndex::new(loops)
+        })
     }
 }
 
@@ -163,61 +233,23 @@ fn positions_of(faces: &[FaceData]) -> Vec<Option<usize>> {
 
 fn face_data(solid: &Solid, id: FaceId) -> Option<FaceData> {
     let face = solid.face(id)?;
-    let mut polygons = Vec::with_capacity(face.loops().len());
-    let mut uses: BTreeMap<EdgeId, usize> = BTreeMap::new();
+    let mut uv_box: Option<Aabb2> = None;
 
     for loop_id in face.loops() {
-        let face_loop = solid.face_loop(*loop_id)?;
-        let mut polygon = Vec::new();
+        for coedge in solid.face_loop(*loop_id)?.coedges() {
+            let bounds = solid.coedge(*coedge)?.pcurve().uv_bounds();
 
-        for coedge in face_loop.coedges() {
-            let coedge = solid.coedge(*coedge)?;
-
-            polygon.extend(coedge.pcurve().samples().iter().map(|sample| sample.uv));
-            *uses.entry(coedge.edge()).or_insert(0) += 1;
-        }
-        polygons.push(polygon);
-    }
-
-    let uv_box = Aabb2::from_points(polygons.iter().flatten().copied())?;
-    let mut boundary = Vec::new();
-    let mut boundary_ids = BTreeSet::new();
-    let mut seams = Vec::new();
-
-    for loop_id in face.loops() {
-        let face_loop = solid.face_loop(*loop_id)?;
-        for coedge_id in face_loop.coedges() {
-            let coedge = solid.coedge(*coedge_id)?;
-            let seam = uses.get(&coedge.edge()).is_some_and(|count| *count > 1);
-
-            if seam {
-                if !seams.contains(&coedge.edge()) {
-                    seams.push(coedge.edge());
-                }
-                continue;
-            }
-
-            let edge = solid.edge(coedge.edge())?;
-
-            boundary_ids.insert(*coedge_id);
-            boundary.push(BoundaryCoedge {
-                id: *coedge_id,
-                edge: coedge.edge(),
-                face_loop: *loop_id,
-                bounds: edge.curve().bounding_box(edge.interval()),
-            });
+            uv_box = Some(uv_box.map_or(bounds, |known| known.union(bounds)));
         }
     }
+
+    let uv_box = uv_box?;
     Some(FaceData {
         id,
-        polygons,
-        polygon_index: OnceLock::new(),
         uv_box,
         bounds: patch_bounds(face.surface(), uv_box).expanded(TOLERANCE),
-        boundary,
-        boundary_tree: OnceLock::new(),
-        boundary_ids,
-        seams,
+        boundary: OnceLock::new(),
+        polygon_index: OnceLock::new(),
     })
 }
 
@@ -344,11 +376,11 @@ impl<'a> SolidClassifier<'a> {
         face: FaceId,
         uv: Point2,
     ) -> Option<Option<(f64, &BoundaryCoedge, f64)>> {
-        let data = self.data(face)?;
+        let boundary = self.data(face)?.boundary(self.solid)?;
         let point = self.solid.face(face)?.surface().point_at(uv);
         let mut nearest: Option<(f64, &BoundaryCoedge, f64)> = None;
 
-        for coedge in data.boundary_near(point) {
+        for coedge in boundary.near(point) {
             let edge = self.solid.edge(coedge.edge)?;
             let parameter = edge.curve().closest_parameter(point, edge.interval());
 
@@ -380,7 +412,10 @@ impl<'a> SolidClassifier<'a> {
     }
 
     fn on_seam(&self, data: &FaceData, point: Point3) -> bool {
-        data.seams.iter().any(|seam| {
+        let Some(boundary) = data.boundary(self.solid) else {
+            return false;
+        };
+        boundary.seams.iter().any(|seam| {
             self.solid.edge(*seam).is_some_and(|edge| {
                 let curve = edge.curve();
                 let parameter = curve.closest_parameter(point, edge.interval());
@@ -431,7 +466,8 @@ impl<'a> SolidClassifier<'a> {
                         .into_iter()
                         .any(|dv| {
                             let shifted = probe + Vector2::new(du, dv);
-                            slack.contains(shifted) && data.polygon_index().contains(shifted)
+                            slack.contains(shifted)
+                                && data.polygon_index(self.solid).contains(shifted)
                         })
                 })
         })
@@ -542,13 +578,13 @@ impl<'a> SolidClassifier<'a> {
         vertex: VertexId,
     ) -> Option<((CoedgeId, f64), (CoedgeId, f64))> {
         let face_loop = self.solid.face_loop(coedge.face_loop)?;
-        let data = self.data(face_loop.face())?;
+        let ids = &self.data(face_loop.face())?.boundary(self.solid)?.ids;
 
         let boundary: Vec<CoedgeId> = face_loop
             .coedges()
             .iter()
             .copied()
-            .filter(|id| data.boundary_ids.contains(id))
+            .filter(|id| ids.contains(id))
             .collect();
         let ending = boundary.iter().copied().find(|id| {
             self.solid

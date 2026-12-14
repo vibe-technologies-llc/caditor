@@ -214,6 +214,19 @@ paths:
   holding it; `owned_size` is the solid's own arrays and `shared_buffers` reports each reached
   `Arc` as a `SharedBuffer` of address and bytes, so a caller holding many solids counts each
   buffer once.
+- What a pass would walk a pcurve's samples or evaluate an edge's curve for is kept beside them and
+  travels with them: a `Pcurve` holds its samples' uv box, polyline length and shoelace sum
+  (`uv_bounds`, `polyline_length`, `swept`, made by every constructor from the samples in order,
+  so a pcurve sharing another's samples shares them too), and an `Edge` its curve's box over its
+  interval (`Edge::bounds`, made by `SolidBuilder` and redone by transforms and mapping; a plan edge
+  may hand one in, `Plan::bounded_edge`). A face's uv box, a loop's area and perimeter, a
+  solid's `outline_box` and every edge box a boolean or validation asks for are then sums over
+  coedges and edges rather than samples and curve evaluations, and stay with what a boolean
+  carries. `SolidClassifier` builds a face's boundary boxes and polygon index only when that face
+  is first asked about, and the index builds a loop's segments only when a query's ray reaches
+  the loop's box, so a classifier of a body asked about one face pays for that face's loops near
+  the query. `tally::measure_visited_samples` counts samples handed out by `Pcurve::samples` and
+  `tally::measure_boxed_curves` curves boxed by `Curve::bounding_box`.
 - A face's first loop is its outer one; loops run counter-clockwise about the face normal. A face
   wrapping a periodic surface has a seam edge used twice in its loop, opposite senses, one period
   apart in uv.

@@ -251,7 +251,7 @@ impl Solid {
             .into_iter()
             .filter_map(|(id, uses)| {
                 let edge = self.edge(id)?;
-                let bounds = edge.curve().bounding_box(edge.interval());
+                let bounds = edge.bounds();
                 Some(BoundaryEdge {
                     id,
                     edge,

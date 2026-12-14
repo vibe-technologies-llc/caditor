@@ -10,6 +10,8 @@ thread_local! {
     static SEARCHED: Cell<usize> = const { Cell::new(0) };
     static SEARCHED_EDGES: Cell<usize> = const { Cell::new(0) };
     static MARCHED_STEPS: Cell<usize> = const { Cell::new(0) };
+    static VISITED_SAMPLES: Cell<usize> = const { Cell::new(0) };
+    static BOXED_CURVES: Cell<usize> = const { Cell::new(0) };
 }
 
 #[cfg(test)]
@@ -73,6 +75,36 @@ pub(crate) fn add_marched_step() {
 
 #[cfg(not(test))]
 pub(crate) fn add_marched_step() {}
+
+#[cfg(test)]
+pub(crate) fn add_visited_samples(samples: usize) {
+    VISITED_SAMPLES.with(|tally| tally.set(tally.get().saturating_add(samples)));
+}
+
+#[cfg(not(test))]
+pub(crate) fn add_visited_samples(_samples: usize) {}
+
+#[cfg(test)]
+pub(crate) fn add_boxed_curve() {
+    BOXED_CURVES.with(|tally| tally.set(tally.get().saturating_add(1)));
+}
+
+#[cfg(not(test))]
+pub(crate) fn add_boxed_curve() {}
+
+#[cfg(test)]
+pub(crate) fn measure_visited_samples<T>(work: impl FnOnce() -> T) -> (T, usize) {
+    let before = VISITED_SAMPLES.with(Cell::get);
+    let result = work();
+    (result, VISITED_SAMPLES.with(Cell::get) - before)
+}
+
+#[cfg(test)]
+pub(crate) fn measure_boxed_curves<T>(work: impl FnOnce() -> T) -> (T, usize) {
+    let before = BOXED_CURVES.with(Cell::get);
+    let result = work();
+    (result, BOXED_CURVES.with(Cell::get) - before)
+}
 
 #[cfg(test)]
 pub(crate) fn measure<T>(work: impl FnOnce() -> T) -> (T, usize) {

@@ -22,6 +22,7 @@ use crate::{
     mapping::Affine,
     parametric::{self, Parametric},
     shared::SharedBuffer,
+    tally,
     tolerance::SamplingTolerance,
 };
 
@@ -121,6 +122,7 @@ impl Curve {
     }
 
     pub fn bounding_box(&self, range: Interval) -> Aabb {
+        tally::add_boxed_curve();
         match self {
             Self::Line(line) => {
                 Aabb::from_point(line.point(range.start())).including(line.point(range.end()))

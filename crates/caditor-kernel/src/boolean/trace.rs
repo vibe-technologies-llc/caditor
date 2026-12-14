@@ -86,6 +86,42 @@ impl TracedLoop {
             .collect()
     }
 
+    pub fn uv_bounds(&self) -> Option<Aabb2> {
+        self.coedges
+            .iter()
+            .map(|coedge| coedge.pcurve.uv_bounds())
+            .reduce(Aabb2::union)
+    }
+
+    fn joins(&self) -> impl Iterator<Item = (Point2, Point2)> + '_ {
+        let following = self.coedges.iter().cycle().skip(1);
+
+        self.coedges
+            .iter()
+            .zip(following)
+            .map(|(coedge, next)| (coedge.pcurve.end(), next.pcurve.start()))
+    }
+
+    pub fn perimeter(&self) -> f64 {
+        let along: f64 = self
+            .coedges
+            .iter()
+            .map(|coedge| coedge.pcurve.polyline_length())
+            .sum();
+        let across: f64 = self.joins().map(|(end, start)| end.distance(start)).sum();
+        along + across
+    }
+
+    pub fn swept_area(&self) -> f64 {
+        let along: f64 = self
+            .coedges
+            .iter()
+            .map(|coedge| coedge.pcurve.swept())
+            .sum();
+        let across: f64 = self.joins().map(|(end, start)| end.perp_dot(start)).sum();
+        0.5 * (along + across)
+    }
+
     fn point_on(&self, surface: &Surface) -> Option<Point3> {
         let first = self.coedges.first()?;
         Some(surface.point_at(first.pcurve.start()))
@@ -679,15 +715,7 @@ fn probe_outside(hole: &TracedLoop, pieces: &BTreeSet<usize>) -> Option<Point2> 
     hole.coedges
         .iter()
         .find(|coedge| !pieces.contains(&coedge.half_edge.piece))
-        .map(|coedge| {
-            let samples = coedge.pcurve.samples();
-            match samples {
-                [first, second] => first.uv.lerp(second.uv, 0.5),
-                _ => samples
-                    .get(samples.len() / 2)
-                    .map_or(coedge.pcurve.start(), |sample| sample.uv),
-            }
-        })
+        .map(|coedge| coedge.pcurve.middle())
 }
 
 struct Outer<'a> {
@@ -713,7 +741,14 @@ impl<'a> Outer<'a> {
 
     fn contains(&self, point: Point2) -> bool {
         self.polygon
-            .get_or_init(|| PolygonIndex::new([self.traced.polygon().as_slice()]))
+            .get_or_init(|| {
+                PolygonIndex::new([self
+                    .traced
+                    .coedges
+                    .iter()
+                    .map(|coedge| coedge.pcurve.clone())
+                    .collect()])
+            })
             .contains(point)
     }
 }
@@ -721,10 +756,6 @@ impl<'a> Outer<'a> {
 fn flat_box(bounds: Aabb2, offset: Vector2) -> Aabb {
     let (low, high) = (bounds.min() + offset, bounds.max() + offset);
     Aabb::from_point(Point3::new(low.x, low.y, 0.0)).including(Point3::new(high.x, high.y, 0.0))
-}
-
-fn uv_bounds(traced: &TracedLoop) -> Option<Aabb2> {
-    Aabb2::from_points(traced.polygon())
 }
 
 pub(super) fn group(chart: &Chart, loops: Vec<TracedLoop>) -> Result<Vec<Fragment>, BooleanError> {
@@ -735,14 +766,19 @@ pub(super) fn group(chart: &Chart, loops: Vec<TracedLoop>) -> Result<Vec<Fragmen
     let indexed: Vec<Outer> = outers.iter().map(Outer::new).collect();
     let boxes: Vec<Aabb2> = outers
         .iter()
-        .map(|outer| uv_bounds(outer).unwrap_or_else(|| Aabb2::from_point(Point2::ZERO)))
+        .map(|outer| {
+            outer
+                .uv_bounds()
+                .unwrap_or_else(|| Aabb2::from_point(Point2::ZERO))
+        })
         .collect();
     let tree = BoxTree::new(boxes.iter().map(|bounds| flat_box(*bounds, Vector2::ZERO)));
     let offsets = shifts(chart.surface);
     let mut placed: Vec<(usize, TracedLoop)> = Vec::new();
 
     for hole in holes {
-        let candidates: BTreeSet<usize> = uv_bounds(&hole)
+        let candidates: BTreeSet<usize> = hole
+            .uv_bounds()
             .into_iter()
             .flat_map(|bounds| {
                 let slack = GROUP_SLACK * (1.0 + bounds.size().max_element());
