@@ -780,12 +780,104 @@ fn cut_face_edges(
     edges
 }
 
-fn within_run(segments: &[(Point2, Point2)], axis: SymmetryAxis, run: &StairRun) -> bool {
-    segments
+fn along_line(axis: SymmetryAxis, at: f64, other: f64) -> Point2 {
+    match axis {
+        SymmetryAxis::Vertical => Point2::new(at, other),
+        SymmetryAxis::Horizontal => Point2::new(other, at),
+    }
+}
+
+fn other_coordinate(axis: SymmetryAxis, point: Point2) -> f64 {
+    match axis {
+        SymmetryAxis::Vertical => point.y,
+        SymmetryAxis::Horizontal => point.x,
+    }
+}
+
+fn clipped_segment(
+    (start, end): (Point2, Point2),
+    axis: SymmetryAxis,
+    (low, high): (f64, f64),
+) -> Option<(Point2, Point2)> {
+    let (from, to) = (axis.across(start), axis.across(end));
+
+    let share = |at: f64| (at - from) / (to - from);
+    let (mut first, mut last) = (0.0_f64, 1.0_f64);
+
+    if (to - from).abs() <= f64::EPSILON {
+        return (from >= low && from <= high).then_some((start, end));
+    }
+    for bound in [low, high] {
+        let at = share(bound);
+        let entering = (bound == low) == (to > from);
+
+        if entering {
+            first = first.max(at);
+        } else {
+            last = last.min(at);
+        }
+    }
+    (last - first > f64::EPSILON)
+        .then(|| (start + (end - start) * first, start + (end - start) * last))
+}
+
+fn closing_segments(
+    segments: &[(Point2, Point2)],
+    axis: SymmetryAxis,
+    at: f64,
+) -> Vec<(Point2, Point2)> {
+    let mut crossings: Vec<f64> = segments
         .iter()
-        .flat_map(|(start, end)| [*start, *end])
-        .map(|point| axis.across(point))
-        .all(|at| at >= run.low - LINEAR_RESOLUTION && at <= run.high + LINEAR_RESOLUTION)
+        .filter_map(|(start, end)| {
+            let (from, to) = (axis.across(*start), axis.across(*end));
+
+            if (from > at) == (to > at) {
+                return None;
+            }
+
+            let share = (at - from) / (to - from);
+            Some(other_coordinate(axis, *start + (*end - *start) * share))
+        })
+        .collect();
+
+    crossings.sort_by(f64::total_cmp);
+
+    let (pairs, _) = crossings.as_chunks::<2>();
+    pairs
+        .iter()
+        .map(|[from, to]| (along_line(axis, at, *from), along_line(axis, at, *to)))
+        .collect()
+}
+
+fn clipped_to_run(
+    segments: Vec<(Point2, Point2)>,
+    axis: SymmetryAxis,
+    run: &StairRun,
+) -> Vec<(Point2, Point2)> {
+    let reaches = |past: &dyn Fn(f64) -> bool| {
+        segments
+            .iter()
+            .flat_map(|(start, end)| [*start, *end])
+            .any(|point| past(axis.across(point)))
+    };
+    let below = reaches(&|at| at < run.low - LINEAR_RESOLUTION);
+    let above = reaches(&|at| at > run.high + LINEAR_RESOLUTION);
+
+    if !below && !above {
+        return segments;
+    }
+
+    let mut clipped: Vec<(Point2, Point2)> = segments
+        .iter()
+        .filter_map(|segment| clipped_segment(*segment, axis, (run.low, run.high)))
+        .collect();
+
+    for (past, at) in [(below, run.low), (above, run.high)] {
+        if past {
+            clipped.extend(closing_segments(&segments, axis, at));
+        }
+    }
+    clipped
 }
 
 struct CutBody<'a> {
@@ -818,7 +910,7 @@ impl CutBody<'_> {
             .map(|(id, _)| Self::face_edges(self.before, id, frame, tolerance))
             .collect();
 
-        if before.is_empty() || !before.iter().all(|edges| within_run(edges, axis, run)) {
+        if before.is_empty() {
             return Vec::new();
         }
 
@@ -828,9 +920,10 @@ impl CutBody<'_> {
             .filter(|(id, face)| {
                 !is_step_cap(face, index) && on_cutting_plane(&self.kept, *id, &run.cutting)
             })
-            .map(|(id, _)| Self::face_edges(&self.kept, id, frame, tolerance))
-            .filter(|edges| within_run(edges, axis, run));
-        kept.chain(before).flatten().collect()
+            .map(|(id, _)| Self::face_edges(&self.kept, id, frame, tolerance));
+        kept.chain(before)
+            .flat_map(|edges| clipped_to_run(edges, axis, run))
+            .collect()
     }
 
     fn hatched(

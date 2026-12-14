@@ -349,3 +349,19 @@ fn scaling_the_model_keeps_a_face_section_and_its_crop_on_the_scaled_part() {
     assert!((kept.min - (crop.min * 2.0 + moved)).length() < 1e-9);
     assert!((kept.max - (crop.max * 2.0 + moved)).length() < 1e-9);
 }
+
+#[test]
+fn a_stepped_section_flush_with_a_tread_reaching_past_its_step_hatches_what_it_cuts_beside_it() {
+    let step = stepped_block();
+    let stepped = SectionView {
+        extent: SectionExtent::Stepped(vec![SectionStep::new(30.0, -5.0)]),
+        ..through('A', tread(&step), SectionPlace::offset(0.0))
+    };
+
+    let lines = lines_of(&step, &stepped).unwrap();
+    let cut = lines.section.as_ref().unwrap();
+
+    assert_eq!(cut.steps.len(), 1);
+    assert!(close(cut.steps[0].cutting.origin().z, 5.0));
+    assert!((total_hatched_area(&lines) - (20.0 + 10.0) * DEPTH).abs() < 1e-3);
+}

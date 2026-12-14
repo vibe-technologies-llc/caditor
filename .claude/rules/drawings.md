@@ -632,8 +632,11 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   entity, so `is_step_cap` hatches the caps and every edge bounding a wall (`is_step_wall`) is
   dropped from the view's pieces: ISO 128-44 draws the planes as one, without the change of plane.
   One `HatchRegion` per body holds every run's caps, side by side, at the body's angle; a face
-  flush with a run's plane is filled even-odd as for one plane only when the original face lies
-  wholly within that run's stretch (`CutBody::flush_edges`), else left out (`BUGS.md`).
+  flush with a run's plane is filled even-odd as for one plane, its boundary and that of the kept
+  faces on the plane clipped to the run's stretch (`CutBody::flush_edges`, `clipped_to_run`: the
+  segments cut to the stretch and closed along each step line the face reaches past, by pairing
+  its crossings of that line), so a tread reaching past a step is hatched where the plane cuts
+  beside it and nowhere it is merely flush.
 - `hatch_lines(region, placed)` works on the sheet: lines at the region's angle `HATCH_SPACING`
   (2.5 mm) apart on the sheet whatever the scale (fewer, wider apart, past `MOST_HATCH_LINES`),
   each scan line cut even-odd against the boundary segments (half-open crossings, so a vertex
