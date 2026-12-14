@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use caditor_geometry::{Aabb2, Plane, Point2, Vector2, Vector3, larger};
+use caditor_geometry::{Aabb2, Plane, Point2, Point3, Vector2, Vector3, larger};
 use caditor_lettering::{Alignment, Style, lettered};
 
 use crate::{
@@ -124,11 +124,20 @@ pub struct CutStep {
     pub cutting: Plane,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CutArm {
+    pub axis: Point3,
+    pub leg: Vector3,
+    pub arm: Vector3,
+    pub look: Vector3,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct SheetCut {
     pub plane: Plane,
     pub half: Option<Plane>,
     pub steps: Vec<CutStep>,
+    pub arm: Option<CutArm>,
 }
 
 impl From<Plane> for SheetCut {
@@ -137,6 +146,7 @@ impl From<Plane> for SheetCut {
             plane,
             half: None,
             steps: Vec::new(),
+            arm: None,
         }
     }
 }
@@ -1292,6 +1302,18 @@ fn cutting_line(
         high,
     };
 
+    if let Some(arm) = &cut.arm {
+        let (chain, arm_look) = bent_chain(arm, frame, parent, bounds)?;
+        let (start, end) = chain.first().zip(chain.last())?;
+
+        marking.arrow(*start, pointing, section.letter);
+        marking.arrow(*end, arm_look, section.letter);
+        return Some(CuttingLine {
+            letter: section.letter,
+            ends: turn_strokes(&chain),
+            chain,
+        });
+    }
     if !cut.steps.is_empty() {
         let chain = trace.stepped(&cut.steps, frame, pointing, parent)?;
         let (start, end) = chain.first().zip(chain.last())?;
@@ -1338,6 +1360,42 @@ fn cutting_line(
         chain: vec![corner, outer],
         ends: vec![(outer, outer + inward * CUTTING_END), leg],
     })
+}
+
+fn box_exit(from: Point2, way: Vector2, bounds: Aabb2) -> f64 {
+    let exit = |at: f64, step: f64, low: f64, high: f64| {
+        if step > STILL {
+            (high - at) / step
+        } else if step < -STILL {
+            (low - at) / step
+        } else {
+            f64::INFINITY
+        }
+    };
+    let (low, high) = (bounds.min(), bounds.max());
+
+    exit(from.x, way.x, low.x, high.x)
+        .min(exit(from.y, way.y, low.y, high.y))
+        .max(0.0)
+}
+
+fn bent_chain(
+    arm: &CutArm,
+    frame: &Plane,
+    parent: &PlacedView,
+    bounds: Aabb2,
+) -> Option<(Vec<Point2>, Vector2)> {
+    let seen = |direction: Vector3| {
+        Vector2::new(frame.x_axis().dot(direction), frame.y_axis().dot(direction)).try_normalize()
+    };
+    let axis = frame.to_local(arm.axis);
+    let (leg, reach, look) = (seen(arm.leg)?, seen(arm.arm)?, seen(arm.look)?);
+
+    let start = parent.on_sheet(axis + leg * box_exit(axis, leg, bounds)) + leg * CUTTING_OVERSHOOT;
+    let bend = parent.on_sheet(axis);
+    let end =
+        parent.on_sheet(axis + reach * box_exit(axis, reach, bounds)) + reach * CUTTING_OVERSHOOT;
+    Some((vec![start, bend, end], look))
 }
 
 fn turn_strokes(chain: &[Point2]) -> Vec<(Point2, Point2)> {

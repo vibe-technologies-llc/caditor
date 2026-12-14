@@ -2,7 +2,7 @@ use caditor_document::{
     DrawingId, DrawingViewError, MAX_SECTION_STEPS, MIN_STEP_SPACING, SectionExtent, SectionPlace,
     SectionStep, SectionView, SymmetryAxis,
 };
-use caditor_expression::Expression;
+use caditor_expression::{Dimension, Expression};
 use caditor_geometry::{Aabb2, Plane};
 use egui::{Id, Ui};
 
@@ -91,16 +91,26 @@ pub fn stepped_checkbox(
     actions: &mut Vec<Action>,
 ) {
     let mut stepped = !section.extent.steps().is_empty();
-    let halved = section.extent.half().is_some();
+    let refusal = match &section.extent {
+        SectionExtent::Half(_) => {
+            Some("A half section cannot also be stepped; untick Half section first")
+        }
+        SectionExtent::Aligned(_) => {
+            Some("An aligned section cannot also be stepped; untick Aligned first")
+        }
+        SectionExtent::Full | SectionExtent::Stepped(_) => None,
+    };
 
     let response = ui
-        .add_enabled_ui(!halved, |ui| widgets::checkbox(ui, &mut stepped, STEPPED))
+        .add_enabled_ui(refusal.is_none(), |ui| {
+            widgets::checkbox(ui, &mut stepped, STEPPED)
+        })
         .inner
         .on_hover_text(
             "Cut along parallel planes joined by steps, so one view shows features at different \
              depths",
         )
-        .on_disabled_hover_text("A half section cannot also be stepped; untick Half section first");
+        .on_disabled_hover_text(refusal.unwrap_or_default());
 
     if !response.changed() {
         return;
@@ -198,8 +208,11 @@ fn step_rows_of(
             if let Some(offset) = expression_row(
                 ui,
                 model,
-                step_plane_field_id(drawing, letter, index),
-                PLANE_AT,
+                (
+                    step_plane_field_id(drawing, letter, index),
+                    PLANE_AT,
+                    Dimension::LENGTH,
+                ),
                 &step.offset,
                 &plane_hover,
             ) {

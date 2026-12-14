@@ -37,9 +37,9 @@ use serde_json::Value;
 use super::{
     configurations::configured_model,
     drawings::{
-        parameter_offset_document, with_annotations, with_auxiliary_views, with_cropped_views,
-        with_cylinder_diameters, with_datum_sections, with_detail_views, with_dimension_sets,
-        with_drawings, with_face_sections, with_half_sections, with_marks,
+        parameter_offset_document, with_aligned_sections, with_annotations, with_auxiliary_views,
+        with_cropped_views, with_cylinder_diameters, with_datum_sections, with_detail_views,
+        with_dimension_sets, with_drawings, with_face_sections, with_half_sections, with_marks,
         with_partial_auxiliary_views, with_placed_views, with_revisions, with_section_views,
         with_stepped_sections,
     },
@@ -67,7 +67,15 @@ const ENTITY_FLAGS: [&str; 2] = ["construction", "split_from"];
 const SLICE: usize = 512;
 const STEP_PART: &str = include_str!("../../../../fuzz/seeds/step/horn_torus.step");
 
-const KEPT: [(&str, &str); 122] = [
+const KEPT: [(&str, &str); 124] = [
+    (
+        "journal-1/aligned-sections.journal",
+        "09518f29fb641d52271dc6e61d1424e3f7e981374c1ba236f98813da6a254b67",
+    ),
+    (
+        "model-1/aligned-sections.caditor",
+        "eac8e20e89eccc842063281c68ef927bd8e17da7549c62c2f2a3402f1bc45996",
+    ),
     (
         "journal-1/stepped-sections.journal",
         "cd366424b9a87cdece756966efcfc459e75f775c079161afa98085ea9adc15a4",
@@ -1435,6 +1443,11 @@ fn corpus_of_this_version() -> Vec<(String, Vec<u8>)> {
             saved(&stepped_sections_model(), "Stepped sections"),
         ),
         (journal("stepped-sections"), stepped_sections_journal()),
+        (
+            model("aligned-sections"),
+            saved(&aligned_sections_model(), "Aligned sections"),
+        ),
+        (journal("aligned-sections"), aligned_sections_journal()),
         (parameters("exported"), exported_parameters().into_bytes()),
     ];
 
@@ -2664,6 +2677,33 @@ fn stepped_sections_journal() -> Vec<u8> {
     let on_disk = decode(&model).unwrap().digest.unwrap();
     let head = JournalHead {
         file: Some(Path::new("/models/stepped-sections.caditor")),
+        on_disk: Some(&on_disk),
+        loaded_with_problems: false,
+        folded: 0,
+    };
+    encode_journal(&head, &base, &session.entries).unwrap()
+}
+
+fn aligned_sections_model() -> Document {
+    let (mut document, change) = with_aligned_sections();
+
+    document.apply(change).unwrap();
+    document
+}
+
+fn aligned_sections_journal() -> Vec<u8> {
+    let (base, change) = with_aligned_sections();
+    let mut session = Session {
+        editor: Editor::new(base.clone()),
+        entries: Vec::new(),
+    };
+
+    session.apply(change);
+
+    let model = save_bytes(&base, None, at(1_700_000_000), Some("Aligned sections")).unwrap();
+    let on_disk = decode(&model).unwrap().digest.unwrap();
+    let head = JournalHead {
+        file: Some(Path::new("/models/aligned-sections.caditor")),
         on_disk: Some(&on_disk),
         loaded_with_problems: false,
         folded: 0,

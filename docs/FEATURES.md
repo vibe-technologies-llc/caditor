@@ -191,8 +191,8 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 ## Technical drawings
 
 - [low · medium] Views and sheets beyond the standard ones, full, half and stepped sections along
-  principal or datum planes or through a flat face, whole and partial auxiliary views square to a flat face and rectangular crops: section planes
-  offset along the parent's own axes, aligned sections,
+  principal or datum planes or through a flat face, aligned sections, whole and partial auxiliary views square to a flat face and rectangular crops: section planes
+  offset along the parent's own axes,
   broken-out sections, half sections dividing along a line the user picks on the part rather than
   a vertical or horizontal line of the view, broken views shortening a long part, crops to a drawn outline other than a rectangle, several sheets per drawing, a title block whose cells the user lays
   out, and section hatching chosen per material (today one 45° pattern,

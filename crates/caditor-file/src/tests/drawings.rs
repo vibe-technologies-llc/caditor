@@ -1,13 +1,13 @@
 use std::{collections::BTreeSet, fs};
 
 use caditor_document::{
-    AnnotationId, AuxiliaryView, AxisPlace, CentreMark, CentreTarget, CutHalf, DetailParent,
-    DetailScale, DetailView, DimensionDirection, DimensionMeasure, DimensionSet, DimensionSetKind,
-    DimensionTolerance, Drawing, DrawingCallout, DrawingDimension, DrawingId, DrawingNote,
-    DrawingRevision, DrawingScale, Drawings, DrawnView, EdgePoint, EdgeSpot, FaceAttachment,
-    HalfSection, IsoFit, NoteLeader, Projection, ScaleRatio, SectionExtent, SectionPlace,
-    SectionPlane, SectionStep, SectionView, SetAxis, SheetOrientation, SheetSize, StandardView,
-    SymmetryAxis, ViewCrop,
+    AlignedSection, AnnotationId, ArmTurn, AuxiliaryView, AxisPlace, CentreMark, CentreTarget,
+    CutHalf, DetailParent, DetailScale, DetailView, DimensionDirection, DimensionMeasure,
+    DimensionSet, DimensionSetKind, DimensionTolerance, Drawing, DrawingCallout, DrawingDimension,
+    DrawingId, DrawingNote, DrawingRevision, DrawingScale, Drawings, DrawnView, EdgePoint,
+    EdgeSpot, FaceAttachment, HalfSection, IsoFit, NoteLeader, Projection, ScaleRatio,
+    SectionExtent, SectionPlace, SectionPlane, SectionStep, SectionView, SetAxis, SheetOrientation,
+    SheetSize, StandardView, SymmetryAxis, ViewCrop,
 };
 use caditor_geometry::Point2;
 use caditor_kernel::{EdgeName, FaceName, FaceReference};
@@ -2250,4 +2250,173 @@ fn stepped_sections_that_cannot_be_read_are_repaired_and_reported() {
         "Section C\u{2013}C was both a half section and stepped"
     ));
     assert_eq!(loaded.issues.len(), 4);
+}
+
+pub(super) fn with_aligned_sections() -> (Document, Transaction) {
+    let (document, base, _) = solid_model();
+    let spoke = document.parse("depth / 1 mm * 3 deg").unwrap();
+    let mut drawings = half_sectioned_drawings_of(base);
+
+    if let Some(workshop) = drawings.drawings.first_mut() {
+        workshop.sections.push(SectionView {
+            letter: 'G',
+            parent: StandardView::Front,
+            plane: SectionPlane::Yz,
+            place: SectionPlace::Centre,
+            reversed: false,
+            extent: SectionExtent::Aligned(AlignedSection {
+                through: AxisPlace::At(2.5),
+                arm: CutHalf::Low,
+                turn: ArmTurn::Toward,
+                angle: Expression::number(60.0),
+            }),
+        });
+        workshop.sections.push(SectionView {
+            letter: 'H',
+            parent: StandardView::Front,
+            plane: SectionPlane::Yz,
+            place: SectionPlace::offset(0.5),
+            reversed: true,
+            extent: SectionExtent::Aligned(AlignedSection {
+                angle: spoke,
+                ..AlignedSection::default()
+            }),
+        });
+    }
+
+    let change = Transaction::single(
+        "Aligned sections",
+        Edit::SetDrawings {
+            drawings: Box::new(drawings),
+        },
+    );
+    (document, change)
+}
+
+#[test]
+fn aligned_sections_survive_saving_and_the_journal() {
+    let (mut document, change) = with_aligned_sections();
+
+    let undo = document.apply(change.clone()).unwrap();
+
+    let text = encode(&document).unwrap();
+    let loaded = decode_text(&text);
+    let journaled: format::TransactionRecord =
+        through_binary(&serde_json::to_string(&format::transaction_record(&change)).unwrap());
+    let undone: format::TransactionRecord =
+        through_binary(&serde_json::to_string(&format::transaction_record(&undo)).unwrap());
+    let turned = loaded.document.drawings().drawings[0].section('G').unwrap();
+
+    assert!(
+        text.contains(
+            r#""aligned":{"angle":{"degrees":60.0},"arm":"low","at":2.5,"turn":"toward"}"#
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            r#""aligned":{"angle":{"expression":"$0 / 1 mm * 3 deg"},"arm":"high","turn":"away"}"#
+        ),
+        "{text}"
+    );
+    assert_eq!(text.matches(r#""aligned""#).count(), 2, "{text}");
+    assert_eq!(loaded.issues, Vec::<String>::new());
+    assert_eq!(loaded.document, document);
+    assert_eq!(
+        turned.extent.aligned().map(|aligned| aligned.turn),
+        Some(ArmTurn::Toward)
+    );
+    assert_eq!(format::restore_transaction(journaled), Some(change));
+    assert_eq!(format::restore_transaction(undone), Some(undo));
+}
+
+#[test]
+fn sections_saved_before_aligned_sections_read_as_they_were() {
+    let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("corpus");
+    let bytes = fs::read(corpus.join("model-1/stepped-sections.caditor")).unwrap();
+    let journal = fs::read(corpus.join("journal-1/stepped-sections.journal")).unwrap();
+
+    let loaded = decode(&bytes).unwrap();
+    let contents = journal::decode_journal(&journal).unwrap();
+    let replayed = journal::replay(contents.base, contents.entries);
+
+    let unaligned = |drawings: &Drawings| {
+        let sections: Vec<&SectionView> = drawings
+            .drawings
+            .iter()
+            .flat_map(|drawing| &drawing.sections)
+            .collect();
+
+        sections
+            .iter()
+            .any(|section| !section.extent.steps().is_empty())
+            && sections
+                .iter()
+                .all(|section| section.extent.aligned().is_none())
+    };
+
+    assert_eq!(loaded.issues, Vec::<String>::new());
+    assert!(unaligned(loaded.document.drawings()));
+    assert_eq!(contents.issues, Vec::<String>::new());
+    assert!(unaligned(replayed.editor.document().drawings()));
+}
+
+#[test]
+fn aligned_sections_that_cannot_be_read_are_repaired_and_reported() {
+    let (document, _, _) = solid_model();
+    let drawings = r#"{"drawings":{"drawings":[{"id":1,"name":"Shop","size":"a3","orientation":"landscape","projection":"first_angle","views":["front"],"sections":[{"letter":"A","parent":"front","plane":"yz","aligned":{"arm":"sideways","turn":"round","angle":{"degrees":200.0},"at":1e300}},{"letter":"B","parent":"front","plane":"yz","aligned":7},{"letter":"C","parent":"front","plane":"yz","half":{"axis":"vertical","cut":"low"},"aligned":{"arm":"low","turn":"away","angle":{"degrees":30.0}}},{"letter":"D","parent":"front","plane":"yz","aligned":{"arm":"low","turn":"toward","angle":{"expression":"$9 * 2 deg"}}}]}],"next_id":2}}"#;
+    let text = format!("{}\n{drawings}", encode(&document).unwrap());
+
+    let loaded = decode_text(&text);
+    let extents: Vec<SectionExtent> = loaded.document.drawings().drawings[0]
+        .sections
+        .iter()
+        .map(|section| section.extent.clone())
+        .collect();
+
+    assert_eq!(
+        extents,
+        [
+            SectionExtent::Aligned(AlignedSection::default()),
+            SectionExtent::Full,
+            SectionExtent::Half(HalfSection {
+                cut: CutHalf::Low,
+                ..HalfSection::default()
+            }),
+            SectionExtent::Aligned(AlignedSection {
+                arm: CutHalf::Low,
+                turn: ArmTurn::Toward,
+                ..AlignedSection::default()
+            }),
+        ]
+    );
+    assert!(issues_mention(
+        &loaded,
+        "The side of the axis aligned section A\u{2013}A turns its second plane on was not understood"
+    ));
+    assert!(issues_mention(
+        &loaded,
+        "The way the second plane of aligned section A\u{2013}A turns was not understood"
+    ));
+    assert!(issues_mention(
+        &loaded,
+        "The axis of aligned section A\u{2013}A lay too far out"
+    ));
+    assert!(issues_mention(
+        &loaded,
+        "The angle of the second plane of aligned section A\u{2013}A could not be read"
+    ));
+    assert!(issues_mention(
+        &loaded,
+        "The aligned section of section B\u{2013}B could not be read, so it is a full section."
+    ));
+    assert!(issues_mention(
+        &loaded,
+        "Section C\u{2013}C was aligned and also a half or stepped section"
+    ));
+    assert!(issues_mention(
+        &loaded,
+        "The angle of the second plane of aligned section D\u{2013}D could not be read"
+    ));
+    assert_eq!(loaded.issues.len(), 7);
 }

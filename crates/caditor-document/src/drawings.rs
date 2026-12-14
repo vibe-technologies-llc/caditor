@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use caditor_expression::{Expression, ParameterId};
+use caditor_expression::{Dimension, EvalError, Expression, ParameterId};
 use caditor_geometry::{Aabb2, Point2, Vector2, Vector3};
 use caditor_kernel::{EdgeName, FaceName, MAX_SIZE};
 
@@ -32,6 +32,8 @@ pub const MAX_DETAIL_EXTENT: f64 = MAX_SIZE;
 pub const MAX_SECTION_OFFSET: f64 = MAX_SIZE;
 pub const MAX_SECTION_STEPS: usize = 8;
 pub const MIN_STEP_SPACING: f64 = 0.01;
+pub const DEFAULT_ARM_ANGLE: f64 = 45.0;
+pub const MAX_ARM_ANGLE: f64 = 180.0;
 pub const MAX_VIEW_PLACE: f64 = 1189.0;
 pub const MAX_ANNOTATIONS: usize = 512;
 pub const MAX_NOTE_CHARS: usize = 200;
@@ -452,33 +454,114 @@ impl SectionStep {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ArmTurn {
+    #[default]
+    Away,
+    Toward,
+}
+
+impl ArmTurn {
+    pub const ALL: [Self; 2] = [Self::Away, Self::Toward];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Away => "Away",
+            Self::Toward => "Toward",
+        }
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Away => "away",
+            Self::Toward => "toward",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|turn| turn.key() == key)
+    }
+
+    pub fn sign(self) -> f64 {
+        match self {
+            Self::Away => 1.0,
+            Self::Toward => -1.0,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct AlignedSection {
+    pub through: AxisPlace,
+    pub arm: CutHalf,
+    pub turn: ArmTurn,
+    pub angle: Expression,
+}
+
+impl Default for AlignedSection {
+    fn default() -> Self {
+        Self {
+            through: AxisPlace::Centre,
+            arm: CutHalf::High,
+            turn: ArmTurn::Away,
+            angle: Expression::number(DEFAULT_ARM_ANGLE),
+        }
+    }
+}
+
+impl AlignedSection {
+    pub fn constant_angle(&self) -> Option<f64> {
+        self.angle
+            .parameters()
+            .is_empty()
+            .then(|| {
+                self.angle
+                    .evaluate_as(Dimension::ANGLE, &|_| Err(EvalError::ParameterMissing))
+                    .ok()
+            })
+            .flatten()
+    }
+}
+
+pub fn usable_arm_angle(degrees: f64) -> bool {
+    degrees.is_finite() && degrees > 0.0 && degrees < MAX_ARM_ANGLE
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum SectionExtent {
     #[default]
     Full,
     Half(HalfSection),
     Stepped(Vec<SectionStep>),
+    Aligned(AlignedSection),
 }
 
 impl SectionExtent {
     pub fn half(&self) -> Option<HalfSection> {
         match self {
             Self::Half(half) => Some(*half),
-            Self::Full | Self::Stepped(_) => None,
+            Self::Full | Self::Stepped(_) | Self::Aligned(_) => None,
         }
     }
 
     pub fn steps(&self) -> &[SectionStep] {
         match self {
             Self::Stepped(steps) => steps,
-            Self::Full | Self::Half(_) => &[],
+            Self::Full | Self::Half(_) | Self::Aligned(_) => &[],
         }
     }
 
     pub fn steps_mut(&mut self) -> &mut [SectionStep] {
         match self {
             Self::Stepped(steps) => steps,
-            Self::Full | Self::Half(_) => &mut [],
+            Self::Full | Self::Half(_) | Self::Aligned(_) => &mut [],
+        }
+    }
+
+    pub fn aligned(&self) -> Option<&AlignedSection> {
+        match self {
+            Self::Aligned(aligned) => Some(aligned),
+            Self::Full | Self::Half(_) | Self::Stepped(_) => None,
         }
     }
 
@@ -489,6 +572,9 @@ impl SectionExtent {
                 .iter()
                 .map(|step| step.offset.heap_size())
                 .sum::<usize>()
+            + self
+                .aligned()
+                .map_or(0, |aligned| aligned.angle.heap_size())
     }
 }
 
@@ -528,6 +614,28 @@ impl SectionView {
                 .iter_mut()
                 .map(|step| &mut step.offset),
         )
+    }
+
+    pub fn expressions(&self) -> impl Iterator<Item = &Expression> {
+        self.offsets()
+            .chain(self.extent.aligned().map(|aligned| &aligned.angle))
+    }
+
+    pub fn expressions_mut(&mut self) -> impl Iterator<Item = &mut Expression> {
+        let (place, extent) = (&mut self.place, &mut self.extent);
+        let place = match place {
+            SectionPlace::Centre => None,
+            SectionPlace::Offset(offset) => Some(offset),
+        };
+        let (steps, angle): (&mut [SectionStep], Option<&mut Expression>) = match extent {
+            SectionExtent::Stepped(steps) => (steps, None),
+            SectionExtent::Aligned(aligned) => (&mut [], Some(&mut aligned.angle)),
+            SectionExtent::Full | SectionExtent::Half(_) => (&mut [], None),
+        };
+        place
+            .into_iter()
+            .chain(steps.iter_mut().map(|step| &mut step.offset))
+            .chain(angle)
     }
 
     pub fn look_and_up(&self, normal: Vector3) -> (Vector3, Vector3) {
@@ -1584,10 +1692,12 @@ impl Drawing {
             {
                 return Err(EditError::SectionAxisOutOfRange { letter });
             }
-            if let SectionExtent::Stepped(steps) = &section.extent {
-                checked_steps(letter, steps)?;
+            match &section.extent {
+                SectionExtent::Stepped(steps) => checked_steps(letter, steps)?,
+                SectionExtent::Aligned(aligned) => checked_aligned(letter, aligned)?,
+                SectionExtent::Full | SectionExtent::Half(_) => {}
             }
-            if section.offsets().any(|offset| {
+            if section.expressions().any(|offset| {
                 offset
                     .parameters()
                     .into_iter()
@@ -1602,9 +1712,21 @@ impl Drawing {
     fn parameters(&self) -> impl Iterator<Item = ParameterId> + '_ {
         self.sections
             .iter()
-            .flat_map(SectionView::offsets)
+            .flat_map(SectionView::expressions)
             .flat_map(Expression::parameters)
     }
+}
+
+fn checked_aligned(letter: char, aligned: &AlignedSection) -> Result<(), EditError> {
+    if !aligned.through.is_usable() {
+        return Err(EditError::SectionArmAxisOutOfRange { letter });
+    }
+    if aligned.angle.parameters().is_empty()
+        && !aligned.constant_angle().is_some_and(usable_arm_angle)
+    {
+        return Err(EditError::SectionArmAngleOutOfRange { letter });
+    }
+    Ok(())
 }
 
 fn checked_steps(letter: char, steps: &[SectionStep]) -> Result<(), EditError> {

@@ -7,15 +7,15 @@ use std::{
 use caditor_expression::EvalError;
 use caditor_geometry::{Aabb, Aabb2, Plane, Point2, Vector3};
 use caditor_kernel::{
-    BooleanError, FaceName, HiddenLineError, HiddenLineView, MeshQuality, Solid, Surface,
-    ViewEdgeKind, ViewPiece, ViewSource, Visibility, hidden_lines,
+    BooleanError, FaceName, GeometryError, HiddenLineError, HiddenLineView, MeshQuality, Solid,
+    Surface, ViewEdgeKind, ViewPiece, ViewSource, Visibility, hidden_lines,
 };
 use thiserror::Error;
 
 use crate::{
     document::{Document, FeatureId},
     drawing_clip::Clip,
-    drawing_sheet::{CutStep, SheetCut},
+    drawing_sheet::{CutArm, CutStep, SheetCut},
     drawings::{Drawing, DrawnView, StandardView, SymmetryAxis},
     recompute::{Evaluation, FeatureResult},
     split::HalfSpaceError,
@@ -51,6 +51,15 @@ pub enum DrawingViewError {
         crate::drawings::MAX_SECTION_OFFSET
     )]
     StepOffsetOutOfRange { step: usize },
+    #[error("the angle its second plane turns by could not be worked out: {0}")]
+    ArmAngle(EvalError),
+    #[error(
+        "its second plane must turn by an angle between 0° and {}°, both left out",
+        crate::drawings::MAX_ARM_ANGLE
+    )]
+    ArmAngleOutOfRange,
+    #[error("the cut along its second plane could not be turned onto the first: {0}")]
+    ArmTurned(GeometryError),
     #[error("the datum plane it cuts along is no longer in the model")]
     DatumMissing,
     #[error("“{name}”, which it cuts along, is not a datum plane")]
@@ -147,6 +156,7 @@ pub struct SectionLines {
     pub hatching: Vec<HatchRegion>,
     pub symmetry: Option<SymmetryLine>,
     pub steps: Vec<CutStep>,
+    pub arm: Option<CutArm>,
 }
 
 impl SectionLines {
@@ -155,6 +165,7 @@ impl SectionLines {
             plane: self.cutting,
             half: self.symmetry.map(|symmetry| symmetry.plane),
             steps: self.steps.clone(),
+            arm: self.arm,
         }
     }
 }

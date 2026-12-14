@@ -1,18 +1,18 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use caditor_document::{
-    AnnotationId, AuxiliaryView, AxisPlace, CentreMark, CentreTarget, CutHalf,
-    DEFAULT_DIMENSION_DECIMALS, DetailParent, DetailScale, DetailView, DimensionDirection,
-    DimensionMeasure, DimensionSet, DimensionSetKind, DimensionTolerance, Document, Drawing,
-    DrawingCallout, DrawingDimension, DrawingId, DrawingNote, DrawingRevision, DrawingScale,
-    Drawings, DrawnView, EdgePoint, EdgeSpot, FIRST_UNSTORABLE_ID, FeatureId, HalfSection, IsoFit,
-    MAX_ANNOTATIONS, MAX_AUXILIARY_VIEWS, MAX_DETAIL_EXTENT, MAX_DETAIL_VIEWS,
+    AlignedSection, AnnotationId, ArmTurn, AuxiliaryView, AxisPlace, CentreMark, CentreTarget,
+    CutHalf, DEFAULT_ARM_ANGLE, DEFAULT_DIMENSION_DECIMALS, DetailParent, DetailScale, DetailView,
+    DimensionDirection, DimensionMeasure, DimensionSet, DimensionSetKind, DimensionTolerance,
+    Document, Drawing, DrawingCallout, DrawingDimension, DrawingId, DrawingNote, DrawingRevision,
+    DrawingScale, Drawings, DrawnView, EdgePoint, EdgeSpot, FIRST_UNSTORABLE_ID, FeatureId,
+    HalfSection, IsoFit, MAX_ANNOTATIONS, MAX_AUXILIARY_VIEWS, MAX_DETAIL_EXTENT, MAX_DETAIL_VIEWS,
     MAX_DIMENSION_DECIMALS, MAX_DIMENSION_SET_MEMBERS, MAX_DRAWING_BODIES, MAX_DRAWING_NAME_CHARS,
     MAX_DRAWINGS, MAX_NOTE_CHARS, MAX_REVISIONS, MAX_SECTION_OFFSET, MAX_SECTION_STEPS,
     MAX_SECTION_VIEWS, MAX_TEXT_OFFSET, MAX_VIEW_PLACE, MIN_DETAIL_RADIUS, MIN_STEP_SPACING,
     NoteLeader, Projection, RevisionField, ScaleRatio, SectionExtent, SectionPlace, SectionPlane,
     SectionStep, SectionView, SetAxis, SheetOrientation, SheetSize, StandardView, SymmetryAxis,
-    VIEW_LETTERS, ViewCrop, drawing_name, note_text,
+    VIEW_LETTERS, ViewCrop, drawing_name, note_text, usable_arm_angle,
 };
 use caditor_expression::{EvalError, Expression, ParameterId};
 use caditor_geometry::Point2;
@@ -430,6 +430,49 @@ pub(crate) struct SectionRecord {
     pub half: Option<Lenient<HalfRecord>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub steps: Vec<Lenient<StepRecord>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aligned: Option<Lenient<AlignedRecord>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub(crate) struct AlignedRecord {
+    #[serde(default)]
+    pub arm: String,
+    #[serde(default)]
+    pub turn: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub angle: Option<Lenient<AngleRecord>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum AngleRecord {
+    Degrees(f64),
+    Expression(String),
+}
+
+fn aligned_record(aligned: &AlignedSection) -> AlignedRecord {
+    let plain = aligned
+        .angle
+        .evaluate(&|_| Err(EvalError::ParameterMissing))
+        .ok()
+        .map(|quantity| quantity.value)
+        .filter(|value| aligned.angle == Expression::number(*value));
+
+    AlignedRecord {
+        arm: aligned.arm.key().to_owned(),
+        turn: aligned.turn.key().to_owned(),
+        angle: Some(Lenient::Read(match plain {
+            Some(degrees) => AngleRecord::Degrees(degrees),
+            None => AngleRecord::Expression(aligned.angle.to_stored_text()),
+        })),
+        at: match aligned.through {
+            AxisPlace::Centre => None,
+            AxisPlace::At(at) => Some(at),
+        },
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -513,6 +556,10 @@ fn section_record(section: &SectionView) -> SectionRecord {
                 })
             })
             .collect(),
+        aligned: section
+            .extent
+            .aligned()
+            .map(|aligned| Lenient::Read(aligned_record(aligned))),
     }
 }
 
@@ -911,12 +958,98 @@ fn restored_steps(
     SectionExtent::Stepped(steps)
 }
 
+fn restored_angle(
+    record: Option<&Lenient<AngleRecord>>,
+    exists: &dyn Fn(ParameterId) -> bool,
+) -> Option<Expression> {
+    let angle = match record? {
+        Lenient::Read(AngleRecord::Degrees(degrees)) => Expression::number(*degrees),
+        Lenient::Read(AngleRecord::Expression(text)) => Expression::parse_stored(text)
+            .ok()
+            .filter(|angle| angle.parameters().into_iter().all(exists))?,
+        Lenient::Unreadable(_) => return None,
+    };
+    let aligned = AlignedSection {
+        angle,
+        ..AlignedSection::default()
+    };
+    let usable = !aligned.angle.parameters().is_empty()
+        || aligned.constant_angle().is_some_and(usable_arm_angle);
+
+    usable.then_some(aligned.angle)
+}
+
+fn restored_aligned(
+    record: &Lenient<AlignedRecord>,
+    label: &str,
+    exists: &dyn Fn(ParameterId) -> bool,
+    issues: &mut Vec<String>,
+) -> SectionExtent {
+    let Lenient::Read(record) = record else {
+        issues.push(format!(
+            "The aligned section of section {label} could not be read, so it is a full section."
+        ));
+        return SectionExtent::Full;
+    };
+    let fallback = AlignedSection::default();
+
+    let arm = CutHalf::from_key(&record.arm).unwrap_or_else(|| {
+        issues.push(format!(
+            "The side of the axis aligned section {label} turns its second plane on was not \
+             understood, so it turns it on the {} side.",
+            fallback.arm.name(SymmetryAxis::Vertical).to_lowercase()
+        ));
+        fallback.arm
+    });
+    let turn = ArmTurn::from_key(&record.turn).unwrap_or_else(|| {
+        issues.push(format!(
+            "The way the second plane of aligned section {label} turns was not understood, so \
+             it turns away from the viewer."
+        ));
+        fallback.turn
+    });
+    let through = match record.at.map(AxisPlace::At) {
+        None => AxisPlace::Centre,
+        Some(at) if at.is_usable() => at,
+        Some(_) => {
+            issues.push(format!(
+                "The axis of aligned section {label} lay too far out, so it runs through the \
+                 middle of the bodies."
+            ));
+            AxisPlace::Centre
+        }
+    };
+    let angle = restored_angle(record.angle.as_ref(), exists).unwrap_or_else(|| {
+        issues.push(format!(
+            "The angle of the second plane of aligned section {label} could not be read, lay \
+             outside 0° to 180° or names a parameter the model no longer has, so it is {}°.",
+            DEFAULT_ARM_ANGLE
+        ));
+        fallback.angle.clone()
+    });
+    SectionExtent::Aligned(AlignedSection {
+        through,
+        arm,
+        turn,
+        angle,
+    })
+}
+
 fn restored_extent(
     record: &SectionRecord,
     label: &str,
     exists: &dyn Fn(ParameterId) -> bool,
     issues: &mut Vec<String>,
 ) -> SectionExtent {
+    if let Some(aligned) = &record.aligned {
+        if record.half.is_none() && record.steps.is_empty() {
+            return restored_aligned(aligned, label, exists, issues);
+        }
+        issues.push(format!(
+            "Section {label} was aligned and also a half or stepped section, which cannot be, so \
+             it is no longer aligned."
+        ));
+    }
     if record.half.is_some() && !record.steps.is_empty() {
         issues.push(format!(
             "Section {label} was both a half section and stepped, which cannot be, so its steps \

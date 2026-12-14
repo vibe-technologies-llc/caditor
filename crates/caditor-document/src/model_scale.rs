@@ -994,6 +994,13 @@ impl Rescaler {
                         }
                         changed = true;
                     }
+                    SectionExtent::Aligned(aligned) => {
+                        if let AxisPlace::At(at) = &mut aligned.through {
+                            *at = *at * self.factor
+                                + step_axis.map_or(0.0, |axis| axis.across(shift));
+                            changed = true;
+                        }
+                    }
                 }
             }
 

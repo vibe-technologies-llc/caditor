@@ -2,19 +2,19 @@ use std::collections::BTreeMap;
 
 use arbitrary::{Result, Unstructured};
 use caditor_document::{
-    AnnotationId, AuxiliaryView, AxisPlace, Between, BodyAppearance, CentreMark, CentreTarget,
-    Configuration, ConfigurationId, Configurations, ConfiguredValue, CutHalf, Datum, DatumPoint,
-    DetailParent, DetailScale, DetailView, DimensionDirection, DimensionMeasure, DimensionSet,
-    DimensionSetKind, DimensionTolerance, Drawing, DrawingCallout, DrawingDimension, DrawingId,
-    DrawingNote, DrawingRevision, DrawingScale, Drawings, DrawnView, EdgePoint, EdgeSpot, Edit,
-    FaceAttachment, FaceColour, FeatureId, FeatureKind, Finish, FitLetter, HalfSection, IsoFit,
-    MeasuredItem, Measurement, ModelProperties, ModelProperty, NamedView, NoteLeader, Outline,
-    ParameterOwner, PieceStandIns, Pieces, PlaneReference, PointReference, PrincipalAxis,
-    PrincipalGeometry, PrincipalPlane, PrincipalShowing, Projection, ProjectionSource, Reading,
-    Rgb, RollbackBar, SavedView, SavedViews, ScaleRatio, SectionExtent, SectionPlace, SectionPlane,
-    SectionStep, SectionView, SelectionSet, SelectionSets, SetAxis, SetMember, Setting,
-    SheetOrientation, SheetSize, SketchAttachment, StandardView, SymmetryAxis, Transaction,
-    VIEW_LETTERS, ViewCrop,
+    AlignedSection, AnnotationId, ArmTurn, AuxiliaryView, AxisPlace, Between, BodyAppearance,
+    CentreMark, CentreTarget, Configuration, ConfigurationId, Configurations, ConfiguredValue,
+    CutHalf, Datum, DatumPoint, DetailParent, DetailScale, DetailView, DimensionDirection,
+    DimensionMeasure, DimensionSet, DimensionSetKind, DimensionTolerance, Drawing, DrawingCallout,
+    DrawingDimension, DrawingId, DrawingNote, DrawingRevision, DrawingScale, Drawings, DrawnView,
+    EdgePoint, EdgeSpot, Edit, FaceAttachment, FaceColour, FeatureId, FeatureKind, Finish,
+    FitLetter, HalfSection, IsoFit, MeasuredItem, Measurement, ModelProperties, ModelProperty,
+    NamedView, NoteLeader, Outline, ParameterOwner, PieceStandIns, Pieces, PlaneReference,
+    PointReference, PrincipalAxis, PrincipalGeometry, PrincipalPlane, PrincipalShowing, Projection,
+    ProjectionSource, Reading, Rgb, RollbackBar, SavedView, SavedViews, ScaleRatio, SectionExtent,
+    SectionPlace, SectionPlane, SectionStep, SectionView, SelectionSet, SelectionSets, SetAxis,
+    SetMember, Setting, SheetOrientation, SheetSize, SketchAttachment, StandardView, SymmetryAxis,
+    Transaction, VIEW_LETTERS, ViewCrop,
 };
 use caditor_expression::{Expression, Unit};
 use caditor_geometry::{Point3, Rotation3, Vector2};
@@ -1102,6 +1102,23 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
                 at += f64::from(input.int_in_range(1i32..=40)?);
             }
             section.extent = SectionExtent::Stepped(steps);
+        }
+    }
+    for section in &mut drawing.sections {
+        if section.extent == SectionExtent::Full && input.arbitrary::<bool>()? {
+            section.extent = SectionExtent::Aligned(AlignedSection {
+                through: if input.arbitrary::<bool>()? {
+                    AxisPlace::Centre
+                } else {
+                    AxisPlace::At(f64::from(input.int_in_range(-120i32..=120)?) / 2.0)
+                },
+                arm: *input.choose(&CutHalf::ALL)?,
+                turn: *input.choose(&ArmTurn::ALL)?,
+                angle: Expression::measure(
+                    f64::from(input.int_in_range(1i32..=179)?),
+                    Unit::Degree,
+                ),
+            });
         }
     }
     Ok(drawing)

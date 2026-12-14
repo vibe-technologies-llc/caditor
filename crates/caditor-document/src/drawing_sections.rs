@@ -1,10 +1,10 @@
 use std::{
-    f64::consts::FRAC_PI_4,
+    f64::consts::{FRAC_PI_3, FRAC_PI_4},
     panic::{self, AssertUnwindSafe},
 };
 
 use caditor_expression::{Dimension, EvalError, Expression};
-use caditor_geometry::{Aabb, Aabb2, Plane, Point2, Point3, Vector2, Vector3};
+use caditor_geometry::{Aabb, Aabb2, Plane, Point2, Point3, RigidTransform, Vector2, Vector3};
 use caditor_kernel::{
     BooleanError, BooleanOperation, EdgeId, Face, FaceId, FaceOrigin, HiddenLineError,
     HiddenLineView, LINEAR_RESOLUTION, LinearExtent, MeshQuality, Profile, ProfileCurve,
@@ -18,14 +18,15 @@ use crate::{
     drawing_auxiliaries::{FaceTrouble, attached_face},
     drawing_centres::CENTRE_OVERSHOOT,
     drawing_clearance::ValueGaps,
-    drawing_sheet::{CutStep, PlacedView},
+    drawing_sheet::{CutArm, CutStep, PlacedView},
     drawing_views::{
         DrawingViewError, HatchRegion, SectionLines, SymmetryLine, ViewLines, lines_seen,
         scene_extent,
     },
     drawings::{
-        AxisPlace, DrawnView, HalfSection, MAX_SECTION_OFFSET, SectionPlace, SectionPlane,
-        SectionStep, SectionView, StandardView, SymmetryAxis,
+        AlignedSection, AxisPlace, CutHalf, DrawnView, HalfSection, MAX_SECTION_OFFSET,
+        SectionPlace, SectionPlane, SectionStep, SectionView, StandardView, SymmetryAxis,
+        usable_arm_angle,
     },
     recompute::{Evaluation, FeatureResult, FeatureState},
     section::is_cut_face,
@@ -44,6 +45,10 @@ const SECTION_CUT: FeatureId = FeatureId::from_raw(u64::MAX - 64);
 const STEP_FRONT: u64 = 1;
 const STEP_ENDS: [u64; 2] = [2, 3];
 const FIRST_STEP_ENTITY: u64 = 16;
+const ARM_CAP: u64 = 1;
+const ARM_SPLIT: u64 = 2;
+const FIRST_ARM_RIM: u64 = 3;
+const ARM_RIM_SPAN: f64 = FRAC_PI_3;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ResolvedPlace {
@@ -113,11 +118,32 @@ fn resolved_steps(
         .collect()
 }
 
+fn resolved_arm(
+    aligned: Option<&AlignedSection>,
+    values: &ParameterValues,
+) -> Result<Option<f64>, DrawingViewError> {
+    aligned
+        .map(|aligned| {
+            let degrees = aligned
+                .angle
+                .evaluate_as(Dimension::ANGLE, &|id| values.value(id))
+                .map_err(DrawingViewError::ArmAngle)?;
+
+            if usable_arm_angle(degrees) {
+                Ok(degrees)
+            } else {
+                Err(DrawingViewError::ArmAngleOutOfRange)
+            }
+        })
+        .transpose()
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct ResolvedSection {
     pub reference: Plane,
     pub place: ResolvedPlace,
     pub steps: Vec<ResolvedStep>,
+    pub arm: Option<f64>,
 }
 
 impl ResolvedSection {
@@ -176,6 +202,7 @@ impl SectionView {
             reference,
             place,
             steps: Vec::new(),
+            arm: None,
         })
     }
 
@@ -274,6 +301,7 @@ impl SectionView {
             reference: self.reference(document, evaluation)?,
             place: self.place.resolve(values)?,
             steps: resolved_steps(self.extent.steps(), values)?,
+            arm: resolved_arm(self.extent.aligned(), values)?,
         })
     }
 }
@@ -711,6 +739,200 @@ fn stair_solid(
         .map_err(|error| space_error(HalfSpaceError::Sweep(error)))
 }
 
+#[derive(Clone, Copy)]
+struct Wedge {
+    cap: Vector3,
+    split: Vector3,
+    inward: [Vector3; 2],
+    turn: Option<RigidTransform>,
+    plane: Plane,
+    half: (f64, f64),
+}
+
+struct Arm {
+    across: SymmetryAxis,
+    axis: Point3,
+    turning: Vector3,
+    wedges: [Wedge; 2],
+    line: CutArm,
+}
+
+fn arm_of(
+    section: &SectionView,
+    resolved: &ResolvedSection,
+    frame: &Plane,
+    cutting: &Plane,
+    solids: &[&Solid],
+) -> Result<Option<Arm>, DrawingViewError> {
+    let (Some(aligned), Some(degrees)) = (section.extent.aligned(), resolved.arm) else {
+        return Ok(None);
+    };
+    let no_look = || DrawingViewError::Lines(HiddenLineError::NoLookDirection);
+
+    let across = section.step_axis(resolved.reference.normal());
+    let along = match across {
+        SymmetryAxis::Vertical => frame.x_axis(),
+        SymmetryAxis::Horizontal => frame.y_axis(),
+    };
+    let at = match aligned.through {
+        AxisPlace::At(at) => at,
+        AxisPlace::Centre => {
+            bodies_centre(solids).map_or(0.0, |centre| across.across(frame.to_local(centre)))
+        }
+    };
+
+    let axis = cutting.origin() + along * (at - across.across(frame.to_local(cutting.origin())));
+    let look = cutting.normal();
+    let out = along * aligned.arm.sign();
+
+    let turning = out.cross(look).try_normalize().ok_or_else(no_look)?;
+    let angle = aligned.turn.sign() * degrees.to_radians();
+    let rotation = |by: f64| RigidTransform::rotation_about(axis, turning, by).ok_or_else(no_look);
+
+    let (to_arm, halfway, back) = (rotation(angle)?, rotation(angle / 2.0)?, rotation(-angle)?);
+    let arm = to_arm.apply_vector(out);
+    let arm_look = to_arm.apply_vector(look);
+    let split = halfway.apply_vector(look);
+    let beyond = halfway.apply_vector(out);
+    let (leg_half, arm_half) = match aligned.arm {
+        CutHalf::High => ((f64::NEG_INFINITY, at), (at, f64::INFINITY)),
+        CutHalf::Low => ((at, f64::INFINITY), (f64::NEG_INFINITY, at)),
+    };
+
+    let leg = Wedge {
+        cap: -out,
+        split,
+        inward: [look, -beyond],
+        turn: None,
+        plane: *cutting,
+        half: leg_half,
+    };
+    let arm_wedge = Wedge {
+        cap: arm,
+        split,
+        inward: [arm_look, beyond],
+        turn: Some(back),
+        plane: Plane::new(axis, arm_look).ok_or_else(no_look)?,
+        half: arm_half,
+    };
+    Ok(Some(Arm {
+        across,
+        axis,
+        turning,
+        wedges: [leg, arm_wedge],
+        line: CutArm {
+            axis,
+            leg: -out,
+            arm,
+            look: arm_look,
+        },
+    }))
+}
+
+fn wedge_side_of(solid: &Solid, arm: &Arm, wedge: &Wedge) -> Side {
+    let Some(bounds) = solid.bounding_box() else {
+        return Side::Removed;
+    };
+    let corners = bounds.corners();
+    let span = |normal: Vector3| {
+        corners
+            .iter()
+            .map(|corner| (*corner - arm.axis).dot(normal))
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), at| {
+                (low.min(at), high.max(at))
+            })
+    };
+    let [first, second] = wedge.inward.map(span);
+
+    if first.1 <= LINEAR_RESOLUTION || second.1 <= LINEAR_RESOLUTION {
+        Side::Removed
+    } else if first.0 >= -LINEAR_RESOLUTION && second.0 >= -LINEAR_RESOLUTION {
+        Side::Whole
+    } else {
+        Side::Cut
+    }
+}
+
+fn wedge_solid(solid: &Solid, arm: &Arm, wedge: &Wedge) -> Result<Solid, DrawingViewError> {
+    let bounds = solid
+        .bounding_box()
+        .ok_or(space_error(HalfSpaceError::NoExtent))?;
+    let margin = bounds.diagonal() * HALF_SPACE_REACH + HALF_SPACE_MARGIN;
+    let corners = bounds.corners();
+
+    let radius = corners
+        .iter()
+        .map(|corner| (*corner - arm.axis).length())
+        .fold(0.0, f64::max)
+        + margin;
+    let (low, high) = corners
+        .iter()
+        .map(|corner| (*corner - arm.axis).dot(arm.turning))
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), at| {
+            (low.min(at), high.max(at))
+        });
+
+    let frame = Plane::from_frame(arm.axis, arm.turning, wedge.cap)
+        .ok_or(DrawingViewError::Lines(HiddenLineError::NoLookDirection))?;
+    let end = Vector2::new(
+        wedge.split.dot(frame.x_axis()),
+        wedge.split.dot(frame.y_axis()),
+    );
+    let opening = end.y.atan2(end.x);
+    let pieces = (opening.abs() / ARM_RIM_SPAN).ceil().max(1.0);
+
+    let piece = opening / pieces;
+    let reach = radius / (piece / 2.0).cos();
+
+    let mut rim = vec![Point2::new(radius, 0.0)];
+
+    rim.extend(
+        (0..pieces as u64)
+            .map(|index| Vector2::from_angle(piece * (index as f64 + 0.5)) * reach)
+            .map(|corner| Point2::ZERO + corner),
+    );
+    rim.push(Point2::ZERO + end.normalize_or_zero() * radius);
+
+    let (Some(first), Some(last)) = (rim.first().copied(), rim.last().copied()) else {
+        return Err(space_error(HalfSpaceError::NoExtent));
+    };
+    let mut curves = vec![ProfileCurve::line(ARM_CAP, Point2::ZERO, first)];
+
+    curves.extend(
+        rim.iter()
+            .zip(rim.iter().skip(1))
+            .zip(FIRST_ARM_RIM..)
+            .map(|((from, to), entity)| ProfileCurve::line(entity, *from, *to)),
+    );
+    curves.push(ProfileCurve::line(ARM_SPLIT, last, Point2::ZERO));
+
+    let profile =
+        Profile::new(&curves).map_err(|error| space_error(HalfSpaceError::Profile(error)))?;
+    let extent = LinearExtent::new(low - margin, high + margin)
+        .map_err(|error| space_error(HalfSpaceError::Sweep(error)))?;
+    extrude(&frame, profile.regions(), extent, SECTION_CUT.raw())
+        .map_err(|error| space_error(HalfSpaceError::Sweep(error)))
+}
+
+fn is_arm_face(face: &Face, part: u64) -> bool {
+    matches!(
+        face.origin(),
+        Some(FaceOrigin::Side { feature, entity })
+            if feature == SECTION_CUT.raw() && entity == part
+    )
+}
+
+fn is_arm_split(face: &Face) -> bool {
+    is_arm_face(face, ARM_SPLIT)
+}
+
+fn turned(solid: Solid, turn: Option<&RigidTransform>) -> Result<Solid, DrawingViewError> {
+    match turn {
+        Some(turn) => solid.transformed(turn).map_err(DrawingViewError::ArmTurned),
+        None => Ok(solid),
+    }
+}
+
 fn on_cutting_plane(solid: &Solid, face: FaceId, cutting: &Plane) -> bool {
     face_plane(solid, face).is_some_and(|plane| {
         tolerance::parallel(plane.normal(), -cutting.normal())
@@ -737,6 +959,16 @@ fn sampled(
     frame: &Plane,
     tolerance: &SamplingTolerance,
 ) -> Vec<(Point2, Point2)> {
+    turned_samples(solid, edges, frame, tolerance, None)
+}
+
+fn turned_samples(
+    solid: &Solid,
+    edges: Vec<EdgeId>,
+    frame: &Plane,
+    tolerance: &SamplingTolerance,
+    turn: Option<&RigidTransform>,
+) -> Vec<(Point2, Point2)> {
     let mut segments = Vec::new();
 
     for edge in edges.into_iter().filter_map(|edge| solid.edge(edge)) {
@@ -744,7 +976,9 @@ fn sampled(
             .curve()
             .sample(edge.interval(), tolerance)
             .into_iter()
-            .map(|sample| frame.to_local(sample.point))
+            .map(|sample| {
+                frame.to_local(turn.map_or(sample.point, |turn| turn.apply_point(sample.point)))
+            })
             .collect();
 
         segments.extend(points.iter().copied().zip(points.iter().skip(1).copied()));
@@ -849,10 +1083,10 @@ fn closing_segments(
         .collect()
 }
 
-fn clipped_to_run(
+fn clipped_to(
     segments: Vec<(Point2, Point2)>,
     axis: SymmetryAxis,
-    run: &StairRun,
+    (low, high): (f64, f64),
 ) -> Vec<(Point2, Point2)> {
     let reaches = |past: &dyn Fn(f64) -> bool| {
         segments
@@ -860,8 +1094,8 @@ fn clipped_to_run(
             .flat_map(|(start, end)| [*start, *end])
             .any(|point| past(axis.across(point)))
     };
-    let below = reaches(&|at| at < run.low - LINEAR_RESOLUTION);
-    let above = reaches(&|at| at > run.high + LINEAR_RESOLUTION);
+    let below = reaches(&|at| at < low - LINEAR_RESOLUTION);
+    let above = reaches(&|at| at > high + LINEAR_RESOLUTION);
 
     if !below && !above {
         return segments;
@@ -869,10 +1103,10 @@ fn clipped_to_run(
 
     let mut clipped: Vec<(Point2, Point2)> = segments
         .iter()
-        .filter_map(|segment| clipped_segment(*segment, axis, (run.low, run.high)))
+        .filter_map(|segment| clipped_segment(*segment, axis, (low, high)))
         .collect();
 
-    for (past, at) in [(below, run.low), (above, run.high)] {
+    for (past, at) in [(below, low), (above, high)] {
         if past {
             clipped.extend(closing_segments(&segments, axis, at));
         }
@@ -881,9 +1115,11 @@ fn clipped_to_run(
 }
 
 struct CutBody<'a> {
+    body: usize,
     kept: Solid,
     before: &'a Solid,
     stair: Vec<StairRun>,
+    wedge: Option<Wedge>,
 }
 
 impl CutBody<'_> {
@@ -922,17 +1158,70 @@ impl CutBody<'_> {
             })
             .map(|(id, _)| Self::face_edges(&self.kept, id, frame, tolerance));
         kept.chain(before)
-            .flat_map(|edges| clipped_to_run(edges, axis, run))
+            .flat_map(|edges| clipped_to(edges, axis, (run.low, run.high)))
             .collect()
     }
 
-    fn hatched(
+    fn arm_edges(
         &self,
-        steps: Option<&Steps>,
+        (wedge, across): (&Wedge, SymmetryAxis),
         cutting: &Plane,
         frame: &Plane,
         tolerance: &SamplingTolerance,
     ) -> Vec<(Point2, Point2)> {
+        let caps: Vec<FaceId> = self
+            .kept
+            .faces()
+            .filter(|(_, face)| is_arm_face(face, ARM_CAP))
+            .map(|(id, _)| id)
+            .collect();
+        let mut edges = sampled(&self.kept, loop_edges(&self.kept, &caps), frame, tolerance);
+
+        let before: Vec<Vec<(Point2, Point2)>> = self
+            .before
+            .faces()
+            .filter(|(id, _)| on_cutting_plane(self.before, *id, &wedge.plane))
+            .map(|(id, _)| {
+                turned_samples(
+                    self.before,
+                    loop_edges(self.before, &[id]),
+                    frame,
+                    tolerance,
+                    wedge.turn.as_ref(),
+                )
+            })
+            .collect();
+
+        if before.is_empty() {
+            return edges;
+        }
+
+        let kept = self
+            .kept
+            .faces()
+            .filter(|(id, face)| {
+                !is_arm_face(face, ARM_CAP) && on_cutting_plane(&self.kept, *id, cutting)
+            })
+            .map(|(id, _)| Self::face_edges(&self.kept, id, frame, tolerance));
+
+        edges.extend(
+            kept.chain(before)
+                .flat_map(|face| clipped_to(face, across, wedge.half)),
+        );
+        edges
+    }
+
+    fn hatched(
+        &self,
+        (steps, arm): (Option<&Steps>, Option<&Arm>),
+        cutting: &Plane,
+        frame: &Plane,
+        tolerance: &SamplingTolerance,
+    ) -> Vec<(Point2, Point2)> {
+        if let Some((wedge, arm)) = self.wedge.as_ref().zip(arm) {
+            return self.arm_edges((wedge, arm.across), cutting, frame, tolerance);
+        }
+
         let Some(steps) = steps else {
             return cut_face_edges((&self.kept, self.before), cutting, frame, tolerance);
         };
@@ -969,6 +1258,7 @@ fn sectioned(
     let cutting = cutting_plane(section, &resolved, solids)?;
 
     let steps = steps_of(section, &resolved, looking.frame(), &cutting)?;
+    let arm = arm_of(section, &resolved, looking.frame(), &cutting, solids)?;
 
     let symmetry = section
         .extent
@@ -976,10 +1266,39 @@ fn sectioned(
         .map(|half| symmetry_of(half, looking.frame(), &cutting, solids))
         .transpose()?;
     let mut whole = Vec::new();
+    let mut turned_whole = Vec::new();
     let mut cut_solids: Vec<CutBody<'_>> = Vec::new();
 
-    for solid in solids {
+    for (body, solid) in solids.iter().enumerate() {
         check_interrupt().map_err(|_| DrawingViewError::Cancelled)?;
+
+        if let Some(arm) = &arm {
+            for wedge in &arm.wedges {
+                match (wedge_side_of(solid, arm, wedge), &wedge.turn) {
+                    (Side::Removed, _) => {}
+                    (Side::Whole, None) => whole.push(*solid),
+                    (Side::Whole, Some(turn)) => turned_whole.push(
+                        solid
+                            .transformed(turn)
+                            .map_err(DrawingViewError::ArmTurned)?,
+                    ),
+                    (Side::Cut, turn) => {
+                        let tool = wedge_solid(solid, arm, wedge)?;
+
+                        if let Some(kept) = kept_by(solid, &tool, BooleanOperation::Intersection)? {
+                            cut_solids.push(CutBody {
+                                body,
+                                kept: turned(kept, turn.as_ref())?,
+                                before: solid,
+                                stair: Vec::new(),
+                                wedge: Some(*wedge),
+                            });
+                        }
+                    }
+                }
+            }
+            continue;
+        }
 
         if let Some(steps) = &steps {
             match stepped_side_of(solid, steps, cutting.normal()) {
@@ -990,9 +1309,11 @@ fn sectioned(
 
                     if let Some(kept) = kept_by(solid, &tool, BooleanOperation::Difference)? {
                         cut_solids.push(CutBody {
+                            body,
                             kept,
                             before: solid,
                             stair,
+                            wedge: None,
                         });
                     }
                 }
@@ -1015,9 +1336,11 @@ fn sectioned(
         };
 
         cut_solids.extend(kept.map(|kept| CutBody {
+            body,
             kept,
             before: solid,
             stair: Vec::new(),
+            wedge: None,
         }));
     }
     if cut_solids.is_empty() {
@@ -1026,6 +1349,7 @@ fn sectioned(
 
     let shown: Vec<&Solid> = whole
         .into_iter()
+        .chain(&turned_whole)
         .chain(cut_solids.iter().map(|body| &body.kept))
         .collect();
     let mut lines = lines_seen(DrawnView::Section(section.letter), &looking, &shown)?;
@@ -1040,23 +1364,44 @@ fn sectioned(
             .pieces
             .retain(|piece| !bounds_face(piece, &shown, is_step_wall));
     }
+    if arm.is_some() {
+        lines
+            .pieces
+            .retain(|piece| !bounds_face(piece, &shown, is_arm_split));
+    }
 
     let tolerance = MeshQuality::SMOOTH.tolerance(scene_extent(&shown));
-    let hatching = cut_solids
-        .iter()
-        .zip(HATCH_ANGLES.iter().cycle())
-        .map(|(body, angle)| HatchRegion {
-            edges: body.hatched(steps.as_ref(), &cutting, looking.frame(), &tolerance),
-            angle: *angle,
-        })
-        .filter(|region| !region.edges.is_empty())
-        .collect();
+    let mut hatching: Vec<HatchRegion> = Vec::new();
+    let mut previous = None;
+
+    for body in &cut_solids {
+        let edges = body.hatched(
+            (steps.as_ref(), arm.as_ref()),
+            &cutting,
+            looking.frame(),
+            &tolerance,
+        );
+
+        match hatching.last_mut() {
+            Some(region) if previous == Some(body.body) => region.edges.extend(edges),
+            _ => hatching.push(HatchRegion {
+                edges,
+                angle: HATCH_ANGLES
+                    .get(hatching.len() % HATCH_ANGLES.len())
+                    .copied()
+                    .unwrap_or(FRAC_PI_4),
+            }),
+        }
+        previous = Some(body.body);
+    }
+    hatching.retain(|region| !region.edges.is_empty());
 
     lines.section = Some(SectionLines {
         cutting,
         hatching,
         symmetry,
         steps: steps.map(|steps| steps.lines).unwrap_or_default(),
+        arm: arm.map(|arm| arm.line),
     });
     Ok(lines)
 }

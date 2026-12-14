@@ -67,6 +67,7 @@ mod drawing;
 mod drawing_auxiliaries;
 mod drawing_export;
 mod drawing_revisions;
+mod drawing_section_arms;
 mod drawing_section_faces;
 mod drawing_section_steps;
 mod drawing_sets;

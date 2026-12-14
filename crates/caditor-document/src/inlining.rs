@@ -142,7 +142,7 @@ impl Document {
             for offset in drawing
                 .sections
                 .iter_mut()
-                .flat_map(SectionView::offsets_mut)
+                .flat_map(SectionView::expressions_mut)
             {
                 if !offset.uses(id) {
                     continue;

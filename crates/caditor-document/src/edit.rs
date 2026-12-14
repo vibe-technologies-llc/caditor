@@ -32,7 +32,7 @@ use crate::{
     drawing_revisions::{MAX_REVISIONS, RevisionField},
     drawing_sets::MAX_DIMENSION_SET_MEMBERS,
     drawings::{
-        Drawing, Drawings, MAX_ANNOTATIONS, MAX_AUXILIARY_VIEWS, MAX_DETAIL_EXTENT,
+        Drawing, Drawings, MAX_ANNOTATIONS, MAX_ARM_ANGLE, MAX_AUXILIARY_VIEWS, MAX_DETAIL_EXTENT,
         MAX_DETAIL_VIEWS, MAX_DEVIATION, MAX_DIMENSION_DECIMALS, MAX_DRAWING_BODIES,
         MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS, MAX_NOTE_CHARS, MAX_SCALE_TERM, MAX_SECTION_STEPS,
         MAX_SECTION_VIEWS, MAX_VIEW_PLACE, MIN_CROP_SIZE, MIN_DETAIL_RADIUS, MIN_STEP_SPACING,
@@ -587,6 +587,14 @@ pub enum EditError {
         "Each step of section {letter}\u{2013}{letter} must lie at least {MIN_STEP_SPACING} mm past the one before it"
     )]
     SectionStepsOutOfOrder { letter: char },
+    #[error(
+        "The axis of aligned section {letter}\u{2013}{letter} must lie within {MAX_DETAIL_EXTENT} mm of the view's origin"
+    )]
+    SectionArmAxisOutOfRange { letter: char },
+    #[error(
+        "The second plane of aligned section {letter}\u{2013}{letter} must turn by an angle between 0° and {MAX_ARM_ANGLE}°, both left out"
+    )]
+    SectionArmAngleOutOfRange { letter: char },
     #[error(
         "The {view} cannot be placed there; a view stands at most {MAX_VIEW_PLACE} mm from the middle of the sheet's view area"
     )]

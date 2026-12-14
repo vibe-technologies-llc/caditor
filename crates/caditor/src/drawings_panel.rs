@@ -21,6 +21,7 @@ use crate::{
     commands::{Command, CommandFrame, Keymap, Reason},
     drawing_auxiliaries::{self, ChosenFace},
     drawing_revisions::{self, RevisionEditor},
+    drawing_section_arms::{self, Arming},
     drawing_section_faces::{self, CUT_FACE},
     drawing_section_steps::{self, Stepping},
     drawing_sets,
@@ -821,8 +822,11 @@ fn offset_row(
     if let Some(value) = expression_row(
         ui,
         model,
-        offset_field_id(drawing, letter),
-        DISTANCE,
+        (
+            offset_field_id(drawing, letter),
+            DISTANCE,
+            Dimension::LENGTH,
+        ),
         offset,
         &hover,
     ) {
@@ -843,8 +847,7 @@ fn offset_row(
 pub fn expression_row(
     ui: &mut Ui,
     model: &Model,
-    id: Id,
-    caption: &str,
+    (id, caption, dimension): (Id, &str, Dimension),
     offset: &Expression,
     hover: &str,
 ) -> Option<Expression> {
@@ -860,7 +863,7 @@ pub fn expression_row(
             parameters,
             text,
             field::Expected {
-                dimension: Some(Dimension::LENGTH),
+                dimension: Some(dimension),
                 non_negative: false,
             },
             units,
@@ -1175,7 +1178,7 @@ fn section_settings(
     model: &Model,
     (drawing, face): (DrawingId, &ChosenFace),
     section: &SectionView,
-    (cut_at, axis_at, stepping): (Option<f64>, Option<f64>, &Stepping),
+    (cut_at, axis_at, stepping, arming): (Option<f64>, Option<f64>, &Stepping, &Arming),
     actions: &mut Vec<Action>,
 ) {
     let letter = section.letter;
@@ -1264,16 +1267,22 @@ fn section_settings(
         }
 
         let mut halved = section.extent.half().is_some();
-        let stepped = !section.extent.steps().is_empty();
+        let refusal = match &section.extent {
+            SectionExtent::Stepped(_) => {
+                Some("A stepped section cannot also be a half section; untick Stepped first")
+            }
+            SectionExtent::Aligned(_) => {
+                Some("An aligned section cannot also be a half section; untick Aligned first")
+            }
+            SectionExtent::Full | SectionExtent::Half(_) => None,
+        };
         if ui
-            .add_enabled_ui(!stepped, |ui| {
+            .add_enabled_ui(refusal.is_none(), |ui| {
                 widgets::checkbox(ui, &mut halved, HALF_SECTION)
             })
             .inner
             .on_hover_text("Cut one half up to a symmetry line and show the other half as seen")
-            .on_disabled_hover_text(
-                "A stepped section cannot also be a half section; untick Stepped first",
-            )
+            .on_disabled_hover_text(refusal.unwrap_or_default())
             .changed()
         {
             let (label, extent) = if halved {
@@ -1296,6 +1305,7 @@ fn section_settings(
         });
     }
     drawing_section_steps::step_rows(ui, model, (drawing, section), stepping, &edit, actions);
+    drawing_section_arms::arm_rows(ui, model, (drawing, section), arming, &edit, actions);
 }
 
 fn sections_rows(
@@ -1335,6 +1345,7 @@ fn sections_rows(
             (reference, cut_at),
             lines.and_then(|lines| lines.bounds),
         );
+        let arming = Arming::of(section, reference, lines);
         let edit = |label: &str, actions: &mut Vec<Action>, apply: &dyn Fn(&mut SectionView)| {
             change(
                 model,
@@ -1350,9 +1361,10 @@ fn sections_rows(
         };
 
         ui.add_space(SPACE_S);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             widgets::label_before_icon_buttons(ui, &format!("Section {}", section.label()), 1);
             drawing_section_steps::stepped_checkbox(ui, section, &stepping, &edit, actions);
+            drawing_section_arms::aligned_checkbox(ui, section, &edit, actions);
 
             let delete = format!("Delete section {}", section.label());
             if widgets::icon_button(ui, icons::DELETE, &delete).clicked() {
@@ -1385,7 +1397,7 @@ fn sections_rows(
             model,
             (drawing.id, face),
             section,
-            (cut_at, axis_at, &stepping),
+            (cut_at, axis_at, &stepping, &arming),
             actions,
         );
     }
@@ -2005,6 +2017,7 @@ fn reason(error: &DrawingViewError) -> String {
         other => drawing_auxiliaries::remedy(other)
             .or_else(|| drawing_section_faces::remedy(other))
             .or_else(|| drawing_section_steps::remedy(other))
+            .or_else(|| drawing_section_arms::remedy(other))
             .unwrap_or_else(|| {
                 format!("{other}; change the model slightly or leave this view out")
             }),

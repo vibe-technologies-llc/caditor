@@ -196,26 +196,28 @@ pub use crate::{
         default_set_place, set_geometry, set_point_at, set_value_text, spread_apart,
     },
     drawing_sheet::{
-        CutStep, PlacedView, REVISION_ROW, REVISION_TEXT_HEIGHT, SheetCut, SheetMark, SheetPlan,
-        SheetText, TITLE_BLOCK_HEIGHT, TITLE_BLOCK_WIDTH, TextAnchor, TitleFields, VIEW_GAP,
-        ViewMovement, lay_out_sheet, line_pitch, revision_table_height, sheet_size, text_width,
+        CutArm, CutStep, PlacedView, REVISION_ROW, REVISION_TEXT_HEIGHT, SheetCut, SheetMark,
+        SheetPlan, SheetText, TITLE_BLOCK_HEIGHT, TITLE_BLOCK_WIDTH, TextAnchor, TitleFields,
+        VIEW_GAP, ViewMovement, lay_out_sheet, line_pitch, revision_table_height, sheet_size,
+        text_width,
     },
     drawing_views::{
         CylinderRadii, DrawingViewError, DrawnBodies, HatchRegion, SectionLines, SymmetryLine,
         ViewLines, drawing_view, drawn_bodies, seen_bodies,
     },
     drawings::{
-        Annotation, AnnotationId, AuxiliaryView, AxisPlace, CentreMark, CentreTarget, CutHalf,
-        DEFAULT_DIMENSION_DECIMALS, DetailParent, DetailScale, DetailView, DimensionDirection,
-        DimensionMeasure, DimensionTolerance, Drawing, DrawingCallout, DrawingDimension, DrawingId,
-        DrawingNote, DrawingScale, Drawings, DrawnView, EdgePoint, EdgeSpot, HalfSection,
-        MAX_ANNOTATIONS, MAX_AUXILIARY_VIEWS, MAX_DETAIL_EXTENT, MAX_DETAIL_VIEWS, MAX_DEVIATION,
+        AlignedSection, Annotation, AnnotationId, ArmTurn, AuxiliaryView, AxisPlace, CentreMark,
+        CentreTarget, CutHalf, DEFAULT_ARM_ANGLE, DEFAULT_DIMENSION_DECIMALS, DetailParent,
+        DetailScale, DetailView, DimensionDirection, DimensionMeasure, DimensionTolerance, Drawing,
+        DrawingCallout, DrawingDimension, DrawingId, DrawingNote, DrawingScale, Drawings,
+        DrawnView, EdgePoint, EdgeSpot, HalfSection, MAX_ANNOTATIONS, MAX_ARM_ANGLE,
+        MAX_AUXILIARY_VIEWS, MAX_DETAIL_EXTENT, MAX_DETAIL_VIEWS, MAX_DEVIATION,
         MAX_DIMENSION_DECIMALS, MAX_DRAWING_BODIES, MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS,
         MAX_NOTE_CHARS, MAX_SCALE_TERM, MAX_SECTION_OFFSET, MAX_SECTION_STEPS, MAX_SECTION_VIEWS,
         MAX_TEXT_OFFSET, MAX_VIEW_PLACE, MIN_CROP_SIZE, MIN_DETAIL_RADIUS, MIN_STEP_SPACING,
         NoteLeader, Projection, ScaleRatio, SectionExtent, SectionPlace, SectionPlane, SectionStep,
         SectionView, SheetOrientation, SheetSize, StandardView, SymmetryAxis, VIEW_LETTERS,
-        ViewCrop, drawing_name, note_text,
+        ViewCrop, drawing_name, note_text, usable_arm_angle,
     },
     edit::{
         Edit, EditError, MAX_PARAMETER_NOTE_CHARS, MAX_RECORDS, Touched, Transaction,
@@ -379,6 +381,8 @@ mod datum_tests;
 mod delete_face_tests;
 #[cfg(test)]
 mod draft_tests;
+#[cfg(test)]
+mod drawing_aligned_sections_tests;
 #[cfg(test)]
 mod drawing_auxiliaries_tests;
 #[cfg(test)]

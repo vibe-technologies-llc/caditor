@@ -7,6 +7,7 @@ paths:
   - "crates/caditor-document/src/drawing_half_sections_tests.rs"
   - "crates/caditor-document/src/drawing_face_sections_tests.rs"
   - "crates/caditor-document/src/drawing_stepped_sections_tests.rs"
+  - "crates/caditor-document/src/drawing_aligned_sections_tests.rs"
   - "crates/caditor-document/src/drawing_details.rs"
   - "crates/caditor-document/src/drawing_auxiliaries.rs"
   - "crates/caditor-document/src/drawing_auxiliaries_tests.rs"
@@ -35,6 +36,7 @@ paths:
   - "crates/caditor/src/drawing_auxiliaries.rs"
   - "crates/caditor/src/drawing_section_faces.rs"
   - "crates/caditor/src/drawing_section_steps.rs"
+  - "crates/caditor/src/drawing_section_arms.rs"
   - "crates/caditor/src/drawing_sets.rs"
   - "crates/caditor/src/sheet_views.rs"
   - "crates/caditor/src/sheet_canvas.rs"
@@ -47,6 +49,7 @@ paths:
   - "crates/caditor/src/ui_tests/drawing_auxiliaries.rs"
   - "crates/caditor/src/ui_tests/drawing_section_faces.rs"
   - "crates/caditor/src/ui_tests/drawing_section_steps.rs"
+  - "crates/caditor/src/ui_tests/drawing_section_arms.rs"
   - "crates/caditor/src/ui_tests/drawing_crops.rs"
   - "crates/caditor/src/ui_tests/drawing_sets.rs"
   - "crates/caditor/guide/drawings.md"
@@ -79,14 +82,15 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   refuses the rest in words (`EditError::Drawing*`), and an offset naming a parameter the model
   lacks (`MissingParameter`); a body id is stored like any (its maker storable) and raises the
   feature counter like a selection set's.
-- A parameter a section's offset or a step's offset names (`SectionView::offsets`) is in use like
+- A parameter a section's offset, a step's offset or an aligned section's angle names
+  (`SectionView::expressions`: the lengths of `SectionView::offsets` and the angle) is in use like
   one a feature names: `used_parameters`,
   `parameter_user_ids` (`ParameterUser::Drawing`) and `parameter_users` count it, so
-  `RemoveParameter` refuses it, `inline_parameter` substitutes its expression into the offsets in
+  `RemoveParameter` refuses it, `inline_parameter` substitutes its expression into them in
   one `SetDrawings`, and `Document::scaled` rewrites each offset as a placed length (scaled about
   the centre, shifted along the plane's axis; a datum or face section's offsets only scale, since
-  the datum or face moves with the model), and a step's position like a half section's line, in
-  the section's frame along its step axis. A crop or detail on a datum or face section shifts with
+  the datum or face moves with the model; an angle is left as it is), and a step's position and an
+  aligned section's axis like a half section's line, in the section's frame along its step axis. A crop or detail on a datum or face section shifts with
   the model in that section's frame, which needs the evaluated normal of its reference
   (`SeenFrames::section_normals`, by drawing and letter), and a crop or dimension on an auxiliary
   view in its frame, which needs the face's: `Document::scaled_in(scale, evaluation)` (what the app
@@ -106,8 +110,8 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   along the axis, the datum plane's origin along its evaluated normal, or the face's plane along
   its outward normal; an `Expression` of length
   kept as typed so it follows the parameters it names), `reversed` and `extent` (`SectionExtent::Full`,
-  the default, `Half(HalfSection)` or `Stepped(Vec<SectionStep>)`, below; one enum, so a section
-  is never both half and stepped). A datum is held by id like
+  the default, `Half(HalfSection)`, `Stepped(Vec<SectionStep>)` or `Aligned(AlignedSection)`,
+  below; one enum, so a section is only ever one of them). A datum is held by id like
   a callout's feature (`Drawings::section_datums`, checked storable and raising the feature
   counter in `set_drawings`), a face's body likewise (`Drawings::section_face_bodies`), never
   refused when stored: whether it exists, is a datum plane or a flat face and is
@@ -148,6 +152,20 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   past the one before (`SectionStepsOutOfOrder`), and offsets naming only parameters the model has
   (`MissingParameter`); an offset is evaluated when the view is worked out, like the place, to
   `DrawingViewError::StepOffset { step }` or `StepOffsetOutOfRange { step }` (numbered from 1).
+- An aligned section (ISO 128-44, a section in two intersecting planes, the second turned into the
+  plane of projection) is the section's plane, whose half on one side of an axis it cuts along,
+  and an `AlignedSection`: the axis is a line square to the parent's view lying in the plane,
+  `through` (`AxisPlace::Centre`, the drawn bodies' box centre, or `At(mm)`, its coordinate across
+  the section view along `step_axis`, like a step's `at`), `arm` (`CutHalf`, the side of the axis,
+  as the section view sees it, the second plane leaves on), `turn` (`ArmTurn::Away`, the second
+  plane turning toward the side the section looks at, or `Toward` the viewer) and `angle`, an
+  `Expression` of angle, the turn from the straight continuation of the first plane, kept as typed
+  (default `DEFAULT_ARM_ANGLE`, 45°). Checked when stored: an `At` finite within
+  `MAX_DETAIL_EXTENT` (`SectionArmAxisOutOfRange`), an angle naming no parameter strictly between 0°
+  and `MAX_ARM_ANGLE` (180°, `usable_arm_angle`; `SectionArmAngleOutOfRange`, also for one not an
+  angle), and only parameters the model has (`MissingParameter`); one naming a parameter is
+  evaluated when the view is worked out, to `DrawingViewError::ArmAngle` or
+  `ArmAngleOutOfRange`.
 - A `DetailView` is a `letter` (the same `VIEW_LETTERS` pool, so a letter is a section or a detail,
   never both: `ViewLetterRepeated`; at most `MAX_DETAIL_VIEWS`), its `parent` (`DetailParent`: a
   `StandardView`, drawn or not, or a section's letter, which the drawing must have:
@@ -582,7 +600,8 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   `edge_on_datums(document, evaluation, view)` lists the datum planes the panel offers.
   The resolved plane is part of the app's key for the view, so a datum or face that moves redoes it.
   `ResolvedSection::steps` holds each step's `at` and evaluated offset (`ResolvedStep`), empty
-  for a full or half section and from `principal_cut`; `ResolvedSection` is `Clone`, not `Copy`.
+  for any other section and from `principal_cut`, and `ResolvedSection::arm` an aligned section's
+  evaluated angle in degrees; `ResolvedSection` is `Clone`, not `Copy`.
 - `section_view(section, resolved, solids)` places the cutting plane (`cutting_plane`: the
   reference's origin moved along its normal by the offset, or by the bodies' centre's height over
   it, normal along the look),
@@ -637,6 +656,27 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   segments cut to the stretch and closed along each step line the face reaches past, by pairing
   its crossings of that line), so a tread reaching past a step is hatched where the plane cuts
   beside it and nowhere it is merely flush.
+- An aligned section (`arm_of`: the axis through `through` on the cutting plane, along
+  `out × look` where `out` is the step axis toward the `arm` side; the second plane leaves it
+  along `out` turned by the signed angle, `turn.sign()` times the angle, about that line, with the
+  look turned alike) keeps two `Wedge`s of each body: the first between the first plane's half
+  (`-out`) and the bisector of the kept angle between the planes (the look turned by half the
+  angle), the second between that bisector and the second plane, each a convex fan profile round
+  the axis (`wedge_solid`: a cap line, rim lines circumscribing a circle past the body, at most
+  60° each, and the split line back to the axis) extruded along it past the body under
+  `SECTION_CUT`, kept by an `Intersection` boolean (`wedge_side_of` keeps a body whole or leaves it
+  out by its box against the wedge's two inward normals). Splitting at the bisector shares the
+  material out with no overlap whatever the angle. The second wedge's piece, whole or cut, is
+  turned back about the axis by the angle (`Solid::transformed`, failing as `ArmTurned`) onto the
+  first plane's other half, so a feature on the second plane is drawn at its true distance from
+  the axis, and its lines are those seen after turning, hidden lines left out as in any section.
+  Each wedge's cap is the `Side` face of entity `ARM_CAP` and its split face entity `ARM_SPLIT`:
+  every edge bounding a split face (`is_arm_split`) is dropped, so no line marks the axis between
+  the two caps. One `HatchRegion` per body (`CutBody::body`) holds both caps at the body's angle;
+  a face flush with either plane is filled even-odd as for a stepped run, its boundary turned with
+  the piece and clipped to its half of the view (`Wedge::half`, `clipped_to`). `SectionLines::arm`
+  keeps a `CutArm` (the axis point, the first plane's direction away from it, the second plane's
+  and its look) for the cutting line.
 - `hatch_lines(region, placed)` works on the sheet: lines at the region's angle `HATCH_SPACING`
   (2.5 mm) apart on the sheet whatever the scale (fewer, wider apart, past `MOST_HATCH_LINES`),
   each scan line cut even-odd against the boundary segments (half-open crossings, so a vertex
@@ -692,8 +732,13 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   where its boundary crosses the parent (clamped to the parent's extent; a step to the same plane
   makes no turn), with `CUTTING_OVERSHOOT` past each end; `turn_strokes` draws it thick for
   `CUTTING_END` (at most half the segment) at both ends of every segment, so at its ends and both
-  sides of every change of direction, with an arrow and letter at each end. `CuttingLine::chain` is
-  the polyline (two points but for a stepped line) and `ends` the thick strokes. A section whose
+  sides of every change of direction, with an arrow and letter at each end. An aligned section's
+  line (`bent_chain`, `SheetCut::arm`) runs from `CUTTING_OVERSHOOT` past where the first plane's
+  half leaves the parent's extent to the axis and on along the second plane to the same overshoot
+  past the extent (`box_exit`), thick at both ends and both sides of the bend (`turn_strokes`),
+  the arrow at the first end pointing along the section's look and at the second along the second
+  plane's. `CuttingLine::chain` is the polyline (two points but for a stepped or aligned line) and
+  `ends` the thick strokes. A section whose
   parent is not on the sheet (or not yet worked out) is in `SheetPlan::unmarked`.
 - `cuts` also carries each finished auxiliary view's face plane by its letter (the letter pool is
   shared, so keys never clash; `cutting_lines` reads only sections'). An auxiliary view whose parent
@@ -784,7 +829,13 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   range, `centre`, naming a missing parameter, not `MIN_STEP_SPACING` past the one kept before it,
   or past `MAX_SECTION_STEPS`; with none left the section is full, reported. A record with both
   `half` and `steps` keeps the half and drops the steps, reported. The corpus holds
-  `stepped-sections`.
+  `stepped-sections`. An aligned section writes `aligned` (`arm` and `turn` keys, `angle` as
+  `degrees` for a plain number or `expression` in stored text, `at` only when not through the
+  centre), a field written only for one, so an older reader draws a full section. Loading makes an
+  unreadable `aligned` a full section, an unknown arm `high`, an unknown turn `away`, an unusable
+  `at` the centre and an angle that does not read, is plain and outside 0° to 180°, or names a
+  missing parameter `DEFAULT_ARM_ANGLE`, each reported; a record with `aligned` and `half` or
+  `steps` drops the alignment, reported. The corpus holds `aligned-sections`.
 - `details`: a detail is `letter`, `parent` (`standard` with a view key, or `section` with a
   letter), `centre` as two numbers, `radius` and `scale` (`enlarged` or `ratio`). Loading takes the
   letters the sections left (a repeated or unusable letter takes the next free one), leaves out
@@ -853,7 +904,7 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   real size from the same `SheetPlan` the app shows, so views placed by hand are written where the
   sheet shows them: view pieces on `Layer::Visible` and `Layer::Hidden`, hatch lines
   (`drawn_hatching`, clipped to a detail's circle and broken round the values) on
-  `Layer::Hatching`, cutting chain lines on `Layer::Cutting` (a stepped one a polyline) with their thick ends on `Visible`,
+  `Layer::Hatching`, cutting chain lines on `Layer::Cutting` (a stepped or aligned one a polyline) with their thick ends on `Visible`,
   frame, marks (arrows included), title block and revision table on `Layer::Frame`, and the plan's
   annotations on `Layer::Annotation` ("Annotations", 0.25 mm): a dimension as one
   `Shape::Dimension` (a DXF `DIMENSION` with its own block, a `CylinderDiameter` a rotated linear
@@ -923,15 +974,21 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   several, not flat, seen face on by the parent, or the face it already cuts), Through Centre or
   Offset (switching takes the plane's current place from its reference) with a Distance value field
   (units and parameters, the value kept), Look the other way and Half section (checkboxes on one
-  wrapped line, so a full section's rows are no taller than before), and Stepped and Delete on
-  the section's name line (`drawing_section_steps.rs`; a third checkbox would wrap the other
-  line), Half section and Stepped each disabled while the other is ticked, with the reason on
-  hover; a stepped section adds per step a Step N line with Remove step N and a grid of Step at
+  wrapped line, so a full section's rows are no taller than before), and Stepped, Aligned and
+  Delete on the section's name line (`drawing_section_steps.rs`, `drawing_section_arms.rs`; a
+  third checkbox would wrap the other line; the name line itself wraps only on a panel too narrow
+  for it), Half section, Stepped and Aligned each disabled while another is ticked, with the
+  reason on hover; a stepped section adds per step a Step N line with Remove step N and a grid of Step at
   (`length_row`, `step_at_field_id`) and Plane at (`expression_row`, `step_plane_field_id`, the
   expression kept), and Add a step (disabled at `MAX_SECTION_STEPS`). Ticking Stepped makes one
   step at the middle of the finished view along the step axis with the plane's current place
   (`Stepping`), Add a step one halfway from the last to the view's far side with the last's
-  offset; removing the only step makes the section full; a half section adds
+  offset; removing the only step makes the section full; an aligned section adds a grid
+  (`arm_rows`): Axis through (Centre, Offset: switching takes the axis's current place from the
+  finished view, `Arming`) and Axis at (`length_row`, `arm_axis_field_id`), Second plane (the
+  sides, named as a half section's cut half), Turns (Away, Toward) and Angle (`expression_row` of
+  angle, `arm_angle_field_id`, the expression kept; an angle the document refuses is a failure
+  notice); a half section adds
   a second grid (`half_rows`): Symmetry line (Vertical, Horizontal; turning it puts the line back
   through the centre), Cut half (Right and Left, or Upper and Lower, `CutHalf::name`), Line through
   (Centre, Offset: switching takes the line's current place from the finished view) and Line at
