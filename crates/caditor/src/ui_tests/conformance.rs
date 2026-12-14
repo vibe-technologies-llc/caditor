@@ -1,10 +1,11 @@
 use egui::{Key, Modifiers, Pos2, Rect, accesskit::Role};
 
-use super::{Harness, feature_named};
+use super::{Harness, drawing_crops::cropped_top_view_picked, feature_named};
 use crate::{
     commands::{Command, ViewTurn},
     model::Action,
     preferences::{PreferenceChange, PreferencesCommand, PreferencesTab},
+    sheet_crops::CropHandle,
 };
 
 const LEAST_TARGET: f32 = 24.0;
@@ -288,6 +289,39 @@ fn every_control_on_every_screen_has_a_name_a_screen_reader_can_speak() {
             unnamed.is_empty(),
             "{name} has unnamed controls: {unnamed:#?}"
         );
+    }
+}
+
+#[test]
+fn the_crop_handles_of_a_picked_view_are_named_and_24_points_either_way() {
+    let mut harness = cropped_top_view_picked();
+
+    harness.context.enable_accesskit();
+    harness.frame();
+    harness.frame();
+
+    let handles: Vec<Target> = targets(&harness)
+        .into_iter()
+        .filter(|target| target.name.contains("of the crop of the top view"))
+        .collect();
+
+    assert_eq!(handles.len(), CropHandle::ALL.len(), "{handles:#?}");
+
+    for handle in &handles {
+        assert!(!is_undersized(handle.rect), "{handle:#?}");
+    }
+    for scale in [1.0, 2.0] {
+        harness.perform(Action::Preferences(PreferencesCommand::Change(
+            PreferenceChange::Scale(scale),
+        )));
+        harness.frame();
+        harness.frame();
+
+        let failures = undersized_with_others_near(&harness);
+        let unnamed = unnamed_controls(&harness);
+
+        assert!(failures.is_empty(), "at {scale}: {failures:#?}");
+        assert!(unnamed.is_empty(), "at {scale}: {unnamed:#?}");
     }
 }
 

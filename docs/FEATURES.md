@@ -191,8 +191,7 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   principal or datum planes, whole and partial auxiliary views square to a flat face and rectangular crops: section planes
   through a face or offset along the parent's own axes, stepped (offset) and aligned sections,
   broken-out sections, half sections dividing along a line the user picks on the part rather than
-  a vertical or horizontal line of the view, broken views shortening a long part, crops to a drawn outline other than a rectangle and a crop's sides dragged on the sheet
-  (today typed in the panel), several sheets per drawing, a title block whose cells the user lays
+  a vertical or horizontal line of the view, broken views shortening a long part, crops to a drawn outline other than a rectangle, several sheets per drawing, a title block whose cells the user lays
   out, and section hatching chosen per material (today one 45° pattern,
   alternating direction per cut body).
 - [medium · hard] Annotations beyond dimensions, baseline and ordinate sets, notes, centre marks,

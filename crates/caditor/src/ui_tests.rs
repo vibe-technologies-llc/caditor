@@ -83,6 +83,7 @@ mod dimension_labels;
 mod display_styles;
 mod draft;
 mod drawing_auxiliaries;
+mod drawing_crops;
 mod drawing_import;
 mod drawing_marks;
 mod drawing_revisions;

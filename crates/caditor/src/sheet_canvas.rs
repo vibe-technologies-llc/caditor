@@ -3,29 +3,33 @@ use std::{borrow::Cow, f64::consts::TAU};
 use caditor_document::{
     Annotation, DimensionSetKind, Drawing, DrawnView, EditError, LinePick, MAX_DETAIL_EXTENT,
     MIN_DETAIL_RADIUS, PlacedView, SheetAnnotation, SheetMark, SheetPlan, SheetText, TextAnchor,
-    Transaction, ValueGaps, ValuePlaces, ViewLines, ViewMovement, drawn_break_lines,
+    Transaction, ValueGaps, ValuePlaces, ViewCrop, ViewLines, ViewMovement, drawn_break_lines,
     drawn_hatching, drawn_symmetry_line, seen_line,
 };
 use caditor_geometry::{Aabb2, Point2, Vector2};
 use caditor_kernel::{Curve2, Interval, ViewPiece, Visibility};
 use egui::{
     Align2, Color32, CursorIcon, Event, EventFilter, FontId, Key, Modifiers, Painter, Pos2, Rect,
-    Response, Sense, Shape, Stroke, StrokeKind, Ui, Vec2, emath::Rot2, epaint::TextShape, vec2,
+    Response, Role, Sense, Shape, Stroke, StrokeKind, Ui, Vec2, WidgetInfo, accesskit::Live,
+    emath::Rot2, epaint::TextShape, vec2,
 };
 
 use crate::{
     appearance::{self, Tokens},
+    canvas,
+    canvas_guidance::{self, PointerLabel},
     commands::{self, Command, Keymap},
-    drawings_panel::plan_holding,
+    drawings_panel::{CHANGE_CROP, plan_holding},
     icons,
     model::{Action, Model, Notice},
+    sheet_crops::{self, CropHandle, CropLimit, CropPreview, HeldCrop},
     sheet_tools::{
         self, BASELINE_TOOL, CALLOUT_TOOL, CENTRE_MARKS, CENTRE_TOOL, Clicked, DELETE_CALLOUT,
         DELETE_CENTRE_MARK, DELETE_DIMENSION, DELETE_NOTE, DELETE_SET, DIMENSION_TOOL,
         MOVE_CALLOUT, MOVE_DIMENSION, MOVE_NOTE, MOVE_SET, NOTE_TOOL, ORDINATE_TOOL, SheetTool,
         ToolContext, ToolRow,
     },
-    sheet_views::SheetViews,
+    sheet_views::{SheetViews, ViewState},
     widgets,
 };
 
@@ -43,6 +47,7 @@ pub const MOVE_VIEW: &str = "Move drawing view";
 pub const RESET_VIEW: &str = "Reset view position";
 pub const MOVE_CIRCLE: &str = "Move detail circle";
 pub const RESIZE_CIRCLE: &str = "Resize detail circle";
+const CROP_HELD: &str = "crop held";
 pub const MOVE_LEFT: &str = "Move the picked view left";
 pub const MOVE_RIGHT: &str = "Move the picked view right";
 pub const MOVE_UP: &str = "Move the picked view up";
@@ -69,11 +74,12 @@ pub const ONLY_UP_AND_DOWN: &str =
 pub const ONLY_ACROSS: &str = "A side view moves only across, in line with the front view";
 pub const SHEET_HOVER: &str = "Drag a view to move it (a top or side view only along its line \
                                with the front), a detail circle to move it or its rim to resize \
-                               it, or the paper to move the sheet; pinch or Ctrl and scroll to \
-                               zoom. With the sheet focused, a click picks a view, dimension or \
-                               note, the arrow keys move what is picked (Shift for larger steps) \
-                               or else the sheet, Delete removes a picked dimension or note, and \
-                               Escape lets it go";
+                               it, a picked cropped view's handles to move the sides of its crop, \
+                               or the paper to move the sheet; Escape during a drag puts it back. \
+                               Pinch or Ctrl and scroll to zoom. With the sheet focused, a click \
+                               picks a view, dimension or note, the arrow keys move what is \
+                               picked (Shift for larger steps) or else the sheet, Delete removes \
+                               a picked dimension or note, and Escape lets it go";
 const CAP_HEIGHT: f32 = 0.727;
 const SMALLEST_TEXT: f32 = 4.0;
 const DESCENT: f32 = 0.21;
@@ -98,6 +104,9 @@ const FAR_NUDGE: f64 = 10.0;
 const BROKEN_DASH: f32 = 3.0;
 const BROKEN_GAP: f32 = 2.0;
 const PICKED_EDGE_WIDTH: f32 = 3.0;
+const HANDLE_TARGET: f32 = 24.0;
+const HANDLE_SIZE: f32 = 8.0;
+const HELD_HANDLE_SIZE: f32 = 11.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SheetCamera {
@@ -179,6 +188,10 @@ impl Mapping {
     fn reach(&self) -> f64 {
         f64::from(GRIP_REACH / self.scale)
     }
+
+    fn handle_reach(&self) -> f64 {
+        f64::from(HANDLE_TARGET / 2.0 / self.scale)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -186,6 +199,7 @@ pub enum Grip {
     View(DrawnView),
     Centre(char),
     Rim(char),
+    Crop(DrawnView, CropHandle),
     Annotation(Annotation),
 }
 
@@ -195,6 +209,7 @@ impl Grip {
             Self::View(_) => MOVE_VIEW,
             Self::Centre(_) => MOVE_CIRCLE,
             Self::Rim(_) => RESIZE_CIRCLE,
+            Self::Crop(..) => CHANGE_CROP,
             Self::Annotation(Annotation::Dimension(_)) => MOVE_DIMENSION,
             Self::Annotation(Annotation::Note(_)) => MOVE_NOTE,
             Self::Annotation(Annotation::Callout(_)) => MOVE_CALLOUT,
@@ -211,6 +226,7 @@ impl Grip {
         match (self, held) {
             (Self::Annotation(Annotation::Centre(_)), _) => CursorIcon::PointingHand,
             (Self::Rim(_), _) => CursorIcon::ResizeNwSe,
+            (Self::Crop(_, handle), _) => handle.cursor(),
             (_, true) => CursorIcon::Grabbing,
             (_, false) => CursorIcon::Grab,
         }
@@ -237,6 +253,8 @@ pub struct SheetCanvas {
     id: Option<egui::Id>,
     delete_pending: bool,
     held_values: ValuePlaces,
+    drag_cancelled: bool,
+    crop_preview: Option<CropPreview>,
 }
 
 impl SheetCanvas {
@@ -277,6 +295,11 @@ impl SheetCanvas {
     }
 
     pub fn let_go(&mut self) -> bool {
+        if self.drag.take().is_some() {
+            self.drag_cancelled = true;
+            self.crop_preview = None;
+            return true;
+        }
         if let Some(tool) = self.tool.as_mut() {
             if !tool.step_back() {
                 self.tool = None;
@@ -298,7 +321,20 @@ impl SheetCanvas {
     }
 
     fn holds_escape(&self) -> bool {
-        self.tool.is_some() || self.picked_annotation.is_some() || self.picked.is_some()
+        self.drag.is_some()
+            || self.tool.is_some()
+            || self.picked_annotation.is_some()
+            || self.picked.is_some()
+    }
+
+    #[cfg(test)]
+    pub fn is_dragging(&self) -> bool {
+        self.drag.is_some()
+    }
+
+    #[cfg(test)]
+    pub fn previewed_crop(&self) -> Option<ViewCrop> {
+        self.crop_preview.as_ref().map(CropPreview::crop)
     }
 
     #[cfg(test)]
@@ -337,7 +373,70 @@ fn view_at(plan: &SheetPlan, point: Point2, reach: f64) -> Option<DrawnView> {
         .map(|placed| placed.view)
 }
 
-fn grip_at(drawing: &Drawing, plan: &SheetPlan, point: Point2, reach: f64) -> Option<Grip> {
+struct CropHandles {
+    view: DrawnView,
+    placed: PlacedView,
+    crop: ViewCrop,
+    handles: Vec<(CropHandle, Point2)>,
+}
+
+fn crop_handles(
+    drawing: &Drawing,
+    plan: &SheetPlan,
+    picked: Option<DrawnView>,
+    points_per_mm: f32,
+) -> Option<CropHandles> {
+    let view = picked?;
+    let crop = drawing.crop(view)?;
+    let placed = *plan.placed(view)?;
+
+    let size = (crop.max - crop.min) * placed.scale * f64::from(points_per_mm);
+    let least = f64::from(2.0 * HANDLE_TARGET);
+
+    let handles = CropHandle::ALL
+        .into_iter()
+        .filter(|handle| handle.fits(size, least))
+        .map(|handle| (handle, placed.on_sheet(handle.at(crop))))
+        .collect();
+    Some(CropHandles {
+        view,
+        placed,
+        crop,
+        handles,
+    })
+}
+
+fn crop_handle_at(
+    drawing: &Drawing,
+    plan: &SheetPlan,
+    point: Point2,
+    mapping: &Mapping,
+    picked: Option<DrawnView>,
+) -> Option<Grip> {
+    let shown = crop_handles(drawing, plan, picked, mapping.scale)?;
+    let reach = mapping.handle_reach();
+
+    shown
+        .handles
+        .iter()
+        .map(|(handle, at)| (*handle, (point - *at).abs()))
+        .filter(|(_, off)| off.x <= reach && off.y <= reach)
+        .min_by(|(_, one), (_, other)| one.max_element().total_cmp(&other.max_element()))
+        .map(|(handle, _)| Grip::Crop(shown.view, handle))
+}
+
+fn grip_at(
+    drawing: &Drawing,
+    plan: &SheetPlan,
+    point: Point2,
+    mapping: &Mapping,
+    picked: Option<DrawnView>,
+) -> Option<Grip> {
+    let reach = mapping.reach();
+
+    if let Some(handle) = crop_handle_at(drawing, plan, point, mapping, picked) {
+        return Some(handle);
+    }
     if let Some(annotation) = plan.annotation_at(point, reach) {
         return Some(Grip::Annotation(annotation));
     }
@@ -365,6 +464,20 @@ fn grip_at(drawing: &Drawing, plan: &SheetPlan, point: Point2, reach: f64) -> Op
         .or_else(|| view_at(plan, point, reach).map(Grip::View))
 }
 
+fn held_crop(drag: SheetDrag, plan: &SheetPlan, drawing: &Drawing) -> Option<HeldCrop> {
+    let Grip::Crop(view, handle) = drag.grip else {
+        return None;
+    };
+    let placed = plan.placed(view)?;
+    let crop = drawing.crop(view)?;
+
+    Some(sheet_crops::dragged_crop(
+        crop,
+        handle,
+        (drag.to - drag.from) / placed.scale,
+    ))
+}
+
 fn dragged(drag: SheetDrag, plan: &SheetPlan, drawing: &mut Drawing) {
     let letter = match drag.grip {
         Grip::View(view) => {
@@ -373,6 +486,12 @@ fn dragged(drag: SheetDrag, plan: &SheetPlan, drawing: &mut Drawing) {
         }
         Grip::Annotation(annotation) => {
             plan.moved_annotation(drawing, annotation, drag.to - drag.from);
+            return;
+        }
+        Grip::Crop(view, _) => {
+            if let Some(held) = held_crop(drag, plan, drawing) {
+                drawing.crops.insert(view, held.crop);
+            }
             return;
         }
         Grip::Centre(letter) | Grip::Rim(letter) => letter,
@@ -398,7 +517,7 @@ fn dragged(drag: SheetDrag, plan: &SheetPlan, drawing: &mut Drawing) {
             detail.radius =
                 (detail.radius + grown / parent.scale).clamp(MIN_DETAIL_RADIUS, MAX_DETAIL_EXTENT);
         }
-        Grip::Centre(_) | Grip::View(_) | Grip::Annotation(_) => {
+        Grip::Centre(_) | Grip::View(_) | Grip::Crop(..) | Grip::Annotation(_) => {
             let moved = detail.centre + (drag.to - drag.from) / parent.scale;
 
             detail.centre = moved.clamp(-largest, largest);
@@ -490,16 +609,30 @@ fn dropped(context: &SheetContext<'_>, drag: SheetDrag, actions: &mut Vec<Action
     if (drag.to - drag.from).length() <= f64::EPSILON {
         return;
     }
-    apply_or_say(
-        context.model.document().changing_drawing(
-            context.drawing.id,
-            drag.grip.label(),
-            |changed| {
-                dragged(drag, context.plan, changed);
-            },
-        ),
-        actions,
-    );
+
+    let held = held_crop(drag, context.plan, context.drawing);
+    let unchanged = match drag.grip {
+        Grip::Crop(view, _) => {
+            held.is_none_or(|held| Some(held.crop) == context.drawing.crop(view))
+        }
+        Grip::View(_) | Grip::Centre(_) | Grip::Rim(_) | Grip::Annotation(_) => false,
+    };
+
+    if !unchanged {
+        apply_or_say(
+            context.model.document().changing_drawing(
+                context.drawing.id,
+                drag.grip.label(),
+                |changed| {
+                    dragged(drag, context.plan, changed);
+                },
+            ),
+            actions,
+        );
+    }
+    if let Some(limit) = held.and_then(|held| held.limit) {
+        actions.push(Action::Inform(Notice::warning(limit.words())));
+    }
 }
 
 fn move_buttons(
@@ -957,20 +1090,51 @@ impl Paint<'_> {
             self.painter
                 .rect_stroke(rect, 0.0, stroke, StrokeKind::Outside);
         } else {
-            let corners = [
-                rect.left_top(),
-                rect.right_top(),
-                rect.right_bottom(),
-                rect.left_bottom(),
-                rect.left_top(),
-            ];
+            self.dashed_rect(rect, stroke);
+        }
+    }
 
-            self.painter.extend(Shape::dashed_line(
-                &corners,
-                stroke,
-                OUTLINE_DASH,
-                OUTLINE_SPACE,
-            ));
+    fn dashed_rect(&self, rect: Rect, stroke: Stroke) {
+        let corners = [
+            rect.left_top(),
+            rect.right_top(),
+            rect.right_bottom(),
+            rect.left_bottom(),
+            rect.left_top(),
+        ];
+
+        self.painter.extend(Shape::dashed_line(
+            &corners,
+            stroke,
+            OUTLINE_DASH,
+            OUTLINE_SPACE,
+        ));
+    }
+
+    fn crop(&self, shown: &CropHandles, held: Option<CropHandle>) {
+        let (mapping, tokens) = (self.mapping, self.tokens);
+        let corner = |point: Point2| mapping.screen(shown.placed.on_sheet(point));
+
+        self.dashed_rect(
+            Rect::from_two_pos(corner(shown.crop.min), corner(shown.crop.max)),
+            Stroke::new(THIN_WIDTH, tokens.accent_text),
+        );
+        for (handle, at) in &shown.handles {
+            let is_held = held == Some(*handle);
+            let (size, fill) = if is_held {
+                (HELD_HANDLE_SIZE, tokens.accent_text)
+            } else {
+                (HANDLE_SIZE, tokens.raised)
+            };
+            let square = Rect::from_center_size(mapping.screen(*at), Vec2::splat(size));
+
+            self.painter.rect_filled(square, 0.0, fill);
+            self.painter.rect_stroke(
+                square,
+                0.0,
+                Stroke::new(THIN_WIDTH, tokens.accent_text),
+                StrokeKind::Inside,
+            );
         }
     }
 
@@ -996,6 +1160,7 @@ impl Paint<'_> {
                     self.circle(centre, radius);
                 }
             }
+            Grip::Crop(..) => {}
             Grip::Annotation(annotation) => {
                 if let Some(bounds) = plan.annotation_bounds(annotation) {
                     self.annotation_outline(bounds, false);
@@ -1200,10 +1365,10 @@ pub fn canvas(
     let plan = context.plan;
     let tokens = appearance::tokens(ui);
 
-    if canvas
-        .picked
-        .is_some_and(|view| plan.placed(view).is_none())
-    {
+    if canvas.picked.is_some_and(|view| {
+        plan.placed(view).is_none()
+            && !matches!(context.views.views.get(&view), Some(ViewState::Working))
+    }) {
         canvas.picked = None;
     }
     if canvas
@@ -1244,8 +1409,9 @@ pub fn canvas(
             .input(|input| input.pointer.press_origin())
             .map(|pressed| mapping.sheet(pressed));
 
+        canvas.drag_cancelled = false;
         canvas.drag = from.filter(|_| !placing).and_then(|from| {
-            let grip = grip_at(context.drawing, plan, from, mapping.reach())
+            let grip = grip_at(context.drawing, plan, from, &mapping, canvas.picked)
                 .filter(|grip| grip.moves())?;
             Some(SheetDrag {
                 grip,
@@ -1263,7 +1429,7 @@ pub fn canvas(
         }
         response.request_focus();
     }
-    if response.dragged() && !placing {
+    if response.dragged() && !placing && !canvas.drag_cancelled {
         match (canvas.drag.as_mut(), response.interact_pointer_pos()) {
             (Some(drag), Some(pointer)) => drag.to = mapping.sheet(pointer),
             (Some(_), None) => {}
@@ -1274,7 +1440,7 @@ pub fn canvas(
             }
         }
     }
-    if response.drag_stopped() {
+    if response.drag_stopped() && !std::mem::take(&mut canvas.drag_cancelled) {
         if let Some(drag) = canvas.drag.take() {
             dropped(context, drag, actions);
         } else if placing && let Some(pointer) = response.interact_pointer_pos() {
@@ -1361,6 +1527,18 @@ pub fn canvas(
             Cow::Borrowed(plan)
         }
     };
+    let crop_drag = canvas
+        .drag
+        .and_then(|drag| Some((drag.grip, held_crop(drag, plan, context.drawing)?)));
+    let painted_views = match crop_drag {
+        Some((Grip::Crop(view, _), held)) => {
+            sheet_crops::previewed(&mut canvas.crop_preview, context.views, view, held.crop)
+        }
+        _ => {
+            canvas.crop_preview = None;
+            None
+        }
+    };
     let painter = ui.painter_at(rect);
 
     let paint = Paint {
@@ -1369,7 +1547,11 @@ pub fn canvas(
         tokens: &tokens,
     };
 
-    paint.plan(&shown_plan, context.views, context.drawing.hidden_lines);
+    paint.plan(
+        &shown_plan,
+        painted_views.as_ref().unwrap_or(context.views),
+        context.drawing.hidden_lines,
+    );
 
     if let Some(placed) = canvas.picked.and_then(|view| shown_plan.placed(view)) {
         paint.outline(placed, true);
@@ -1401,20 +1583,71 @@ pub fn canvas(
     } else {
         let hovered = match canvas.drag {
             Some(drag) => Some(drag.grip),
-            None => pointer
-                .and_then(|pointer| grip_at(&shown_drawing, &shown_plan, pointer, mapping.reach())),
+            None => pointer.and_then(|pointer| {
+                grip_at(
+                    &shown_drawing,
+                    &shown_plan,
+                    pointer,
+                    &mapping,
+                    canvas.picked,
+                )
+            }),
         };
 
         if let Some(grip) = hovered {
             paint.grip(grip, &shown_drawing, &shown_plan, canvas.picked);
             ui.ctx().set_cursor_icon(grip.cursor(canvas.drag.is_some()));
         }
+        if let Some(shown) = crop_handles(&shown_drawing, &shown_plan, canvas.picked, scale) {
+            let held = match hovered {
+                Some(Grip::Crop(_, handle)) => Some(handle),
+                _ => None,
+            };
+
+            paint.crop(&shown, held);
+            name_crop_handles(ui, response.id, &mapping, &shown);
+        }
+    }
+
+    let warning = crop_drag
+        .and_then(|(_, held)| held.limit)
+        .map(CropLimit::words)
+        .or_else(|| canvas.crop_preview.as_ref().and_then(CropPreview::warning));
+
+    if let Some(words) = warning
+        && let Some(at) = ui.input(|input| input.pointer.latest_pos())
+    {
+        let colour = canvas::chrome(ui.ctx()).warning;
+
+        canvas_guidance::paint_beside_pointer(
+            ui,
+            at,
+            rect,
+            vec![PointerLabel::new(CROP_HELD, words, colour).live(Live::Polite)],
+        );
     }
     menu(&response, canvas, context, actions);
     if response.has_focus() {
         widgets::paint_focus_ring(ui, rect);
     }
     canvas.mapping = Some(mapping);
+}
+
+fn name_crop_handles(ui: &Ui, sheet: egui::Id, mapping: &Mapping, shown: &CropHandles) {
+    for (handle, at) in &shown.handles {
+        let centre = mapping.screen(*at);
+
+        if !mapping.rect.contains(centre) {
+            continue;
+        }
+
+        let target = Rect::from_center_size(centre, Vec2::splat(HANDLE_TARGET));
+        let id = sheet.with(("crop handle", shown.view, *handle));
+        let spoken = handle.spoken(shown.view);
+
+        ui.interact(target, id, Sense::hover())
+            .widget_info(|| WidgetInfo::labeled(Role::Button, true, &spoken));
+    }
 }
 
 fn set_finished(

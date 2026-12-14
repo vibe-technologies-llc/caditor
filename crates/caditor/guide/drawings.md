@@ -135,6 +135,7 @@ again. Exports write the break lines thin on a layer of their own, **Break lines
 
 Each view stands where the drawing lays it out until it is dragged on the sheet, in the panel's
 preview or in the sheet view. Dropping a view places it there, and each drop can be undone.
+Pressing Escape before letting go puts back whatever is being dragged.
 
 - The top, right and left views stay lined up with the front view: the top view moves only up and
   down, the right and left views only across. Dragging the front view carries them with it.
@@ -169,6 +170,16 @@ is not cropped; crop the view it enlarges instead.
   length.
 - **Remove the crop of the … view** (or {command:model.drawing_uncrop} for the picked view) draws
   it whole again. Each change can be undone.
+
+The crop can also be dragged on the sheet. Click a cropped view to pick it: its rectangle shows
+dashed, with a square handle on each corner and on each side long enough to hold one. Drag a side's
+handle to move that side, or a corner's to move both its sides; the view's lines are cut to the
+new rectangle as you drag, and the view stays where it is until you let go, when it takes the size
+of what it keeps. Nothing snaps. The sides cannot come closer than 0.01 mm, nor run past the
+largest model size: the rectangle stops there and a note beside the pointer says so, as does a
+notice after the drop. Each drag is one change that can be undone, and Escape before
+letting go puts the crop back. The side fields above remain the way to set a crop from the
+keyboard or to an exact length.
 
 Lines crossing the rectangle stop exactly on its sides, curves included, and a section's hatching
 stops on them too; no border is drawn round the view. The view takes the size of what it keeps,

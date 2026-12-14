@@ -860,7 +860,7 @@ fn renaming_selects_the_name_keeps_a_refused_one_and_the_sheet_reads_its_zoom() 
     assert_eq!(harness.button_enabled(NEW), Some(false));
 }
 
-fn drawn_plate_in_view() -> Harness {
+pub(super) fn drawn_plate_in_view() -> Harness {
     let mut harness = Harness::new();
 
     extruded_plate(&mut harness);

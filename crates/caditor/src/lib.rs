@@ -218,6 +218,7 @@ mod selection_sets;
 mod shape_modes;
 mod shapes;
 mod sheet_canvas;
+mod sheet_crops;
 mod sheet_export;
 mod sheet_tools;
 mod sheet_views;

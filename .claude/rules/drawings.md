@@ -34,12 +34,14 @@ paths:
   - "crates/caditor/src/drawing_sets.rs"
   - "crates/caditor/src/sheet_views.rs"
   - "crates/caditor/src/sheet_canvas.rs"
+  - "crates/caditor/src/sheet_crops.rs"
   - "crates/caditor/src/sheet_export.rs"
   - "crates/caditor/src/sheet_tools.rs"
   - "crates/caditor/src/ui_tests/drawings.rs"
   - "crates/caditor/src/ui_tests/drawing_marks.rs"
   - "crates/caditor/src/ui_tests/drawing_revisions.rs"
   - "crates/caditor/src/ui_tests/drawing_auxiliaries.rs"
+  - "crates/caditor/src/ui_tests/drawing_crops.rs"
   - "crates/caditor/src/ui_tests/drawing_sets.rs"
   - "crates/caditor/guide/drawings.md"
 ---
@@ -874,6 +876,25 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   circle, and Crop this view and Remove the crop of this view (`DrawingCrop`, `DrawingUncrop`,
   palette and Model menu) do the same for the picked view: refused with no view picked, on a detail
   (`DetailNotCropped`), when already cropped or when not cropped.
+- Crop handles (`sheet_crops.rs`): the picked view, when cropped, shows its crop rectangle dashed in
+  `accent_text` with a square handle on each corner and side (`CropHandle`, `HANDLE_SIZE` points,
+  paper filled; the one hovered or dragged larger and filled in `accent_text`, so it never differs
+  by colour alone). A side's handle is left out when that side is shorter than two targets on
+  screen, so no side's target overlaps a corner's. Each handle is a `HANDLE_TARGET` (24 point)
+  square, hit before any annotation, grip or view (`crop_handle_at`, the nearest within reach), and
+  is a hover-only accessible node named for what it moves ("Top left corner of the crop of the top
+  view: drag it to move it", `name_crop_handles`) that takes no click or drag from the canvas. A
+  drag moves the handle's sides by the pointer's motion in the view's model lengths
+  (`dragged_crop`), snapping to nothing, each side held at `MIN_CROP_SIZE` from the other
+  (`apart_below`, `apart_above`: exactly usable after rounding) and within `MAX_DETAIL_EXTENT`;
+  while held, `CropLimit::words` stand beside the pointer (`canvas_guidance::paint_beside_pointer`,
+  a polite live region) and the drop posts them as a warning notice. While dragged, the view keeps
+  where it stands and its lines are clipped to the dragged crop on the UI thread
+  (`sheet_crops::previewed`, kept in `CropPreview` until the crop changes; `cropped_view` of the
+  view's `measured()` lines, so the hidden lines are never redone), with `holds_nothing` beside the
+  pointer when nothing is left; the drop is one Change view crop, the label the panel's fields use,
+  and the view then takes the size of what it keeps as for a typed crop. A pick survives the view
+  being worked out again (`ViewState::Working`), so the handles come back after each drop.
 - `sheet_canvas.rs` paints the plan in theme tokens (paper `raised`, lines `text`, hidden lines
   and hatching `text_muted`, hidden dashed, cutting lines chained with thick ends; hatching broken
   round the plan's `value_gaps`, built once per frame), fitted to the
@@ -887,7 +908,9 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   parent's model lengths) or a view's box (the smallest one under the pointer). While it is held,
   the canvas lays out a copy of the drawing with the drag applied, so views, labels, cutting lines
   and circles move live; the drop is one `changing_drawing` (Move drawing view, Move detail
-  circle, Resize detail circle). Hovered grips are outlined dashed (a circle drawn heavier) in
+  circle, Resize detail circle, Change view crop). Escape during any drag puts it back
+  (`SheetCanvas::let_go` first drops the drag, marking it cancelled so the rest of the gesture
+  neither pans nor drops), the view or annotation staying picked. Hovered grips are outlined dashed (a circle drawn heavier) in
   `accent_text` with a grab or resize cursor; the picked view has a solid, heavier outline, so
   picked and hovered never differ by colour alone.
 - Annotations (`sheet_tools.rs`): Add a dimension and Add a note (icon buttons beside the move
@@ -965,7 +988,7 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   buttons above the canvas, which takes the rest. While it is shown the start card stays away
   (`ViewportState::cover`), the 3D view takes no keys, the panel replaces its preview with a note
   and Show the sheet in this panel, and the canvas is focused once. Escape (no dialog, no text
-  field) first lets a picked view go, then shows the model again; so do the command, both buttons,
+  field) first puts back a drag, then lets a picked view go, then shows the model again; so do the command, both buttons,
   closing the panel and editing a sketch.
 - The panel's Revisions rows (after Annotations, `drawing_revisions.rs`) list the revisions newest
   first like the table ("Revision B, 2026-12-14: Bore widened (approved by …)") with Change
