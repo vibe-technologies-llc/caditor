@@ -3,12 +3,12 @@ use std::{
     panic::{self, AssertUnwindSafe},
 };
 
-use caditor_expression::Dimension;
+use caditor_expression::{Dimension, EvalError, Expression};
 use caditor_geometry::{Aabb, Aabb2, Plane, Point2, Point3, Vector2, Vector3};
 use caditor_kernel::{
     BooleanError, BooleanOperation, EdgeId, Face, FaceId, FaceOrigin, HiddenLineError,
-    HiddenLineView, LINEAR_RESOLUTION, LinearExtent, MeshQuality, SamplingTolerance, Solid,
-    SweepError, ViewPiece, ViewSource, boolean, check_interrupt,
+    HiddenLineView, LINEAR_RESOLUTION, LinearExtent, MeshQuality, Profile, ProfileCurve,
+    SamplingTolerance, Solid, SweepError, ViewPiece, ViewSource, boolean, check_interrupt, extrude,
 };
 
 use crate::{
@@ -18,18 +18,21 @@ use crate::{
     drawing_auxiliaries::{FaceTrouble, attached_face},
     drawing_centres::CENTRE_OVERSHOOT,
     drawing_clearance::ValueGaps,
-    drawing_sheet::PlacedView,
+    drawing_sheet::{CutStep, PlacedView},
     drawing_views::{
         DrawingViewError, HatchRegion, SectionLines, SymmetryLine, ViewLines, lines_seen,
         scene_extent,
     },
     drawings::{
         AxisPlace, DrawnView, HalfSection, MAX_SECTION_OFFSET, SectionPlace, SectionPlane,
-        SectionView, StandardView, SymmetryAxis,
+        SectionStep, SectionView, StandardView, SymmetryAxis,
     },
     recompute::{Evaluation, FeatureResult, FeatureState},
     section::is_cut_face,
-    split::{HalfSpaceError, Heights, half_space_solid, heights, rectangle_solid},
+    split::{
+        HALF_SPACE_MARGIN, HALF_SPACE_REACH, HalfSpaceError, Heights, half_space_solid, heights,
+        rectangle_solid,
+    },
     tolerance,
     values::ParameterValues,
 };
@@ -38,6 +41,9 @@ pub const HATCH_SPACING: f64 = 2.5;
 pub const HATCH_ANGLES: [f64; 2] = [FRAC_PI_4, 3.0 * FRAC_PI_4];
 const MOST_HATCH_LINES: f64 = 2000.0;
 const SECTION_CUT: FeatureId = FeatureId::from_raw(u64::MAX - 64);
+const STEP_FRONT: u64 = 1;
+const STEP_ENDS: [u64; 2] = [2, 3];
+const FIRST_STEP_ENTITY: u64 = 16;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ResolvedPlace {
@@ -45,26 +51,73 @@ pub enum ResolvedPlace {
     Offset(f64),
 }
 
+enum OffsetTrouble {
+    Unevaluable(EvalError),
+    OutOfRange,
+}
+
+fn evaluated(offset: &Expression, values: &ParameterValues) -> Result<f64, OffsetTrouble> {
+    let millimetres = offset
+        .evaluate_as(Dimension::LENGTH, &|id| values.value(id))
+        .map_err(OffsetTrouble::Unevaluable)?;
+    if millimetres.is_finite() && millimetres.abs() <= MAX_SECTION_OFFSET {
+        Ok(millimetres)
+    } else {
+        Err(OffsetTrouble::OutOfRange)
+    }
+}
+
 impl SectionPlace {
     pub fn resolve(&self, values: &ParameterValues) -> Result<ResolvedPlace, DrawingViewError> {
         let Self::Offset(offset) = self else {
             return Ok(ResolvedPlace::Centre);
         };
-        let millimetres = offset
-            .evaluate_as(Dimension::LENGTH, &|id| values.value(id))
-            .map_err(DrawingViewError::Offset)?;
-        if millimetres.is_finite() && millimetres.abs() <= MAX_SECTION_OFFSET {
-            Ok(ResolvedPlace::Offset(millimetres))
-        } else {
-            Err(DrawingViewError::OffsetOutOfRange)
-        }
+        evaluated(offset, values)
+            .map(ResolvedPlace::Offset)
+            .map_err(|trouble| match trouble {
+                OffsetTrouble::Unevaluable(error) => DrawingViewError::Offset(error),
+                OffsetTrouble::OutOfRange => DrawingViewError::OffsetOutOfRange,
+            })
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ResolvedStep {
+    pub at: f64,
+    pub offset: f64,
+}
+
+fn resolved_steps(
+    steps: &[SectionStep],
+    values: &ParameterValues,
+) -> Result<Vec<ResolvedStep>, DrawingViewError> {
+    steps
+        .iter()
+        .zip(1..)
+        .map(|(step, number)| {
+            evaluated(&step.offset, values)
+                .map(|offset| ResolvedStep {
+                    at: step.at,
+                    offset,
+                })
+                .map_err(|trouble| match trouble {
+                    OffsetTrouble::Unevaluable(error) => DrawingViewError::StepOffset {
+                        step: number,
+                        error,
+                    },
+                    OffsetTrouble::OutOfRange => {
+                        DrawingViewError::StepOffsetOutOfRange { step: number }
+                    }
+                })
+        })
+        .collect()
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct ResolvedSection {
     pub reference: Plane,
     pub place: ResolvedPlace,
+    pub steps: Vec<ResolvedStep>,
 }
 
 impl ResolvedSection {
@@ -119,7 +172,27 @@ impl SectionView {
     pub fn principal_cut(&self, place: ResolvedPlace) -> Option<ResolvedSection> {
         let normal = self.plane.principal_normal()?;
         let reference = Plane::new(Point3::ZERO, normal)?;
-        Some(ResolvedSection { reference, place })
+        Some(ResolvedSection {
+            reference,
+            place,
+            steps: Vec::new(),
+        })
+    }
+
+    pub fn step_axis(&self, normal: Vector3) -> SymmetryAxis {
+        let (look, up) = self.look_and_up(normal);
+        let (parent_look, _) = self.parent.look_and_up();
+        let trace = parent_look.cross(normal);
+
+        HiddenLineView::new(look, up).map_or(SymmetryAxis::Vertical, |view| {
+            let frame = view.frame();
+
+            if trace.dot(frame.x_axis()).abs() >= trace.dot(frame.y_axis()).abs() {
+                SymmetryAxis::Vertical
+            } else {
+                SymmetryAxis::Horizontal
+            }
+        })
     }
 
     pub fn reference(
@@ -200,6 +273,7 @@ impl SectionView {
         Ok(ResolvedSection {
             reference: self.reference(document, evaluation)?,
             place: self.place.resolve(values)?,
+            steps: resolved_steps(self.extent.steps(), values)?,
         })
     }
 }
@@ -221,7 +295,7 @@ fn bodies_centre(solids: &[&Solid]) -> Option<Point3> {
 
 pub fn cutting_plane(
     section: &SectionView,
-    resolved: ResolvedSection,
+    resolved: &ResolvedSection,
     solids: &[&Solid],
 ) -> Result<Plane, DrawingViewError> {
     let (look, _) = resolved.look_and_up(section);
@@ -368,7 +442,29 @@ fn is_symmetry_face(face: &Face) -> bool {
     )
 }
 
-fn bounds_symmetry_face(piece: &ViewPiece, shown: &[&Solid]) -> bool {
+fn plane_entity(run: usize) -> u64 {
+    FIRST_STEP_ENTITY + 2 * run as u64
+}
+
+fn is_step_cap(face: &Face, run: usize) -> bool {
+    matches!(
+        face.origin(),
+        Some(FaceOrigin::Side { feature, entity })
+            if feature == SECTION_CUT.raw() && entity == plane_entity(run)
+    )
+}
+
+fn is_step_wall(face: &Face) -> bool {
+    matches!(
+        face.origin(),
+        Some(FaceOrigin::Side { feature, entity })
+            if feature == SECTION_CUT.raw()
+                && entity > FIRST_STEP_ENTITY
+                && (entity - FIRST_STEP_ENTITY) % 2 == 1
+    )
+}
+
+fn bounds_face(piece: &ViewPiece, shown: &[&Solid], dropped: fn(&Face) -> bool) -> bool {
     let ViewSource::Edge { solid, edge, .. } = piece.source else {
         return false;
     };
@@ -380,8 +476,239 @@ fn bounds_symmetry_face(piece: &ViewPiece, shown: &[&Solid]) -> bool {
             .iter()
             .filter_map(|coedge| solid.coedge_face(*coedge))
             .filter_map(|face| solid.face(face))
-            .any(is_symmetry_face)
+            .any(dropped)
     })
+}
+
+struct Steps {
+    axis: SymmetryAxis,
+    along: Vector3,
+    across: Vector3,
+    runs: Vec<Run>,
+    lines: Vec<CutStep>,
+}
+
+#[derive(Clone, Copy)]
+struct Run {
+    low: f64,
+    high: f64,
+    cutting: Plane,
+}
+
+fn steps_of(
+    section: &SectionView,
+    resolved: &ResolvedSection,
+    frame: &Plane,
+    cutting: &Plane,
+) -> Result<Option<Steps>, DrawingViewError> {
+    if resolved.steps.is_empty() {
+        return Ok(None);
+    }
+
+    let axis = section.step_axis(resolved.reference.normal());
+    let (along, across) = match axis {
+        SymmetryAxis::Vertical => (frame.x_axis(), frame.y_axis()),
+        SymmetryAxis::Horizontal => (frame.y_axis(), frame.x_axis()),
+    };
+    let no_look = || DrawingViewError::Lines(HiddenLineError::NoLookDirection);
+
+    let mut runs = Vec::new();
+    let mut lines = Vec::new();
+    let mut low = f64::NEG_INFINITY;
+    let mut current = *cutting;
+
+    for step in &resolved.steps {
+        let beyond = Plane::new(
+            resolved.reference.origin() + resolved.reference.normal() * step.offset,
+            cutting.normal(),
+        )
+        .ok_or_else(no_look)?;
+        let boundary = Plane::new(Point3::ZERO + along * step.at, along).ok_or_else(no_look)?;
+
+        runs.push(Run {
+            low,
+            high: step.at,
+            cutting: current,
+        });
+        lines.push(CutStep {
+            boundary,
+            cutting: beyond,
+        });
+        low = step.at;
+        current = beyond;
+    }
+    runs.push(Run {
+        low,
+        high: f64::INFINITY,
+        cutting: current,
+    });
+    Ok(Some(Steps {
+        axis,
+        along,
+        across,
+        runs,
+        lines,
+    }))
+}
+
+struct Reach {
+    along: (f64, f64),
+    across: (f64, f64),
+    depth: (f64, f64),
+    margin: f64,
+}
+
+fn reach(solid: &Solid, steps: &Steps, look: Vector3) -> Option<Reach> {
+    let bounds = solid.bounding_box()?;
+    let corners = bounds.corners();
+    let span = |direction: Vector3| {
+        corners
+            .iter()
+            .map(|corner| corner.dot(direction))
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), at| {
+                (low.min(at), high.max(at))
+            })
+    };
+
+    let reach = Reach {
+        along: span(steps.along),
+        across: span(steps.across),
+        depth: span(look),
+        margin: bounds.diagonal() * HALF_SPACE_REACH + HALF_SPACE_MARGIN,
+    };
+    let finite = [reach.along, reach.across, reach.depth]
+        .iter()
+        .all(|(low, high)| low.is_finite() && high.is_finite());
+    finite.then_some(reach)
+}
+
+#[derive(Clone, Copy)]
+struct StairRun {
+    low: f64,
+    high: f64,
+    depth: f64,
+    drawn: f64,
+    cutting: Plane,
+}
+
+fn stair_runs(steps: &Steps, reach: &Reach) -> Vec<StairRun> {
+    let (least, most) = reach.along;
+    let (front, back) = reach.depth;
+    let mut stair: Vec<StairRun> = Vec::new();
+
+    for run in steps
+        .runs
+        .iter()
+        .filter(|run| run.low < most && run.high > least)
+    {
+        let depth = run.cutting.origin().dot(run.cutting.normal());
+        let drawn = depth.clamp(front - reach.margin / 2.0, back + reach.margin / 2.0);
+
+        match stair.last_mut() {
+            Some(last) if (last.drawn - drawn).abs() <= LINEAR_RESOLUTION => last.high = run.high,
+            _ => stair.push(StairRun {
+                low: run.low,
+                high: run.high,
+                depth,
+                drawn,
+                cutting: run.cutting,
+            }),
+        }
+    }
+    stair
+}
+
+enum StepSide {
+    Removed,
+    Whole,
+    Cut(Reach, Vec<StairRun>),
+}
+
+fn stepped_side_of(solid: &Solid, steps: &Steps, look: Vector3) -> StepSide {
+    let Some(reach) = reach(solid, steps, look) else {
+        return StepSide::Removed;
+    };
+    let stair = stair_runs(steps, &reach);
+    let (front, back) = reach.depth;
+
+    if stair.is_empty()
+        || stair
+            .iter()
+            .all(|run| back <= run.depth + LINEAR_RESOLUTION)
+    {
+        StepSide::Removed
+    } else if stair
+        .iter()
+        .all(|run| front >= run.depth - LINEAR_RESOLUTION)
+    {
+        StepSide::Whole
+    } else {
+        StepSide::Cut(reach, stair)
+    }
+}
+
+fn stair_solid(
+    steps: &Steps,
+    reach: &Reach,
+    stair: &[StairRun],
+    look: Vector3,
+) -> Result<Solid, DrawingViewError> {
+    let frame = Plane::from_frame(Point3::ZERO, steps.across, steps.along)
+        .ok_or(DrawingViewError::Lines(HiddenLineError::NoLookDirection))?;
+    let lean = frame.y_axis().dot(look);
+    let at = |along: f64, depth: f64| Point2::new(along, depth * lean);
+
+    let front = reach.depth.0 - reach.margin;
+    let start = reach.along.0 - reach.margin;
+    let end = reach.along.1 + reach.margin;
+    let (Some(first), Some(last)) = (stair.first(), stair.last()) else {
+        return Err(space_error(HalfSpaceError::NoExtent));
+    };
+
+    let mut curves = vec![ProfileCurve::line(
+        STEP_ENDS[0],
+        at(start, front),
+        at(start, first.drawn),
+    )];
+
+    for (index, run) in stair.iter().enumerate() {
+        let from = if index == 0 { start } else { run.low };
+        let to = if index + 1 == stair.len() {
+            end
+        } else {
+            run.high
+        };
+
+        if let Some(previous) = index.checked_sub(1).and_then(|before| stair.get(before)) {
+            curves.push(ProfileCurve::line(
+                plane_entity(index) + 1,
+                at(from, previous.drawn),
+                at(from, run.drawn),
+            ));
+        }
+        curves.push(ProfileCurve::line(
+            plane_entity(index),
+            at(from, run.drawn),
+            at(to, run.drawn),
+        ));
+    }
+    curves.push(ProfileCurve::line(
+        STEP_ENDS[1],
+        at(end, last.drawn),
+        at(end, front),
+    ));
+    curves.push(ProfileCurve::line(
+        STEP_FRONT,
+        at(end, front),
+        at(start, front),
+    ));
+
+    let profile =
+        Profile::new(&curves).map_err(|error| space_error(HalfSpaceError::Profile(error)))?;
+    let extent = LinearExtent::new(reach.across.0 - reach.margin, reach.across.1 + reach.margin)
+        .map_err(|error| space_error(HalfSpaceError::Sweep(error)))?;
+    extrude(&frame, profile.regions(), extent, SECTION_CUT.raw())
+        .map_err(|error| space_error(HalfSpaceError::Sweep(error)))
 }
 
 fn on_cutting_plane(solid: &Solid, face: FaceId, cutting: &Plane) -> bool {
@@ -453,6 +780,91 @@ fn cut_face_edges(
     edges
 }
 
+fn within_run(segments: &[(Point2, Point2)], axis: SymmetryAxis, run: &StairRun) -> bool {
+    segments
+        .iter()
+        .flat_map(|(start, end)| [*start, *end])
+        .map(|point| axis.across(point))
+        .all(|at| at >= run.low - LINEAR_RESOLUTION && at <= run.high + LINEAR_RESOLUTION)
+}
+
+struct CutBody<'a> {
+    kept: Solid,
+    before: &'a Solid,
+    stair: Vec<StairRun>,
+}
+
+impl CutBody<'_> {
+    fn face_edges(
+        solid: &Solid,
+        face: FaceId,
+        frame: &Plane,
+        tolerance: &SamplingTolerance,
+    ) -> Vec<(Point2, Point2)> {
+        sampled(solid, loop_edges(solid, &[face]), frame, tolerance)
+    }
+
+    fn flush_edges(
+        &self,
+        (index, run): (usize, &StairRun),
+        axis: SymmetryAxis,
+        frame: &Plane,
+        tolerance: &SamplingTolerance,
+    ) -> Vec<(Point2, Point2)> {
+        let before: Vec<Vec<(Point2, Point2)>> = self
+            .before
+            .faces()
+            .filter(|(id, _)| on_cutting_plane(self.before, *id, &run.cutting))
+            .map(|(id, _)| Self::face_edges(self.before, id, frame, tolerance))
+            .collect();
+
+        if before.is_empty() || !before.iter().all(|edges| within_run(edges, axis, run)) {
+            return Vec::new();
+        }
+
+        let kept = self
+            .kept
+            .faces()
+            .filter(|(id, face)| {
+                !is_step_cap(face, index) && on_cutting_plane(&self.kept, *id, &run.cutting)
+            })
+            .map(|(id, _)| Self::face_edges(&self.kept, id, frame, tolerance))
+            .filter(|edges| within_run(edges, axis, run));
+        kept.chain(before).flatten().collect()
+    }
+
+    fn hatched(
+        &self,
+        steps: Option<&Steps>,
+        cutting: &Plane,
+        frame: &Plane,
+        tolerance: &SamplingTolerance,
+    ) -> Vec<(Point2, Point2)> {
+        let Some(steps) = steps else {
+            return cut_face_edges((&self.kept, self.before), cutting, frame, tolerance);
+        };
+        let mut edges = Vec::new();
+
+        for (index, run) in self.stair.iter().enumerate() {
+            let caps: Vec<FaceId> = self
+                .kept
+                .faces()
+                .filter(|(_, face)| is_step_cap(face, index))
+                .map(|(id, _)| id)
+                .collect();
+
+            edges.extend(sampled(
+                &self.kept,
+                loop_edges(&self.kept, &caps),
+                frame,
+                tolerance,
+            ));
+            edges.extend(self.flush_edges((index, run), steps.axis, frame, tolerance));
+        }
+        edges
+    }
+}
+
 fn sectioned(
     section: &SectionView,
     resolved: ResolvedSection,
@@ -461,7 +873,9 @@ fn sectioned(
     let (look, up) = resolved.look_and_up(section);
 
     let looking = HiddenLineView::new(look, up)?;
-    let cutting = cutting_plane(section, resolved, solids)?;
+    let cutting = cutting_plane(section, &resolved, solids)?;
+
+    let steps = steps_of(section, &resolved, looking.frame(), &cutting)?;
 
     let symmetry = section
         .extent
@@ -469,25 +883,49 @@ fn sectioned(
         .map(|half| symmetry_of(half, looking.frame(), &cutting, solids))
         .transpose()?;
     let mut whole = Vec::new();
-    let mut cut_solids: Vec<(Solid, &Solid)> = Vec::new();
+    let mut cut_solids: Vec<CutBody<'_>> = Vec::new();
 
     for solid in solids {
         check_interrupt().map_err(|_| DrawingViewError::Cancelled)?;
+
+        if let Some(steps) = &steps {
+            match stepped_side_of(solid, steps, cutting.normal()) {
+                StepSide::Removed => {}
+                StepSide::Whole => whole.push(*solid),
+                StepSide::Cut(reach, stair) => {
+                    let tool = stair_solid(steps, &reach, &stair, cutting.normal())?;
+
+                    if let Some(kept) = kept_by(solid, &tool, BooleanOperation::Difference)? {
+                        cut_solids.push(CutBody {
+                            kept,
+                            before: solid,
+                            stair,
+                        });
+                    }
+                }
+            }
+            continue;
+        }
 
         let side = match &symmetry {
             Some(symmetry) => half_side_of(solid, &cutting, symmetry),
             None => side_of(solid, &cutting),
         };
-        match (side, &symmetry) {
-            (Side::Removed, _) => {}
-            (Side::Whole, _) => whole.push(*solid),
-            (Side::Cut, Some(symmetry)) => {
-                cut_solids.extend(cut_half(solid, &cutting, symmetry)?.map(|kept| (kept, *solid)))
+        let kept = match (side, &symmetry) {
+            (Side::Removed, _) => None,
+            (Side::Whole, _) => {
+                whole.push(*solid);
+                None
             }
-            (Side::Cut, None) => {
-                cut_solids.extend(cut(solid, &cutting)?.map(|kept| (kept, *solid)));
-            }
-        }
+            (Side::Cut, Some(symmetry)) => cut_half(solid, &cutting, symmetry)?,
+            (Side::Cut, None) => cut(solid, &cutting)?,
+        };
+
+        cut_solids.extend(kept.map(|kept| CutBody {
+            kept,
+            before: solid,
+            stair: Vec::new(),
+        }));
     }
     if cut_solids.is_empty() {
         return Err(DrawingViewError::PlaneMisses);
@@ -495,22 +933,27 @@ fn sectioned(
 
     let shown: Vec<&Solid> = whole
         .into_iter()
-        .chain(cut_solids.iter().map(|(kept, _)| kept))
+        .chain(cut_solids.iter().map(|body| &body.kept))
         .collect();
     let mut lines = lines_seen(DrawnView::Section(section.letter), &looking, &shown)?;
 
     if symmetry.is_some() {
         lines
             .pieces
-            .retain(|piece| !bounds_symmetry_face(piece, &shown));
+            .retain(|piece| !bounds_face(piece, &shown, is_symmetry_face));
+    }
+    if steps.is_some() {
+        lines
+            .pieces
+            .retain(|piece| !bounds_face(piece, &shown, is_step_wall));
     }
 
     let tolerance = MeshQuality::SMOOTH.tolerance(scene_extent(&shown));
     let hatching = cut_solids
         .iter()
         .zip(HATCH_ANGLES.iter().cycle())
-        .map(|((kept, before), angle)| HatchRegion {
-            edges: cut_face_edges((kept, before), &cutting, looking.frame(), &tolerance),
+        .map(|(body, angle)| HatchRegion {
+            edges: body.hatched(steps.as_ref(), &cutting, looking.frame(), &tolerance),
             angle: *angle,
         })
         .filter(|region| !region.edges.is_empty())
@@ -520,6 +963,7 @@ fn sectioned(
         cutting,
         hatching,
         symmetry,
+        steps: steps.map(|steps| steps.lines).unwrap_or_default(),
     });
     Ok(lines)
 }

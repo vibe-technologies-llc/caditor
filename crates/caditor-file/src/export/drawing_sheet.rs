@@ -323,9 +323,12 @@ pub(super) fn sheet_figure(
         figure.push(Layer::Frame, Shape::Text(text_shape(text)));
     }
     for line in &plan.cutting {
-        figure.push(Layer::Cutting, Shape::Line(line.chain.0, line.chain.1));
-        for (from, to) in line.ends {
-            figure.push(Layer::Visible, Shape::Line(from, to));
+        match line.chain.as_slice() {
+            [from, to] => figure.push(Layer::Cutting, Shape::Line(*from, *to)),
+            _ => figure.push(Layer::Cutting, Shape::Polyline(line.chain.clone())),
+        }
+        for (from, to) in &line.ends {
+            figure.push(Layer::Visible, Shape::Line(*from, *to));
         }
     }
 

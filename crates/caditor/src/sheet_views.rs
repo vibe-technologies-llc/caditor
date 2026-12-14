@@ -133,7 +133,7 @@ fn work_out(key: &ViewKey) -> Result<ViewLines, DrawingViewError> {
     panic::catch_unwind(AssertUnwindSafe(|| match &key.job {
         ViewJob::Standard(view) => drawing_view(*view, &solids),
         ViewJob::Section { section, cut } => match cut {
-            Ok(cut) => section_view(section, *cut, &solids),
+            Ok(cut) => section_view(section, cut.clone(), &solids),
             Err(error) => Err(error.clone()),
         },
         ViewJob::Detail { detail, parent } => enlarged(detail, parent),

@@ -279,8 +279,11 @@ fn a_section_is_made_a_half_section_in_the_panel_its_line_turned_moved_and_undon
     harness.frame();
     wait_for_views(&mut harness);
 
-    let extent =
-        |harness: &Harness| harness.document().drawing(drawing).unwrap().sections[0].extent;
+    let extent = |harness: &Harness| {
+        harness.document().drawing(drawing).unwrap().sections[0]
+            .extent
+            .clone()
+    };
     let cut = |harness: &Harness| {
         let job = harness.workspace.drawings.job(&harness.model).unwrap();
         let (_, outcome) = job

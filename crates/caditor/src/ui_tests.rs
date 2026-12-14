@@ -88,6 +88,7 @@ mod drawing_import;
 mod drawing_marks;
 mod drawing_revisions;
 mod drawing_section_faces;
+mod drawing_section_steps;
 mod drawing_sets;
 mod drawings;
 mod emboss;

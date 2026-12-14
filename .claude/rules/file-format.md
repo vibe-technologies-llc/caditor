@@ -39,7 +39,8 @@ paths:
   `centre-marks-callouts-and-tolerances`, `cylinder-diameters` (a diameter across a cylinder's
   outline), `revisions` (a drawing's revision table), `auxiliary-views` (one placed off its line,
   one cropped), `partial-auxiliary-views` (one of them partial), `section-parameter-offsets` (a section offset naming a parameter), `section-datums` (sections
-  along a datum plane), `section-faces` (sections through a face)), `journal-1/` (every
+  along a datum plane), `section-faces` (sections through a face), `stepped-sections` (a
+  stepped section, one step's offset naming a parameter)), `journal-1/` (every
   journaled edit, apply, undo and redo whole and by reference, a rebased snapshot, sliced content,
   `reference-images.journal` writing each picture once, `written-by.journal` whose header names its
   writer, a `.journal` for each drawing feature above but `section-parameter-offsets`,

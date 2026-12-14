@@ -119,22 +119,42 @@ impl TitleFields {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CutStep {
+    pub boundary: Plane,
+    pub cutting: Plane,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct SheetCut {
     pub plane: Plane,
     pub half: Option<Plane>,
+    pub steps: Vec<CutStep>,
 }
 
 impl From<Plane> for SheetCut {
     fn from(plane: Plane) -> Self {
-        Self { plane, half: None }
+        Self {
+            plane,
+            half: None,
+            steps: Vec::new(),
+        }
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct CuttingLine {
     pub letter: char,
-    pub chain: (Point2, Point2),
-    pub ends: [(Point2, Point2); 2],
+    pub chain: Vec<Point2>,
+    pub ends: Vec<(Point2, Point2)>,
+}
+
+impl CuttingLine {
+    pub fn chain_segments(&self) -> impl Iterator<Item = (Point2, Point2)> + '_ {
+        self.chain
+            .iter()
+            .copied()
+            .zip(self.chain.iter().skip(1).copied())
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1174,6 +1194,59 @@ impl Trace {
         let at = (frame.to_local(half.origin()) - self.through).dot(toward) / facing;
         Some((at.clamp(self.low, self.high), facing > 0.0))
     }
+
+    fn stepped(
+        &self,
+        steps: &[CutStep],
+        frame: &Plane,
+        pointing: Vector2,
+        parent: &PlacedView,
+    ) -> Option<Vec<Point2>> {
+        let seen = |direction: Vector3| {
+            Vector2::new(frame.x_axis().dot(direction), frame.y_axis().dot(direction))
+        };
+        let first = steps.first()?;
+
+        let rising = seen(first.boundary.normal()).dot(self.along);
+
+        if rising.abs() <= STILL {
+            return None;
+        }
+
+        let way = self.along * rising.signum();
+        let (low, high) = if rising > 0.0 {
+            (self.low, self.high)
+        } else {
+            (-self.high, -self.low)
+        };
+        let point =
+            |at: f64, height: f64| parent.on_sheet(self.through + way * at + pointing * height);
+
+        let mut height = 0.0;
+
+        let mut chain = vec![point(low, height) - way * CUTTING_OVERSHOOT];
+
+        for step in steps {
+            let across = seen(step.boundary.normal());
+            let facing = across.dot(way);
+
+            if facing.abs() <= STILL {
+                return None;
+            }
+
+            let at = ((frame.to_local(step.boundary.origin()) - self.through).dot(across) / facing)
+                .clamp(low, high);
+            let beyond = (frame.to_local(step.cutting.origin()) - self.through).dot(pointing);
+
+            if ((beyond - height) * parent.scale).abs() > STILL {
+                chain.push(point(at, height));
+                chain.push(point(at, beyond));
+            }
+            height = beyond;
+        }
+        chain.push(point(high, height) + way * CUTTING_OVERSHOOT);
+        Some(chain)
+    }
 }
 
 fn cutting_line(
@@ -1212,14 +1285,28 @@ fn cutting_line(
         return None;
     }
 
-    let start = parent.on_sheet(through + along * low) - along * CUTTING_OVERSHOOT;
-    let end = parent.on_sheet(through + along * high) + along * CUTTING_OVERSHOOT;
     let trace = Trace {
         through,
         along,
         low,
         high,
     };
+
+    if !cut.steps.is_empty() {
+        let chain = trace.stepped(&cut.steps, frame, pointing, parent)?;
+        let (start, end) = chain.first().zip(chain.last())?;
+
+        marking.arrow(*start, pointing, section.letter);
+        marking.arrow(*end, pointing, section.letter);
+        return Some(CuttingLine {
+            letter: section.letter,
+            ends: turn_strokes(&chain),
+            chain,
+        });
+    }
+
+    let start = parent.on_sheet(through + along * low) - along * CUTTING_OVERSHOOT;
+    let end = parent.on_sheet(through + along * high) + along * CUTTING_OVERSHOOT;
     let turn = cut
         .half
         .and_then(|half| trace.turn(&half, frame, view.look_and_up().0));
@@ -1229,8 +1316,8 @@ fn cutting_line(
         marking.arrow(end, pointing, section.letter);
         return Some(CuttingLine {
             letter: section.letter,
-            chain: (start, end),
-            ends: [
+            chain: vec![start, end],
+            ends: vec![
                 (start, start + along * CUTTING_END),
                 (end, end - along * CUTTING_END),
             ],
@@ -1248,9 +1335,21 @@ fn cutting_line(
     marking.arrow(outer, pointing, section.letter);
     Some(CuttingLine {
         letter: section.letter,
-        chain: (corner, outer),
-        ends: [(outer, outer + inward * CUTTING_END), leg],
+        chain: vec![corner, outer],
+        ends: vec![(outer, outer + inward * CUTTING_END), leg],
     })
+}
+
+fn turn_strokes(chain: &[Point2]) -> Vec<(Point2, Point2)> {
+    chain
+        .iter()
+        .zip(chain.iter().skip(1))
+        .flat_map(|(from, to)| {
+            let length = (*to - *from).length();
+            let stroke = (*to - *from).normalize_or_zero() * CUTTING_END.min(length / 2.0);
+            [(*from, *from + stroke), (*to, *to - stroke)]
+        })
+        .collect()
 }
 
 struct Cuts<'a> {

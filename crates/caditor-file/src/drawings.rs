@@ -8,10 +8,11 @@ use caditor_document::{
     Drawings, DrawnView, EdgePoint, EdgeSpot, FIRST_UNSTORABLE_ID, FeatureId, HalfSection, IsoFit,
     MAX_ANNOTATIONS, MAX_AUXILIARY_VIEWS, MAX_DETAIL_EXTENT, MAX_DETAIL_VIEWS,
     MAX_DIMENSION_DECIMALS, MAX_DIMENSION_SET_MEMBERS, MAX_DRAWING_BODIES, MAX_DRAWING_NAME_CHARS,
-    MAX_DRAWINGS, MAX_NOTE_CHARS, MAX_REVISIONS, MAX_SECTION_OFFSET, MAX_SECTION_VIEWS,
-    MAX_TEXT_OFFSET, MAX_VIEW_PLACE, MIN_DETAIL_RADIUS, NoteLeader, Projection, RevisionField,
-    ScaleRatio, SectionExtent, SectionPlace, SectionPlane, SectionView, SetAxis, SheetOrientation,
-    SheetSize, StandardView, SymmetryAxis, VIEW_LETTERS, ViewCrop, drawing_name, note_text,
+    MAX_DRAWINGS, MAX_NOTE_CHARS, MAX_REVISIONS, MAX_SECTION_OFFSET, MAX_SECTION_STEPS,
+    MAX_SECTION_VIEWS, MAX_TEXT_OFFSET, MAX_VIEW_PLACE, MIN_DETAIL_RADIUS, MIN_STEP_SPACING,
+    NoteLeader, Projection, RevisionField, ScaleRatio, SectionExtent, SectionPlace, SectionPlane,
+    SectionStep, SectionView, SetAxis, SheetOrientation, SheetSize, StandardView, SymmetryAxis,
+    VIEW_LETTERS, ViewCrop, drawing_name, note_text,
 };
 use caditor_expression::{EvalError, Expression, ParameterId};
 use caditor_geometry::Point2;
@@ -427,6 +428,14 @@ pub(crate) struct SectionRecord {
     pub reversed: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub half: Option<Lenient<HalfRecord>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<Lenient<StepRecord>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub(crate) struct StepRecord {
+    pub at: f64,
+    pub offset: Lenient<PlaceRecord>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -493,6 +502,17 @@ fn section_record(section: &SectionView) -> SectionRecord {
             .extent
             .half()
             .map(|half| Lenient::Read(half_record(half))),
+        steps: section
+            .extent
+            .steps()
+            .iter()
+            .map(|step| {
+                Lenient::Read(StepRecord {
+                    at: step.at,
+                    offset: Lenient::Read(place_record(&step.offset)),
+                })
+            })
+            .collect(),
     }
 }
 
@@ -814,12 +834,99 @@ fn restored_place(
     }
 }
 
-fn restored_extent(
-    record: Option<&Lenient<HalfRecord>>,
+fn restored_offset(
+    record: &Lenient<PlaceRecord>,
+    exists: &dyn Fn(ParameterId) -> bool,
+) -> Option<Expression> {
+    match record {
+        Lenient::Read(PlaceRecord::Offset(offset))
+            if offset.is_finite() && offset.abs() <= MAX_SECTION_OFFSET =>
+        {
+            Some(Expression::number(*offset))
+        }
+        Lenient::Read(PlaceRecord::Expression(text)) => Expression::parse_stored(text)
+            .ok()
+            .filter(|offset| offset.parameters().into_iter().all(exists)),
+        _ => None,
+    }
+}
+
+fn restored_step(
+    record: &Lenient<StepRecord>,
+    exists: &dyn Fn(ParameterId) -> bool,
+) -> Option<SectionStep> {
+    let Lenient::Read(record) = record else {
+        return None;
+    };
+    let usable = record.at.is_finite() && record.at.abs() <= MAX_DETAIL_EXTENT;
+
+    usable
+        .then(|| restored_offset(&record.offset, exists))
+        .flatten()
+        .map(|offset| SectionStep {
+            at: record.at,
+            offset,
+        })
+}
+
+fn restored_steps(
+    records: &[Lenient<StepRecord>],
     label: &str,
+    exists: &dyn Fn(ParameterId) -> bool,
     issues: &mut Vec<String>,
 ) -> SectionExtent {
-    let record = match record {
+    let mut steps: Vec<SectionStep> = Vec::new();
+    let mut lost = 0_usize;
+
+    for record in records {
+        let follows = |step: &SectionStep| {
+            steps.len() < MAX_SECTION_STEPS
+                && steps
+                    .last()
+                    .is_none_or(|last| step.at - last.at >= MIN_STEP_SPACING)
+        };
+
+        match restored_step(record, exists).filter(follows) {
+            Some(step) => steps.push(step),
+            None => lost += 1,
+        }
+    }
+    match lost {
+        0 => {}
+        1 => issues.push(format!(
+            "A step of section {label} could not be read or did not lie past the one before, so \
+             it was left out."
+        )),
+        _ => issues.push(format!(
+            "{lost} steps of section {label} could not be read or did not lie past the one \
+             before, so they were left out."
+        )),
+    }
+    if steps.is_empty() {
+        issues.push(format!(
+            "Section {label} has no step left, so it is a full section."
+        ));
+        return SectionExtent::Full;
+    }
+    SectionExtent::Stepped(steps)
+}
+
+fn restored_extent(
+    record: &SectionRecord,
+    label: &str,
+    exists: &dyn Fn(ParameterId) -> bool,
+    issues: &mut Vec<String>,
+) -> SectionExtent {
+    if record.half.is_some() && !record.steps.is_empty() {
+        issues.push(format!(
+            "Section {label} was both a half section and stepped, which cannot be, so its steps \
+             were left out."
+        ));
+    } else if !record.steps.is_empty() {
+        return restored_steps(&record.steps, label, exists, issues);
+    }
+
+    let record = match record.half.as_ref() {
         None => return SectionExtent::Full,
         Some(Lenient::Read(record)) => record,
         Some(Lenient::Unreadable(_)) => {
@@ -921,7 +1028,7 @@ fn restored_section(
         plane,
         place: restored_place(&record.place, &label, exists, issues),
         reversed: record.reversed,
-        extent: restored_extent(record.half.as_ref(), &label, issues),
+        extent: restored_extent(record, &label, exists, issues),
     })
 }
 

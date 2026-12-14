@@ -12,8 +12,9 @@ use caditor_document::{
     ParameterOwner, PieceStandIns, Pieces, PlaneReference, PointReference, PrincipalAxis,
     PrincipalGeometry, PrincipalPlane, PrincipalShowing, Projection, ProjectionSource, Reading,
     Rgb, RollbackBar, SavedView, SavedViews, ScaleRatio, SectionExtent, SectionPlace, SectionPlane,
-    SectionView, SelectionSet, SelectionSets, SetAxis, SetMember, Setting, SheetOrientation,
-    SheetSize, SketchAttachment, StandardView, SymmetryAxis, Transaction, VIEW_LETTERS, ViewCrop,
+    SectionStep, SectionView, SelectionSet, SelectionSets, SetAxis, SetMember, Setting,
+    SheetOrientation, SheetSize, SketchAttachment, StandardView, SymmetryAxis, Transaction,
+    VIEW_LETTERS, ViewCrop,
 };
 use caditor_expression::{Expression, Unit};
 use caditor_geometry::{Point3, Rotation3, Vector2};
@@ -1086,6 +1087,21 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
                 body: scene.feature(input)?,
                 face: FaceReference::new(face_name(input)?, None, [face_name(input)?]),
             });
+        }
+    }
+    for section in &mut drawing.sections {
+        if section.extent.half().is_none() && input.arbitrary::<bool>()? {
+            let mut at = f64::from(input.int_in_range(-60i32..=20)?);
+            let mut steps = Vec::new();
+
+            for _ in 0..input.int_in_range(1u8..=3)? {
+                steps.push(SectionStep::new(
+                    at,
+                    f64::from(input.int_in_range(-60i32..=60)?),
+                ));
+                at += f64::from(input.int_in_range(1i32..=40)?);
+            }
+            section.extent = SectionExtent::Stepped(steps);
         }
     }
     Ok(drawing)

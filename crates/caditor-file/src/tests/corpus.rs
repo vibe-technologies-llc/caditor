@@ -41,6 +41,7 @@ use super::{
         with_cylinder_diameters, with_datum_sections, with_detail_views, with_dimension_sets,
         with_drawings, with_face_sections, with_half_sections, with_marks,
         with_partial_auxiliary_views, with_placed_views, with_revisions, with_section_views,
+        with_stepped_sections,
     },
     seeds::seed_journal_by_reference,
     selection_sets::sets_of,
@@ -66,7 +67,15 @@ const ENTITY_FLAGS: [&str; 2] = ["construction", "split_from"];
 const SLICE: usize = 512;
 const STEP_PART: &str = include_str!("../../../../fuzz/seeds/step/horn_torus.step");
 
-const KEPT: [(&str, &str); 120] = [
+const KEPT: [(&str, &str); 122] = [
+    (
+        "journal-1/stepped-sections.journal",
+        "cd366424b9a87cdece756966efcfc459e75f775c079161afa98085ea9adc15a4",
+    ),
+    (
+        "model-1/stepped-sections.caditor",
+        "cb62f435bf3557aa95047b7dbe90b35b2de4f093c613941bd13c26aba9fadc88",
+    ),
     (
         "model-1/section-faces.caditor",
         "2ac250ff7f7f1772a89b903674739e94f0b0ac785280bbe13ad25c7e0704e28a",
@@ -1421,6 +1430,11 @@ fn corpus_of_this_version() -> Vec<(String, Vec<u8>)> {
             model("section-faces"),
             saved(&face_sections(), "Section faces"),
         ),
+        (
+            model("stepped-sections"),
+            saved(&stepped_sections_model(), "Stepped sections"),
+        ),
+        (journal("stepped-sections"), stepped_sections_journal()),
         (parameters("exported"), exported_parameters().into_bytes()),
     ];
 
@@ -2623,6 +2637,33 @@ fn half_sections_journal() -> Vec<u8> {
     let on_disk = decode(&model).unwrap().digest.unwrap();
     let head = JournalHead {
         file: Some(Path::new("/models/half-sections.caditor")),
+        on_disk: Some(&on_disk),
+        loaded_with_problems: false,
+        folded: 0,
+    };
+    encode_journal(&head, &base, &session.entries).unwrap()
+}
+
+fn stepped_sections_model() -> Document {
+    let (mut document, change) = with_stepped_sections();
+
+    document.apply(change).unwrap();
+    document
+}
+
+fn stepped_sections_journal() -> Vec<u8> {
+    let (base, change) = with_stepped_sections();
+    let mut session = Session {
+        editor: Editor::new(base.clone()),
+        entries: Vec::new(),
+    };
+
+    session.apply(change);
+
+    let model = save_bytes(&base, None, at(1_700_000_000), Some("Stepped sections")).unwrap();
+    let on_disk = decode(&model).unwrap().digest.unwrap();
+    let head = JournalHead {
+        file: Some(Path::new("/models/stepped-sections.caditor")),
         on_disk: Some(&on_disk),
         loaded_with_problems: false,
         folded: 0,

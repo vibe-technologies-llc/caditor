@@ -22,6 +22,7 @@ use crate::{
     drawing_auxiliaries::{self, ChosenFace},
     drawing_revisions::{self, RevisionEditor},
     drawing_section_faces::{self, CUT_FACE},
+    drawing_section_steps::{self, Stepping},
     drawing_sets,
     feature_tree::count,
     field::{self, ExpressionError},
@@ -792,6 +793,17 @@ fn offset_text(model: &Model, offset: &Expression) -> String {
     model.document().expression_text(offset)
 }
 
+pub fn measured_from(document: &Document, section: &SectionView) -> String {
+    match &section.plane {
+        SectionPlane::Datum(datum) => format!("{} along its normal", datum_name(document, *datum)),
+        SectionPlane::Face(_) => "the face along its normal".to_owned(),
+        principal => principal.axis_name().map_or_else(
+            || "the origin".to_owned(),
+            |axis| format!("the origin along {axis}"),
+        ),
+    }
+}
+
 fn offset_row(
     ui: &mut Ui,
     model: &Model,
@@ -800,12 +812,47 @@ fn offset_row(
     offset: &Expression,
     actions: &mut Vec<Action>,
 ) {
+    let letter = section.letter;
+    let hover = format!(
+        "How far the plane stands from {}; units and parameters may be typed",
+        measured_from(model.document(), section)
+    );
+
+    if let Some(value) = expression_row(
+        ui,
+        model,
+        offset_field_id(drawing, letter),
+        DISTANCE,
+        offset,
+        &hover,
+    ) {
+        change(
+            model,
+            drawing,
+            "Move section plane",
+            |drawing| {
+                if let Some(section) = drawing.section_mut(letter) {
+                    section.place = SectionPlace::Offset(value);
+                }
+            },
+            actions,
+        );
+    }
+}
+
+pub fn expression_row(
+    ui: &mut Ui,
+    model: &Model,
+    id: Id,
+    caption: &str,
+    offset: &Expression,
+    hover: &str,
+) -> Option<Expression> {
     let document = model.document();
     let parameters = model.parameters();
     let units = model.units();
-    let letter = section.letter;
 
-    widgets::caption(ui, DISTANCE);
+    widgets::caption(ui, caption);
 
     let enter = |text: &str| -> Result<Expression, ExpressionError> {
         field::parse_expression(
@@ -822,7 +869,7 @@ fn offset_row(
 
     let field = field::value_field(
         ui,
-        offset_field_id(drawing, letter),
+        id,
         &offset_text(model, offset),
         widgets::FIELD_WIDTH,
         false,
@@ -830,37 +877,14 @@ fn offset_row(
     );
     let problem = field.problem(ui, document, enter);
 
-    let measured_from = match &section.plane {
-        SectionPlane::Datum(datum) => format!("{} along its normal", datum_name(document, *datum)),
-        SectionPlane::Face(_) => "the face along its normal".to_owned(),
-        principal => principal.axis_name().map_or_else(
-            || "the origin".to_owned(),
-            |axis| format!("the origin along {axis}"),
-        ),
-    };
-
-    field.response.on_hover_text(format!(
-        "How far the plane stands from {measured_from}; units and parameters may be typed"
-    ));
+    field.response.on_hover_text(hover);
     ui.end_row();
     if let Some(error) = field.error {
         widgets::error_row(ui, &error);
     } else if let Some(problem) = problem {
         problem.row(ui);
     }
-    if let Some(value) = field.committed {
-        change(
-            model,
-            drawing,
-            "Move section plane",
-            |drawing| {
-                if let Some(section) = drawing.section_mut(letter) {
-                    section.place = SectionPlace::Offset(value);
-                }
-            },
-            actions,
-        );
-    }
+    field.committed
 }
 
 pub type SectionEdit<'a> = dyn Fn(&str, &mut Vec<Action>, &dyn Fn(&mut SectionView)) + 'a;
@@ -1151,7 +1175,7 @@ fn section_settings(
     model: &Model,
     (drawing, face): (DrawingId, &ChosenFace),
     section: &SectionView,
-    (cut_at, axis_at): (Option<f64>, Option<f64>),
+    (cut_at, axis_at, stepping): (Option<f64>, Option<f64>, &Stepping),
     actions: &mut Vec<Action>,
 ) {
     let letter = section.letter;
@@ -1240,8 +1264,16 @@ fn section_settings(
         }
 
         let mut halved = section.extent.half().is_some();
-        if widgets::checkbox(ui, &mut halved, HALF_SECTION)
+        let stepped = !section.extent.steps().is_empty();
+        if ui
+            .add_enabled_ui(!stepped, |ui| {
+                widgets::checkbox(ui, &mut halved, HALF_SECTION)
+            })
+            .inner
             .on_hover_text("Cut one half up to a symmetry line and show the other half as seen")
+            .on_disabled_hover_text(
+                "A stepped section cannot also be a half section; untick Stepped first",
+            )
             .changed()
         {
             let (label, extent) = if halved {
@@ -1254,7 +1286,7 @@ fn section_settings(
             };
 
             edit(label, actions, &|section| {
-                section.extent = extent;
+                section.extent = extent.clone();
             });
         }
     });
@@ -1263,6 +1295,7 @@ fn section_settings(
             half_rows(ui, model, drawing, section, axis_at, &edit, actions);
         });
     }
+    drawing_section_steps::step_rows(ui, model, (drawing, section), stepping, &edit, actions);
 }
 
 fn sections_rows(
@@ -1283,9 +1316,43 @@ fn sections_rows(
     for section in &drawing.sections {
         let letter = section.letter;
 
+        let reference = section.reference(model.document(), model.evaluation()).ok();
+        let cut_at = cuts.get(&letter).zip(reference).map(|(cut, reference)| {
+            (cut.plane.origin() - reference.origin()).dot(reference.normal())
+        });
+        let outcome = sheet.outcome(DrawnView::Section(letter));
+        let lines = outcome
+            .as_ref()
+            .and_then(|outcome| outcome.as_ref().as_ref().ok());
+        let axis_at = lines
+            .and_then(|lines| lines.section.as_ref())
+            .and_then(|cut| cut.symmetry)
+            .map(|symmetry| symmetry.at);
+
+        let stepping = Stepping::of(
+            model,
+            section,
+            (reference, cut_at),
+            lines.and_then(|lines| lines.bounds),
+        );
+        let edit = |label: &str, actions: &mut Vec<Action>, apply: &dyn Fn(&mut SectionView)| {
+            change(
+                model,
+                drawing.id,
+                label,
+                |drawing| {
+                    if let Some(section) = drawing.section_mut(letter) {
+                        apply(section);
+                    }
+                },
+                actions,
+            );
+        };
+
         ui.add_space(SPACE_S);
         ui.horizontal(|ui| {
             widgets::label_before_icon_buttons(ui, &format!("Section {}", section.label()), 1);
+            drawing_section_steps::stepped_checkbox(ui, section, &stepping, &edit, actions);
 
             let delete = format!("Delete section {}", section.label());
             if widgets::icon_button(ui, icons::DELETE, &delete).clicked() {
@@ -1313,28 +1380,12 @@ fn sections_rows(
             }
         });
 
-        let reference = section.reference(model.document(), model.evaluation()).ok();
-        let cut_at = cuts.get(&letter).zip(reference).map(|(cut, reference)| {
-            (cut.plane.origin() - reference.origin()).dot(reference.normal())
-        });
-        let axis_at = sheet
-            .outcome(DrawnView::Section(letter))
-            .and_then(|outcome| {
-                outcome
-                    .as_ref()
-                    .as_ref()
-                    .ok()
-                    .and_then(|lines| lines.section.as_ref())
-                    .and_then(|cut| cut.symmetry)
-            })
-            .map(|symmetry| symmetry.at);
-
         section_settings(
             ui,
             model,
             (drawing.id, face),
             section,
-            (cut_at, axis_at),
+            (cut_at, axis_at, &stepping),
             actions,
         );
     }
@@ -1379,7 +1430,7 @@ pub fn detail_field_id(drawing: DrawingId, letter: char, field: &'static str) ->
     Id::unique(("drawing-detail", drawing.raw(), letter, field))
 }
 
-fn length_row(
+pub fn length_row(
     ui: &mut Ui,
     model: &Model,
     id: Id,
@@ -1953,6 +2004,7 @@ fn reason(error: &DrawingViewError) -> String {
         }
         other => drawing_auxiliaries::remedy(other)
             .or_else(|| drawing_section_faces::remedy(other))
+            .or_else(|| drawing_section_steps::remedy(other))
             .unwrap_or_else(|| {
                 format!("{other}; change the model slightly or leave this view out")
             }),

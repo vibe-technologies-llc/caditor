@@ -121,8 +121,8 @@ fn any_piece_at(lines: &ViewLines, at: f64) -> bool {
 
 fn spans_parent(line: &CuttingLine, parent: &PlacedView) -> bool {
     let (low, high) = (
-        line.chain.0.y.min(line.chain.1.y),
-        line.chain.0.y.max(line.chain.1.y),
+        line.chain[0].y.min(line.chain[1].y),
+        line.chain[0].y.max(line.chain[1].y),
     );
     low < parent.extent.min().y && high > parent.extent.max().y
 }
@@ -271,13 +271,15 @@ fn the_cutting_line_of_a_half_section_turns_at_the_symmetry_line_on_the_parent()
     let corner = parent.on_sheet(Point2::new(0.0, LENGTH / 2.0));
     let top = parent.on_sheet(Point2::new(0.0, LENGTH));
     let letters = |plan: &SheetPlan| plan.texts.iter().filter(|text| text.content == "A").count();
-    let [outer, leg] = line.ends;
+    let [outer, leg] = line.ends[..] else {
+        panic!("a turned cutting line has two thick strokes");
+    };
 
-    assert!((line.chain.0 - corner).length() < CLOSE);
-    assert!((line.chain.1.x - top.x).abs() < CLOSE && line.chain.1.y > top.y);
+    assert!((line.chain[0] - corner).length() < CLOSE);
+    assert!((line.chain[1].x - top.x).abs() < CLOSE && line.chain[1].y > top.y);
     assert!((leg.0 - corner).length() < CLOSE);
     assert!((leg.1.y - corner.y).abs() < CLOSE && leg.1.x > corner.x);
-    assert!((outer.0 - line.chain.1).length() < CLOSE && outer.1.y < outer.0.y);
+    assert!((outer.0 - line.chain[1]).length() < CLOSE && outer.1.y < outer.0.y);
     assert_eq!(letters(&plan), 1);
     assert_eq!(letters(&full_plan), 2);
     assert!(spans_parent(full_plan.cutting.first().unwrap(), parent));
@@ -341,7 +343,7 @@ fn a_half_section_is_stored_undoably_checked_and_carried_by_a_scaled_model() {
     let to_half = editor
         .document()
         .changing_drawing(id, "Make a half section", |drawing| {
-            drawing.section_mut(letter).unwrap().extent = halved;
+            drawing.section_mut(letter).unwrap().extent = halved.clone();
         })
         .unwrap();
     let far = editor
@@ -362,7 +364,8 @@ fn a_half_section_is_stored_undoably_checked_and_carried_by_a_scaled_model() {
         .unwrap()
         .section(letter)
         .unwrap()
-        .extent;
+        .extent
+        .clone();
     let mut scaled = editor.document().clone();
 
     let scaling = scaled
@@ -376,7 +379,13 @@ fn a_half_section_is_stored_undoably_checked_and_carried_by_a_scaled_model() {
     scaled.apply(scaling.transaction).unwrap();
     editor.undo().unwrap();
 
-    let doubled = scaled.drawing(id).unwrap().section(letter).unwrap().extent;
+    let doubled = scaled
+        .drawing(id)
+        .unwrap()
+        .section(letter)
+        .unwrap()
+        .extent
+        .clone();
 
     let undone = editor
         .document()
@@ -384,7 +393,8 @@ fn a_half_section_is_stored_undoably_checked_and_carried_by_a_scaled_model() {
         .unwrap()
         .section(letter)
         .unwrap()
-        .extent;
+        .extent
+        .clone();
 
     assert_eq!(stored, halved);
     assert_eq!(far, EditError::SectionAxisOutOfRange { letter });

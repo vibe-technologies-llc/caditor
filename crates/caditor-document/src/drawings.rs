@@ -30,6 +30,8 @@ pub const MIN_DETAIL_RADIUS: f64 = 0.01;
 pub const MIN_CROP_SIZE: f64 = 0.01;
 pub const MAX_DETAIL_EXTENT: f64 = MAX_SIZE;
 pub const MAX_SECTION_OFFSET: f64 = MAX_SIZE;
+pub const MAX_SECTION_STEPS: usize = 8;
+pub const MIN_STEP_SPACING: f64 = 0.01;
 pub const MAX_VIEW_PLACE: f64 = 1189.0;
 pub const MAX_ANNOTATIONS: usize = 512;
 pub const MAX_NOTE_CHARS: usize = 200;
@@ -435,19 +437,58 @@ pub struct HalfSection {
     pub cut: CutHalf,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
+pub struct SectionStep {
+    pub at: f64,
+    pub offset: Expression,
+}
+
+impl SectionStep {
+    pub fn new(at: f64, millimetres: f64) -> Self {
+        Self {
+            at,
+            offset: Expression::number(millimetres),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
 pub enum SectionExtent {
     #[default]
     Full,
     Half(HalfSection),
+    Stepped(Vec<SectionStep>),
 }
 
 impl SectionExtent {
-    pub fn half(self) -> Option<HalfSection> {
+    pub fn half(&self) -> Option<HalfSection> {
         match self {
-            Self::Full => None,
-            Self::Half(half) => Some(half),
+            Self::Half(half) => Some(*half),
+            Self::Full | Self::Stepped(_) => None,
         }
+    }
+
+    pub fn steps(&self) -> &[SectionStep] {
+        match self {
+            Self::Stepped(steps) => steps,
+            Self::Full | Self::Half(_) => &[],
+        }
+    }
+
+    pub fn steps_mut(&mut self) -> &mut [SectionStep] {
+        match self {
+            Self::Stepped(steps) => steps,
+            Self::Full | Self::Half(_) => &mut [],
+        }
+    }
+
+    pub fn heap_size(&self) -> usize {
+        size_of_val(self.steps())
+            + self
+                .steps()
+                .iter()
+                .map(|step| step.offset.heap_size())
+                .sum::<usize>()
     }
 }
 
@@ -464,6 +505,29 @@ pub struct SectionView {
 impl SectionView {
     pub fn label(&self) -> String {
         format!("{0}\u{2013}{0}", self.letter)
+    }
+
+    pub fn offsets(&self) -> impl Iterator<Item = &Expression> {
+        let place = match &self.place {
+            SectionPlace::Centre => None,
+            SectionPlace::Offset(offset) => Some(offset),
+        };
+        place
+            .into_iter()
+            .chain(self.extent.steps().iter().map(|step| &step.offset))
+    }
+
+    pub fn offsets_mut(&mut self) -> impl Iterator<Item = &mut Expression> {
+        let place = match &mut self.place {
+            SectionPlace::Centre => None,
+            SectionPlace::Offset(offset) => Some(offset),
+        };
+        place.into_iter().chain(
+            self.extent
+                .steps_mut()
+                .iter_mut()
+                .map(|step| &mut step.offset),
+        )
     }
 
     pub fn look_and_up(&self, normal: Vector3) -> (Vector3, Vector3) {
@@ -1028,7 +1092,7 @@ impl Drawing {
             + self
                 .sections
                 .iter()
-                .map(|section| section.place.heap_size())
+                .map(|section| section.place.heap_size() + section.extent.heap_size())
                 .sum::<usize>()
             + size_of_val(self.details.as_slice())
             + size_of_val(self.auxiliaries.as_slice())
@@ -1520,12 +1584,15 @@ impl Drawing {
             {
                 return Err(EditError::SectionAxisOutOfRange { letter });
             }
-            if let SectionPlace::Offset(offset) = &section.place
-                && offset
+            if let SectionExtent::Stepped(steps) = &section.extent {
+                checked_steps(letter, steps)?;
+            }
+            if section.offsets().any(|offset| {
+                offset
                     .parameters()
                     .into_iter()
                     .any(|id| document.parameter(id).is_none())
-            {
+            }) {
                 return Err(EditError::MissingParameter);
             }
         }
@@ -1535,11 +1602,35 @@ impl Drawing {
     fn parameters(&self) -> impl Iterator<Item = ParameterId> + '_ {
         self.sections
             .iter()
-            .flat_map(|section| match &section.place {
-                SectionPlace::Centre => Vec::new(),
-                SectionPlace::Offset(offset) => offset.parameters().into_iter().collect(),
-            })
+            .flat_map(SectionView::offsets)
+            .flat_map(Expression::parameters)
     }
+}
+
+fn checked_steps(letter: char, steps: &[SectionStep]) -> Result<(), EditError> {
+    if steps.is_empty() {
+        return Err(EditError::SectionWithoutSteps { letter });
+    }
+    if steps.len() > MAX_SECTION_STEPS {
+        return Err(EditError::SectionTooManySteps {
+            letter,
+            steps: steps.len(),
+        });
+    }
+    if steps
+        .iter()
+        .any(|step| !step.at.is_finite() || step.at.abs() > MAX_DETAIL_EXTENT)
+    {
+        return Err(EditError::SectionStepOutOfRange { letter });
+    }
+    if steps
+        .iter()
+        .zip(steps.iter().skip(1))
+        .any(|(before, after)| after.at - before.at < MIN_STEP_SPACING)
+    {
+        return Err(EditError::SectionStepsOutOfOrder { letter });
+    }
+    Ok(())
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

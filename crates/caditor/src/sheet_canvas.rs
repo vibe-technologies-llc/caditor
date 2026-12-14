@@ -920,7 +920,11 @@ impl Paint<'_> {
             self.text(text, tokens.text);
         }
         for line in &plan.cutting {
-            let chain = [mapping.screen(line.chain.0), mapping.screen(line.chain.1)];
+            let chain: Vec<Pos2> = line
+                .chain
+                .iter()
+                .map(|point| mapping.screen(*point))
+                .collect();
             let dashes = CHAIN_DASHES.map(|length| (length * scale).max(1.0));
             let gaps = CHAIN_GAPS.map(|length| (length * scale).max(1.0));
 
@@ -931,9 +935,9 @@ impl Paint<'_> {
                 &gaps,
                 0.0,
             ));
-            for (from, to) in line.ends {
+            for (from, to) in &line.ends {
                 painter.line_segment(
-                    [mapping.screen(from), mapping.screen(to)],
+                    [mapping.screen(*from), mapping.screen(*to)],
                     Stroke::new(VISIBLE_WIDTH, tokens.text),
                 );
             }

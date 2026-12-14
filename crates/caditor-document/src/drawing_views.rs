@@ -15,7 +15,7 @@ use thiserror::Error;
 use crate::{
     document::{Document, FeatureId},
     drawing_clip::Clip,
-    drawing_sheet::SheetCut,
+    drawing_sheet::{CutStep, SheetCut},
     drawings::{Drawing, DrawnView, StandardView, SymmetryAxis},
     recompute::{Evaluation, FeatureResult},
     split::HalfSpaceError,
@@ -44,6 +44,13 @@ pub enum DrawingViewError {
         crate::drawings::MAX_SECTION_OFFSET
     )]
     OffsetOutOfRange,
+    #[error("where it cuts beyond step {step} could not be worked out: {error}")]
+    StepOffset { step: usize, error: EvalError },
+    #[error(
+        "the plane beyond step {step} is more than {} mm from the origin",
+        crate::drawings::MAX_SECTION_OFFSET
+    )]
+    StepOffsetOutOfRange { step: usize },
     #[error("the datum plane it cuts along is no longer in the model")]
     DatumMissing,
     #[error("“{name}”, which it cuts along, is not a datum plane")]
@@ -139,6 +146,7 @@ pub struct SectionLines {
     pub cutting: Plane,
     pub hatching: Vec<HatchRegion>,
     pub symmetry: Option<SymmetryLine>,
+    pub steps: Vec<CutStep>,
 }
 
 impl SectionLines {
@@ -146,6 +154,7 @@ impl SectionLines {
         SheetCut {
             plane: self.cutting,
             half: self.symmetry.map(|symmetry| symmetry.plane),
+            steps: self.steps.clone(),
         }
     }
 }

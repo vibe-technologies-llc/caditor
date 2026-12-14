@@ -20,8 +20,7 @@ use crate::{
     },
     document::{Document, Feature, FeatureId, FeatureKind},
     drawings::{
-        AxisPlace, DetailParent, DrawingId, DrawnView, SectionExtent, SectionPlace, SectionView,
-        ViewCrop,
+        AxisPlace, DetailParent, DrawingId, DrawnView, SectionExtent, SectionView, ViewCrop,
     },
     edit::{Edit, Transaction},
     hole::{HoleDepth, HoleShape, HoleStyle},
@@ -958,13 +957,13 @@ impl Rescaler {
             let id = drawing.id;
 
             for section in &mut drawing.sections {
-                if let SectionPlace::Offset(offset) = &mut section.place {
-                    let before = offset.clone();
+                let along = section
+                    .plane
+                    .principal_normal()
+                    .map_or(0.0, |normal| self.shift.dot(normal));
 
-                    let along = section
-                        .plane
-                        .principal_normal()
-                        .map_or(0.0, |normal| self.shift.dot(normal));
+                for offset in section.offsets_mut() {
+                    let before = offset.clone();
 
                     self.placed(offset, along, &name)?;
                     changed |= *offset != before;
@@ -974,16 +973,28 @@ impl Rescaler {
             let unscaled = drawing.sections.clone();
 
             for section in &mut drawing.sections {
-                let SectionExtent::Half(half) = &mut section.extent else {
-                    continue;
-                };
-                let AxisPlace::At(at) = &mut half.through else {
-                    continue;
-                };
                 let shift = self.view_shift(id, DetailParent::Section(section.letter), &unscaled);
+                let step_axis = self
+                    .section_normal(id, section)
+                    .map(|normal| section.step_axis(normal));
 
-                *at = *at * self.factor + half.axis.across(shift);
-                changed = true;
+                match &mut section.extent {
+                    SectionExtent::Full => {}
+                    SectionExtent::Half(half) => {
+                        if let AxisPlace::At(at) = &mut half.through {
+                            *at = *at * self.factor + half.axis.across(shift);
+                            changed = true;
+                        }
+                    }
+                    SectionExtent::Stepped(steps) => {
+                        let moved = step_axis.map_or(0.0, |axis| axis.across(shift));
+
+                        for step in steps {
+                            step.at = step.at * self.factor + moved;
+                        }
+                        changed = true;
+                    }
+                }
             }
 
             let sections = &drawing.sections;
@@ -1059,16 +1070,20 @@ impl Rescaler {
                 .iter()
                 .find(|section| section.letter == letter)
                 .and_then(|section| {
-                    let normal = section.plane.principal_normal().or_else(|| {
-                        self.seen
-                            .section_normals
-                            .get(&(drawing, section.letter))
-                            .copied()
-                    });
-                    normal.map(|normal| section.look_and_up(normal))
+                    self.section_normal(drawing, section)
+                        .map(|normal| section.look_and_up(normal))
                 }),
         };
         self.look_shift(looking)
+    }
+
+    fn section_normal(&self, drawing: DrawingId, section: &SectionView) -> Option<Vector3> {
+        section.plane.principal_normal().or_else(|| {
+            self.seen
+                .section_normals
+                .get(&(drawing, section.letter))
+                .copied()
+        })
     }
 
     fn look_shift(&self, looking: Option<(Vector3, Vector3)>) -> Point2 {

@@ -58,6 +58,16 @@ are left out, as ISO 128 advises); a drawing holds up to 23.
   lower), and **Line through** puts it through the middle of the drawn bodies or at an
   **Offset**, its distance **Line at** across (or up) the view from the view's origin, which takes
   units and parameters. A turned part centred on its axis needs nothing more than ticking the box.
+- **Stepped**, beside the section's name, cuts along several parallel planes joined by steps
+  square to them (ISO 128-44), so one section shows features that do not lie in one plane, such
+  as holes at different depths. Each **Step** says where the cut steps, **Step at**, its distance
+  across (or up) the section view from the view's origin, and the plane it carries on along
+  beyond it, **Plane at**, measured like **Distance**; the plane before the first step is the
+  section's own. **Add a step** steps once more beyond the last (up to 8 steps), the delete
+  button beside a step removes it, and removing the last makes the section full again. Steps must
+  each lie at least 0.01 mm past the one before; a step out of order is refused and the panel
+  says why. A section cannot be both stepped and a half section: each box is unavailable while
+  the other is ticked, and its tip says so.
 
 The cutting plane is drawn on its view as a thin chain line with thick ends, with arrows pointing
 the way the section is seen and its letter at each arrow (ISO 128-44). The section view stands
@@ -70,7 +80,10 @@ sheet, the panel says its cutting line is not drawn. On a half section whose sym
 view it is cut on sees as a line (a horizontal symmetry line on the front view of a section along
 YZ, for one), the cutting line runs only from the cut side to the symmetry line, where a thick
 stroke shows it turning along it (ISO 128-44), with a single arrow and letter at its outer end;
-otherwise it runs across the whole view as for a full section.
+otherwise it runs across the whole view as for a full section. A stepped section's cutting line
+follows each plane and turns square at each step, thick at its ends and at every change of
+direction and a thin chain line between. Its section view is drawn as if the planes were one:
+the hatched faces of each plane stand side by side and no line marks where the cut steps.
 
 A section along a datum plane follows the datum: move it, or change what it is placed by, and
 the cut moves with it. When the datum plane is deleted, fails, or is turned so that the view the

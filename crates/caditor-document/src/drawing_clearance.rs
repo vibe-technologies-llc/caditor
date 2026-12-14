@@ -612,9 +612,11 @@ impl Clearance {
             }
         }
         for cutting in &plan.cutting {
-            clearance.lines.add(cutting.chain, None);
-            for end in cutting.ends {
-                clearance.lines.add(end, None);
+            for segment in cutting.chain_segments() {
+                clearance.lines.add(segment, None);
+            }
+            for end in &cutting.ends {
+                clearance.lines.add(*end, None);
             }
         }
         clearance.add_drawn(&plan.marks, &plan.texts);

@@ -255,6 +255,15 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   its faces meet, but a seam (an edge of one face) is not, nor are more than four such edges of a
   body tried the other way round, so their faces are lost the same way.
 
+## Drawings
+
+- [low · medium] A stepped section plane flush with a face of the part that reaches past a step
+  (a tread running on beyond where the cut steps) leaves unhatched the material that plane cuts
+  beside the face: the boolean merges that cut into the face, and the flush faces are only filled
+  even-odd within a step's stretch when they lie wholly inside it (`CutBody::flush_edges`), so a
+  face reaching further is left out rather than hatched where it is not cut. Clipping the face's
+  boundary to the stretch would hatch it.
+
 ## Viewer
 
 - [low · medium · blocked by: wgpu's GL backend] On GL and other devices without texture view

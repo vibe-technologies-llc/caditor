@@ -906,10 +906,10 @@ fn section_views_stand_beside_the_others_labelled_and_cut_on_their_parent() {
     assert_eq!(layout.cutting.len(), 1);
     assert_eq!(line.letter, 'A');
     assert!(close(
-        line.chain.0.x,
+        line.chain[0].x,
         front.on_sheet(Point2::new(50.0, 0.0)).x
     ));
-    assert!(close(line.chain.0.x, line.chain.1.x));
+    assert!(close(line.chain[0].x, line.chain[1].x));
     assert_eq!(layout.unmarked, vec!['B']);
 }
 

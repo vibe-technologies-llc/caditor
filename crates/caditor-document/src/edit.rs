@@ -34,8 +34,8 @@ use crate::{
     drawings::{
         Drawing, Drawings, MAX_ANNOTATIONS, MAX_AUXILIARY_VIEWS, MAX_DETAIL_EXTENT,
         MAX_DETAIL_VIEWS, MAX_DEVIATION, MAX_DIMENSION_DECIMALS, MAX_DRAWING_BODIES,
-        MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS, MAX_NOTE_CHARS, MAX_SCALE_TERM, MAX_SECTION_VIEWS,
-        MAX_VIEW_PLACE, MIN_CROP_SIZE, MIN_DETAIL_RADIUS,
+        MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS, MAX_NOTE_CHARS, MAX_SCALE_TERM, MAX_SECTION_STEPS,
+        MAX_SECTION_VIEWS, MAX_VIEW_PLACE, MIN_CROP_SIZE, MIN_DETAIL_RADIUS, MIN_STEP_SPACING,
     },
     feature_list::Unindexed,
     grouping::{MAX_GROUP_NAME_CHARS, group_name},
@@ -571,6 +571,22 @@ pub enum EditError {
         "The symmetry line of half section {letter}\u{2013}{letter} must lie within {MAX_DETAIL_EXTENT} mm of the view's origin"
     )]
     SectionAxisOutOfRange { letter: char },
+    #[error(
+        "Stepped section {letter}\u{2013}{letter} needs at least one step; make it a full section instead"
+    )]
+    SectionWithoutSteps { letter: char },
+    #[error(
+        "Section {letter}\u{2013}{letter} cannot have {steps} steps; a stepped section has at most {MAX_SECTION_STEPS}"
+    )]
+    SectionTooManySteps { letter: char, steps: usize },
+    #[error(
+        "A step of section {letter}\u{2013}{letter} must lie within {MAX_DETAIL_EXTENT} mm of the view's origin"
+    )]
+    SectionStepOutOfRange { letter: char },
+    #[error(
+        "Each step of section {letter}\u{2013}{letter} must lie at least {MIN_STEP_SPACING} mm past the one before it"
+    )]
+    SectionStepsOutOfOrder { letter: char },
     #[error(
         "The {view} cannot be placed there; a view stands at most {MAX_VIEW_PLACE} mm from the middle of the sheet's view area"
     )]

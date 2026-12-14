@@ -4,7 +4,7 @@ use crate::{
     body_appearance::BodyAppearance,
     configurations::{Configurations, ConfiguredValue, Setting},
     document::{Document, FeatureKind, Parameter},
-    drawings::SectionPlace,
+    drawings::SectionView,
     edit::{Edit, EditError, Transaction},
     pattern::PatternKind,
     solid::{ExtrudeExtent, SolidFeature, SolidStart},
@@ -139,11 +139,11 @@ impl Document {
         let mut changed = false;
 
         for drawing in &mut drawings.drawings {
-            for section in &mut drawing.sections {
-                let SectionPlace::Offset(offset) = &mut section.place else {
-                    continue;
-                };
-
+            for offset in drawing
+                .sections
+                .iter_mut()
+                .flat_map(SectionView::offsets_mut)
+            {
                 if !offset.uses(id) {
                     continue;
                 }

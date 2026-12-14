@@ -186,8 +186,9 @@ pub use crate::{
         next_revision_mark, revision_text,
     },
     drawing_sections::{
-        HATCH_ANGLES, HATCH_SPACING, ResolvedPlace, ResolvedSection, cutting_plane, datum_plane,
-        drawn_hatching, drawn_symmetry_line, edge_on_datums, hatch_lines, section_view,
+        HATCH_ANGLES, HATCH_SPACING, ResolvedPlace, ResolvedSection, ResolvedStep, cutting_plane,
+        datum_plane, drawn_hatching, drawn_symmetry_line, edge_on_datums, hatch_lines,
+        section_view,
     },
     drawing_sets::{
         BASELINE_SPACING, DimensionSet, DimensionSetKind, JOG_LEG, JOG_RUN,
@@ -195,9 +196,9 @@ pub use crate::{
         default_set_place, set_geometry, set_point_at, set_value_text, spread_apart,
     },
     drawing_sheet::{
-        PlacedView, REVISION_ROW, REVISION_TEXT_HEIGHT, SheetCut, SheetMark, SheetPlan, SheetText,
-        TITLE_BLOCK_HEIGHT, TITLE_BLOCK_WIDTH, TextAnchor, TitleFields, VIEW_GAP, ViewMovement,
-        lay_out_sheet, line_pitch, revision_table_height, sheet_size, text_width,
+        CutStep, PlacedView, REVISION_ROW, REVISION_TEXT_HEIGHT, SheetCut, SheetMark, SheetPlan,
+        SheetText, TITLE_BLOCK_HEIGHT, TITLE_BLOCK_WIDTH, TextAnchor, TitleFields, VIEW_GAP,
+        ViewMovement, lay_out_sheet, line_pitch, revision_table_height, sheet_size, text_width,
     },
     drawing_views::{
         CylinderRadii, DrawingViewError, DrawnBodies, HatchRegion, SectionLines, SymmetryLine,
@@ -210,10 +211,11 @@ pub use crate::{
         DrawingNote, DrawingScale, Drawings, DrawnView, EdgePoint, EdgeSpot, HalfSection,
         MAX_ANNOTATIONS, MAX_AUXILIARY_VIEWS, MAX_DETAIL_EXTENT, MAX_DETAIL_VIEWS, MAX_DEVIATION,
         MAX_DIMENSION_DECIMALS, MAX_DRAWING_BODIES, MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS,
-        MAX_NOTE_CHARS, MAX_SCALE_TERM, MAX_SECTION_OFFSET, MAX_SECTION_VIEWS, MAX_TEXT_OFFSET,
-        MAX_VIEW_PLACE, MIN_CROP_SIZE, MIN_DETAIL_RADIUS, NoteLeader, Projection, ScaleRatio,
-        SectionExtent, SectionPlace, SectionPlane, SectionView, SheetOrientation, SheetSize,
-        StandardView, SymmetryAxis, VIEW_LETTERS, ViewCrop, drawing_name, note_text,
+        MAX_NOTE_CHARS, MAX_SCALE_TERM, MAX_SECTION_OFFSET, MAX_SECTION_STEPS, MAX_SECTION_VIEWS,
+        MAX_TEXT_OFFSET, MAX_VIEW_PLACE, MIN_CROP_SIZE, MIN_DETAIL_RADIUS, MIN_STEP_SPACING,
+        NoteLeader, Projection, ScaleRatio, SectionExtent, SectionPlace, SectionPlane, SectionStep,
+        SectionView, SheetOrientation, SheetSize, StandardView, SymmetryAxis, VIEW_LETTERS,
+        ViewCrop, drawing_name, note_text,
     },
     edit::{
         Edit, EditError, MAX_PARAMETER_NOTE_CHARS, MAX_RECORDS, Touched, Transaction,
@@ -397,6 +399,8 @@ mod drawing_half_sections_tests;
 mod drawing_revisions_tests;
 #[cfg(test)]
 mod drawing_sets_tests;
+#[cfg(test)]
+mod drawing_stepped_sections_tests;
 #[cfg(test)]
 mod drawings_tests;
 #[cfg(test)]
