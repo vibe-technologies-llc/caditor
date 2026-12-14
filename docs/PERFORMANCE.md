@@ -128,8 +128,10 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   its own `Solid` (`Solid::imported` names faces after the copy's feature, and placed copies are
   `transformed` with new curves and surfaces), about 1.4 GiB beside one canonical solid per part
   when measured with 320-byte faces. Boxing the extrusion, revolution and B-spline surfaces has
-  since brought a `Face` to 192 bytes (`Surface` 96, sized by cones and tori); an `Edge` is 160
-  (`Curve` 96, its variants 48 to 88 bytes, nothing worth boxing). Sharing geometry between copies
+  since brought a `Face` to 192 bytes (`Surface` 96, sized by cones and tori); an `Edge` is 208
+  (`Curve` 96, its variants 48 to 88 bytes, nothing worth boxing, and the curve's 48-byte box kept
+  so booleans stop boxing every edge again), and each pcurve keeps 48 bytes of summary (its uv box,
+  length and shoelace sum) for the same reason. Sharing geometry between copies
   (names and placement over one solid) would save most of the rest but reaches every kernel reader.
 
 ## Sketch solver
