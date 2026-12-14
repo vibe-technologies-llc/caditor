@@ -177,9 +177,23 @@ pub enum SketchEditError {
         sketch: String,
     },
     #[error(
-        "give something to project: edges, faces or corners of a body, a source_sketch, axes, datums or the origin"
+        "give something to project: edges, faces, corners or midway points of bodies, a source_sketch, axes, datums or the origin"
     )]
     NothingToProject,
+    #[error(
+        "midway takes two points of bodies: a corner as {{body, corner: [x, y, z]}} or the centre of a round edge as {{body, edge}}, not an origin, a datum, a face or a sketch point"
+    )]
+    MidwayBodyPoints,
+    #[error("edge {key} of {body} is not round, so it has no centre for midway to use")]
+    NotRound { body: String, key: String },
+    #[error(
+        "midway takes two different points: both name the same one, so give another as the second"
+    )]
+    MidwayOnePoint,
+    #[error(
+        "midway takes two points that stand apart: these two lie in the same place, so there is no point between them"
+    )]
+    MidwayEndsMeet,
     #[error("edges, faces and corners are named with their body: give body")]
     BodyNeeded,
     #[error("source_curves are curves of a sketch: give source_sketch with them")]

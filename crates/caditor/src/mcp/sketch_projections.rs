@@ -1,19 +1,24 @@
-use caditor_document::{Document, Evaluation, Feature, FeatureKind, Outline, ProjectionSource};
-use caditor_geometry::Point3;
+use caditor_document::{
+    BodyPoint, Document, Evaluation, Feature, FeatureId, FeatureKind, Outline, ProjectionSource,
+    SolidResult, point_outline,
+};
+use caditor_geometry::{Plane, Point3};
+use caditor_kernel::{Curve, EdgeId, VertexId};
 use serde::Deserialize;
 
 use crate::{
-    bodies, datum_tools,
+    bodies::{self, VertexKey},
+    datum_tools,
     display::Displayed,
     feature_tree::count,
     mcp::{
-        places::{AxisName, PlaceError, principal_plane},
+        places::{AxisName, OnCorner, OnEdge, PlaceError, PointChoice, principal_plane},
         references::{self, EntityName, Named, body_label},
         sketch_edits::{Planned, SketchEditError, Target},
         tools::ToolError,
         writing::{self, MOST_ITEMS, PlaneName, SketchingError},
     },
-    projecting::{self, Surroundings},
+    projecting::{self, ProjectionError, Surroundings},
     selection::{Axis, Pickable},
     sketch_status::up_to_date_result,
     visibility::Drawn,
@@ -32,6 +37,8 @@ pub struct Projecting {
     pub faces: Vec<String>,
     #[serde(default)]
     pub corners: Vec<[f64; 3]>,
+    #[serde(default)]
+    pub midway: Vec<[PointChoice; 2]>,
     #[serde(default)]
     pub outline: bool,
     pub source_sketch: Option<Named>,
@@ -103,6 +110,139 @@ fn projections(
     .map_err(|error| SketchEditError::Projection(error).into())
 }
 
+fn found_corner(
+    seen: &SolidResult,
+    body_name: &str,
+    [x, y, z]: [f64; 3],
+) -> Result<(VertexId, VertexKey), PlaceError> {
+    let at = Point3::new(x, y, z);
+    let reach = CORNER_TOLERANCE * at.length().max(1.0);
+    let keys = bodies::vertex_keys(seen);
+
+    seen.solid
+        .vertices()
+        .filter_map(|(id, vertex)| {
+            let apart = vertex.point().distance(at);
+            let key = keys.iter().find(|(found, _)| *found == id)?.1;
+            (apart <= reach).then_some((apart, id, key))
+        })
+        .min_by(|one, other| one.0.total_cmp(&other.0))
+        .map(|(_, id, key)| (id, key))
+        .ok_or_else(|| PlaceError::NoCorner {
+            body: body_name.to_owned(),
+            x,
+            y,
+            z,
+        })
+}
+
+fn round_centre(seen: &SolidResult, edge: EdgeId) -> Option<Point3> {
+    match seen.solid.edge(edge)?.curve() {
+        Curve::Circle(circle) => Some(circle.center()),
+        Curve::Ellipse(ellipse) => Some(ellipse.center()),
+        _ => None,
+    }
+}
+
+fn seen_body<'t>(
+    target: &Target<'t>,
+    named: &Named,
+) -> Result<(FeatureId, String, &'t SolidResult), ToolError> {
+    let document = target.document;
+
+    let body = references::body(document, target.evaluation, named)?;
+    let body_name = body_label(document, body);
+
+    let seen = target
+        .evaluation
+        .body_result_seen_by(target.feature, body)
+        .ok_or_else(|| SketchEditError::LaterBody {
+            body: body_name.clone(),
+            sketch: target.name.to_owned(),
+        })?;
+    Ok((body, body_name, seen))
+}
+
+fn midway_corner(target: &Target<'_>, on: &OnCorner) -> Result<(BodyPoint, Point3), ToolError> {
+    let (body, body_name, seen) = seen_body(target, &on.body)?;
+
+    let (id, key) = found_corner(seen, &body_name, on.corner)?;
+    let vertex = key.name;
+
+    if seen.names().vertices_named(vertex).len() > 1 {
+        return Err(SketchEditError::Projection(ProjectionError::CornerAmbiguous).into());
+    }
+
+    let at = seen
+        .solid
+        .vertex(id)
+        .map(|found| found.point())
+        .ok_or(PlaceError::NoCorner {
+            body: body_name,
+            x: on.corner[0],
+            y: on.corner[1],
+            z: on.corner[2],
+        })?;
+    Ok((BodyPoint::Corner { body, vertex }, at))
+}
+
+fn midway_centre(target: &Target<'_>, on: &OnEdge) -> Result<(BodyPoint, Point3), ToolError> {
+    let (body, body_name, seen) = seen_body(target, &on.body)?;
+
+    let name = super::places::edge_key(&on.edge)?;
+    let edge = bodies::find_edge(seen, name).ok_or_else(|| SketchEditError::NotSeen {
+        body: body_name.clone(),
+        what: "edge",
+        key: on.edge.clone(),
+        sketch: target.name.to_owned(),
+    })?;
+    let not_round = || SketchEditError::NotRound {
+        body: body_name.clone(),
+        key: on.edge.clone(),
+    };
+
+    let at = round_centre(seen, edge).ok_or_else(not_round)?;
+    let reference = seen.edge_reference(edge).ok_or_else(not_round)?;
+    Ok((
+        BodyPoint::Centre {
+            body,
+            edge: reference,
+        },
+        at,
+    ))
+}
+
+fn midway_end(target: &Target<'_>, choice: &PointChoice) -> Result<(BodyPoint, Point3), ToolError> {
+    match choice {
+        PointChoice::Corner(on) => midway_corner(target, on),
+        PointChoice::Edge(on) => midway_centre(target, on),
+        PointChoice::Origin(_)
+        | PointChoice::Face(_)
+        | PointChoice::Sketch(_)
+        | PointChoice::Datum(_) => Err(SketchEditError::MidwayBodyPoints.into()),
+    }
+}
+
+fn midway_projection(
+    target: &Target<'_>,
+    plane: &Plane,
+    [first, second]: &[PointChoice; 2],
+) -> Result<(ProjectionSource, Outline), ToolError> {
+    let (first, from) = midway_end(target, first)?;
+    let (second, to) = midway_end(target, second)?;
+
+    if first == second {
+        return Err(SketchEditError::MidwayOnePoint.into());
+    }
+    if from.distance(to) <= CORNER_TOLERANCE * from.length().max(to.length()).max(1.0) {
+        return Err(SketchEditError::MidwayEndsMeet.into());
+    }
+    Ok((
+        ProjectionSource::Midway(Box::new([first, second])),
+        point_outline(from.midpoint(to), plane),
+    ))
+}
+
 fn body_things(
     target: &Target<'_>,
     surroundings: &Seen<'_>,
@@ -165,33 +305,12 @@ fn body_things(
         wanted.extend(projecting::face_projections(seen, body, &[face], &plane));
     }
     for corner in &asked.corners {
-        let [x, y, z] = *corner;
-
-        let at = Point3::new(x, y, z);
-        let reach = CORNER_TOLERANCE * at.length().max(1.0);
-        let keys = bodies::vertex_keys(seen);
-
-        let vertex = seen
-            .solid
-            .vertices()
-            .filter_map(|(id, vertex)| {
-                let apart = vertex.point().distance(at);
-                let key = keys.iter().find(|(found, _)| *found == id)?.1;
-                (apart <= reach).then_some((apart, key))
-            })
-            .min_by(|one, other| one.0.total_cmp(&other.0))
-            .map(|(_, key)| key)
-            .ok_or_else(|| PlaceError::NoCorner {
-                body: body_name.clone(),
-                x,
-                y,
-                z,
-            })?;
+        let (_, key) = found_corner(seen, &body_name, *corner)?;
 
         wanted.extend(projections(
             surroundings,
             target,
-            Pickable::Vertex { body, vertex },
+            Pickable::Vertex { body, vertex: key },
         )?);
     }
     Ok((asked.outline || !asked.edges.is_empty() || !asked.faces.is_empty()).then_some(body_name))
@@ -266,6 +385,7 @@ pub(super) fn project(target: &Target<'_>, asked: &Projecting) -> Result<Planned
     let named = asked.edges.len()
         + asked.faces.len()
         + asked.corners.len()
+        + asked.midway.len()
         + asked.source_curves.len()
         + asked.axes.len()
         + asked.datums.len()
@@ -287,6 +407,12 @@ pub(super) fn project(target: &Target<'_>, asked: &Projecting) -> Result<Planned
     let body_name = body_things(target, &surroundings, asked, &mut wanted)?;
 
     other_things(target, &surroundings, asked, &mut wanted)?;
+
+    let plane = target.shown.plane();
+
+    for ends in &asked.midway {
+        wanted.push(midway_projection(target, &plane, ends)?);
+    }
 
     let definition = match document.feature(target.feature).map(|found| &found.kind) {
         Some(FeatureKind::Sketch(definition)) => Some(definition),
@@ -311,10 +437,10 @@ pub(super) fn project(target: &Target<'_>, asked: &Projecting) -> Result<Planned
     }
 
     let label = match (&body_name, fresh.len()) {
-        (Some(body_name), total) => {
+        (Some(body_name), total) if asked.midway.is_empty() => {
             format!("Project {} of {body_name}", count(total, "edge", "edges"))
         }
-        (None, total) => format!(
+        (_, total) => format!(
             "Project {}",
             count(total, "curve or point", "curves and points")
         ),

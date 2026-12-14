@@ -259,7 +259,11 @@ and the session log as the app does. The user guide page is `guide/mcp.md`.
   body's edges and faces in its state seen by the sketch (`body_result_seen_by`), and
   `projecting::projections_of` for a body corner (`corners`, found among the seen body's vertices by
   position and told apart by `vertex_keys`), `projecting::outline_projections` for its outer
-  `outline`, curves of another sketch above it (`source_sketch` with `source_curves`, else
+  `outline`, `midway` pairs of body points (`{body, corner}` or a round edge's centre `{body, edge}`,
+  each end found on its own body as seen by the sketch, `PointChoice` taken as the datum tools take
+  it but refused unless a corner or round edge, `SketchEditError::MidwayBodyPoints`, `NotRound`,
+  `MidwayOnePoint`, `MidwayEndsMeet`) as a `ProjectionSource::Midway` of two `BodyPoint`s with the
+  point at their middle, curves of another sketch above it (`source_sketch` with `source_curves`, else
   `projecting::sketch_candidates` for the whole sketch), principal `axes`, datum axes and points
   (`datums`) and the `origin`, into one transaction leaving out what the sketch already projects.
   `projecting.rs` takes a `Surroundings` (the document, the evaluation and the shown sketches; the
@@ -346,6 +350,6 @@ and the session log as the app does. The user guide page is `guide/mcp.md`.
   holding a move, projections following an edited body), `sketch_stored_tests.rs` (stored gears and
   texts read back, edited with a parameter held, removed), `sketch_cut_tests.rs` (construction,
   split, break, respace on a saved model with an evenly spaced spline), `sketch_source_tests.rs`
-  (projecting corners, axes, datums, the origin and other sketches, intersecting, copying),
-  `sketch_shape_tests.rs` (tangent circles, blends, gears, pairs, sprockets, a tangent arc
+  (projecting corners, midway points, axes, datums, the origin and other sketches, intersecting,
+  copying), `sketch_shape_tests.rs` (tangent circles, blends, gears, pairs, sprockets, a tangent arc
   continuing an item of the same call, a conic's rho held by a parameter).

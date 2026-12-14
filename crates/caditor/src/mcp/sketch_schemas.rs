@@ -1,6 +1,7 @@
 use serde_json::{Value, json};
 
 use crate::mcp::{
+    feature_schemas::on_edge,
     tools::{entity, object, point, reference},
     writing::MOST_ITEMS,
 };
@@ -32,6 +33,33 @@ fn blend_end(description: &str) -> Value {
     })
 }
 
+fn body_point() -> Value {
+    json!({
+        "description": "A corner of a body as {body, corner: [x, y, z]}, or the centre of a round edge as {body, edge}",
+        "anyOf": [
+            {
+                "type": "object",
+                "properties": {
+                    "body": reference("The body, by id or name from list_bodies"),
+                    "corner": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }
+                },
+                "required": ["body", "corner"],
+                "additionalProperties": false
+            },
+            on_edge()
+        ]
+    })
+}
+
+fn midway_property() -> Value {
+    json!({
+        "type": "array",
+        "items": { "type": "array", "items": body_point(), "minItems": 2, "maxItems": 2 },
+        "maxItems": MOST_ITEMS,
+        "description": "project: pairs of two different body points, each pair projecting the point midway between them, following both when the bodies change; the points may belong to different bodies above the sketch"
+    })
+}
+
 fn corners_property() -> Value {
     json!({
         "type": "array",
@@ -53,7 +81,7 @@ pub fn modify_sketch() -> Value {
                     "construction", "split", "break", "respace", "insert_control_point", "spline_degree", "tangent_handle", "tangent_circle", "blend", "gear",
                     "edit_gear", "text", "edit_text", "copy"
                 ],
-                "description": "trim takes pieces; extend takes curve and end or near; offset takes curves and distance; mirror takes items and about; rectangular_pattern takes items, count, spacing and optionally angle or along, symmetric, reversed, extent, rows, directions and left_out; circular_pattern takes items, center, count and optionally angle, symmetric and left_out; fillet takes corners and radius; chamfer takes corners, distance and optionally second_distance or angle; move takes items and by or to; rotate takes items and angle, optionally about; scale takes items and factor, optionally about; project takes any of: body with edges, faces, corners or outline, source_sketch (with source_curves, else the whole sketch), axes, datums, origin; intersect takes body (with a face, else the whole body), datum or plane; construction takes items and optionally construction (else switches them all the other way); split takes curve and point; break takes curves; respace takes splines; insert_control_point takes splines and optionally point (with a single spline); spline_degree takes splines (drawn from control points, open or closed) and degree (1 to 25, within one less than their points), keeping their points and letting the curve change; tangent_handle takes curve (a fit-point spline, open or closed) and point (one of its fit points) and adds a construction line from the point along the curve, held as its tangent handle, whose end sets the curve's direction and pull there; tangent_circle takes curves (two with a radius, or three) and optionally near; blend takes first and second ends and optionally continuity; gear takes optionally shape, center or at, and the gear's sizes; edit_gear takes gear (an id from get_sketch's gears) and at least one of module, teeth, pressure_angle, profile_shift, root_fillet, backlash, bore, turn, direction (a meshing gear) or chain (a sprocket), each a number or an expression naming parameters except chain; text takes content and optionally height, angle, bold, italic, align and anchor or at; edit_text takes text (an id from get_sketch's texts) and at least one of content, height, angle, bold, italic, align; remove_sketch_items removes a gear or text by its id; copy takes items, optionally from_sketch and by or to"
+                "description": "trim takes pieces; extend takes curve and end or near; offset takes curves and distance; mirror takes items and about; rectangular_pattern takes items, count, spacing and optionally angle or along, symmetric, reversed, extent, rows, directions and left_out; circular_pattern takes items, center, count and optionally angle, symmetric and left_out; fillet takes corners and radius; chamfer takes corners, distance and optionally second_distance or angle; move takes items and by or to; rotate takes items and angle, optionally about; scale takes items and factor, optionally about; project takes any of: body with edges, faces, corners or outline, midway (pairs of body points, each with its own body), source_sketch (with source_curves, else the whole sketch), axes, datums, origin; intersect takes body (with a face, else the whole body), datum or plane; construction takes items and optionally construction (else switches them all the other way); split takes curve and point; break takes curves; respace takes splines; insert_control_point takes splines and optionally point (with a single spline); spline_degree takes splines (drawn from control points, open or closed) and degree (1 to 25, within one less than their points), keeping their points and letting the curve change; tangent_handle takes curve (a fit-point spline, open or closed) and point (one of its fit points) and adds a construction line from the point along the curve, held as its tangent handle, whose end sets the curve's direction and pull there; tangent_circle takes curves (two with a radius, or three) and optionally near; blend takes first and second ends and optionally continuity; gear takes optionally shape, center or at, and the gear's sizes; edit_gear takes gear (an id from get_sketch's gears) and at least one of module, teeth, pressure_angle, profile_shift, root_fillet, backlash, bore, turn, direction (a meshing gear) or chain (a sprocket), each a number or an expression naming parameters except chain; text takes content and optionally height, angle, bold, italic, align and anchor or at; edit_text takes text (an id from get_sketch's texts) and at least one of content, height, angle, bold, italic, align; remove_sketch_items removes a gear or text by its id; copy takes items, optionally from_sketch and by or to"
             },
             "pieces": {
                 "type": "array",
@@ -207,6 +235,7 @@ pub fn modify_sketch() -> Value {
             "faces": { "type": "array", "items": { "type": "string" }, "maxItems": MOST_ITEMS, "description": "project: face keys from list_faces, each bringing every edge around it" },
             "face": { "type": "string", "description": "intersect: one face key from list_faces, to draw only the cut through that face (the whole body without it)" },
             "corners": corners_property(),
+            "midway": midway_property(),
             "source_sketch": reference("project: another sketch above this one in the tree, by feature id or name, to project curves of"),
             "source_curves": entities("project: the curves or points of source_sketch to project; without them every curve and lone point of it"),
             "axes": { "type": "array", "items": { "type": "string", "enum": ["X", "Y", "Z"] }, "maxItems": 3, "description": "project: the model's axes, each a line spanning the shown bodies or a point where the axis stands square to the sketch" },

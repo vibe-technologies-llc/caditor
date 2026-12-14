@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 
 use super::{
-    feature_tests::{added, box_of, face_where, started},
+    feature_tests::{added, box_of, close, face_where, number, started},
     sketch_edit_tests::{
         assert_area, count_of, described, draw, extruded_area, modify, near, new_sketch, of_kind,
         position, refused,
@@ -151,6 +151,178 @@ fn corners_axes_datums_the_origin_and_other_sketches_are_projected() {
     assert!(no_corner.contains("no corner"), "{no_corner}");
     assert!(no_sketch.contains("source_sketch"), "{no_sketch}");
     assert!(plane.contains("not a datum axis or point"), "{plane}");
+    assert!(later.contains("made after"), "{later}");
+}
+
+#[test]
+fn the_point_midway_between_two_body_points_is_projected_and_follows_the_bodies() {
+    let folder = TempDir::new().unwrap();
+    let mut client = started(&folder);
+
+    let early = new_sketch(&mut client);
+    let block = box_of(&mut client, [40.0, 30.0, 20.0], [0.0, 0.0], "Block");
+    let roller = added(
+        &mut client,
+        "add_primitive",
+        json!({ "kind": "cylinder", "diameter": 10, "height": 10, "plane": "XY", "at": [100, 0], "anchor": "base_centre", "operation": "new_body", "name": "Roller" }),
+    );
+    let edges = client.tool("list_edges", json!({ "body": roller }));
+    let top_rim = edges["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|edge| edge["kind"] == "circle" && close(number(&edge["center"][2]), 10.0))
+        .unwrap()["edge"]
+        .clone();
+    let block_edges = client.tool("list_edges", json!({ "body": block }));
+    let straight = block_edges["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|edge| edge["kind"] == "line")
+        .unwrap()["edge"]
+        .clone();
+    let top = face_where(&mut client, &block, [0.0, 0.0, 1.0]);
+    let datum_point = added(
+        &mut client,
+        "add_datum_point",
+        json!({ "offset": [5, 5, 20] }),
+    );
+
+    let sketch =
+        client.tool("add_sketch", json!({ "body": block, "face": top }))["sketch"]["id"].clone();
+
+    let corners = modify(
+        &mut client,
+        &sketch,
+        json!({ "operation": "project", "body": block, "corners": [[0, 0, 20], [40, 30, 20], [40, 0, 20]] }),
+    );
+    let across = modify(
+        &mut client,
+        &sketch,
+        json!({ "operation": "project", "midway": [[corner(&block, [0.0, 0.0, 20.0]), corner(&block, [40.0, 30.0, 20.0])]] }),
+    );
+    let between = modify(
+        &mut client,
+        &sketch,
+        json!({ "operation": "project", "midway": [[{ "body": roller, "edge": top_rim }, corner(&block, [40.0, 0.0, 20.0])]] }),
+    );
+    let shown = described(&mut client, &sketch);
+
+    client.tool("edit_feature", json!({ "feature": "Block", "length": 50 }));
+
+    let followed = described(&mut client, &sketch);
+
+    let again = refused(
+        &mut client,
+        &sketch,
+        json!({ "operation": "project", "midway": [[corner(&block, [50.0, 30.0, 20.0]), corner(&block, [0.0, 0.0, 20.0])]] }),
+    );
+    let one_point = refused(
+        &mut client,
+        &sketch,
+        json!({ "operation": "project", "midway": [[corner(&block, [0.0, 0.0, 0.0]), corner(&block, [0.0, 0.0, 0.0])]] }),
+    );
+    let not_a_body_point = refused(
+        &mut client,
+        &sketch,
+        json!({ "operation": "project", "midway": [["origin", corner(&block, [0.0, 0.0, 0.0])]] }),
+    );
+    let a_datum = refused(
+        &mut client,
+        &sketch,
+        json!({ "operation": "project", "midway": [[{ "datum": datum_point }, corner(&block, [0.0, 0.0, 0.0])]] }),
+    );
+    let not_round = refused(
+        &mut client,
+        &sketch,
+        json!({ "operation": "project", "midway": [[{ "body": block, "edge": straight }, corner(&block, [0.0, 0.0, 0.0])]] }),
+    );
+    let no_corner = refused(
+        &mut client,
+        &sketch,
+        json!({ "operation": "project", "midway": [[corner(&block, [1.0, 2.0, 3.0]), corner(&block, [0.0, 0.0, 0.0])]] }),
+    );
+    let no_edge = refused(
+        &mut client,
+        &sketch,
+        json!({ "operation": "project", "midway": [[{ "body": roller, "edge": "abc" }, corner(&block, [0.0, 0.0, 0.0])]] }),
+    );
+    let no_body = refused(
+        &mut client,
+        &sketch,
+        json!({ "operation": "project", "midway": [[corner(&json!("Nothing"), [0.0, 0.0, 0.0]), corner(&block, [0.0, 0.0, 0.0])]] }),
+    );
+    let one_end = refused(
+        &mut client,
+        &sketch,
+        json!({ "operation": "project", "midway": [[corner(&block, [0.0, 0.0, 0.0])]] }),
+    );
+    let later = refused(
+        &mut client,
+        &early,
+        json!({ "operation": "project", "midway": [[corner(&block, [0.0, 0.0, 20.0]), corner(&block, [50.0, 30.0, 20.0])]] }),
+    );
+
+    client.finish();
+
+    assert_eq!(count_of(&across, "projected"), 1, "{across}");
+    assert_eq!(count_of(&between, "projected"), 1, "{between}");
+    assert_eq!(across["change"], "Project 1 curve or point");
+
+    let first = &corners["projected"][0];
+    let second = &corners["projected"][1];
+    let third = &corners["projected"][2];
+    let across = &across["projected"][0];
+    let between = &between["projected"][0];
+
+    let middle = |sketch: &Value, one: &Value, other: &Value| {
+        let (one, other) = (position(sketch, one), position(sketch, other));
+        [(one[0] + other[0]) / 2.0, (one[1] + other[1]) / 2.0]
+    };
+    let apart = |one: [f64; 2], other: [f64; 2]| (one[0] - other[0]).hypot(one[1] - other[1]);
+
+    assert!(
+        near(position(&shown, across), middle(&shown, first, second)),
+        "{shown}"
+    );
+    assert!(
+        near(
+            position(&followed, across),
+            middle(&followed, first, second)
+        ),
+        "{followed}"
+    );
+    assert!(
+        !near(position(&shown, across), position(&followed, across)),
+        "{shown} {followed}"
+    );
+    assert!(
+        close(
+            apart(position(&shown, between), position(&shown, third)),
+            30.0
+        ),
+        "{shown}"
+    );
+    assert!(
+        close(
+            apart(position(&followed, between), position(&followed, third)),
+            25.0
+        ),
+        "{followed}"
+    );
+    assert!(again.contains("already projected"), "{again}");
+    assert!(one_point.contains("two different points"), "{one_point}");
+    assert!(
+        not_a_body_point.contains("two points of bodies"),
+        "{not_a_body_point}"
+    );
+    assert!(a_datum.contains("two points of bodies"), "{a_datum}");
+    assert!(not_round.contains("not round"), "{not_round}");
+    assert!(no_corner.contains("no corner"), "{no_corner}");
+    assert!(no_edge.contains("no edge"), "{no_edge}");
+    assert!(no_body.contains("Nothing"), "{no_body}");
+    assert!(!one_end.is_empty(), "{one_end}");
     assert!(later.contains("made after"), "{later}");
 }
 
