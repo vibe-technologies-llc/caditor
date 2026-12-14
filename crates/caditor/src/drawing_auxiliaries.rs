@@ -17,6 +17,7 @@ use crate::{
 
 pub const AUXILIARY_VIEWS: &str = "Auxiliary views";
 pub const ADD_AUXILIARY: &str = "Add an auxiliary view of the selected face";
+pub const PARTIAL: &str = "Partial";
 pub const NO_AUXILIARIES: &str = "An auxiliary view looks square to an inclined flat face, so the \
                                   face shows at its true size and shape. It stands in projection \
                                   from the view that sees the face as a line; moved off that \
@@ -69,6 +70,9 @@ pub fn remedy(error: &DrawingViewError) -> Option<String> {
         DrawingViewError::AuxiliaryFaceFacesParent { .. } => {
             "delete this view and add it again from the face as it stands now"
         }
+        DrawingViewError::PartialFaceNotDrawn => {
+            "draw that body in this drawing, or untick Partial"
+        }
         _ => return None,
     };
     Some(format!("{error}; {remedy}"))
@@ -105,8 +109,35 @@ fn auxiliary_row(
     let letter = auxiliary.letter;
 
     ui.add_space(SPACE_S);
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         widgets::label_before_icon_buttons(ui, &format!("Auxiliary view {letter}"), 1);
+
+        let mut partial = auxiliary.partial;
+
+        if widgets::checkbox(ui, &mut partial, PARTIAL)
+            .on_hover_text(
+                "Show only the face it looks square to, broken off where the part goes on",
+            )
+            .changed()
+        {
+            let label = if partial {
+                "Make a partial auxiliary view"
+            } else {
+                "Make a whole auxiliary view"
+            };
+
+            change(
+                model,
+                drawing.id,
+                label,
+                |drawing| {
+                    if let Some(auxiliary) = drawing.auxiliary_mut(letter) {
+                        auxiliary.partial = partial;
+                    }
+                },
+                actions,
+            );
+        }
 
         let delete = format!("Delete auxiliary view {letter}");
         if widgets::icon_button(ui, icons::DELETE, &delete).clicked() {

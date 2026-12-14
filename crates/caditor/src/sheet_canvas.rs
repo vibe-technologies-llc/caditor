@@ -3,8 +3,8 @@ use std::{borrow::Cow, f64::consts::TAU};
 use caditor_document::{
     Annotation, DimensionSetKind, Drawing, DrawnView, EditError, LinePick, MAX_DETAIL_EXTENT,
     MIN_DETAIL_RADIUS, PlacedView, SheetAnnotation, SheetMark, SheetPlan, SheetText, TextAnchor,
-    Transaction, ValueGaps, ValuePlaces, ViewLines, ViewMovement, drawn_hatching,
-    drawn_symmetry_line, seen_line,
+    Transaction, ValueGaps, ValuePlaces, ViewLines, ViewMovement, drawn_break_lines,
+    drawn_hatching, drawn_symmetry_line, seen_line,
 };
 use caditor_geometry::{Aabb2, Point2, Vector2};
 use caditor_kernel::{Curve2, Interval, ViewPiece, Visibility};
@@ -710,6 +710,15 @@ impl Paint<'_> {
                 &[mapping.screen(from), mapping.screen(to)],
                 Stroke::new(THIN_WIDTH, tokens.text),
             );
+        }
+        for line in drawn_break_lines(lines, placed) {
+            let points: Vec<Pos2> = line
+                .into_iter()
+                .map(|point| mapping.screen(point))
+                .collect();
+
+            self.painter
+                .add(Shape::line(points, Stroke::new(THIN_WIDTH, tokens.text)));
         }
         for piece in lines.drawn_pieces(hidden_lines) {
             let points: Vec<Pos2> = sampled(piece)

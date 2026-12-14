@@ -3332,6 +3332,7 @@ fn an_auxiliary_view_is_written_with_its_letter_and_the_arrow_on_its_parent() {
                 [],
             ),
         },
+        partial: false,
     };
     let resolved = caditor_document::ResolvedAuxiliary {
         face: Plane::new(Point3::new(40.0, 0.0, 10.0), slope).unwrap(),
@@ -3345,7 +3346,12 @@ fn an_auxiliary_view_is_written_with_its_letter_and_the_arrow_on_its_parent() {
 
     let mut lines = sheet_lines(&drawing, &solids);
 
-    lines.push(caditor_document::auxiliary_view(&auxiliary, resolved, &solids).unwrap());
+    let bodies = [
+        (caditor_document::FeatureId::from_raw(1), &block),
+        (caditor_document::FeatureId::from_raw(2), &pin),
+    ];
+
+    lines.push(caditor_document::auxiliary_view(&auxiliary, resolved, &bodies).unwrap());
 
     let extents = lines
         .iter()
@@ -3398,6 +3404,142 @@ fn an_auxiliary_view_is_written_with_its_letter_and_the_arrow_on_its_parent() {
     assert_eq!(svg.matches(">A</text>").count(), 2);
     assert!(read_back.layers.iter().any(|layer| layer == "Visible"));
     assert!(pdf.starts_with(b"%PDF-1.4"));
+}
+
+fn chamfered_block() -> Solid {
+    let corners = [
+        Point2::new(0.0, 0.0),
+        Point2::new(40.0, 0.0),
+        Point2::new(40.0, 10.0),
+        Point2::new(30.0, 20.0),
+        Point2::new(0.0, 20.0),
+    ];
+    let lines: Vec<ProfileCurve> = (0..5)
+        .map(|index| {
+            ProfileCurve::line(
+                index,
+                corners[index as usize],
+                corners[(index as usize + 1) % 5],
+            )
+        })
+        .collect();
+    extruded(&lines, 10.0)
+}
+
+fn sheet_of_auxiliary(
+    auxiliary: &caditor_document::AuxiliaryView,
+    resolved: caditor_document::ResolvedAuxiliary,
+    solid: &Solid,
+    folder: &Path,
+) -> (SheetExported, String, Vec<u8>) {
+    let mut drawing = caditor_document::Drawing::new(
+        caditor_document::DrawingId::from_raw(0),
+        "Partial".to_owned(),
+    );
+
+    drawing.views = [caditor_document::StandardView::Top].into_iter().collect();
+    drawing.auxiliaries = vec![auxiliary.clone()];
+
+    let mut lines = sheet_lines(&drawing, &[solid]);
+
+    lines.push(
+        caditor_document::auxiliary_view(auxiliary, resolved, &[(auxiliary.face.body, solid)])
+            .unwrap(),
+    );
+
+    let extents = lines
+        .iter()
+        .filter_map(|lines| Some((lines.view, lines.bounds?)))
+        .collect();
+    let cuts = BTreeMap::from([('A', resolved.face.into())]);
+
+    let plan = caditor_document::lay_out_sheet(
+        &drawing,
+        &caditor_document::TitleFields::default(),
+        &extents,
+        &cuts,
+    );
+    let views: Vec<SheetView<'_>> = plan
+        .views
+        .iter()
+        .filter_map(|placed| {
+            Some(SheetView {
+                placed: *placed,
+                lines: lines.iter().find(|lines| lines.view == placed.view)?,
+            })
+        })
+        .collect();
+    let svg_path = folder.join("sheet.svg");
+    let dxf_path = folder.join("sheet.dxf");
+
+    let exported = export_sheet(
+        &svg_path,
+        &plan,
+        &views,
+        true,
+        SheetFormat::Svg,
+        &CancelToken::never(),
+    )
+    .unwrap();
+
+    export_sheet(
+        &dxf_path,
+        &plan,
+        &views,
+        true,
+        SheetFormat::Dxf,
+        &CancelToken::never(),
+    )
+    .unwrap();
+    (
+        exported,
+        std::fs::read_to_string(svg_path).unwrap(),
+        std::fs::read(dxf_path).unwrap(),
+    )
+}
+
+#[test]
+fn a_partial_auxiliary_view_is_written_with_its_break_lines_thin_on_their_own_layer() {
+    let solid = chamfered_block();
+    let body = caditor_document::FeatureId::from_raw(1);
+    let slope = Vector3::new(1.0, 1.0, 0.0).normalize();
+
+    let (face, _) = solid
+        .faces()
+        .filter_map(|(face, _)| caditor_document::FaceAttachment::capture(body, &solid, face))
+        .find(|(_, plane)| (plane.normal() - slope).length() < 1e-9)
+        .unwrap();
+    let whole = caditor_document::AuxiliaryView {
+        letter: 'A',
+        parent: caditor_document::StandardView::Top,
+        face,
+        partial: false,
+    };
+    let partial = caditor_document::AuxiliaryView {
+        partial: true,
+        ..whole.clone()
+    };
+    let resolved = caditor_document::ResolvedAuxiliary {
+        face: Plane::new(Point3::new(35.0, 15.0, 5.0), slope).unwrap(),
+    };
+    let folder = TempDir::new().unwrap();
+
+    let (all, _, _) = sheet_of_auxiliary(&whole, resolved, &solid, folder.path());
+    let (broken, svg, dxf) = sheet_of_auxiliary(&partial, resolved, &solid, folder.path());
+    let read_back = crate::parse_dxf(&dxf).unwrap();
+    let dxf = String::from_utf8(dxf).unwrap();
+    let group = svg
+        .split(r#"<g id="Break lines" stroke-width="0.25">"#)
+        .nth(1)
+        .and_then(|after| after.split("</g>").next())
+        .unwrap();
+
+    assert_eq!(all.breaks, 0);
+    assert_eq!(broken.breaks, 2);
+    assert!(broken.visible < all.visible);
+    assert_eq!(group.matches("<polyline").count(), 2, "{svg}");
+    assert!(dxf.contains("\n  2\nBreak lines\n"), "{dxf}");
+    assert!(read_back.layers.iter().any(|layer| layer == "Break lines"));
 }
 
 #[test]

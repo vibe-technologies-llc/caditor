@@ -470,6 +470,7 @@ pub struct AuxiliaryView {
     pub letter: char,
     pub parent: StandardView,
     pub face: FaceAttachment,
+    pub partial: bool,
 }
 
 impl AuxiliaryView {
@@ -1486,6 +1487,7 @@ impl Drawing {
             letter: self.unused_letter()?,
             parent: self.auxiliary_parent(normal)?,
             face,
+            partial: false,
         })
     }
 

@@ -247,8 +247,11 @@ fn cropped(lines: &ViewLines, crop: ViewCrop) -> Result<ViewLines, DrawingViewEr
     let clip = Clip::Rectangle(crop.bounds());
 
     let pieces = clipped_pieces(&whole.pieces, &clip)?;
+    let breaks = clipped_pieces(&whole.breaks, &clip)?;
+
     let bounds = pieces
         .iter()
+        .chain(&breaks)
         .map(|piece| piece.curve.bounding_box(piece.range))
         .reduce(Aabb2::union)
         .ok_or(DrawingViewError::CropHoldsNothing)?;
@@ -261,6 +264,7 @@ fn cropped(lines: &ViewLines, crop: ViewCrop) -> Result<ViewLines, DrawingViewEr
         clip: Some(clip),
         cylinder_radii: whole.cylinder_radii.clone(),
         uncropped: Some(Arc::new(whole.clone())),
+        breaks,
     })
 }
 

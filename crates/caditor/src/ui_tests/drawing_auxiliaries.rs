@@ -8,7 +8,7 @@ use egui::{Key, Modifiers};
 use super::{Harness, Wheel, drawings::wait_for_views, run_from_palette};
 use crate::{
     bodies,
-    drawing_auxiliaries::{ADD_AUXILIARY, NO_AUXILIARIES},
+    drawing_auxiliaries::{ADD_AUXILIARY, NO_AUXILIARIES, PARTIAL},
     drawings_panel::ADD_DETAIL,
     selection::Pickable,
 };
@@ -131,4 +131,63 @@ fn an_auxiliary_view_of_the_selected_face_is_added_in_the_panel_drawn_in_project
             .is_empty()
     );
     assert!(harness.shows(NO_AUXILIARIES));
+}
+
+#[test]
+fn an_auxiliary_view_is_made_partial_in_the_panel_broken_off_and_undone() {
+    let mut harness = Harness::new();
+
+    let wedge = extruded_wedge(&mut harness);
+
+    run_from_palette(&mut harness, "New drawing");
+    harness.frame();
+    wait_for_views(&mut harness);
+
+    let drawing = harness.document().drawings().drawings[0].id;
+    let over_the_panel = harness.position_of(ADD_DETAIL);
+    let face = slope(&harness, wedge);
+
+    harness.wheel_until_shown(over_the_panel, ADD_AUXILIARY, Wheel::Down);
+    harness.select([face]);
+    harness.read_screen();
+    harness.click(ADD_AUXILIARY);
+    harness.frame();
+    wait_for_views(&mut harness);
+    harness.read_screen();
+
+    let partial =
+        |harness: &Harness| harness.document().drawing(drawing).unwrap().auxiliaries[0].partial;
+    let breaks = |harness: &Harness| {
+        let job = harness.workspace.drawings.job(&harness.model).unwrap();
+        let (_, outcome) = job
+            .views
+            .iter()
+            .find(|(placed, _)| placed.view == DrawnView::Auxiliary('A'))
+            .unwrap();
+        outcome.as_ref().as_ref().unwrap().breaks.len()
+    };
+    let below = harness.position_of(ADD_AUXILIARY);
+
+    assert!(!partial(&harness));
+    assert_eq!(breaks(&harness), 0);
+
+    harness.click(PARTIAL);
+    harness.frame();
+    wait_for_views(&mut harness);
+    harness.read_screen();
+
+    assert!(partial(&harness));
+    assert_eq!(breaks(&harness), 2);
+    assert_eq!(harness.position_of(ADD_AUXILIARY), below);
+    assert_eq!(
+        harness.model.undo_label(),
+        Some("Make a partial auxiliary view")
+    );
+
+    harness.key(Key::Z, Modifiers::COMMAND);
+    harness.frame();
+    wait_for_views(&mut harness);
+
+    assert!(!partial(&harness));
+    assert_eq!(breaks(&harness), 0);
 }

@@ -156,7 +156,10 @@ pub use crate::{
         RollbackBar, TreeRow,
     },
     draft::{Draft, FaceAngle, default_neutral, flipped_toward},
-    drawing_auxiliaries::{ResolvedAuxiliary, auxiliary_view},
+    drawing_auxiliaries::{
+        BREAK_OVERSHOOT, ResolvedAuxiliary, ZIGZAG_RISE, ZIGZAG_RUN, auxiliary_view,
+        drawn_break_lines,
+    },
     drawing_callouts::{
         CALLOUT_TEXT_HEIGHT, CalloutLine, CalloutPiece, CalloutRefusal, CalloutSymbol,
         CalloutTexts, callout_feature, callout_lines, callout_texts,
@@ -198,7 +201,7 @@ pub use crate::{
     },
     drawing_views::{
         CylinderRadii, DrawingViewError, DrawnBodies, HatchRegion, SectionLines, SymmetryLine,
-        ViewLines, drawing_view, drawn_bodies,
+        ViewLines, drawing_view, drawn_bodies, seen_bodies,
     },
     drawings::{
         Annotation, AnnotationId, AuxiliaryView, AxisPlace, CentreMark, CentreTarget, CutHalf,

@@ -25,6 +25,7 @@ pub(super) enum Layer {
     Visible,
     Hidden,
     Hatching,
+    Break,
     Cutting,
     Centre,
     Annotation,
@@ -42,6 +43,7 @@ impl Layer {
             Self::Visible
                 | Self::Hidden
                 | Self::Hatching
+                | Self::Break
                 | Self::Cutting
                 | Self::Centre
                 | Self::Annotation
@@ -60,6 +62,7 @@ impl Layer {
             Self::Visible => "Visible",
             Self::Hidden => "Hidden",
             Self::Hatching => "Hatching",
+            Self::Break => "Break lines",
             Self::Cutting => "Cutting",
             Self::Centre => "Centre lines",
             Self::Annotation => "Annotations",

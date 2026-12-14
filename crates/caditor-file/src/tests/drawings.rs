@@ -1513,11 +1513,13 @@ pub(super) fn auxiliary_drawings_of(base: FeatureId) -> Drawings {
                 letter: 'B',
                 parent: StandardView::Front,
                 face: slope_face(base),
+                partial: false,
             },
             AuxiliaryView {
                 letter: 'D',
                 parent: StandardView::Left,
                 face: slope_face(base),
+                partial: false,
             },
         ];
         workshop
@@ -1564,6 +1566,75 @@ fn auxiliary_views_survive_saving_and_the_journal() {
     assert_eq!(auxiliaries[1].parent, StandardView::Left);
     assert_eq!(format::restore_transaction(journaled), Some(change));
     assert_eq!(format::restore_transaction(undone), Some(undo));
+}
+
+pub(super) fn with_partial_auxiliary_views() -> (Document, Transaction) {
+    let (document, base, _) = solid_model();
+    let mut drawings = auxiliary_drawings_of(base);
+
+    if let Some(auxiliary) = drawings
+        .drawings
+        .first_mut()
+        .and_then(|workshop| workshop.auxiliary_mut('B'))
+    {
+        auxiliary.partial = true;
+    }
+
+    let change = Transaction::single(
+        "Partial auxiliary views",
+        Edit::SetDrawings {
+            drawings: Box::new(drawings),
+        },
+    );
+    (document, change)
+}
+
+#[test]
+fn partial_auxiliary_views_survive_saving_and_the_journal() {
+    let (mut document, change) = with_partial_auxiliary_views();
+
+    let undo = document.apply(change.clone()).unwrap();
+
+    let text = encode(&document).unwrap();
+    let loaded = decode_text(&text);
+    let journaled: format::TransactionRecord =
+        through_binary(&serde_json::to_string(&format::transaction_record(&change)).unwrap());
+    let undone: format::TransactionRecord =
+        through_binary(&serde_json::to_string(&format::transaction_record(&undo)).unwrap());
+    let auxiliaries = &loaded.document.drawings().drawings[0].auxiliaries;
+
+    assert_eq!(text.matches("\"partial\":true").count(), 1, "{text}");
+    assert!(!text.contains("\"partial\":false"), "{text}");
+    assert_eq!(loaded.issues, Vec::<String>::new());
+    assert_eq!(loaded.document, document);
+    assert!(auxiliaries[0].partial && !auxiliaries[1].partial);
+    assert_eq!(format::restore_transaction(journaled), Some(change));
+    assert_eq!(format::restore_transaction(undone), Some(undo));
+}
+
+#[test]
+fn auxiliary_views_saved_before_partial_ones_load_whole() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("corpus");
+    let model = fs::read(folder.join("model-1/auxiliary-views.caditor")).unwrap();
+    let journal = fs::read(folder.join("journal-1/auxiliary-views.journal")).unwrap();
+
+    let saved = decode(&model).unwrap();
+    let logged = journal::decode_journal(&journal).unwrap();
+    let replayed = journal::replay(logged.base, logged.entries);
+
+    let auxiliaries: Vec<&AuxiliaryView> = saved
+        .document
+        .drawings()
+        .drawings
+        .iter()
+        .chain(replayed.editor.document().drawings().drawings.iter())
+        .flat_map(|drawing| &drawing.auxiliaries)
+        .collect();
+
+    assert_eq!(saved.issues, Vec::<String>::new());
+    assert_eq!(logged.issues, Vec::<String>::new());
+    assert_eq!(auxiliaries.len(), 4);
+    assert!(auxiliaries.iter().all(|auxiliary| !auxiliary.partial));
 }
 
 #[test]

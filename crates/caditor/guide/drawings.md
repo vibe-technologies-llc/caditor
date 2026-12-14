@@ -123,6 +123,14 @@ view alone is left undrawn and the panel says why and what to do; undoing the ch
 back. **Delete auxiliary view A** removes it with what was placed on it. An auxiliary view can be
 cropped and dimensioned like the front view, and is exported with its letter and arrow.
 
+Tick **Partial** beside the view's name to show only the face it looks square to, with the holes
+through it and anything standing on it, and leave the rest of the part out (ISO 128-30). Where the
+part goes on past the face, the view is broken off along the face's edge by a thin line with a
+zigzag in its middle, run on a little past the outline; edges that are the part's outline in that
+view stay ordinary visible lines. Untick it to draw the whole view again; either change can be
+undone. A partial view needs the face's body among the drawn ones, and a dimension on an edge where the view breaks off is shown lost until the view is whole
+again. Exports write the break lines thin on a layer of their own, **Break lines**.
+
 ## Placing views by hand
 
 Each view stands where the drawing lays it out until it is dragged on the sheet, in the panel's

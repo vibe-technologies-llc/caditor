@@ -87,6 +87,7 @@ fn auxiliary(letter: char, parent: StandardView, face: FaceAttachment) -> Auxili
         letter,
         parent,
         face,
+        partial: false,
     }
 }
 
@@ -100,7 +101,7 @@ fn auxiliary_lines(
     let bodies = drawn_bodies(&wedge.document, &evaluation, &drawing);
     let resolved = auxiliary.resolve(&wedge.document, &evaluation)?;
     Ok((
-        auxiliary_view(auxiliary, resolved, &bodies.solids())?,
+        auxiliary_view(auxiliary, resolved, &bodies.seen())?,
         resolved,
     ))
 }
@@ -610,4 +611,262 @@ fn scaling_the_model_keeps_a_crop_of_an_auxiliary_view_on_the_scaled_part() {
 
     assert!((kept.min - (crop.min * 2.0 + shift)).length() < 1e-9);
     assert!((kept.max - (crop.max * 2.0 + shift)).length() < 1e-9);
+}
+
+fn holed_wedge() -> Wedge {
+    let mut wedge = wedge();
+
+    let middle = Point3::new(35.0, -7.5, 15.0);
+    let mut circle = Sketch::new(Plane::new(middle, SLOPE).unwrap());
+
+    circle.add_circle(Point2::ZERO, 3.0);
+
+    let mut transaction = wedge.document.transaction("Drill");
+
+    let sketch = transaction.add_feature("Hole outline", FeatureKind::from(circle));
+
+    transaction.add_feature(
+        "Hole",
+        FeatureKind::Solid(SolidFeature::Extrude(Extrude {
+            sketch,
+            regions: RegionChoice::All,
+            extent: ExtrudeExtent::one_side(Expression::parse_stored("30 mm").unwrap(), true),
+            operation: BodyOperation::Remove(wedge.body),
+            start: None,
+            other_bodies: Vec::new(),
+            taper: None,
+            wall: None,
+            direction: None,
+        })),
+    );
+
+    wedge.document.apply(transaction.finish()).unwrap();
+    wedge
+}
+
+fn partial(letter: char, face: FaceAttachment) -> AuxiliaryView {
+    AuxiliaryView {
+        partial: true,
+        ..auxiliary(letter, StandardView::Front, face)
+    }
+}
+
+fn line_ends(piece: &caditor_kernel::ViewPiece) -> [Point2; 2] {
+    [
+        piece.curve.point(piece.range.start()),
+        piece.curve.point(piece.range.end()),
+    ]
+}
+
+fn runs_between(ends: [Point2; 2], from: Point2, to: Point2) -> bool {
+    ((ends[0] - from).length() < 1e-6 && (ends[1] - to).length() < 1e-6)
+        || ((ends[0] - to).length() < 1e-6 && (ends[1] - from).length() < 1e-6)
+}
+
+#[test]
+fn a_partial_auxiliary_view_shows_only_the_inclined_face_and_its_hole_broken_off_where_the_part_goes_on()
+ {
+    let wedge = holed_wedge();
+    let face = slope_face(&wedge);
+    let whole = auxiliary('A', StandardView::Front, face.clone());
+    let looking = partial('A', face);
+
+    let (lines, _) = auxiliary_lines(&wedge, &looking).unwrap();
+    let (full, _) = auxiliary_lines(&wedge, &whole).unwrap();
+    let corners = [
+        Point3::new(40.0, 0.0, 10.0),
+        Point3::new(30.0, 0.0, 20.0),
+        Point3::new(30.0, -15.0, 20.0),
+        Point3::new(40.0, -15.0, 10.0),
+    ]
+    .map(|corner| seen_square_to(&looking, corner));
+    let hole = seen_square_to(&looking, Point3::new(35.0, -7.5, 15.0));
+    let (least, most) = (
+        corners.iter().copied().reduce(Point2::min).unwrap(),
+        corners.iter().copied().reduce(Point2::max).unwrap(),
+    );
+
+    let on_the_face = |point: Point2| {
+        point.cmpge(least - Vector2::splat(1e-6)).all()
+            && point.cmple(most + Vector2::splat(1e-6)).all()
+    };
+    let samples = |piece: &caditor_kernel::ViewPiece| -> Vec<Point2> {
+        (0..=8)
+            .map(|step| {
+                piece
+                    .curve
+                    .point(piece.range.start() + piece.range.length() * f64::from(step) / 8.0)
+            })
+            .collect()
+    };
+    let round_the_hole = |piece: &caditor_kernel::ViewPiece| {
+        samples(piece)
+            .iter()
+            .all(|point| close((*point - hole).length(), 3.0))
+    };
+
+    assert!(full.breaks.is_empty());
+    assert!(
+        full.pieces
+            .iter()
+            .any(|piece| !samples(piece).into_iter().all(on_the_face))
+    );
+    assert!(
+        lines
+            .pieces
+            .iter()
+            .all(|piece| samples(piece).into_iter().all(on_the_face))
+    );
+    assert!(lines.pieces.iter().any(&round_the_hole));
+    assert!(
+        lines
+            .pieces
+            .iter()
+            .all(|piece| round_the_hole(piece) || matches!(piece.curve, Curve2::Line(_)))
+    );
+    assert!(drawn_between(&lines, corners[0], corners[1]));
+    assert!(drawn_between(&lines, corners[2], corners[3]));
+    assert!(!drawn_between(&lines, corners[1], corners[2]));
+    assert!(!drawn_between(&lines, corners[3], corners[0]));
+    assert_eq!(lines.breaks.len(), 2);
+    assert!(lines.breaks.iter().any(|piece| runs_between(
+        line_ends(piece),
+        corners[1],
+        corners[2]
+    )));
+    assert!(lines.breaks.iter().any(|piece| runs_between(
+        line_ends(piece),
+        corners[3],
+        corners[0]
+    )));
+    assert!(
+        lines
+            .pieces
+            .iter()
+            .all(|piece| piece.visibility == Visibility::Visible)
+    );
+
+    let bounds = lines.bounds.unwrap();
+
+    assert!((bounds.min() - least).length() < 1e-6);
+    assert!((bounds.max() - most).length() < 1e-6);
+}
+
+#[test]
+fn a_partial_view_of_a_face_that_is_the_whole_outline_has_no_break_line() {
+    let mut document = Document::default();
+
+    let mut transaction = document.transaction("Build");
+
+    let outline = transaction.add_feature(
+        "Ramp outline",
+        FeatureKind::from(polygon(&[(0.0, 0.0), (40.0, 0.0), (40.0, 40.0)])),
+    );
+    let body = transaction.add_feature(
+        "Ramp",
+        FeatureKind::Solid(SolidFeature::Extrude(Extrude {
+            sketch: outline,
+            regions: RegionChoice::All,
+            extent: ExtrudeExtent::one_side(Expression::parse_stored("15 mm").unwrap(), false),
+            operation: BodyOperation::NewBody,
+            start: None,
+            other_bodies: Vec::new(),
+            taper: None,
+            wall: None,
+            direction: None,
+        })),
+    );
+
+    document.apply(transaction.finish()).unwrap();
+
+    let ramp = Wedge {
+        document,
+        outline,
+        body,
+    };
+    let evaluation = evaluate(&ramp.document, &mut Recompute::default());
+    let solid = &evaluation.body_result(body).unwrap().solid().unwrap().solid;
+    let leaning = Vector3::new(-SQRT_2 / 2.0, 0.0, SQRT_2 / 2.0);
+
+    let face = solid
+        .faces()
+        .filter_map(|(face, _)| FaceAttachment::capture(body, solid, face))
+        .find(|(_, plane)| (plane.normal() - leaning).length() < 1e-9)
+        .map(|(attachment, _)| attachment)
+        .unwrap();
+
+    let (lines, _) = auxiliary_lines(&ramp, &partial('A', face)).unwrap();
+
+    assert!(lines.breaks.is_empty());
+    assert_eq!(lines.pieces.len(), 4);
+}
+
+#[test]
+fn a_break_line_overshoots_its_free_ends_and_carries_a_zigzag_in_its_middle() {
+    let wedge = holed_wedge();
+    let looking = partial('A', slope_face(&wedge));
+
+    let (lines, _) = auxiliary_lines(&wedge, &looking).unwrap();
+    let placed = PlacedView::new(
+        DrawnView::Auxiliary('A'),
+        Point2::new(100.0, 100.0),
+        2.0,
+        lines.bounds.unwrap(),
+    );
+
+    let drawn = drawn_break_lines(&lines, &placed);
+
+    assert_eq!(drawn.len(), 2);
+
+    for (line, piece) in drawn.iter().zip(&lines.breaks) {
+        let [start, end] = line_ends(piece).map(|end| placed.on_sheet(end));
+
+        let along = (end - start).normalize();
+        let off_line = |point: &Point2| (*point - start).perp_dot(along).abs();
+
+        assert_eq!(line.len(), 8);
+        assert!((line[0] - (start - along * BREAK_OVERSHOOT)).length() < 1e-9);
+        assert!((line[7] - (end + along * BREAK_OVERSHOOT)).length() < 1e-9);
+        assert!(line.iter().any(|point| close(off_line(point), ZIGZAG_RISE)));
+        assert!(
+            line.iter()
+                .filter(|point| off_line(point) > 1e-9)
+                .all(
+                    |point| ((*point - start).dot(along) - (end - start).length() / 2.0).abs()
+                        <= ZIGZAG_RUN / 2.0
+                )
+        );
+    }
+}
+
+#[test]
+fn a_partial_view_of_a_face_on_a_body_not_drawn_fails_in_words() {
+    let wedge = holed_wedge();
+    let looking = partial('A', slope_face(&wedge));
+    let evaluation = evaluate(&wedge.document, &mut Recompute::default());
+
+    let resolved = looking.resolve(&wedge.document, &evaluation).unwrap();
+    let solid = &evaluation
+        .body_result(wedge.body)
+        .unwrap()
+        .solid()
+        .unwrap()
+        .solid;
+    let other = FeatureId::from_raw(9_999);
+
+    assert_eq!(
+        auxiliary_view(&looking, resolved, &[(other, solid)]).unwrap_err(),
+        DrawingViewError::PartialFaceNotDrawn
+    );
+    assert!(
+        auxiliary_view(
+            &AuxiliaryView {
+                partial: false,
+                ..looking
+            },
+            resolved,
+            &[(other, solid)]
+        )
+        .is_ok()
+    );
 }

@@ -23,6 +23,7 @@ fn enlarged(detail: &DetailView, parent: &ViewLines) -> Result<ViewLines, Drawin
         clip: Some(clip),
         cylinder_radii: parent.cylinder_radii.clone(),
         uncropped: None,
+        breaks: clipped_pieces(&parent.breaks, &clip)?,
     })
 }
 

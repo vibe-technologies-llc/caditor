@@ -367,6 +367,8 @@ pub(crate) struct AuxiliaryRecord {
     #[serde(default)]
     pub parent: String,
     pub face: Lenient<AttachmentRecord>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub partial: bool,
 }
 
 fn auxiliary_record(auxiliary: &AuxiliaryView) -> AuxiliaryRecord {
@@ -374,6 +376,7 @@ fn auxiliary_record(auxiliary: &AuxiliaryView) -> AuxiliaryRecord {
         letter: auxiliary.letter.to_string(),
         parent: auxiliary.parent.key().to_owned(),
         face: Lenient::Read(attachment_record(&auxiliary.face)),
+        partial: auxiliary.partial,
     }
 }
 
@@ -1122,6 +1125,7 @@ fn restored_auxiliary(
         letter,
         parent,
         face,
+        partial: record.partial,
     })
 }
 

@@ -137,7 +137,8 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   `DrawingTooManyAuxiliaries`), its `parent` (one of `StandardView::SECTIONED`, drawn or not, else
   `AuxiliaryParentUnusable`) and the `face` it looks square to, a `FaceAttachment` (body id and
   `FaceReference`, `kernel-naming.md`), so it follows the face through edits as a sketch on a face
-  does. The body id is stored and counted like a callout's feature (`Drawings::auxiliary_bodies`,
+  does, and `partial` (ISO 128-30's partial view: only that face, below). The body id is stored
+  and counted like a callout's feature (`Drawings::auxiliary_bodies`,
   checked storable and raising the feature counter in `set_drawings`). Whether the face still
   exists, is flat and is seen edge-on depends on the evaluation, so like a datum section it is never
   refused when stored and fails alone when worked out. `adding_auxiliary_view(id, face, normal)`
@@ -145,7 +146,8 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   face and picks the parent with `Drawing::auxiliary_parent`: the first sectioned view whose look
   is square to the normal (`tolerance::perpendicular`), preferring one the drawing shows; none is
   `AuxiliaryFaceSeenFaceOn`. The app deletes one through `changing_drawing` ("Delete auxiliary
-  view", forgetting the marks on it like a detail's delete).
+  view", forgetting the marks on it like a detail's delete) and makes it partial or whole ("Make a
+  partial auxiliary view", "Make a whole auxiliary view").
 - `AuxiliaryView::look_and_up(normal)` is the classical folding-line view: it looks against the
   face's outward normal; with `u` the normal's direction on the parent's sheet (its parts along the
   parent's right and up, normalized) and `t` the in-plane direction square to it
@@ -257,10 +259,34 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   `FaceAttachment::resolve` failures) or `AuxiliaryFaceFacesParent` (the normal no longer square to
   the parent's look), each in words naming the body or view; the panel adds what to do
   (`drawing_auxiliaries::remedy` in the app). The resolved plane is part of the app's key for the
-  view, so a face that turns or moves redoes it. `auxiliary_view(auxiliary, resolved, solids)`
-  runs the same `lines_seen` as a standard view, frame from `ResolvedAuxiliary::look_and_up`, with
-  hidden lines as the drawing says; it draws every drawn body, not only the face's (partial views
-  cropped to the face are not built).
+  view, so a face that turns or moves redoes it. `auxiliary_view(auxiliary, resolved, bodies)`
+  (the drawn bodies by id, `DrawnBodies::seen` or `seen_bodies`) runs the same `lines_seen` as a
+  standard view, frame from `ResolvedAuxiliary::look_and_up`, with hidden lines as the drawing
+  says, drawing every drawn body; it runs under `catch_unwind`.
+- A partial auxiliary view (`partial`) keeps, of those lines, only the face's (`partial_lines`):
+  the face's body must be among the drawn ones and its face found on it, else
+  `PartialFaceNotDrawn`. Every piece of an edge bounding the face (any loop, visible or hidden as the
+  drawing says) is kept, and any other piece only when it is visible and lies within the face's
+  outer outline: its loop's edges sampled at the view's tolerance (`MeshQuality::SMOOTH` of the
+  drawn bodies' extent) into a segment outline in view coordinates, the piece's ends inside or on it
+  and seven points between strictly inside, half a side step clear of it. So holes through the face
+  and what stands on it stay, the rest of the part goes, and hidden lines behind the face (the rest
+  of the part again) are left out. An edge of the outer loop is where the view breaks off when the
+  part goes on past it in this view: from its middle a point a side step (four chords, at least
+  `32 × LINEAR_RESOLUTION`) out of the outline is cast at along the look from in front of the
+  face's body (`SolidClassifier::first_crossing`), and a crossing means the body covers it there;
+  one that misses is the part's outline and stays a visible edge, as does an undecided ray and an
+  edge between two faces of an ambiguous reference. A breaking edge's pieces leave `pieces` and are
+  joined, their ranges united on the shared flat curve, into one piece in `ViewLines::breaks`: the
+  break line is drawn in place of the edge, never in a band beyond it, since a band would need the
+  neighbouring faces' lines clipped to it. `bounds` covers the kept pieces and breaks. Measuring
+  reads the kept pieces only (no `uncropped`), so a dimension on a breaking edge is lost until the
+  view is made whole.
+- `drawn_break_lines(lines, placed)` is each break on the sheet (ISO 128-20 type 01.1 with a
+  zigzag): the piece sampled at a 0.05 mm sheet chord, run on `BREAK_OVERSHOOT` (2 mm) past each
+  end no other break meets, with one zigzag at its middle, `ZIGZAG_RUN` (4 mm) long and
+  `ZIGZAG_RISE` (1.75 mm) each side, when the line is at least twice that run. The canvas draws it
+  thin in `text`, export writes it on `Layer::Break`, and the clearance counts it as a line.
 
 ## Dimensions and notes (`drawing_dimensions.rs`)
 
@@ -500,10 +526,11 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   (`measured()`) inside the `Disc` of the circle. The result is a `ViewLines` of view
   `Detail(letter)` with `bounds` the circle's box, the parent's `section` (so hatching and the
   no-hidden-lines rule carry over) and `clip` the disc. It runs under `catch_unwind`. The parent
-  being unavailable is `DrawingViewError::ParentFailed` or `ParentNotDrawn`.
+  being unavailable is `DrawingViewError::ParentFailed` or `ParentNotDrawn`. The parent's
+  `breaks` are clipped the same way, though no detail enlarges an auxiliary view today.
 - `cropped_view(lines, crop)` keeps the pieces inside the crop's rectangle, of the view's own kind
   (`view`, `section`, `cylinder_radii` carried), with `bounds` the kept pieces' box, `clip` the
-  rectangle and `uncropped` the lines before it (`measured()` reads them, and is the lines
+  rectangle, `breaks` clipped like the pieces and `uncropped` the lines before it (`measured()` reads them, and is the lines
   themselves when not cropped), for measuring and for details. A crop keeping nothing is
   `CropHoldsNothing`. Runs under `catch_unwind`. A cropped view's box on the sheet is its kept
   lines', so the layout, alignment of projected views (by model coordinates), cutting lines, picking
@@ -710,13 +737,15 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   tidied by `note_text`), an unreadable leader dropped (each reported); a dimension in a view the
   drawing lacks is kept, shown lost. `next_annotation` becomes at least the first free id. The
   corpus holds `dimensions-and-notes`.
-- `auxiliaries`: a list of `letter`, `parent` (a view key, front when missing) and `face` (the
-  attachment record a sketch on a face writes, `format.rs`'s `attachment_record`). Loading takes
+- `auxiliaries`: a list of `letter`, `parent` (a view key, front when missing), `face` (the
+  attachment record a sketch on a face writes, `format.rs`'s `attachment_record`) and `partial`,
+  written only when true, so a whole view's record is what it was before partial views and an older
+  reader draws a partial view whole. Loading takes
   the letters the sections and details left, leaves out with a report one unreadable, past
   `MAX_AUXILIARY_VIEWS`, with a parent not front, top, right or left, an unreadable face or a body
   id past the storable ones. Positions, crops and annotations name it as view `auxiliary` with a
   letter; an older reader, not knowing the field or that view key, drops the views and what names
-  them with its usual reports. The corpus holds `auxiliary-views`.
+  them with its usual reports. The corpus holds `auxiliary-views` and `partial-auxiliary-views`.
 - `dimension_sets`: a list of `id`, `view` (as positions write it), `kind` (`baseline` or
   `ordinate`), `axis` (`horizontal` or `vertical`), `origin` and `members` (edge points as a
   linear dimension writes them, each member `Lenient`), `place` and `decimals`. Loading leaves out,
@@ -761,10 +790,12 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   beside `dimensions`, `notes`, `centres` and `callouts`, which the export notice reports. Lines,
   circles, arcs and ellipses stay exact; other curves become polylines within the sheet chord and
   are counted in `SheetExported::approximated`. Auxiliary views are views like any, their letters
-  and arrows marks and texts of the plan on `Layer::Frame`. Written atomically. `SheetFormat::of` reads the
+  and arrows marks and texts of the plan on `Layer::Frame`; a partial one's break lines are
+  polylines on `Layer::Break` ("Break lines", 0.25 mm continuous), counted in
+  `SheetExported::breaks`. Written atomically. `SheetFormat::of` reads the
   extension; an unknown one writes PDF.
 - SVG is the page itself (`width`/`height` in mm, viewBox the sheet), strokes per layer (0.5 mm
-  visible, 0.25 mm hidden dashed 3/1.5, 0.25 mm hatching, 0.25 mm cutting chain 12/3/0.5/3,
+  visible, 0.25 mm hidden dashed 3/1.5, 0.25 mm hatching and break lines, 0.25 mm cutting chain 12/3/0.5/3,
   0.35 mm frame); PDF the same widths and dash patterns. DXF names its layers with lineweights,
   a `DASHED` linetype on `Hidden` and `DASHDOT` on `Cutting`, so `parse_dxf` reads hidden lines
   as construction.
@@ -792,7 +823,8 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   A detail is keyed by its `DetailView` and its parent's outcome `Arc` (by pointer), so it is redone
   when either changes, and is `Working` until the parent is done; a parent that failed or is not
   among the drawing's views gives `ParentFailed` or `ParentNotDrawn`. An auxiliary view is keyed by
-  its `AuxiliaryView` and its resolved face (`ViewJob::Auxiliary`, the resolve error its outcome),
+  its `AuxiliaryView` (so ticking Partial redoes it) and its resolved face (`ViewJob::Auxiliary`,
+  the resolve error its outcome),
   and `SheetViews::cuts` passes the finished ones' face planes to the layout. A crop is a job of its own
   the same way (`ViewJob::Cropped`, keyed by the `ViewCrop` and the uncropped outcome), so changing
   a crop never redoes the hidden lines; the view shows `Working` until it is cropped and its state
@@ -825,13 +857,15 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   detail takes brings none of them back. A note being edited belongs to the drawing it was
   opened on and closes when another is shown.
 - The panel's Auxiliary views rows (`drawing_auxiliaries.rs`, after Cropped views) name each one
-  ("Auxiliary view B", Delete auxiliary view B), the body and parent it is projected from, and
+  ("Auxiliary view B", a Partial checkbox, Delete auxiliary view B, all on its one wrapped header
+  line, so a whole view's rows are no taller than before partial views), the body and parent it is
+  projected from, and
   where it stands (in projection; moved off and lettered; a warning callout when its parent is not
   on the sheet). Add an auxiliary view of the selected face takes the one flat face selected in the
   3D view (`selected_face` captures its `FaceAttachment` and outward normal from the shown body),
   disabled with the reason on hover (`FaceChoice`: none, several, not flat; or no letter left); a
   refusal of the transaction is a notice. A failing auxiliary view is an error callout with its
-  remedy.
+  remedy (`PartialFaceNotDrawn`: draw that body, or untick Partial).
 - The panel's Cropped views rows (after Layout) name each cropped view with Remove the crop of the
   … view and its Left, Right, Bottom and Top side value fields (`length_row`, the view's model
   lengths, units and parameters, each one Change view crop); Crop (a combo of the drawn standard

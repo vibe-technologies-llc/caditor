@@ -115,7 +115,7 @@ impl Writer {
                 Layer::Construction => Some((*layer, GREY, DASHED, None)),
                 Layer::Visible => Some((*layer, BY_INDEX_BLACK, CONTINUOUS, Some(VISIBLE_WEIGHT))),
                 Layer::Hidden => Some((*layer, BY_INDEX_BLACK, DASHED, Some(HIDDEN_WEIGHT))),
-                Layer::Hatching | Layer::Annotation => {
+                Layer::Hatching | Layer::Break | Layer::Annotation => {
                     Some((*layer, BY_INDEX_BLACK, CONTINUOUS, Some(THIN_WEIGHT)))
                 }
                 Layer::Cutting | Layer::Centre => {

@@ -1020,6 +1020,7 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
                 body: scene.feature(input)?,
                 face: FaceReference::new(face_name(input)?, None, [face_name(input)?]),
             },
+            partial: false,
         });
         if input.arbitrary::<bool>()? {
             drawing.positions.insert(
@@ -1075,6 +1076,9 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
                 cut: *input.choose(&CutHalf::ALL)?,
             });
         }
+    }
+    for auxiliary in &mut drawing.auxiliaries {
+        auxiliary.partial = input.arbitrary()?;
     }
     Ok(drawing)
 }

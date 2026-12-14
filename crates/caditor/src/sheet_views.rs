@@ -13,7 +13,7 @@ use caditor_document::{
     AuxiliaryView, DetailView, Drawing, DrawingId, DrawingViewError, DrawnBodies, DrawnView,
     FeatureId, FeatureResult, ResolvedAuxiliary, ResolvedSection, SectionView, SheetCut,
     StandardView, ViewCrop, ViewLines, auxiliary_view, cropped_view, detail_view, drawing_view,
-    drawn_bodies, section_view,
+    drawn_bodies, section_view, seen_bodies,
 };
 use caditor_geometry::Plane;
 use caditor_kernel::interruptible;
@@ -138,7 +138,7 @@ fn work_out(key: &ViewKey) -> Result<ViewLines, DrawingViewError> {
         },
         ViewJob::Detail { detail, parent } => enlarged(detail, parent),
         ViewJob::Auxiliary { auxiliary, face } => match face {
-            Ok(face) => auxiliary_view(auxiliary, *face, &solids),
+            Ok(face) => auxiliary_view(auxiliary, *face, &seen_bodies(&key.bodies)),
             Err(error) => Err(error.clone()),
         },
         ViewJob::Cropped { crop, whole, .. } => match whole {

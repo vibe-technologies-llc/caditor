@@ -6,6 +6,7 @@ use caditor_kernel::{Curve2, SamplingTolerance, ViewPiece};
 use caditor_sketch::annotation::{Footprint, Obstacles};
 
 use crate::{
+    drawing_auxiliaries::drawn_break_lines,
     drawing_dimensions::{
         DIMENSION_TEXT_HEIGHT, DrawnLines, SheetAnnotation, arc_point, text_corners,
     },
@@ -603,6 +604,11 @@ impl Clearance {
             }
             if let Some(segment) = drawn_symmetry_line(view_lines, placed) {
                 clearance.lines.add(segment, None);
+            }
+            for line in drawn_break_lines(view_lines, placed) {
+                for segment in line.iter().copied().zip(line.iter().skip(1).copied()) {
+                    clearance.lines.add(segment, None);
+                }
             }
         }
         for cutting in &plan.cutting {

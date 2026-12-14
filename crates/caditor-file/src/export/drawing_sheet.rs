@@ -2,7 +2,7 @@ use std::{f64::consts::TAU, path::Path};
 
 use caditor_document::{
     Annotation, CancelToken, PlacedView, SheetAnnotation, SheetMark, SheetMeasure, SheetPlan,
-    SheetText, TextAnchor, ViewLines, drawn_hatching, drawn_symmetry_line,
+    SheetText, TextAnchor, ViewLines, drawn_break_lines, drawn_hatching, drawn_symmetry_line,
 };
 use caditor_geometry::{Point2, Vector2};
 use caditor_kernel::{
@@ -66,6 +66,7 @@ pub struct SheetExported {
     pub visible: usize,
     pub hidden: usize,
     pub hatching: usize,
+    pub breaks: usize,
     pub approximated: usize,
     pub dimensions: usize,
     pub notes: usize,
@@ -356,6 +357,10 @@ pub(super) fn sheet_figure(
         }
         if let Some((from, to)) = drawn_symmetry_line(view.lines, &view.placed) {
             figure.push(Layer::Centre, Shape::Line(from, to));
+        }
+        for line in drawn_break_lines(view.lines, &view.placed) {
+            exported.breaks += 1;
+            figure.push(Layer::Break, Shape::Polyline(line));
         }
     }
     for laid in &plan.annotations {

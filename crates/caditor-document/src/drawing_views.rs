@@ -70,6 +70,8 @@ pub enum DrawingViewError {
         view.name().to_lowercase()
     )]
     AuxiliaryFaceFacesParent { view: StandardView },
+    #[error("the body its face is on is not drawn, so a partial view has nothing to show")]
+    PartialFaceNotDrawn,
     #[error("the view it enlarges could not be drawn")]
     ParentFailed,
     #[error("the view it enlarges is not on the sheet")]
@@ -143,6 +145,7 @@ pub struct ViewLines {
     pub clip: Option<Clip>,
     pub cylinder_radii: CylinderRadii,
     pub uncropped: Option<Arc<ViewLines>>,
+    pub breaks: Vec<ViewPiece>,
 }
 
 pub type CylinderRadii = BTreeMap<FaceName, f64>;
@@ -226,6 +229,7 @@ pub(crate) fn lines_seen(
         clip: None,
         cylinder_radii,
         uncropped: None,
+        breaks: Vec::new(),
     })
 }
 
@@ -246,12 +250,19 @@ pub struct DrawnBodies {
 
 impl DrawnBodies {
     pub fn solids(&self) -> Vec<&Solid> {
-        self.results
-            .iter()
-            .filter_map(|(_, result)| result.solid())
-            .map(|result| &result.solid)
-            .collect()
+        self.seen().into_iter().map(|(_, solid)| solid).collect()
     }
+
+    pub fn seen(&self) -> Vec<(FeatureId, &Solid)> {
+        seen_bodies(&self.results)
+    }
+}
+
+pub fn seen_bodies(results: &[(FeatureId, Arc<FeatureResult>)]) -> Vec<(FeatureId, &Solid)> {
+    results
+        .iter()
+        .filter_map(|(body, result)| Some((*body, &result.solid()?.solid)))
+        .collect()
 }
 
 fn solid_result(evaluation: &Evaluation, body: FeatureId) -> Option<Arc<FeatureResult>> {
