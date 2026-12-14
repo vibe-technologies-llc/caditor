@@ -36,9 +36,16 @@ are left out, as ISO 128 advises); a drawing holds up to 23.
   as a line (on the front view, YZ across X and XY across Z), and **Datum plane** when the model
   has a datum plane that view sees as a line, at any angle. Choosing it cuts along the first such
   datum plane, exactly through it, and **Datum** picks another.
-- **Through** cuts through the middle of the drawn bodies (parallel to the datum plane, for one),
-  or at an **Offset**: the plane's **Distance** from the origin along its axis, or from the datum
-  plane along its normal, which takes units and parameters like any value. The expression is
+- **Cut along** appears once a face is selected in the 3D view: **Through the selected face**
+  cuts along the plane of that flat face (a step, the inside of a slot, a slanted face the view
+  sees as a line), flush with it, keeping what lies behind the face. With several faces, a curved
+  face or one the view sees face on selected, the button is unavailable and its tip says why. The
+  plane then reads **Face**, **Cut along** names the body, and **Use the selected face** moves the
+  cut to another selected face, keeping its distance.
+- **Through** cuts through the middle of the drawn bodies (parallel to the datum plane or face,
+  for one), or at an **Offset**: the plane's **Distance** from the origin along its axis, or from
+  the datum plane or face along its normal (outward from the face, so a negative distance cuts
+  inside the part), which takes units and parameters like any value. The expression is
   kept, so the plane follows a parameter edited later; a distance that cannot be worked out (a
   parameter that fails, a division by zero) is named in the panel and the section is left undrawn
   until it can.
@@ -70,6 +77,13 @@ the cut moves with it. When the datum plane is deleted, fails, or is turned so t
 section is cut on no longer sees it as a line, that section alone is left undrawn and the panel
 says why; the other views are drawn as before, and undoing the deletion brings the section back.
 Its view is seen square to the datum plane, with up as near the model's Z as the plane allows.
+
+A section through a face follows that face the same way: edit the model and the cut moves with
+the face. When the face is gone, its body deleted or not built, or the face turned so the view the
+section is cut on no longer sees it as a line, that section alone is left undrawn and the panel
+says why and what to do. It is seen square to the face, looking into the part. A cut flush with
+a face of the part hatches only the material it cuts, not the face it lies on; a cut flush with
+an outer face passes through none of the part, so give it a negative distance.
 
 ## Detail views
 

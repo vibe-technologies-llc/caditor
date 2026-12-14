@@ -212,42 +212,46 @@ impl StandardView {
     pub const SECTIONED: [Self; 4] = [Self::Front, Self::Top, Self::Right, Self::Left];
 }
 
-#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum SectionPlane {
     Yz,
     Xz,
     Xy,
     Datum(FeatureId),
+    Face(FaceAttachment),
 }
 
 impl SectionPlane {
     pub const PRINCIPAL: [Self; 3] = [Self::Yz, Self::Xz, Self::Xy];
     pub const DATUM_KEY: &str = "datum";
+    pub const FACE_KEY: &str = "face";
 
-    pub fn name(self) -> &'static str {
+    pub fn name(&self) -> &'static str {
         match self {
             Self::Yz => "YZ plane",
             Self::Xz => "XZ plane",
             Self::Xy => "XY plane",
             Self::Datum(_) => "Datum plane",
+            Self::Face(_) => "Face",
         }
     }
 
-    pub fn axis_name(self) -> Option<&'static str> {
+    pub fn axis_name(&self) -> Option<&'static str> {
         match self {
             Self::Yz => Some("X"),
             Self::Xz => Some("Y"),
             Self::Xy => Some("Z"),
-            Self::Datum(_) => None,
+            Self::Datum(_) | Self::Face(_) => None,
         }
     }
 
-    pub fn key(self) -> &'static str {
+    pub fn key(&self) -> &'static str {
         match self {
             Self::Yz => "yz",
             Self::Xz => "xz",
             Self::Xy => "xy",
             Self::Datum(_) => Self::DATUM_KEY,
+            Self::Face(_) => Self::FACE_KEY,
         }
     }
 
@@ -255,29 +259,36 @@ impl SectionPlane {
         Self::PRINCIPAL.into_iter().find(|plane| plane.key() == key)
     }
 
-    pub fn datum(self) -> Option<FeatureId> {
+    pub fn datum(&self) -> Option<FeatureId> {
         match self {
-            Self::Datum(datum) => Some(datum),
-            Self::Yz | Self::Xz | Self::Xy => None,
+            Self::Datum(datum) => Some(*datum),
+            Self::Yz | Self::Xz | Self::Xy | Self::Face(_) => None,
         }
     }
 
-    pub fn principal_normal(self) -> Option<Vector3> {
+    pub fn face(&self) -> Option<&FaceAttachment> {
+        match self {
+            Self::Face(face) => Some(face),
+            Self::Yz | Self::Xz | Self::Xy | Self::Datum(_) => None,
+        }
+    }
+
+    pub fn principal_normal(&self) -> Option<Vector3> {
         match self {
             Self::Yz => Some(Vector3::X),
             Self::Xz => Some(Vector3::Y),
             Self::Xy => Some(Vector3::Z),
-            Self::Datum(_) => None,
+            Self::Datum(_) | Self::Face(_) => None,
         }
     }
 
-    pub fn may_be_edge_on_in(self, view: StandardView) -> bool {
+    pub fn may_be_edge_on_in(&self, view: StandardView) -> bool {
         match (self, view) {
             (_, StandardView::Isometric) => false,
-            (Self::Datum(_), _) => true,
-            (_, StandardView::Front) => self != Self::Xz,
-            (_, StandardView::Top) => self != Self::Xy,
-            (_, StandardView::Right | StandardView::Left) => self != Self::Yz,
+            (Self::Datum(_) | Self::Face(_), _) => true,
+            (_, StandardView::Front) => *self != Self::Xz,
+            (_, StandardView::Top) => *self != Self::Xy,
+            (_, StandardView::Right | StandardView::Left) => *self != Self::Yz,
         }
     }
 
@@ -287,12 +298,12 @@ impl SectionPlane {
             .filter(move |plane| plane.may_be_edge_on_in(view))
     }
 
-    fn look_and_up(self, normal: Vector3) -> (Vector3, Vector3) {
+    fn look_and_up(&self, normal: Vector3) -> (Vector3, Vector3) {
         match self {
             Self::Yz => (-Vector3::X, Vector3::Z),
             Self::Xz => (Vector3::Y, Vector3::Z),
             Self::Xy => (-Vector3::Z, Vector3::Y),
-            Self::Datum(_) => (-normal, upright_across(normal)),
+            Self::Datum(_) | Self::Face(_) => (-normal, upright_across(normal)),
         }
     }
 }
@@ -1595,6 +1606,14 @@ impl Drawings {
             .iter()
             .flat_map(|drawing| &drawing.sections)
             .filter_map(|section| section.plane.datum())
+    }
+
+    pub fn section_face_bodies(&self) -> impl Iterator<Item = FeatureId> + '_ {
+        self.drawings
+            .iter()
+            .flat_map(|drawing| &drawing.sections)
+            .filter_map(|section| section.plane.face())
+            .map(|face| face.body)
     }
 
     pub fn auxiliary_bodies(&self) -> impl Iterator<Item = FeatureId> + '_ {

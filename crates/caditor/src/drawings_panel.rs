@@ -21,6 +21,7 @@ use crate::{
     commands::{Command, CommandFrame, Keymap, Reason},
     drawing_auxiliaries::{self, ChosenFace},
     drawing_revisions::{self, RevisionEditor},
+    drawing_section_faces::{self, CUT_FACE},
     drawing_sets,
     feature_tree::count,
     field::{self, ExpressionError},
@@ -829,10 +830,13 @@ fn offset_row(
     );
     let problem = field.problem(ui, document, enter);
 
-    let measured_from = match (section.plane.axis_name(), section.plane.datum()) {
-        (Some(axis), _) => format!("the origin along {axis}"),
-        (None, Some(datum)) => format!("{} along its normal", datum_name(document, datum)),
-        (None, None) => "the origin".to_owned(),
+    let measured_from = match &section.plane {
+        SectionPlane::Datum(datum) => format!("{} along its normal", datum_name(document, *datum)),
+        SectionPlane::Face(_) => "the face along its normal".to_owned(),
+        principal => principal.axis_name().map_or_else(
+            || "the origin".to_owned(),
+            |axis| format!("the origin along {axis}"),
+        ),
     };
 
     field.response.on_hover_text(format!(
@@ -859,7 +863,7 @@ fn offset_row(
     }
 }
 
-type SectionEdit<'a> = dyn Fn(&str, &mut Vec<Action>, &dyn Fn(&mut SectionView)) + 'a;
+pub type SectionEdit<'a> = dyn Fn(&str, &mut Vec<Action>, &dyn Fn(&mut SectionView)) + 'a;
 
 fn datum_name(document: &Document, datum: FeatureId) -> String {
     document
@@ -892,17 +896,21 @@ fn section_parent_row(
         }
     });
     if let Some(parent) = chosen {
-        let seen: Vec<FeatureId> = edge_on_datums(model.document(), model.evaluation(), parent);
+        let moved = SectionView {
+            parent,
+            ..section.clone()
+        };
+        let kept = moved.plane.may_be_edge_on_in(parent)
+            && moved
+                .reference(model.document(), model.evaluation())
+                .is_ok();
+        let fallback = SectionPlane::edge_on_in(parent).next();
 
         edit("Change section parent view", actions, &|section| {
             section.parent = parent;
 
-            let kept = match section.plane.datum() {
-                Some(datum) => seen.contains(&datum),
-                None => section.plane.may_be_edge_on_in(parent),
-            };
-            if !kept && let Some(plane) = SectionPlane::edge_on_in(parent).next() {
-                section.plane = plane;
+            if !kept && let Some(plane) = &fallback {
+                section.plane = plane.clone();
             }
         });
     }
@@ -936,22 +944,32 @@ fn section_plane_row(
             "Cut along one of the model's datum planes seen as a line in this view",
         ));
     }
+    if section.plane.face().is_some() {
+        choices.push((
+            section.plane.name(),
+            "Cut along the plane of a flat face of the model",
+        ));
+    }
 
-    let selected = match section.plane {
-        SectionPlane::Datum(_) => planes.len(),
+    let datum_index = planes.len();
+    let selected = match &section.plane {
+        SectionPlane::Datum(_) => datum_index,
+        SectionPlane::Face(_) => datum_index + usize::from(offers_datum),
         principal => planes
             .iter()
-            .position(|plane| *plane == principal)
+            .position(|plane| plane == principal)
             .unwrap_or(usize::MAX),
     };
     let Some(index) = widgets::segmented(ui, &choices, selected) else {
         return;
     };
-    if let Some(plane) = planes.get(index).copied() {
+    if let Some(plane) = planes.get(index) {
         edit("Change section plane", actions, &|section| {
-            section.plane = plane;
+            section.plane = plane.clone();
         });
-    } else if let Some(first) = datums.first().copied()
+    } else if index == datum_index
+        && offers_datum
+        && let Some(first) = datums.first().copied()
         && section.plane.datum().is_none()
     {
         let through = model.units().measured(0.0);
@@ -1131,7 +1149,7 @@ pub fn symmetry_field_id(drawing: DrawingId, letter: char) -> Id {
 fn section_settings(
     ui: &mut Ui,
     model: &Model,
-    drawing: DrawingId,
+    (drawing, face): (DrawingId, &ChosenFace),
     section: &SectionView,
     (cut_at, axis_at): (Option<f64>, Option<f64>),
     actions: &mut Vec<Action>,
@@ -1164,13 +1182,22 @@ fn section_settings(
                 section_datum_row(ui, model, drawing, section, &datums, &edit, actions);
             });
         }
+        if drawing_section_faces::offered(section, face) {
+            widgets::property(ui, CUT_FACE, |ui| {
+                drawing_section_faces::face_row(ui, model, section, face, &edit, actions);
+            });
+        }
         widgets::property(ui, THROUGH, |ui| {
-            let (middle, distance) = match section.plane.datum() {
-                Some(_) => (
+            let (middle, distance) = match &section.plane {
+                SectionPlane::Datum(_) => (
                     "Through the middle of the drawn bodies, parallel to the datum plane",
                     "At a distance from the datum plane",
                 ),
-                None => (
+                SectionPlane::Face(_) => (
+                    "Through the middle of the drawn bodies, parallel to the face",
+                    "At a distance from the face",
+                ),
+                SectionPlane::Yz | SectionPlane::Xz | SectionPlane::Xy => (
                     "Through the middle of the drawn bodies",
                     "At a distance from the origin",
                 ),
@@ -1242,7 +1269,7 @@ fn sections_rows(
     ui: &mut Ui,
     model: &Model,
     drawing: &Drawing,
-    sheet: &SheetViews,
+    (sheet, face): (&SheetViews, &ChosenFace),
     actions: &mut Vec<Action>,
 ) {
     ui.add_space(SPACE_S);
@@ -1302,7 +1329,14 @@ fn sections_rows(
             })
             .map(|symmetry| symmetry.at);
 
-        section_settings(ui, model, drawing.id, section, (cut_at, axis_at), actions);
+        section_settings(
+            ui,
+            model,
+            (drawing.id, face),
+            section,
+            (cut_at, axis_at),
+            actions,
+        );
     }
     ui.add_space(SPACE_S);
 
@@ -1917,9 +1951,11 @@ fn reason(error: &DrawingViewError) -> String {
         DrawingViewError::DatumFacesParent { .. } => {
             format!("{error}; cut on a view that sees it as a line, or choose another plane")
         }
-        other => drawing_auxiliaries::remedy(other).unwrap_or_else(|| {
-            format!("{other}; change the model slightly or leave this view out")
-        }),
+        other => drawing_auxiliaries::remedy(other)
+            .or_else(|| drawing_section_faces::remedy(other))
+            .unwrap_or_else(|| {
+                format!("{other}; change the model slightly or leave this view out")
+            }),
     }
 }
 
@@ -2039,7 +2075,7 @@ pub fn show(
             renaming_row(ui, model, tool, drawing.id, actions);
             ui.add_space(SPACE_S);
             settings(ui, model, drawing, actions);
-            sections_rows(ui, model, drawing, &tool.sheet, actions);
+            sections_rows(ui, model, drawing, (&tool.sheet, context.face), actions);
             details_rows(ui, model, drawing, &tool.sheet, actions);
             bodies_row(ui, model, drawing, context.selected, &tool.sheet, actions);
             ui.add_space(SPACE_M);

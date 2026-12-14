@@ -5,6 +5,7 @@ paths:
   - "crates/caditor-document/src/drawing_views.rs"
   - "crates/caditor-document/src/drawing_sections.rs"
   - "crates/caditor-document/src/drawing_half_sections_tests.rs"
+  - "crates/caditor-document/src/drawing_face_sections_tests.rs"
   - "crates/caditor-document/src/drawing_details.rs"
   - "crates/caditor-document/src/drawing_auxiliaries.rs"
   - "crates/caditor-document/src/drawing_auxiliaries_tests.rs"
@@ -31,6 +32,7 @@ paths:
   - "crates/caditor/src/drawings_panel.rs"
   - "crates/caditor/src/drawing_revisions.rs"
   - "crates/caditor/src/drawing_auxiliaries.rs"
+  - "crates/caditor/src/drawing_section_faces.rs"
   - "crates/caditor/src/drawing_sets.rs"
   - "crates/caditor/src/sheet_views.rs"
   - "crates/caditor/src/sheet_canvas.rs"
@@ -41,6 +43,7 @@ paths:
   - "crates/caditor/src/ui_tests/drawing_marks.rs"
   - "crates/caditor/src/ui_tests/drawing_revisions.rs"
   - "crates/caditor/src/ui_tests/drawing_auxiliaries.rs"
+  - "crates/caditor/src/ui_tests/drawing_section_faces.rs"
   - "crates/caditor/src/ui_tests/drawing_crops.rs"
   - "crates/caditor/src/ui_tests/drawing_sets.rs"
   - "crates/caditor/guide/drawings.md"
@@ -77,11 +80,12 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   `parameter_user_ids` (`ParameterUser::Drawing`) and `parameter_users` count it, so
   `RemoveParameter` refuses it, `inline_parameter` substitutes its expression into the offset in
   one `SetDrawings`, and `Document::scaled` rewrites the offset as a placed length (scaled about
-  the centre, shifted along the plane's axis; a datum section's offset only scales, since the datum
-  moves with the model). A crop or detail on a datum section shifts with the model in that
-  section's frame, which needs the datum's evaluated normal, and a crop or dimension on an
-  auxiliary view in its frame, which needs the face's: `Document::scaled_in(scale, evaluation)`
-  (what the app calls) reads both (`SeenFrames`), `scaled` alone leaves those unshifted.
+  the centre, shifted along the plane's axis; a datum or face section's offset only scales, since
+  the datum or face moves with the model). A crop or detail on a datum or face section shifts with
+  the model in that section's frame, which needs the evaluated normal of its reference
+  (`SeenFrames::section_normals`, by drawing and letter), and a crop or dimension on an auxiliary
+  view in its frame, which needs the face's: `Document::scaled_in(scale, evaluation)` (what the app
+  calls) reads both, `scaled` alone leaves those unshifted.
 - Builders, each one checked transaction: `adding_drawing(bodies)` ("Drawing N", returns its id),
   `changing_drawing(id, label, change)`, `deleting_drawing(id)`, `adding_section_view(id)` (returns
   its letter); the app changes and deletes a section through `changing_drawing`.
@@ -89,25 +93,30 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   advises, unique among the drawing's sections and details together, so at most `MAX_SECTION_VIEWS`;
   `Drawing::new_section` takes the first free one, `unused_letter`, and is the drawing's key for the
   view), its `parent` (`StandardView::SECTIONED`: front, top, right or left), a `plane`
-  (`SectionPlane`: `Yz`, `Xz` or `Xy` through a point on its axis, or `Datum(FeatureId)`, a datum
-  plane feature of the model), a `place` (`SectionPlace::Centre` of the drawn bodies' box, or
+  (`SectionPlane`: `Yz`, `Xz` or `Xy` through a point on its axis, `Datum(FeatureId)`, a datum
+  plane feature of the model, or `Face(FaceAttachment)`, a flat face of a body held as an
+  auxiliary view holds its face, so it follows the face through edits; `SectionPlane` is not
+  `Copy`), a `place` (`SectionPlace::Centre` of the drawn bodies' box, or
   `Offset`, the plane's distance from its reference along the reference's normal: the origin
-  along the axis, or the datum plane's origin along its evaluated normal; an `Expression` of length
+  along the axis, the datum plane's origin along its evaluated normal, or the face's plane along
+  its outward normal; an `Expression` of length
   kept as typed so it follows the parameters it names), `reversed` and `extent` (`SectionExtent::Full`,
   the default, or `Half(HalfSection)`, below). A datum is held by id like
   a callout's feature (`Drawings::section_datums`, checked storable and raising the feature
-  counter in `set_drawings`), never refused when stored: whether it exists, is a datum plane and is
+  counter in `set_drawings`), a face's body likewise (`Drawings::section_face_bodies`), never
+  refused when stored: whether it exists, is a datum plane or a flat face and is
   seen edge-on depends on the evaluation, so it is found out when the view is worked out, and a
-  datum deleted (deletion of a feature others use is allowed, `document.md`) fails that section
-  alone until the deletion is undone.
+  datum or body deleted (deletion of a feature others use is allowed, `document.md`) fails that
+  section alone until the deletion is undone.
   `SectionPlace::resolve` evaluates it against `ParameterValues` when the views are worked out, to a
   `ResolvedPlace` (`Centre` or `Offset(mm)`) or a `DrawingViewError::Offset` (the evaluation error)
   or `OffsetOutOfRange` (not finite or past `MAX_SECTION_OFFSET`), so a value only a parameter can
   change is never refused when stored. A principal plane must be seen as a line in the parent
-  (`SectionPlane::may_be_edge_on_in`, true of any datum on a sectioned view), else
+  (`SectionPlane::may_be_edge_on_in`, true of any datum or face on a sectioned view), else
   `SectionPlaneFacesParent`. A principal section looks like the standard view along the plane's
-  axis (YZ as the right view, XZ as the front, XY as the top); a datum section looks against the
-  datum's normal with up the model's Z laid onto the plane (Y when the plane is level), so a datum
+  axis (YZ as the right view, XZ as the front, XY as the top); a datum or face section looks
+  against the reference's normal (into the material, for a face) with up the model's Z laid onto
+  the plane (Y when the plane is level), so a datum
   plane equal to YZ or XY is seen as those are; either looks the other way when `reversed`, and
   the kept bodies are on the side it looks toward. `DrawnView` (`Standard`, `Section(letter)`,
   `Detail(letter)` or `Auxiliary(letter)`) keys every drawn view.
@@ -541,13 +550,18 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
 ## Sections (`drawing_sections.rs`)
 
 - `SectionView::resolve(document, evaluation, values)` gives a `ResolvedSection`: the `reference`
-  plane (`principal_cut` for a principal plane, through the origin; `datum_plane` for a datum) and
+  plane (`principal_cut` for a principal plane, through the origin; `datum_plane` for a datum; the
+  face's plane, outward normal, for a face) and
   the `ResolvedPlace`. A datum resolves to `DrawingViewError::DatumMissing` (not in the document),
   `DatumNotPlane` (a feature that is not a datum plane), `DatumNotBuilt` (failed, suppressed,
   rolled back or with no result yet; an outdated datum keeps its last plane) or `DatumFacesParent`
   (its normal not square to the parent's look, `tolerance::perpendicular`), each naming the datum
-  in words. `edge_on_datums(document, evaluation, view)` lists the datum planes the panel offers.
-  The resolved plane is part of the app's key for the view, so a datum that moves redoes it.
+  in words. A face resolves through `drawing_auxiliaries::attached_face` (shared with auxiliary
+  views) to `SectionBodyMissing`, `SectionBodyNotBuilt`, `SectionFaceLost`,
+  `SectionFaceAmbiguous`, `SectionFaceNotFlat` or `SectionFaceFacesParent`, each naming the body;
+  the panel adds what to do (`drawing_section_faces::remedy` in the app).
+  `edge_on_datums(document, evaluation, view)` lists the datum planes the panel offers.
+  The resolved plane is part of the app's key for the view, so a datum or face that moves redoes it.
 - `section_view(section, resolved, solids)` places the cutting plane (`cutting_plane`: the
   reference's origin moved along its normal by the offset, or by the bodies' centre's height over
   it, normal along the look),
@@ -559,7 +573,12 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   `lines_seen` as a standard view; `ViewLines::section` holds the `cutting` plane and a
   `HatchRegion` per cut body: the boundary of its cut faces (`section::is_cut_face` of
   `SECTION_CUT`) sampled at the view's tolerance into segments in view coordinates, at
-  `HATCH_ANGLES` 45° and 135° alternately per cut body (ISO 128-50 neighbours told apart).
+  `HATCH_ANGLES` 45° and 135° alternately per cut body (ISO 128-50 neighbours told apart). A plane
+  flush with a face of the body (a section through a step's face at offset 0) makes the boolean
+  merge the cut into that face, so the region also takes the boundary of every kept face lying on
+  the cutting plane facing the viewer and of every face of the body before the cut lying there
+  (`on_cutting_plane`): filled even-odd, that leaves the material cut and not the face it is flush
+  with.
   `drawn_pieces` of a section leaves hidden pieces out whatever the drawing says.
 - A half section (`SectionView::extent` `Half`) removes only the quarter in front of the plane on
   the cut half: `symmetry_of` resolves the `SymmetryLine` (`axis`, `at` and `plane`, the plane
@@ -701,7 +720,11 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   what it was before datums. An older reader, not knowing `datum`, falls back to a principal plane
   with a report; a `datum` plane with no id or one past the storable ones does the same now. A
   datum the model lacks is kept (its section fails alone, as after a deletion). The corpus holds
-  `section-datums` (model only). A section's place is written `offset` (a number) when the
+  `section-datums` (model only). A face section writes `plane` `face` (`SectionPlane::FACE_KEY`)
+  and `face`, the face's attachment record as an auxiliary view's, a field written only for it; an
+  older reader falls back to a principal plane with a report, and a `face` plane whose face is
+  missing, unreadable or on a body id past the storable ones does the same now. The corpus holds
+  `section-faces` (model only). A section's place is written `offset` (a number) when the
   expression is a plain number, which older readers still read, else `expression` in stored text;
   loading repairs an expression that does not read or names a missing parameter
   (`restore_drawings` is given what exists) to the centre, with a report. The corpus holds
@@ -834,11 +857,18 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   failed, uncropped. A failing view is a callout
   naming it and why; the others draw as usual. Closing the panel or a new session forgets
   everything.
-- The panel's Section views rows set each section's parent view (combo; a datum the new parent
-  does not see as a line gives way to its first principal plane), plane (the two principal planes
-  the parent sees as lines, and Datum plane when `edge_on_datums` offers any or the section is on a
-  datum: choosing it cuts through the first, `Offset` 0), Datum (a combo of the offered datums,
-  shown for a datum section, "A deleted datum plane" when its datum is gone), Through Centre or
+- The panel's Section views rows set each section's parent view (combo; a datum or face the new
+  parent does not see as a line gives way to its first principal plane), plane (the two principal
+  planes the parent sees as lines, Datum plane when `edge_on_datums` offers any or the section is on a
+  datum: choosing it cuts through the first, `Offset` 0, and Face shown while it cuts along a
+  face), Datum (a combo of the offered datums,
+  shown for a datum section, "A deleted datum plane" when its datum is gone), Cut along
+  (`drawing_section_faces.rs`, offered while the section cuts a face or a face is selected in the
+  3D view, so a principal section's rows are no taller than before: the body the face is on, and
+  Through the selected face, or Use the selected face on a face section, taking the one flat face
+  selected as Add an auxiliary view does, cutting flush with it at `Offset` 0 or keeping the place
+  when it already cuts a face; disabled with the reason on hover, `SectionFaceChoice`: none,
+  several, not flat, seen face on by the parent, or the face it already cuts), Through Centre or
   Offset (switching takes the plane's current place from its reference) with a Distance value field
   (units and parameters, the value kept), Look the other way and Half section (checkboxes on one
   wrapped line, so a full section's rows are no taller than before) and Delete; a half section adds
@@ -847,7 +877,7 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   (Centre, Offset: switching takes the line's current place from the finished view) and Line at
   (`length_row`, `symmetry_field_id`), each one undoable `changing_drawing`; Add a section view adds
   one. A section whose cutting line is not drawn (`unmarked`) is a warning callout; one whose datum
-  cannot be used is an error callout saying what to do.
+  or face cannot be used is an error callout saying what to do.
 - The panel's Detail views rows set each detail's parent (the drawing's views and its sections,
   combo), centre across and up and radius (value fields: units and parameters, evaluated to a
   length when committed), and scale (twice the sheet's, or an ISO 5455 ratio), with Delete; Add a

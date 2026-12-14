@@ -39,8 +39,8 @@ use super::{
     drawings::{
         parameter_offset_document, with_annotations, with_auxiliary_views, with_cropped_views,
         with_cylinder_diameters, with_datum_sections, with_detail_views, with_dimension_sets,
-        with_drawings, with_half_sections, with_marks, with_partial_auxiliary_views,
-        with_placed_views, with_revisions, with_section_views,
+        with_drawings, with_face_sections, with_half_sections, with_marks,
+        with_partial_auxiliary_views, with_placed_views, with_revisions, with_section_views,
     },
     seeds::seed_journal_by_reference,
     selection_sets::sets_of,
@@ -66,7 +66,11 @@ const ENTITY_FLAGS: [&str; 2] = ["construction", "split_from"];
 const SLICE: usize = 512;
 const STEP_PART: &str = include_str!("../../../../fuzz/seeds/step/horn_torus.step");
 
-const KEPT: [(&str, &str); 119] = [
+const KEPT: [(&str, &str); 120] = [
+    (
+        "model-1/section-faces.caditor",
+        "2ac250ff7f7f1772a89b903674739e94f0b0ac785280bbe13ad25c7e0704e28a",
+    ),
     (
         "journal-1/partial-auxiliary-views.journal",
         "b0eef2768fc2ff26fc5817424bb357abd9664a839ea35c1b0c4a3757cfc8d299",
@@ -1413,6 +1417,10 @@ fn corpus_of_this_version() -> Vec<(String, Vec<u8>)> {
             model("section-datums"),
             saved(&datum_sections(), "Section datums"),
         ),
+        (
+            model("section-faces"),
+            saved(&face_sections(), "Section faces"),
+        ),
         (parameters("exported"), exported_parameters().into_bytes()),
     ];
 
@@ -2685,6 +2693,13 @@ fn parameter_offset_sections() -> Document {
 
 fn datum_sections() -> Document {
     let (mut document, change) = with_datum_sections();
+
+    document.apply(change).unwrap();
+    document
+}
+
+fn face_sections() -> Document {
+    let (mut document, change) = with_face_sections();
 
     document.apply(change).unwrap();
     document

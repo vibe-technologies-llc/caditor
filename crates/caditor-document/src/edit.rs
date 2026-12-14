@@ -2118,6 +2118,7 @@ impl Document {
         for feature in drawings
             .callout_features()
             .chain(drawings.section_datums())
+            .chain(drawings.section_face_bodies())
             .chain(drawings.auxiliary_bodies())
         {
             check_storable(feature.maker().raw())?;
@@ -2127,6 +2128,7 @@ impl Document {
             .bodies()
             .chain(drawings.callout_features())
             .chain(drawings.section_datums())
+            .chain(drawings.section_face_bodies())
             .chain(drawings.auxiliary_bodies())
             .map(|body| body.maker().raw().saturating_add(1))
             .max()

@@ -388,6 +388,8 @@ mod drawing_clearance_tests;
 #[cfg(test)]
 mod drawing_dimensions_tests;
 #[cfg(test)]
+mod drawing_face_sections_tests;
+#[cfg(test)]
 mod drawing_fits_tests;
 #[cfg(test)]
 mod drawing_half_sections_tests;

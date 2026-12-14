@@ -89,33 +89,62 @@ fn attached_faces(face: &FaceAttachment, solid: &Solid) -> Vec<FaceId> {
     }
 }
 
+pub(crate) enum FaceTrouble {
+    BodyMissing,
+    BodyNotBuilt {
+        name: String,
+    },
+    Attachment {
+        name: String,
+        error: AttachmentError,
+    },
+}
+
+pub(crate) struct AttachedFace<'a> {
+    pub plane: Plane,
+    pub solid: &'a Solid,
+}
+
+pub(crate) fn attached_face<'a>(
+    face: &FaceAttachment,
+    document: &Document,
+    evaluation: &'a Evaluation,
+) -> Result<AttachedFace<'a>, FaceTrouble> {
+    let name = document
+        .feature(face.body)
+        .map(|feature| feature.name.clone())
+        .ok_or(FaceTrouble::BodyMissing)?;
+
+    let solid = evaluation
+        .body_result(face.body)
+        .and_then(|result| result.solid())
+        .map(|result| &result.solid)
+        .ok_or_else(|| FaceTrouble::BodyNotBuilt { name: name.clone() })?;
+
+    let plane = face
+        .resolve(solid)
+        .map_err(|error| FaceTrouble::Attachment { name, error })?;
+    Ok(AttachedFace { plane, solid })
+}
+
 impl AuxiliaryView {
     pub fn resolve(
         &self,
         document: &Document,
         evaluation: &Evaluation,
     ) -> Result<ResolvedAuxiliary, DrawingViewError> {
-        let body = self.face.body;
-        let name = document
-            .feature(body)
-            .map(|feature| feature.name.clone())
-            .ok_or(DrawingViewError::AuxiliaryBodyMissing)?;
-
-        let solid = evaluation
-            .body_result(body)
-            .and_then(|result| result.solid())
-            .map(|result| &result.solid)
-            .ok_or_else(|| DrawingViewError::AuxiliaryBodyNotBuilt { name: name.clone() })?;
-
-        let plane = self.face.resolve(solid).map_err(|error| match error {
-            AttachmentError::Missing => DrawingViewError::AuxiliaryFaceLost { name: name.clone() },
-            AttachmentError::Ambiguous => {
-                DrawingViewError::AuxiliaryFaceAmbiguous { name: name.clone() }
-            }
-            AttachmentError::NotFlat => {
-                DrawingViewError::AuxiliaryFaceNotFlat { name: name.clone() }
-            }
-        })?;
+        let AttachedFace { plane, solid } = attached_face(&self.face, document, evaluation)
+            .map_err(|trouble| match trouble {
+                FaceTrouble::BodyMissing => DrawingViewError::AuxiliaryBodyMissing,
+                FaceTrouble::BodyNotBuilt { name } => {
+                    DrawingViewError::AuxiliaryBodyNotBuilt { name }
+                }
+                FaceTrouble::Attachment { name, error } => match error {
+                    AttachmentError::Missing => DrawingViewError::AuxiliaryFaceLost { name },
+                    AttachmentError::Ambiguous => DrawingViewError::AuxiliaryFaceAmbiguous { name },
+                    AttachmentError::NotFlat => DrawingViewError::AuxiliaryFaceNotFlat { name },
+                },
+            })?;
         let faces = attached_faces(&self.face, solid);
 
         let (look, _) = self.parent.look_and_up();

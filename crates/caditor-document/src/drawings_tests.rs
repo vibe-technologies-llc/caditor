@@ -676,7 +676,7 @@ fn hatched_area(region: &HatchRegion) -> f64 {
         .sum()
 }
 
-fn total_hatched_area(lines: &ViewLines) -> f64 {
+pub(crate) fn total_hatched_area(lines: &ViewLines) -> f64 {
     lines.hatching().iter().map(hatched_area).sum()
 }
 

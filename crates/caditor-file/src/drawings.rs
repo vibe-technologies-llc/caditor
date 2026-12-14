@@ -419,6 +419,8 @@ pub(crate) struct SectionRecord {
     pub plane: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub datum: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub face: Option<Lenient<AttachmentRecord>>,
     #[serde(default = "centre")]
     pub place: Lenient<PlaceRecord>,
     #[serde(default)]
@@ -478,6 +480,10 @@ fn section_record(section: &SectionView) -> SectionRecord {
         parent: section.parent.key().to_owned(),
         plane: section.plane.key().to_owned(),
         datum: section.plane.datum().map(FeatureId::raw),
+        face: section
+            .plane
+            .face()
+            .map(|face| Lenient::Read(attachment_record(face))),
         place: Lenient::Read(match &section.place {
             SectionPlace::Centre => PlaceRecord::Centre,
             SectionPlace::Offset(offset) => place_record(offset),
@@ -854,13 +860,19 @@ fn restored_extent(
 }
 
 fn restored_plane(record: &SectionRecord) -> Option<SectionPlane> {
-    if record.plane != SectionPlane::DATUM_KEY {
-        return SectionPlane::from_key(&record.plane);
+    match record.plane.as_str() {
+        SectionPlane::DATUM_KEY => record
+            .datum
+            .filter(|datum| *datum < FIRST_UNSTORABLE_ID)
+            .map(|datum| SectionPlane::Datum(FeatureId::from_raw(datum))),
+        SectionPlane::FACE_KEY => match &record.face {
+            Some(Lenient::Read(face)) => restore_attachment(face)
+                .filter(|face| face.body.maker().raw() < FIRST_UNSTORABLE_ID)
+                .map(SectionPlane::Face),
+            Some(Lenient::Unreadable(_)) | None => None,
+        },
+        key => SectionPlane::from_key(key),
     }
-    record
-        .datum
-        .filter(|datum| *datum < FIRST_UNSTORABLE_ID)
-        .map(|datum| SectionPlane::Datum(FeatureId::from_raw(datum)))
 }
 
 fn restored_section(
@@ -894,7 +906,7 @@ fn restored_section(
         .or_else(|| {
             let fallback = SectionPlane::edge_on_in(parent).next();
 
-            if let Some(fallback) = fallback {
+            if let Some(fallback) = &fallback {
                 issues.push(format!(
                     "The plane of section {label} was not understood or cannot be cut on its \
                      view, so it is the {}.",

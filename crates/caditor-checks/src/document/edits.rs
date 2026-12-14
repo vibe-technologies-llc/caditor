@@ -878,7 +878,7 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
         drawing.sections.push(SectionView {
             letter: *input.choose(&VIEW_LETTERS)?,
             parent: *input.choose(&StandardView::ALL)?,
-            plane: *input.choose(&SectionPlane::PRINCIPAL)?,
+            plane: input.choose(&SectionPlane::PRINCIPAL)?.clone(),
             place: if input.arbitrary::<bool>()? {
                 SectionPlace::Centre
             } else {
@@ -1079,6 +1079,14 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
     }
     for auxiliary in &mut drawing.auxiliaries {
         auxiliary.partial = input.arbitrary()?;
+    }
+    for section in &mut drawing.sections {
+        if input.arbitrary::<bool>()? {
+            section.plane = SectionPlane::Face(FaceAttachment {
+                body: scene.feature(input)?,
+                face: FaceReference::new(face_name(input)?, None, [face_name(input)?]),
+            });
+        }
     }
     Ok(drawing)
 }

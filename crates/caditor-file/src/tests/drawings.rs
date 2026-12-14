@@ -679,7 +679,7 @@ fn sections_saved_before_datum_planes_read_on_their_principal_planes() {
         loaded.document.drawings().drawings[0]
             .sections
             .iter()
-            .map(|section| section.plane)
+            .map(|section| section.plane.clone())
             .collect()
     };
 
@@ -700,7 +700,10 @@ fn a_datum_section_that_cannot_be_read_falls_back_to_a_principal_plane() {
 
     let loaded = decode_text(&text);
     let sections = &loaded.document.drawings().drawings[0].sections;
-    let planes: Vec<SectionPlane> = sections.iter().map(|section| section.plane).collect();
+    let planes: Vec<SectionPlane> = sections
+        .iter()
+        .map(|section| section.plane.clone())
+        .collect();
 
     assert_eq!(
         planes,
@@ -712,6 +715,126 @@ fn a_datum_section_that_cannot_be_read_falls_back_to_a_principal_plane() {
     );
     assert_eq!(sections[2].place, SectionPlace::offset(1.5));
     assert!(loaded.document.next_feature_id() > 40);
+    assert!(issues_mention(&loaded, "The plane of section A\u{2013}A"));
+    assert!(issues_mention(&loaded, "The plane of section B\u{2013}B"));
+    assert!(!issues_mention(&loaded, "The plane of section C\u{2013}C"));
+}
+
+pub(super) fn with_face_sections() -> (Document, Transaction) {
+    let (document, base, _) = solid_model();
+    let mut drawings = drawings_of(base);
+
+    if let Some(workshop) = drawings.drawings.first_mut() {
+        workshop.sections = vec![
+            SectionView {
+                letter: 'A',
+                parent: StandardView::Front,
+                plane: SectionPlane::Face(slope_face(base)),
+                place: SectionPlace::offset(-1.5),
+                reversed: true,
+                extent: SectionExtent::Full,
+            },
+            SectionView {
+                letter: 'B',
+                parent: StandardView::Left,
+                plane: SectionPlane::Face(slope_face(base)),
+                place: SectionPlace::Centre,
+                reversed: false,
+                extent: SectionExtent::Half(HalfSection::default()),
+            },
+            SectionView {
+                letter: 'C',
+                parent: StandardView::Front,
+                plane: SectionPlane::Xy,
+                place: SectionPlace::Centre,
+                reversed: false,
+                extent: SectionExtent::Full,
+            },
+        ];
+    }
+
+    let change = Transaction::single(
+        "Face sections",
+        Edit::SetDrawings {
+            drawings: Box::new(drawings),
+        },
+    );
+    (document, change)
+}
+
+#[test]
+fn a_section_through_a_face_survives_saving_and_the_journal() {
+    let (mut document, change) = with_face_sections();
+
+    let undo = document.apply(change.clone()).unwrap();
+
+    let text = encode(&document).unwrap();
+    let loaded = decode_text(&text);
+    let journaled: format::TransactionRecord =
+        through_binary(&serde_json::to_string(&format::transaction_record(&change)).unwrap());
+    let undone: format::TransactionRecord =
+        through_binary(&serde_json::to_string(&format::transaction_record(&undo)).unwrap());
+    let faces = loaded.document.drawings().section_face_bodies().count();
+
+    assert_eq!(text.matches("\"plane\":\"face\"").count(), 2, "{text}");
+    assert_eq!(text.matches("\"face\":{").count(), 2, "{text}");
+    assert_eq!(loaded.issues, Vec::<String>::new());
+    assert_eq!(loaded.document, document);
+    assert_eq!(faces, 2);
+    assert_eq!(format::restore_transaction(journaled), Some(change));
+    assert_eq!(format::restore_transaction(undone), Some(undo));
+}
+
+#[test]
+fn sections_saved_before_face_planes_read_as_they_were() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("corpus/model-1");
+
+    for name in [
+        "section-views.caditor",
+        "section-datums.caditor",
+        "half-sections.caditor",
+    ] {
+        let loaded = decode(&fs::read(folder.join(name)).unwrap()).unwrap();
+
+        assert_eq!(loaded.issues, Vec::<String>::new(), "{name}");
+        assert!(
+            loaded
+                .document
+                .drawings()
+                .drawings
+                .iter()
+                .flat_map(|drawing| &drawing.sections)
+                .all(|section| section.plane.face().is_none()),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_face_section_that_cannot_be_read_falls_back_to_a_principal_plane() {
+    let (document, base, _) = solid_model();
+    let face = serde_json::to_string(&format::attachment_record(&slope_face(base))).unwrap();
+    let drawings = format!(
+        r#"{{"drawings":{{"drawings":[{{"id":1,"name":"Shop","views":["front"],"sections":[{{"letter":"A","parent":"front","plane":"face"}},{{"letter":"B","parent":"top","plane":"face","face":{{"body":"x"}}}},{{"letter":"C","parent":"front","plane":"face","face":{face},"place":{{"offset":1.5}}}}]}}],"next_id":2}}}}"#
+    );
+    let text = format!("{}\n{drawings}", encode(&document).unwrap());
+
+    let loaded = decode_text(&text);
+    let sections = &loaded.document.drawings().drawings[0].sections;
+    let planes: Vec<SectionPlane> = sections
+        .iter()
+        .map(|section| section.plane.clone())
+        .collect();
+
+    assert_eq!(
+        planes,
+        [
+            SectionPlane::Yz,
+            SectionPlane::Yz,
+            SectionPlane::Face(slope_face(base))
+        ]
+    );
+    assert_eq!(sections[2].place, SectionPlace::offset(1.5));
     assert!(issues_mention(&loaded, "The plane of section A\u{2013}A"));
     assert!(issues_mention(&loaded, "The plane of section B\u{2013}B"));
     assert!(!issues_mention(&loaded, "The plane of section C\u{2013}C"));

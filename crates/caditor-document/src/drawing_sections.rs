@@ -6,14 +6,16 @@ use std::{
 use caditor_expression::Dimension;
 use caditor_geometry::{Aabb, Aabb2, Plane, Point2, Point3, Vector2, Vector3};
 use caditor_kernel::{
-    BooleanError, BooleanOperation, Face, FaceOrigin, HiddenLineError, HiddenLineView,
-    LINEAR_RESOLUTION, LinearExtent, MeshQuality, SamplingTolerance, Solid, SweepError, ViewPiece,
-    ViewSource, boolean, check_interrupt,
+    BooleanError, BooleanOperation, EdgeId, Face, FaceId, FaceOrigin, HiddenLineError,
+    HiddenLineView, LINEAR_RESOLUTION, LinearExtent, MeshQuality, SamplingTolerance, Solid,
+    SweepError, ViewPiece, ViewSource, boolean, check_interrupt,
 };
 
 use crate::{
+    attachment::{AttachmentError, FaceAttachment, face_plane},
     datum::{DatumKind, DatumResult},
     document::{Document, Feature, FeatureId},
+    drawing_auxiliaries::{FaceTrouble, attached_face},
     drawing_centres::CENTRE_OVERSHOOT,
     drawing_clearance::ValueGaps,
     drawing_sheet::PlacedView,
@@ -125,12 +127,22 @@ impl SectionView {
         document: &Document,
         evaluation: &Evaluation,
     ) -> Result<Plane, DrawingViewError> {
-        let SectionPlane::Datum(datum) = self.plane else {
-            return self
+        match &self.plane {
+            SectionPlane::Datum(datum) => self.datum_reference(document, evaluation, *datum),
+            SectionPlane::Face(face) => self.face_reference(document, evaluation, face),
+            SectionPlane::Yz | SectionPlane::Xz | SectionPlane::Xy => self
                 .principal_cut(ResolvedPlace::Centre)
                 .map(|cut| cut.reference)
-                .ok_or(DrawingViewError::Lines(HiddenLineError::NoLookDirection));
-        };
+                .ok_or(DrawingViewError::Lines(HiddenLineError::NoLookDirection)),
+        }
+    }
+
+    fn datum_reference(
+        &self,
+        document: &Document,
+        evaluation: &Evaluation,
+        datum: FeatureId,
+    ) -> Result<Plane, DrawingViewError> {
         let plane = datum_plane(document, evaluation, datum)?;
 
         if seen_edge_on(&plane, self.parent) {
@@ -139,6 +151,39 @@ impl SectionView {
             Err(DrawingViewError::DatumFacesParent {
                 name: document
                     .feature(datum)
+                    .map(|feature| feature.name.clone())
+                    .unwrap_or_default(),
+                view: self.parent,
+            })
+        }
+    }
+
+    fn face_reference(
+        &self,
+        document: &Document,
+        evaluation: &Evaluation,
+        face: &FaceAttachment,
+    ) -> Result<Plane, DrawingViewError> {
+        let plane = attached_face(face, document, evaluation)
+            .map(|attached| attached.plane)
+            .map_err(|trouble| match trouble {
+                FaceTrouble::BodyMissing => DrawingViewError::SectionBodyMissing,
+                FaceTrouble::BodyNotBuilt { name } => {
+                    DrawingViewError::SectionBodyNotBuilt { name }
+                }
+                FaceTrouble::Attachment { name, error } => match error {
+                    AttachmentError::Missing => DrawingViewError::SectionFaceLost { name },
+                    AttachmentError::Ambiguous => DrawingViewError::SectionFaceAmbiguous { name },
+                    AttachmentError::NotFlat => DrawingViewError::SectionFaceNotFlat { name },
+                },
+            })?;
+
+        if seen_edge_on(&plane, self.parent) {
+            Ok(plane)
+        } else {
+            Err(DrawingViewError::SectionFaceFacesParent {
+                name: document
+                    .feature(face.body)
                     .map(|feature| feature.name.clone())
                     .unwrap_or_default(),
                 view: self.parent,
@@ -339,22 +384,35 @@ fn bounds_symmetry_face(piece: &ViewPiece, shown: &[&Solid]) -> bool {
     })
 }
 
-fn cut_face_edges(
-    solid: &Solid,
-    frame: &Plane,
-    tolerance: &SamplingTolerance,
-) -> Vec<(Point2, Point2)> {
-    let mut edges = Vec::new();
-    let boundary = solid
-        .faces()
-        .filter(|(_, face)| is_cut_face(face, SECTION_CUT))
-        .flat_map(|(_, face)| face.loops())
+fn on_cutting_plane(solid: &Solid, face: FaceId, cutting: &Plane) -> bool {
+    face_plane(solid, face).is_some_and(|plane| {
+        tolerance::parallel(plane.normal(), -cutting.normal())
+            && plane.normal().dot(cutting.normal()) < 0.0
+            && cutting.signed_distance(plane.origin()).abs() <= LINEAR_RESOLUTION
+    })
+}
+
+fn loop_edges(solid: &Solid, faces: &[FaceId]) -> Vec<EdgeId> {
+    faces
+        .iter()
+        .filter_map(|face| solid.face(*face))
+        .flat_map(|face| face.loops())
         .filter_map(|id| solid.face_loop(*id))
         .flat_map(|face_loop| face_loop.coedges())
         .filter_map(|coedge| solid.coedge(*coedge))
-        .filter_map(|coedge| solid.edge(coedge.edge()));
+        .map(|coedge| coedge.edge())
+        .collect()
+}
 
-    for edge in boundary {
+fn sampled(
+    solid: &Solid,
+    edges: Vec<EdgeId>,
+    frame: &Plane,
+    tolerance: &SamplingTolerance,
+) -> Vec<(Point2, Point2)> {
+    let mut segments = Vec::new();
+
+    for edge in edges.into_iter().filter_map(|edge| solid.edge(edge)) {
         let points: Vec<Point2> = edge
             .curve()
             .sample(edge.interval(), tolerance)
@@ -362,8 +420,36 @@ fn cut_face_edges(
             .map(|sample| frame.to_local(sample.point))
             .collect();
 
-        edges.extend(points.iter().copied().zip(points.iter().skip(1).copied()));
+        segments.extend(points.iter().copied().zip(points.iter().skip(1).copied()));
     }
+    segments
+}
+
+fn cut_face_edges(
+    (kept, before): (&Solid, &Solid),
+    cutting: &Plane,
+    frame: &Plane,
+    tolerance: &SamplingTolerance,
+) -> Vec<(Point2, Point2)> {
+    let cut: Vec<FaceId> = kept
+        .faces()
+        .filter(|(id, face)| is_cut_face(face, SECTION_CUT) || on_cutting_plane(kept, *id, cutting))
+        .map(|(id, _)| id)
+        .collect();
+    let flush: Vec<FaceId> = before
+        .faces()
+        .filter(|(id, _)| on_cutting_plane(before, *id, cutting))
+        .map(|(id, _)| id)
+        .collect();
+
+    let mut edges = sampled(kept, loop_edges(kept, &cut), frame, tolerance);
+
+    edges.extend(sampled(
+        before,
+        loop_edges(before, &flush),
+        frame,
+        tolerance,
+    ));
     edges
 }
 
@@ -383,7 +469,7 @@ fn sectioned(
         .map(|half| symmetry_of(half, looking.frame(), &cutting, solids))
         .transpose()?;
     let mut whole = Vec::new();
-    let mut cut_solids = Vec::new();
+    let mut cut_solids: Vec<(Solid, &Solid)> = Vec::new();
 
     for solid in solids {
         check_interrupt().map_err(|_| DrawingViewError::Cancelled)?;
@@ -395,15 +481,22 @@ fn sectioned(
         match (side, &symmetry) {
             (Side::Removed, _) => {}
             (Side::Whole, _) => whole.push(*solid),
-            (Side::Cut, Some(symmetry)) => cut_solids.extend(cut_half(solid, &cutting, symmetry)?),
-            (Side::Cut, None) => cut_solids.extend(cut(solid, &cutting)?),
+            (Side::Cut, Some(symmetry)) => {
+                cut_solids.extend(cut_half(solid, &cutting, symmetry)?.map(|kept| (kept, *solid)))
+            }
+            (Side::Cut, None) => {
+                cut_solids.extend(cut(solid, &cutting)?.map(|kept| (kept, *solid)));
+            }
         }
     }
     if cut_solids.is_empty() {
         return Err(DrawingViewError::PlaneMisses);
     }
 
-    let shown: Vec<&Solid> = whole.into_iter().chain(cut_solids.iter()).collect();
+    let shown: Vec<&Solid> = whole
+        .into_iter()
+        .chain(cut_solids.iter().map(|(kept, _)| kept))
+        .collect();
     let mut lines = lines_seen(DrawnView::Section(section.letter), &looking, &shown)?;
 
     if symmetry.is_some() {
@@ -416,8 +509,8 @@ fn sectioned(
     let hatching = cut_solids
         .iter()
         .zip(HATCH_ANGLES.iter().cycle())
-        .map(|(solid, angle)| HatchRegion {
-            edges: cut_face_edges(solid, looking.frame(), &tolerance),
+        .map(|((kept, before), angle)| HatchRegion {
+            edges: cut_face_edges((kept, before), &cutting, looking.frame(), &tolerance),
             angle: *angle,
         })
         .filter(|region| !region.edges.is_empty())

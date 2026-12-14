@@ -55,6 +55,21 @@ pub enum DrawingViewError {
         view.name().to_lowercase()
     )]
     DatumFacesParent { name: String, view: StandardView },
+    #[error("the body whose face it cuts along is no longer in the model")]
+    SectionBodyMissing,
+    #[error("“{name}”, the body whose face it cuts along, is not built")]
+    SectionBodyNotBuilt { name: String },
+    #[error("the face it cuts along is no longer on “{name}”")]
+    SectionFaceLost { name: String },
+    #[error("“{name}” has several faces it could cut along")]
+    SectionFaceAmbiguous { name: String },
+    #[error("the face of “{name}” it cuts along is no longer flat")]
+    SectionFaceNotFlat { name: String },
+    #[error(
+        "the {} view sees the face of “{name}” it cuts along face on rather than as a line",
+        view.name().to_lowercase()
+    )]
+    SectionFaceFacesParent { name: String, view: StandardView },
     #[error("the body its face is on is no longer in the model")]
     AuxiliaryBodyMissing,
     #[error("“{name}”, the body its face is on, is not built")]

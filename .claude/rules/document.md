@@ -95,7 +95,7 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
 
 ### Model scale (`model_scale.rs`)
 
-- `Document::scaled` (or `scaled_in` with an evaluation, for drawings' datum sections,
+- `Document::scaled` (or `scaled_in` with an evaluation, for drawings' datum and face sections,
   `drawings.md`) builds the one transaction resizing the whole model by a `ModelScale` (factor
   from `MIN_SCALE_FACTOR` to `MAX_SCALE_FACTOR`, not 1, about a centre), rewriting stored values in
   place so no ID, name or reference changes and undo is one step: sketch planes (`Plane::mapped`),

@@ -19,7 +19,6 @@ use crate::{
         PlaneThrough, PointBy, PointReference, PrincipalAxis, PrincipalGeometry, PrincipalPlane,
     },
     document::{Document, Feature, FeatureId, FeatureKind},
-    drawing_sections::datum_plane,
     drawings::{
         AxisPlace, DetailParent, DrawingId, DrawnView, SectionExtent, SectionPlace, SectionView,
         ViewCrop,
@@ -132,12 +131,19 @@ impl Document {
         scale: &ModelScale,
         evaluation: &Evaluation,
     ) -> Result<ScaledModel, ModelScaleError> {
-        let datum_normals = self
+        let section_normals = self
             .drawings()
-            .section_datums()
-            .filter_map(|datum| {
-                let plane = datum_plane(self, evaluation, datum).ok()?;
-                Some((datum, plane.normal()))
+            .drawings
+            .iter()
+            .flat_map(|drawing| {
+                drawing
+                    .sections
+                    .iter()
+                    .map(move |section| (drawing.id, section))
+            })
+            .filter_map(|(drawing, section)| {
+                let reference = section.reference(self, evaluation).ok()?;
+                Some(((drawing, section.letter), reference.normal()))
             })
             .collect();
         let auxiliary_looks = self
@@ -158,7 +164,7 @@ impl Document {
         self.scaled_seeing(
             scale,
             SeenFrames {
-                datum_normals,
+                section_normals,
                 auxiliary_looks,
             },
         )
@@ -249,7 +255,7 @@ impl Document {
 
 #[derive(Default)]
 struct SeenFrames {
-    datum_normals: BTreeMap<FeatureId, Vector3>,
+    section_normals: BTreeMap<(DrawingId, char), Vector3>,
     auxiliary_looks: BTreeMap<(DrawingId, char), (Vector3, Vector3)>,
 }
 
@@ -974,7 +980,7 @@ impl Rescaler {
                 let AxisPlace::At(at) = &mut half.through else {
                     continue;
                 };
-                let shift = self.view_shift(DetailParent::Section(section.letter), &unscaled);
+                let shift = self.view_shift(id, DetailParent::Section(section.letter), &unscaled);
 
                 *at = *at * self.factor + half.axis.across(shift);
                 changed = true;
@@ -983,7 +989,7 @@ impl Rescaler {
             let sections = &drawing.sections;
 
             for detail in &mut drawing.details {
-                let shift = self.view_shift(detail.parent, sections);
+                let shift = self.view_shift(id, detail.parent, sections);
 
                 detail.centre = detail.centre * self.factor + shift;
                 detail.radius *= self.factor;
@@ -993,10 +999,10 @@ impl Rescaler {
             for (view, crop) in &mut drawing.crops {
                 let shift = match view {
                     DrawnView::Standard(standard) => {
-                        self.view_shift(DetailParent::Standard(*standard), sections)
+                        self.view_shift(id, DetailParent::Standard(*standard), sections)
                     }
                     DrawnView::Section(letter) => {
-                        self.view_shift(DetailParent::Section(*letter), sections)
+                        self.view_shift(id, DetailParent::Section(*letter), sections)
                     }
                     DrawnView::Detail(_) => Point2::ZERO,
                     DrawnView::Auxiliary(letter) => self.auxiliary_shift(id, *letter),
@@ -1022,7 +1028,7 @@ impl Rescaler {
                 };
                 match (view, parent) {
                     (DrawnView::Auxiliary(letter), _) => self.auxiliary_shift(id, letter),
-                    (_, Some(parent)) => self.view_shift(parent, sections),
+                    (_, Some(parent)) => self.view_shift(id, parent, sections),
                     (_, None) => Point2::ZERO,
                 }
             };
@@ -1041,17 +1047,24 @@ impl Rescaler {
         }))
     }
 
-    fn view_shift(&self, parent: DetailParent, sections: &[SectionView]) -> Point2 {
+    fn view_shift(
+        &self,
+        drawing: DrawingId,
+        parent: DetailParent,
+        sections: &[SectionView],
+    ) -> Point2 {
         let looking = match parent {
             DetailParent::Standard(view) => Some(view.look_and_up()),
             DetailParent::Section(letter) => sections
                 .iter()
                 .find(|section| section.letter == letter)
                 .and_then(|section| {
-                    let normal = match section.plane.datum() {
-                        Some(datum) => self.seen.datum_normals.get(&datum).copied(),
-                        None => section.plane.principal_normal(),
-                    };
+                    let normal = section.plane.principal_normal().or_else(|| {
+                        self.seen
+                            .section_normals
+                            .get(&(drawing, section.letter))
+                            .copied()
+                    });
                     normal.map(|normal| section.look_and_up(normal))
                 }),
         };
