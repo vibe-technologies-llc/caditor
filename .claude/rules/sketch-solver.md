@@ -223,6 +223,14 @@ paths:
   `SPACING_ROUNDS`, the last system finishing the solve. A part failing with its fit points stiff
   solves again from the round's start with only dragged points stiff (`solve_again_from`) before
   it is diagnosed. A point on the spline then lies on the drawn curve.
+- Centripetal fit points held coincident (one `Joints` class) are made one point after each round's
+  solve, every one taking its class's first point where it lies within the part's tolerance
+  (`join_coincident_fit_points`), before the knots and measured distances are checked. The
+  spacing gives coincident points a step of `SHORTEST_GAP_SHARE` of the mean (`sketch.md`), and
+  the drawn curve through points that far apart in parameter but 1e-12 mm apart in place bends by
+  their gap over the product of those steps: a spline through `[a, a, a, b]` whose coincidences
+  held only to the tolerance bent 1e-5 mm along its straight part, and solved again from its own
+  result it moved by as much.
 - The rounds are a fixed-point iteration, and some settle slowly: a tangent held at a fit point
   turns with the knots of the chords beside it, so each round restoring it moves the fit points
   about half as far as the round before, and eight rounds left tens of micrometres for the next
@@ -264,6 +272,18 @@ paths:
   `TIE`) one with a non-vanishing first derivative wins, and where it vanishes a tangency uses the
   second derivative, never a fixed fallback. A step pushing a parameter already at an end of its
   range further out is retaken with it held.
+- Along a straight spline parallel to a line every point is a stationary point of the distance, and
+  which one a start takes is rounding unless something decides it. An end whose sample is level
+  with the next `LEVEL_END_SAMPLES` within `TIE` of the polygon's size counts as stationary
+  (`level_end`; Newton there has no curvature to settle on, so the end the solve held was dropped
+  for a stationary point of rounding beside a tip), and among tied stationary starts of a tangency
+  or gap the longest tangent wins: a tip, where the tangent shrinks to nothing, holds its direction
+  only to rounding, and the hidden controls beside coincident fit points to their interpolation
+  rows' weight (about 1e-3). A centripetal spline through `[a, a, a, b]` held 5.5 mm from a line
+  started its second solve from such a point beside the `a` tip instead of the `b` end its first
+  solve held and moved by 3e-6 mm. Neither rule alone holds: the level end alone takes a closed
+  spline's seam at its coincident points as readily as its `b` tip, and solved again from the seam
+  the tip came nearer and the spline moved 0.02 mm.
 - Each refinement stays between the samples beside the one it starts from (`Bracket`), on the
   stationary point of that sample's kind: from a sample lower than both neighbours a Newton step is
   taken only where the distance curves upward and lands inside the bracket, which the slope's sign

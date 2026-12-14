@@ -10,7 +10,7 @@ use crate::{
 
 const EXACT: f64 = 1e-7;
 const MICROMETRE: f64 = 1e-3;
-const NUDGED_INPUTS: u64 = 64;
+const NUDGED_INPUTS: u64 = 256;
 
 fn no_parameters(_: ParameterId) -> Result<Quantity, EvalError> {
     Ok(Quantity::plain(0.0))
@@ -1216,8 +1216,7 @@ fn largest_move(first: &Solved, again: &Solved) -> f64 {
 }
 
 #[test]
-fn a_spline_with_three_of_four_points_coincident_stays_within_a_micrometre_however_its_inputs_round()
- {
+fn a_spline_with_three_of_four_points_coincident_stays_put_however_its_inputs_round() {
     let base = [
         Point2::new(9.5001, 10.499999),
         Point2::new(9.5, 10.5),
@@ -1268,7 +1267,7 @@ fn a_spline_with_three_of_four_points_coincident_stays_within_a_micrometre_howev
 
             let moved = largest_move(&first, &again);
 
-            assert!(moved <= MICROMETRE, "seed {seed}, {kind:?}: moved {moved}");
+            assert!(moved <= EXACT, "seed {seed}, {kind:?}: moved {moved}");
         }
     }
 }

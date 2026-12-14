@@ -190,21 +190,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   bounding edge between two samples is cut only where the slopes at both samples show the turn
   (`turning_points`), not where two folds share the gap.
 
-## Sketch solver
-
-- [low · hard] An open centripetal fit spline through three coincident points and a fourth, held a
-  distance from a line, still moves by up to 1e-4 mm when solved again from its own result for
-  about one rounding in fifty of its inputs by up to three ulps
-  (`a_spline_with_three_of_four_points_coincident_stays_within_a_micrometre_however_its_inputs_round`
-  holds it within a micrometre over 64 roundings). The spline is a straight segment, the dimension
-  sets the line parallel to it and every point of it is a stationary point of the distance. The
-  hidden controls beside the coincident points weigh about 1e-3 in their interpolation rows, so the
-  end tangent there is known only to about 1e-6 rad: the first solve holds the contact at that end
-  with the line parallel to it, the far end comes nearer by up to `DISTANCE_SETTLING` of the value,
-  which the re-measurement accepts, and the second solve starts its contact there. In the worst
-  cases the first solve also stops with the interpolation rows at the tolerance (1.5e-10), which
-  leaves the solved curve 1e-7 mm from the drawn one.
-
 ## STEP import
 
 - [high · hard] A body whose faces meet only within the file's declared precision (CATIA and

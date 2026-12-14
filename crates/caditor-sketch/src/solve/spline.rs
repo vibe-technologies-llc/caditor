@@ -1,4 +1,4 @@
-use std::{cell::OnceCell, sync::Arc};
+use std::{cell::OnceCell, cmp::Ordering, sync::Arc};
 
 use caditor_geometry::{Point2, Vector2};
 
@@ -32,6 +32,7 @@ const ROUNDING_STEP: f64 = 1e-12;
 const MULTIPLICITY_SLACK: f64 = 0.25;
 const HELD_CONTACT_SINE: f64 = 1e-4;
 const HELD_TURN_GAP: f64 = 1e-4;
+const LEVEL_END_SAMPLES: usize = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum HeldContact {
@@ -1457,23 +1458,25 @@ fn start_on(
                 kind,
                 turns_within: (false, false),
             };
-            Some((*parameter, bracket))
+            Some((*parameter, bracket, level_end(&samples, index, TIE * size)))
         })
-        .flat_map(|(parameter, bracket)| {
+        .flat_map(|(parameter, bracket, level)| {
             let refined = refine(curve, parameter, bracket, &slope);
-            [(parameter, false)]
+            [(parameter, level)]
                 .into_iter()
                 .chain(refined.1.then_some(refined))
         })
         .map(|(parameter, stationary)| {
             let [tangent, _] = curve.derivatives(parameter);
             let corner = corners.contains(&parameter);
+            let speed = tangent.length();
 
             Candidate {
                 parameter,
                 stationary: stationary || corner,
                 distance: signed(curve.point_at(parameter)).abs(),
-                turning: tangent.length() > TIE * size,
+                speed,
+                turning: speed > TIE * size,
                 corner,
             }
         })
@@ -1495,15 +1498,46 @@ fn start_on(
             b.turning
                 .cmp(&a.turning)
                 .then(b.corner.cmp(&a.corner))
+                .then(if touching {
+                    b.speed.total_cmp(&a.speed)
+                } else {
+                    Ordering::Equal
+                })
                 .then(a.distance.total_cmp(&b.distance))
         })
         .map_or(0.0, |found| found.parameter)
+}
+
+fn level_end(samples: &[(f64, f64)], index: usize, slack: f64) -> bool {
+    let inward: Vec<f64> = if index == 0 {
+        samples
+            .iter()
+            .skip(1)
+            .take(LEVEL_END_SAMPLES)
+            .map(|sample| sample.1)
+            .collect()
+    } else if index + 1 == samples.len() {
+        samples
+            .iter()
+            .rev()
+            .skip(1)
+            .take(LEVEL_END_SAMPLES)
+            .map(|sample| sample.1)
+            .collect()
+    } else {
+        return false;
+    };
+    let Some((_, at)) = samples.get(index) else {
+        return false;
+    };
+    inward.len() == LEVEL_END_SAMPLES && inward.iter().all(|there| (there - at).abs() <= slack)
 }
 
 struct Candidate {
     parameter: f64,
     stationary: bool,
     distance: f64,
+    speed: f64,
     turning: bool,
     corner: bool,
 }

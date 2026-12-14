@@ -65,7 +65,7 @@ use crate::{
             Analysis, Cancelled, Component, DENSE_LIMIT, Descent, FROZEN, Failure, Parts,
             REACH_WORK, ReachWork, STIFF, Solver,
         },
-        system::System,
+        system::{Joints, System},
     },
     text::TextSize,
 };
@@ -129,6 +129,48 @@ fn spaced_fit_points(sketch: &Sketch) -> BTreeSet<EntityId> {
         .flatten()
         .copied()
         .collect()
+}
+
+fn join_coincident_fit_points(
+    sketch: &Sketch,
+    system: &System,
+    solver: &Solver<'_>,
+    parts: &[Component],
+    values: &mut [f64],
+) {
+    let points = spaced_fit_points(sketch);
+
+    if points.is_empty() {
+        return;
+    }
+
+    let joints = Joints::of(sketch);
+    let at = |values: &[f64], x: usize| Point2::new(value(values, x), value(values, x + 1));
+
+    for point in points {
+        let (Some(&own), Some(&held)) = (
+            system.points.get(&point),
+            system.points.get(&joints.class(point)),
+        ) else {
+            continue;
+        };
+        let Some(component) = parts
+            .iter()
+            .find(|component| component.variables.binary_search(&own).is_ok())
+        else {
+            continue;
+        };
+
+        let joined = at(values, held);
+
+        if own != held && at(values, own).distance(joined) <= solver.tolerance(component) {
+            for (variable, coordinate) in [(own, joined.x), (own + 1, joined.y)] {
+                if let Some(slot) = values.get_mut(variable) {
+                    *slot = coordinate;
+                }
+            }
+        }
+    }
 }
 
 #[derive(Default)]
@@ -758,6 +800,13 @@ impl Sketch {
                     solver.reach(component, &targets, &drawn, &mut values, &mut work)?;
                 }
             }
+            join_coincident_fit_points(
+                &current,
+                &system,
+                &solver,
+                &parts.at(&system, &values),
+                &mut values,
+            );
             if round < SPACING_ROUNDS
                 && let Some(respaced) = respaced(&current, &system, &values)
             {
