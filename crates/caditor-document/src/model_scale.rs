@@ -20,7 +20,7 @@ use crate::{
     },
     document::{Document, Feature, FeatureId, FeatureKind},
     drawing_sections::datum_plane,
-    drawings::{DetailParent, DrawnView, SectionPlace, SectionView, ViewCrop},
+    drawings::{DetailParent, DrawingId, DrawnView, SectionPlace, SectionView, ViewCrop},
     edit::{Edit, Transaction},
     hole::{HoleDepth, HoleShape, HoleStyle},
     mate::{AngleSides, AxisMate, FaceAxisMate, Mate, MatePair, PointMate, PointTarget},
@@ -121,7 +121,7 @@ impl ModelScaleError {
 
 impl Document {
     pub fn scaled(&self, scale: &ModelScale) -> Result<ScaledModel, ModelScaleError> {
-        self.scaled_seeing(scale, BTreeMap::new())
+        self.scaled_seeing(scale, SeenFrames::default())
     }
 
     pub fn scaled_in(
@@ -137,13 +137,34 @@ impl Document {
                 Some((datum, plane.normal()))
             })
             .collect();
-        self.scaled_seeing(scale, datum_normals)
+        let auxiliary_looks = self
+            .drawings()
+            .drawings
+            .iter()
+            .flat_map(|drawing| {
+                drawing
+                    .auxiliaries
+                    .iter()
+                    .map(move |auxiliary| (drawing.id, auxiliary))
+            })
+            .filter_map(|(drawing, auxiliary)| {
+                let resolved = auxiliary.resolve(self, evaluation).ok()?;
+                Some(((drawing, auxiliary.letter), resolved.look_and_up(auxiliary)))
+            })
+            .collect();
+        self.scaled_seeing(
+            scale,
+            SeenFrames {
+                datum_normals,
+                auxiliary_looks,
+            },
+        )
     }
 
     fn scaled_seeing(
         &self,
         scale: &ModelScale,
-        datum_normals: BTreeMap<FeatureId, Vector3>,
+        seen: SeenFrames,
     ) -> Result<ScaledModel, ModelScaleError> {
         let factor = scale.factor;
 
@@ -170,7 +191,7 @@ impl Document {
             shift,
             similarity,
             datums: placed.datums,
-            datum_normals,
+            seen,
             values: scale.values,
             old: ParameterValues::evaluate(self),
             scaled: BTreeMap::new(),
@@ -223,13 +244,19 @@ impl Document {
     }
 }
 
+#[derive(Default)]
+struct SeenFrames {
+    datum_normals: BTreeMap<FeatureId, Vector3>,
+    auxiliary_looks: BTreeMap<(DrawingId, char), (Vector3, Vector3)>,
+}
+
 struct Rescaler {
     factor: f64,
     centre: Point3,
     shift: Vector3,
     similarity: Similarity,
     datums: ScaledDatums,
-    datum_normals: BTreeMap<FeatureId, Vector3>,
+    seen: SeenFrames,
     values: ScaledValues,
     old: ParameterValues,
     scaled: BTreeMap<ParameterId, i8>,
@@ -919,6 +946,7 @@ impl Rescaler {
 
         for drawing in &mut scaled.drawings {
             let name = drawing.name.clone();
+            let id = drawing.id;
 
             for section in &mut drawing.sections {
                 if let SectionPlace::Offset(offset) = &mut section.place {
@@ -953,6 +981,7 @@ impl Rescaler {
                         self.view_shift(DetailParent::Section(*letter), sections)
                     }
                     DrawnView::Detail(_) => Point2::ZERO,
+                    DrawnView::Auxiliary(letter) => self.auxiliary_shift(id, *letter),
                 };
 
                 *crop = ViewCrop::spanning(
@@ -971,8 +1000,13 @@ impl Rescaler {
                         .iter()
                         .find(|detail| detail.letter == letter)
                         .map(|detail| detail.parent),
+                    DrawnView::Auxiliary(_) => None,
                 };
-                let shift = parent.map_or(Point2::ZERO, |parent| self.view_shift(parent, sections));
+                let shift = match (dimension.view, parent) {
+                    (DrawnView::Auxiliary(letter), _) => self.auxiliary_shift(id, letter),
+                    (_, Some(parent)) => self.view_shift(parent, sections),
+                    (_, None) => Point2::ZERO,
+                };
 
                 dimension.place = dimension.place * self.factor + shift;
                 changed = true;
@@ -991,15 +1025,23 @@ impl Rescaler {
                 .find(|section| section.letter == letter)
                 .and_then(|section| {
                     let normal = match section.plane.datum() {
-                        Some(datum) => self.datum_normals.get(&datum).copied(),
+                        Some(datum) => self.seen.datum_normals.get(&datum).copied(),
                         None => section.plane.principal_normal(),
                     };
                     normal.map(|normal| section.look_and_up(normal))
                 }),
         };
+        self.look_shift(looking)
+    }
+
+    fn look_shift(&self, looking: Option<(Vector3, Vector3)>) -> Point2 {
         looking
             .and_then(|(look, up)| HiddenLineView::new(look, up).ok())
             .map_or(Point2::ZERO, |view| view.frame().to_local(self.shift))
+    }
+
+    fn auxiliary_shift(&self, drawing: DrawingId, letter: char) -> Point2 {
+        self.look_shift(self.seen.auxiliary_looks.get(&(drawing, letter)).copied())
     }
 
     fn views(&self, document: &Document) -> Option<Edit> {

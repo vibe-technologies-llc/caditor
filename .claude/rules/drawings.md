@@ -5,6 +5,8 @@ paths:
   - "crates/caditor-document/src/drawing_views.rs"
   - "crates/caditor-document/src/drawing_sections.rs"
   - "crates/caditor-document/src/drawing_details.rs"
+  - "crates/caditor-document/src/drawing_auxiliaries.rs"
+  - "crates/caditor-document/src/drawing_auxiliaries_tests.rs"
   - "crates/caditor-document/src/drawing_clip.rs"
   - "crates/caditor-document/src/drawing_dimensions.rs"
   - "crates/caditor-document/src/drawing_dimensions_tests.rs"
@@ -25,6 +27,7 @@ paths:
   - "crates/caditor-file/src/export/pdf.rs"
   - "crates/caditor/src/drawings_panel.rs"
   - "crates/caditor/src/drawing_revisions.rs"
+  - "crates/caditor/src/drawing_auxiliaries.rs"
   - "crates/caditor/src/sheet_views.rs"
   - "crates/caditor/src/sheet_canvas.rs"
   - "crates/caditor/src/sheet_export.rs"
@@ -32,13 +35,14 @@ paths:
   - "crates/caditor/src/ui_tests/drawings.rs"
   - "crates/caditor/src/ui_tests/drawing_marks.rs"
   - "crates/caditor/src/ui_tests/drawing_revisions.rs"
+  - "crates/caditor/src/ui_tests/drawing_auxiliaries.rs"
   - "crates/caditor/guide/drawings.md"
 ---
 
 # Technical drawings
 
-A drawing lays out standard views, section views and detail views of the model's bodies, any but a
-detail cropped to a rectangle if wanted, on an ISO sheet with a frame and a title block, with
+A drawing lays out standard views, section views, detail views and auxiliary views of the model's
+bodies, any but a detail cropped to a rectangle if wanted, on an ISO sheet with a frame and a title block, with
 dimensions measured from the model (toleranced if wanted), notes, centre marks and centrelines,
 hole and thread callouts and a revision table, and exports it as PDF, SVG or DXF. It is model
 content, worked out from the kernel's hidden lines, never a picture of the 3D view.
@@ -57,7 +61,7 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   or a `ScaleRatio` of whole terms up to `MAX_SCALE_TERM`; `ScaleRatio::PREFERRED` are ISO 5455's
   ratios from 50:1 to 1:1000), `views` (a set of `StandardView`s), `bodies` (empty draws every shown
   body; at most `MAX_DRAWING_BODIES`), `hidden_lines`, `sections` (`SectionView`s, below) and
-  `details` (`DetailView`s, below). At most `MAX_DRAWINGS` per model. `checked` (given the document)
+  `details` (`DetailView`s, below) and `auxiliaries` (`AuxiliaryView`s, below). At most `MAX_DRAWINGS` per model. `checked` (given the document)
   refuses the rest in words (`EditError::Drawing*`), and an offset naming a parameter the model
   lacks (`MissingParameter`); a body id is stored like any (its maker storable) and raises the
   feature counter like a selection set's.
@@ -67,8 +71,9 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   one `SetDrawings`, and `Document::scaled` rewrites the offset as a placed length (scaled about
   the centre, shifted along the plane's axis; a datum section's offset only scales, since the datum
   moves with the model). A crop or detail on a datum section shifts with the model in that
-  section's frame, which needs the datum's evaluated normal: `Document::scaled_in(scale,
-  evaluation)` (what the app calls) reads it, `scaled` alone leaves such a crop or circle unshifted.
+  section's frame, which needs the datum's evaluated normal, and a crop or dimension on an
+  auxiliary view in its frame, which needs the face's: `Document::scaled_in(scale, evaluation)`
+  (what the app calls) reads both (`SeenFrames`), `scaled` alone leaves those unshifted.
 - Builders, each one checked transaction: `adding_drawing(bodies)` ("Drawing N", returns its id),
   `changing_drawing(id, label, change)`, `deleting_drawing(id)`, `adding_section_view(id)` (returns
   its letter); the app changes and deletes a section through `changing_drawing`.
@@ -95,8 +100,8 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   axis (YZ as the right view, XZ as the front, XY as the top); a datum section looks against the
   datum's normal with up the model's Z laid onto the plane (Y when the plane is level), so a datum
   plane equal to YZ or XY is seen as those are; either looks the other way when `reversed`, and
-  the kept bodies are on the side it looks toward. `DrawnView` (`Standard`, `Section(letter)` or
-  `Detail(letter)`) keys every drawn view.
+  the kept bodies are on the side it looks toward. `DrawnView` (`Standard`, `Section(letter)`,
+  `Detail(letter)` or `Auxiliary(letter)`) keys every drawn view.
 - A `DetailView` is a `letter` (the same `VIEW_LETTERS` pool, so a letter is a section or a detail,
   never both: `ViewLetterRepeated`; at most `MAX_DETAIL_VIEWS`), its `parent` (`DetailParent`: a
   `StandardView`, drawn or not, or a section's letter, which the drawing must have:
@@ -111,13 +116,34 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   a section's details with it since a detail of a missing section is refused. `Document::scaled`
   multiplies the circle by the factor and shifts its centre by the model shift along the parent's
   view axes (`Rescaler::view_shift`).
+- An `AuxiliaryView` (ISO 128-30, ISO 5456-2) is a `letter` (the same `VIEW_LETTERS` pool as
+  sections and details, `ViewLetterRepeated` across all three; at most `MAX_AUXILIARY_VIEWS`,
+  `DrawingTooManyAuxiliaries`), its `parent` (one of `StandardView::SECTIONED`, drawn or not, else
+  `AuxiliaryParentUnusable`) and the `face` it looks square to, a `FaceAttachment` (body id and
+  `FaceReference`, `kernel-naming.md`), so it follows the face through edits as a sketch on a face
+  does. The body id is stored and counted like a callout's feature (`Drawings::auxiliary_bodies`,
+  checked storable and raising the feature counter in `set_drawings`). Whether the face still
+  exists, is flat and is seen edge-on depends on the evaluation, so like a datum section it is never
+  refused when stored and fails alone when worked out. `adding_auxiliary_view(id, face, normal)`
+  (returns its letter; "New auxiliary view") takes the outward normal the app captured with the
+  face and picks the parent with `Drawing::auxiliary_parent`: the first sectioned view whose look
+  is square to the normal (`tolerance::perpendicular`), preferring one the drawing shows; none is
+  `AuxiliaryFaceSeenFaceOn`. The app deletes one through `changing_drawing` ("Delete auxiliary
+  view", forgetting the marks on it like a detail's delete).
+- `AuxiliaryView::look_and_up(normal)` is the classical folding-line view: it looks against the
+  face's outward normal; with `u` the normal's direction on the parent's sheet (its parts along the
+  parent's right and up, normalized) and `t` the in-plane direction square to it
+  (`-u.y·right + u.x·up`), up is `u.y·look + u.x·t` of the parent's look, so the parent's look maps
+  onto `u` on the auxiliary's sheet and an auxiliary of a level face from the front view reads as
+  the top view does. Both frames share the world origin and the sheet scale, so a view projected
+  along `u` from its parent lines up point for point.
 - `positions` maps a `DrawnView` to where the user placed it: the centre of the view's box on the
   sheet, in sheet millimetres from the middle of the sheet's view area, at most `MAX_VIEW_PLACE`
   either way (`ViewPlaceOutOfRange` past it or not finite). A view without one is laid out
   automatically. `normalized` drops positions of views the drawing no longer has (an unticked
   standard view, a deleted section or detail), so a reused letter never inherits one. Sheet
   positions are not model lengths: `Document::scaled` leaves them alone.
-- `crops` maps a standard or section view (`DrawnView::is_croppable`) to a `ViewCrop`, the rectangle
+- `crops` maps a standard, section or auxiliary view (`DrawnView::is_croppable`) to a `ViewCrop`, the rectangle
   (`min` and `max` corners) the view keeps, in the view's own model coordinates like a detail's
   circle, so a change of sheet scale leaves it on the same part; `Document::scaled` scales its
   corners and shifts them by `Rescaler::view_shift`. A crop on a detail is refused
@@ -196,6 +222,17 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   interruptible (`Cancelled`); no solid is `NoBodies`. `ViewLines::bounds` sizes the view on the
   sheet. `drawn_bodies` resolves which bodies a drawing draws in an `Evaluation` (with every body
   standing that is not hidden when none are chosen) and names the chosen ones missing.
+- `AuxiliaryView::resolve(document, evaluation)` (`drawing_auxiliaries.rs`) gives a
+  `ResolvedAuxiliary`, the face's plane (outward normal, origin the middle of its edges' box laid
+  onto the face), or `AuxiliaryBodyMissing` (not in the document), `AuxiliaryBodyNotBuilt` (no solid in
+  the evaluation), `AuxiliaryFaceLost`, `AuxiliaryFaceAmbiguous` or `AuxiliaryFaceNotFlat` (the
+  `FaceAttachment::resolve` failures) or `AuxiliaryFaceFacesParent` (the normal no longer square to
+  the parent's look), each in words naming the body or view; the panel adds what to do
+  (`drawing_auxiliaries::remedy` in the app). The resolved plane is part of the app's key for the
+  view, so a face that turns or moves redoes it. `auxiliary_view(auxiliary, resolved, solids)`
+  runs the same `lines_seen` as a standard view, frame from `ResolvedAuxiliary::look_and_up`, with
+  hidden lines as the drawing says; it draws every drawn body, not only the face's (partial views
+  cropped to the face are not built).
 
 ## Dimensions and notes (`drawing_dimensions.rs`)
 
@@ -470,6 +507,27 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   (`SheetMark` lines) touch each end pointing the way the section looks and the letter stands
   beyond each tail. A section whose parent is not on the sheet (or not yet worked out) is in
   `SheetPlan::unmarked`.
+- `cuts` also carries each finished auxiliary view's face plane by its letter (the letter pool is
+  shared, so keys never clash; `cutting_lines` reads only sections'). An auxiliary view whose parent
+  is drawn and placed and whose face is still seen across it (`seen_across`: the normal's direction
+  on the parent's sheet) stands in projection: started on the parent's origin, it is pushed along
+  `along` (`across`, negated in first angle so it lands on the far side of the parent as a top view
+  does) by `clear_distance`, past the parent and every view already placed, `VIEW_GAP` clear.
+  `SheetPlan::projected` records each one's `Projected` (`letter`, `parent`, `along`, and `aligned`:
+  its origin on the parent's projection line within `ALIGNED_SLACK`). One whose parent is not drawn
+  or whose face no longer projects stands in the side column, after the sections and before the
+  details (`SideKind::Auxiliary`, no side label). `Fit` tries the preferred ratios as before and
+  takes the largest at which every projected auxiliary view also lands inside `layout_area`; when
+  none does, the auxiliary views that stray out of it at the largest fitting ratio go to the side
+  column instead (a second pass of `Placing::arrange`), so a crowded sheet keeps its scale. Whether
+  one strays is judged from its automatic spot, before its stored position applies, so placing it
+  by hand never changes the scale.
+- An auxiliary view not aligned (placed off its line by hand, or in the column) is lettered:
+  its letter above it (`SECTION_LETTER_HEIGHT`, `Marking::label`) and an arrow with the same letter
+  on the parent (`arrow_off`: from where the face's middle falls on the parent, out of the parent's
+  box along `across` by `LETTER_GAP`, pointing back at the parent, the way the auxiliary looks). One
+  whose parent is not placed is in `SheetPlan::unmarked`. An aligned one has neither: ISO 128-30
+  leaves a view in projection unlabelled.
 - A detail's circle is a `SheetMark::Circle` on its parent's placed view (the circle scaled by the
   parent's scale) with the letter outside it up and to the right, and again round the detail view
   in the column; a detail whose parent is not placed has no circle on a parent.
@@ -479,11 +537,15 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   position (clamped into the view area). `PlacedView::extent` is the view's box on the sheet.
   `ViewMovement` says how a view may move: with the front drawn, the top view moves only up
   (`Up`, its x stays the front's) and the right and left views only across (`Across`, their y
-  stays the front's); everything else, and every view when the front is not drawn, is `Free`.
+  stays the front's); everything else, auxiliary views included, and every view when the front is
+  not drawn, is `Free`.
   An aligned view without a position follows the front's shift whole, one with a position takes
   its own coordinate along its axis and the front's across it. `SheetPlan::moved` turns a drag
   into positions: it keeps only the allowed part of the motion, and moving the front also shifts
   the stored positions of its aligned views, so dragging the front carries every aligned view.
+  An auxiliary view dropped within `ALIGN_SNAP` (3 mm) of its parent's projection line snaps onto
+  it (`snapped`), and moving a parent (or the front carrying it) shifts the stored position of each
+  auxiliary view projected from it by the same motion, so a placed auxiliary view keeps its line.
   Side-column labels and the circle round a detail view are drawn from the final placed box
   (`side_labels`), so they travel with a placed view; cutting lines and circles on a parent follow
   the parent where it stands.
@@ -504,7 +566,7 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   unusable scale fits, unknown views and unstorable bodies are dropped; `next_id` becomes at least
   `first_free_id`. Models from before drawings read with none (the corpus holds
   `model-1/drawings.caditor` and `journal-1/drawings.journal`).
-- Each drawing's `sections`, `details`, `positions`, `crops`, `dimensions`, `notes`, `centres`,
+- Each drawing's `sections`, `details`, `auxiliaries`, `positions`, `crops`, `dimensions`, `notes`, `centres`,
   `callouts` and a dimension's `tolerance` are fields written only when there is any, each record
   `Lenient`, so drawings from before a field read without it and an older reader drops it, losing
   only what it holds (nothing computed depends on them; for `positions`, only where the views were
@@ -549,6 +611,13 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   tidied by `note_text`), an unreadable leader dropped (each reported); a dimension in a view the
   drawing lacks is kept, shown lost. `next_annotation` becomes at least the first free id. The
   corpus holds `dimensions-and-notes`.
+- `auxiliaries`: a list of `letter`, `parent` (a view key, front when missing) and `face` (the
+  attachment record a sketch on a face writes, `format.rs`'s `attachment_record`). Loading takes
+  the letters the sections and details left, leaves out with a report one unreadable, past
+  `MAX_AUXILIARY_VIEWS`, with a parent not front, top, right or left, an unreadable face or a body
+  id past the storable ones. Positions, crops and annotations name it as view `auxiliary` with a
+  letter; an older reader, not knowing the field or that view key, drops the views and what names
+  them with its usual reports. The corpus holds `auxiliary-views`.
 - `revisions`: a list of `mark` and, each written only when not empty, `description`, `date` and
   `approved`. Loading tidies each to one line, leaves out with one report per drawing a revision
   unreadable or without a mark, cuts a field past its most with a report, and leaves out those past
@@ -581,7 +650,8 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   mark or callout is left out and a lost leader not drawn, each counted in `SheetExported::left_out`
   beside `dimensions`, `notes`, `centres` and `callouts`, which the export notice reports. Lines,
   circles, arcs and ellipses stay exact; other curves become polylines within the sheet chord and
-  are counted in `SheetExported::approximated`. Written atomically. `SheetFormat::of` reads the
+  are counted in `SheetExported::approximated`. Auxiliary views are views like any, their letters
+  and arrows marks and texts of the plan on `Layer::Frame`. Written atomically. `SheetFormat::of` reads the
   extension; an unknown one writes PDF.
 - SVG is the page itself (`width`/`height` in mm, viewBox the sheet), strokes per layer (0.5 mm
   visible, 0.25 mm hidden dashed 3/1.5, 0.25 mm hatching, 0.25 mm cutting chain 12/3/0.5/3,
@@ -604,14 +674,16 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   (`Command::SheetInView`, a View toggle, in the View menu and the palette; refused with no
   drawing). Every setting in the panel is one
   undoable `changing_drawing`; Delete is undoable.
-- `DrawingViews` works out each wanted view (standard, section and detail) on its own
+- `DrawingViews` works out each wanted view (standard, section, detail and auxiliary) on its own
   `drawing views` thread, keyed by the view (a section by its whole `SectionView` and its resolved
   place, so a parameter edit redoes it and a failing offset is its outcome) and the drawn bodies'
   result `Arc`s, so a view is redone only when a body it draws or its section settings change; a
   newer basis bumps a shared ticket that interrupts the view in flight. A panic becomes `Panicked`.
   A detail is keyed by its `DetailView` and its parent's outcome `Arc` (by pointer), so it is redone
   when either changes, and is `Working` until the parent is done; a parent that failed or is not
-  among the drawing's views gives `ParentFailed` or `ParentNotDrawn`. A crop is a job of its own
+  among the drawing's views gives `ParentFailed` or `ParentNotDrawn`. An auxiliary view is keyed by
+  its `AuxiliaryView` and its resolved face (`ViewJob::Auxiliary`, the resolve error its outcome),
+  and `SheetViews::cuts` passes the finished ones' face planes to the layout. A crop is a job of its own
   the same way (`ViewJob::Cropped`, keyed by the `ViewCrop` and the uncropped outcome), so changing
   a crop never redoes the hidden lines; the view shows `Working` until it is cropped and its state
   is the cropped one, while details enlarge the uncropped outcome. A view that failed is shown
@@ -637,6 +709,14 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   detail removes the same marks on it in its own transaction, so the letter the next section or
   detail takes brings none of them back. A note being edited belongs to the drawing it was
   opened on and closes when another is shown.
+- The panel's Auxiliary views rows (`drawing_auxiliaries.rs`, after Cropped views) name each one
+  ("Auxiliary view B", Delete auxiliary view B), the body and parent it is projected from, and
+  where it stands (in projection; moved off and lettered; a warning callout when its parent is not
+  on the sheet). Add an auxiliary view of the selected face takes the one flat face selected in the
+  3D view (`selected_face` captures its `FaceAttachment` and outward normal from the shown body),
+  disabled with the reason on hover (`FaceChoice`: none, several, not flat; or no letter left); a
+  refusal of the transaction is a notice. A failing auxiliary view is an error callout with its
+  remedy.
 - The panel's Cropped views rows (after Layout) name each cropped view with Remove the crop of the
   … view and its Left, Right, Bottom and Top side value fields (`length_row`, the view's model
   lengths, units and parameters, each one Change view crop); Crop (a combo of the drawn standard

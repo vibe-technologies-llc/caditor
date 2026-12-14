@@ -41,7 +41,7 @@ use crate::{
     commands::{self, Clipboard, Command, CommandFrame, Declined, Offer, Situation},
     completion,
     configurations::{self, ConfigurationsDraft},
-    constraint_trial, defender, draft_tools, drawing_export,
+    constraint_trial, defender, draft_tools, drawing_auxiliaries, drawing_export,
     drawings_panel::{self, DrawingsContext, DrawingsTool},
     drop_target,
     editing::{self, EditingCommand, SketchEditing, Tool},
@@ -1155,9 +1155,11 @@ pub fn show(
     if drawings.open {
         drawings.refresh(model);
 
+        let face = drawing_auxiliaries::selected_face(model, viewport.selection());
         let context = DrawingsContext {
             model,
             selected: &bodies_to_export,
+            face: &face,
         };
 
         drawings_panel::show(ui, &context, drawings, room, actions);

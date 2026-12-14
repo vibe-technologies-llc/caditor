@@ -31,10 +31,10 @@ use crate::{
     },
     drawing_revisions::{MAX_REVISIONS, RevisionField},
     drawings::{
-        Drawing, Drawings, MAX_ANNOTATIONS, MAX_DETAIL_EXTENT, MAX_DETAIL_VIEWS, MAX_DEVIATION,
-        MAX_DIMENSION_DECIMALS, MAX_DRAWING_BODIES, MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS,
-        MAX_NOTE_CHARS, MAX_SCALE_TERM, MAX_SECTION_VIEWS, MAX_VIEW_PLACE, MIN_CROP_SIZE,
-        MIN_DETAIL_RADIUS,
+        Drawing, Drawings, MAX_ANNOTATIONS, MAX_AUXILIARY_VIEWS, MAX_DETAIL_EXTENT,
+        MAX_DETAIL_VIEWS, MAX_DEVIATION, MAX_DIMENSION_DECIMALS, MAX_DRAWING_BODIES,
+        MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS, MAX_NOTE_CHARS, MAX_SCALE_TERM, MAX_SECTION_VIEWS,
+        MAX_VIEW_PLACE, MIN_CROP_SIZE, MIN_DETAIL_RADIUS,
     },
     feature_list::Unindexed,
     grouping::{MAX_GROUP_NAME_CHARS, group_name},
@@ -525,10 +525,22 @@ pub enum EditError {
     )]
     DrawingTooManyDetails { name: String, details: usize },
     #[error(
-        "A section or detail view cannot be lettered '{0}'; it takes a capital letter other than I, O and Q"
+        "A drawing holds at most {MAX_AUXILIARY_VIEWS} auxiliary views, and '{name}' would have {auxiliaries}. Delete one first."
+    )]
+    DrawingTooManyAuxiliaries { name: String, auxiliaries: usize },
+    #[error(
+        "Auxiliary view {letter} cannot be projected from the {view} view; it is projected from the front, top, right or left view that sees its face as a line"
+    )]
+    AuxiliaryParentUnusable { letter: char, view: &'static str },
+    #[error(
+        "No front, top, right or left view sees that face as a line, so no auxiliary view can be projected square to it. Choose a face inclined to only one of the principal planes."
+    )]
+    AuxiliaryFaceSeenFaceOn,
+    #[error(
+        "A section, detail or auxiliary view cannot be lettered '{0}'; it takes a capital letter other than I, O and Q"
     )]
     ViewLetterUnusable(char),
-    #[error("Two section or detail views of one drawing are both lettered '{0}'")]
+    #[error("Two section, detail or auxiliary views of one drawing are both lettered '{0}'")]
     ViewLetterRepeated(char),
     #[error(
         "Detail view {letter} enlarges section {parent}\u{2013}{parent}, which the drawing does not have. Choose another view to enlarge."
@@ -2090,7 +2102,11 @@ impl Document {
         for body in drawings.bodies() {
             check_storable(body.maker().raw())?;
         }
-        for feature in drawings.callout_features().chain(drawings.section_datums()) {
+        for feature in drawings
+            .callout_features()
+            .chain(drawings.section_datums())
+            .chain(drawings.auxiliary_bodies())
+        {
             check_storable(feature.maker().raw())?;
         }
 
@@ -2098,6 +2114,7 @@ impl Document {
             .bodies()
             .chain(drawings.callout_features())
             .chain(drawings.section_datums())
+            .chain(drawings.auxiliary_bodies())
             .map(|body| body.maker().raw().saturating_add(1))
             .max()
             .unwrap_or(0);

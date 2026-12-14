@@ -18,6 +18,7 @@ use thiserror::Error;
 use crate::{
     appearance::{self, SPACE_M, SPACE_S},
     commands::{Command, CommandFrame, Keymap, Reason},
+    drawing_auxiliaries::{self, ChosenFace},
     drawing_revisions::{self, RevisionEditor},
     feature_tree::count,
     field::{self, ExpressionError},
@@ -365,7 +366,7 @@ pub fn plan_holding(
     (plan, chosen)
 }
 
-fn apply_or_say(
+pub fn apply_or_say(
     built: Result<Transaction, caditor_document::EditError>,
     actions: &mut Vec<Action>,
 ) {
@@ -377,7 +378,7 @@ fn apply_or_say(
     }
 }
 
-fn change(
+pub fn change(
     model: &Model,
     id: DrawingId,
     label: &str,
@@ -615,7 +616,7 @@ fn small(ui: &mut Ui, glyph: &str, text: &str) -> egui::Response {
     ui.add(button)
 }
 
-fn small_enabled(ui: &mut Ui, enabled: bool, glyph: &str, text: &str) -> egui::Response {
+pub fn small_enabled(ui: &mut Ui, enabled: bool, glyph: &str, text: &str) -> egui::Response {
     let button = widgets::small_button(ui, glyph, text);
     ui.add_enabled(enabled, button)
 }
@@ -1145,7 +1146,7 @@ fn sections_rows(
     }
 }
 
-fn forget_marks_on(drawing: &mut Drawing, gone: &[DrawnView]) {
+pub fn forget_marks_on(drawing: &mut Drawing, gone: &[DrawnView]) {
     drawing.dimensions.retain(|mark| !gone.contains(&mark.view));
     drawing.centres.retain(|mark| !gone.contains(&mark.view));
     drawing.callouts.retain(|mark| !gone.contains(&mark.view));
@@ -1502,6 +1503,12 @@ fn croppable_views(drawing: &Drawing) -> Vec<DrawnView> {
                 .iter()
                 .map(|section| DrawnView::Section(section.letter)),
         )
+        .chain(
+            drawing
+                .auxiliaries
+                .iter()
+                .map(|auxiliary| DrawnView::Auxiliary(auxiliary.letter)),
+        )
         .filter(|view| drawing.crop(*view).is_none())
         .collect()
 }
@@ -1730,11 +1737,13 @@ fn reason(error: &DrawingViewError) -> String {
         DrawingViewError::DatumFacesParent { .. } => {
             format!("{error}; cut on a view that sees it as a line, or choose another plane")
         }
-        other => format!("{other}; change the model slightly or leave this view out"),
+        other => drawing_auxiliaries::remedy(other).unwrap_or_else(|| {
+            format!("{other}; change the model slightly or leave this view out")
+        }),
     }
 }
 
-fn status(ui: &mut Ui, sheet: &SheetViews, plan: &SheetPlan) {
+fn status(ui: &mut Ui, drawing: &Drawing, sheet: &SheetViews, plan: &SheetPlan) {
     let working = sheet.working();
 
     if working > 0 {
@@ -1758,7 +1767,11 @@ fn status(ui: &mut Ui, sheet: &SheetViews, plan: &SheetPlan) {
         widgets::announced(ui, &response, true);
         ui.add_space(SPACE_S);
     }
-    for letter in &plan.unmarked {
+    for letter in plan
+        .unmarked
+        .iter()
+        .filter(|letter| drawing.section(**letter).is_some())
+    {
         widgets::callout(ui, Tone::Warning, |ui| {
             ui.label(format!(
                 "The cutting line of section {letter}\u{2013}{letter} is not drawn, since the \
@@ -1781,6 +1794,7 @@ fn status(ui: &mut Ui, sheet: &SheetViews, plan: &SheetPlan) {
 pub struct DrawingsContext<'a> {
     pub model: &'a Model,
     pub selected: &'a [FeatureId],
+    pub face: &'a ChosenFace,
 }
 
 pub fn show(
@@ -1849,7 +1863,7 @@ pub fn show(
             details_rows(ui, model, drawing, &tool.sheet, actions);
             bodies_row(ui, model, drawing, context.selected, &tool.sheet, actions);
             ui.add_space(SPACE_M);
-            status(ui, &tool.sheet, plan);
+            status(ui, drawing, &tool.sheet, plan);
 
             let ready = tool.is_ready();
 
@@ -1862,6 +1876,7 @@ pub fn show(
             preview(ui, model, tool, drawing, plan, actions);
             layout_rows(ui, model, drawing, actions);
             crops_rows(ui, model, drawing, &tool.sheet, actions);
+            drawing_auxiliaries::rows(ui, model, drawing, plan, context.face, actions);
             annotation_rows(ui, model, tool, drawing, plan, actions);
             drawing_revisions::rows(ui, model, &mut tool.revisions, drawing, actions);
         },
@@ -2653,6 +2668,7 @@ fn position_label(view: DrawnView) -> String {
         DrawnView::Standard(standard) => format!("{} view", standard.name()),
         DrawnView::Section(letter) => format!("Section {letter}\u{2013}{letter}"),
         DrawnView::Detail(letter) => format!("Detail {letter}"),
+        DrawnView::Auxiliary(letter) => format!("Auxiliary view {letter}"),
     }
 }
 

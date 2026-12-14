@@ -830,6 +830,10 @@ fn scroll_to_the_preview(harness: &mut Harness) {
         harness.frame();
     }
     harness.settle();
+    if !harness.workspace.drawings.sheet_in_view() {
+        harness.wheel_until_shown(over_the_panel, SHEET_TO_VIEW, Wheel::Up);
+        harness.settle();
+    }
 }
 
 pub(super) fn press_with(harness: &mut Harness, at: Pos2, button: PointerButton) {

@@ -5,10 +5,12 @@ use caditor_geometry::{Aabb2, Point2, Vector2, Vector3};
 use caditor_kernel::{EdgeName, FaceName, MAX_SIZE};
 
 use crate::{
+    attachment::FaceAttachment,
     document::{Document, FeatureId, ParameterUser},
     drawing_fits::IsoFit,
     drawing_revisions::DrawingRevision,
     edit::{Edit, EditError, Transaction},
+    tolerance,
     views::view_name,
 };
 
@@ -22,6 +24,7 @@ pub const VIEW_LETTERS: [char; 23] = [
 ];
 pub const MAX_SECTION_VIEWS: usize = VIEW_LETTERS.len();
 pub const MAX_DETAIL_VIEWS: usize = VIEW_LETTERS.len();
+pub const MAX_AUXILIARY_VIEWS: usize = VIEW_LETTERS.len();
 pub const MIN_DETAIL_RADIUS: f64 = 0.01;
 pub const MIN_CROP_SIZE: f64 = 0.01;
 pub const MAX_DETAIL_EXTENT: f64 = MAX_SIZE;
@@ -347,11 +350,42 @@ impl SectionView {
     }
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct AuxiliaryView {
+    pub letter: char,
+    pub parent: StandardView,
+    pub face: FaceAttachment,
+}
+
+impl AuxiliaryView {
+    pub fn label(&self) -> String {
+        self.letter.to_string()
+    }
+
+    pub fn look_and_up(&self, normal: Vector3) -> (Vector3, Vector3) {
+        let (parent_look, parent_up) = self.parent.look_and_up();
+        let parent_look = parent_look.normalize_or(Vector3::Y);
+
+        let parent_right = parent_up.cross(-parent_look).normalize_or(Vector3::X);
+        let parent_up = (-parent_look).cross(parent_right);
+
+        let across = Vector2::new(normal.dot(parent_right), normal.dot(parent_up))
+            .try_normalize()
+            .unwrap_or(Vector2::Y);
+        let along_face = parent_right * -across.y + parent_up * across.x;
+
+        let up = parent_look * across.y + along_face * across.x;
+
+        (-normal, up.try_normalize().unwrap_or(parent_up))
+    }
+}
+
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
 pub enum DrawnView {
     Standard(StandardView),
     Section(char),
     Detail(char),
+    Auxiliary(char),
 }
 
 impl DrawnView {
@@ -360,6 +394,7 @@ impl DrawnView {
             Self::Standard(view) => format!("{} view", view.name().to_lowercase()),
             Self::Section(letter) => format!("section view {letter}\u{2013}{letter}"),
             Self::Detail(letter) => format!("detail view {letter}"),
+            Self::Auxiliary(letter) => format!("auxiliary view {letter}"),
         }
     }
 
@@ -807,6 +842,7 @@ pub struct Drawing {
     pub hidden_lines: bool,
     pub sections: Vec<SectionView>,
     pub details: Vec<DetailView>,
+    pub auxiliaries: Vec<AuxiliaryView>,
     pub positions: BTreeMap<DrawnView, Point2>,
     pub crops: BTreeMap<DrawnView, ViewCrop>,
     pub dimensions: Vec<DrawingDimension>,
@@ -838,6 +874,7 @@ impl Drawing {
             hidden_lines: true,
             sections: Vec::new(),
             details: Vec::new(),
+            auxiliaries: Vec::new(),
             positions: BTreeMap::new(),
             crops: BTreeMap::new(),
             dimensions: Vec::new(),
@@ -860,6 +897,12 @@ impl Drawing {
                 .map(|section| section.place.heap_size())
                 .sum::<usize>()
             + size_of_val(self.details.as_slice())
+            + size_of_val(self.auxiliaries.as_slice())
+            + self
+                .auxiliaries
+                .iter()
+                .map(|auxiliary| auxiliary.face.face.heap_size())
+                .sum::<usize>()
             + self.positions.len() * size_of::<(DrawnView, Point2)>()
             + self.crops.len() * size_of::<(DrawnView, ViewCrop)>()
             + size_of_val(self.dimensions.as_slice())
@@ -1051,6 +1094,7 @@ impl Drawing {
             DrawnView::Standard(standard) => self.views.contains(&standard),
             DrawnView::Section(letter) => self.section(letter).is_some(),
             DrawnView::Detail(letter) => self.detail(letter).is_some(),
+            DrawnView::Auxiliary(letter) => self.auxiliary(letter).is_some(),
         }
     }
 
@@ -1127,8 +1171,22 @@ impl Drawing {
             .find(|detail| detail.letter == letter)
     }
 
+    pub fn auxiliary(&self, letter: char) -> Option<&AuxiliaryView> {
+        self.auxiliaries
+            .iter()
+            .find(|auxiliary| auxiliary.letter == letter)
+    }
+
+    pub fn auxiliary_mut(&mut self, letter: char) -> Option<&mut AuxiliaryView> {
+        self.auxiliaries
+            .iter_mut()
+            .find(|auxiliary| auxiliary.letter == letter)
+    }
+
     pub fn letter_taken(&self, letter: char) -> bool {
-        self.section(letter).is_some() || self.detail(letter).is_some()
+        self.section(letter).is_some()
+            || self.detail(letter).is_some()
+            || self.auxiliary(letter).is_some()
     }
 
     pub fn unused_letter(&self) -> Option<char> {
@@ -1189,12 +1247,19 @@ impl Drawing {
                 details: self.details.len(),
             });
         }
+        if self.auxiliaries.len() > MAX_AUXILIARY_VIEWS {
+            return Err(EditError::DrawingTooManyAuxiliaries {
+                name: self.name.clone(),
+                auxiliaries: self.auxiliaries.len(),
+            });
+        }
 
         let letters = self
             .sections
             .iter()
             .map(|section| section.letter)
-            .chain(self.details.iter().map(|detail| detail.letter));
+            .chain(self.details.iter().map(|detail| detail.letter))
+            .chain(self.auxiliaries.iter().map(|auxiliary| auxiliary.letter));
 
         for (index, letter) in letters.clone().enumerate() {
             if !VIEW_LETTERS.contains(&letter) {
@@ -1237,6 +1302,40 @@ impl Drawing {
             }
         }
         Ok(())
+    }
+
+    fn checked_auxiliaries(&self) -> Result<(), EditError> {
+        match self
+            .auxiliaries
+            .iter()
+            .find(|auxiliary| !StandardView::SECTIONED.contains(&auxiliary.parent))
+        {
+            Some(auxiliary) => Err(EditError::AuxiliaryParentUnusable {
+                letter: auxiliary.letter,
+                view: auxiliary.parent.name(),
+            }),
+            None => Ok(()),
+        }
+    }
+
+    pub fn auxiliary_parent(&self, normal: Vector3) -> Option<StandardView> {
+        let seen: Vec<StandardView> = StandardView::SECTIONED
+            .into_iter()
+            .filter(|view| tolerance::perpendicular(normal, view.look_and_up().0))
+            .collect();
+
+        seen.iter()
+            .find(|view| self.views.contains(view))
+            .or_else(|| seen.first())
+            .copied()
+    }
+
+    pub fn new_auxiliary(&self, face: FaceAttachment, normal: Vector3) -> Option<AuxiliaryView> {
+        Some(AuxiliaryView {
+            letter: self.unused_letter()?,
+            parent: self.auxiliary_parent(normal)?,
+            face,
+        })
     }
 
     fn checked_sections(&self, document: &Document) -> Result<(), EditError> {
@@ -1338,6 +1437,13 @@ impl Drawings {
             .filter_map(|section| section.plane.datum())
     }
 
+    pub fn auxiliary_bodies(&self) -> impl Iterator<Item = FeatureId> + '_ {
+        self.drawings
+            .iter()
+            .flat_map(|drawing| &drawing.auxiliaries)
+            .map(|auxiliary| auxiliary.face.body)
+    }
+
     pub fn same_content(&self, other: &Self) -> bool {
         self.drawings.len() == other.drawings.len()
             && self
@@ -1422,6 +1528,7 @@ impl Drawings {
             drawing.checked_letters()?;
             drawing.checked_sections(document)?;
             drawing.checked_details()?;
+            drawing.checked_auxiliaries()?;
             drawing.checked_positions()?;
             drawing.checked_crops()?;
             drawing.checked_annotations()?;
@@ -1548,6 +1655,34 @@ impl Document {
         drawing.details.push(detail);
 
         let transaction = self.drawings_changed("New detail view", drawings)?;
+        Ok((transaction, letter))
+    }
+
+    pub fn adding_auxiliary_view(
+        &self,
+        id: DrawingId,
+        face: FaceAttachment,
+        normal: Vector3,
+    ) -> Result<(Transaction, char), EditError> {
+        let mut drawings = self.drawings().clone();
+
+        let drawing = drawings.get_mut(id).ok_or(EditError::MissingDrawing)?;
+
+        if drawing.auxiliary_parent(normal).is_none() {
+            return Err(EditError::AuxiliaryFaceSeenFaceOn);
+        }
+
+        let auxiliary = drawing.new_auxiliary(face, normal).ok_or_else(|| {
+            EditError::DrawingTooManyAuxiliaries {
+                name: drawing.name.clone(),
+                auxiliaries: drawing.auxiliaries.len().saturating_add(1),
+            }
+        })?;
+        let letter = auxiliary.letter;
+
+        drawing.auxiliaries.push(auxiliary);
+
+        let transaction = self.drawings_changed("New auxiliary view", drawings)?;
         Ok((transaction, letter))
     }
 

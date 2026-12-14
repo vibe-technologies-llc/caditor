@@ -1,6 +1,6 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use caditor_geometry::{Aabb2, Plane, Point2, Vector2, larger};
+use caditor_geometry::{Aabb2, Plane, Point2, Vector2, Vector3, larger};
 use caditor_lettering::{Alignment, Style, lettered};
 
 use crate::{
@@ -44,6 +44,10 @@ const ARROW_LENGTH: f64 = 8.0;
 const ARROW_HEAD_LENGTH: f64 = 3.0;
 const ARROW_HEAD_HALF_WIDTH: f64 = 1.0;
 const LETTER_GAP: f64 = 2.0;
+pub const ALIGN_SNAP: f64 = 3.0;
+const ALIGNED_SLACK: f64 = 1e-6;
+const AREA_SLACK: f64 = 1e-9;
+const STILL: f64 = 1e-12;
 pub const REVISION_ROW: f64 = 6.0;
 pub const REVISION_TEXT_HEIGHT: f64 = 2.5;
 const REVISION_COLUMNS: [(RevisionField, f64); 4] = [
@@ -152,6 +156,14 @@ impl PlacedView {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Projected {
+    pub letter: char,
+    pub parent: StandardView,
+    pub along: Vector2,
+    pub aligned: bool,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ViewMovement {
     Free,
@@ -191,6 +203,7 @@ pub struct SheetPlan {
     pub views: Vec<PlacedView>,
     pub cutting: Vec<CuttingLine>,
     pub unmarked: Vec<char>,
+    pub projected: Vec<Projected>,
     pub scale: ScaleRatio,
     pub fits: bool,
     pub annotations: Vec<SheetAnnotation>,
@@ -216,15 +229,68 @@ impl SheetPlan {
         (centre - self.view_area.center()).clamp(-half, half)
     }
 
+    pub fn projection(&self, letter: char) -> Option<&Projected> {
+        self.projected
+            .iter()
+            .find(|projected| projected.letter == letter)
+    }
+
+    fn snapped(&self, view: DrawnView, centre: Point2) -> Point2 {
+        let DrawnView::Auxiliary(letter) = view else {
+            return centre;
+        };
+        let (Some(projected), Some(placed)) = (self.projection(letter), self.placed(view)) else {
+            return centre;
+        };
+        let Some(parent) = self.placed(DrawnView::Standard(projected.parent)) else {
+            return centre;
+        };
+
+        let across = projected.along.perp();
+        let on_line = parent.origin + (placed.extent.center() - placed.origin);
+
+        let off = (centre - on_line).dot(across);
+
+        if off.abs() <= ALIGN_SNAP {
+            centre - across * off
+        } else {
+            centre
+        }
+    }
+
     pub fn moved(&self, drawing: &mut Drawing, view: DrawnView, by: Vector2) {
         let Some(placed) = self.placed(view) else {
             return;
         };
         let by = self.movement(view).allowed(by);
 
-        drawing
-            .positions
-            .insert(view, self.position_of(placed.extent.center() + by));
+        let centre = self.snapped(view, placed.extent.center() + by);
+
+        drawing.positions.insert(view, self.position_of(centre));
+
+        let carried: Vec<StandardView> = match view {
+            DrawnView::Standard(StandardView::Front) => vec![
+                StandardView::Front,
+                StandardView::Top,
+                StandardView::Right,
+                StandardView::Left,
+            ],
+            DrawnView::Standard(standard) => vec![standard],
+            DrawnView::Section(_) | DrawnView::Detail(_) | DrawnView::Auxiliary(_) => Vec::new(),
+        };
+
+        for projected in &self.projected {
+            let auxiliary = DrawnView::Auxiliary(projected.letter);
+
+            if carried.contains(&projected.parent)
+                && let Some(placed) = self.placed(auxiliary)
+                && drawing.positions.contains_key(&auxiliary)
+            {
+                let at = self.position_of(placed.extent.center() + by);
+
+                drawing.positions.insert(auxiliary, at);
+            }
+        }
         if view != DrawnView::Standard(StandardView::Front) {
             return;
         }
@@ -678,6 +744,7 @@ impl Span {
 #[derive(Clone, Copy, Debug)]
 enum SideKind {
     Section(char),
+    Auxiliary(char),
     Detail(DetailView),
 }
 
@@ -690,21 +757,23 @@ impl SideView {
     fn view(&self) -> DrawnView {
         match self.kind {
             SideKind::Section(letter) => DrawnView::Section(letter),
+            SideKind::Auxiliary(letter) => DrawnView::Auxiliary(letter),
             SideKind::Detail(detail) => DrawnView::Detail(detail.letter),
         }
     }
 
     fn scale(&self, sheet: f64) -> f64 {
         match self.kind {
-            SideKind::Section(_) => sheet,
+            SideKind::Section(_) | SideKind::Auxiliary(_) => sheet,
             SideKind::Detail(detail) => detail.scale.ratio_at(sheet).factor(),
         }
     }
 
-    fn label(&self, sheet: f64) -> String {
+    fn label(&self, sheet: f64) -> Option<String> {
         match self.kind {
-            SideKind::Section(letter) => format!("{letter}\u{2013}{letter}"),
-            SideKind::Detail(detail) => detail.label_at(sheet),
+            SideKind::Section(letter) => Some(format!("{letter}\u{2013}{letter}")),
+            SideKind::Auxiliary(_) => None,
+            SideKind::Detail(detail) => Some(detail.label_at(sheet)),
         }
     }
 }
@@ -714,7 +783,11 @@ struct SideColumn {
 }
 
 impl SideColumn {
-    fn of(drawing: &Drawing, extents: &BTreeMap<DrawnView, Aabb2>) -> Self {
+    fn of(
+        drawing: &Drawing,
+        extents: &BTreeMap<DrawnView, Aabb2>,
+        columned: &BTreeSet<char>,
+    ) -> Self {
         let sections = drawing.sections.iter().filter_map(|section| {
             let bounds = *extents.get(&DrawnView::Section(section.letter))?;
             Some(SideView {
@@ -722,6 +795,17 @@ impl SideColumn {
                 bounds,
             })
         });
+        let auxiliaries = drawing
+            .auxiliaries
+            .iter()
+            .filter(|auxiliary| columned.contains(&auxiliary.letter))
+            .filter_map(|auxiliary| {
+                let bounds = *extents.get(&DrawnView::Auxiliary(auxiliary.letter))?;
+                Some(SideView {
+                    kind: SideKind::Auxiliary(auxiliary.letter),
+                    bounds,
+                })
+            });
         let details = drawing.details.iter().filter_map(|detail| {
             let bounds = *extents.get(&DrawnView::Detail(detail.letter))?;
             Some(SideView {
@@ -730,7 +814,7 @@ impl SideColumn {
             })
         });
         Self {
-            views: sections.chain(details).collect(),
+            views: sections.chain(auxiliaries).chain(details).collect(),
         }
     }
 
@@ -765,11 +849,15 @@ struct Grid {
 }
 
 impl Grid {
-    fn of(drawing: &Drawing, extents: &BTreeMap<DrawnView, Aabb2>) -> Self {
+    fn of(
+        drawing: &Drawing,
+        extents: &BTreeMap<DrawnView, Aabb2>,
+        columned: &BTreeSet<char>,
+    ) -> Self {
         let mut grid = Self {
             columns: BTreeMap::new(),
             rows: BTreeMap::new(),
-            side: SideColumn::of(drawing, extents),
+            side: SideColumn::of(drawing, extents, columned),
         };
 
         for view in &drawing.views {
@@ -894,18 +982,10 @@ fn side_labels(
         let Some(placed) = views.iter().find(|placed| placed.view == side.view()) else {
             continue;
         };
-        let extent = placed.extent;
 
-        marking.texts.push(SheetText {
-            at: Point2::new(
-                extent.center().x,
-                extent.max().y + SECTION_LABEL_GAP + SECTION_LETTER_HEIGHT / 2.0,
-            ),
-            height: SECTION_LETTER_HEIGHT,
-            content: side.label(sheet_scale),
-            anchor: TextAnchor::Middle,
-            angle: 0.0,
-        });
+        if let Some(label) = side.label(sheet_scale) {
+            marking.label(placed.extent, label);
+        }
         if let SideKind::Detail(detail) = side.kind {
             marking.marks.push(SheetMark::Circle {
                 center: placed.on_sheet(detail.centre),
@@ -1025,6 +1105,19 @@ struct Marking<'a> {
 }
 
 impl Marking<'_> {
+    fn label(&mut self, extent: Aabb2, content: String) {
+        self.texts.push(SheetText {
+            at: Point2::new(
+                extent.center().x,
+                extent.max().y + SECTION_LABEL_GAP + SECTION_LETTER_HEIGHT / 2.0,
+            ),
+            height: SECTION_LETTER_HEIGHT,
+            content,
+            anchor: TextAnchor::Middle,
+            angle: 0.0,
+        });
+    }
+
     fn arrow(&mut self, tip: Point2, pointing: Vector2, letter: char) {
         let tail = tip - pointing * ARROW_LENGTH;
         let head = tip - pointing * ARROW_HEAD_LENGTH;
@@ -1156,6 +1249,302 @@ fn detail_circles(drawing: &Drawing, views: &[PlacedView], marking: &mut Marking
     }
 }
 
+fn seen_across(parent: StandardView, normal: Vector3) -> Option<Vector2> {
+    let looking = parent.hidden_line_view().ok()?;
+    let frame = looking.frame();
+
+    Vector2::new(frame.x_axis().dot(normal), frame.y_axis().dot(normal)).try_normalize()
+}
+
+fn projection_way(projection: Projection) -> f64 {
+    match projection {
+        Projection::FirstAngle => -1.0,
+        Projection::ThirdAngle => 1.0,
+    }
+}
+
+fn overlap_along(moving: Aabb2, along: Vector2, standing: Aabb2) -> Option<(f64, f64)> {
+    let axis = |low: f64, high: f64, step: f64, from: f64, to: f64| {
+        if step.abs() <= STILL {
+            (low < to && high > from).then_some((f64::NEG_INFINITY, f64::INFINITY))
+        } else {
+            let (first, second) = ((from - high) / step, (to - low) / step);
+            Some((first.min(second), first.max(second)))
+        }
+    };
+    let (x_from, x_to) = axis(
+        moving.min().x,
+        moving.max().x,
+        along.x,
+        standing.min().x,
+        standing.max().x,
+    )?;
+    let (y_from, y_to) = axis(
+        moving.min().y,
+        moving.max().y,
+        along.y,
+        standing.min().y,
+        standing.max().y,
+    )?;
+
+    let (from, to) = (x_from.max(y_from), x_to.min(y_to));
+
+    (from < to).then_some((from, to))
+}
+
+fn grown(bounds: Aabb2, by: f64) -> Aabb2 {
+    Aabb2::from_point(bounds.min() - Vector2::splat(by))
+        .including(bounds.max() + Vector2::splat(by))
+}
+
+fn clear_distance(start: Aabb2, along: Vector2, parent: Aabb2, others: &[Aabb2]) -> f64 {
+    let mut distance = overlap_along(start, along, grown(parent, VIEW_GAP))
+        .map_or(0.0, |(_, to)| to)
+        .max(0.0);
+
+    for _ in 0..=others.len() {
+        let blocking = others
+            .iter()
+            .filter_map(|other| overlap_along(start, along, grown(*other, VIEW_GAP)))
+            .filter(|(from, to)| *from < distance && distance < *to)
+            .map(|(_, to)| to)
+            .reduce(f64::max);
+        match blocking {
+            Some(to) if to.is_finite() => distance = to,
+            _ => break,
+        }
+    }
+    distance
+}
+
+fn within(area: Aabb2, bounds: Aabb2) -> bool {
+    let low = area.min() - Vector2::splat(AREA_SLACK);
+    let high = area.max() + Vector2::splat(AREA_SLACK);
+
+    bounds.min().cmpge(low).all() && bounds.max().cmple(high).all()
+}
+
+struct Arranged {
+    grid: Grid,
+    scale: ScaleRatio,
+    fits: bool,
+    views: Vec<PlacedView>,
+    projected: Vec<Projected>,
+    strays: BTreeSet<char>,
+}
+
+struct Placing<'a> {
+    drawing: &'a Drawing,
+    extents: &'a BTreeMap<DrawnView, Aabb2>,
+    cuts: &'a BTreeMap<char, Plane>,
+    areas: &'a Areas,
+}
+
+impl Placing<'_> {
+    fn arrange(&self, columned: &BTreeSet<char>) -> Arranged {
+        let grid = Grid::of(self.drawing, self.extents, columned);
+
+        if self.drawing.scale != DrawingScale::Fit || grid.is_empty() {
+            let (scale, fits) = chosen_scale(self.drawing, &grid, self.areas.layout);
+
+            return self.arranged_at(grid, columned, scale, fits);
+        }
+
+        let mut fallback = None;
+
+        for ratio in ScaleRatio::PREFERRED {
+            if !grid.fits(self.areas.layout, ratio.factor()) {
+                continue;
+            }
+
+            let arranged = self.arranged_at(
+                Grid::of(self.drawing, self.extents, columned),
+                columned,
+                ratio,
+                true,
+            );
+
+            if arranged.strays.is_empty() {
+                return arranged;
+            }
+            fallback.get_or_insert(arranged);
+        }
+        fallback.unwrap_or_else(|| {
+            let (scale, fits) = chosen_scale(self.drawing, &grid, self.areas.layout);
+            self.arranged_at(grid, columned, scale, fits)
+        })
+    }
+
+    fn arranged_at(
+        &self,
+        grid: Grid,
+        columned: &BTreeSet<char>,
+        scale: ScaleRatio,
+        fits: bool,
+    ) -> Arranged {
+        let mut views = placed_views(
+            self.drawing,
+            self.extents,
+            &grid,
+            self.areas,
+            scale.factor(),
+        );
+        let mut projected = Vec::new();
+        let mut strays = BTreeSet::new();
+
+        for auxiliary in &self.drawing.auxiliaries {
+            let letter = auxiliary.letter;
+            let view = DrawnView::Auxiliary(letter);
+            let parent = views
+                .iter()
+                .find(|placed| placed.view == DrawnView::Standard(auxiliary.parent))
+                .copied();
+
+            let (Some(parent), Some(face), Some(bounds)) =
+                (parent, self.cuts.get(&letter), self.extents.get(&view))
+            else {
+                continue;
+            };
+            let Some(across) = seen_across(auxiliary.parent, face.normal()) else {
+                continue;
+            };
+            let along = across * projection_way(self.drawing.projection);
+
+            if !columned.contains(&letter) {
+                let start = PlacedView::new(view, parent.origin, parent.scale, *bounds);
+                let others: Vec<Aabb2> = views.iter().map(|placed| placed.extent).collect();
+
+                let distance = clear_distance(start.extent, along, parent.extent, &others);
+                let mut placed = start.shifted(along * distance);
+                let half = self.areas.placing.size() / 2.0;
+
+                if !within(self.areas.layout, placed.extent) {
+                    strays.insert(letter);
+                }
+                if let Some(at) = self.drawing.position(view) {
+                    let wanted = self.areas.placing.center() + at.clamp(-half, half);
+
+                    placed = placed.shifted(wanted - placed.extent.center());
+                }
+                views.push(placed);
+            }
+
+            let aligned = views
+                .iter()
+                .find(|placed| placed.view == view)
+                .is_some_and(|placed| {
+                    (placed.origin - parent.origin).dot(along.perp()).abs() <= ALIGNED_SLACK
+                });
+
+            projected.push(Projected {
+                letter,
+                parent: auxiliary.parent,
+                along,
+                aligned,
+            });
+        }
+        Arranged {
+            grid,
+            scale,
+            fits,
+            views,
+            projected,
+            strays,
+        }
+    }
+
+    fn columned(&self) -> BTreeSet<char> {
+        self.drawing
+            .auxiliaries
+            .iter()
+            .filter(|auxiliary| {
+                let parent = DrawnView::Standard(auxiliary.parent);
+                let parent_drawn = self.drawing.views.contains(&auxiliary.parent)
+                    && self.extents.contains_key(&parent);
+                let projectable = self
+                    .cuts
+                    .get(&auxiliary.letter)
+                    .and_then(|face| seen_across(auxiliary.parent, face.normal()))
+                    .is_some();
+
+                !(parent_drawn && projectable)
+            })
+            .map(|auxiliary| auxiliary.letter)
+            .collect()
+    }
+}
+
+fn arrow_off(parent: &PlacedView, standard: StandardView, face: &Plane, across: Vector2) -> Point2 {
+    let middle = standard.hidden_line_view().map_or_else(
+        |_| parent.extent.center(),
+        |looking| parent.on_sheet(looking.frame().to_local(face.origin())),
+    );
+    let (low, high) = (parent.extent.min(), parent.extent.max());
+    let exit = |at: f64, step: f64, low: f64, high: f64| {
+        if step > STILL {
+            (high - at) / step
+        } else if step < -STILL {
+            (low - at) / step
+        } else {
+            f64::INFINITY
+        }
+    };
+
+    let out = exit(middle.x, across.x, low.x, high.x)
+        .min(exit(middle.y, across.y, low.y, high.y))
+        .max(0.0);
+
+    middle + across * (out + LETTER_GAP)
+}
+
+fn auxiliary_marks(
+    drawing: &Drawing,
+    arranged: &Arranged,
+    cuts: &BTreeMap<char, Plane>,
+    marking: &mut Marking<'_>,
+) -> Vec<char> {
+    let mut unmarked = Vec::new();
+
+    for auxiliary in &drawing.auxiliaries {
+        let letter = auxiliary.letter;
+        let Some(placed) = arranged
+            .views
+            .iter()
+            .find(|placed| placed.view == DrawnView::Auxiliary(letter))
+        else {
+            continue;
+        };
+        let projected = arranged
+            .projected
+            .iter()
+            .find(|projected| projected.letter == letter);
+
+        if projected.is_some_and(|projected| projected.aligned) {
+            continue;
+        }
+        marking.label(placed.extent, auxiliary.label());
+
+        let parent = arranged
+            .views
+            .iter()
+            .find(|placed| placed.view == DrawnView::Standard(auxiliary.parent));
+        let pointing = cuts
+            .get(&letter)
+            .zip(projected)
+            .map(|(face, projected)| (face, projected.along * projection_way(drawing.projection)));
+
+        match parent.zip(pointing) {
+            Some((parent, (face, across))) => {
+                let tip = arrow_off(parent, auxiliary.parent, face, across);
+
+                marking.arrow(tip, -across, letter);
+            }
+            None => unmarked.push(letter),
+        }
+    }
+    unmarked
+}
+
 pub fn lay_out_sheet(
     drawing: &Drawing,
     fields: &TitleFields,
@@ -1173,9 +1562,27 @@ pub fn lay_out_sheet(
     let view_area = area_above(TITLE_BLOCK_HEIGHT);
     let layout_area =
         area_above(TITLE_BLOCK_HEIGHT + revision_table_height(drawing.revisions.len()));
-    let grid = Grid::of(drawing, extents);
 
-    let (scale, fits) = chosen_scale(drawing, &grid, layout_area);
+    let areas = Areas {
+        layout: layout_area,
+        placing: view_area,
+    };
+    let placing = Placing {
+        drawing,
+        extents,
+        cuts,
+        areas: &areas,
+    };
+    let mut columned = placing.columned();
+
+    let mut arranged = placing.arrange(&columned);
+
+    if !arranged.strays.is_empty() {
+        columned.extend(arranged.strays.iter().copied());
+        arranged = placing.arrange(&columned);
+    }
+
+    let scale = arranged.scale;
     let mut marks = Vec::new();
     let mut texts = Vec::new();
 
@@ -1190,15 +1597,16 @@ pub fn lay_out_sheet(
         texts: &mut texts,
     };
 
-    let areas = Areas {
-        layout: layout_area,
-        placing: view_area,
-    };
-    let views = placed_views(drawing, extents, &grid, &areas, scale.factor());
+    side_labels(
+        &arranged.grid.side,
+        &arranged.views,
+        scale.factor(),
+        &mut marking,
+    );
 
-    side_labels(&grid.side, &views, scale.factor(), &mut marking);
-
-    let (cutting, unmarked) = cutting_lines(
+    let unlettered = auxiliary_marks(drawing, &arranged, cuts, &mut marking);
+    let views = arranged.views;
+    let (cutting, mut unmarked) = cutting_lines(
         drawing,
         &Cuts {
             planes: cuts,
@@ -1209,6 +1617,7 @@ pub fn lay_out_sheet(
     );
 
     detail_circles(drawing, &views, &mut marking);
+    unmarked.extend(unlettered);
     SheetPlan {
         width,
         height,
@@ -1220,8 +1629,9 @@ pub fn lay_out_sheet(
         views,
         cutting,
         unmarked,
+        projected: arranged.projected,
         scale,
-        fits,
+        fits: arranged.fits,
         annotations: Vec::new(),
         revision_table,
     }

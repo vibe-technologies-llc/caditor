@@ -88,6 +88,30 @@ The title block takes the title, part number, revision, author and organisation 
 sheet size, projection with its ISO symbol, the units (mm) and the drawing's name. Once the drawing
 has a revision table (below), its Revision cell shows the newest revision's mark instead.
 
+## Auxiliary views
+
+An auxiliary view looks straight at a flat face that slopes in the standard views, such as the
+slope of a wedge, so the face shows at its true size and shape (ISO 128-30). Select the face in
+the 3D view, then **Add an auxiliary view of the selected face** under **Auxiliary views** in the
+panel; with no face, several faces or a curved face selected, the button says what to select. The
+view takes the next letter, shared with the section and detail views, so a drawing holds up to 23
+of them together.
+
+The view is projected from the front, top, right or left view that sees the face as a line,
+preferring one the drawing shows; a face that no principal view sees as a line, one sloping both
+ways, is refused with the reason. It looks along the face's normal and is turned so that it reads
+as if folded out of that view, and it stands in projection from it, on the side the **Projection**
+puts it, at the sheet's scale. There it needs no label. Moved off that line (by hand, or into the
+column right of the other views when there is no room beside its view), it is lettered **A** above
+it, with an arrow and the same letter on the view it is projected from, pointing the way it
+looks. When that view is not on the sheet, the panel says no arrow shows where it looks from.
+
+The view follows the face: lengthen the part or change the slope, and it is drawn again. When the
+face or its body is gone, or the face is turned so that its view no longer sees it as a line, that
+view alone is left undrawn and the panel says why and what to do; undoing the change brings it
+back. **Delete auxiliary view A** removes it with what was placed on it. An auxiliary view can be
+cropped and dimensioned like the front view, and is exported with its letter and arrow.
+
 ## Placing views by hand
 
 Each view stands where the drawing lays it out until it is dragged on the sheet, in the panel's
@@ -96,6 +120,9 @@ preview or in the sheet view. Dropping a view places it there, and each drop can
 - The top, right and left views stay lined up with the front view: the top view moves only up and
   down, the right and left views only across. Dragging the front view carries them with it.
 - The isometric, section and detail views move freely, their labels and circles with them.
+- An auxiliary view moves freely too, and snaps back onto the line of projection from its view
+  when dropped within 3 mm of it; moving that view carries an auxiliary view placed by hand with
+  it.
 - A view placed by hand keeps its place when the scale changes, growing or shrinking about its
   middle, and when other views are added or removed. Its place is kept from the middle of the
   sheet, so a larger or smaller sheet keeps the views together; a view that would fall off a
@@ -110,10 +137,10 @@ sheet move it 10 mm on the sheet, and with the sheet focused (Tab) the arrow key
 
 ## Cropped views
 
-A front, top, right, left, isometric or section view can be cropped to a rectangle, keeping only
-what lies inside it, to show the part of a long or busy view that matters. **Cropped views** in the
-panel, under **Layout**, crops a view chosen from **Crop**, or {command:model.drawing_crop} crops
-the view picked on the sheet; either takes the lower left three quarters of the view each way,
+A front, top, right, left, isometric, section or auxiliary view can be cropped to a rectangle,
+keeping only what lies inside it, to show the part of a long or busy view that matters. **Cropped
+views** in the panel, under **Layout**, crops a view chosen from **Crop**, or
+{command:model.drawing_crop} crops the view picked on the sheet; either takes the lower left three quarters of the view each way,
 where its lines meet, ready to be adjusted. A detail view is already bounded by its circle, so it
 is not cropped; crop the view it enlarges instead.
 
@@ -167,7 +194,7 @@ never breaks its own lines, and arrowheads are always drawn whole. The gaps are 
 sheet, in the preview and in the exported PDF, SVG and DXF.
 
 {command:model.drawing_dimension} (or **Add a dimension** above the sheet) dimensions edges of a
-front, top, right, left, section or detail view; the isometric view is not drawn true to size, so
+front, top, right, left, section, detail or auxiliary view; the isometric view is not drawn true to size, so
 nothing is measured in it. Click an edge, then a second one, then where the dimension line stands:
 
 - The same straight edge twice measures its length; two parallel straight edges the distance

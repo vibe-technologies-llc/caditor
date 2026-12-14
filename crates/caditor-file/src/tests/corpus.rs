@@ -37,9 +37,9 @@ use serde_json::Value;
 use super::{
     configurations::configured_model,
     drawings::{
-        parameter_offset_document, with_annotations, with_cropped_views, with_cylinder_diameters,
-        with_datum_sections, with_detail_views, with_drawings, with_marks, with_placed_views,
-        with_revisions, with_section_views,
+        parameter_offset_document, with_annotations, with_auxiliary_views, with_cropped_views,
+        with_cylinder_diameters, with_datum_sections, with_detail_views, with_drawings, with_marks,
+        with_placed_views, with_revisions, with_section_views,
     },
     seeds::seed_journal_by_reference,
     selection_sets::sets_of,
@@ -65,7 +65,15 @@ const ENTITY_FLAGS: [&str; 2] = ["construction", "split_from"];
 const SLICE: usize = 512;
 const STEP_PART: &str = include_str!("../../../../fuzz/seeds/step/horn_torus.step");
 
-const KEPT: [(&str, &str); 109] = [
+const KEPT: [(&str, &str); 111] = [
+    (
+        "journal-1/auxiliary-views.journal",
+        "7ee9b261f9354ebd9d49302975d75da9d13cd093556b932473f23557971f6fa2",
+    ),
+    (
+        "model-1/auxiliary-views.caditor",
+        "196c4ac0d7700049a97eae8688917891675e3534b2977b4a3cb161c1981bdcb5",
+    ),
     (
         "journal-1/revisions.journal",
         "cf99ba4b5f444a346e58a2ab0307d455429e907276f579d694bb7a794d2a90b4",
@@ -1337,6 +1345,11 @@ fn corpus_of_this_version() -> Vec<(String, Vec<u8>)> {
         (model("revisions"), saved(&revised_model(), "Revisions")),
         (journal("revisions"), revisions_journal()),
         (
+            model("auxiliary-views"),
+            saved(&auxiliary_model(), "Auxiliary views"),
+        ),
+        (journal("auxiliary-views"), auxiliary_views_journal()),
+        (
             model("section-parameter-offsets"),
             saved(&parameter_offset_sections(), "Section parameter offsets"),
         ),
@@ -2432,6 +2445,33 @@ fn revisions_journal() -> Vec<u8> {
     let on_disk = decode(&model).unwrap().digest.unwrap();
     let head = JournalHead {
         file: Some(Path::new("/models/revisions.caditor")),
+        on_disk: Some(&on_disk),
+        loaded_with_problems: false,
+        folded: 0,
+    };
+    encode_journal(&head, &base, &session.entries).unwrap()
+}
+
+fn auxiliary_model() -> Document {
+    let (mut document, change) = with_auxiliary_views();
+
+    document.apply(change).unwrap();
+    document
+}
+
+fn auxiliary_views_journal() -> Vec<u8> {
+    let (base, change) = with_auxiliary_views();
+    let mut session = Session {
+        editor: Editor::new(base.clone()),
+        entries: Vec::new(),
+    };
+
+    session.apply(change);
+
+    let model = save_bytes(&base, None, at(1_700_000_000), Some("Auxiliary views")).unwrap();
+    let on_disk = decode(&model).unwrap().digest.unwrap();
+    let head = JournalHead {
+        file: Some(Path::new("/models/auxiliary-views.caditor")),
         on_disk: Some(&on_disk),
         loaded_with_problems: false,
         folded: 0,

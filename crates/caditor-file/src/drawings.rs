@@ -1,22 +1,25 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use caditor_document::{
-    AnnotationId, CentreMark, CentreTarget, DEFAULT_DIMENSION_DECIMALS, DetailParent, DetailScale,
-    DetailView, DimensionDirection, DimensionMeasure, DimensionTolerance, Document, Drawing,
-    DrawingCallout, DrawingDimension, DrawingId, DrawingNote, DrawingRevision, DrawingScale,
-    Drawings, DrawnView, EdgePoint, EdgeSpot, FIRST_UNSTORABLE_ID, FeatureId, IsoFit,
-    MAX_ANNOTATIONS, MAX_DETAIL_EXTENT, MAX_DETAIL_VIEWS, MAX_DIMENSION_DECIMALS,
-    MAX_DRAWING_BODIES, MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS, MAX_NOTE_CHARS, MAX_REVISIONS,
-    MAX_SECTION_OFFSET, MAX_SECTION_VIEWS, MAX_TEXT_OFFSET, MAX_VIEW_PLACE, MIN_DETAIL_RADIUS,
-    NoteLeader, Projection, RevisionField, ScaleRatio, SectionPlace, SectionPlane, SectionView,
-    SheetOrientation, SheetSize, StandardView, VIEW_LETTERS, ViewCrop, drawing_name, note_text,
+    AnnotationId, AuxiliaryView, CentreMark, CentreTarget, DEFAULT_DIMENSION_DECIMALS,
+    DetailParent, DetailScale, DetailView, DimensionDirection, DimensionMeasure,
+    DimensionTolerance, Document, Drawing, DrawingCallout, DrawingDimension, DrawingId,
+    DrawingNote, DrawingRevision, DrawingScale, Drawings, DrawnView, EdgePoint, EdgeSpot,
+    FIRST_UNSTORABLE_ID, FeatureId, IsoFit, MAX_ANNOTATIONS, MAX_AUXILIARY_VIEWS,
+    MAX_DETAIL_EXTENT, MAX_DETAIL_VIEWS, MAX_DIMENSION_DECIMALS, MAX_DRAWING_BODIES,
+    MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS, MAX_NOTE_CHARS, MAX_REVISIONS, MAX_SECTION_OFFSET,
+    MAX_SECTION_VIEWS, MAX_TEXT_OFFSET, MAX_VIEW_PLACE, MIN_DETAIL_RADIUS, NoteLeader, Projection,
+    RevisionField, ScaleRatio, SectionPlace, SectionPlane, SectionView, SheetOrientation,
+    SheetSize, StandardView, VIEW_LETTERS, ViewCrop, drawing_name, note_text,
 };
 use caditor_expression::{EvalError, Expression, ParameterId};
 use caditor_geometry::Point2;
 use caditor_kernel::{EdgeName, FaceName};
 use serde::{Deserialize, Serialize};
 
-use crate::format::{Lenient, hex, restore_digest};
+use crate::format::{
+    AttachmentRecord, Lenient, attachment_record, hex, restore_attachment, restore_digest,
+};
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub(crate) struct DrawingsRecord {
@@ -53,6 +56,8 @@ pub(crate) struct DrawingRecord {
     pub sections: Vec<Lenient<SectionRecord>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub details: Vec<Lenient<DetailRecord>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub auxiliaries: Vec<Lenient<AuxiliaryRecord>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub positions: Vec<Lenient<PositionRecord>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -309,6 +314,7 @@ pub(crate) enum ViewKeyRecord {
     Standard(String),
     Section(String),
     Detail(String),
+    Auxiliary(String),
 }
 
 fn view_key_record(view: DrawnView) -> ViewKeyRecord {
@@ -316,6 +322,23 @@ fn view_key_record(view: DrawnView) -> ViewKeyRecord {
         DrawnView::Standard(standard) => ViewKeyRecord::Standard(standard.key().to_owned()),
         DrawnView::Section(letter) => ViewKeyRecord::Section(letter.to_string()),
         DrawnView::Detail(letter) => ViewKeyRecord::Detail(letter.to_string()),
+        DrawnView::Auxiliary(letter) => ViewKeyRecord::Auxiliary(letter.to_string()),
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub(crate) struct AuxiliaryRecord {
+    pub letter: String,
+    #[serde(default)]
+    pub parent: String,
+    pub face: Lenient<AttachmentRecord>,
+}
+
+fn auxiliary_record(auxiliary: &AuxiliaryView) -> AuxiliaryRecord {
+    AuxiliaryRecord {
+        letter: auxiliary.letter.to_string(),
+        parent: auxiliary.parent.key().to_owned(),
+        face: Lenient::Read(attachment_record(&auxiliary.face)),
     }
 }
 
@@ -462,6 +485,11 @@ fn drawing_record(drawing: &Drawing) -> DrawingRecord {
             .details
             .iter()
             .map(|detail| Lenient::Read(detail_record(detail)))
+            .collect(),
+        auxiliaries: drawing
+            .auxiliaries
+            .iter()
+            .map(|auxiliary| Lenient::Read(auxiliary_record(auxiliary)))
             .collect(),
         positions: drawing
             .positions
@@ -934,6 +962,96 @@ fn restored_details(
     details
 }
 
+fn restored_auxiliary(
+    record: &AuxiliaryRecord,
+    taken: &dyn Fn(char) -> bool,
+    name: &str,
+    issues: &mut Vec<String>,
+) -> Option<AuxiliaryView> {
+    let Some(letter) = view_letter(&record.letter, taken) else {
+        issues.push(format!(
+            "Every letter of the drawing “{name}” is taken by a section, detail or auxiliary \
+             view, so an auxiliary view was left out."
+        ));
+        return None;
+    };
+
+    if record.letter != letter.to_string() {
+        issues.push(format!(
+            "An auxiliary view of the drawing “{name}” had no letter of its own, so it is \
+             {letter}."
+        ));
+    }
+
+    let Some(parent) = StandardView::from_key(&record.parent)
+        .filter(|parent| StandardView::SECTIONED.contains(parent))
+    else {
+        issues.push(format!(
+            "The view auxiliary view {letter} of the drawing “{name}” is projected from was not \
+             understood, so the auxiliary view was left out."
+        ));
+        return None;
+    };
+    let face = match &record.face {
+        Lenient::Read(face) => {
+            restore_attachment(face).filter(|face| face.body.maker().raw() < FIRST_UNSTORABLE_ID)
+        }
+        Lenient::Unreadable(_) => None,
+    };
+    let Some(face) = face else {
+        issues.push(format!(
+            "The face auxiliary view {letter} of the drawing “{name}” looks square to could not \
+             be read, so the auxiliary view was left out."
+        ));
+        return None;
+    };
+    Some(AuxiliaryView {
+        letter,
+        parent,
+        face,
+    })
+}
+
+fn restored_auxiliaries(
+    records: &[Lenient<AuxiliaryRecord>],
+    sections: &[SectionView],
+    details: &[DetailView],
+    name: &str,
+    issues: &mut Vec<String>,
+) -> Vec<AuxiliaryView> {
+    let mut auxiliaries: Vec<AuxiliaryView> = Vec::new();
+
+    for record in records {
+        let Lenient::Read(record) = record else {
+            issues.push(format!(
+                "An auxiliary view of the drawing “{name}” could not be read, so it was left out."
+            ));
+            continue;
+        };
+
+        if auxiliaries.len() >= MAX_AUXILIARY_VIEWS {
+            issues.push(format!(
+                "A drawing holds at most {MAX_AUXILIARY_VIEWS} auxiliary views, so the rest of \
+                 those of “{name}” were left out."
+            ));
+            break;
+        }
+
+        let taken = |letter: char| {
+            sections.iter().any(|section| section.letter == letter)
+                || details.iter().any(|detail| detail.letter == letter)
+                || auxiliaries
+                    .iter()
+                    .any(|auxiliary| auxiliary.letter == letter)
+        };
+
+        if let Some(auxiliary) = restored_auxiliary(record, &taken, name, issues) {
+            auxiliaries.push(auxiliary);
+        }
+    }
+    auxiliaries
+}
+
 fn single_letter(text: &str) -> Option<char> {
     let mut characters = text.chars();
 
@@ -950,6 +1068,9 @@ fn restored_view_key(record: &Lenient<ViewKeyRecord>) -> Option<DrawnView> {
         }
         Lenient::Read(ViewKeyRecord::Detail(letter)) => {
             single_letter(letter).map(DrawnView::Detail)
+        }
+        Lenient::Read(ViewKeyRecord::Auxiliary(letter)) => {
+            single_letter(letter).map(DrawnView::Auxiliary)
         }
         Lenient::Unreadable(_) => None,
     }
@@ -1477,6 +1598,9 @@ pub(crate) fn restore_drawings(
         let sections = restored_sections(&drawing.sections, &name, exists, issues);
 
         let details = restored_details(&drawing.details, &sections, &name, issues);
+        let auxiliaries =
+            restored_auxiliaries(&drawing.auxiliaries, &sections, &details, &name, issues);
+
         let mut restored = Drawing {
             id,
             size: understood(
@@ -1509,6 +1633,7 @@ pub(crate) fn restore_drawings(
             hidden_lines: drawing.hidden_lines,
             sections,
             details,
+            auxiliaries,
             positions: BTreeMap::new(),
             crops: BTreeMap::new(),
             dimensions: Vec::new(),

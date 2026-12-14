@@ -1,14 +1,14 @@
 use std::{collections::BTreeSet, fs};
 
 use caditor_document::{
-    AnnotationId, CentreMark, CentreTarget, DetailParent, DetailScale, DetailView,
+    AnnotationId, AuxiliaryView, CentreMark, CentreTarget, DetailParent, DetailScale, DetailView,
     DimensionDirection, DimensionMeasure, DimensionTolerance, Drawing, DrawingCallout,
     DrawingDimension, DrawingId, DrawingNote, DrawingRevision, DrawingScale, Drawings, DrawnView,
-    EdgePoint, EdgeSpot, IsoFit, NoteLeader, Projection, ScaleRatio, SectionPlace, SectionPlane,
-    SectionView, SheetOrientation, SheetSize, StandardView, ViewCrop,
+    EdgePoint, EdgeSpot, FaceAttachment, IsoFit, NoteLeader, Projection, ScaleRatio, SectionPlace,
+    SectionPlane, SectionView, SheetOrientation, SheetSize, StandardView, ViewCrop,
 };
 use caditor_geometry::Point2;
-use caditor_kernel::{EdgeName, FaceName};
+use caditor_kernel::{EdgeName, FaceName, FaceReference};
 
 use super::*;
 
@@ -1480,4 +1480,133 @@ fn revisions_that_cannot_be_read_are_left_out_or_cut_and_reported() {
         &loaded,
         "The description of revision B of the drawing “Shop” was longer than 200 characters"
     ));
+}
+
+fn slope_face(base: FeatureId) -> FaceAttachment {
+    FaceAttachment {
+        body: base,
+        face: FaceReference::new(
+            FaceName::from_digest(0x0a0b_0c0d_0e0f_1011_1213_1415_1617_1819),
+            None,
+            [
+                FaceName::from_digest(0x2021_2223_2425_2627_2829_2a2b_2c2d_2e2f),
+                FaceName::from_digest(0x3031_3233_3435_3637_3839_3a3b_3c3d_3e3f),
+            ],
+        ),
+    }
+}
+
+pub(super) fn auxiliary_drawings_of(base: FeatureId) -> Drawings {
+    let mut drawings = sectioned_drawings_of(base);
+
+    if let Some(workshop) = drawings.drawings.first_mut() {
+        workshop.auxiliaries = vec![
+            AuxiliaryView {
+                letter: 'B',
+                parent: StandardView::Front,
+                face: slope_face(base),
+            },
+            AuxiliaryView {
+                letter: 'D',
+                parent: StandardView::Left,
+                face: slope_face(base),
+            },
+        ];
+        workshop
+            .positions
+            .insert(DrawnView::Auxiliary('B'), Point2::new(70.0, 40.5));
+        workshop.crops.insert(
+            DrawnView::Auxiliary('D'),
+            ViewCrop::spanning(Point2::new(-1.0, -2.0), Point2::new(3.5, 4.0)),
+        );
+    }
+    drawings
+}
+
+pub(super) fn with_auxiliary_views() -> (Document, Transaction) {
+    let (document, base, _) = solid_model();
+    let change = Transaction::single(
+        "Auxiliary views",
+        Edit::SetDrawings {
+            drawings: Box::new(auxiliary_drawings_of(base)),
+        },
+    );
+    (document, change)
+}
+
+#[test]
+fn auxiliary_views_survive_saving_and_the_journal() {
+    let (mut document, change) = with_auxiliary_views();
+
+    let undo = document.apply(change.clone()).unwrap();
+
+    let text = encode(&document).unwrap();
+    let loaded = decode_text(&text);
+    let journaled: format::TransactionRecord =
+        through_binary(&serde_json::to_string(&format::transaction_record(&change)).unwrap());
+    let undone: format::TransactionRecord =
+        through_binary(&serde_json::to_string(&format::transaction_record(&undo)).unwrap());
+    let auxiliaries = &loaded.document.drawings().drawings[0].auxiliaries;
+
+    assert!(text.contains("\"auxiliaries\":[{"), "{text}");
+    assert!(text.contains("{\"auxiliary\":\"B\"}"), "{text}");
+    assert_eq!(loaded.issues, Vec::<String>::new());
+    assert_eq!(loaded.document, document);
+    assert_eq!(auxiliaries.len(), 2);
+    assert_eq!(auxiliaries[1].parent, StandardView::Left);
+    assert_eq!(format::restore_transaction(journaled), Some(change));
+    assert_eq!(format::restore_transaction(undone), Some(undo));
+}
+
+#[test]
+fn drawings_saved_before_auxiliary_views_load_with_none() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("corpus/model-1");
+    let bytes = fs::read(folder.join("cropped-views.caditor")).unwrap();
+
+    let corpus = decode(&bytes).unwrap();
+    let workshop = &corpus.document.drawings().drawings[0];
+
+    assert_eq!(corpus.issues, Vec::<String>::new());
+    assert!(workshop.auxiliaries.is_empty());
+    assert!(!workshop.sections.is_empty() && !workshop.details.is_empty());
+    assert!(!workshop.crops.is_empty());
+}
+
+#[test]
+fn an_auxiliary_view_that_cannot_be_read_is_left_out_and_reported() {
+    let (document, base, _) = solid_model();
+    let face = format!(
+        r#"{{"body":{},"face":"0a0b0c0d0e0f10111213141516171819","origin":null,"neighbours":[]}}"#,
+        base.raw()
+    );
+    let drawings = format!(
+        r#"{{"drawings":{{"drawings":[{{"id":1,"name":"Shop","views":["front"],"sections":[{{"letter":"A","parent":"front","plane":"yz"}}],"auxiliaries":[{{"letter":"A","parent":"front","face":{face}}},{{"letter":"C","parent":"isometric","face":{face}}},{{"letter":"D","parent":"top","face":{{"body":1}}}},{{"letter":"E","parent":"top"}},{{"letter":"F","parent":"right","face":{face}}}],"positions":[{{"view":{{"auxiliary":"F"}},"at":[10.0,5.0]}},{{"view":{{"auxiliary":"A"}},"at":[1.0,2.0]}}]}}],"next_id":2}}}}"#
+    );
+    let text = format!("{}\n{drawings}", encode(&document).unwrap());
+
+    let loaded = decode_text(&text);
+    let drawing = &loaded.document.drawings().drawings[0];
+    let letters: Vec<char> = drawing
+        .auxiliaries
+        .iter()
+        .map(|auxiliary| auxiliary.letter)
+        .collect();
+
+    assert_eq!(letters, ['B', 'F']);
+    assert_eq!(drawing.auxiliaries[0].parent, StandardView::Front);
+    assert_eq!(
+        drawing.position(DrawnView::Auxiliary('F')),
+        Some(Point2::new(10.0, 5.0))
+    );
+    assert!(issues_mention(
+        &loaded,
+        "had no letter of its own, so it is B"
+    ));
+    assert!(issues_mention(&loaded, "auxiliary view C of the drawing"));
+    assert!(issues_mention(&loaded, "auxiliary view D of the drawing"));
+    assert!(issues_mention(
+        &loaded,
+        "An auxiliary view of the drawing “Shop” could not be read"
+    ));
+    assert!(issues_mention(&loaded, "Where a view of the drawing"));
 }

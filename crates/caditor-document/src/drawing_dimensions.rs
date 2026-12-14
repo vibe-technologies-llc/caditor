@@ -243,7 +243,7 @@ pub fn seen_edge(lines: &ViewLines, name: EdgeName) -> Result<SeenEdge, Annotati
 pub fn is_measured_view(drawing: &Drawing, view: DrawnView) -> bool {
     match view {
         DrawnView::Standard(standard) => standard != StandardView::Isometric,
-        DrawnView::Section(_) => true,
+        DrawnView::Section(_) | DrawnView::Auxiliary(_) => true,
         DrawnView::Detail(letter) => drawing
             .detail(letter)
             .is_none_or(|detail| detail.parent != DetailParent::Standard(StandardView::Isometric)),
@@ -255,7 +255,7 @@ pub fn measured_lines_of(drawing: &Drawing, view: DrawnView) -> DrawnView {
         DrawnView::Detail(letter) => drawing
             .detail(letter)
             .map_or(view, |detail| detail.parent.drawn()),
-        DrawnView::Standard(_) | DrawnView::Section(_) => view,
+        DrawnView::Standard(_) | DrawnView::Section(_) | DrawnView::Auxiliary(_) => view,
     }
 }
 

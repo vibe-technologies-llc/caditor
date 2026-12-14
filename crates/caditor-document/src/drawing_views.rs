@@ -54,6 +54,21 @@ pub enum DrawingViewError {
         view.name().to_lowercase()
     )]
     DatumFacesParent { name: String, view: StandardView },
+    #[error("the body its face is on is no longer in the model")]
+    AuxiliaryBodyMissing,
+    #[error("“{name}”, the body its face is on, is not built")]
+    AuxiliaryBodyNotBuilt { name: String },
+    #[error("the face it looks square to is no longer on “{name}”")]
+    AuxiliaryFaceLost { name: String },
+    #[error("“{name}” has several faces it could look square to")]
+    AuxiliaryFaceAmbiguous { name: String },
+    #[error("the face of “{name}” it looks square to is no longer flat")]
+    AuxiliaryFaceNotFlat { name: String },
+    #[error(
+        "the {} view no longer sees the face it looks square to as a line",
+        view.name().to_lowercase()
+    )]
+    AuxiliaryFaceFacesParent { view: StandardView },
     #[error("the view it enlarges could not be drawn")]
     ParentFailed,
     #[error("the view it enlarges is not on the sheet")]

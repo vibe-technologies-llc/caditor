@@ -10,9 +10,10 @@ use std::{
 };
 
 use caditor_document::{
-    DetailView, Drawing, DrawingId, DrawingViewError, DrawnBodies, DrawnView, FeatureId,
-    FeatureResult, ResolvedSection, SectionView, StandardView, ViewCrop, ViewLines, cropped_view,
-    detail_view, drawing_view, drawn_bodies, section_view,
+    AuxiliaryView, DetailView, Drawing, DrawingId, DrawingViewError, DrawnBodies, DrawnView,
+    FeatureId, FeatureResult, ResolvedAuxiliary, ResolvedSection, SectionView, StandardView,
+    ViewCrop, ViewLines, auxiliary_view, cropped_view, detail_view, drawing_view, drawn_bodies,
+    section_view,
 };
 use caditor_geometry::Plane;
 use caditor_kernel::interruptible;
@@ -48,6 +49,10 @@ enum ViewJob {
         detail: DetailView,
         parent: ParentLines,
     },
+    Auxiliary {
+        auxiliary: AuxiliaryView,
+        face: Result<ResolvedAuxiliary, DrawingViewError>,
+    },
     Cropped {
         view: DrawnView,
         crop: ViewCrop,
@@ -61,6 +66,7 @@ impl ViewJob {
             Self::Standard(view) => DrawnView::Standard(*view),
             Self::Section { section, .. } => DrawnView::Section(section.letter),
             Self::Detail { detail, .. } => DrawnView::Detail(detail.letter),
+            Self::Auxiliary { auxiliary, .. } => DrawnView::Auxiliary(auxiliary.letter),
             Self::Cropped { view, .. } => *view,
         }
     }
@@ -131,6 +137,10 @@ fn work_out(key: &ViewKey) -> Result<ViewLines, DrawingViewError> {
             Err(error) => Err(error.clone()),
         },
         ViewJob::Detail { detail, parent } => enlarged(detail, parent),
+        ViewJob::Auxiliary { auxiliary, face } => match face {
+            Ok(face) => auxiliary_view(auxiliary, *face, &solids),
+            Err(error) => Err(error.clone()),
+        },
         ViewJob::Cropped { crop, whole, .. } => match whole {
             ParentLines::Done(outcome) => match outcome.as_ref() {
                 Ok(lines) => cropped_view(lines, *crop),
@@ -197,6 +207,7 @@ pub struct SheetViews {
     pub drawing: Option<DrawingId>,
     pub views: BTreeMap<DrawnView, ViewState>,
     pub missing: Vec<FeatureId>,
+    pub faces: BTreeMap<char, Plane>,
 }
 
 impl SheetViews {
@@ -225,6 +236,9 @@ impl SheetViews {
         self.finished()
             .filter_map(|(view, lines)| match (view, &lines.section) {
                 (DrawnView::Section(letter), Some(section)) => Some((letter, section.cutting)),
+                (DrawnView::Auxiliary(letter), _) => {
+                    self.faces.get(&letter).map(|face| (letter, *face))
+                }
                 _ => None,
             })
             .collect()
@@ -261,6 +275,15 @@ fn keys_of(model: &Model, drawing: &Drawing, bodies: &DrawnBodies) -> Vec<ViewKe
             section: section.clone(),
             cut: section.resolve(model.document(), model.evaluation(), model.parameters()),
         }))
+        .chain(
+            drawing
+                .auxiliaries
+                .iter()
+                .map(|auxiliary| ViewJob::Auxiliary {
+                    auxiliary: auxiliary.clone(),
+                    face: auxiliary.resolve(model.document(), model.evaluation()),
+                }),
+        )
         .map(|job| ViewKey {
             job,
             bodies: bodies.results.clone(),
@@ -336,10 +359,22 @@ impl DrawingViews {
             })
             .chain(waiting.into_iter().map(|view| (view, ViewState::Working)))
             .collect();
+        let faces = self
+            .wanted
+            .iter()
+            .filter_map(|key| match &key.job {
+                ViewJob::Auxiliary {
+                    auxiliary,
+                    face: Ok(face),
+                } => Some((auxiliary.letter, face.face)),
+                _ => None,
+            })
+            .collect();
         SheetViews {
             drawing: Some(drawing.id),
             views,
             missing: bodies.missing,
+            faces,
         }
     }
 

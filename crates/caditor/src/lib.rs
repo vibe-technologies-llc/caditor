@@ -64,6 +64,7 @@ mod draft_panel;
 mod draft_tools;
 mod drag_solver;
 mod drawing;
+mod drawing_auxiliaries;
 mod drawing_export;
 mod drawing_revisions;
 mod drawings_panel;

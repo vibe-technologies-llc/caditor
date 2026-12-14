@@ -16,6 +16,7 @@ mod dependencies;
 mod describe;
 mod document;
 mod draft;
+mod drawing_auxiliaries;
 mod drawing_callouts;
 mod drawing_centres;
 mod drawing_clearance;
@@ -154,6 +155,7 @@ pub use crate::{
         RollbackBar, TreeRow,
     },
     draft::{Draft, FaceAngle, default_neutral, flipped_toward},
+    drawing_auxiliaries::{ResolvedAuxiliary, auxiliary_view},
     drawing_callouts::{
         CALLOUT_TEXT_HEIGHT, CalloutLine, CalloutPiece, CalloutRefusal, CalloutSymbol,
         CalloutTexts, callout_feature, callout_lines, callout_texts,
@@ -193,15 +195,16 @@ pub use crate::{
         drawing_view, drawn_bodies,
     },
     drawings::{
-        Annotation, AnnotationId, CentreMark, CentreTarget, DEFAULT_DIMENSION_DECIMALS,
-        DetailParent, DetailScale, DetailView, DimensionDirection, DimensionMeasure,
-        DimensionTolerance, Drawing, DrawingCallout, DrawingDimension, DrawingId, DrawingNote,
-        DrawingScale, Drawings, DrawnView, EdgePoint, EdgeSpot, MAX_ANNOTATIONS, MAX_DETAIL_EXTENT,
-        MAX_DETAIL_VIEWS, MAX_DEVIATION, MAX_DIMENSION_DECIMALS, MAX_DRAWING_BODIES,
-        MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS, MAX_NOTE_CHARS, MAX_SCALE_TERM, MAX_SECTION_OFFSET,
-        MAX_SECTION_VIEWS, MAX_TEXT_OFFSET, MAX_VIEW_PLACE, MIN_CROP_SIZE, MIN_DETAIL_RADIUS,
-        NoteLeader, Projection, ScaleRatio, SectionPlace, SectionPlane, SectionView,
-        SheetOrientation, SheetSize, StandardView, VIEW_LETTERS, ViewCrop, drawing_name, note_text,
+        Annotation, AnnotationId, AuxiliaryView, CentreMark, CentreTarget,
+        DEFAULT_DIMENSION_DECIMALS, DetailParent, DetailScale, DetailView, DimensionDirection,
+        DimensionMeasure, DimensionTolerance, Drawing, DrawingCallout, DrawingDimension, DrawingId,
+        DrawingNote, DrawingScale, Drawings, DrawnView, EdgePoint, EdgeSpot, MAX_ANNOTATIONS,
+        MAX_AUXILIARY_VIEWS, MAX_DETAIL_EXTENT, MAX_DETAIL_VIEWS, MAX_DEVIATION,
+        MAX_DIMENSION_DECIMALS, MAX_DRAWING_BODIES, MAX_DRAWING_NAME_CHARS, MAX_DRAWINGS,
+        MAX_NOTE_CHARS, MAX_SCALE_TERM, MAX_SECTION_OFFSET, MAX_SECTION_VIEWS, MAX_TEXT_OFFSET,
+        MAX_VIEW_PLACE, MIN_CROP_SIZE, MIN_DETAIL_RADIUS, NoteLeader, Projection, ScaleRatio,
+        SectionPlace, SectionPlane, SectionView, SheetOrientation, SheetSize, StandardView,
+        VIEW_LETTERS, ViewCrop, drawing_name, note_text,
     },
     edit::{
         Edit, EditError, MAX_PARAMETER_NOTE_CHARS, MAX_RECORDS, Touched, Transaction,
@@ -365,6 +368,8 @@ mod datum_tests;
 mod delete_face_tests;
 #[cfg(test)]
 mod draft_tests;
+#[cfg(test)]
+mod drawing_auxiliaries_tests;
 #[cfg(test)]
 mod drawing_callouts_tests;
 #[cfg(test)]

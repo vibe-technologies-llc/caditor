@@ -2,21 +2,21 @@ use std::collections::BTreeMap;
 
 use arbitrary::{Result, Unstructured};
 use caditor_document::{
-    AnnotationId, Between, BodyAppearance, CentreMark, CentreTarget, Configuration,
+    AnnotationId, AuxiliaryView, Between, BodyAppearance, CentreMark, CentreTarget, Configuration,
     ConfigurationId, Configurations, ConfiguredValue, Datum, DatumPoint, DetailParent, DetailScale,
     DetailView, DimensionDirection, DimensionMeasure, DimensionTolerance, Drawing, DrawingCallout,
     DrawingDimension, DrawingId, DrawingNote, DrawingRevision, DrawingScale, Drawings, DrawnView,
-    EdgePoint, EdgeSpot, Edit, FaceColour, FeatureId, FeatureKind, Finish, FitLetter, IsoFit,
-    MeasuredItem, Measurement, ModelProperties, ModelProperty, NamedView, NoteLeader, Outline,
-    ParameterOwner, PieceStandIns, Pieces, PlaneReference, PointReference, PrincipalAxis,
-    PrincipalGeometry, PrincipalPlane, PrincipalShowing, Projection, ProjectionSource, Reading,
-    Rgb, RollbackBar, SavedView, SavedViews, ScaleRatio, SectionPlace, SectionPlane, SectionView,
-    SelectionSet, SelectionSets, SetMember, Setting, SheetOrientation, SheetSize, SketchAttachment,
-    StandardView, Transaction, VIEW_LETTERS, ViewCrop,
+    EdgePoint, EdgeSpot, Edit, FaceAttachment, FaceColour, FeatureId, FeatureKind, Finish,
+    FitLetter, IsoFit, MeasuredItem, Measurement, ModelProperties, ModelProperty, NamedView,
+    NoteLeader, Outline, ParameterOwner, PieceStandIns, Pieces, PlaneReference, PointReference,
+    PrincipalAxis, PrincipalGeometry, PrincipalPlane, PrincipalShowing, Projection,
+    ProjectionSource, Reading, Rgb, RollbackBar, SavedView, SavedViews, ScaleRatio, SectionPlace,
+    SectionPlane, SectionView, SelectionSet, SelectionSets, SetMember, Setting, SheetOrientation,
+    SheetSize, SketchAttachment, StandardView, Transaction, VIEW_LETTERS, ViewCrop,
 };
 use caditor_expression::{Expression, Unit};
 use caditor_geometry::{Point3, Rotation3, Vector2};
-use caditor_kernel::{EdgeName, FaceName};
+use caditor_kernel::{EdgeName, FaceName, FaceReference};
 use caditor_sketch::{ChainSize, ConstraintId, Entity, EntityId, Gear, Sketch, Text, TextAlign};
 
 use super::{
@@ -1006,6 +1006,39 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
             date: text(input)?,
             approved: text(input)?,
         });
+    }
+    for _ in 0..input.int_in_range(0u8..=2)? {
+        let letter = *input.choose(&VIEW_LETTERS)?;
+        let view = DrawnView::Auxiliary(letter);
+
+        drawing.auxiliaries.push(AuxiliaryView {
+            letter,
+            parent: *input.choose(&StandardView::ALL)?,
+            face: FaceAttachment {
+                body: scene.feature(input)?,
+                face: FaceReference::new(face_name(input)?, None, [face_name(input)?]),
+            },
+        });
+        if input.arbitrary::<bool>()? {
+            drawing.positions.insert(
+                view,
+                Vector2::new(
+                    f64::from(input.int_in_range(-1300i32..=1300)?),
+                    f64::from(input.int_in_range(-1300i32..=1300)?),
+                ),
+            );
+        }
+        if input.arbitrary::<bool>()? {
+            let corner = Vector2::new(
+                f64::from(input.int_in_range(-80i32..=80)?) / 2.0,
+                f64::from(input.int_in_range(-80i32..=80)?) / 2.0,
+            );
+
+            drawing.crops.insert(
+                view,
+                ViewCrop::spanning(corner, corner + Vector2::new(10.0, 5.0)),
+            );
+        }
     }
     Ok(drawing)
 }

@@ -5841,7 +5841,7 @@ fn origin_record(origin: FaceOrigin) -> FaceOriginRecord {
     }
 }
 
-fn attachment_record(attachment: &FaceAttachment) -> AttachmentRecord {
+pub(crate) fn attachment_record(attachment: &FaceAttachment) -> AttachmentRecord {
     let FaceRecord {
         face,
         origin,
@@ -11598,7 +11598,7 @@ fn restore_face_turn(record: FaceTurnRecord) -> Option<FaceTurn> {
     FaceTurn::new(record.cos, record.sin)
 }
 
-fn restore_attachment(record: &AttachmentRecord) -> Option<FaceAttachment> {
+pub(crate) fn restore_attachment(record: &AttachmentRecord) -> Option<FaceAttachment> {
     Some(FaceAttachment {
         body: FeatureId::from_raw(record.body),
         face: restore_face(&record.face, record.origin, record.copy, &record.neighbours)?,

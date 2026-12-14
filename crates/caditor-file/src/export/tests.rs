@@ -3217,6 +3217,95 @@ fn a_section_view_is_written_hatched_with_its_cutting_line_on_its_parent() {
 }
 
 #[test]
+fn an_auxiliary_view_is_written_with_its_letter_and_the_arrow_on_its_parent() {
+    let (block, pin) = (block(), pin());
+
+    let solids = [&block, &pin];
+    let slope = Vector3::new(1.0, 0.0, 1.0).normalize();
+    let mut drawing = caditor_document::Drawing::new(
+        caditor_document::DrawingId::from_raw(0),
+        "Auxiliary".to_owned(),
+    );
+    let auxiliary = caditor_document::AuxiliaryView {
+        letter: 'A',
+        parent: caditor_document::StandardView::Front,
+        face: caditor_document::FaceAttachment {
+            body: caditor_document::FeatureId::from_raw(1),
+            face: caditor_kernel::FaceReference::new(
+                caditor_kernel::FaceName::from_digest(7),
+                None,
+                [],
+            ),
+        },
+    };
+    let resolved = caditor_document::ResolvedAuxiliary {
+        face: Plane::new(Point3::new(40.0, 0.0, 10.0), slope).unwrap(),
+    };
+
+    drawing.auxiliaries = vec![auxiliary.clone()];
+    drawing.positions.insert(
+        caditor_document::DrawnView::Auxiliary('A'),
+        Point2::new(-120.0, -80.0),
+    );
+
+    let mut lines = sheet_lines(&drawing, &solids);
+
+    lines.push(caditor_document::auxiliary_view(&auxiliary, resolved, &solids).unwrap());
+
+    let extents = lines
+        .iter()
+        .filter_map(|lines| Some((lines.view, lines.bounds?)))
+        .collect();
+    let cuts = BTreeMap::from([('A', resolved.face)]);
+
+    let plan = caditor_document::lay_out_sheet(
+        &drawing,
+        &caditor_document::TitleFields::default(),
+        &extents,
+        &cuts,
+    );
+    let views: Vec<SheetView<'_>> = plan
+        .views
+        .iter()
+        .filter_map(|placed| {
+            Some(SheetView {
+                placed: *placed,
+                lines: lines.iter().find(|lines| lines.view == placed.view)?,
+            })
+        })
+        .collect();
+    let folder = TempDir::new().unwrap();
+    let path = |format: SheetFormat| folder.path().join(format!("sheet.{}", format.extension()));
+
+    let written: Vec<SheetExported> = SheetFormat::ALL
+        .into_iter()
+        .map(|format| {
+            export_sheet(
+                &path(format),
+                &plan,
+                &views,
+                true,
+                format,
+                &CancelToken::never(),
+            )
+            .unwrap()
+        })
+        .collect();
+    let svg = std::fs::read_to_string(path(SheetFormat::Svg)).unwrap();
+    let dxf = std::fs::read(path(SheetFormat::Dxf)).unwrap();
+    let read_back = crate::parse_dxf(&dxf).unwrap();
+    let pdf = std::fs::read(path(SheetFormat::Pdf)).unwrap();
+
+    assert!(!plan.projection('A').unwrap().aligned);
+    assert!(plan.unmarked.is_empty());
+    assert_eq!(written[0].views, 5);
+    assert!(written.iter().all(|exported| *exported == written[0]));
+    assert_eq!(svg.matches(">A</text>").count(), 2);
+    assert!(read_back.layers.iter().any(|layer| layer == "Visible"));
+    assert!(pdf.starts_with(b"%PDF-1.4"));
+}
+
+#[test]
 fn detail_views_are_written_clipped_with_their_circles_and_labels() {
     let (block, pin) = (block(), pin());
 
