@@ -3543,6 +3543,10 @@ impl ViewportState {
                 let body_edge = landing
                     .and_then(|landing| match landing.target {
                         Some(Target::Body(target)) => self.body_snaps.path(target),
+                        Some(Target::BodyMidway(first, second)) => Some(vec![
+                            self.body_snaps.position(first)?,
+                            self.body_snaps.position(second)?,
+                        ]),
                         _ => None,
                     })
                     .unwrap_or_default();

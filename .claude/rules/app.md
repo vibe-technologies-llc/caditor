@@ -358,9 +358,10 @@ paths:
   in world coordinates. The pair reading's readout (`PairReading::midpoint`, world frame, current
   only) puts it in the view whether or not Measure is open (`ViewportState::set_midpoint`,
   `scene::add_midpoint`): a ring in the palette's `measured` colour holed with the canvas colour,
-  so it differs by shape from the measured line's solid ends. It is no snap: `body_snap` targets are
-  single named body items a sketch projects, and a midpoint names two; a datum point made from the
-  pair (`PointBy::Midway`) keeps it instead. Approximate values get a note callout under their card. Mass
+  so it differs by shape from the measured line's solid ends. The same point between two body
+  corners or round edges is a sketch snap after passing over both (`Target::BodyMidway`,
+  `app-sketching.md`), a hole's centre from two selected ones (`app-modelling.md`) and a datum point
+  (`PointBy::Midway`). Approximate values get a note callout under their card. Mass
   properties are read each frame from `BodyMass` for the selected items' bodies and the rows chosen
   in the tree, else every shown body, with material and mass from the density (No density set
   without one) and, with a density, inertia about the centroid along the model axes and the

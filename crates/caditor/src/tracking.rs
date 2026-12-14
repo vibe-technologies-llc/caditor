@@ -46,7 +46,7 @@ pub struct Acquired {
 impl Acquired {
     pub fn note(&mut self, sketch: &Sketch, target: Target, at: Point2) {
         match target {
-            Target::Pending(_) | Target::Body(_) => {}
+            Target::Pending(_) | Target::Body(_) | Target::BodyMidway(..) => {}
             Target::Point(point) => {
                 self.anchor(target, at);
                 for line in lines_ending_at(sketch, point) {
@@ -77,6 +77,20 @@ impl Acquired {
         if target.part.is_point_like() {
             self.anchor(Target::Body(target), at);
         }
+    }
+
+    pub fn body_pair(&self) -> Option<(BodyTarget, BodyTarget)> {
+        let mut natural = self
+            .anchors
+            .iter()
+            .filter_map(|anchor| match anchor.target {
+                Target::Body(body) if body.part.is_natural_point() => Some(body),
+                _ => None,
+            });
+
+        let latest = natural.next()?;
+        let before = natural.next()?;
+        Some((before, latest))
     }
 
     pub fn keep_bodies(&mut self, bodies: &BodySnaps) {
@@ -527,7 +541,8 @@ fn anchor_words(sketch: &Sketch, anchor: Target) -> String {
         | Target::Curve(_)
         | Target::Extension(_)
         | Target::Tangent(_)
-        | Target::Body(_) => anchor.label(sketch),
+        | Target::Body(_)
+        | Target::BodyMidway(..) => anchor.label(sketch),
     }
 }
 
@@ -579,7 +594,8 @@ impl ShownOutlines {
             | Target::AxisEnd { .. }
             | Target::Tangent(_)
             | Target::Intersection(..)
-            | Target::Body(_) => {
+            | Target::Body(_)
+            | Target::BodyMidway(..) => {
                 shown.extend(target.entity().into_iter().chain(target.second_entity()))
             }
         }
@@ -598,7 +614,8 @@ fn outline_of(target: Target) -> Option<EntityId> {
         | Target::AxisEnd { .. }
         | Target::Tangent(_)
         | Target::Intersection(..)
-        | Target::Body(_) => None,
+        | Target::Body(_)
+        | Target::BodyMidway(..) => None,
     }
 }
 
@@ -615,6 +632,15 @@ pub struct Landing {
 }
 
 impl Landing {
+    fn on(snapped: Snapped) -> Self {
+        Self {
+            position: snapped.position,
+            target: Some(snapped.target),
+            tracks: Tracks::default(),
+            on_grid: false,
+        }
+    }
+
     pub fn joins(self, sketch: &Sketch, point: EntityId) -> Vec<Constraint> {
         self.target
             .map(|target| target.joins(sketch, point))
@@ -629,6 +655,9 @@ impl Landing {
             (Target::Body(body), Some(bodies)) => {
                 bodies.label(body).unwrap_or_else(|| target.label(sketch))
             }
+            (Target::BodyMidway(first, second), Some(bodies)) => bodies
+                .midway_label((first, second))
+                .unwrap_or_else(|| target.label(sketch)),
             (target, _) => target.label(sketch),
         });
         match (target, self.tracks.label(sketch, bodies)) {
@@ -668,7 +697,22 @@ pub fn land(
             inferred,
         };
 
-        return land_held(sketch, screen, pointer, lookup, hold);
+        let midway = || {
+            let pair = acquired.body_pair()?;
+            let grid_offset = hold
+                .grid
+                .and_then(|spacing| snap::grid_crossing(spacing, screen, pointer))
+                .map(|(offset, _)| offset);
+            let pull = grid_offset.map_or(snap::HELD_POINT_PULL, |offset| {
+                snap::HELD_POINT_PULL.min(offset)
+            });
+            bodies?.midway_within(screen, pointer, pair, (Accept::Anything, inferred), pull)
+        };
+
+        return match land_held(sketch, screen, pointer, lookup, hold) {
+            Some(landing) if landing.target.is_some_and(Target::is_point_like) => Some(landing),
+            landing => midway().map(Landing::on).or(landing),
+        };
     }
 
     let landing = land_freely(
@@ -680,7 +724,13 @@ pub fn land(
         inferred,
     );
     match bodies {
-        Some(bodies) => onto_body((sketch, bodies), landing, screen, pointer, inferred),
+        Some(bodies) => onto_body(
+            (sketch, bodies),
+            landing,
+            screen,
+            pointer,
+            (inferred, acquired.body_pair()),
+        ),
         None => landing,
     }
 }
@@ -690,13 +740,21 @@ fn onto_body(
     landing: Option<Landing>,
     screen: &impl Screen,
     pointer: Pointer,
-    inferred: Inferences,
+    (inferred, pair): (Inferences, Option<(BodyTarget, BodyTarget)>),
 ) -> Option<Landing> {
-    let on_body = |snapped: Snapped| Landing {
-        position: snapped.position,
-        target: Some(snapped.target),
-        tracks: Tracks::default(),
-        on_grid: false,
+    let on_body = Landing::on;
+    let body_point = || {
+        bodies
+            .point(screen, pointer, Accept::Anything, inferred)
+            .or_else(|| {
+                bodies.midway_within(
+                    screen,
+                    pointer,
+                    pair?,
+                    (Accept::Anything, inferred),
+                    snap::POINT_TOLERANCE,
+                )
+            })
     };
     let on_edge = |tracks: Tracks| {
         let snapped = bodies.edge(screen, pointer, Accept::Anything, inferred)?;
@@ -717,13 +775,11 @@ fn onto_body(
     };
     match landing {
         Some(landing) if landing.target.is_some_and(Target::is_point_like) => Some(landing),
-        Some(landing) => bodies
-            .point(screen, pointer, Accept::Anything, inferred)
+        Some(landing) => body_point()
             .map(on_body)
             .or_else(|| landing.target.is_none().then(|| on_edge(landing.tracks))?)
             .or(Some(landing)),
-        None => bodies
-            .point(screen, pointer, Accept::Anything, inferred)
+        None => body_point()
             .map(on_body)
             .or_else(|| on_edge(Tracks::default())),
     }

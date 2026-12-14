@@ -21,6 +21,10 @@ snapped point keeps the relation as a constraint, so a line ending on a circle s
   names the body, such as "Corner of Base". The corner or edge is
   [projected](project-and-intersect) into the sketch with what you draw, and the point stays on
   it; one undo takes both away.
+- The point midway between the last two body corners or round edge centres you passed over, such
+  as two holes' rims, where Measure would mark their [midpoint](measure). A dashed line joins the
+  two while it is under the pointer, the label names both, such as "Midway between a corner of
+  Base and the centre of a round edge of Boss", and the point stays midway when either moves.
 
 Dragging a circle's rim to a sketch point, such as a corner of a rectangle, snaps it there: the
 circle passes through the point and stays on it when you let go.

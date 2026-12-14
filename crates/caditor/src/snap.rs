@@ -117,6 +117,7 @@ pub enum Target {
     },
     Centroid(EntityId),
     Body(BodyTarget),
+    BodyMidway(BodyTarget, BodyTarget),
 }
 
 impl Target {
@@ -165,6 +166,7 @@ impl Target {
                 format!("On the extension of {}", sketch.entity_label(line))
             }
             Self::Body(_) => "On a body".to_owned(),
+            Self::BodyMidway(..) => "Midway between two points of a body".to_owned(),
         }
     }
 
@@ -190,13 +192,14 @@ impl Target {
             | Self::Curve(_)
             | Self::Extension(_)
             | Self::Tangent(_)
-            | Self::Body(_) => None,
+            | Self::Body(_)
+            | Self::BodyMidway(..) => None,
         }
     }
 
     pub fn joins(self, sketch: &Sketch, point: EntityId) -> Vec<Constraint> {
         match self {
-            Self::Pending(_) | Self::Body(_) => Vec::new(),
+            Self::Pending(_) | Self::Body(_) | Self::BodyMidway(..) => Vec::new(),
             Self::Centroid(outline) => centroid_members(sketch, outline)
                 .map(|corners| Constraint::Centroid { point, corners })
                 .into_iter()
@@ -255,7 +258,7 @@ impl Target {
 
     pub fn involved(self) -> impl Iterator<Item = EntityId> {
         let involved = match self {
-            Self::Pending(_) | Self::Body(_) => [None, None, None],
+            Self::Pending(_) | Self::Body(_) | Self::BodyMidway(..) => [None, None, None],
             Self::Quadrant { curve, centre, .. } => [Some(curve), Some(centre), None],
             Self::AxisEnd {
                 curve,
@@ -298,7 +301,8 @@ impl Target {
             | Self::Tangent(_)
             | Self::Intersection(..)
             | Self::Centre { .. }
-            | Self::Centroid(_) => true,
+            | Self::Centroid(_)
+            | Self::BodyMidway(..) => true,
         }
     }
 
@@ -315,13 +319,14 @@ impl Target {
             | Self::Tangent(_)
             | Self::Centre { .. }
             | Self::Centroid(_)
-            | Self::Body(_) => None,
+            | Self::Body(_)
+            | Self::BodyMidway(..) => None,
         }
     }
 
     pub fn entity(self) -> Option<EntityId> {
         match self {
-            Self::Pending(_) | Self::Body(_) => None,
+            Self::Pending(_) | Self::Body(_) | Self::BodyMidway(..) => None,
             Self::Point(entity)
             | Self::Curve(entity)
             | Self::Extension(entity)
@@ -617,7 +622,8 @@ fn grid_crossing_on(
         | Target::Tangent(_)
         | Target::Intersection(..)
         | Target::Centre { .. }
-        | Target::Centroid(_) => return None,
+        | Target::Centroid(_)
+        | Target::BodyMidway(..) => return None,
         Target::Body(target) => bodies?.foot(target, crossing)?,
     };
 
@@ -1083,7 +1089,8 @@ pub fn position_of(
         | Target::Curve(_)
         | Target::Extension(_)
         | Target::Tangent(_)
-        | Target::Body(_) => None,
+        | Target::Body(_)
+        | Target::BodyMidway(..) => None,
     }
 }
 
@@ -1929,7 +1936,8 @@ pub fn crossing_along(
         | Target::Intersection(..)
         | Target::Centre { .. }
         | Target::Centroid(_)
-        | Target::Body(_) => return None,
+        | Target::Body(_)
+        | Target::BodyMidway(..) => return None,
     };
     let on_part = |fraction: f64| (0.0..=1.0).contains(&fraction) != extended;
 

@@ -8,15 +8,15 @@ use std::{
 
 use caditor_document::{
     AngleMate, AngleSides, AxisMate, AxisReference, AxisSide, AxisTurn, Between, Blend, BlendKind,
-    BodyAppearance, BodyOperation, BodyPlacement, ChamferForm, CircularPattern, ClosedEnds, Coil,
-    CoilLength, CoilTurning, Combine, CombineOperation, ConfigurationId, CopyOrientation,
-    CurvePattern, CurvePatternPath, CurveSpacing, CurveStation, Datum, DatumAxis, DatumFrame,
-    DatumPlane, DatumPoint, DeleteFace, Document, Draft, EdgeGroup, EdgeRule, Edit, Emboss,
-    EmbossForm, Extrude, ExtrudeEnd, ExtrudeExtent, FaceAngle, FaceAttachment, FaceAxisMate,
-    FaceColour, FaceMate, FaceOnRound, FacePair, FaceTangent, FaceThickness, FaceTurn, Feature,
-    FeatureId, FeatureKind, FilletSizing, Finish, HOME_VIEW_NAME, Helix, HelixKind, Hole,
-    HoleBottom, HoleDepth, HoleFit, HoleShape, HoleSizing, HoleStandard, HoleStep, HoleStyle,
-    Import, LinearDirection, LinearSpacing, Loft, LoftSection, MAX_BODY_FOLDER_DEPTH,
+    BodyAppearance, BodyOperation, BodyPlacement, BodyPoint, ChamferForm, CircularPattern,
+    ClosedEnds, Coil, CoilLength, CoilTurning, Combine, CombineOperation, ConfigurationId,
+    CopyOrientation, CurvePattern, CurvePatternPath, CurveSpacing, CurveStation, Datum, DatumAxis,
+    DatumFrame, DatumPlane, DatumPoint, DeleteFace, Document, Draft, EdgeGroup, EdgeRule, Edit,
+    Emboss, EmbossForm, Extrude, ExtrudeEnd, ExtrudeExtent, FaceAngle, FaceAttachment,
+    FaceAxisMate, FaceColour, FaceMate, FaceOnRound, FacePair, FaceTangent, FaceThickness,
+    FaceTurn, Feature, FeatureId, FeatureKind, FilletSizing, Finish, HOME_VIEW_NAME, Helix,
+    HelixKind, Hole, HoleBottom, HoleDepth, HoleFit, HoleShape, HoleSizing, HoleStandard, HoleStep,
+    HoleStyle, Import, LinearDirection, LinearSpacing, Loft, LoftSection, MAX_BODY_FOLDER_DEPTH,
     MAX_BODY_NAME_CHARS, MAX_GROUP_NAME_CHARS, MAX_MATERIAL_NAME_CHARS, MAX_PATTERN_INSTANCES,
     MAX_SAVED_VIEWS, MAX_VIEW_NAME_CHARS, MIN_OPACITY_PERCENT, Mate, MatePair, MeasuredItem,
     Measurement, MetricSize, Mirror, MirrorOutcome, ModelProperties, ModelProperty, Move, MoveFace,
@@ -2191,6 +2191,14 @@ pub(crate) enum ProjectionSourceRecord {
         occurrence: u32,
         of: u32,
     },
+    Midway(Box<[BodyPointRecord; 2]>),
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum BodyPointRecord {
+    Corner { body: u64, vertex: String },
+    Centre { body: u64, edge: EdgeRecord },
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -5974,7 +5982,36 @@ fn projection_source_record(source: &ProjectionSource) -> ProjectionSourceRecord
             occurrence: part.occurrence,
             of: part.of,
         },
+        ProjectionSource::Midway(ends) => ProjectionSourceRecord::Midway(Box::new(
+            ends.as_ref().each_ref().map(body_point_record),
+        )),
     }
+}
+
+fn body_point_record(point: &BodyPoint) -> BodyPointRecord {
+    match point {
+        BodyPoint::Corner { body, vertex } => BodyPointRecord::Corner {
+            body: body.raw(),
+            vertex: hex(vertex.digest()),
+        },
+        BodyPoint::Centre { body, edge } => BodyPointRecord::Centre {
+            body: body.raw(),
+            edge: edge_record(edge),
+        },
+    }
+}
+
+fn restore_body_point(record: &BodyPointRecord) -> Option<BodyPoint> {
+    Some(match record {
+        BodyPointRecord::Corner { body, vertex } => BodyPoint::Corner {
+            body: FeatureId::from_raw(*body),
+            vertex: VertexName::from_digest(restore_digest(vertex)?),
+        },
+        BodyPointRecord::Centre { body, edge } => BodyPoint::Centre {
+            body: FeatureId::from_raw(*body),
+            edge: restore_edge(edge)?,
+        },
+    })
 }
 
 fn restore_projection_source(record: &ProjectionSourceRecord) -> Option<ProjectionSource> {
@@ -6049,6 +6086,13 @@ fn restore_projection_source(record: &ProjectionSourceRecord) -> Option<Projecti
                 of: *of,
             }),
         },
+        ProjectionSourceRecord::Midway(ends) => {
+            let [first, second] = ends.as_ref();
+            ProjectionSource::Midway(Box::new([
+                restore_body_point(first)?,
+                restore_body_point(second)?,
+            ]))
+        }
     })
 }
 

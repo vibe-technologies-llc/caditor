@@ -1,6 +1,6 @@
 use std::{borrow::Cow, collections::BTreeSet, sync::Arc};
 
-use caditor_document::{FeatureId, lettered_at};
+use caditor_document::{FeatureId, Outline, lettered_at};
 use caditor_geometry::{Point2, Vector2};
 use caditor_sketch::{
     Constraint, Drag, Entity, EntityId, EntityState, Faceting, GearPose, MAX_LENGTH, Sketch,
@@ -9,7 +9,7 @@ use caditor_sketch::{
 use thiserror::Error;
 
 use crate::{
-    body_snap::{BodySnaps, BodyTarget},
+    body_snap::{BodyPart, BodySnaps, BodyTarget},
     commands::Reason,
     configuration_export::listed,
     drag_solver::{BodyJoin, BodyTrack, DragCommand, Join},
@@ -500,6 +500,9 @@ impl Grab {
                     constraints: self.joins.clone(),
                     body: match landing.target {
                         Some(Target::Body(target)) => self.body_join(target).map(Box::new),
+                        Some(Target::BodyMidway(first, second)) => {
+                            self.midway_join((first, second)).map(Box::new)
+                        }
                         _ => None,
                     },
                     tracks: landing
@@ -527,6 +530,15 @@ impl Grab {
             projection: source.projection.clone(),
             outline: source.outline.clone(),
             part: target.part,
+        })
+    }
+
+    fn midway_join(&self, pair: (BodyTarget, BodyTarget)) -> Option<BodyJoin> {
+        let bodies = &self.bodies.0;
+        Some(BodyJoin {
+            projection: bodies.midway_source(pair)?,
+            outline: Outline::Point(bodies.midway_position(pair)?),
+            part: BodyPart::Corner,
         })
     }
 

@@ -1832,8 +1832,18 @@ that changes or recomputes it. Recompute is in `document-recompute.md`.
   axes count in `axes_used` and datum points in `points_used` and `features()`, so the sketch
   depends on them and recomputes with them, and an edit refuses a non-datum-axis (`NotAnAxis`) or
   non-datum-point (`NotAPoint`). Principal axes and the origin have no source feature.
+- `Midway([BodyPoint; 2])` (boxed) projects a point halfway between two body items with a natural
+  point (`BodyPoint::Corner { body, vertex }` by its `VertexName`, `BodyPoint::Centre { body, edge }`
+  the centre of a round edge), each found as a corner or centre projection finds it (a corner whose
+  name is shared, or an edge split into pieces whose centres part, is `Ambiguous`; a straight
+  edge `ChangedShape`). Both bodies count in `bodies_used` (`ProjectionSource::bodies`) and both
+  edges' origins in `origin_features`; `feature()` is the first end's body, `body()` none, since
+  it follows two. A failure names both ("the point midway between a corner of Base and the
+  centre of a round edge of Pin", `midway_words`), healing matches each end on its own, pasting
+  renames both bodies and scaling leaves it as it is.
   `ProjectionSource::is_same_source` says two sources name the same geometry (edges by name,
-  datums by id, principal geometry by kind), which the app uses to refuse projecting twice.
+  datums by id, principal geometry by kind, a midway by its ends either way round), which the app
+  uses to refuse projecting twice.
 - Datums are planes, axes, points and coordinate systems with a `DatumResult`, referring to model
   geometry in each body's state at the feature's place. Edits refuse a sketch or plane based on a
   non-datum-plane (`NotAPlane`), an axis reference to a non-datum-axis (`NotAnAxis`), a point

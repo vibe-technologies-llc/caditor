@@ -16,7 +16,7 @@ use crate::{
     measurement::{MeasuredItem, Measurement, Reading},
     movement::TurnCentre,
     pattern::{CurvePatternPath, PatternKind},
-    projection::{OutlineOrigin, ProjectionSource},
+    projection::{BodyPoint, OutlineOrigin, ProjectionSource},
     recompute::Inputs,
     reference_image::ImagePlane,
     solid::{
@@ -206,6 +206,16 @@ pub fn referred_geometry(kind: &FeatureKind) -> ReferredGeometry {
                     OutlineOrigin::Edge(edge) => referred.edges.push((*body, *edge)),
                     OutlineOrigin::Silhouette(face) => referred.faces.push((*body, face.clone())),
                 },
+                ProjectionSource::Midway(ends) => {
+                    for end in ends.iter() {
+                        match end {
+                            BodyPoint::Corner { body, vertex } => {
+                                referred.vertices.push((*body, *vertex));
+                            }
+                            BodyPoint::Centre { body, edge } => referred.edges.push((*body, *edge)),
+                        }
+                    }
+                }
                 ProjectionSource::Section { .. }
                 | ProjectionSource::SketchEntity { .. }
                 | ProjectionSource::DatumPlane { .. }
@@ -657,6 +667,20 @@ pub(crate) fn visit_projections(kind: &mut FeatureKind, visitor: &mut impl Refer
                     visitor.face(*body, face, "a face of the outline it projects");
                 }
             },
+            ProjectionSource::Midway(ends) => {
+                for end in ends.iter_mut() {
+                    match end {
+                        BodyPoint::Corner { body, vertex } => {
+                            visitor.vertex(*body, vertex, "a corner it sits midway from");
+                        }
+                        BodyPoint::Centre { body, edge } => {
+                            visitor.edges(*body, std::slice::from_mut(edge), &|_| {
+                                "a round edge it sits midway from".to_owned()
+                            });
+                        }
+                    }
+                }
+            }
             ProjectionSource::Section { .. }
             | ProjectionSource::SketchEntity { .. }
             | ProjectionSource::DatumPlane { .. }

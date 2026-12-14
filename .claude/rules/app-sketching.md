@@ -135,7 +135,7 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   `reached` also checks against the solved radius). Tracks and extensions work as while drawing, from the grab's own `Acquired`. It snaps to body
   items too (`Grab::snapping_to_bodies`, handed to `tracking::land`, whose tracks take body anchors
   and whose `onto_body` takes body targets): where no point-like target was found, a body corner,
-  middle or centre, else, with no sketch curve taken, an edge, crossed by a track as a sketch curve
+  middle or centre, else the midway between the two body points it passed over last, else, with no sketch curve taken, an edge, crossed by a track as a sketch curve
   is (`on_curve`), the label naming body items and anchors as drawing's does (`Landing::label`
   with the grab's `BodySnaps`); with Alt they pull as in the held snap (Snapping). Release sends the
   target's and sketch tracks' constraints (`Landing::joins`, worked out on the displayed sketch each
@@ -1013,12 +1013,29 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   middles and centres, sketch curves, body edges. `Accept::Points` takes body corners and centres
   only, `OnCircle` none, nor does a tangent arc's start; body corners, edge middles and round edge
   centres are acquired for tracks and body edges are crossed by directions and tracks (above).
+- The midway between the two body corners or round edge centres acquired last
+  (`Acquired::body_pair`, the two newest `Target::Body` anchors of a natural point,
+  `BodyPart::is_natural_point`: the points Measure's Midpoint takes) is a point-like target of its
+  own (`Target::BodyMidway`, `BodySnaps::midway_within`) after body corners, middles and centres
+  and before sketch curves, within `POINT_TOLERANCE` (`HELD_POINT_PULL` with Alt, limited by the
+  grid crossing), for `Accept::Anything` and `Points` while the Midpoint inference is on, never
+  when the two project to one place (`BodySnaps::midway_position`). So it appears only where the
+  pointer goes after passing over two such items, as other CADs' midpoint between two points, and
+  a hover over everything else offers nothing new. Labelled "Midway between a corner of … and the
+  centre of a round edge of …" ("two corners of …", "the centres of two round edges of …" for a
+  like pair, `BodySnaps::midway_label`), drawn with a guide between the two items
+  (`Drawing::midway_guide`, and the grab preview), never itself acquired. A grab lands on it the
+  same way (`tracking::onto_body`, `land`).
 - A point landing on a body item projects that vertex or edge in the shape's own transaction
   (`Draft::projection` through `TransactionBuilder::add_projected`: the same fixed geometry and stable
   `ProjectionSource` Project makes, or the existing projection, once per shape) and joins it:
   `Coincident` with the projected corner or round edge's centre, `Midpoint` on the projected edge,
   `Coincident` on it; where a shape uses a target point itself (a circle through it, a polygon's side
-  middle) it uses the projected point. One undo takes the drawing and its projections away together.
+  middle) it uses the projected point. A point landing on the midway projects a point from
+  `ProjectionSource::Midway` naming both items (`BodySnaps::midway_source`, `Draft::midway_point`,
+  reusing an existing one, `document.md`) and is `Coincident` with it; a grab sends it as a
+  `BodyJoin` of a projected point (`Grab::midway_join`). One undo takes the drawing and its
+  projections away together.
   Candidates come from `BodySnaps`, a cache per sketch session of corners (one sharing its name with
   another vertex is left out, as Project refuses it) and non-seam edges, held in `ViewportState`
   behind an `Arc`, rebuilt only when the edited sketch, its plane or the result `Arc` of a drawn body

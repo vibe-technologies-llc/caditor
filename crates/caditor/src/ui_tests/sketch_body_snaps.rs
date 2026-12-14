@@ -825,3 +825,112 @@ fn a_grabbed_point_where_a_track_from_a_body_item_crosses_a_body_edge_keeps_both
 
     assert_eq!(harness.sketch(feature).projected().count(), 0);
 }
+
+#[test]
+fn a_point_placed_midway_between_a_body_corner_and_a_round_edge_passed_over_is_held_there() {
+    let mut harness = Harness::new();
+
+    plate_beside_a_cylinder(&mut harness);
+
+    let feature = harness.draw_on_new_sketch();
+
+    harness.use_tool(Key::P);
+    harness.point_at(Point2::new(40.2, 40.3));
+
+    assert!(harness.shows("Corner of Extrude 1"));
+
+    harness.point_at(Point2::new(60.2, 30.1));
+
+    assert!(harness.shows("Centre of a round edge of Extrude 2"));
+
+    harness.point_at(Point2::new(50.1, 35.2));
+
+    assert!(
+        harness.shows(
+            "Midway between a corner of Extrude 1 and the centre of a round edge of Extrude 2"
+        )
+    );
+
+    harness.click_at(Point2::new(50.1, 35.2));
+    harness.settle();
+
+    let sketch = harness.sketch(feature);
+    let point = *drawn_points(sketch).first().expect("the placed point");
+    let midway = projected_point_at(sketch, Point2::new(50.0, 35.0));
+    let source = match &harness.document().feature(feature).unwrap().kind {
+        caditor_document::FeatureKind::Sketch(definition) => {
+            definition.projections.get(&midway).cloned()
+        }
+        _ => None,
+    };
+
+    assert!(
+        matches!(source, Some(caditor_document::ProjectionSource::Midway(_))),
+        "{source:?}"
+    );
+    assert_eq!(sketch.projected().count(), 1);
+    assert_eq!(
+        constraints_of_kind(sketch, "Coincident"),
+        vec![Constraint::Coincident(point, midway)]
+    );
+    assert_eq!(harness.model.undo_label(), Some("Draw point"));
+
+    let placed = harness.shown(feature).point(point).unwrap();
+
+    assert!(placed.distance(Point2::new(50.0, 35.0)) < 1e-6, "{placed}");
+
+    harness.key(Key::Z, Modifiers::COMMAND);
+    harness.frame();
+    harness.settle();
+
+    assert_eq!(harness.sketch(feature).projected().count(), 0);
+}
+
+#[test]
+fn no_midway_is_offered_before_two_body_points_are_passed_over() {
+    let mut harness = Harness::new();
+
+    plate_beside_a_cylinder(&mut harness);
+    harness.draw_on_new_sketch();
+    harness.use_tool(Key::P);
+    harness.point_at(Point2::new(40.2, 40.3));
+    harness.point_at(Point2::new(50.1, 35.2));
+
+    assert!(!harness.shows_containing("Midway"));
+}
+
+#[test]
+fn a_grabbed_point_dropped_midway_between_two_body_points_passed_over_is_held_there() {
+    let mut harness = Harness::new();
+
+    plate_beside_a_cylinder(&mut harness);
+
+    let (feature, point, grabbed) = grabbable_point(&mut harness, Point2::new(75.0, 45.0));
+
+    grab_through(
+        &mut harness,
+        grabbed,
+        &[
+            Point2::new(40.2, 40.3),
+            Point2::new(60.2, 30.1),
+            Point2::new(50.1, 35.2),
+        ],
+    );
+
+    assert!(
+        harness.shows(
+            "Midway between a corner of Extrude 1 and the centre of a round edge of Extrude 2"
+        )
+    );
+
+    let placed = released_at(&mut harness, feature, point, Point2::new(50.1, 35.2));
+    let sketch = harness.sketch(feature);
+    let midway = projected_point_at(sketch, Point2::new(50.0, 35.0));
+
+    assert_eq!(sketch.projected().count(), 1);
+    assert_eq!(
+        constraints_of_kind(sketch, "Coincident"),
+        vec![Constraint::Coincident(point, midway)]
+    );
+    assert!(placed.distance(Point2::new(50.0, 35.0)) < 1e-6, "{placed}");
+}

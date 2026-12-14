@@ -23,7 +23,7 @@ use crate::{
     movement::TurnCentre,
     paste_picks,
     pattern::PatternKind,
-    projection::ProjectionSource,
+    projection::{BodyPoint, ProjectionSource},
     reference_image::ImagePlane,
     solid::{BodyOperation, ExtrudeEnd, RevolveAxis, RevolveExtent, SolidFeature, SolidStart},
     split::SplitAlong,
@@ -665,6 +665,14 @@ impl FeatureKind {
                         | ProjectionSource::Vertex { body, .. }
                         | ProjectionSource::Section { body, .. }
                         | ProjectionSource::BodyOutline { body, .. } => *body = rename(*body),
+                        ProjectionSource::Midway(ends) => {
+                            for end in ends.iter_mut() {
+                                match end {
+                                    BodyPoint::Corner { body, .. }
+                                    | BodyPoint::Centre { body, .. } => *body = rename(*body),
+                                }
+                            }
+                        }
                         ProjectionSource::SketchEntity { sketch, .. } => *sketch = rename(*sketch),
                         ProjectionSource::DatumPlane { datum, .. }
                         | ProjectionSource::FramePlane { frame: datum, .. }

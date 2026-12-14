@@ -5,7 +5,9 @@ use std::{
     sync::Arc,
 };
 
-use caditor_document::{FeatureId, FeatureKind, Transaction, TransactionBuilder, UndoMark};
+use caditor_document::{
+    FeatureId, FeatureKind, Outline, ProjectionSource, Transaction, TransactionBuilder, UndoMark,
+};
 use caditor_expression::Expression;
 use caditor_geometry::{Point2, Vector2};
 use caditor_sketch::{
@@ -893,7 +895,8 @@ fn point_target(snap: Snap) -> Option<EntityId> {
         | Target::Intersection(..)
         | Target::Centre { .. }
         | Target::Centroid(_)
-        | Target::Body(_) => None,
+        | Target::Body(_)
+        | Target::BodyMidway(..) => None,
     }
 }
 
@@ -1429,7 +1432,26 @@ impl Drawing {
             index,
             inferred: self.inferred,
         };
-        match snap::held(sketch, screen, pointer, lookup, hold.grid) {
+        let held = match snap::held(sketch, screen, pointer, lookup, hold.grid) {
+            Some(Held::Target(snapped)) if snapped.target.is_point_like() => {
+                Some(Held::Target(snapped))
+            }
+            other => {
+                let grid_offset = hold
+                    .grid
+                    .and_then(|spacing| snap::grid_crossing(spacing, screen, pointer))
+                    .map(|(offset, _)| offset);
+                let pull = grid_offset.map_or(snap::HELD_POINT_PULL, |offset| {
+                    snap::HELD_POINT_PULL.min(offset)
+                });
+                self.offers_bodies(shape)
+                    .then(|| self.body_midway(screen, pointer, lookup.accept, pull))
+                    .flatten()
+                    .map(Held::Target)
+                    .or(other)
+            }
+        };
+        match held {
             Some(Held::Target(snapped)) => Placement::snapped(snapped),
             other => {
                 if let (Shape::Circle(CircleMode::Center), &[center]) =
@@ -1475,6 +1497,27 @@ impl Drawing {
                     None => Placement::free(pointer.sketch),
                 }
             }
+        }
+    }
+
+    fn body_midway(
+        &self,
+        screen: &impl Screen,
+        pointer: Pointer,
+        accept: Accept,
+        tolerance: f64,
+    ) -> Option<Snapped> {
+        let pair = self.acquired.body_pair()?;
+        self.bodies
+            .midway_within(screen, pointer, pair, (accept, self.inferred), tolerance)
+    }
+
+    fn midway_guide(&self) -> Option<[Point2; 2]> {
+        match self.hover?.snap.target()? {
+            Target::BodyMidway(first, second) => {
+                Some([self.bodies.position(first)?, self.bodies.position(second)?])
+            }
+            _ => None,
         }
     }
 
@@ -2897,6 +2940,7 @@ impl Drawing {
                 .into_iter()
                 .flat_map(|hover| hover.tracks.guides(hover.position))
                 .chain(self.extension_guide)
+                .chain(self.midway_guide())
                 .chain(
                     self.active_heading()
                         .zip(hover)
@@ -3196,6 +3240,10 @@ impl Drawing {
             Target::Body(body) => self
                 .bodies
                 .label(body)
+                .unwrap_or_else(|| target.label(sketch)),
+            Target::BodyMidway(first, second) => self
+                .bodies
+                .midway_label((first, second))
                 .unwrap_or_else(|| target.label(sketch)),
             Target::Point(_)
                 if shape == Shape::TangentArc
@@ -3516,6 +3564,7 @@ impl Drawing {
             resolved => self
                 .bodies
                 .point(screen, pointer, accept, self.inferred)
+                .or_else(|| self.body_midway(screen, pointer, accept, snap::POINT_TOLERANCE))
                 .or(resolved)
                 .or_else(|| self.bodies.edge(screen, pointer, accept, self.inferred)),
         };
@@ -3761,7 +3810,8 @@ fn round_under(sketch: &Sketch, start: Placement) -> Option<(EntityId, Point2)> 
         | Target::Intersection(..)
         | Target::Centre { .. }
         | Target::Centroid(_)
-        | Target::Body(_) => return None,
+        | Target::Body(_)
+        | Target::BodyMidway(..) => return None,
     };
     let (centre, _) = sketch.circle(curve)?;
     Some((curve, centre))
@@ -4004,6 +4054,7 @@ fn aligned_on(
                 })
         }
         Target::Body(_)
+        | Target::BodyMidway(..)
         | Target::Point(_)
         | Target::Midpoint(_)
         | Target::Quadrant { .. }
@@ -4251,6 +4302,7 @@ struct Draft<'a> {
     construction: bool,
     bodies: Arc<BodySnaps>,
     projected: Vec<(usize, EntityId)>,
+    midways: Vec<(ProjectionSource, EntityId)>,
     sized: Vec<SizedTarget>,
 }
 
@@ -4288,6 +4340,7 @@ impl<'a> Draft<'a> {
             construction,
             bodies,
             projected: Vec::new(),
+            midways: Vec::new(),
             sized: Vec::new(),
         })
     }
@@ -4437,29 +4490,53 @@ impl<'a> Draft<'a> {
 
         let id = match projecting::existing_projection(definition, &source.projection) {
             Some(id) => id,
-            None => {
-                let projected = self.transaction.add_projected(
-                    self.feature,
-                    source.projection.clone(),
-                    &source.outline,
-                );
-
-                for (id, entity) in projected.entities {
-                    let shown = self
-                        .shadow
-                        .insert_entity(id, entity)
-                        .and_then(|()| self.shadow.set_projected(id, true));
-                    if let Err(error) = shown {
-                        log::debug!(
-                            "the drawing check does not see projected entity {id}: {error}"
-                        );
-                    }
-                }
-                projected.id
-            }
+            None => self.add_projected(source.projection.clone(), &source.outline.clone()),
         };
 
         self.projected.push((target.source, id));
+        Some(id)
+    }
+
+    fn add_projected(&mut self, source: ProjectionSource, outline: &Outline) -> EntityId {
+        let projected = self
+            .transaction
+            .add_projected(self.feature, source, outline);
+
+        for (id, entity) in projected.entities {
+            let shown = self
+                .shadow
+                .insert_entity(id, entity)
+                .and_then(|()| self.shadow.set_projected(id, true));
+            if let Err(error) = shown {
+                log::debug!("the drawing check does not see projected entity {id}: {error}");
+            }
+        }
+        projected.id
+    }
+
+    fn midway_point(&mut self, pair: (BodyTarget, BodyTarget)) -> Option<EntityId> {
+        let source = self.bodies.midway_source(pair)?;
+
+        if let Some((_, id)) = self
+            .midways
+            .iter()
+            .find(|(kept, _)| kept.is_same_source(&source))
+        {
+            return Some(*id);
+        }
+
+        let position = self.bodies.midway_position(pair)?;
+        let FeatureKind::Sketch(definition) = &self.model.document().feature(self.feature)?.kind
+        else {
+            return None;
+        };
+
+        let id = match projecting::existing_projection(definition, &source) {
+            Some(id) => id,
+            None => self.add_projected(source.clone(), &Outline::Point(position)),
+        };
+
+        self.midways.push((source, id));
         Some(id)
     }
 
@@ -4524,6 +4601,7 @@ impl<'a> Draft<'a> {
     fn point_of(&mut self, snap: Snap) -> Option<EntityId> {
         match snap.target()? {
             Target::Body(body) => self.body_point(body),
+            Target::BodyMidway(first, second) => self.midway_point((first, second)),
             _ => point_target(snap),
         }
     }
@@ -4532,6 +4610,11 @@ impl<'a> Draft<'a> {
         let point = self.entity(Entity::Point(placement.position));
         let joins = match placement.snap.target() {
             Some(Target::Body(body)) => self.body_joins(body, point),
+            Some(Target::BodyMidway(first, second)) => self
+                .midway_point((first, second))
+                .map(|on| Constraint::Coincident(point, on))
+                .into_iter()
+                .collect(),
             Some(target) => target.joins(&self.shadow, point),
             None => Vec::new(),
         };

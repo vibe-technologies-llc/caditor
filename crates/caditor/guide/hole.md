@@ -35,7 +35,8 @@ making anything.
   view) with a **Distance** you can type, and a second one across the first fixes it, so a hole
   8 mm from two sides stays there when the body changes. **Concentric** centres it on a round edge,
   a circle or arc of another sketch, or a point: a corner, a point of another sketch, a datum point
-  or the origin. The hole follows what it is placed by when that moves, and each can be let go
+  or the origin; with two corners or round edges of bodies selected, such as two other holes' rims,
+  it centres the hole midway between them. The hole follows what it is placed by when that moves, and each can be let go
   again from its row. While the hole is open, a hole measured from
   an edge has an arrow at its centre pointing away from the edge, whose drag changes that
   **Distance** (it stops a step short of the edge, and a distance named or driven by a

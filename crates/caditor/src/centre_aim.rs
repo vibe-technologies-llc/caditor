@@ -70,7 +70,7 @@ impl Aim {
                 },
             ) => Self::Snapped(snapped),
             Some(Snapped {
-                target: Target::Pending(_) | Target::Body(_),
+                target: Target::Pending(_) | Target::Body(_) | Target::BodyMidway(..),
                 ..
             })
             | None => match point_under(sketch, screen, pointer) {

@@ -254,7 +254,7 @@ impl SketchFeature {
     }
 
     pub fn projected_bodies(&self) -> impl Iterator<Item = FeatureId> + '_ {
-        self.projections.values().filter_map(ProjectionSource::body)
+        self.projections.values().flat_map(ProjectionSource::bodies)
     }
 
     pub fn projected_sketches(&self) -> impl Iterator<Item = FeatureId> + '_ {

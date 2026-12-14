@@ -7,7 +7,7 @@ use std::{
 
 use caditor_document::{
     AxisMate, AxisReference, AxisSide, AxisTurn, Blend, BlendKind, BodyAppearance, BodyOperation,
-    BodyPlacement, ChamferForm, ClosedEnds, Coil, CoilLength, CoilTurning, Combine,
+    BodyPlacement, BodyPoint, ChamferForm, ClosedEnds, Coil, CoilLength, CoilTurning, Combine,
     CombineOperation, CopyOrientation, CurvePattern, CurvePatternPath, CurveSpacing, Datum,
     DatumAxis, DatumFrame, DatumPlane, DatumPoint, DeleteFace, EdgeGroup, EdgeRule, Emboss,
     EmbossForm, Extrude, ExtrudeEnd, ExtrudeExtent, FaceColour, FaceTangent, FaceThickness,
@@ -65,7 +65,7 @@ const ENTITY_FLAGS: [&str; 2] = ["construction", "split_from"];
 const SLICE: usize = 512;
 const STEP_PART: &str = include_str!("../../../../fuzz/seeds/step/horn_torus.step");
 
-const KEPT: [(&str, &str); 106] = [
+const KEPT: [(&str, &str); 107] = [
     (
         "journal-1/cropped-views.journal",
         "2031e337af418ef9396112accfbb56e01b6e692ac5f43ded42f4e470182a470e",
@@ -117,6 +117,10 @@ const KEPT: [(&str, &str); 106] = [
     (
         "journal-1/turned-sketches.journal",
         "dcf2b3d31cb2188c48b39df64b5de6f909ef9752afd0389446fb551918cd3bf2",
+    ),
+    (
+        "model-1/midway-projections.caditor",
+        "6a968aeb2c6dc25e5292d97863b093d72c650b281a1eb8698fdae50ccc844aa5",
     ),
     (
         "model-1/midway-points.caditor",
@@ -1107,6 +1111,10 @@ fn corpus_of_this_version() -> Vec<(String, Vec<u8>)> {
         (
             model("body-outlines"),
             saved(&body_outlines(), "Body outlines"),
+        ),
+        (
+            model("midway-projections"),
+            saved(&midway_projections(), "Midway projections"),
         ),
         (model("extents"), saved(&extents_model().0, "Extents")),
         (model("starts"), saved(&starts_model().0, "Starts")),
@@ -2802,6 +2810,30 @@ fn projected_datums() -> Document {
     for (source, outline) in projections {
         transaction.add_projection(side, source, &outline);
     }
+    document.apply(transaction.finish()).unwrap();
+    document
+}
+
+fn midway_projections() -> Document {
+    let (mut document, base, _) = solid_model();
+    let mut transaction = document.transaction("Midway projections");
+
+    let side = transaction.add_feature("Side", FeatureKind::from(Sketch::new(Plane::XZ)));
+
+    transaction.add_projection(
+        side,
+        ProjectionSource::Midway(Box::new([
+            BodyPoint::Corner {
+                body: base,
+                vertex: VertexName::from_digest(0xc0),
+            },
+            BodyPoint::Centre {
+                body: base,
+                edge: edge(0xed),
+            },
+        ])),
+        &Outline::Point(Point2::new(12.0, 3.0)),
+    );
     document.apply(transaction.finish()).unwrap();
     document
 }

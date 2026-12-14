@@ -110,7 +110,10 @@ impl Inference {
             }
             Self::Coincident => "A point placed on an existing point joins it",
             Self::OnCurve => "A point placed on a line, circle, arc, spline or axis stays on it",
-            Self::Midpoint => "A point placed at the middle of a line or arc is held there",
+            Self::Midpoint => {
+                "A point placed at the middle of a line or arc, or midway between two corners or \
+                 round edges of a body passed over, is held there"
+            }
             Self::Centre => "A point placed at the centre of an outline or a round is held there",
             Self::Intersection => "A point placed where two curves cross is held there",
             Self::Quadrant => {
@@ -164,6 +167,7 @@ impl Inferences {
             Target::Intersection(..) => self.allows(Inference::Intersection),
             Target::Centre { .. } | Target::Centroid(_) => self.allows(Inference::Centre),
             Target::Body(target) => self.allows_body(target),
+            Target::BodyMidway(..) => self.allows(Inference::Midpoint),
         }
     }
 

@@ -12,7 +12,9 @@ an arc's sweep, a plane's normal. Select two items for a
 the closest points are joined by a line in the view. When each of the two has a natural point (a
 vertex or point, the centre of a circle or arc, the centre of a sphere), the card also reads the
 **Midpoint** between those points, and the view marks it with a hollow ring while the two stay
-selected, Measure open or not; a [datum point](datums) made from the same selection keeps it. With
+selected, Measure open or not; a [datum point](datums) made from the same selection keeps it, and
+between two corners or round edges of bodies it is also a snap while sketching and a place for a
+[hole](hole). With
 two items selected the status bar shows the distance, and the angle where there is one, even while
 Measure is closed.
 

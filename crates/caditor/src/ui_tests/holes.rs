@@ -1679,3 +1679,83 @@ fn a_thin_flat_face_the_middle_search_misses_is_refused_as_too_thin_not_as_curve
     assert!(notices[0].contains("too thin"), "{notices:?}");
     assert!(!notices[0].contains("is curved"), "{notices:?}");
 }
+
+#[test]
+fn a_hole_centred_between_a_corner_and_a_round_edge_stays_midway_when_the_edge_moves() {
+    let mut harness = Harness::new();
+
+    let (plate, top) = extruded_plate(&mut harness);
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let circle = sketch.add_circle(Point2::new(60.0, 30.0), 5.0);
+    let ring = harness.add_sketch(sketch);
+
+    harness.select([]);
+    harness.click_tool("Extrude");
+    harness.settle();
+
+    let post = harness
+        .workspace
+        .editing
+        .solid()
+        .expect("the extrusion is open");
+
+    harness.key(Key::Escape, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+
+    let hole = open_hole_on(&mut harness, top);
+    let rim = harness
+        .model
+        .evaluation()
+        .body(post)
+        .unwrap()
+        .edges()
+        .find(|(_, edge)| match edge.curve() {
+            caditor_kernel::Curve::Circle(circle) => circle.center().z > 5.0,
+            _ => false,
+        })
+        .map(|(_, edge)| edge.name())
+        .expect("the post has a top rim");
+    let corner = super::vertex_at(&harness, plate, Point3::new(0.0, 0.0, 10.0));
+
+    harness.select([
+        corner,
+        Pickable::Edge {
+            body: post,
+            edge: rim,
+        },
+    ]);
+    harness.click(crate::hole_panel::CENTRE_SELECTED);
+    harness.settle();
+
+    assert_eq!(
+        harness.model.undo_label(),
+        Some("Make Hole 1 centred between two points")
+    );
+    assert!(the_hole_at(&harness, hole, Point3::new(30.0, 15.0, 10.0)));
+    assert!(harness.shows(
+        "The point midway between the centre of a round edge of Extrude 2 and a corner of \
+         Extrude 1"
+    ));
+    assert!(matches!(
+        placed_holes(&harness, hole)[0].0.anchor,
+        crate::hole_placement::Anchor::At(caditor_document::ProjectionSource::Midway(_))
+    ));
+
+    let Some(Entity::Circle { center, .. }) = harness.sketch(ring).entity(circle).cloned() else {
+        panic!("the ring is a circle");
+    };
+
+    harness.perform(Action::Apply(Transaction::single(
+        "Move the post",
+        Edit::SetSketchEntity {
+            feature: ring,
+            id: center,
+            entity: Entity::Point(Point2::new(70.0, 30.0)),
+        },
+    )));
+    harness.settle();
+
+    assert!(the_hole_at(&harness, hole, Point3::new(35.0, 15.0, 10.0)));
+}

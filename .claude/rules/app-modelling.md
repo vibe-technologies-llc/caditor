@@ -1118,7 +1118,12 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   - Concentric (`concentric_change`) projects a circle or arc as construction (drilling and sizing
     nothing), moves the point to its centre and adds the `Coincident` ("Make <hole> concentric with an
     edge"), or for a point moves the hole's point there and gives it the point's source ("Make <hole>
-    centred on a point"), replacing whatever held the point, in one change.
+    centred on a point"), replacing whatever held the point, in one change. Two selected items that
+    are each a corner of a body (one name to it) or a round body edge (`hole_placement::midway_between`,
+    tried first) instead give the point a `ProjectionSource::Midway` of both ("Make <hole> centred
+    between two points", `Anchor::At`), refusing in words two items not both corners or round edges
+    (`NotMidway`) and two naming one place (`SameSpot`); its Concentric with row reads "The point
+    midway between …" (`midway_words`).
 - While a hole of one free point is open (nothing being chosen), its centre carries handles on the face
   (`place_handles.rs`, `Manipulator::Place`): a square to drag it anywhere on the face and an arrow
   along the sketch plane's x and y (`PlaceGrip`), in `ScenePalette::handle` at `ARROW_SHARE` of the move

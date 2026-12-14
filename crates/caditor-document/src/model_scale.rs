@@ -613,7 +613,8 @@ impl Rescaler {
                 | ProjectionSource::SketchEntity { .. }
                 | ProjectionSource::Section { .. }
                 | ProjectionSource::BodyOutline { .. }
-                | ProjectionSource::DatumPoint { .. } => continue,
+                | ProjectionSource::DatumPoint { .. }
+                | ProjectionSource::Midway(_) => continue,
             };
 
             edits.push(Edit::SetSketchProjection {
@@ -1525,7 +1526,8 @@ fn projected_geometry(source: &ProjectionSource) -> Option<PrincipalGeometry> {
         | ProjectionSource::DatumAxis { .. }
         | ProjectionSource::FrameAxis { .. }
         | ProjectionSource::BodyOutline { .. }
-        | ProjectionSource::DatumPoint { .. } => None,
+        | ProjectionSource::DatumPoint { .. }
+        | ProjectionSource::Midway(_) => None,
     }
 }
 

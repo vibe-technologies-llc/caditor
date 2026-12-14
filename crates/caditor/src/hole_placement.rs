@@ -1,11 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use caditor_document::{
-    Document, Edit, Evaluation, FeatureId, FeatureKind, FeatureResult, Hole, Outline,
-    ProjectionSource, SketchFeature, Transaction, capitalized, describe_edge, face_plane,
+    BodyPoint, Document, Edit, Evaluation, FeatureId, FeatureKind, FeatureResult, Hole, Outline,
+    PointReference, ProjectionSource, SketchFeature, Transaction, capitalized, describe_edge,
+    face_plane, midway_words,
 };
 use caditor_expression::{Expression, ParameterId};
-use caditor_geometry::{Point2, Ray};
+use caditor_geometry::{Point2, Point3, Ray};
 use caditor_kernel::{ANGULAR_RESOLUTION, EdgeName, LINEAR_RESOLUTION};
 use caditor_sketch::{Constraint, ConstraintId, Entity, EntityId, Sketch};
 
@@ -39,11 +40,15 @@ pub enum HolePlacementError {
     #[error("Select a straight edge, a line of another sketch or an axis")]
     NoLine,
     #[error(
-        "Select a round edge, a circle or arc of another sketch, a corner, a datum point or the origin"
+        "Select a round edge, a circle or arc of another sketch, a corner, a datum point or the origin, or two corners or round edges to centre it between"
     )]
     NoCentre,
     #[error("Select only one edge, curve, axis or point")]
     SeveralPicked,
+    #[error("To centre the hole between two things, select two corners or round edges of bodies")]
+    NotMidway,
+    #[error("Those two lie on one spot in the hole's sketch, so there is nothing between them")]
+    SameSpot,
     #[error(
         "That edge is made after the hole's sketch in the tree, so the hole cannot be placed by it"
     )]
@@ -220,7 +225,8 @@ impl Held {
             | ProjectionSource::DatumPlane { .. }
             | ProjectionSource::FramePlane { .. }
             | ProjectionSource::PrincipalPlane { .. }
-            | ProjectionSource::BodyOutline { .. } => "sketch curve",
+            | ProjectionSource::BodyOutline { .. }
+            | ProjectionSource::Midway(_) => "sketch curve",
         }
     }
 
@@ -440,7 +446,8 @@ fn places_holes(source: &ProjectionSource) -> bool {
         | ProjectionSource::FrameAxis { .. }
         | ProjectionSource::PrincipalAxis { .. }
         | ProjectionSource::DatumPoint { .. }
-        | ProjectionSource::Origin => true,
+        | ProjectionSource::Origin
+        | ProjectionSource::Midway(_) => true,
         ProjectionSource::Section { .. }
         | ProjectionSource::DatumPlane { .. }
         | ProjectionSource::FramePlane { .. }
@@ -500,6 +507,7 @@ pub fn source_words(model: &Model, sketch: FeatureId, source: &ProjectionSource)
         }
         ProjectionSource::PrincipalAxis { axis, .. } => Some(format!("The {}", axis.name())),
         ProjectionSource::Origin => Some("The origin".to_owned()),
+        ProjectionSource::Midway(ends) => Some(capitalized(&midway_words(ends, document))),
         ProjectionSource::Section { .. }
         | ProjectionSource::DatumPlane { .. }
         | ProjectionSource::FramePlane { .. }
@@ -512,21 +520,23 @@ pub fn source_words(model: &Model, sketch: FeatureId, source: &ProjectionSource)
     })
 }
 
+fn usable(pickable: &Pickable) -> bool {
+    matches!(
+        pickable,
+        Pickable::Edge { .. }
+            | Pickable::Vertex { .. }
+            | Pickable::SketchEntity { .. }
+            | Pickable::Datum(_)
+            | Pickable::Axis(_)
+            | Pickable::Origin
+    )
+}
+
 fn picked(
     selection: &Selection,
     nothing: HolePlacementError,
 ) -> Result<Pickable, HolePlacementError> {
-    let mut usable = selection.iter().filter(|pickable| {
-        matches!(
-            pickable,
-            Pickable::Edge { .. }
-                | Pickable::Vertex { .. }
-                | Pickable::SketchEntity { .. }
-                | Pickable::Datum(_)
-                | Pickable::Axis(_)
-                | Pickable::Origin
-        )
-    });
+    let mut usable = selection.iter().filter(usable);
     match (usable.next(), usable.next()) {
         (Some(one), None) => Ok(one),
         (None, _) => Err(nothing),
@@ -557,6 +567,84 @@ fn projected(
     match (found.pop(), found.is_empty()) {
         (Some(one), true) => Ok(one),
         _ => Err(HolePlacementError::NotProjected),
+    }
+}
+
+fn midway_between(
+    model: &Model,
+    hole: &Hole,
+    selection: &Selection,
+) -> Result<Option<(ProjectionSource, Outline)>, HolePlacementError> {
+    let picked: Vec<Pickable> = selection.iter().filter(usable).collect();
+    let [first, second] = picked.as_slice() else {
+        return Ok(None);
+    };
+
+    let plane = scene::sketch_plane(model.document(), model.evaluation(), hole.sketch)
+        .ok_or(HolePlacementError::Gone)?;
+    let (first, from) = body_point(model, hole, *first)?;
+    let (second, to) = body_point(model, hole, *second)?;
+
+    let (from, to) = (plane.to_local(from), plane.to_local(to));
+
+    if from.distance(to) <= LINEAR_RESOLUTION {
+        return Err(HolePlacementError::SameSpot);
+    }
+    Ok(Some((
+        ProjectionSource::Midway(Box::new([first, second])),
+        Outline::Point(from.midpoint(to)),
+    )))
+}
+
+fn body_point(
+    model: &Model,
+    hole: &Hole,
+    pickable: Pickable,
+) -> Result<(BodyPoint, Point3), HolePlacementError> {
+    let evaluation = model.evaluation();
+    let seen = |body: FeatureId| {
+        evaluation
+            .body_result_seen_by(hole.sketch, body)
+            .ok_or(HolePlacementError::MadeAfter)
+    };
+    match pickable {
+        Pickable::Vertex { body, vertex } => {
+            let result = seen(body)?;
+            let id = bodies::find_vertex(result, vertex).ok_or(HolePlacementError::MadeAfter)?;
+
+            if result.names().vertices_named(vertex.name).len() != 1 {
+                return Err(HolePlacementError::NotMidway);
+            }
+
+            let at = result
+                .solid
+                .vertex(id)
+                .ok_or(HolePlacementError::MadeAfter)?
+                .point();
+            Ok((
+                BodyPoint::Corner {
+                    body,
+                    vertex: vertex.name,
+                },
+                at,
+            ))
+        }
+        Pickable::Edge { body, edge } => {
+            let result = seen(body)?;
+            let id = bodies::find_edge(result, edge).ok_or(HolePlacementError::MadeAfter)?;
+
+            let centre = PointReference::capture_centre(body, &result.solid, id)
+                .ok_or(HolePlacementError::NotMidway)?;
+
+            let at = centre
+                .on_body(&result.solid)
+                .ok_or(HolePlacementError::NotMidway)?;
+            let PointReference::Centre { edge, .. } = centre else {
+                return Err(HolePlacementError::NotMidway);
+            };
+            Ok((BodyPoint::Centre { body, edge: *edge }, at))
+        }
+        _ => Err(HolePlacementError::NotMidway),
     }
 }
 
@@ -699,7 +787,12 @@ pub fn concentric_change(
 ) -> Result<Transaction, HolePlacementError> {
     let document = model.document();
     let Target { name, placed, .. } = target(document, feature, hole, point)?;
-    let (source, outline) = projected(model, hole, selection, HolePlacementError::NoCentre)?;
+    let midway = midway_between(model, hole, selection)?;
+    let between = midway.is_some();
+    let (source, outline) = match midway {
+        Some(found) => found,
+        None => projected(model, hole, selection, HolePlacementError::NoCentre)?,
+    };
 
     let already = match &placed.anchor {
         Anchor::Concentric(held) => held.source.is_same_source(&source),
@@ -718,10 +811,10 @@ pub fn concentric_change(
         _ => return Err(HolePlacementError::NotRound),
     };
     let on_point = matches!(outline, Outline::Point(_));
-    let words = if on_point {
-        "centred on a point"
-    } else {
-        "concentric with an edge"
+    let words = match (between, on_point) {
+        (true, _) => "centred between two points",
+        (false, true) => "centred on a point",
+        (false, false) => "concentric with an edge",
     };
     let mut transaction = document.transaction(format!("Make {name} {words}"));
     let held = placed.anchor.held();

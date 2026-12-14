@@ -267,8 +267,9 @@ pub use crate::{
     },
     projected_pieces::ProjectedPieces,
     projection::{
-        Outline, OutlineOrigin, OutlinePart, PROJECTED_SPLINE_POINTS, Projected, ProjectionSource,
-        axis_outline, body_outline, edge_outline, point_outline, sketch_outline, vertex_outline,
+        BodyPoint, Outline, OutlineOrigin, OutlinePart, PROJECTED_SPLINE_POINTS, Projected,
+        ProjectionSource, axis_outline, body_outline, edge_outline, midway_words, point_outline,
+        sketch_outline, vertex_outline,
     },
     properties::{
         MAX_DESCRIPTION_CHARS, MAX_MODEL_NOTES_CHARS, MAX_PROPERTY_CHARS, ModelProperties,

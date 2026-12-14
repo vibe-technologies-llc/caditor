@@ -16,8 +16,8 @@ use caditor_sketch::{
 
 use crate::{
     attachment::SketchFeature,
-    datum::{DatumResult, PrincipalAxis, PrincipalPlane},
-    document::{Feature, FeatureId},
+    datum::{DatumResult, PrincipalAxis, PrincipalPlane, edge_centre},
+    document::{Document, Feature, FeatureId},
     edge_run::EdgeRun,
     edit::{Edit, TransactionBuilder},
     failure::Cause,
@@ -63,6 +63,133 @@ impl OutlinePart {
                 OutlineOrigin::Edge(_) => 0,
                 OutlineOrigin::Silhouette(face) => face.heap_size(),
             }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum BodyPoint {
+    Corner {
+        body: FeatureId,
+        vertex: VertexName,
+    },
+    Centre {
+        body: FeatureId,
+        edge: EdgeReference,
+    },
+}
+
+impl BodyPoint {
+    pub fn body(&self) -> FeatureId {
+        match self {
+            Self::Corner { body, .. } | Self::Centre { body, .. } => *body,
+        }
+    }
+
+    fn origin_features(&self) -> BTreeSet<FeatureId> {
+        match self {
+            Self::Corner { .. } => BTreeSet::new(),
+            Self::Centre { edge, .. } => origins::of_edge(edge),
+        }
+    }
+
+    fn is_same(&self, other: &Self) -> bool {
+        match (self, other) {
+            (
+                Self::Corner { body, vertex },
+                Self::Corner {
+                    body: other_body,
+                    vertex: other,
+                },
+            ) => body == other_body && *vertex == *other,
+            (
+                Self::Centre { body, edge },
+                Self::Centre {
+                    body: other_body,
+                    edge: other,
+                },
+            ) => body == other_body && edge.name() == other.name(),
+            (Self::Corner { .. }, Self::Centre { .. })
+            | (Self::Centre { .. }, Self::Corner { .. }) => false,
+        }
+    }
+
+    fn position(&self, inputs: &Inputs<'_>) -> Result<Point3, ProjectionError> {
+        let solid = inputs
+            .body(self.body())
+            .ok_or(ProjectionError::SourceUnavailable)?;
+        match self {
+            Self::Corner { vertex, .. } => corner_point(solid, *vertex),
+            Self::Centre { edge, .. } => {
+                let pieces = match edge.resolve(solid) {
+                    Ok(found) => vec![found],
+                    Err(ReferenceError::Ambiguous(pieces)) => pieces,
+                    Err(ReferenceError::Missing) => return Err(ProjectionError::Missing),
+                };
+                let centres = pieces
+                    .iter()
+                    .map(|piece| edge_centre(solid, *piece))
+                    .collect::<Option<Vec<Point3>>>()
+                    .ok_or(ProjectionError::ChangedShape)?;
+                match centres.as_slice() {
+                    [first, rest @ ..]
+                        if rest
+                            .iter()
+                            .all(|other| other.distance(*first) <= POSITION_TOLERANCE) =>
+                    {
+                        Ok(*first)
+                    }
+                    _ => Err(ProjectionError::Ambiguous),
+                }
+            }
+        }
+    }
+
+    pub fn words(&self, document: &Document) -> String {
+        let body = self.body_name(document);
+        match self {
+            Self::Corner { .. } => format!("a corner of {body}"),
+            Self::Centre { .. } => format!("the centre of a round edge of {body}"),
+        }
+    }
+
+    fn body_name(&self, document: &Document) -> String {
+        document.feature(self.body()).map_or_else(
+            || "a deleted feature".to_owned(),
+            |found| found.name.clone(),
+        )
+    }
+}
+
+pub fn midway_words(ends: &[BodyPoint; 2], document: &Document) -> String {
+    let [first, second] = ends;
+
+    let (from, to) = (first.words(document), second.words(document));
+
+    let between = match first {
+        _ if from != to => format!("{from} and {to}"),
+        BodyPoint::Corner { .. } => format!("two corners of {}", first.body_name(document)),
+        BodyPoint::Centre { .. } => format!(
+            "the centres of two round edges of {}",
+            first.body_name(document)
+        ),
+    };
+    format!("the point midway between {between}")
+}
+
+fn corner_point(solid: &Solid, vertex: VertexName) -> Result<Point3, ProjectionError> {
+    let names = vertex_names(solid);
+    let found: Vec<VertexId> = names
+        .iter()
+        .filter(|(_, name)| **name == vertex)
+        .map(|(id, _)| *id)
+        .collect();
+    match found.as_slice() {
+        [one] => solid
+            .vertex(*one)
+            .map(|found| found.point())
+            .ok_or(ProjectionError::Missing),
+        [] => Err(ProjectionError::Missing),
+        _ => Err(ProjectionError::Ambiguous),
     }
 }
 
@@ -118,13 +245,22 @@ pub enum ProjectionSource {
         body: FeatureId,
         part: Box<OutlinePart>,
     },
+    Midway(Box<[BodyPoint; 2]>),
 }
 
 impl ProjectionSource {
     pub(crate) fn heap_size(&self) -> usize {
         match self {
             Self::BodyOutline { part, .. } => part.heap_size(),
+            Self::Midway(_) => size_of::<[BodyPoint; 2]>(),
             _ => 0,
+        }
+    }
+
+    pub fn bodies(&self) -> Vec<FeatureId> {
+        match self {
+            Self::Midway(ends) => ends.iter().map(BodyPoint::body).collect(),
+            _ => self.body().into_iter().collect(),
         }
     }
 
@@ -142,7 +278,8 @@ impl ProjectionSource {
             | Self::FrameAxis { .. }
             | Self::PrincipalAxis { .. }
             | Self::DatumPoint { .. }
-            | Self::Origin => None,
+            | Self::Origin
+            | Self::Midway(_) => None,
         }
     }
 
@@ -195,7 +332,8 @@ impl ProjectionSource {
             | Self::Section { .. }
             | Self::DatumPoint { .. }
             | Self::Origin
-            | Self::BodyOutline { .. } => None,
+            | Self::BodyOutline { .. }
+            | Self::Midway(_) => None,
         }
     }
 
@@ -206,6 +344,7 @@ impl ProjectionSource {
                 OutlineOrigin::Edge(edge) => origins::of_edge(edge),
                 OutlineOrigin::Silhouette(face) => origins::of_face(face),
             },
+            Self::Midway(ends) => ends.iter().flat_map(BodyPoint::origin_features).collect(),
             Self::Vertex { .. }
             | Self::SketchEntity { .. }
             | Self::DatumPlane { .. }
@@ -225,6 +364,10 @@ impl ProjectionSource {
             | Self::Vertex { body, .. }
             | Self::Section { body, .. }
             | Self::BodyOutline { body, .. } => Some(*body),
+            Self::Midway(ends) => {
+                let [first, _] = ends.as_ref();
+                Some(first.body())
+            }
             Self::SketchEntity { sketch, .. } => Some(*sketch),
             Self::DatumPlane { datum, .. }
             | Self::FramePlane { frame: datum, .. }
@@ -287,6 +430,12 @@ impl ProjectionSource {
                 body == other_body
                     && part.occurrence == other.occurrence
                     && part.origin.same_as(&other.origin)
+            }
+            (Self::Midway(ends), Self::Midway(others)) => {
+                let [first, second] = ends.as_ref();
+                let [other_first, other_second] = others.as_ref();
+                (first.is_same(other_first) && second.is_same(other_second))
+                    || (first.is_same(other_second) && second.is_same(other_first))
             }
             _ => self == other,
         }
@@ -1285,19 +1434,17 @@ fn outline_of<'a>(
             let solid = inputs
                 .body(*body)
                 .ok_or(ProjectionError::SourceUnavailable)?;
-            let names = vertex_names(solid);
-            let found: Vec<VertexId> = names
-                .iter()
-                .filter(|(_, name)| *name == vertex)
-                .map(|(id, _)| *id)
-                .collect();
-            match found.as_slice() {
-                [one] => vertex_outline(solid, *one, plane)
-                    .filter(|outline| outline.shape() == wanted)
-                    .ok_or(ProjectionError::ChangedShape),
-                [] => Err(ProjectionError::Missing),
-                _ => Err(ProjectionError::Ambiguous),
-            }
+            Some(point_outline(corner_point(solid, *vertex)?, plane))
+                .filter(|outline| outline.shape() == wanted)
+                .ok_or(ProjectionError::ChangedShape)
+        }
+        ProjectionSource::Midway(ends) => {
+            let [first, second] = ends.as_ref();
+
+            let middle = first.position(inputs)?.midpoint(second.position(inputs)?);
+            Some(point_outline(middle, plane))
+                .filter(|outline| outline.shape() == wanted)
+                .ok_or(ProjectionError::ChangedShape)
         }
         ProjectionSource::SketchEntity { sketch, entity } => {
             let result = inputs
@@ -1469,6 +1616,7 @@ fn projection_failure(
             .map(|source| source.name.clone())
             .unwrap_or_else(|| "a deleted feature".to_owned()),
     };
+
     let what = match source {
         ProjectionSource::Edge { .. } => format!("an edge of {source_name}"),
         ProjectionSource::Vertex { .. } => format!("a corner of {source_name}"),
@@ -1485,6 +1633,7 @@ fn projection_failure(
         | ProjectionSource::PrincipalAxis { .. }
         | ProjectionSource::DatumPoint { .. }
         | ProjectionSource::Origin => source_name,
+        ProjectionSource::Midway(ends) => midway_words(ends, inputs.document),
     };
     let drawn = matches!(
         source,

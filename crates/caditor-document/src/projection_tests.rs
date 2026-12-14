@@ -1080,3 +1080,181 @@ fn the_outline_of_a_cylinder_keeps_its_silhouette_lines_apart() {
     assert_eq!(circle.len(), 1);
     assert!(matches!(circle.first().unwrap().1, Outline::Circle { .. }));
 }
+
+struct Midway {
+    block: Block,
+    pin: FeatureId,
+    sketch: FeatureId,
+    point: EntityId,
+    source: ProjectionSource,
+}
+
+fn midway_between_a_corner_and_a_pin() -> Midway {
+    let mut block = block();
+
+    let mut transaction = block.document.transaction("Pin");
+
+    let mut circle = Sketch::new(Plane::XY);
+
+    circle.add_circle(Point2::new(30.0, 4.0), 2.0);
+
+    let outline = transaction.add_feature("Pin outline", FeatureKind::from(circle));
+    let pin = transaction.add_feature(
+        "Pin",
+        FeatureKind::Solid(SolidFeature::Extrude(Extrude {
+            sketch: outline,
+            regions: RegionChoice::All,
+            extent: ExtrudeExtent::one_side(Expression::parse_stored("5 mm").unwrap(), false),
+            operation: BodyOperation::NewBody,
+            start: None,
+            other_bodies: Vec::new(),
+            taper: None,
+            wall: None,
+            direction: None,
+        })),
+    );
+
+    block.document.apply(transaction.finish()).unwrap();
+
+    let evaluation = evaluate(&block.document, &mut block.engine);
+    let base = evaluation.body(block.base).unwrap();
+    let rod = evaluation.body(pin).unwrap();
+    let corner = caditor_kernel::vertex_names(base)
+        .into_iter()
+        .find(|(id, _)| {
+            base.vertex(*id)
+                .unwrap()
+                .point()
+                .distance(Point3::new(10.0, 0.0, 4.0))
+                < EXACT
+        })
+        .map(|(_, name)| name)
+        .unwrap();
+    let (rim, _) = rod
+        .edges()
+        .find(|(_, edge)| match edge.curve() {
+            caditor_kernel::Curve::Circle(circle) => circle.center().z > 4.0,
+            _ => false,
+        })
+        .unwrap();
+
+    let source = ProjectionSource::Midway(Box::new([
+        BodyPoint::Corner {
+            body: block.base,
+            vertex: corner,
+        },
+        BodyPoint::Centre {
+            body: pin,
+            edge: EdgeReference::capture(rod, rim).unwrap(),
+        },
+    ]));
+    let mut transaction = block.document.transaction("Between");
+
+    let sketch = transaction.add_feature("Between", FeatureKind::from(Sketch::new(Plane::XZ)));
+    let point = transaction.add_projection(
+        sketch,
+        source.clone(),
+        &point_outline(Point3::new(20.0, 2.0, 4.5), &Plane::XZ),
+    );
+
+    block.document.apply(transaction.finish()).unwrap();
+    Midway {
+        block,
+        pin,
+        sketch,
+        point,
+        source,
+    }
+}
+
+#[test]
+fn a_point_midway_between_a_corner_and_a_round_edge_follows_both_and_depends_on_both_bodies() {
+    let mut midway = midway_between_a_corner_and_a_pin();
+
+    let evaluation = evaluate(&midway.block.document, &mut midway.block.engine);
+    let placed = solved(&evaluation, midway.sketch)
+        .point(midway.point)
+        .unwrap();
+    let kind = &midway.block.document.feature(midway.sketch).unwrap().kind;
+
+    assert!(placed.distance(on_side(20.0, 4.5)) < EXACT, "{placed}");
+    assert!(kind.bodies_used().contains(&midway.block.base));
+    assert!(kind.bodies_used().contains(&midway.pin));
+    assert!(kind.origin_features().contains(&midway.pin));
+
+    let taller = Transaction::single(
+        "Taller",
+        Edit::SetParameterExpression {
+            id: midway.block.height,
+            expression: Expression::parse_stored("8 mm").unwrap(),
+        },
+    );
+
+    midway.block.document.apply(taller).unwrap();
+
+    let evaluation = evaluate(&midway.block.document, &mut midway.block.engine);
+    let moved = solved(&evaluation, midway.sketch)
+        .point(midway.point)
+        .unwrap();
+
+    assert!(moved.distance(on_side(20.0, 6.5)) < EXACT, "{moved}");
+}
+
+#[test]
+fn a_midway_source_is_the_same_named_either_way_round() {
+    let midway = midway_between_a_corner_and_a_pin();
+
+    let ProjectionSource::Midway(ends) = &midway.source else {
+        panic!("a midway source");
+    };
+    let [first, second] = ends.as_ref().clone();
+
+    let swapped = ProjectionSource::Midway(Box::new([second.clone(), first.clone()]));
+    let corner_twice = ProjectionSource::Midway(Box::new([first.clone(), first.clone()]));
+
+    assert!(midway.source.is_same_source(&swapped));
+    assert!(!midway.source.is_same_source(&corner_twice));
+    assert_eq!(midway.source.bodies(), vec![midway.block.base, midway.pin]);
+}
+
+#[test]
+fn a_midway_point_whose_corner_is_gone_fails_its_sketch_naming_both_items() {
+    let mut midway = midway_between_a_corner_and_a_pin();
+
+    let ProjectionSource::Midway(ends) = &midway.source else {
+        panic!("a midway source");
+    };
+    let [_, rim] = ends.as_ref().clone();
+    let lost = ProjectionSource::Midway(Box::new([
+        BodyPoint::Corner {
+            body: midway.block.base,
+            vertex: caditor_kernel::VertexName::from_digest(0xdead),
+        },
+        rim,
+    ]));
+
+    midway
+        .block
+        .document
+        .apply(Transaction::single(
+            "Lose the corner",
+            Edit::SetSketchProjection {
+                feature: midway.sketch,
+                id: midway.point,
+                source: Some(lost),
+            },
+        ))
+        .unwrap();
+
+    let evaluation = evaluate(&midway.block.document, &mut midway.block.engine);
+    let error = failure(&evaluation, midway.sketch);
+
+    assert!(
+        error.reason().contains(
+            "is projected from the point midway between a corner of Base and the centre of a \
+             round edge of Pin that no longer exists"
+        ),
+        "{}",
+        error.reason()
+    );
+}

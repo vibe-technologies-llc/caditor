@@ -99,8 +99,9 @@ const MEASURE_HOVER: &str = "Measure the hole from the selected straight edge, l
                              sketch, datum axis or principal axis, so it keeps its distance when \
                              that moves";
 const CENTRE_HOVER: &str = "Centre the hole on the selected round edge, circle or arc of another \
-                            sketch, corner, sketch point, datum point or the origin, so it \
-                            follows that when it moves";
+                            sketch, corner, sketch point, datum point or the origin, or midway \
+                            between two selected corners or round edges, so it follows them when \
+                            they move";
 const ADD_HOLE_HOVER: &str = "Click further spots on the face to drill more holes of this size \
                               and depth";
 const FREE_WORDS: &str = "Placed by its position";

@@ -4,8 +4,8 @@ use std::{
 };
 
 use caditor_document::{
-    FeatureId, FeatureResult, Outline, PROJECTED_SPLINE_POINTS, ProjectionSource, SolidResult,
-    vertex_outline,
+    BodyPoint, FeatureId, FeatureResult, Outline, PROJECTED_SPLINE_POINTS, ProjectionSource,
+    SolidResult, vertex_outline,
 };
 use caditor_geometry::{Plane, Point2, Point3, Vector2};
 use caditor_kernel::{Edge, EdgeName, VertexName};
@@ -36,6 +36,10 @@ pub enum BodyPart {
 impl BodyPart {
     pub fn is_point_like(self) -> bool {
         !matches!(self, Self::Edge)
+    }
+
+    pub fn is_natural_point(self) -> bool {
+        matches!(self, Self::Corner | Self::Centre)
     }
 
     fn takes(self, accept: Accept, inferred: Inferences) -> bool {
@@ -929,6 +933,83 @@ impl BodySnaps {
         }
     }
 
+    pub fn midway_position(&self, (first, second): (BodyTarget, BodyTarget)) -> Option<Point2> {
+        if !first.part.is_natural_point() || !second.part.is_natural_point() {
+            return None;
+        }
+
+        let from = self.position(first)?;
+        let to = self.position(second)?;
+        (from.distance(to) > SAME_PLACE).then(|| from.midpoint(to))
+    }
+
+    pub fn midway_within(
+        &self,
+        screen: &impl Screen,
+        pointer: Pointer,
+        pair: (BodyTarget, BodyTarget),
+        (accept, inferred): (Accept, Inferences),
+        tolerance: f64,
+    ) -> Option<Snapped> {
+        let offered = match accept {
+            Accept::Anything | Accept::Points => inferred.allows(Inference::Midpoint),
+            Accept::OnCircle { .. } => false,
+        };
+
+        if !offered {
+            return None;
+        }
+
+        let position = self.midway_position(pair)?;
+        let gap = screen.to_screen(position)?.distance(pointer.screen);
+        (gap <= tolerance).then_some(Snapped {
+            position,
+            target: Target::BodyMidway(pair.0, pair.1),
+        })
+    }
+
+    pub fn midway_source(
+        &self,
+        (first, second): (BodyTarget, BodyTarget),
+    ) -> Option<ProjectionSource> {
+        Some(ProjectionSource::Midway(Box::new([
+            self.body_point(first)?,
+            self.body_point(second)?,
+        ])))
+    }
+
+    fn body_point(&self, target: BodyTarget) -> Option<BodyPoint> {
+        let source = self.source(target)?;
+        match (target.part, &source.projection) {
+            (BodyPart::Corner, ProjectionSource::Vertex { body, vertex }) => {
+                Some(BodyPoint::Corner {
+                    body: *body,
+                    vertex: *vertex,
+                })
+            }
+            (BodyPart::Centre, ProjectionSource::Edge { body, edge }) => Some(BodyPoint::Centre {
+                body: *body,
+                edge: *edge,
+            }),
+            _ => None,
+        }
+    }
+
+    pub fn midway_label(&self, (first, second): (BodyTarget, BodyTarget)) -> Option<String> {
+        let from = self.anchor_words(first)?;
+        let to = self.anchor_words(second)?;
+        let body = &self.source(first)?.body;
+
+        let between = match first.part {
+            _ if from != to => format!("{from} and {to}"),
+            BodyPart::Centre => format!("the centres of two round edges of {body}"),
+            BodyPart::Corner | BodyPart::Middle | BodyPart::Edge => {
+                format!("two corners of {body}")
+            }
+        };
+        Some(format!("Midway between {between}"))
+    }
+
     pub fn tangent_label(&self, target: BodyTarget) -> Option<String> {
         let body = &self.source(target)?.body;
         Some(format!("Tangent to an edge of {body}"))
@@ -1034,13 +1115,16 @@ fn centre_of(outline: &Outline) -> Option<Point2> {
 mod tests {
     use std::{cell::Cell, f64::consts::FRAC_PI_2};
 
-    use caditor_document::Outline;
+    use caditor_document::{BodyPoint, FeatureId, Outline, ProjectionSource};
     use caditor_geometry::{Point2, Vector2};
+    use caditor_kernel::VertexName;
 
-    use super::{BodyPart, BodySnaps, Path, SnapEdge, SnapPoint, middle_of, nearest};
+    use super::{
+        BodyPart, BodySnaps, BodyTarget, Key, Path, SnapEdge, SnapPoint, Source, middle_of, nearest,
+    };
     use crate::{
-        inference::Inferences,
-        snap::{self, Accept, Pointer, Screen, Snapped, tests::Scaled},
+        inference::{Inference, Inferences},
+        snap::{self, Accept, Pointer, Screen, Snapped, Target, tests::Scaled},
     };
 
     struct Receding {
@@ -1411,5 +1495,96 @@ mod tests {
             whole_scan_point(&snaps, &screen, pointer, snap::POINT_TOLERANCE)
         );
         assert!(screen.calls.get() > 4);
+    }
+
+    fn corner(at: Point2, digest: u128) -> Source {
+        let body = FeatureId::from_raw(1);
+        let vertex = VertexName::from_digest(digest);
+        Source {
+            projection: ProjectionSource::Vertex { body, vertex },
+            outline: Outline::Point(at),
+            body: "Plate".to_owned(),
+            owner: body,
+            key: Key::Vertex(vertex),
+        }
+    }
+
+    #[test]
+    fn the_midway_between_two_body_points_is_a_point_snap_only_while_they_stand_apart() {
+        let snaps = BodySnaps {
+            sources: vec![
+                corner(Point2::ZERO, 1),
+                corner(Point2::new(40.0, 20.0), 2),
+                corner(Point2::new(40.0, 20.0), 3),
+            ],
+            ..BodySnaps::default()
+        };
+
+        let target = |source: usize| BodyTarget {
+            source,
+            part: BodyPart::Corner,
+            generation: 0,
+        };
+        let apart = (target(0), target(1));
+        let stacked = (target(1), target(2));
+        let mut no_midpoints = Inferences::default();
+
+        no_midpoints.set(Inference::Midpoint, false);
+
+        let near = pointer_at(Point2::new(20.2, 9.9));
+        let offered = |pair, accept, inferred, pointer| {
+            snaps.midway_within(
+                &Scaled(10.0),
+                pointer,
+                pair,
+                (accept, inferred),
+                snap::POINT_TOLERANCE,
+            )
+        };
+        let on_circle = Accept::OnCircle {
+            center: Point2::ZERO,
+            radius: 5.0,
+        };
+
+        assert_eq!(
+            offered(apart, Accept::Anything, Inferences::default(), near),
+            Some(Snapped {
+                position: Point2::new(20.0, 10.0),
+                target: Target::BodyMidway(target(0), target(1)),
+            })
+        );
+        assert!(offered(apart, Accept::Points, Inferences::default(), near).is_some());
+        assert_eq!(offered(apart, on_circle, Inferences::default(), near), None);
+        assert_eq!(offered(apart, Accept::Anything, no_midpoints, near), None);
+        assert_eq!(
+            offered(stacked, Accept::Anything, Inferences::default(), near),
+            None
+        );
+        assert_eq!(
+            offered(
+                apart,
+                Accept::Anything,
+                Inferences::default(),
+                pointer_at(Point2::new(25.0, 10.0))
+            ),
+            None
+        );
+        assert_eq!(
+            snaps.midway_label(apart).as_deref(),
+            Some("Midway between two corners of Plate")
+        );
+        assert_eq!(
+            snaps.midway_source(apart),
+            Some(ProjectionSource::Midway(Box::new([
+                BodyPoint::Corner {
+                    body: FeatureId::from_raw(1),
+                    vertex: VertexName::from_digest(1),
+                },
+                BodyPoint::Corner {
+                    body: FeatureId::from_raw(1),
+                    vertex: VertexName::from_digest(2),
+                },
+            ])))
+        );
     }
 }

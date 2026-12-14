@@ -192,9 +192,10 @@ The journal snapshot carries the same record under the same name, held by the se
   `sketch` and `entity`, `datum_plane` with `datum` and a finite positive `reach`, `principal_plane`
   with `plane` `xy`/`xz`/`yz` and `reach`, `datum_axis` with `datum` and `reach`, `principal_axis`
   with `axis` `x`/`y`/`z` and `reach`, `datum_point` with `datum`, `origin`, or `body_outline` with
-  `body`, `origin` (`edge` an edge record or `silhouette` a face record), `occurrence` and `of`; the
-  corpus holds the datums and origin in `projected-datums.caditor` and the last in
-  `body-outlines.caditor`). The projected flags are derived on load after the constraints. Unknown
+  `body`, `origin` (`edge` an edge record or `silhouette` a face record), `occurrence` and `of`, or
+  `midway` with two body points (`corner` with `body` and `vertex` the name's digest, `centre` with
+  `body` and an edge record); the corpus holds the datums and origin in `projected-datums.caditor`,
+  the outlines in `body-outlines.caditor` and the midway in `midway-projections.caditor`). The projected flags are derived on load after the constraints. Unknown
   or unreadable source (an older reader meeting a newer kind): geometry kept as ordinary, reported.
   Journal: `set_sketch_projection`, absent for none.
 

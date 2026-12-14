@@ -14255,3 +14255,78 @@ fn an_unreadable_turn_leaves_the_sketch_along_its_face_and_says_so() {
         Some(None)
     );
 }
+
+#[test]
+fn points_midway_between_two_body_items_read_back_and_are_ordinary_geometry_to_older_readers() {
+    use caditor_document::{BodyPoint, Outline, ProjectionSource};
+    use caditor_kernel::{EdgeName, EdgeReference, FaceName, VertexName};
+
+    let mut document = sample();
+
+    let side = named(&document, "Side sketch");
+    let body = FeatureId::from_raw(90);
+    let mut transaction = document.transaction("Project midway");
+
+    let point = transaction.add_projection(
+        side,
+        ProjectionSource::Midway(Box::new([
+            BodyPoint::Corner {
+                body,
+                vertex: VertexName::from_digest(0xc0),
+            },
+            BodyPoint::Centre {
+                body,
+                edge: EdgeReference::new(
+                    EdgeName::from_digest(0xed),
+                    [FaceName::from_digest(1), FaceName::from_digest(2)],
+                    [VertexName::from_digest(3), VertexName::from_digest(4)],
+                ),
+            },
+        ])),
+        &Outline::Point(Point2::new(7.0, 2.0)),
+    );
+    let change = transaction.finish();
+    let undo = document.apply(change.clone()).unwrap();
+
+    let text = encode(&document).unwrap();
+    let loaded = decode_text(&text);
+    let journaled: format::TransactionRecord =
+        through_binary(&serde_json::to_string(&format::transaction_record(&change)).unwrap());
+    let undone: format::TransactionRecord =
+        through_binary(&serde_json::to_string(&format::transaction_record(&undo)).unwrap());
+    let older = decode_text(&text.replace("\"midway\"", "\"halfway\""));
+    let corner = "\"vertex\":\"000000000000000000000000000000c0\"";
+
+    let unreadable = decode_text(&text.replace(corner, "\"vertex\":\"zz\""));
+    let kept = |decoded: &Loaded| {
+        decoded
+            .document
+            .feature(side)
+            .and_then(|feature| feature.kind.sketch())
+            .map(|sketch| (sketch.point(point), sketch.is_projected(point)))
+    };
+
+    assert!(
+        text.contains(&format!(
+            "{{\"midway\":[{{\"corner\":{{\"body\":90,{corner}}}}},{{\"centre\":"
+        )),
+        "{text}"
+    );
+    assert_eq!(loaded.issues, Vec::<String>::new());
+    assert_eq!(loaded.document, document);
+    assert_eq!(format::restore_transaction(journaled), Some(change));
+    assert_eq!(format::restore_transaction(undone), Some(undo));
+    assert!(issues_mention(
+        &older,
+        "the source of projected geometry could not be read"
+    ));
+    assert_eq!(kept(&older), Some((Some(Point2::new(7.0, 2.0)), false)));
+    assert!(issues_mention(
+        &unreadable,
+        "was projected from could not be read, so it stays where it was saved as ordinary geometry"
+    ));
+    assert_eq!(
+        kept(&unreadable),
+        Some((Some(Point2::new(7.0, 2.0)), false))
+    );
+}

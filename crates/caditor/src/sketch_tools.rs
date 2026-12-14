@@ -2,7 +2,7 @@ use std::{collections::BTreeSet, sync::Arc};
 
 use caditor_document::{
     Document, Edit, FeatureId, FeatureResult, ParameterValues, ProjectionSource, SketchFeature,
-    SketchResult, Transaction, TransactionBuilder,
+    SketchResult, Transaction, TransactionBuilder, midway_words,
 };
 use caditor_expression::{Dimension, Expression, Unit};
 use caditor_geometry::{Point2, Vector2};
@@ -2887,6 +2887,7 @@ fn followed(document: &Document, source: &ProjectionSource) -> String {
         ProjectionSource::PrincipalPlane { plane, .. } => format!("the {}", plane.name()),
         ProjectionSource::PrincipalAxis { axis, .. } => format!("the {}", axis.name()),
         ProjectionSource::Origin => "the origin".to_owned(),
+        ProjectionSource::Midway(ends) => midway_words(ends, document),
     }
 }
 
