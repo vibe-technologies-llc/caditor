@@ -289,11 +289,11 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Interface
 
-- [medium · easy] At 200% with a sketch edited and a right-hand panel open (the Spur gear panel
-  editing a gear, 240 points wide) the view is narrow enough that the yellow prompt over it
-  ("Change the gear in the Spur gear panel, then update it", `canvas_guidance::show_prompt`)
-  wraps one letter per line down the middle of the view. It should wrap at word boundaries
-  within the view's width, or shorten, never break inside words.
+- [medium · easy] At 200% with the Spur gear panel at 240 points editing a gear, the description
+  shown in the prompt's band ("Editing Gear 2", `ViewportState::paint_keyboard_description`) is
+  laid out at the width of the narrow band beside the view cube (`top_band`) and breaks inside
+  words, one letter per line, down the middle of the view. It should wrap at word boundaries as
+  the prompt now does (`canvas_guidance::prompt_place`).
 
 ## Viewer
 

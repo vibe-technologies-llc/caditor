@@ -1,6 +1,8 @@
+use caditor_document::Document;
 use caditor_geometry::{Plane, Point2};
 use caditor_sketch::{EntityId, Faceting, Sketch};
 use egui::{Key, Modifiers};
+use tempfile::TempDir;
 
 use super::{
     Harness, choose, constraints_of_kind, edit_free_sketch, entities_of_kind, run_from_palette,
@@ -300,6 +302,53 @@ fn the_footer_of_a_gear_being_edited_wraps_inside_a_narrow_panel() {
             primary.right() >= new_gear.right(),
             "{scale}: {primary:?} rightmost"
         );
+    }
+}
+
+#[test]
+fn the_prompt_of_a_gear_being_edited_wraps_at_words_in_a_narrow_view() {
+    for scale in [1.0, 2.0] {
+        let mut workspace = Workspace::new();
+
+        workspace.preferences.appearance.scale = scale;
+        workspace
+            .panels
+            .set_right_width(Some(layout::MIN_RIGHT_WIDTH));
+
+        let dir = TempDir::new().unwrap();
+        let mut harness = Harness::starting(Some(dir.path()), Document::default(), workspace);
+
+        let feature = edit_free_sketch(&mut harness, Sketch::new(Plane::XY));
+
+        run_from_palette(&mut harness, SPUR_GEAR);
+        harness.click(&gear_panel::draw_label(None, None));
+        harness.settle();
+
+        let gear = only_gear(harness.sketch(feature));
+
+        harness.key(Key::Escape, Modifiers::NONE);
+        harness.frame();
+        harness.select([Pickable::SketchEntity {
+            feature,
+            entity: gear,
+        }]);
+        run_from_palette(&mut harness, SPUR_GEAR);
+        harness.settle();
+
+        let rows = harness.rows_of(gearing::EDIT_PROMPT).unwrap();
+        let words: Vec<&str> = gearing::EDIT_PROMPT.split_whitespace().collect();
+        let laid: Vec<&str> = rows.iter().flat_map(|row| row.split_whitespace()).collect();
+
+        assert_eq!(laid, words, "{scale}: {rows:?}");
+
+        let view = harness.workspace.viewport.rect().unwrap();
+        let shown = harness
+            .texts
+            .iter()
+            .find_map(|(text, rect)| (text == gearing::EDIT_PROMPT).then_some(*rect))
+            .unwrap();
+
+        assert!(view.contains_rect(shown), "{scale}: {shown:?} in {view:?}");
     }
 }
 

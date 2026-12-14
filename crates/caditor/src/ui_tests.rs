@@ -415,6 +415,7 @@ struct Harness {
     workspace: Workspace,
     events: Vec<Event>,
     texts: Vec<(String, Rect)>,
+    text_rows: Vec<Vec<String>>,
     text_clips: Vec<Rect>,
     text_colors: Vec<(String, Color32)>,
     time: f64,
@@ -532,6 +533,7 @@ impl Harness {
             workspace,
             events: Vec::new(),
             texts: Vec::new(),
+            text_rows: Vec::new(),
             text_clips: Vec::new(),
             text_colors: Vec::new(),
             time: 0.0,
@@ -589,6 +591,7 @@ impl Harness {
         }
 
         self.texts.clear();
+        self.text_rows.clear();
         self.text_clips.clear();
         self.text_colors.clear();
         for clipped in shapes {
@@ -596,7 +599,12 @@ impl Harness {
                 shape, clip_rect, ..
             } = clipped;
 
-            collect_texts(shape, &mut self.texts, &mut self.text_colors);
+            collect_texts(
+                shape,
+                &mut self.texts,
+                &mut self.text_rows,
+                &mut self.text_colors,
+            );
             self.text_clips.resize(self.texts.len(), clip_rect);
         }
     }
@@ -1196,6 +1204,13 @@ impl Harness {
         self.texts.iter().any(|(shown, _)| shown == text)
     }
 
+    fn rows_of(&self, text: &str) -> Option<&[String]> {
+        self.texts
+            .iter()
+            .zip(&self.text_rows)
+            .find_map(|((shown, _), rows)| (shown == text).then_some(rows.as_slice()))
+    }
+
     fn shows_hint(&self, hint: &str) -> bool {
         canvas::hint_texts(hint)
             .into_iter()
@@ -1746,6 +1761,7 @@ fn assert_failure_shown_once(harness: &Harness, name: &str) {
 fn collect_texts(
     shape: Shape,
     texts: &mut Vec<(String, Rect)>,
+    rows: &mut Vec<Vec<String>>,
     colors: &mut Vec<(String, Color32)>,
 ) {
     match shape {
@@ -1763,10 +1779,11 @@ fn collect_texts(
 
             colors.push((shown.clone(), color));
             texts.push((shown, rect));
+            rows.push(text.galley.rows.iter().map(|row| row.row.text()).collect());
         }
         Shape::Vec(shapes) => {
             for shape in shapes {
-                collect_texts(shape, texts, colors);
+                collect_texts(shape, texts, rows, colors);
             }
         }
         _ => {}

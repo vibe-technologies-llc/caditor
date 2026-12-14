@@ -204,7 +204,12 @@ paths:
   the side of them away from the view's edge (`viewport::clear_of`); the prompt and its hints centre
   in the band beside a top cube, or across the top under a bottom one (`top_band`), its key hints
   left out when they would reach the bottom strip of triad and readouts (at least
-  `view_cube::TRIAD_WIDTH`, the cube's height when it sits at the bottom); the axis triad and
+  `view_cube::TRIAD_WIDTH`, the cube's height when it sits at the bottom). A prompt never breaks
+  inside a word (`canvas_guidance::prompt_place`): a band narrower than its longest word by more
+  than `canvas::MARGIN` (a 200% view beside a right-hand panel) gives way to the view's width under
+  the cube and display picker (`band_below`) when its lines fit there, else to the view's width
+  across the top, over them
+  (`the_prompt_of_a_gear_being_edited_wraps_at_words_in_a_narrow_view`). The axis triad and
   readouts start right of a bottom-left cube and the navigation hints end left of a bottom-right one
   (`bottom_strip_left`, `bottom_strip_right`); labels beside the pointer, the grid spacing label (a
   screen-reader `Label`), cursor readout and navigation hints avoid each other as `app-input.md`

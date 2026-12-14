@@ -7611,6 +7611,11 @@ impl ViewportState {
 
         let cube = self.cube_area(rect);
         let band = top_band(rect, cube, self.display_area);
+
+        let bands = canvas_guidance::PromptBands {
+            beside: band,
+            below: band_below(rect, cube, self.display_area),
+        };
         let bottom_reserved = if cube.center().y > rect.center().y {
             view_cube::TRIAD_WIDTH.max(rect.bottom() - cube.top())
         } else {
@@ -7622,7 +7627,7 @@ impl ViewportState {
             Some((text, keys)) => Some(canvas_guidance::show_prompt(
                 ui,
                 rect,
-                band,
+                bands,
                 bottom_reserved,
                 &canvas_guidance::Prompt {
                     text: &text,
@@ -8429,6 +8434,22 @@ fn top_band(rect: Rect, cube: Rect, display: Rect) -> Rect {
     Rect::from_min_max(
         pos2(left, rect.top() + canvas::MARGIN),
         pos2(right.max(left), rect.bottom()),
+    )
+}
+
+fn band_below(rect: Rect, cube: Rect, display: Rect) -> Rect {
+    let top = [cube, display]
+        .into_iter()
+        .filter(|keep_out| keep_out.is_positive() && keep_out.center().y <= rect.center().y)
+        .map(|keep_out| keep_out.bottom() + canvas::MARGIN)
+        .fold(rect.top() + canvas::MARGIN, f32::max);
+
+    Rect::from_min_max(
+        pos2(rect.left() + canvas::MARGIN, top.min(rect.bottom())),
+        pos2(
+            (rect.right() - canvas::MARGIN).max(rect.left() + canvas::MARGIN),
+            rect.bottom(),
+        ),
     )
 }
 

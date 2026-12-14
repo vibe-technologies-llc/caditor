@@ -1,6 +1,6 @@
 use caditor_geometry::Point3;
 use egui::{
-    Align, Align2, Color32, CursorIcon, FontId, Pos2, Rect, Role, Sense, Stroke, Ui, Vec2,
+    Align, Align2, Color32, CursorIcon, FontId, Painter, Pos2, Rect, Role, Sense, Stroke, Ui, Vec2,
     WidgetInfo, accesskit::Live, pos2, vec2,
 };
 
@@ -273,20 +273,58 @@ pub fn first_clear(candidates: &[Rect], obstacles: &[Rect], view: Rect) -> Optio
     })
 }
 
+#[derive(Clone, Copy)]
+pub struct PromptBands {
+    pub beside: Rect,
+    pub below: Rect,
+}
+
 pub struct Prompt<'a> {
     pub text: &'a str,
     pub keys: &'a HintList,
 }
 
+fn title_size(painter: &Painter, text: &str, width: f32) -> Vec2 {
+    canvas::Label::new(painter, text, canvas::title(), Color32::PLACEHOLDER, width).size()
+}
+
+fn prompt_place(painter: &Painter, text: &str, view: Rect, bands: PromptBands) -> (Rect, f32) {
+    let widest_word = text
+        .split_whitespace()
+        .map(|word| title_size(painter, word, f32::INFINITY).x)
+        .fold(0.0, f32::max);
+    let top = view.top() + PROMPT_MARGIN;
+
+    let slack = (widest_word - bands.beside.width()).max(0.0);
+
+    if slack <= canvas::MARGIN {
+        return (bands.beside.expand2(vec2(slack / 2.0, 0.0)), top);
+    }
+
+    let below_width = bands.below.width().min(PROMPT_MAX_WIDTH);
+    let below_height = title_size(painter, text, below_width).y;
+
+    if widest_word <= bands.below.width() && bands.below.top() + below_height <= view.bottom() {
+        return (bands.below, bands.below.top());
+    }
+
+    let across = Rect::from_min_max(
+        pos2(view.left() + canvas::MARGIN, view.top()),
+        pos2(view.right() - canvas::MARGIN, view.bottom()),
+    );
+    (across, top)
+}
+
 pub fn show_prompt(
     ui: &Ui,
     view: Rect,
-    band: Rect,
+    bands: PromptBands,
     bottom_reserved: f32,
     prompt: &Prompt<'_>,
     more_keys: &mut bool,
 ) -> Rect {
     let painter = ui.painter();
+    let (band, top) = prompt_place(painter, prompt.text, view, bands);
     let width = band.width().min(PROMPT_MAX_WIDTH);
 
     let title = canvas::Label::new(
@@ -300,7 +338,7 @@ pub fn show_prompt(
         .then(|| Hints::folded(painter, prompt.keys, width, Align::Center, *more_keys));
     let hints_height = hints.as_ref().map_or(0.0, |hints| hints.size().y);
 
-    let reach = PROMPT_MARGIN + title.size().y + canvas::MARGIN / 2.0 + hints_height;
+    let reach = top - view.top() + title.size().y + canvas::MARGIN / 2.0 + hints_height;
     let hints = hints.filter(|_| view.top() + reach <= view.bottom() - bottom_reserved);
     let hints_width = hints.as_ref().map_or(0.0, |hints| hints.size().x);
     let half = title.size().x.max(hints_width) / 2.0;
@@ -309,11 +347,7 @@ pub fn show_prompt(
         .x
         .min(band.right() - half)
         .max(band.left() + half);
-    let shown = title.paint_at(
-        painter,
-        pos2(x, view.top() + PROMPT_MARGIN),
-        Align2::CENTER_TOP,
-    );
+    let shown = title.paint_at(painter, pos2(x, top), Align2::CENTER_TOP);
     let mut area = shown;
 
     if let Some(hints) = hints {
