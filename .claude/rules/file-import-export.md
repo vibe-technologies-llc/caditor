@@ -330,9 +330,9 @@ paths:
 - Triangles become solids through the kernel's `faceted_solids` with `FaceFitting::Rounds`
   (`kernel.md`), each canonicalised like a STEP body and imported as an `Import` named after the
   file; what the kernel repaired or left out becomes import-report notes, and `round_notes` says
-  how many round faces were rebuilt, as how many exact cylinders and cones, and the tolerance their
-  corners hold to (two significant figures), and how many fitted a cylinder or cone but kept their
-  facets. A corner that is not a finite number is damage
+  how many round faces were rebuilt, as how many exact cylinders, cones, spheres and tori (only
+  the kinds present, listed in that order), and the tolerance their corners hold to (two
+  significant figures), and how many fitted one of them but kept their facets. A corner that is not a finite number is damage
   (`DamagedMesh`), and one past the kernel's `MAX_SIZE` is `MeshTooFar`. Failures are their own
   `ImportError` variants (`DamagedMesh`, `ModelTooManyElements`, `ModelPlacesTooMuch`,
   `MissingModelPart`, `ModelPartOutsidePackage`, `ComponentCycle`, `MeshNotClosed`,

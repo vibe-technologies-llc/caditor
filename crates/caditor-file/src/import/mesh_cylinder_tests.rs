@@ -1,4 +1,4 @@
-use std::f64::consts::{FRAC_PI_4, PI, TAU};
+use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI, TAU};
 
 use caditor_document::{CancelToken, ModelProperties};
 use caditor_geometry::{Plane, Point2, Point3, Vector2, Vector3};
@@ -338,21 +338,8 @@ fn an_stl_chamfered_boss_comes_in_with_a_conical_chamfer_and_says_so() {
     );
 }
 
-fn turned(outline: &[(f64, f64)]) -> Solid {
-    let corners: Vec<Point2> = outline
-        .iter()
-        .map(|(radius, height)| Point2::new(*radius, *height))
-        .collect();
-    let lines: Vec<ProfileCurve> = (0..corners.len())
-        .map(|index| {
-            ProfileCurve::line(
-                index as u64,
-                corners[index],
-                corners[(index + 1) % corners.len()],
-            )
-        })
-        .collect();
-    let regions = Profile::new(&lines)
+fn revolved(curves: &[ProfileCurve]) -> Solid {
+    let regions = Profile::new(curves)
         .unwrap()
         .select(&Selection::EvenDepth)
         .unwrap();
@@ -367,20 +354,27 @@ fn turned(outline: &[(f64, f64)]) -> Solid {
     .unwrap()
 }
 
-#[test]
-fn a_turned_part_with_a_chamfer_exported_as_stl_comes_back_with_its_cylinder_and_cone() {
+fn turned(outline: &[(f64, f64)]) -> Solid {
+    let corners: Vec<Point2> = outline
+        .iter()
+        .map(|(radius, height)| Point2::new(*radius, *height))
+        .collect();
+    let lines: Vec<ProfileCurve> = (0..corners.len())
+        .map(|index| {
+            ProfileCurve::line(
+                index as u64,
+                corners[index],
+                corners[(index + 1) % corners.len()],
+            )
+        })
+        .collect();
+
+    revolved(&lines)
+}
+
+fn exported_and_read_back(part: &Solid) -> ModelImport {
     let dir = TempDir::new().unwrap();
     let path = dir.path().join("turned.stl");
-    let part = turned(&[
-        (0.0, 0.0),
-        (10.0, 0.0),
-        (10.0, 8.0),
-        (9.0, 9.0),
-        (6.0, 9.0),
-        (4.0, 11.0),
-        (4.0, 20.0),
-        (0.0, 20.0),
-    ]);
     let options = MeshOptions {
         resolution: MeshResolution::Fine,
         ..MeshOptions::default()
@@ -392,7 +386,7 @@ fn a_turned_part_with_a_chamfer_exported_as_stl_comes_back_with_its_cylinder_and
         &options,
         &[ExportBody {
             name: "Turned",
-            solid: &part,
+            solid: part,
             look: None,
             group: None,
             threads: &[],
@@ -403,13 +397,27 @@ fn a_turned_part_with_a_chamfer_exported_as_stl_comes_back_with_its_cylinder_and
     )
     .unwrap();
 
-    let imported = parse_mesh(
+    parse_mesh(
         &std::fs::read(&path).unwrap(),
         MeshFormat::Stl,
         "turned.stl",
         "turned",
     )
-    .unwrap();
+    .unwrap()
+}
+
+#[test]
+fn a_turned_part_with_a_chamfer_exported_as_stl_comes_back_with_its_cylinder_and_cone() {
+    let imported = exported_and_read_back(&turned(&[
+        (0.0, 0.0),
+        (10.0, 0.0),
+        (10.0, 8.0),
+        (9.0, 9.0),
+        (6.0, 9.0),
+        (4.0, 11.0),
+        (4.0, 20.0),
+        (0.0, 20.0),
+    ]));
     let solid = only(&imported);
 
     let radii = round_faces(solid);
@@ -425,4 +433,98 @@ fn a_turned_part_with_a_chamfer_exported_as_stl_comes_back_with_its_cylinder_and
     assert_eq!(cones.len(), 2);
     assert!(cones.iter().all(|angle| (angle - FRAC_PI_4).abs() < 1e-3));
     assert!((volume(solid) - exact).abs() < 0.05);
+}
+
+fn sphere_faces(solid: &Solid) -> Vec<f64> {
+    solid
+        .faces()
+        .filter_map(|(_, face)| match face.surface() {
+            Surface::Sphere(sphere) => Some(sphere.radius()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn torus_faces(solid: &Solid) -> Vec<(f64, f64)> {
+    solid
+        .faces()
+        .filter_map(|(_, face)| match face.surface() {
+            Surface::Torus(torus) => Some((torus.major_radius(), torus.minor_radius())),
+            _ => None,
+        })
+        .collect()
+}
+
+fn spandrel(corner_radius: f64, fillet: f64) -> f64 {
+    let area = fillet * fillet * (1.0 - PI / 4.0);
+    let reach = fillet * (10.0 - 3.0 * PI) / (3.0 * (4.0 - PI));
+
+    2.0 * PI * (corner_radius + reach) * area
+}
+
+#[test]
+fn a_turned_part_with_a_fillet_and_a_ball_end_exported_as_stl_comes_back_with_a_torus_and_a_sphere()
+{
+    let point = Point2::new;
+    let part = revolved(&[
+        ProfileCurve::line(0, point(0.0, 0.0), point(10.0, 0.0)),
+        ProfileCurve::line(1, point(10.0, 0.0), point(10.0, 6.0)),
+        ProfileCurve::line(2, point(10.0, 6.0), point(6.0, 6.0)),
+        ProfileCurve::arc(3, point(6.0, 8.0), point(4.0, 8.0), point(6.0, 6.0)),
+        ProfileCurve::line(4, point(4.0, 8.0), point(4.0, 16.0)),
+        ProfileCurve::arc(5, point(0.0, 16.0), point(4.0, 16.0), point(0.0, 20.0)),
+        ProfileCurve::line(6, point(0.0, 20.0), point(0.0, 0.0)),
+    ]);
+
+    let imported = exported_and_read_back(&part);
+    let solid = only(&imported);
+
+    let radii = round_faces(solid);
+    let balls = sphere_faces(solid);
+    let fillets = torus_faces(solid);
+    let exact = PI * 100.0 * 6.0 + PI * 16.0 * 10.0 + spandrel(4.0, 2.0) + 2.0 / 3.0 * PI * 64.0;
+
+    assert_eq!(solid.faces().count(), 6, "{:?}", imported.notes);
+    assert_eq!(radii.len(), 2);
+    assert!((radii[0] - 4.0).abs() < 1e-3 && (radii[1] - 10.0).abs() < 1e-3);
+    assert_eq!(balls.len(), 1);
+    assert!((balls[0] - 4.0).abs() < 1e-3, "{balls:?}");
+    assert_eq!(fillets.len(), 1);
+    assert!(
+        (fillets[0].0 - 6.0).abs() < 1e-3 && (fillets[0].1 - 2.0).abs() < 1e-3,
+        "{fillets:?}"
+    );
+    assert!((volume(solid) - exact).abs() < 0.05);
+    assert!(
+        imported.notes.iter().any(|note| note.starts_with(
+            "4 round faces were rebuilt as 2 exact cylinders, 1 exact sphere and 1 exact torus"
+        )),
+        "{:?}",
+        imported.notes
+    );
+}
+
+#[test]
+fn an_stl_pin_with_a_round_end_comes_in_with_an_exact_sphere_and_says_so() {
+    let mut profile = vec![(0.0, 0.0), (3.0, 0.0)];
+
+    profile.extend((0..=8).map(|piece| {
+        let (sin, cos) = (FRAC_PI_2 * f64::from(piece) / 8.0).sin_cos();
+
+        (if piece == 8 { 0.0 } else { 3.0 * cos }, 20.0 + 3.0 * sin)
+    }));
+
+    let imported = parse_mesh(&lathe(&profile, 48), MeshFormat::Stl, "pin.stl", "pin").unwrap();
+    let solid = only(&imported);
+
+    assert_eq!(solid.faces().count(), 3);
+    assert_eq!(round_faces(solid).len(), 1);
+    assert_eq!(sphere_faces(solid).len(), 1);
+    assert!((volume(solid) - (PI * 9.0 * 20.0 + 2.0 / 3.0 * PI * 27.0)).abs() < 0.05);
+    assert!(
+        imported.notes.iter().any(|note| note
+            .starts_with("2 round faces were rebuilt as 1 exact cylinder and 1 exact sphere")),
+        "{:?}",
+        imported.notes
+    );
 }

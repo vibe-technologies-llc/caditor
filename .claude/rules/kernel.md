@@ -390,45 +390,80 @@ paths:
   Cramer's rule lost a ten-thousandth of the coordinates to cancellation, so a slanted rod's caps
   never joined (`a_rod_lying_on_a_slant_becomes_one_round_face_between_two_flat_caps`).
 - `FaceFitting::Rounds` (mesh import; the STEP reader's facet fallback takes `Flat`) also
-  rebuilds cylinders and cones (`faceted/round.rs`, least squares in `round_fit.rs`, where a
-  `RoundFit` is an axis, a radius at its origin and a slope, zero for a cylinder). The tolerance
+  rebuilds cylinders, cones, tori and spheres (`faceted/round.rs`, least squares in
+  `round_fit.rs`, meeting circles in `meridian.rs`). A `RoundFit` is an axis, a radius at its
+  origin and a slope (zero for a cylinder), or for a torus or sphere a tube radius about the
+  circle of that radius (zero for a sphere) in the plane through its origin. The tolerance
   (`FacetedSolids::fit_tolerance`) is a thousandth of the median edge length, at most 0.05 mm and
-  at least the coordinate noise. Cylinders are grown first from every planar region, then cones
-  from the regions left, so a cone never takes a cylinder's facets. Edge-joined regions turning at
-  most 30.5° from the one they join are grown while every corner stays within the tolerance of one
-  surface and every normal within 5° of the angle the surface's normals make with its axis (square
-  for a cylinder). A cylinder's axis comes first from the normals (the direction they spread least
-  along), then a five-parameter Gauss-Newton fit, refitted per candidate up to 16 regions and then
-  on each quarter's growth. A cone's axis is the normal of the plane through its normals' tips
-  (they all make one angle with it), its centre from an algebraic fit with the radius squared
-  quadratic in height and its radius and slope from a line through radius against height, then a
-  six-parameter fit; a cone takes the smoothest turn first while its fit is undetermined, stays
-  undetermined through up to 8 regions while no sane fit holds, refits before refusing a candidate
-  and offers its refused candidates once more each time it has grown, since its fit over a narrow
-  arc is far less certain than a cylinder's. A region spanning under 60° round its axis stays
-  faceted, and a 30° turn limit keeps octagons and cubes flat (for a cone, measured round its
-  axis, since its facets' normals turn less than their sides). A cone must change radius by more
-  than the tolerance, its normals lie at least 10° off its axis (a near-plane fit of a few noisy
-  facets is no cone), and no corner lie past its apex. A cylinder is built only when its boundary
-  is two whole rims (a ring) or one loop alternating rims and rulings, a cone only as a ring; every
-  neighbour is a joined plane square to or along its axis or, across a whole rim, a recognised
-  cylinder or cone about an axis within 5° of its own, no corner shared by a third face. A round
-  whose coaxial neighbour is not itself classified is dropped with it. Then the rim planes of
-  rounds sharing one, or joined across a rim, get one direction (an area-weighted mean), planes
-  along an axis are turned square to it, and a plane within the tolerance of tangent fixes the
-  circle (the fit constrained by tangent planes already fixed) or is moved onto it, each refused if
-  a corner would leave the tolerance. A lone cylinder is settled as a circle in that direction;
-  rounds joined across rims share one axis line, fitted together (one centre, a radius per round
-  and a slope per cone), and stand or fall together. Where two meet, the circle at the height where
-  their radii agree is their shared rim, refused if a corner on it lies more than twice the
-  tolerance away. A ring gets a seam at its lowest vertex, or at a vertex a round joined to it has
-  already placed, carried along a ruling to the nearest unplaced vertex of the other rim, so a
-  shared rim keeps one vertex when both seams meet it; a patch is framed from the middle of its
+  at least the coordinate noise. Tori are grown first from every planar region, then spheres, then
+  cylinders, then cones, each from the regions left: any single row of facets round a surface of
+  revolution has its corners on two circles, so it fits a cylinder or cone exactly and a sphere
+  too, and a narrow strip from a sphere's pole fits a cylinder within the tolerance; a doubly
+  curved face has to claim its rows first. Edge-joined regions turning at most 30.5° from the one
+  they join are grown while every corner stays within the tolerance of one surface and every
+  normal within 5° of the angle the surface's normals make with its axis (square for a cylinder,
+  of the surface's own normal for a torus or sphere). A cylinder's axis comes first from the
+  normals (the direction they spread least along), then a five-parameter Gauss-Newton fit,
+  refitted per candidate up to 16 regions and then on each quarter's growth. A cone's axis is the
+  normal of the plane through its normals' tips (they all make one angle with it), its centre from
+  an algebraic fit with the radius squared quadratic in height and its radius and slope from a
+  line through radius against height, then a six-parameter fit; a cone takes the smoothest turn
+  first while its fit is undetermined, stays undetermined through up to 8 regions while no sane
+  fit holds, refits before refusing a candidate and offers its refused candidates once more each
+  time it has grown, since its fit over a narrow arc is far less certain than a cylinder's. A
+  region spanning under 60° round its axis stays faceted, and a 30° turn limit keeps octagons and
+  cubes flat (for a cone, measured round its axis, since its facets' normals turn less than their
+  sides). A cone must change radius by more than the tolerance, its normals lie at least 10° off
+  its axis (a near-plane fit of a few noisy facets is no cone), and no corner lie past its apex.
+- A torus or sphere is only tried on at least 4 regions whose normals are doubly curved: their
+  tips lie at least four thousandths off the one circle best through them, which any band of
+  facets round a surface of revolution meets (its normals all make one angle with the axis). It
+  is tried every second region while undetermined (up to 8, grown breadth first), with the cone's
+  patience while under 64 regions, and the point list is copied only for a refit. A torus axis is
+  tried from the two largest joined planes beside it and from the line meeting every facet normal
+  line (the smallest eigenvector of their Plücker condition, by inverse iteration); given an axis,
+  the centre is the point the projected normal lines pass nearest, the tube an algebraic circle
+  through radius against height, then a seven-parameter fit. A torus whose ring radius is within
+  the tolerance or whose corners a sphere holds (refined from its centre or from the normal lines)
+  is no torus, and a torus growth reaching a patch a sphere holds is abandoned, so the sphere pass
+  takes it; a spindle torus keeps to its outer side. A sphere's centre is the point nearest its
+  facet normal lines, then a four-parameter fit; its axis comes from its boundary loops, each a
+  flat circle whose plane's normal passes within twice the tolerance of the centre, all parallel
+  (a whole ball, with none, takes Z). A facet's normal may stray from the surface's at its
+  centroid by 5° plus the tilt its corners allow (the sagitta across its longest span over its
+  height, so the slivers of a tessellated pole pass), and no facet spans more than 30.5° round
+  the axis unless it surrounds it. A torus or sphere needs at least 12 regions; the regions of a
+  growth that ends without one are not seeds again for that kind.
+- A cylinder is built only when its boundary is two whole rims (a ring) or one loop alternating
+  rims and rulings; a cone or torus only as a ring; a sphere as a ring, a cap (one rim, closing at
+  a pole on its axis) or a whole ball. Every neighbour is a joined plane square to or along its
+  axis or, across a whole rim, a recognised round about an axis within 5° of its own, no corner
+  shared by a third face. A round whose coaxial neighbour is not itself classified is dropped with
+  it. Then the rim planes of rounds sharing one, or joined across a rim, get one direction (an
+  area-weighted mean; the rounds' axes when the group has no rim plane, a capsule), planes along
+  an axis are turned square to it, and a plane within the tolerance of tangent fixes the circle
+  (the fit constrained by tangent planes already fixed) or is moved onto it, each refused if a
+  corner would leave the tolerance. A lone cylinder is settled as a circle in that direction;
+  other rounds joined across rims share one axis line, fitted together (one centre, a radius per
+  cylinder, a radius and slope per cone, a height and radius per sphere, a ring radius, height and
+  tube per torus), and stand or fall together. A torus within twice the tolerance of tangent to a
+  rim plane, or a torus or sphere to a cylinder or cone across a rim, after that fit, is fitted
+  again with each such tangency an equality (Lagrange multipliers), so a fillet meets its
+  neighbours exactly. Where two meet in the meridian half-plane (`meridian::meet`), lines meet
+  where their radii agree, and an arc meets a line, a level or another arc at the crossing
+  nearest the rim's corners, or at the foot of its centre when it misses by under a tenth of
+  `LINEAR_RESOLUTION` (a tangency fitted exactly); refused if a corner on it lies more than twice
+  the tolerance away. A ring gets a seam at its
+  lowest vertex, or at a vertex a round joined to it has already placed, carried to the nearest
+  unplaced vertex of the other rim (along a ruling, or for a torus or sphere along the meridian
+  arc of its tube that covers the face's corners), so a shared rim keeps one vertex when both
+  seams meet it; a cap's seam runs from a rim vertex to a pole vertex and a ball's from pole to
+  pole, each used twice by its face as `revolve` does. A patch is framed from the middle of its
   span so it never crosses the frame's seam. Corners go where the ruling in the line plane meets
-  the rim plane; rims become circle edges (of the cone's radius at the rim's height), rulings line
-  edges. A round whose region fails assembly or validation (blamed faces and their round
-  neighbours, every round when no blame reaches one) is left faceted and the shell rebuilt, counted
-  in `unbuilt_rounds` with those grown but not built; `cylinders` and `cones` count those built.
+  the rim plane; rims become circle edges, rulings line edges. A round whose region fails
+  assembly or validation (blamed faces and their round neighbours, every round when no blame
+  reaches one) is left faceted and the shell rebuilt, counted in `unbuilt_rounds` with those grown
+  but not built; `cylinders`, `cones`, `spheres` and `tori` count those built.
 
 ## Measuring (`measure/`)
 

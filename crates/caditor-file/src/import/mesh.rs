@@ -179,30 +179,39 @@ fn round_notes(built: &FacetedSolids) -> Vec<String> {
     let within = millimetres(built.fit_tolerance);
     let mut notes = Vec::new();
 
-    match (built.cylinders, built.cones) {
-        (0, 0) => {}
-        (1, 0) => notes.push(format!(
-            "1 round face was rebuilt as an exact cylinder, its corners lying within {within} \
-             of it."
+    let kinds: Vec<(usize, &str, &str)> = [
+        (built.cylinders, "exact cylinder", "exact cylinders"),
+        (built.cones, "exact cone", "exact cones"),
+        (built.spheres, "exact sphere", "exact spheres"),
+        (built.tori, "exact torus", "exact tori"),
+    ]
+    .into_iter()
+    .filter(|(count, _, _)| *count > 0)
+    .collect();
+    let total: usize = kinds.iter().map(|(count, _, _)| count).sum();
+
+    match kinds.as_slice() {
+        [] => {}
+        [(1, one, _)] => notes.push(format!(
+            "1 round face was rebuilt as an {one}, its corners lying within {within} of it."
         )),
-        (0, 1) => notes.push(format!(
-            "1 round face was rebuilt as an exact cone, its corners lying within {within} of it."
+        [(many, _, plural)] => notes.push(format!(
+            "{many} round faces were rebuilt as {plural}, their corners lying within {within} \
+             of them."
         )),
-        (many, 0) => notes.push(format!(
-            "{many} round faces were rebuilt as exact cylinders, their corners lying within \
-             {within} of them."
-        )),
-        (0, many) => notes.push(format!(
-            "{many} round faces were rebuilt as exact cones, their corners lying within \
-             {within} of them."
-        )),
-        (cylinders, cones) => notes.push(format!(
-            "{} round faces were rebuilt as {} and {}, their corners lying within {within} of \
-             them.",
-            cylinders + cones,
-            counted(cylinders, "exact cylinder", "exact cylinders"),
-            counted(cones, "exact cone", "exact cones"),
-        )),
+        [rest @ .., (last, one, many)] => {
+            let listed: Vec<String> = rest
+                .iter()
+                .map(|(count, one, many)| counted(*count, one, many))
+                .collect();
+
+            notes.push(format!(
+                "{total} round faces were rebuilt as {} and {}, their corners lying within \
+                 {within} of them.",
+                listed.join(", "),
+                counted(*last, one, many),
+            ));
+        }
     }
     match built.unbuilt_rounds {
         0 => {}

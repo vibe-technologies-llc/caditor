@@ -48,9 +48,13 @@ chamfer round a hole or a boss, a tapered pin) come back as true cylinders and c
 facets lie on one within a tolerance taken from the mesh itself (a thousandth of its typical edge
 length, at most 0.05 mm) and meet flat faces square to or along it, or all the way round another
 such face about the same axis (a countersink above its hole), so a hole's rim takes a fillet and
-the hole its axis; the report says how many of each and within what. Other curved areas, round
-strips spanning less than a sixth of a turn, cones that do not go all the way round, pointed tips
-and round faces cut by a slanted face keep their facets. 3MF files state their unit;
+the hole its axis. On turned shapes, fillets rounding the edge between a boss and its plate or
+across a boss's top edge come back as true tori, and ball ends, domes and whole balls as true
+spheres, closing at a point on the axis where they end in one; each goes all the way round and
+meets the flat or round faces beside it on circles. The report says how many of each kind and
+within what. Other curved areas, round strips spanning less than a sixth of a turn, cones,
+spheres and tori that do not go all the way round, pointed tips and round faces cut by a slanted
+face keep their facets. 3MF files state their unit;
 STL and OBJ files carry none, so they are read as millimetres unless the size is implausible for
 that (a part 0.05 across, say, is far more likely to be in metres than a twentieth of a
 millimetre, and one tens of thousands across more likely in micrometres). Then a dialog asks

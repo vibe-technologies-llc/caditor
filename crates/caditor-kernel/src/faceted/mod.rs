@@ -2,8 +2,11 @@
 mod cone_tests;
 #[cfg(test)]
 mod cylinder_tests;
+mod meridian;
 mod round;
 mod round_fit;
+#[cfg(test)]
+mod sphere_tests;
 #[cfg(test)]
 mod tests;
 
@@ -16,7 +19,7 @@ use caditor_geometry::{Aabb, Maths, Plane, Point2, Point3, Vector3, larger};
 use thiserror::Error;
 
 use self::{
-    round::{Round, Rounded, fit_tolerance, junction, rounded, wrapped},
+    round::{Round, Rounded, Seam, fit_tolerance, meet_circle, plane_circle, rounded, wrapped},
     round_fit::Form,
 };
 use crate::{
@@ -84,6 +87,8 @@ pub struct FacetedSolids {
     pub sources: Vec<Vec<Vec<usize>>>,
     pub cylinders: usize,
     pub cones: usize,
+    pub spheres: usize,
+    pub tori: usize,
     pub unbuilt_rounds: usize,
     pub fit_tolerance: f64,
 }
@@ -174,6 +179,8 @@ fn faceted_welded(
     let mut faces = 0usize;
     let mut cylinders = 0usize;
     let mut cones = 0usize;
+    let mut spheres = 0usize;
+    let mut tori = 0usize;
     let mut unbuilt_rounds = 0usize;
 
     for shell in &shells {
@@ -185,6 +192,8 @@ fn faceted_welded(
         faces += built.faces;
         cylinders += built.cylinders;
         cones += built.cones;
+        spheres += built.spheres;
+        tori += built.tori;
         unbuilt_rounds += built.unbuilt_rounds;
         if built.kept_triangles {
             repairs.kept_triangles += 1;
@@ -199,6 +208,8 @@ fn faceted_welded(
         sources: face_sources,
         cylinders,
         cones,
+        spheres,
+        tori,
         unbuilt_rounds,
         fit_tolerance: round_tolerance.unwrap_or(0.0),
     })
@@ -841,6 +852,8 @@ struct Built {
     kept_triangles: bool,
     cylinders: usize,
     cones: usize,
+    spheres: usize,
+    tori: usize,
     unbuilt_rounds: usize,
 }
 
@@ -997,6 +1010,8 @@ fn shell_solid(
                     kept_triangles: keeping_triangles,
                     cylinders: layout.rounds(Form::Cylinder),
                     cones: layout.rounds(Form::Cone),
+                    spheres: layout.rounds(Form::Sphere),
+                    tori: layout.rounds(Form::Torus),
                     unbuilt_rounds: unbuilt + refused_rounds,
                 });
             }
@@ -1340,20 +1355,16 @@ impl Assembler<'_> {
         let from = self.vertex(start).ok()?;
         let to = self.vertex(end).ok()?;
         let axis = round.frame.normal();
+        let near = point(self.positions, start);
 
         let (center, radius) = match &self.layout.regions.get(rim_region)?.fit {
             Fit::Plane { normal, offset } => {
-                let along = normal.dot(axis);
-
-                if along.abs() <= 0.5 {
+                if normal.dot(axis).abs() <= 0.5 {
                     return self.builder.line_edge(from, to).ok();
                 }
-
-                let up = (offset - normal.dot(round.frame.origin())) / along;
-
-                (round.frame.origin() + axis * up, round.fit().radius_at(up))
+                plane_circle(&round.fit(), (*normal, *offset), near)?
             }
-            Fit::Round(other) => junction(&round.fit(), &other.fit())?,
+            Fit::Round(other) => meet_circle(&round.fit(), &other.fit(), near)?,
         };
         let angle = |frame: &Plane, vertex: usize| {
             let local = frame.to_local(point(self.positions, vertex));
@@ -1588,8 +1599,15 @@ fn round_face(
         .builder
         .face(shell, surface, round.sense)
         .map_err(Assembly::build)?;
+    let chained = |assembler: &mut Assembler, chains: &[&Chain]| {
+        chains
+            .iter()
+            .map(|chain| assembler.chain_edge(chain, index))
+            .collect::<Result<Vec<_>, _>>()
+    };
+
     let coedges = match (round.seam, loops) {
-        (Some([low, high]), [one, other]) => {
+        (Some(Seam::Rims([low, high])), [one, other]) => {
             let (first, second) = match (from_vertex(one, low), from_vertex(other, high)) {
                 (Some(first), Some(second)) => (first, second),
                 _ => match (from_vertex(other, low), from_vertex(one, high)) {
@@ -1598,21 +1616,12 @@ fn round_face(
                 },
             };
 
-            let rim_low = first
-                .iter()
-                .map(|chain| assembler.chain_edge(chain, index))
-                .collect::<Result<Vec<_>, _>>()?;
-            let rim_high = second
-                .iter()
-                .map(|chain| assembler.chain_edge(chain, index))
-                .collect::<Result<Vec<_>, _>>()?;
+            let rim_low = chained(assembler, &first)?;
+            let rim_high = chained(assembler, &second)?;
             let from = assembler.vertex(low).map_err(|_| failed())?;
             let to = assembler.vertex(high).map_err(|_| failed())?;
 
-            let seam = assembler
-                .builder
-                .line_edge(from, to)
-                .map_err(|_| failed())?;
+            let seam = seam_edge(assembler, round, from, to).ok_or_else(failed)?;
 
             rim_low
                 .into_iter()
@@ -1620,6 +1629,28 @@ fn round_face(
                 .chain(rim_high)
                 .chain([(seam, Sense::Reversed)])
                 .collect()
+        }
+        (Some(Seam::Pole { rim, pole }), [single]) => {
+            let chains = from_vertex(single, rim).ok_or_else(failed)?;
+
+            let around = chained(assembler, &chains)?;
+            let from = assembler.vertex(rim).map_err(|_| failed())?;
+            let to = assembler.builder.vertex(pole).map_err(Assembly::build)?;
+
+            let seam = seam_edge(assembler, round, from, to).ok_or_else(failed)?;
+
+            around
+                .into_iter()
+                .chain([(seam, Sense::Same), (seam, Sense::Reversed)])
+                .collect()
+        }
+        (Some(Seam::Poles([south, north])), []) => {
+            let from = assembler.builder.vertex(south).map_err(Assembly::build)?;
+            let to = assembler.builder.vertex(north).map_err(Assembly::build)?;
+
+            let seam = seam_edge(assembler, round, from, to).ok_or_else(failed)?;
+
+            vec![(seam, Sense::Same), (seam, Sense::Reversed)]
         }
         (None, [single]) => single
             .iter()
@@ -1633,6 +1664,25 @@ fn round_face(
         .add_loop(face, &coedges)
         .map_err(|_| failed())?;
     Ok(())
+}
+
+fn seam_edge(
+    assembler: &mut Assembler,
+    round: &Round,
+    from: VertexId,
+    to: VertexId,
+) -> Option<EdgeId> {
+    if !round.form.is_arc() {
+        return assembler.builder.line_edge(from, to).ok();
+    }
+
+    let start = assembler.builder.vertex_point(from)?;
+    let (circle, interval) = round.meridian_arc(start)?;
+
+    assembler
+        .builder
+        .edge(circle.into(), interval, from, to)
+        .ok()
 }
 
 fn from_vertex(chains: &[Chain], vertex: usize) -> Option<Vec<&Chain>> {
