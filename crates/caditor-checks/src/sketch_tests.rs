@@ -522,3 +522,9 @@ fn a_point_held_on_the_tip_an_open_control_spline_turns_back_at_stays_put_when_s
 fn a_polygon_with_a_side_of_no_length_tangent_to_a_circle_stays_put_when_solved_again() {
     replay_case(303229, |_, input| graded_stays_put(input));
 }
+
+#[test]
+fn a_fit_spline_tangent_to_a_control_spline_collapsed_onto_its_point_stays_put_when_solved_again() {
+    replay_case(169038, |_, input| stays_put(input));
+    replay_case(169038, |_, input| graded_stays_put(input));
+}

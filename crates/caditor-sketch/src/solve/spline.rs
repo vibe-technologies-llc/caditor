@@ -26,7 +26,7 @@ use crate::{
 const SAMPLES_PER_SPAN: usize = 16;
 const POLYGON_DEGREE: usize = 1;
 const REFINEMENTS: usize = 32;
-const TIE: f64 = 1e-9;
+pub(super) const TIE: f64 = 1e-9;
 const SETTLED_AT_END: f64 = 1e-9;
 const ROUNDING_STEP: f64 = 1e-12;
 const MULTIPLICITY_SLACK: f64 = 0.25;

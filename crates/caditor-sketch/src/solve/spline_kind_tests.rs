@@ -865,6 +865,57 @@ fn a_polygon_spline_with_a_side_of_no_length_touches_a_circle_inside_a_side_and_
 }
 
 #[test]
+fn a_fit_spline_twice_on_a_collapsed_control_spline_stays_tangent_where_it_was_turned() {
+    let mut sketch = Sketch::new(Plane::XY);
+
+    let collapsed_at = sketch.add_point(Point2::new(-9.4999, -1.499999));
+    let collapsed = sketch
+        .insert(Entity::Spline {
+            points: vec![collapsed_at, collapsed_at],
+            kind: SplineKind::Control { closed: false },
+        })
+        .unwrap();
+    let [held, middle, last] = [
+        Point2::new(-1.50002, -12.0),
+        Point2::new(8.500001, 11.499999),
+        Point2::new(9.0, -5.000001),
+    ]
+    .map(|position| sketch.add_point(position));
+
+    let fit = sketch
+        .insert(Entity::Spline {
+            points: vec![held, collapsed_at, middle, last],
+            kind: SplineKind::Fit {
+                closed: false,
+                spacing: FitSpacing::Even,
+            },
+        })
+        .unwrap();
+
+    for constraint in [
+        Constraint::Symmetric {
+            first: EntityId::ORIGIN,
+            second: last,
+            about: EntityId::VERTICAL_AXIS,
+        },
+        Constraint::Coincident(held, collapsed),
+        Constraint::Tangent(fit, collapsed),
+    ] {
+        sketch.add_constraint(constraint).unwrap();
+    }
+
+    let (solved, again) = solved_twice(&sketch);
+
+    let geometry = &solved.geometry;
+    let contact = geometry.point(collapsed_at).unwrap();
+    let [turned, _] = geometry.spline(fit).unwrap().derivatives(1.0 / 3.0);
+
+    assert!(geometry.point(held).unwrap().distance(contact) < EXACT);
+    assert!(turned.normalize().y.abs() < EXACT);
+    assert!(shift_between(geometry, &again.geometry) < EXACT);
+}
+
+#[test]
 fn a_point_held_on_the_tip_of_a_control_spline_running_out_and_back_stays_put_when_solved_again() {
     let mut sketch = Sketch::new(Plane::XY);
 

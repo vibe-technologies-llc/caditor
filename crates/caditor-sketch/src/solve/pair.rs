@@ -10,7 +10,7 @@ use crate::{
     sketch::{Sketch, SketchError},
     solve::{
         equation::{CurveHandle, Form, fallback_direction},
-        spline::SplineEnd,
+        spline::{SplineEnd, TIE},
         system::{Joints, System},
     },
 };
@@ -62,6 +62,10 @@ impl Course {
         self.at(parameter).1
     }
 
+    fn wraps(&self) -> bool {
+        matches!(self, Self::Ellipse(_))
+    }
+
     fn settle(&self, parameter: f64) -> f64 {
         match self {
             Self::Spline(_) => parameter.clamp(0.0, 1.0),
@@ -94,15 +98,145 @@ impl Course {
 pub(crate) fn closest_pair(first: &Course, second: &Course) -> (f64, f64) {
     let (ones, others) = (first.samples(), second.samples());
 
-    let rough = ones
-        .iter()
-        .flat_map(|one| others.iter().map(move |other| (*one, *other)))
-        .min_by(|a, b| {
-            a.0.1
-                .distance_squared(a.1.1)
-                .total_cmp(&b.0.1.distance_squared(b.1.1))
+    let size = extent(ones.iter().chain(&others).map(|(_, point)| *point));
+    let grid = Grid {
+        gaps: ones
+            .iter()
+            .flat_map(|(_, one)| others.iter().map(|(_, other)| one.distance_squared(*other)))
+            .collect(),
+        rows: ones.len(),
+        columns: others.len(),
+        wraps: (first.wraps(), second.wraps()),
+    };
+
+    let contacts: Vec<Contact> = grid
+        .lowest()
+        .filter_map(|(row, column)| Some((ones.get(row)?.0, others.get(column)?.0)))
+        .map(|rough| {
+            let pair = refined_pair(first, second, rough);
+            Contact::of(first, second, pair, size)
         })
-        .map_or((0.0, 0.0), |((one, _), (other, _))| (one, other));
+        .collect();
+    let nearest = contacts
+        .iter()
+        .map(|contact| contact.distance)
+        .fold(f64::INFINITY, f64::min);
+
+    contacts
+        .into_iter()
+        .filter(|contact| contact.distance <= nearest + TIE * size)
+        .min_by(|a, b| {
+            a.sine
+                .total_cmp(&b.sine)
+                .then(a.distance.total_cmp(&b.distance))
+        })
+        .map_or((0.0, 0.0), |contact| contact.pair)
+}
+
+struct Grid {
+    gaps: Vec<f64>,
+    rows: usize,
+    columns: usize,
+    wraps: (bool, bool),
+}
+
+impl Grid {
+    fn lowest(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
+        (0..self.rows)
+            .flat_map(|row| (0..self.columns).map(move |column| (row, column)))
+            .filter(|&cell| self.is_lowest(cell))
+    }
+
+    fn is_lowest(&self, (row, column): (usize, usize)) -> bool {
+        let index = row * self.columns + column;
+        let Some(gap) = self.gaps.get(index).copied() else {
+            return false;
+        };
+
+        NEIGHBOURS.iter().all(|&(down, across)| {
+            let neighbour = Self::step(row, down, self.rows, self.wraps.0)
+                .zip(Self::step(column, across, self.columns, self.wraps.1))
+                .map(|(row, column)| row * self.columns + column)
+                .filter(|neighbour| *neighbour != index);
+            let Some(neighbour) = neighbour else {
+                return true;
+            };
+            let Some(other) = self.gaps.get(neighbour).copied() else {
+                return true;
+            };
+
+            if neighbour < index {
+                gap < other
+            } else {
+                gap <= other
+            }
+        })
+    }
+
+    fn step(at: usize, by: isize, count: usize, wraps: bool) -> Option<usize> {
+        let moved = at.checked_add_signed(by);
+
+        if wraps {
+            Some(moved.unwrap_or(count.saturating_sub(1)) % count.max(1))
+        } else {
+            moved.filter(|moved| *moved < count)
+        }
+    }
+}
+
+const NEIGHBOURS: [(isize, isize); 8] = [
+    (-1, -1),
+    (-1, 0),
+    (-1, 1),
+    (0, -1),
+    (0, 1),
+    (1, -1),
+    (1, 0),
+    (1, 1),
+];
+
+struct Contact {
+    pair: (f64, f64),
+    distance: f64,
+    sine: f64,
+}
+
+impl Contact {
+    fn of(first: &Course, second: &Course, pair: (f64, f64), size: f64) -> Self {
+        let heading = |course: &Course, parameter: f64| {
+            let (_, tangent, bend) = course.at(parameter);
+            [tangent, bend]
+                .into_iter()
+                .find(|direction| direction.length() > TIE * size)
+                .and_then(Vector2::try_normalize)
+                .unwrap_or(Vector2::X)
+        };
+
+        Self {
+            pair,
+            distance: first.point_at(pair.0).distance(second.point_at(pair.1)),
+            sine: heading(first, pair.0)
+                .perp_dot(heading(second, pair.1))
+                .abs(),
+        }
+    }
+}
+
+fn extent(points: impl Iterator<Item = Point2>) -> f64 {
+    let (low, high) = points.fold(
+        (
+            Point2::splat(f64::INFINITY),
+            Point2::splat(f64::NEG_INFINITY),
+        ),
+        |(low, high), point| (low.min(point), high.max(point)),
+    );
+
+    let diagonal = low.distance(high);
+
+    if diagonal.is_finite() { diagonal } else { 0.0 }
+}
+
+fn refined_pair(first: &Course, second: &Course, rough: (f64, f64)) -> (f64, f64) {
     let (mut one, mut other) = rough;
 
     for _ in 0..REFINEMENTS {
@@ -120,14 +254,18 @@ pub(crate) fn closest_pair(first: &Course, second: &Course) -> (f64, f64) {
         );
         let determinant = hessian.0 * hessian.2 - hessian.1 * hessian.1;
 
-        if !(determinant.is_finite() && determinant.abs() > f64::EPSILON) {
+        let step = if determinant.is_finite() && determinant.abs() > f64::EPSILON {
+            (
+                (hessian.2 * gradient.0 - hessian.1 * gradient.1) / determinant,
+                (hessian.0 * gradient.1 - hessian.1 * gradient.0) / determinant,
+            )
+        } else if let Some(alone) = lone_step(gradient.0, hessian.0, along, other_along) {
+            (alone, 0.0)
+        } else if let Some(alone) = lone_step(gradient.1, hessian.2, other_along, along) {
+            (0.0, alone)
+        } else {
             break;
-        }
-
-        let step = (
-            (hessian.2 * gradient.0 - hessian.1 * gradient.1) / determinant,
-            (hessian.0 * gradient.1 - hessian.1 * gradient.0) / determinant,
-        );
+        };
         let next = (first.settle(one - step.0), second.settle(other - step.1));
         let moved = step.0.abs() + step.1.abs();
 
@@ -143,6 +281,13 @@ pub(crate) fn closest_pair(first: &Course, second: &Course) -> (f64, f64) {
     } else {
         rough
     }
+}
+
+fn lone_step(slope: f64, curving: f64, along: Vector2, still: Vector2) -> Option<f64> {
+    let stands_still = still.length_squared() <= f64::EPSILON * along.length_squared();
+    let step = slope / curving;
+
+    (stands_still && curving > 0.0 && step.is_finite()).then_some(step)
 }
 
 pub(crate) fn curve_pair_gap(

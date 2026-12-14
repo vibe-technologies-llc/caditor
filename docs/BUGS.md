@@ -211,18 +211,6 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   which the re-measurement accepts, and the second solve starts its contact there. In the worst
   cases the first solve also stops with the interpolation rows at the tolerance (1.5e-10), which
   leaves the solved curve 1e-7 mm from the drawn one.
-- [low · hard] An open evenly spaced fit spline through `[p, a, b, c]`, `p` held on a control
-  spline of one point twice (`[a, a]`) so that it lands on `a`, and the fit spline tangent to that
-  collapsed spline, moves by 0.24 mm when solved again from its own result (seed 169038 of
-  `a_solved_sketch_does_not_move_when_solved_again` and of
-  `a_solved_sketch_of_splines_of_chosen_degrees_does_not_move_when_solved_again`, the first failure
-  of either up to 255,651 cases, so `CADITOR_CASES` stays under it). The fit spline passes through
-  `a` twice, at parameters 0 and 1/3: the first solve's contact starts near 1/3 and turns the
-  spline's tangent there along the collapsed spline's fallback direction, while solved again the
-  sample pairs at 0 lie exactly on `a` and win, and the tangent there was never turned. Starting at
-  the already-tangent contact takes candidates from every local minimum of the sample pairs, not
-  only the nearest, and a pair refinement that moves one parameter alone where the other curve has
-  no tangent (`closest_pair` stops on the singular Hessian).
 
 ## STEP import
 

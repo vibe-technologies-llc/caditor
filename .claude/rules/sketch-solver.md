@@ -361,9 +361,19 @@ paths:
   hidden controls bunch beside coincident fit points) the tangent vanishes and the tip is a
   stationary point of the distance whichever way its arms point, while its direction is rounding
   noise or the arms' and no solve could hold it.
-- Two curves sharing no point take a parameter on each (`pair::closest_pair` over `pair::Course`:
-  nearest pair of samples refined by Newton on the squared distance; `System::pair_parameter_start`,
-  in the constraint's order). Tangent: `Form::CurvesMeet` along x and y plus `Form::CurvesAlong`.
+- Two curves sharing no point take a parameter on each (`pair::closest_pair` over `pair::Course`,
+  `System::pair_parameter_start`, in the constraint's order). Every local minimum of the sample
+  pairs' distances (`Grid::lowest`, a level stretch counted once, an ellipse's samples wrapping) is
+  refined by Newton on the squared distance (its sample kept where that went farther), and
+  among the refined pairs within `TIE` of the nearest the one whose directions (tangent, else second
+  derivative, else x) are most nearly parallel wins: the contact already tangent. Where one curve
+  has no tangent (a control spline through one point twice) the Hessian is singular, so the step
+  moves the other parameter alone (`lone_step`) onto the closest point of its curve. A fit spline
+  through `[p, a, b, c]` with `p` held on such a spline at `a` meets it at parameters 0 and 1/3; the
+  first solve turned it along the collapsed spline's fallback at 1/3, and solved again the nearest
+  sample pair (exactly on `a` at 0) won and was turned in its stead, moving the spline 0.24 mm,
+  while the samples beside 1/3 stayed off `a` when refinement stopped on the singular Hessian.
+  Tangent: `Form::CurvesMeet` along x and y plus `Form::CurvesAlong`.
   Distance: `Form::CurvesFoot` (second curve's point square to the first's tangent),
   `Form::CurvesGap` (along the first's normal at the value, on the starting side) and `CurvesAlong`.
   Three equations for two parameters either way. Where they share a point a tangent needs no

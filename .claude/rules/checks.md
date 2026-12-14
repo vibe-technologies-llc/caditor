@@ -52,9 +52,9 @@ and a new `Edit` or `FeatureKind` fails to compile in one place (`ci.md`).
   from its own result, and the second solve moves no point or radius by more than `LARGEST_SHIFT`
   (a micrometre; centripetal respacing leaves tens of nanometres). Sketches with control points
   within a micrometre of each other are skipped, since a one-point spline has no side or tangent.
-  The seeds beyond which these still fail are in `docs/BUGS.md`, so `CADITOR_CASES` stays under
-  them. `regraded` gives those sketches splines of random degrees, open and closed, after they are drawn (so the
-  pinned seeds keep their meaning), and a solved one must stay put too; one test holds
+  A seed on which these still fail goes into `docs/BUGS.md`, so `CADITOR_CASES` stays under it.
+  `regraded` gives those sketches splines of random degrees, open and closed, after they are drawn
+  (so the pinned seeds keep their meaning), and a solved one must stay put too; one test holds
   `caditor_sketch::MAX_DEGREE` equal to the kernel's `MAX_SPLINE_DEGREE`.
 - `sketch.rs` draws each span of a knotted spline from eight bytes and keeps a valid draw to one of
   53 binades below 2 (`knot_span`: its mantissa kept, its exponent taken modulo
