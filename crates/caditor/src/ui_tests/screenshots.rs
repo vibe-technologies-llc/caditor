@@ -54,6 +54,7 @@ use crate::{
 const OUTPUT: &str = "CADITOR_SCREENSHOTS";
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const SAMPLES: u32 = 4;
+const CLOSING_ESCAPES: usize = 4;
 
 struct Gpu {
     device: wgpu::Device,
@@ -453,6 +454,7 @@ fn screenshots() {
         narrow_gear_scene(&mut narrow, &gpu, &out, look);
         drop(narrow);
 
+        let dir = TempDir::new().expect("a temporary directory");
         let mut empty = Harness::styled(look, dir.path(), false);
 
         shoot(&mut empty, &gpu, &out, "empty", look);
@@ -1847,8 +1849,13 @@ fn feature_panel_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) 
 }
 
 fn close_dialog(harness: &mut Harness) {
-    harness.key(Key::Escape, Modifiers::NONE);
-    harness.frame();
+    for _ in 0..CLOSING_ESCAPES {
+        harness.key(Key::Escape, Modifiers::NONE);
+        harness.frame();
+        if harness.focused().is_none() {
+            break;
+        }
+    }
     harness.settle();
 }
 
