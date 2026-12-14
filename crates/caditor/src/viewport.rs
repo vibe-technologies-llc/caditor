@@ -10675,6 +10675,31 @@ pub mod timing {
         (document, feature)
     }
 
+    pub fn with_regions_found(document: Document, sketch: FeatureId) -> Model {
+        let deadline = Instant::now() + std::time::Duration::from_secs(120);
+        let mut model = model_of(document);
+
+        settle(&mut model);
+
+        let found = |model: &Model| {
+            model
+                .evaluation()
+                .feature(sketch)
+                .and_then(|status| status.result.as_deref())
+                .and_then(caditor_document::FeatureResult::sketch)
+                .is_some_and(|result| result.regions().is_some())
+        };
+
+        while !found(&model) {
+            assert!(Instant::now() < deadline, "the regions were not found");
+
+            model.request_regions(Some(sketch));
+            model.poll();
+            std::thread::yield_now();
+        }
+        model
+    }
+
     fn beside_a_small_sketch(mut document: Document) -> (Document, FeatureId) {
         let mut sketch = Sketch::new(Plane::XY);
 

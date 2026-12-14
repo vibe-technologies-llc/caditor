@@ -107,22 +107,28 @@ paths:
   bodies come, go or change
   (`each_body_draws_its_own_batch_and_a_hover_or_a_hidden_body_moves_no_other_pick_id`).
 - Each drawn sketch is kept the same way (`Parts::keep`, a `DrawnPart`): its curves and points in a
-  batch and block of their own, drawn at rest and keyed by a `SketchLook` (its faceted shapes'
+  batch and block of their own, drawn at rest and keyed by a `SketchLook` (its `FacetedSketch`'s
   `Arc`, `Presence`, control polygons, palette) alone, plus, for a projectable sketch, whether its
   row is chosen (its reference shapes take no pick, so they widen in the batch itself). The batch is
   `lit_by_pick`: hover and selection reach it through the scene's `LitPicks`, which
-  `sketch_lit_picks` works out from the part's `LitTarget`s (each picked entity's pick id, sorted by
-  entity) for the hovered and selected entities alone, or every target while the sketch's row is
-  chosen: the highlight colour and a widening of the `emphasis` times `HIGHLIGHT_EXTRA_WIDTH` for a
-  curve or `HIGHLIGHT_EXTRA_DIAMETER` for a point, which the renderer applies to that batch's style
-  rows and marks in place (`render.md`). So a hover or selection change on a sketch of any size
-  draws, uploads and moves the pick ids of nothing in it, and costs the lit entities alone
+  `part_lit_picks` works out from the part's `LitTarget`s (each picked item's `Pickable` and pick
+  id, sorted by `Pickable`) for the hovered and selected items alone, or every target while the
+  sketch's row is chosen: the highlight colour and a widening of the `emphasis` times
+  `HIGHLIGHT_EXTRA_WIDTH` for a curve or `HIGHLIGHT_EXTRA_DIAMETER` for a point, which the renderer
+  applies to that batch's style rows and marks in place (`render.md`). So a hover or selection
+  change on a sketch of any size draws, uploads and moves the pick ids of nothing in it, and costs
+  the lit entities alone
   (`a_hover_or_selection_on_a_large_sketch_lights_only_its_entities_and_keeps_the_sketch_drawn`);
   a background sketch while another is edited takes no highlight. Its closed regions are a second
   part (`RegionsLook`: the sketch's `SketchSource`, whether the regions were found, pickability,
-  layer, palette), still keyed by its `PartLit`, so a region's hover restyles the regions part
-  whole. A drag solution, an edit or an evaluation touching one sketch refacets and uploads that
-  sketch alone (`each_sketch_draws_its_own_batch_and_a_change_to_one_refacets_and_uploads_only_it`).
+  layer, palette), its batch `lit_by_pick` too: a pickable region is drawn in the closed-region
+  colour and lit through `LitPicks` (`Lights::Region`: the hovered colour at `HOVERED_REGION_ALPHA`,
+  else the chosen-region colour, no widening), so a region's hover or selection restyles nothing
+  and lights that region's fill alone
+  (`a_hover_or_selection_of_a_region_of_a_large_sketch_lights_it_and_restyles_nothing`); regions
+  shown without picks (the edited sketch's while not selecting) are still keyed by their `PartLit`.
+  A drag solution, an edit or an evaluation touching one sketch rebuilds and uploads that sketch
+  alone (`each_sketch_draws_its_own_batch_and_a_change_to_one_refacets_and_uploads_only_it`).
 - Batch order: the scene's own (references, datums, threads, the open feature), the sketches', the
   bodies' in body order, the regions', the overlay. Pickables are listed in the order they were
   before parts existed, which the highlight commands step through: the own block's references and
@@ -137,6 +143,15 @@ paths:
   `SketchSource`: the feature's `Arc` in the document, its evaluation state and result `Arc`, and
   the dragged sketch's `Arc` (`DisplayedSketches::dragged`), which together decide what is shown.
   Unchanged sketches keep their shapes across content changes; a new faceting level refacets all.
+  A changed source refacets only the entities, texts and gears whose geometry changed: each
+  `FacetedShape` is an `Arc` keeping the `ShapeSource` it was faceted from (the entity with its
+  construction flag, its points' positions and, for a fit spline, its handle lines' ends; a text
+  with its anchor and size; a gear with its centre and values), compared against the new solution
+  in one ordered pass (`Faceter`), the sketch's plane being the same. So a drag frame facets the
+  moved entities alone
+  (`a_drag_of_one_point_on_a_large_sketch_refacets_only_the_entities_it_moves`,
+  `dragging_a_handle_refacets_its_fit_spline_and_draws_as_faceted_afresh`), and a solution moving
+  nothing keeps the sketch's `FacetedSketch`, and with it its batch.
 - Image export, the version preview, the headless PNG and the 3MF thumbnail build their own scene,
   without highlights and in the standard palette (high contrast is a viewing aid): image export and
   version preview in the palette of the 3D view's canvas (`Background::Viewport`), the headless PNG

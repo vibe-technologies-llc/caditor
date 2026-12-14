@@ -4563,6 +4563,7 @@ fn an_unchanged_scene_is_uploaded_and_drawn_once_and_the_camera_moves_without_up
             view_passes: 1,
             restyled_rows: 0,
             restyled_markers: 0,
+            restyled_fills: 0,
         }
     );
     assert_eq!(
@@ -4574,6 +4575,7 @@ fn an_unchanged_scene_is_uploaded_and_drawn_once_and_the_camera_moves_without_up
             view_passes: 2,
             restyled_rows: 0,
             restyled_markers: 0,
+            restyled_fills: 0,
         }
     );
     assert_eq!(idle.pixels, first.pixels);
@@ -4698,6 +4700,8 @@ fn batches_are_kept_by_identity_so_one_coming_or_going_uploads_only_itself() {
 const REST_COLOR: Color = Color::from_rgb8(200, 200, 200);
 const HOVERED_COLOR: Color = Color::from_rgb8(255, 160, 0);
 const SELECTED_COLOR: Color = Color::from_rgb8(40, 140, 255);
+const REGION_COLOR: Color = Color::from_rgba8(90, 170, 255, 60);
+const HOVERED_REGION_COLOR: Color = Color::from_rgba8(255, 160, 0, 100);
 
 fn picked(index: usize) -> Option<PickId> {
     PickId::from_index(index)
@@ -4778,9 +4782,28 @@ fn sketch_like_batch() -> Batch {
             point_mark([30.0, 25.0], picked(8), REST_COLOR, 7.0),
             point_mark([30.0, 25.0], None, Color::from_rgb8(20, 20, 20), 3.0),
         ],
+        fills: vec![
+            region([-28.0, -28.0], picked(9)),
+            region([0.0, 5.0], picked(10)),
+            region([-28.0, 2.0], None),
+        ],
         lit_by_pick: true,
         ..Batch::default()
     }
+}
+
+fn region([x, y]: [f64; 2], pick: Option<PickId>) -> Fill {
+    Fill::convex(
+        &[
+            Point3::new(x, y, 0.0),
+            Point3::new(x + 15.0, y, 0.0),
+            Point3::new(x + 15.0, y + 15.0, 0.0),
+            Point3::new(x, y + 15.0, 0.0),
+        ],
+        REGION_COLOR,
+        Layer::Model,
+        pick,
+    )
 }
 
 fn styled_as_lit(batch: &Batch, lit: &LitPicks) -> Scene {
@@ -4788,6 +4811,7 @@ fn styled_as_lit(batch: &Batch, lit: &LitPicks) -> Scene {
         batches: vec![Arc::new(Batch {
             lines: batch.lit_lines(lit).collect(),
             markers: batch.lit_markers(lit).collect(),
+            fills: batch.lit_fills(lit).map(Cow::into_owned).collect(),
             lit_by_pick: false,
             ..Batch::default()
         })],
@@ -4821,6 +4845,7 @@ fn a_batch_lit_by_pick_draws_and_picks_exactly_as_one_drawn_in_its_lit_styles() 
         (4, HOVERED_COLOR, 1.5),
         (6, HOVERED_COLOR, 1.5),
         (8, SELECTED_COLOR, 6.0),
+        (9, HOVERED_REGION_COLOR, 0.0),
     ]);
     let at_rest = Scene {
         batches: vec![Arc::clone(&batch)],
@@ -4883,6 +4908,10 @@ fn a_batch_lit_by_pick_draws_and_picks_exactly_as_one_drawn_in_its_lit_styles() 
             .markers()
             .any(|marker| marker.diameter == 13.0 && marker.color == SELECTED_COLOR)
     );
+    assert_eq!(
+        restyled.fills().map(|fill| fill.color).collect::<Vec<_>>(),
+        vec![HOVERED_REGION_COLOR, REGION_COLOR, REGION_COLOR]
+    );
 }
 
 fn unequal_pixels(a: &Rendered, b: &Rendered) -> usize {
@@ -4913,6 +4942,22 @@ fn many_entities(count: usize) -> Arc<Batch> {
                 let x = (index % columns) as f64 * 2.0 - 50.0;
                 let y = (index / columns) as f64 * 2.0 - 40.0;
                 point_mark([x, y], picked(count + index), REST_COLOR, 5.0)
+            })
+            .collect(),
+        fills: (0..count / 10)
+            .map(|index| {
+                let x = (index % columns) as f64 * 2.0 - 50.0;
+                let y = 45.0 + (index / columns) as f64 * 2.0;
+                Fill::convex(
+                    &[
+                        Point3::new(x, y, 0.0),
+                        Point3::new(x + 1.5, y, 0.0),
+                        Point3::new(x + 1.5, y + 1.5, 0.0),
+                    ],
+                    REGION_COLOR,
+                    Layer::Model,
+                    picked(2 * count + index),
+                )
             })
             .collect(),
         lit_by_pick: true,
@@ -4951,7 +4996,14 @@ fn a_hover_or_selection_restyles_only_the_rows_and_marks_whose_light_changed() {
             &full_frame(&view, scene, middle),
         );
         let work = renderer.work();
-        (drawn, (work.restyled_rows, work.restyled_markers))
+        (
+            drawn,
+            (
+                work.restyled_rows,
+                work.restyled_markers,
+                work.restyled_fills,
+            ),
+        )
     };
 
     let (rest, at_rest) = draw(&with(LitPicks::default()));
@@ -4962,6 +5014,7 @@ fn a_hover_or_selection_restyles_only_the_rows_and_marks_whose_light_changed() {
     let selected = with(lit(&selected_and_hovered));
     let (drawn_selected, selection_made) = draw(&selected);
     let (_, mark_lit) = draw(&with(lit(&[hovered(count + 8)])));
+    let (_, region_lit) = draw(&with(lit(&[(2 * count + 7, HOVERED_REGION_COLOR, 0.0)])));
     let (cleared, all_cleared) = draw(&with(LitPicks::default()));
     let fresh_selected = render(
         &device,
@@ -4971,13 +5024,14 @@ fn a_hover_or_selection_restyles_only_the_rows_and_marks_whose_light_changed() {
         middle,
     );
 
-    assert_eq!(at_rest, (0, 0));
-    assert_eq!(one_hovered, (1, 0));
-    assert_eq!(hover_moved, (3, 0));
+    assert_eq!(at_rest, (0, 0, 0));
+    assert_eq!(one_hovered, (1, 0, 0));
+    assert_eq!(hover_moved, (3, 0, 0));
     assert_eq!(unchanged, hover_moved);
-    assert_eq!(selection_made, (3 + 40, 0));
-    assert_eq!(mark_lit, (3 + 40 + 41, 1));
-    assert_eq!(all_cleared, (3 + 40 + 41, 2));
+    assert_eq!(selection_made, (3 + 40, 0, 0));
+    assert_eq!(mark_lit, (3 + 40 + 41, 1, 0));
+    assert_eq!(region_lit, (3 + 40 + 41, 2, 1));
+    assert_eq!(all_cleared, (3 + 40 + 41, 2, 2));
     assert_eq!(renderer.work().uploads, 1);
     assert_eq!(unequal_pixels(&drawn_selected, &fresh_selected), 0);
     assert_eq!(unequal_pixels(&cleared, &rest), 0);
@@ -5286,6 +5340,7 @@ fn translucent_fills_are_ordered_again_when_the_view_turns_over() {
             view_passes: 2,
             restyled_rows: 0,
             restyled_markers: 0,
+            restyled_fills: 0,
         }
     );
     assert_eq!(above_draws, vec![(0, 6..12), (0, 0..6)]);

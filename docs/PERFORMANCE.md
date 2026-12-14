@@ -96,9 +96,11 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Interface
 
-- [low · hard] Each sketch is a kept part restyled in place by a hover or selection (`app.md`,
-  `render.md`), but each drag solution refacets and uploads the dragged sketch whole, and a hover
-  of one of its closed regions restyles that sketch's regions part whole.
+- [low · hard] A drag solution refacets only the entities it moved (`app.md`), but still rebuilds
+  the dragged sketch's batch from every kept shape and uploads it whole, since a batch uploads only
+  whole (`render.md`), and recounts the whole sketch's segments for its faceting
+  (`SketchShapes::drawn_faceting`), so a drag frame on a large sketch still costs a pass over all
+  of it.
 - [medium · hard] A still frame of a large assembly is bound by its edges on the GPU: on the VZ330
   (3,977 bodies, 17.8 million triangles, 5.8 million edge segments, fitted at 1920×1080, 4x, RX
   9070 XT) a frame turning a little takes 21 to 25 ms on the GPU (8 to 10 without edges, 3 to 4

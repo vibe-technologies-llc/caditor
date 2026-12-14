@@ -722,16 +722,6 @@ impl GpuBatch {
             },
         ));
         self.shown_markers = count(shown_markers).min(self.marker_count);
-        self.restyle = batch
-            .lit_by_pick
-            .then(|| {
-                Restyle::of(
-                    strips.picked_rows(),
-                    picked_markers(&batch.markers, self.shown_markers),
-                    self.bounds.map_or(0.0, |bounds| bounds.reach_points),
-                )
-            })
-            .flatten();
 
         let (groups, spans) = grouped_fill_spans(&batch.fills, slot);
         let ordered: Vec<&Fill> = FillGroup::ORDER
@@ -782,6 +772,19 @@ impl GpuBatch {
             })
             .filter(|span| !span.vertices.is_empty())
             .collect();
+        self.restyle = batch
+            .lit_by_pick
+            .then(|| {
+                Restyle::of(
+                    Picked {
+                        rows: strips.picked_rows(),
+                        markers: picked_markers(&batch.markers, self.shown_markers),
+                        fills: picked_fills(&ordered),
+                    },
+                    self.bounds.map_or(0.0, |bounds| bounds.reach_points),
+                )
+            })
+            .flatten();
         self.reference_pick_vertices = groups.reference_picked.min(uploaded);
         self.nearer_pick_vertices = groups
             .nearer_picked
@@ -803,6 +806,7 @@ impl GpuBatch {
 
         let mut rows: Vec<(u32, StyleTexel)> = Vec::new();
         let mut markers: Vec<(u32, (usize, Option<LitPick>))> = Vec::new();
+        let mut fills: Vec<(u32, StyleTexel)> = Vec::new();
 
         for (pick, lit) in changed_picks(&restyle.applied, wanted) {
             rows.extend(
@@ -818,9 +822,16 @@ impl GpuBatch {
                     .filter(|marker| marker.slot < self.marker_count)
                     .map(|marker| (marker.slot, (marker.index, lit))),
             );
+            fills.extend(
+                restyle
+                    .fills_of(pick)
+                    .iter()
+                    .map(|fill| (fill.row, restyled_fill_texel(fill.texel, lit))),
+            );
         }
         rows.sort_unstable_by_key(|(row, _)| *row);
         markers.sort_unstable_by_key(|(slot, _)| *slot);
+        fills.sort_unstable_by_key(|(row, _)| *row);
 
         if let Some(points) = &self.lines {
             for run in rows.chunk_by(|before, after| after.0 == before.0 + 1) {
@@ -855,6 +866,16 @@ impl GpuBatch {
             }
         }
 
+        if let Some(styles) = &self.fill_styles {
+            for run in fills.chunk_by(|before, after| after.0 == before.0 + 1) {
+                let texels: Vec<StyleTexel> = run.iter().map(|(_, texel)| *texel).collect();
+
+                if let Some((row, _)) = run.first() {
+                    styles.write_run(queue, staging, u64::from(*row), &texels);
+                }
+            }
+        }
+
         restyle.applied = wanted.to_vec();
         if let Some(bounds) = &mut self.bounds {
             bounds.reach_points = restyle.reach_points + f64::from(widest(wanted)) * 0.5;
@@ -862,6 +883,7 @@ impl GpuBatch {
         Restyled {
             rows: rows.len(),
             markers: markers.len(),
+            fills: fills.len(),
         }
     }
 
@@ -990,9 +1012,23 @@ struct PickedMarker {
     index: usize,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct PickedFill {
+    pick: u32,
+    row: u32,
+    texel: StyleTexel,
+}
+
+struct Picked {
+    rows: Vec<PickedRow>,
+    markers: Vec<PickedMarker>,
+    fills: Vec<PickedFill>,
+}
+
 struct Restyle {
     rows: Vec<PickedRow>,
     markers: Vec<PickedMarker>,
+    fills: Vec<PickedFill>,
     first: PickId,
     last: PickId,
     reach_points: f64,
@@ -1000,17 +1036,26 @@ struct Restyle {
 }
 
 impl Restyle {
-    fn of(rows: Vec<PickedRow>, markers: Vec<PickedMarker>, reach_points: f64) -> Option<Self> {
+    fn of(
+        Picked {
+            rows,
+            markers,
+            fills,
+        }: Picked,
+        reach_points: f64,
+    ) -> Option<Self> {
         let picks = || {
             rows.iter()
                 .map(|row| row.pick)
                 .chain(markers.iter().map(|marker| marker.pick))
+                .chain(fills.iter().map(|fill| fill.pick))
         };
         let first = PickId::from_raw(picks().min()?)?;
         let last = PickId::from_raw(picks().max()?)?;
         Some(Self {
             rows,
             markers,
+            fills,
             first,
             last,
             reach_points,
@@ -1029,18 +1074,42 @@ impl Restyle {
         let to = self.markers.partition_point(|marker| marker.pick <= pick);
         self.markers.get(from..to.max(from)).unwrap_or_default()
     }
+
+    fn fills_of(&self, pick: u32) -> &[PickedFill] {
+        let from = self.fills.partition_point(|fill| fill.pick < pick);
+        let to = self.fills.partition_point(|fill| fill.pick <= pick);
+        self.fills.get(from..to.max(from)).unwrap_or_default()
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Restyled {
     rows: usize,
     markers: usize,
+    fills: usize,
 }
 
 impl Restyled {
     fn any(self) -> bool {
-        self.rows > 0 || self.markers > 0
+        self.rows > 0 || self.markers > 0 || self.fills > 0
     }
+}
+
+fn picked_fills(ordered: &[&Fill]) -> Vec<PickedFill> {
+    let mut picked: Vec<PickedFill> = ordered
+        .iter()
+        .enumerate()
+        .filter_map(|(row, fill)| {
+            Some(PickedFill {
+                pick: PickId::raw(Some(fill.pick?)),
+                row: u32::try_from(row).ok()?,
+                texel: fill_texel(fill),
+            })
+        })
+        .collect();
+
+    picked.sort_unstable_by_key(|fill| (fill.pick, fill.row));
+    picked
 }
 
 fn picked_markers(markers: &[Marker], shown: u32) -> Vec<PickedMarker> {
@@ -1086,6 +1155,14 @@ fn changed_picks<'a>(
         })
         .map(move |after| (raw(after), Some(*after)));
     dropped.chain(lit)
+}
+
+fn restyled_fill_texel(base: StyleTexel, lit: Option<LitPick>) -> StyleTexel {
+    let [_, pick, flags, spare] = base;
+    match lit {
+        Some(lit) => [pack_color(lit.color), pick, flags, spare],
+        None => base,
+    }
 }
 
 fn restyled_texel(base: StyleTexel, lit: Option<LitPick>) -> StyleTexel {
@@ -2725,6 +2802,7 @@ impl ViewportRenderer {
             {
                 self.work.restyled_rows += work.rows;
                 self.work.restyled_markers += work.markers;
+                self.work.restyled_fills += work.fills;
             }
         }
         restyled
@@ -2848,6 +2926,7 @@ pub struct Work {
     pub view_passes: usize,
     pub restyled_rows: usize,
     pub restyled_markers: usize,
+    pub restyled_fills: usize,
 }
 
 #[derive(Debug, Default)]

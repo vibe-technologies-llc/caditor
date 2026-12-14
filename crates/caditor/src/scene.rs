@@ -18,8 +18,8 @@ use caditor_render::{
     ScenePicture, ShadedMesh, Silhouette, Stroke, StrokeKind, SurfaceFinish,
 };
 use caditor_sketch::{
-    Constraint, ConstraintId, Entity, EntityId, EntityState, Faceting, Reference, Sketch,
-    SketchSolution, SplineKind,
+    Constraint, ConstraintId, Entity, EntityId, EntityState, Faceting, Gear, GearValues, Reference,
+    Sketch, SketchSolution, SplineKind, Text, TextSize,
 };
 
 use crate::{
@@ -683,33 +683,55 @@ struct Drawing {
 enum Lights {
     Curve,
     Point,
-}
-
-impl Lights {
-    fn widening(self) -> f32 {
-        match self {
-            Self::Curve => HIGHLIGHT_EXTRA_WIDTH,
-            Self::Point => HIGHLIGHT_EXTRA_DIAMETER,
-        }
-    }
+    Region,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct LitTarget {
-    entity: EntityId,
+    pickable: Pickable,
     pick: PickId,
     lights: Lights,
 }
 
-fn sketch_lit_picks(
+impl LitTarget {
+    fn lit(&self, (highlight, palette): (&Highlight<'_>, &ScenePalette)) -> Option<LitPick> {
+        let pickable = self.pickable;
+        let widening =
+            |extra: f32| highlight.emphasis(pickable, palette.selection_widening) * extra;
+
+        let (color, widening) = match self.lights {
+            Lights::Curve => (
+                highlight.lit_color(&palette.lines, pickable)?,
+                widening(HIGHLIGHT_EXTRA_WIDTH),
+            ),
+            Lights::Point => (
+                highlight.lit_color(&palette.lines, pickable)?,
+                widening(HIGHLIGHT_EXTRA_DIAMETER),
+            ),
+            Lights::Region if highlight.is_hovered(pickable) => {
+                (palette.lines.hovered.with_alpha(HOVERED_REGION_ALPHA), 0.0)
+            }
+            Lights::Region if highlight.selection.contains(pickable) => {
+                (palette.chosen_region, 0.0)
+            }
+            Lights::Region => return None,
+        };
+        Some(LitPick {
+            pick: self.pick,
+            color,
+            widening,
+        })
+    }
+}
+
+fn part_lit_picks(
     (highlight, palette): (&Highlight<'_>, &ScenePalette),
-    feature: FeatureId,
     lit: &PartLit,
     targets: &[LitTarget],
 ) -> Vec<LitPick> {
-    let target = |entity: EntityId| {
+    let target = |pickable: &Pickable| {
         targets
-            .binary_search_by_key(&entity, |target| target.entity)
+            .binary_search_by_key(pickable, |target| target.pickable)
             .ok()
             .and_then(|at| targets.get(at))
     };
@@ -719,27 +741,12 @@ fn sketch_lit_picks(
             .selected
             .iter()
             .chain(&lit.hovered)
-            .filter_map(|pickable| match pickable {
-                Pickable::SketchEntity { entity, .. } => target(*entity),
-                _ => None,
-            })
+            .filter_map(target)
             .collect(),
     };
     chosen
         .into_iter()
-        .filter_map(|target| {
-            let pickable = Pickable::SketchEntity {
-                feature,
-                entity: target.entity,
-            };
-            let color = highlight.lit_color(&palette.lines, pickable)?;
-            let emphasis = highlight.emphasis(pickable, palette.selection_widening);
-            Some(LitPick {
-                pick: target.pick,
-                color,
-                widening: emphasis * target.lights.widening(),
-            })
-        })
+        .filter_map(|target| target.lit((highlight, palette)))
         .collect()
 }
 
@@ -761,7 +768,9 @@ impl Parts {
         };
         let mut drawing = draw(picks);
 
-        drawing.targets.sort_unstable_by_key(|target| target.entity);
+        drawing
+            .targets
+            .sort_unstable_by_key(|target| target.pickable);
 
         let batch = finished(drawing.batch);
         DrawnPart {
@@ -779,7 +788,7 @@ impl Parts {
 
 #[derive(Clone, Debug, PartialEq)]
 struct SketchLook {
-    shapes: Shared<Vec<SketchShape>>,
+    shapes: Shared<FacetedSketch>,
     presence: Presence,
     control_polygons: bool,
     palette: usize,
@@ -839,8 +848,344 @@ struct Segment {
 struct SketchShape {
     entity: EntityId,
     state: SketchState,
+    faceted: Shared<FacetedShape>,
+}
+
+#[derive(Debug, PartialEq)]
+struct FacetedShape {
+    drawn_from: ShapeSource,
     outline: Outline,
     control_polygon: Vec<Segment>,
+}
+
+type HandleKey = (
+    EntityId,
+    Option<(EntityId, EntityId)>,
+    Option<(Point2, Point2)>,
+);
+
+#[derive(Debug, PartialEq)]
+enum ShapeSource {
+    Entity {
+        entity: Entity,
+        construction: bool,
+        points: Vec<Option<Point2>>,
+        handles: Vec<HandleKey>,
+    },
+    Text {
+        text: Text,
+        anchor: Option<Point2>,
+        size: Option<TextSize>,
+    },
+    Gear {
+        centre: Option<Point2>,
+        values: Option<GearValues>,
+    },
+}
+
+impl ShapeSource {
+    fn entity(sketch: &Sketch, (id, entity): (EntityId, &Entity), handles: &[EntityId]) -> Self {
+        Self::Entity {
+            entity: entity.clone(),
+            construction: sketch.is_construction(id),
+            points: entity_points(entity)
+                .map(|point| sketch.point(point))
+                .collect(),
+            handles: handles
+                .iter()
+                .map(|line| handle_key(sketch, *line))
+                .collect(),
+        }
+    }
+
+    fn drew_entity(
+        &self,
+        sketch: &Sketch,
+        (id, entity): (EntityId, &Entity),
+        handles: &[EntityId],
+    ) -> bool {
+        match self {
+            Self::Entity {
+                entity: drawn,
+                construction,
+                points,
+                handles: drawn_handles,
+            } => {
+                drawn == entity
+                    && *construction == sketch.is_construction(id)
+                    && points
+                        .iter()
+                        .copied()
+                        .eq(entity_points(entity).map(|point| sketch.point(point)))
+                    && drawn_handles
+                        .iter()
+                        .copied()
+                        .eq(handles.iter().map(|line| handle_key(sketch, *line)))
+            }
+            Self::Text { .. } | Self::Gear { .. } => false,
+        }
+    }
+
+    fn text(sketch: &Sketch, (id, text): (EntityId, &Text)) -> Self {
+        Self::Text {
+            text: text.clone(),
+            anchor: sketch.point(text.anchor),
+            size: sketch.text_size(id),
+        }
+    }
+
+    fn drew_text(&self, sketch: &Sketch, (id, text): (EntityId, &Text)) -> bool {
+        match self {
+            Self::Text {
+                text: drawn,
+                anchor,
+                size,
+            } => {
+                drawn == text
+                    && *anchor == sketch.point(text.anchor)
+                    && *size == sketch.text_size(id)
+            }
+            Self::Entity { .. } | Self::Gear { .. } => false,
+        }
+    }
+
+    fn gear(sketch: &Sketch, (id, gear): (EntityId, &Gear)) -> Self {
+        Self::Gear {
+            centre: sketch.point(gear.centre),
+            values: sketch.gear_values(id),
+        }
+    }
+
+    fn drew_gear(&self, sketch: &Sketch, (id, gear): (EntityId, &Gear)) -> bool {
+        match self {
+            Self::Gear { centre, values } => {
+                *centre == sketch.point(gear.centre) && *values == sketch.gear_values(id)
+            }
+            Self::Entity { .. } | Self::Text { .. } => false,
+        }
+    }
+}
+
+fn entity_points(entity: &Entity) -> impl Iterator<Item = EntityId> + '_ {
+    let (fixed, spline): ([Option<EntityId>; 4], &[EntityId]) = match entity {
+        Entity::Point(_) => ([None; 4], &[]),
+        Entity::Line { start, end } => ([Some(*start), Some(*end), None, None], &[]),
+        Entity::Circle { center, .. } => ([Some(*center), None, None, None], &[]),
+        Entity::Arc { center, start, end } => {
+            ([Some(*center), Some(*start), Some(*end), None], &[])
+        }
+        Entity::Spline { points, .. } => ([None; 4], points),
+        Entity::Ellipse { center, major, .. } => ([Some(*center), Some(*major), None, None], &[]),
+        Entity::EllipticalArc {
+            center,
+            major,
+            start,
+            end,
+            ..
+        } => ([Some(*center), Some(*major), Some(*start), Some(*end)], &[]),
+    };
+    fixed.into_iter().flatten().chain(spline.iter().copied())
+}
+
+fn handle_key(sketch: &Sketch, line: EntityId) -> HandleKey {
+    let ends = match sketch.entity(line) {
+        Some(Entity::Line { start, end }) => Some((*start, *end)),
+        Some(_) | None => None,
+    };
+    (line, ends, sketch.line_endpoints(line))
+}
+
+#[derive(Debug, PartialEq)]
+struct FacetedSketch {
+    plane: Plane,
+    entities: Vec<SketchShape>,
+    texts: Vec<SketchShape>,
+    gears: Vec<SketchShape>,
+}
+
+impl FacetedSketch {
+    fn shapes(&self) -> impl Iterator<Item = &SketchShape> {
+        self.entities.iter().chain(&self.texts).chain(&self.gears)
+    }
+
+    fn len(&self) -> usize {
+        self.entities.len() + self.texts.len() + self.gears.len()
+    }
+}
+
+#[derive(Default)]
+struct Earlier<'a>(&'a [SketchShape]);
+
+impl<'a> Earlier<'a> {
+    fn find(&mut self, entity: EntityId) -> Option<&'a Shared<FacetedShape>> {
+        let passed = self.0.partition_point(|shape| shape.entity < entity);
+
+        self.0 = self.0.get(passed..).unwrap_or_default();
+        self.0
+            .first()
+            .filter(|shape| shape.entity == entity)
+            .map(|shape| &shape.faceted)
+    }
+}
+
+struct Faceter<'a> {
+    sketch: &'a Sketch,
+    states: &'a ConstraintStates<'a>,
+    faceting: Faceting,
+    #[cfg(test)]
+    faceted: usize,
+}
+
+impl<'a> Faceter<'a> {
+    fn new(sketch: &'a Sketch, states: &'a ConstraintStates<'a>, faceting: Faceting) -> Self {
+        Self {
+            sketch,
+            states,
+            faceting,
+            #[cfg(test)]
+            faceted: 0,
+        }
+    }
+
+    fn shape(
+        &mut self,
+        (earlier, entity, state): (&mut Earlier<'_>, EntityId, SketchState),
+        drew: impl FnOnce(&ShapeSource) -> bool,
+        facet: impl FnOnce() -> Option<FacetedShape>,
+    ) -> Option<SketchShape> {
+        let faceted = match earlier.find(entity).filter(|kept| drew(&kept.0.drawn_from)) {
+            Some(kept) => kept.clone(),
+            None => {
+                #[cfg(test)]
+                {
+                    self.faceted += 1;
+                }
+                Shared(Arc::new(facet()?))
+            }
+        };
+        Some(SketchShape {
+            entity,
+            state,
+            faceted,
+        })
+    }
+
+    fn faceted(&mut self, earlier: Option<&FacetedSketch>) -> FacetedSketch {
+        let sketch = self.sketch;
+        let states = self.states;
+        let faceting = self.faceting;
+        let plane = sketch.plane();
+        let earlier = earlier.filter(|earlier| earlier.plane == plane);
+        let mut earlier_entities =
+            earlier.map_or_else(Earlier::default, |earlier| Earlier(&earlier.entities));
+        let mut earlier_texts =
+            earlier.map_or_else(Earlier::default, |earlier| Earlier(&earlier.texts));
+        let mut earlier_gears =
+            earlier.map_or_else(Earlier::default, |earlier| Earlier(&earlier.gears));
+        let mut handled: BTreeMap<EntityId, Vec<EntityId>> = BTreeMap::new();
+
+        for (_, constraint) in sketch.active_constraints() {
+            if let Constraint::SplineHandle { spline, line } = *constraint {
+                handled.entry(spline).or_default().push(line);
+            }
+        }
+
+        let mut entities = Vec::with_capacity(sketch.entities().len());
+
+        for (id, entity) in sketch.entities() {
+            let handles = handled.get(&id).map_or(&[][..], Vec::as_slice);
+            let shape = self.shape(
+                (&mut earlier_entities, id, states.state(id)),
+                |drawn| drawn.drew_entity(sketch, (id, entity), handles),
+                || {
+                    let outline = match entity {
+                        Entity::Point(position) => Outline::Point(plane.to_world(*position)),
+                        Entity::Line { .. }
+                        | Entity::Circle { .. }
+                        | Entity::Arc { .. }
+                        | Entity::Spline { .. }
+                        | Entity::Ellipse { .. }
+                        | Entity::EllipticalArc { .. } => Outline::Curve(
+                            curve_segments(
+                                plane,
+                                &sketch.faceted(id, faceting)?,
+                                sketch.is_construction(id),
+                            )
+                            .collect(),
+                        ),
+                    };
+                    Some(FacetedShape {
+                        drawn_from: ShapeSource::entity(sketch, (id, entity), handles),
+                        outline,
+                        control_polygon: control_polygon(sketch, id, entity),
+                    })
+                },
+            );
+
+            entities.extend(shape);
+        }
+
+        let mut texts = Vec::with_capacity(sketch.texts().len());
+
+        for (id, text) in sketch.texts() {
+            let shape = self.shape(
+                (&mut earlier_texts, id, states.state(text.anchor)),
+                |drawn| drawn.drew_text(sketch, (id, text)),
+                || {
+                    let placed = placed_text(sketch, id)?;
+                    Some(FacetedShape {
+                        drawn_from: ShapeSource::text(sketch, (id, text)),
+                        outline: Outline::Curve(
+                            placed
+                                .polylines(faceting)
+                                .iter()
+                                .flat_map(|letter| curve_segments(plane, letter, false))
+                                .collect(),
+                        ),
+                        control_polygon: Vec::new(),
+                    })
+                },
+            );
+
+            texts.extend(shape);
+        }
+
+        let mut gears = Vec::with_capacity(sketch.gears().len());
+
+        for (id, gear) in sketch.gears() {
+            let shape = self.shape(
+                (&mut earlier_gears, id, states.state(gear.centre)),
+                |drawn| drawn.drew_gear(sketch, (id, gear)),
+                || {
+                    let outline = sketch.toothed_outline(id)?;
+                    let solid = outline
+                        .faceted(faceting)
+                        .into_iter()
+                        .flat_map(|piece| curve_segments(plane, &piece, false).collect::<Vec<_>>());
+                    let guides = outline
+                        .construction(faceting)
+                        .into_iter()
+                        .flat_map(|circle| {
+                            curve_segments(plane, &circle, true).collect::<Vec<_>>()
+                        });
+                    Some(FacetedShape {
+                        drawn_from: ShapeSource::gear(sketch, (id, gear)),
+                        outline: Outline::Curve(solid.chain(guides).collect()),
+                        control_polygon: Vec::new(),
+                    })
+                },
+            );
+
+            gears.extend(shape);
+        }
+
+        FacetedSketch {
+            plane,
+            entities,
+            texts,
+            gears,
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -850,12 +1195,14 @@ pub struct SketchShapes {
     counted: BTreeMap<FeatureId, CountedSketch>,
     #[cfg(test)]
     facetings: usize,
+    #[cfg(test)]
+    faceted_shapes: usize,
 }
 
 #[derive(Clone)]
 struct KeptShapes {
     source: SketchSource,
-    shapes: Option<Shared<Vec<SketchShape>>>,
+    shapes: Option<Shared<FacetedSketch>>,
 }
 
 impl SketchShapes {
@@ -866,6 +1213,8 @@ impl SketchShapes {
             counted: BTreeMap::new(),
             #[cfg(test)]
             facetings: 0,
+            #[cfg(test)]
+            faceted_shapes: 0,
         }
     }
 
@@ -938,30 +1287,47 @@ impl SketchShapes {
         self.facetings
     }
 
+    #[cfg(test)]
+    pub fn faceted_shapes(&self) -> usize {
+        self.faceted_shapes
+    }
+
     fn of(
         &mut self,
         previous: &mut BTreeMap<FeatureId, KeptShapes>,
         sources: &Sources<'_>,
         feature: &Feature,
-    ) -> Option<Shared<Vec<SketchShape>>> {
+    ) -> Option<Shared<FacetedSketch>> {
         let source = SketchSource::of(sources, feature.id())?;
         let kept = match previous.remove(&feature.id()) {
             Some(kept) if kept.source == source => kept,
-            Some(_) | None => {
+            earlier => {
                 #[cfg(test)]
                 {
                     self.facetings += 1;
                 }
-                KeptShapes {
-                    source,
-                    shapes: sources
-                        .sketches
-                        .get(sources.evaluation, feature)
-                        .zip(ConstraintStates::of(sources.evaluation, feature))
-                        .map(|(displayed, states)| {
-                            Shared(Arc::new(sketch_shapes(&displayed, &states, self.faceting)))
-                        }),
-                }
+
+                let earlier = earlier.and_then(|earlier| earlier.shapes);
+                let displayed = sources.sketches.get(sources.evaluation, feature);
+                let states = ConstraintStates::of(sources.evaluation, feature);
+                let shapes = match (displayed, states) {
+                    (Some(displayed), Some(states)) => {
+                        let mut faceter = Faceter::new(&displayed, &states, self.faceting);
+
+                        let faceted = faceter.faceted(earlier.as_ref().map(|earlier| &*earlier.0));
+
+                        #[cfg(test)]
+                        {
+                            self.faceted_shapes += faceter.faceted;
+                        }
+                        Some(match earlier {
+                            Some(earlier) if *earlier.0 == faceted => earlier,
+                            Some(_) | None => Shared(Arc::new(faceted)),
+                        })
+                    }
+                    (Some(_) | None, _) => None,
+                };
+                KeptShapes { source, shapes }
             }
         };
         let shapes = kept.shapes.clone();
@@ -1034,73 +1400,6 @@ fn cutting_feature(evaluation: &Evaluation, context: Context) -> Option<FeatureI
     context
         .solid
         .filter(|feature| !evaluation.cuts(*feature).is_empty())
-}
-
-fn sketch_shapes(
-    sketch: &Sketch,
-    states: &ConstraintStates<'_>,
-    faceting: Faceting,
-) -> Vec<SketchShape> {
-    let plane = sketch.plane();
-    sketch
-        .entities()
-        .filter_map(|(entity, kind)| {
-            let outline = match kind {
-                Entity::Point(position) => Outline::Point(plane.to_world(*position)),
-                Entity::Line { .. }
-                | Entity::Circle { .. }
-                | Entity::Arc { .. }
-                | Entity::Spline { .. }
-                | Entity::Ellipse { .. }
-                | Entity::EllipticalArc { .. } => Outline::Curve(
-                    curve_segments(
-                        plane,
-                        &sketch.faceted(entity, faceting)?,
-                        sketch.is_construction(entity),
-                    )
-                    .collect(),
-                ),
-            };
-            Some(SketchShape {
-                entity,
-                state: states.state(entity),
-                outline,
-                control_polygon: control_polygon(sketch, entity, kind),
-            })
-        })
-        .chain(sketch.texts().filter_map(|(id, text)| {
-            let placed = placed_text(sketch, id)?;
-            Some(SketchShape {
-                entity: id,
-                state: states.state(text.anchor),
-                outline: Outline::Curve(
-                    placed
-                        .polylines(faceting)
-                        .iter()
-                        .flat_map(|letter| curve_segments(plane, letter, false))
-                        .collect(),
-                ),
-                control_polygon: Vec::new(),
-            })
-        }))
-        .chain(sketch.gears().filter_map(|(id, gear)| {
-            let outline = sketch.toothed_outline(id)?;
-            let solid = outline
-                .faceted(faceting)
-                .into_iter()
-                .flat_map(|piece| curve_segments(plane, &piece, false).collect::<Vec<_>>());
-            let guides = outline
-                .construction(faceting)
-                .into_iter()
-                .flat_map(|circle| curve_segments(plane, &circle, true).collect::<Vec<_>>());
-            Some(SketchShape {
-                entity: id,
-                state: states.state(gear.centre),
-                outline: Outline::Curve(solid.chain(guides).collect()),
-                control_polygon: Vec::new(),
-            })
-        }))
-        .collect()
 }
 
 fn control_polygon(sketch: &Sketch, id: EntityId, entity: &Entity) -> Vec<Segment> {
@@ -1323,12 +1622,7 @@ pub fn build_keeping(
             |picks| builder.sketch_part(feature.id(), (&drawn.0, presence), picks),
         );
 
-        lit_picks.extend(sketch_lit_picks(
-            (highlight, palette),
-            feature.id(),
-            &lit,
-            &part.targets,
-        ));
+        lit_picks.extend(part_lit_picks((highlight, palette), &lit, &part.targets));
         builder.add_drawn(&part, PartListing::Amid);
         parts.sketches.insert(feature.id(), part);
     }
@@ -1509,14 +1803,19 @@ pub fn build_keeping(
             palette: palette_key,
         };
         let lit = lit_parts.of_part(highlight, PartKey::Regions(feature.id()));
+        let unpicked_lit = match pickable {
+            true => PartLit::default(),
+            false => lit.clone(),
+        };
 
         let part = parts.keep(
             previous_regions.remove(&feature.id()),
-            (look, lit),
+            (look, unpicked_lit),
             room,
             |picks| builder.regions_part(sources, feature, (pickable, layer), picks),
         );
 
+        lit_picks.extend(part_lit_picks((highlight, palette), &lit, &part.targets));
         builder.add_drawn(&part, PartListing::Last);
         parts.regions.insert(feature.id(), part);
     }
@@ -1856,7 +2155,7 @@ impl<'a> Builder<'a> {
     fn sketch_part(
         &self,
         feature: FeatureId,
-        (shapes, presence): (&[SketchShape], Presence),
+        (shapes, presence): (&FacetedSketch, Presence),
         picks: PickBlock,
     ) -> Drawing {
         let mut part = self.part_builder(picks);
@@ -1880,19 +2179,21 @@ impl<'a> Builder<'a> {
     ) -> Drawing {
         let mut part = self.part_builder(picks);
 
-        if let Some(displayed) = sources.sketches.get(sources.evaluation, feature) {
-            part.closed_regions(
+        let targets = match sources.sketches.get(sources.evaluation, feature) {
+            Some(displayed) => part.closed_regions(
                 sources.evaluation,
                 feature.id(),
                 &displayed,
-                pickable,
-                layer,
-            );
-        }
+                (pickable, layer),
+            ),
+            None => Vec::new(),
+        };
+
+        part.scene.lit_by_pick = true;
         Drawing {
             picks: part.picks,
             batch: part.scene,
-            targets: Vec::new(),
+            targets,
         }
     }
 
@@ -3206,21 +3507,22 @@ impl<'a> Builder<'a> {
         evaluation: &Evaluation,
         feature: FeatureId,
         displayed: &Sketch,
-        pickable: bool,
-        layer: Layer,
-    ) {
+        (pickable, layer): (bool, Layer),
+    ) -> Vec<LitTarget> {
         let Some(result) = sketch_result(evaluation, feature) else {
-            return;
+            return Vec::new();
         };
         let Some(Ok(regions)) = result.regions() else {
-            return;
+            return Vec::new();
         };
 
         if !result.geometry.same_geometry(displayed) {
-            return;
+            return Vec::new();
         }
 
         let plane = displayed.plane();
+        let mut targets = Vec::new();
+
         for region in regions {
             let Some(mesh) = &region.mesh else {
                 continue;
@@ -3233,14 +3535,26 @@ impl<'a> Builder<'a> {
                 true => self.picks.register(region, PickPriority::Surface),
                 false => None,
             };
+            let color = match pick {
+                Some(pick) => {
+                    targets.push(LitTarget {
+                        pickable: region,
+                        pick,
+                        lights: Lights::Region,
+                    });
+                    self.palette.closed_region
+                }
+                None => self.region_color(region, self.palette.closed_region),
+            };
 
             self.scene.fills.push(Fill {
                 triangles: region_triangles(mesh, &plane),
-                color: self.region_color(region, self.palette.closed_region),
+                color,
                 layer,
                 pick,
             });
         }
+        targets
     }
 
     fn threads(
@@ -3440,13 +3754,14 @@ impl<'a> Builder<'a> {
     fn sketch(
         &mut self,
         feature: FeatureId,
-        shapes: &[SketchShape],
+        shapes: &FacetedSketch,
         presence: Presence,
     ) -> Vec<LitTarget> {
         let layer = presence.layer();
         let mut targets = Vec::new();
 
-        for shape in shapes {
+        for shape in shapes.shapes() {
+            let faceted = &shape.faceted.0;
             let pickable = Pickable::SketchEntity {
                 feature,
                 entity: shape.entity,
@@ -3463,14 +3778,17 @@ impl<'a> Builder<'a> {
             let mut target = |pick: Option<PickId>, lights: Lights| {
                 if let Some(pick) = pick {
                     targets.push(LitTarget {
-                        entity: shape.entity,
+                        pickable: Pickable::SketchEntity {
+                            feature,
+                            entity: shape.entity,
+                        },
                         pick,
                         lights,
                     });
                 }
                 pick
             };
-            match &shape.outline {
+            match &faceted.outline {
                 Outline::Point(position) => {
                     let pick = pickable
                         .and_then(|pickable| self.picks.register(pickable, PickPriority::Point));
@@ -3496,7 +3814,7 @@ impl<'a> Builder<'a> {
                     if presence == Presence::Edited && self.control_polygons {
                         self.scene
                             .lines
-                            .extend(shape.control_polygon.iter().map(|segment| Line {
+                            .extend(faceted.control_polygon.iter().map(|segment| Line {
                                 start: segment.start,
                                 end: segment.end,
                                 color: look.curve,
@@ -4338,6 +4656,8 @@ fn plane_corners(plane: Plane, size: f64) -> [Point3; 4] {
 
 #[cfg(test)]
 mod tests {
+    use std::borrow::Cow;
+
     use caditor_document::{CancelToken, FeatureKind, ModelEvaluator, Recompute};
     use caditor_expression::{Expression, Unit};
     use caditor_geometry::Plane;
@@ -4638,6 +4958,315 @@ mod tests {
         );
     }
 
+    fn built_keeping(
+        (document, evaluation, sketches): (&Document, &Evaluation, &DisplayedSketches),
+        highlight: &Highlight<'_>,
+        kept: (&mut SketchShapes, &mut Parts),
+    ) -> BuiltScene {
+        build_keeping(
+            &Sources {
+                document,
+                evaluation,
+                bodies: &BodyMeshes::default(),
+                sketches,
+                style: DisplayStyle::default(),
+                aids: ViewAids::default(),
+                analyses: &Analyses::default(),
+                contrast: Contrast::default(),
+                canvas: Canvas::default(),
+                draft: None,
+                pictures: None,
+                isolated: None,
+            },
+            highlight,
+            Context::default(),
+            kept,
+        )
+    }
+
+    fn unpicked_lines(built: &BuiltScene) -> Vec<(Point3, Point3, Color, f32)> {
+        sketch_batch(built)
+            .all_lines()
+            .map(|line| (line.start, line.end, line.color, line.width))
+            .collect()
+    }
+
+    fn dragged_through(sketch: &Sketch, moves: &[(EntityId, Point2)]) -> Arc<Sketch> {
+        let mut dragged = sketch.clone();
+
+        for (point, to) in moves {
+            dragged.replace_entity(*point, Entity::Point(*to)).unwrap();
+        }
+        Arc::new(dragged)
+    }
+
+    #[test]
+    fn a_drag_of_one_point_on_a_large_sketch_refacets_only_the_entities_it_moves() {
+        let (document, feature) =
+            crate::viewport::timing::sketch_document(crate::viewport::timing::large_sketch());
+        let evaluation = Evaluation::default();
+        let selection = Selection::default();
+        let highlight = Highlight {
+            selection: &selection,
+            hovered: &[],
+            chosen_rows: &[],
+            ghosts: &[],
+        };
+        let mut shapes = SketchShapes::new(Faceting::within(FACETING));
+        let mut parts = Parts::default();
+        let mut sketches = DisplayedSketches::default();
+
+        let sketch = document
+            .feature(feature)
+            .and_then(|feature| feature.kind.sketch())
+            .unwrap();
+        let (line, start) = sketch
+            .entities()
+            .find_map(|(id, entity)| match entity {
+                Entity::Line { start, .. } => Some((id, *start)),
+                _ => None,
+            })
+            .unwrap();
+        let mut build = |sketches: &DisplayedSketches| {
+            let built = built_keeping(
+                (&document, &evaluation, sketches),
+                &highlight,
+                (&mut shapes, &mut parts),
+            );
+            (built, shapes.faceted_shapes())
+        };
+
+        let (rest, at_rest) = build(&sketches);
+
+        sketches.show_dragged(
+            feature,
+            dragged_through(sketch, &[(start, Point2::new(-3.0, 2.0))]),
+        );
+
+        let (first, after_first) = build(&sketches);
+
+        sketches.show_dragged(
+            feature,
+            dragged_through(sketch, &[(start, Point2::new(-6.0, 4.0))]),
+        );
+
+        let (second, after_second) = build(&sketches);
+
+        sketches.show_dragged(
+            feature,
+            dragged_through(sketch, &[(start, Point2::new(-6.0, 4.0))]),
+        );
+
+        let (still, after_still) = build(&sketches);
+        let fresh = built_keeping(
+            (&document, &evaluation, &sketches),
+            &highlight,
+            (
+                &mut SketchShapes::new(Faceting::within(FACETING)),
+                &mut Parts::default(),
+            ),
+        );
+        let pick = second.picks.id_of(Pickable::SketchEntity {
+            feature,
+            entity: line,
+        });
+
+        assert!(sketch.entities().count() > 70_000);
+        assert!(at_rest > 70_000);
+        assert_eq!(after_first - at_rest, 2);
+        assert_eq!(after_second - after_first, 2);
+        assert_eq!(after_still, after_second);
+        assert!(!Arc::ptr_eq(&sketch_batch(&rest), &sketch_batch(&first)));
+        assert!(Arc::ptr_eq(&sketch_batch(&second), &sketch_batch(&still)));
+        assert!(
+            second
+                .scene
+                .lines()
+                .any(|drawn| drawn.pick == pick && drawn.start == Point3::new(-6.0, 4.0, 0.0))
+        );
+        assert_eq!(unpicked_lines(&second), unpicked_lines(&fresh));
+    }
+
+    #[test]
+    fn dragging_a_handle_refacets_its_fit_spline_and_draws_as_faceted_afresh() {
+        let mut sketch = Sketch::new(Plane::XY);
+
+        let spline = sketch.add_spline_of(
+            &[
+                Point2::new(0.0, 0.0),
+                Point2::new(10.0, 12.0),
+                Point2::new(25.0, -4.0),
+                Point2::new(40.0, 9.0),
+            ],
+            SplineKind::fit(false),
+        );
+        let middle = match sketch.entity(spline) {
+            Some(Entity::Spline { points, .. }) => points[1],
+            _ => panic!("a spline"),
+        };
+
+        let (handle, _) = sketch.add_spline_handle(spline, middle).unwrap();
+        let end = match sketch.entity(handle) {
+            Some(Entity::Line { end, .. }) => *end,
+            _ => panic!("a handle line"),
+        };
+        let reach = sketch.point(end).unwrap() - sketch.point(middle).unwrap();
+
+        sketch.add_circle(Point2::new(60.0, 0.0), 5.0);
+
+        let (document, feature) = crate::viewport::timing::sketch_document(sketch.clone());
+        let evaluation = Evaluation::default();
+        let selection = Selection::default();
+        let highlight = Highlight {
+            selection: &selection,
+            hovered: &[],
+            chosen_rows: &[],
+            ghosts: &[],
+        };
+        let mut shapes = SketchShapes::new(Faceting::within(FACETING));
+        let mut parts = Parts::default();
+        let mut sketches = DisplayedSketches::default();
+
+        built_keeping(
+            (&document, &evaluation, &sketches),
+            &highlight,
+            (&mut shapes, &mut parts),
+        );
+
+        let at_rest = shapes.faceted_shapes();
+
+        sketches.show_dragged(
+            feature,
+            dragged_through(
+                &sketch,
+                &[(end, sketch.point(middle).unwrap() + reach * 2.0)],
+            ),
+        );
+
+        let dragged = built_keeping(
+            (&document, &evaluation, &sketches),
+            &highlight,
+            (&mut shapes, &mut parts),
+        );
+        let fresh = built_keeping(
+            (&document, &evaluation, &sketches),
+            &highlight,
+            (
+                &mut SketchShapes::new(Faceting::within(FACETING)),
+                &mut Parts::default(),
+            ),
+        );
+
+        assert_eq!(shapes.faceted_shapes() - at_rest, 3);
+        assert_eq!(unpicked_lines(&dragged), unpicked_lines(&fresh));
+    }
+
+    #[test]
+    fn a_hover_or_selection_of_a_region_of_a_large_sketch_lights_it_and_restyles_nothing() {
+        let (document, feature) =
+            crate::viewport::timing::sketch_document(crate::viewport::timing::large_sketch());
+
+        let model = crate::viewport::timing::with_regions_found(document, feature);
+        let (document, evaluation) = (model.document(), model.evaluation());
+        let sketches = DisplayedSketches::default();
+        let mut shapes = SketchShapes::new(Faceting::within(FACETING));
+        let mut parts = Parts::default();
+
+        let regions: Vec<Pickable> = found_regions(evaluation, feature)
+            .unwrap()
+            .iter()
+            .filter(|region| region.mesh.is_some())
+            .map(|region| Pickable::SketchRegion {
+                feature,
+                region: region.region.key(),
+            })
+            .collect();
+        let hovered = regions[0];
+        let chosen: Vec<Pickable> = regions
+            .iter()
+            .skip(1)
+            .step_by(53)
+            .take(20)
+            .copied()
+            .collect();
+        let mut selection = Selection::default();
+        let mut build = |selection: &Selection, hovered: &[Pickable]| {
+            built_keeping(
+                (document, evaluation, &sketches),
+                &Highlight {
+                    selection,
+                    hovered,
+                    chosen_rows: &[],
+                    ghosts: &[],
+                },
+                (&mut shapes, &mut parts),
+            )
+        };
+
+        let rest = build(&selection, &[]);
+        let hovering = build(&selection, &[hovered]);
+
+        selection.extend(chosen.iter().copied());
+
+        let selected = build(&selection, &[]);
+        let regions_batch = |built: &BuiltScene| {
+            built
+                .scene
+                .batches
+                .iter()
+                .find(|batch| batch.lit_by_pick && !batch.fills.is_empty())
+                .cloned()
+                .unwrap()
+        };
+        let lit_regions = |built: &BuiltScene| {
+            built
+                .scene
+                .lit
+                .as_slice()
+                .iter()
+                .map(|lit| {
+                    (
+                        rest.picks.resolve(lit.pick).map(|(pickable, _)| pickable),
+                        lit.color,
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        let fill_color = |built: &BuiltScene, pickable: Pickable| {
+            let pick = rest.picks.id_of(pickable);
+            built
+                .scene
+                .fills()
+                .find(|fill| fill.pick.is_some() && fill.pick == pick)
+                .unwrap()
+                .color
+        };
+        let mut expected_selection: Vec<(Option<Pickable>, Color)> = chosen
+            .iter()
+            .map(|pickable| (Some(*pickable), STANDARD.chosen_region))
+            .collect();
+        let hovered_color = STANDARD.lines.hovered.with_alpha(HOVERED_REGION_ALPHA);
+
+        expected_selection.sort_by_key(|(pickable, _)| rest.picks.id_of(pickable.unwrap()));
+
+        assert!(regions.len() > 1_000);
+        assert!(Arc::ptr_eq(
+            &regions_batch(&rest),
+            &regions_batch(&hovering)
+        ));
+        assert!(Arc::ptr_eq(
+            &regions_batch(&rest),
+            &regions_batch(&selected)
+        ));
+        assert!(rest.picks == hovering.picks && rest.picks == selected.picks);
+        assert!(rest.scene.lit.as_slice().is_empty());
+        assert_eq!(lit_regions(&hovering), vec![(Some(hovered), hovered_color)]);
+        assert_eq!(lit_regions(&selected), expected_selection);
+        assert_eq!(fill_color(&rest, hovered), STANDARD.closed_region);
+        assert_eq!(fill_color(&hovering, hovered), hovered_color);
+        assert_eq!(fill_color(&selected, chosen[0]), STANDARD.chosen_region);
+    }
+
     fn line_color(built: &BuiltScene, pickable: Pickable) -> Color {
         let pick = built.picks.id_of(pickable);
         built
@@ -4682,7 +5311,7 @@ mod tests {
         let editing = build_for(&document, &evaluation, &highlight, Some(feature));
         let looking = build_for(&document, &evaluation, &highlight, None);
 
-        let tinted: Vec<&Fill> = editing
+        let tinted: Vec<Cow<'_, Fill>> = editing
             .scene
             .fills()
             .filter(|fill| fill.color == STANDARD.closed_region)
@@ -4699,7 +5328,7 @@ mod tests {
         assert!((area - 50.0).abs() < 1e-9, "{area}");
         assert!(tinted.iter().all(|fill| fill.pick.is_none()));
 
-        let shown: Vec<&Fill> = looking
+        let shown: Vec<Cow<'_, Fill>> = looking
             .scene
             .fills()
             .filter(|fill| fill.color == STANDARD.closed_region)

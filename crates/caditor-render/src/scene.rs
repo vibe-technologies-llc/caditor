@@ -1,4 +1,4 @@
-use std::{num::NonZeroU32, sync::Arc};
+use std::{borrow::Cow, num::NonZeroU32, sync::Arc};
 
 use caditor_geometry::{Plane, Point3, Vector3};
 use glam::DVec2;
@@ -330,6 +330,13 @@ impl Batch {
                 false => marker.clone(),
             })
     }
+
+    pub fn lit_fills<'a>(&'a self, lit: &'a LitPicks) -> impl Iterator<Item = Cow<'a, Fill>> + 'a {
+        self.fills.iter().map(move |fill| match self.lit_by_pick {
+            true => lit.fill(fill),
+            false => Cow::Borrowed(fill),
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -384,6 +391,16 @@ impl LitPicks {
         match self.of(marker.pick).filter(|_| marker.color.alpha > 0.0) {
             Some(lit) => lit.marker(marker),
             None => marker,
+        }
+    }
+
+    pub fn fill<'a>(&self, fill: &'a Fill) -> Cow<'a, Fill> {
+        match self.of(fill.pick) {
+            Some(lit) => Cow::Owned(Fill {
+                color: lit.color,
+                ..fill.clone()
+            }),
+            None => Cow::Borrowed(fill),
         }
     }
 }
@@ -482,8 +499,10 @@ impl Scene {
             .flat_map(|batch| batch.lit_markers(&self.lit))
     }
 
-    pub fn fills(&self) -> impl Iterator<Item = &Fill> {
-        self.batches.iter().flat_map(|batch| batch.fills.iter())
+    pub fn fills(&self) -> impl Iterator<Item = Cow<'_, Fill>> {
+        self.batches
+            .iter()
+            .flat_map(|batch| batch.lit_fills(&self.lit))
     }
 }
 
