@@ -390,15 +390,30 @@ paths:
   `Built::rebuilt` words the note: which edges, and why the first one's curve could not be read
   (`an_edge_whose_curve_cannot_be_read_is_rebuilt_where_its_faces_meet_and_imports_exact`).
 - A body every build refuses is tried once more without the faces whose surface cannot be read
-  (`unreadable_faces`) and both faces along each edge whose curve cannot be read (`unreadable_edges`;
-  other entities still refuse the body). A void or extra lump holding one is left out and the rest
-  built exact. Faces lost from the outer shell are left out of a `Healing::Faceted` build whose mesh
-  is closed by `closed_over`: open loops after welding are fanned from their centres (a lost face
-  with holes does not close and the original refusal stands: the outer loop's fan would cover each
-  hole's opening and the hole's own fan cover it again the other way). `Built::lost` words the
-  note: which faces, why (the edge, when one was lost with its curve), and how the hole was closed
-  or what was left out
-  (`faces_along_an_edge_whose_curve_cannot_be_read_nor_rebuilt_are_lost_and_the_hole_closed`).
+  (`unreadable_faces`) and both faces along each edge whose curve cannot be read
+  (`unreadable_edges`; other entities still refuse the body). A void or extra lump holding one is
+  left out and the rest built exact. Faces lost from the outer shell are left out of a
+  `Healing::Faceted` build whose mesh is closed by `closed_over` (`closing.rs`). The open loops
+  after welding are grouped by the lost region whose edges they run along (`Topology::lost_regions`:
+  lost faces sharing an edge are one region; the mesh's edge polylines, `FaceMesh::edges`, name each
+  open side's edge). A region with several loops (a face with holes) is triangulated whole: its
+  loops are projected onto the plane of their summed area vectors through their centre (none when
+  that sum is within `LEAST_FLAT_SHARE` of the loops' size squared) and handed to the kernel's
+  constrained Delaunay (`triangulate_rings`), which takes no new points and refuses loops that share
+  a point, touch or cross; the patch is kept only if its rim is exactly the open sides, either way
+  round. The patch has no inner points, so a curved face is cut along chords between its loops (a
+  quarter wall of radius 12 with a hole comes in 5% light; fanning its loops would lose 46%). A loop
+  alone is fanned from its centre. A group the patch refuses is fanned loop by loop when its loops
+  face apart (their area vectors summed are at most `FACING_APART_SHARE` of their lengths summed:
+  the two ends of a lost hole wall, each closing on its own) and otherwise refused
+  (`Fault::HolesNotClosedOver`, the original refusal standing): fanning a face with holes that folds
+  over itself in projection covers each hole twice and would come in as a wrong body
+  (`a_face_with_a_hole_that_overlaps_itself_seen_flat_keeps_the_refusal`). `Built::lost` words the
+  note: which faces, why (the edge, when one was lost with its curve), how the hole was closed
+  (around the face's own holes when a patch kept them, `Built::holes_kept`) or what was left out
+  (`faces_along_an_edge_whose_curve_cannot_be_read_nor_rebuilt_are_lost_and_the_hole_closed`,
+  `a_face_with_a_hole_whose_surface_cannot_be_read_is_closed_over_flat_around_its_hole`,
+  `a_curved_face_with_a_hole_whose_surface_cannot_be_read_is_closed_over_along_its_loops`).
 
 ## Faceted fallback
 

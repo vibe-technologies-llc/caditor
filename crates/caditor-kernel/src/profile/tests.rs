@@ -1129,6 +1129,47 @@ fn a_region_with_a_hole_triangulates_to_its_own_area() {
 }
 
 #[test]
+fn rings_triangulate_with_their_holes_cut_out_and_refuse_when_they_cross() {
+    let square = |low: f64, high: f64| {
+        vec![
+            Point2::new(low, low),
+            Point2::new(high, low),
+            Point2::new(high, high),
+            Point2::new(low, high),
+        ]
+    };
+    let framed = [square(0.0, 4.0), square(1.0, 3.0)];
+
+    let triangles = triangulate_rings(&framed).unwrap();
+    let points = framed.concat();
+
+    let areas: Vec<f64> = triangles
+        .iter()
+        .map(|triangle| {
+            let [a, b, c] = triangle.map(|index| points[index]);
+            (b - a).perp_dot(c - a) / 2.0
+        })
+        .collect();
+
+    assert_eq!(triangles.len(), 8);
+    assert!(areas.iter().all(|area| *area > 0.0), "{areas:?}");
+    assert!((areas.iter().sum::<f64>() - 12.0).abs() < 1e-12);
+
+    assert_eq!(
+        triangulate_rings(&[square(0.0, 4.0), square(2.0, 6.0)]),
+        None
+    );
+    assert_eq!(
+        triangulate_rings(&[square(0.0, 4.0), square(0.0, 2.0)]),
+        None
+    );
+    assert_eq!(
+        triangulate_rings(&[square(0.0, 4.0), square(1.0, 3.0)[..2].to_vec()]),
+        None
+    );
+}
+
+#[test]
 fn a_long_wiggly_spline_closed_by_a_line_is_divided() {
     let wiggles: Vec<(f64, f64)> = (0..=600)
         .map(|index| {

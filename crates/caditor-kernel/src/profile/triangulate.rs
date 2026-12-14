@@ -171,6 +171,58 @@ pub(super) fn triangulate(region: &Region, tolerance: &SamplingTolerance) -> Opt
     Some(RegionMesh { points, triangles })
 }
 
+pub fn triangulate_rings(rings: &[Vec<Point2>]) -> Option<Vec<[usize; 3]>> {
+    let mut cdt = Cdt::new();
+    let mut handles = Vec::new();
+
+    for ring in rings {
+        if ring.len() < 3 {
+            return None;
+        }
+        for point in ring {
+            handles.push(cdt.insert(PlanePoint::new(point.x, point.y)).ok()?);
+        }
+    }
+    if cdt.num_vertices() != handles.len() {
+        return None;
+    }
+
+    let mut first = 0;
+
+    for ring in rings {
+        for index in 0..ring.len() {
+            let from = *handles.get(first + index)?;
+            let to = *handles.get(first + (index + 1) % ring.len())?;
+
+            if cdt.try_add_constraint(from, to).len() != 1 {
+                return None;
+            }
+        }
+        first += ring.len();
+    }
+    if cdt.num_constraints() != handles.len() {
+        return None;
+    }
+
+    let mut ring_index = vec![None; handles.len()];
+
+    for (index, handle) in handles.iter().enumerate() {
+        *ring_index.get_mut(handle.index())? = Some(index);
+    }
+
+    let inside = inside_faces(&cdt);
+
+    cdt.inner_faces()
+        .filter(|face| inside.get(face.fix().index()).copied().unwrap_or(false))
+        .map(|face| {
+            let [a, b, c] = face
+                .vertices()
+                .map(|vertex| ring_index.get(vertex.fix().index()).copied().flatten());
+            Some([a?, b?, c?])
+        })
+        .collect()
+}
+
 fn inside_faces(cdt: &Cdt) -> Vec<bool> {
     let mut parity: Vec<Option<bool>> = vec![None; cdt.num_all_faces()];
     let mut pending: VecDeque<FixedFaceHandle<InnerTag>> = VecDeque::new();

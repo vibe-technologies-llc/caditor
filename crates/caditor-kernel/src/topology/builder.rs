@@ -382,6 +382,7 @@ impl SolidBuilder {
                 triangles,
             },
             faces,
+            edges: mesh.edges().to_vec(),
         })
     }
 

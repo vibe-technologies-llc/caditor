@@ -109,7 +109,7 @@ pub use crate::{
         AreaMoments, BoundaryPiece, CutProfile, Neighbour, OpenEnd, Piece, PieceBound, PieceId,
         PrincipalMoments, Profile, ProfileCurve, ProfileError, ProfileLoop, ProfileShape, Region,
         RegionKey, RegionMatch, RegionMesh, RegionReference, ResolvedRegions, Section, Selection,
-        Side, WallError, WallSide, resolve_regions, section_of, wall_regions,
+        Side, WallError, WallSide, resolve_regions, section_of, triangulate_rings, wall_regions,
     },
     sense::Sense,
     shared::SharedBuffer,

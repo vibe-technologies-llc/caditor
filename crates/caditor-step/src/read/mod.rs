@@ -1,4 +1,5 @@
 mod as_spline;
+mod closing;
 mod conform;
 mod fault;
 mod finish;
@@ -486,6 +487,7 @@ fn read_placed<T>(
                 faces,
                 lost,
                 rebuilt,
+                ..
             }) => {
                 if let Some(rebuilt) = rebuilt {
                     rebuilt_notes.push(rebuilt_note(&name, &rebuilt));
@@ -776,9 +778,22 @@ fn lost_note(name: &str, lost: &Lost) -> String {
     let plural = lost.faces.len() > 1;
 
     if lost.voids + lost.lumps == 0 {
+        let around = match lost.holes_kept {
+            0 => String::new(),
+            1 => format!(
+                " around the {} own hole",
+                if plural { "faces'" } else { "face's" }
+            ),
+            holes => format!(
+                " around the {} own {holes} holes",
+                if plural { "faces'" } else { "face's" }
+            ),
+        };
+
         return format!(
             "“{name}” was imported without its {} {listed}, because {reason}; the {} left \
-             {} closed with flat facets, so its curved faces are approximated by flat ones.",
+             {} closed with flat facets{around}, so its curved faces are approximated by flat \
+             ones.",
             if plural { "faces" } else { "face" },
             if plural { "holes they" } else { "hole it" },
             if plural { "were" } else { "was" },
@@ -1180,6 +1195,7 @@ fn without_unreadable(
         problem: named.problem.clone(),
         voids,
         lumps: dropped.len() - voids,
+        holes_kept: built.holes_kept,
     });
     Ok(built)
 }

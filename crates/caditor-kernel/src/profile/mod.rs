@@ -41,7 +41,7 @@ pub use self::{
     error::{Neighbour, OpenEnd, ProfileError},
     reference::{BoundaryPiece, RegionMatch, RegionReference, ResolvedRegions, resolve_regions},
     section::{AreaMoments, PrincipalMoments, Section, section_of},
-    triangulate::RegionMesh,
+    triangulate::{RegionMesh, triangulate_rings},
     wall::{WallError, WallSide, wall_regions},
 };
 use crate::{

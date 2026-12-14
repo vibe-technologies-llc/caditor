@@ -141,6 +141,10 @@ pub enum Fault {
     TooManyFlatFaces { faces: usize },
     #[error("did not close into a solid ({0})")]
     NotClosedIntoSolid(#[source] FacetedError),
+    #[error(
+        "lost a face with holes that folds over itself, so its opening cannot be closed over flat"
+    )]
+    HolesNotClosedOver,
     #[error("{}", describe_build(.error, *.precision))]
     Build {
         error: BuildError,

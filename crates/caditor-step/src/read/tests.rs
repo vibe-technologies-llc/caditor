@@ -1191,13 +1191,21 @@ fn defined_as(text: &str, kind: &str, nth: usize) -> String {
 }
 
 fn unreadable_curve(text: &str, curve: &str) -> String {
+    retyped(text, curve, "CLOTHOID")
+}
+
+fn unreadable_surface(text: &str, surface: &str) -> String {
+    retyped(text, surface, "DUPIN_CYCLIDE_SURFACE")
+}
+
+fn retyped(text: &str, entity: &str, kind: &str) -> String {
     let line = text
         .lines()
-        .find(|line| line.starts_with(&format!("{curve}=")))
+        .find(|line| line.starts_with(&format!("{entity}=")))
         .unwrap();
-    let kind = &line[curve.len() + 1..line.find('(').unwrap()];
+    let written = &line[entity.len() + 1..line.find('(').unwrap()];
 
-    text.replacen(line, &line.replacen(kind, "CLOTHOID", 1), 1)
+    text.replacen(line, &line.replacen(written, kind, 1), 1)
 }
 
 #[test]
@@ -1322,6 +1330,116 @@ fn faces_along_an_edge_whose_curve_cannot_be_read_nor_rebuilt_are_lost_and_the_h
     );
 
     assert_volume(&model.solids[0].solid, 40.0 * 30.0 * 10.0);
+}
+
+#[test]
+fn a_face_with_a_hole_whose_surface_cannot_be_read_is_closed_over_flat_around_its_hole() {
+    let plate = fixtures::plate_with_hole();
+    let text = written("Plate", &plate);
+    let (plane, face) = (0..)
+        .map(|nth| defined_as(&text, "PLANE", nth))
+        .map(|plane| {
+            let face = entity_using(&text, "ADVANCED_FACE", &plane);
+            (plane, face)
+        })
+        .find(|(_, face)| arguments(&text, face).len() == 5)
+        .unwrap();
+
+    let model = sample(&unreadable_surface(&text, &plane));
+
+    assert_eq!(model.solids.len(), 1);
+    assert_eq!(
+        model.notes,
+        vec![format!(
+            "“Plate” was imported without its face {face}, because its entity {plane} is a \
+             dupin cyclide surface, which caditor cannot import yet; the hole it left was closed \
+             with flat facets around the face's own hole, so its curved faces are approximated \
+             by flat ones."
+        )]
+    );
+
+    let solid = &model.solids[0].solid;
+    let volume = fixtures::volume(solid);
+    let drilled = 40.0 * 30.0 * 10.0 - std::f64::consts::PI * 25.0 * 10.0;
+
+    assert!(
+        (volume - drilled).abs() < 0.01 * drilled,
+        "{volume} vs {drilled}"
+    );
+    assert_eq!(
+        solid.find_crossing().unwrap(),
+        caditor_kernel::CrossingCheck::Clear
+    );
+}
+
+fn drilled_wall(degrees: f64) -> caditor_kernel::Solid {
+    use caditor_geometry::{Plane, Point2, Point3, Vector2, Vector3};
+    use caditor_kernel::{
+        AngularExtent, Axis2, BooleanOperation, Profile, ProfileCurve, Selection, boolean, revolve,
+    };
+
+    let wall = Profile::new(&[
+        ProfileCurve::line(1, Point2::new(10.0, 0.0), Point2::new(12.0, 0.0)),
+        ProfileCurve::line(2, Point2::new(12.0, 0.0), Point2::new(12.0, 10.0)),
+        ProfileCurve::line(3, Point2::new(12.0, 10.0), Point2::new(10.0, 10.0)),
+        ProfileCurve::line(4, Point2::new(10.0, 10.0), Point2::new(10.0, 0.0)),
+    ])
+    .unwrap();
+    let ring = revolve(
+        &Plane::XZ,
+        &wall.select(&Selection::EvenDepth).unwrap(),
+        Axis2::new(Point2::ZERO, Vector2::Y).unwrap(),
+        AngularExtent::symmetric(degrees.to_radians()).unwrap(),
+        1,
+    )
+    .unwrap();
+    let drill = fixtures::swept(
+        Plane::from_frame(Point3::new(5.0, 0.0, 5.0), Vector3::X, Vector3::Y).unwrap(),
+        &[ProfileCurve::circle(1, Point2::ZERO, 2.0)],
+        15.0,
+    );
+    boolean(&ring, &drill, BooleanOperation::Difference).unwrap()
+}
+
+fn without_outside(text: &str) -> String {
+    let outside = (0..)
+        .map(|nth| defined_as(text, "CYLINDRICAL_SURFACE", nth))
+        .find(|cylinder| {
+            let radius: f64 = arguments(text, cylinder).last().unwrap().parse().unwrap();
+            (radius - 12.0).abs() < 1e-9
+        })
+        .unwrap();
+
+    unreadable_surface(text, &outside)
+}
+
+#[test]
+fn a_curved_face_with_a_hole_whose_surface_cannot_be_read_is_closed_over_along_its_loops() {
+    let drilled = drilled_wall(90.0);
+
+    let model = sample(&without_outside(&written("Wall", &drilled)));
+
+    assert_eq!(model.solids.len(), 1);
+    assert!(
+        model.notes[0].contains("closed with flat facets around the face's own hole"),
+        "{:?}",
+        model.notes
+    );
+
+    let volume = fixtures::volume(&model.solids[0].solid);
+    let exact = fixtures::volume(&drilled);
+
+    assert!((volume - exact).abs() < 0.1 * exact, "{volume} vs {exact}");
+}
+
+#[test]
+fn a_face_with_a_hole_that_overlaps_itself_seen_flat_keeps_the_refusal() {
+    let drilled = drilled_wall(300.0);
+
+    assert!(matches!(
+        read_step(&without_outside(&written("Ring", &drilled))),
+        Err(ReadError::NotRebuilt { .. })
+    ));
 }
 
 fn half_round_prism() -> caditor_kernel::Solid {

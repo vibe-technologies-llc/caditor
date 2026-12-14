@@ -10,6 +10,7 @@ use crate::{
     interrupt::{self, Interrupted},
     sense::Sense,
     surface::{PlaneSurface, Surface},
+    tessellation::EdgePolyline,
     tolerance::{LINEAR_RESOLUTION, MAX_SIZE},
     topology::{BuildError, EdgeId, FaceId, Solid, SolidBuilder, VertexId},
 };
@@ -35,6 +36,7 @@ pub struct TriangleMesh {
 pub struct FaceMesh {
     pub mesh: TriangleMesh,
     pub faces: Vec<FaceId>,
+    pub edges: Vec<EdgePolyline>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -13,6 +13,7 @@ use caditor_kernel::{
 };
 
 use crate::read::{
+    closing::{ClosedOver, closed_over},
     conform::{Conformed, LooseBody, LooseEdge, conform},
     fault::Fault,
     geometry::{Crossings, Geometry},
@@ -35,7 +36,6 @@ const COARSER_FACTOR: f64 = 2.0;
 const MAX_VERTEX_DAMPING: f64 = 1e6;
 const DAMPING_GROWTH: f64 = 10.0;
 const DAMPING_RELIEF: f64 = 0.1;
-const WELD_FRACTION: f64 = 1e-9;
 const MAX_COLLAPSED_EDGES: usize = 16;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -178,6 +178,27 @@ pub(crate) fn unreadable_faces(geometry: &Geometry<'_>, shells: &SolidShells) ->
     found
 }
 
+fn face_edges(graph: Graph<'_>, face: u64) -> Read<BTreeSet<u64>> {
+    let mut edges = BTreeSet::new();
+
+    for bound in graph.entity(face)?.fields()?.references(1)? {
+        let loop_entity = graph.entity(graph.entity(bound)?.fields()?.reference(1)?)?;
+
+        if loop_entity.kind() != "EDGE_LOOP" {
+            continue;
+        }
+        for oriented in loop_entity.fields()?.references(1)? {
+            edges.insert(
+                graph
+                    .entity(oriented)?
+                    .record("ORIENTED_EDGE")?
+                    .reference(3)?,
+            );
+        }
+    }
+    Ok(edges)
+}
+
 pub(crate) fn shell_faces(graph: Graph<'_>, shell: u64) -> Read<Vec<u64>> {
     let mut entity = graph.entity(shell)?;
 
@@ -209,6 +230,7 @@ pub(crate) struct Built {
     pub snapped: Snapping,
     pub faces: Vec<Option<u64>>,
     pub lost: Option<Lost>,
+    pub holes_kept: usize,
     pub rebuilt: Option<Rebuilt>,
 }
 
@@ -225,6 +247,7 @@ pub(crate) struct Lost {
     pub problem: Problem,
     pub voids: usize,
     pub lumps: usize,
+    pub holes_kept: usize,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -375,6 +398,7 @@ impl<'g, 'a> Topology<'g, 'a> {
         let faceted = self.healing == Healing::Faceted;
         let mut faceted_faces = Vec::new();
         let mut faceting = None;
+        let mut holes_kept = 0;
 
         let solid = if faceted {
             let within = precision.unwrap_or(LINEAR_RESOLUTION);
@@ -390,8 +414,14 @@ impl<'g, 'a> Topology<'g, 'a> {
                 ));
             }
 
-            let Faceted { solid, faces } = facets(&self.builder, !self.left_out.is_empty())
-                .map_err(|fault| Problem::new(id, fault))?;
+            let lost = (!self.left_out.is_empty()).then(|| self.lost_regions());
+            let Faceted {
+                solid,
+                faces,
+                holes_kept: kept,
+            } = facets(&self.builder, lost.as_deref()).map_err(|fault| Problem::new(id, fault))?;
+
+            holes_kept = kept;
 
             faceting = Some(if self.loosest > within {
                 Faceting::Apart {
@@ -460,8 +490,34 @@ impl<'g, 'a> Topology<'g, 'a> {
             snapped: self.snapping,
             faces,
             lost: None,
+            holes_kept,
             rebuilt,
         })
+    }
+
+    fn lost_regions(&self) -> Vec<BTreeSet<EdgeId>> {
+        let mut regions: Vec<BTreeSet<u64>> = Vec::new();
+
+        for face in &self.left_out {
+            let mut region = face_edges(self.geometry.graph, *face).unwrap_or_default();
+
+            let (joined, apart): (Vec<_>, Vec<_>) = regions
+                .into_iter()
+                .partition(|other| !other.is_disjoint(&region));
+
+            region.extend(joined.into_iter().flatten());
+            regions = apart;
+            regions.push(region);
+        }
+        regions
+            .into_iter()
+            .map(|region| {
+                region
+                    .iter()
+                    .filter_map(|edge| self.edges.get(edge).map(|(id, _)| *id))
+                    .collect()
+            })
+            .collect()
     }
 
     fn again(self) -> Self {
@@ -1932,9 +1988,10 @@ fn solve3(matrix: [[f64; 3]; 3], right: [f64; 3]) -> Option<Vector3> {
 struct Faceted {
     solid: Solid,
     faces: Vec<Option<FaceId>>,
+    holes_kept: usize,
 }
 
-fn facets(builder: &SolidBuilder, open: bool) -> Result<Faceted, Fault> {
+fn facets(builder: &SolidBuilder, lost: Option<&[BTreeSet<EdgeId>]>) -> Result<Faceted, Fault> {
     let mut last = None;
     let coarse = MeshQuality::COARSE;
     let coarser = (1..=COARSER_STEPS).filter_map(|step| {
@@ -1943,10 +2000,17 @@ fn facets(builder: &SolidBuilder, open: bool) -> Result<Faceted, Fault> {
     });
 
     for quality in [MeshQuality::SMOOTH, coarse].into_iter().chain(coarser) {
-        let FaceMesh { mesh, faces } = builder
+        let FaceMesh { mesh, faces, edges } = builder
             .unvalidated_mesh(&quality)
             .map_err(Fault::NotMeshed)?;
-        let mesh = if open { closed_over(mesh) } else { mesh };
+
+        let ClosedOver { mesh, holes_kept } = match lost {
+            Some(lost) => closed_over(mesh, &edges, lost)?,
+            None => ClosedOver {
+                mesh,
+                holes_kept: 0,
+            },
+        };
         match faceted_solids(&mesh) {
             Ok(built) if built.solids.is_empty() => return Err(Fault::NotOneSolid),
             Ok(mut built) => {
@@ -1959,6 +2023,7 @@ fn facets(builder: &SolidBuilder, open: bool) -> Result<Faceted, Fault> {
                 };
 
                 return Ok(Faceted {
+                    holes_kept,
                     faces: built
                         .sources
                         .concat()
@@ -2003,87 +2068,6 @@ fn main_face(made_of: &[usize], mesh: &TriangleMesh, faces: &[FaceId]) -> Option
         .into_iter()
         .max_by(|(_, first), (_, second)| first.total_cmp(second))
         .map(|(face, _)| face)
-}
-
-fn closed_over(mut mesh: TriangleMesh) -> TriangleMesh {
-    let Some(first) = mesh.positions.first().copied() else {
-        return mesh;
-    };
-    let (low, high) = mesh
-        .positions
-        .iter()
-        .fold((first, first), |(low, high), point| {
-            (low.min(*point), high.max(*point))
-        });
-
-    let cell = (high - low).length().max(LINEAR_RESOLUTION) * WELD_FRACTION;
-    let mut welded: BTreeMap<[i64; 3], usize> = BTreeMap::new();
-
-    let same: Vec<usize> = mesh
-        .positions
-        .iter()
-        .enumerate()
-        .map(|(index, point)| {
-            let key = ((*point - low) / cell)
-                .round()
-                .to_array()
-                .map(|value| value as i64);
-            *welded.entry(key).or_insert(index)
-        })
-        .collect();
-    let corner = |index: usize| same.get(index).copied().unwrap_or(index);
-    let mut sides: BTreeSet<(usize, usize)> = BTreeSet::new();
-
-    for triangle in &mesh.triangles {
-        let [a, b, c] = triangle.map(corner);
-
-        sides.extend([(a, b), (b, c), (c, a)]);
-    }
-
-    let mut open: BTreeMap<usize, usize> = BTreeMap::new();
-
-    for (from, to) in &sides {
-        if !sides.contains(&(*to, *from)) && open.insert(*from, *to).is_some() {
-            return mesh;
-        }
-    }
-
-    let mut holes = Vec::new();
-
-    while let Some((&start, _)) = open.first_key_value() {
-        let mut hole = vec![start];
-        let mut at = start;
-
-        loop {
-            let Some(next) = open.remove(&at) else {
-                return mesh;
-            };
-
-            if next == start {
-                break;
-            }
-            hole.push(next);
-            at = next;
-        }
-        holes.push(hole);
-    }
-    for hole in holes {
-        let points: Vec<Point3> = hole
-            .iter()
-            .filter_map(|index| mesh.positions.get(*index).copied())
-            .collect();
-        let centre = points.iter().fold(Point3::ZERO, |sum, point| sum + *point)
-            / points.len().max(1) as f64;
-        let middle = mesh.positions.len();
-
-        mesh.positions.push(centre);
-        for (index, from) in hole.iter().enumerate() {
-            if let Some(to) = hole.get((index + 1) % hole.len()) {
-                mesh.triangles.push([*to, *from, middle]);
-            }
-        }
-    }
-    mesh
 }
 
 fn upright(surface: Surface) -> (Surface, bool) {

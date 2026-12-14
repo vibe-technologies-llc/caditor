@@ -73,6 +73,12 @@ paths:
   ends of the pieces between them further apart than `LINEAR_RESOLUTION`; unwelded, the loops
   crossed themselves and the region got no mesh or triangles outside it, drawn as a wedge of
   missing fill beside the tangent point.
+- `triangulate_rings` is the same constrained Delaunay over polygons given as points, for callers
+  that must map every triangle corner back to an input point (the STEP reader closing over a lost
+  face with holes): no welding and no splitting, so it refuses (`None`) rings that share a point,
+  cross, overlap or pass through another's point, or have fewer than three points. Triangles are
+  counter-clockwise, indexed into the rings' points taken in order, filled by the same parity
+  (`rings_triangulate_with_their_holes_cut_out_and_refuse_when_they_cross`).
 - `section_of` (and `Region::section`) gives area, perimeter, centroid and second moments about
   the centroid along the sketch axes (`AreaMoments`: Ix = ∫y², Iy = ∫x², Ixy, polar) with
   `PrincipalMoments` (no angle when the two agree within `ISOTROPIC_SHARE`). Green's theorem as
