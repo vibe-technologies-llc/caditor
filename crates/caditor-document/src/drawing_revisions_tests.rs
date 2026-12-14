@@ -196,8 +196,10 @@ fn the_revision_table_stands_above_the_title_block_newest_on_top() {
         2
     );
     assert!(plan.texts.iter().filter(|text| text.content == "B").count() >= 2);
-    assert!(plan.view_area.min().y >= table.max().y);
-    assert!((plan.view_area.min().y - bare.view_area.min().y - table.size().y).abs() < 1e-9);
+    assert!(plan.layout_area.min().y >= table.max().y);
+    assert!((plan.layout_area.min().y - bare.layout_area.min().y - table.size().y).abs() < 1e-9);
+    assert_eq!(plan.view_area, bare.view_area);
+    assert_eq!(bare.layout_area, bare.view_area);
     assert_eq!(plan.marks.len(), bare.marks.len() + 3 + 2 + 3);
     for placed in &plan.views {
         assert!(placed.extent.min().y >= table.max().y);
@@ -255,6 +257,74 @@ fn twenty_revisions_still_leave_room_for_views_on_a_landscape_a4_sheet() {
         &BTreeMap::new(),
     );
 
-    assert!(plan.view_area.size().y > 0.0);
+    assert!(plan.layout_area.size().y > 0.0);
     assert!(plan.revision_table.unwrap().max().y < plan.frame.max().y);
+}
+
+#[test]
+fn adding_revisions_leaves_views_and_notes_placed_by_hand_where_they_stand() {
+    let mut drawing = Drawing::new(DrawingId::from_raw(0), "Drawing 1".into());
+    let front = DrawnView::Standard(StandardView::Front);
+    let extents = BTreeMap::from([
+        (
+            front,
+            Aabb2::from_point(Point2::ZERO).including(Point2::new(100.0, 40.0)),
+        ),
+        (
+            DrawnView::Standard(StandardView::Top),
+            Aabb2::from_point(Point2::ZERO).including(Point2::new(100.0, 60.0)),
+        ),
+    ]);
+
+    drawing.views = [StandardView::Front, StandardView::Top]
+        .into_iter()
+        .collect();
+    drawing.scale = DrawingScale::Ratio(ScaleRatio::new(1, 1));
+    drawing.positions.insert(front, Point2::new(60.0, -80.0));
+
+    let note = drawing.new_annotation_id();
+
+    drawing.notes.push(DrawingNote {
+        id: note,
+        text: "Break all edges".to_owned(),
+        at: Point2::new(-100.0, -90.0),
+        leader: None,
+    });
+
+    let laid_out = |drawing: &Drawing| {
+        let mut plan = lay_out_sheet(drawing, &TitleFields::default(), &extents, &BTreeMap::new());
+
+        plan.annotate(drawing, &BTreeMap::new(), &BTreeMap::new());
+        plan
+    };
+    let note_at = |plan: &SheetPlan| {
+        plan.annotations
+            .iter()
+            .flat_map(|laid| &laid.texts)
+            .find(|text| text.content == "Break all edges")
+            .unwrap()
+            .at
+    };
+    let bare = laid_out(&drawing);
+
+    drawing.revisions = (0..5)
+        .map(|number| revision(&number.to_string(), "Change"))
+        .collect();
+
+    let revised = laid_out(&drawing);
+    let table = revised.revision_table.unwrap();
+    let extent = |plan: &SheetPlan, view: StandardView| {
+        plan.placed(DrawnView::Standard(view)).unwrap().extent
+    };
+    let same = |left: Point2, right: Point2| left.distance(right) < 1e-9;
+
+    for view in [StandardView::Front, StandardView::Top] {
+        let (before, after) = (extent(&bare, view), extent(&revised, view));
+
+        assert!(same(before.min(), after.min()), "{view:?}");
+        assert!(same(before.max(), after.max()), "{view:?}");
+    }
+
+    assert!(same(note_at(&revised), note_at(&bare)));
+    assert!(extent(&revised, StandardView::Front).min().y < table.max().y);
 }

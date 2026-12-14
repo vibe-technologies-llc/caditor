@@ -261,8 +261,9 @@ and **Delete revision** buttons, and every addition, change and deletion is one 
 
 The table stands on the title block, as wide as it, in the ISO 7200 way: a header row (Rev.,
 Description, Date, Approved) on the block and one row per revision above it, the newest on top.
-The views are laid out above it, so each revision makes the space for views a row shorter; a
-drawing keeps at most 20 revisions. Text too long for its cell is drawn smaller, then cut with
+Views the drawing lays out stand above it, so each revision makes their space a row shorter;
+views and notes you placed by hand stay exactly where you put them, even over the table, until
+you move them. A drawing keeps at most 20 revisions. Text too long for its cell is drawn smaller, then cut with
 an ellipsis, as in the title block. The table is part of the sheet, so every export writes it.
 
 ## The sheet in the view

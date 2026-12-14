@@ -185,6 +185,7 @@ pub struct SheetPlan {
     pub height: f64,
     pub frame: Aabb2,
     pub view_area: Aabb2,
+    pub layout_area: Aabb2,
     pub marks: Vec<SheetMark>,
     pub texts: Vec<SheetText>,
     pub views: Vec<PlacedView>,
@@ -949,7 +950,7 @@ fn placed_views(
     drawing: &Drawing,
     extents: &BTreeMap<DrawnView, Aabb2>,
     grid: &Grid,
-    area: Aabb2,
+    areas: &Areas,
     scale: f64,
 ) -> Vec<PlacedView> {
     let (across, across_gaps) = Grid::lengths(&grid.columns);
@@ -958,7 +959,7 @@ fn placed_views(
     let width = across * scale + across_gaps;
     let height = down * scale + down_gaps;
     let total = width + grid.joining_gap() + grid.side.width(scale);
-    let center = area.center();
+    let center = areas.layout.center();
 
     let grid_left = center.x - total / 2.0;
     let lefts = starts(&grid.columns, scale, grid_left);
@@ -1009,8 +1010,13 @@ fn placed_views(
         center.y,
         scale,
     ));
-    by_hand(drawing, area, &mut views);
+    by_hand(drawing, areas.placing, &mut views);
     views
+}
+
+struct Areas {
+    layout: Aabb2,
+    placing: Aabb2,
 }
 
 struct Marking<'a> {
@@ -1159,15 +1165,17 @@ pub fn lay_out_sheet(
     let (width, height) = sheet_size(drawing.size, drawing.orientation);
 
     let frame = frame_of(drawing.size, width, height);
-    let below_views = TITLE_BLOCK_HEIGHT + revision_table_height(drawing.revisions.len());
+    let area_above = |below: f64| {
+        Aabb2::from_point(frame.min() + Vector2::new(VIEW_AREA_PADDING, below + VIEW_AREA_PADDING))
+            .including(frame.max() - Vector2::splat(VIEW_AREA_PADDING))
+    };
 
-    let view_area = Aabb2::from_point(
-        frame.min() + Vector2::new(VIEW_AREA_PADDING, below_views + VIEW_AREA_PADDING),
-    )
-    .including(frame.max() - Vector2::splat(VIEW_AREA_PADDING));
+    let view_area = area_above(TITLE_BLOCK_HEIGHT);
+    let layout_area =
+        area_above(TITLE_BLOCK_HEIGHT + revision_table_height(drawing.revisions.len()));
     let grid = Grid::of(drawing, extents);
 
-    let (scale, fits) = chosen_scale(drawing, &grid, view_area);
+    let (scale, fits) = chosen_scale(drawing, &grid, layout_area);
     let mut marks = Vec::new();
     let mut texts = Vec::new();
 
@@ -1182,7 +1190,11 @@ pub fn lay_out_sheet(
         texts: &mut texts,
     };
 
-    let views = placed_views(drawing, extents, &grid, view_area, scale.factor());
+    let areas = Areas {
+        layout: layout_area,
+        placing: view_area,
+    };
+    let views = placed_views(drawing, extents, &grid, &areas, scale.factor());
 
     side_labels(&grid.side, &views, scale.factor(), &mut marking);
 
@@ -1202,6 +1214,7 @@ pub fn lay_out_sheet(
         height,
         frame,
         view_area,
+        layout_area,
         marks,
         texts,
         views,

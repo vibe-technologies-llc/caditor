@@ -448,9 +448,12 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   `REVISION_ROW` (6 mm) row per revision above it, newest on top, text at `REVISION_TEXT_HEIGHT`
   (2.5 mm) fitted to its cell like the title block's. It is marks and texts of the plan like the
   title block (so values dodge it and every export writes it), and `SheetPlan::revision_table` is
-  its box. The view area starts above it (`revision_table_height`), so the automatic layout and
-  `Fit` keep views off it; a position is kept from the view area's middle, so adding a revision
-  shifts views placed by hand up by half a row.
+  its box. `SheetPlan::layout_area` is the view area above it (`revision_table_height`): the
+  automatic layout and `Fit` work in it, so they keep views off the table. `view_area` stays the
+  area above the title block alone, whatever the revisions, and is the anchor of every position,
+  note and callout place and their clamping, so adding or removing a revision never moves what the
+  user placed (`adding_revisions_leaves_views_and_notes_placed_by_hand_where_they_stand`); a view
+  placed by hand over the table stays there for the user to move.
 - Views sit in a 3 by 3 grid of the view area: the front in the middle, the others lined up with it
   by projection (first angle: top below, right view on the left; third angle the opposite), the
   isometric top right; each row and column as wide as its largest view, `VIEW_GAP` between. Section
