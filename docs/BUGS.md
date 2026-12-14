@@ -160,6 +160,11 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   widening so far that its rim is thinner than a quarter of the fillet's reach is `UnsupportedEnd`,
   the sunk tool having no room and the crease no end; and an upright in a lofted chain still falls
   back to the crease or the refusal.
+- [low · medium] Fillet feet are checked for crossing along their extensions past a free end or a
+  corner's setback (`blend/feet.rs`, the second pass), but an arc edge's foot still covers only
+  the arc's own angle: two fillets whose feet cross only beyond an arc edge's end, as the tapered
+  boss's uprights cross beyond their top vertices, would meet along a crease instead of being
+  refused as `TooLarge`. Unreproduced in a real model.
 - [low · medium] Edge references now carry a placement-independent rank (`naming/rank.rs`), but
   names still number same-named edges by world-axis grid order: one feature rounding two edges of
   one group can swap its fillet faces' names when that order flips, the lit-edge highlighting
