@@ -1882,3 +1882,290 @@ fn looking_for_small_loops_and_folds_costs_normal_curved_parts_a_small_share_of_
         }
     }
 }
+
+const CLUSTERED_KNOTS: [f64; 26] = [
+    0.0, 0.0, 0.0, 0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.501, 0.502, 0.503, 0.504, 0.505, 0.506, 0.507,
+    0.508, 0.509, 0.6, 0.7, 0.8, 0.9, 1.0, 1.0, 1.0, 1.0,
+];
+const SHEET_HEIGHT: f64 = 10.0;
+
+fn clustered_greville(index: usize) -> f64 {
+    BUMP_SIDE
+        * (CLUSTERED_KNOTS[index + 1] + CLUSTERED_KNOTS[index + 2] + CLUSTERED_KNOTS[index + 3])
+        / 3.0
+}
+
+fn clustered_sheet(lift: impl Fn(usize, usize) -> f64) -> crate::surface::BSplineSurface {
+    let count = CLUSTERED_KNOTS.len() - 4;
+
+    let control_points = (0..count)
+        .flat_map(|row| (0..count).map(move |column| (column, row)))
+        .map(|(column, row)| {
+            Point3::new(
+                clustered_greville(column),
+                clustered_greville(row),
+                SHEET_HEIGHT + lift(column, row),
+            )
+        })
+        .collect();
+    crate::surface::BSplineSurface::new(
+        3,
+        3,
+        CLUSTERED_KNOTS.to_vec(),
+        CLUSTERED_KNOTS.to_vec(),
+        count,
+        control_points,
+        None,
+    )
+    .unwrap()
+}
+
+fn contours_seen(surface: &Surface, view: &HiddenLineView) -> Vec<super::contour::Contour> {
+    let uv_box = caditor_geometry::Aabb2::from_points([
+        Point2::new(surface.u_domain().start(), surface.v_domain().start()),
+        Point2::new(surface.u_domain().end(), surface.v_domain().end()),
+    ])
+    .unwrap();
+    super::contour::contours(surface, uv_box, view.frame(), &tolerance()).unwrap()
+}
+
+fn contour_points(contour: &super::contour::Contour) -> Vec<Point3> {
+    (0..=64)
+        .map(|step| contour.curve.point(contour.range.at(step as f64 / 64.0)))
+        .collect()
+}
+
+fn bounds(contours: &[super::contour::Contour]) -> Vec<(bool, Point3, Point3)> {
+    contours
+        .iter()
+        .map(|contour| {
+            let points = contour_points(contour);
+            let low = points.iter().copied().reduce(Point3::min).unwrap();
+            let high = points.iter().copied().reduce(Point3::max).unwrap();
+            (contour.closed, low, high)
+        })
+        .collect()
+}
+
+fn closed_loops_within(
+    contours: &[super::contour::Contour],
+    within: impl Fn(Point3) -> bool,
+) -> usize {
+    contours
+        .iter()
+        .filter(|contour| contour.closed && contour_points(contour).into_iter().all(&within))
+        .count()
+}
+
+fn bump_top(column: usize, row: usize) -> Point3 {
+    Point3::new(
+        clustered_greville(column),
+        clustered_greville(row),
+        SHEET_HEIGHT,
+    )
+}
+
+fn near_bump(column: usize, row: usize) -> impl Fn(Point3) -> bool {
+    let top = bump_top(column, row);
+    move |point: Point3| {
+        (point.x - top.x).abs() < 0.2 && (point.y - top.y).abs() < 0.2 && point.z > SHEET_HEIGHT
+    }
+}
+
+const SMALL_BUMP: f64 = 0.15;
+
+#[test]
+fn two_bumps_between_the_same_nodes_of_the_grid_each_draw_their_closed_outline() {
+    let raised = [(9, 11), (13, 11)];
+    let sheet = clustered_sheet(|column, row| {
+        if raised.contains(&(column, row)) {
+            SMALL_BUMP
+        } else {
+            0.0
+        }
+    });
+    let view = tilted_from_axis(80.0);
+
+    let contours = contours_seen(&Surface::from(sheet.clone()), &view);
+
+    for (column, row) in raised {
+        assert_eq!(
+            closed_loops_within(&contours, near_bump(column, row)),
+            1,
+            "the bump at control point {column}, {row} has its own outline: {:?}",
+            bounds(&contours)
+        );
+    }
+
+    assert_eq!(contours.len(), 2, "{:?}", bounds(&contours));
+
+    let solid = crate::fixtures::block_topped_by(BUMP_SIDE, SHEET_HEIGHT, sheet);
+    let lines = lines_of(&solid, &view);
+
+    edge_totals(&solid, &lines, &view);
+}
+
+#[test]
+fn a_bump_beside_a_ridge_s_outline_between_the_same_nodes_draws_its_closed_outline() {
+    let (ridge, bump) = (5, (10, 10));
+
+    let sheet = clustered_sheet(|column, row| {
+        if row == ridge && (2..CLUSTERED_KNOTS.len() - 6).contains(&column) {
+            5.0
+        } else if (column, row) == bump {
+            SMALL_BUMP
+        } else {
+            0.0
+        }
+    });
+    let view = tilted_from_axis(80.0);
+
+    let contours = contours_seen(&Surface::from(sheet.clone()), &view);
+
+    let near = near_bump(bump.0, bump.1);
+
+    assert!(
+        contours
+            .iter()
+            .any(|contour| !contour_points(contour).into_iter().all(&near)),
+        "the ridge's far slope turns away from the view"
+    );
+    assert_eq!(
+        closed_loops_within(&contours, near_bump(bump.0, bump.1)),
+        1,
+        "the bump has its own outline: {:?}",
+        bounds(&contours)
+    );
+
+    let solid = crate::fixtures::block_topped_by(BUMP_SIDE, SHEET_HEIGHT, sheet);
+    let lines = lines_of(&solid, &view);
+
+    edge_totals(&solid, &lines, &view);
+}
+
+const SHALLOW_DIP: f64 = 1e-5;
+const TURNED_MIDDLE_RADIUS: f64 = 4.0;
+
+fn bezier_profile(radius: &[f64]) -> crate::bspline::BSpline<Point3> {
+    let degree = radius.len() - 1;
+    let choose = |top: usize, bottom: usize| {
+        (0..bottom).fold(1.0, |product, index| {
+            product * (top - index) as f64 / (index + 1) as f64
+        })
+    };
+
+    let control_points = (0..=degree)
+        .map(|index| {
+            let value = (0..=index)
+                .map(|power| choose(index, power) / choose(degree, power) * radius[power])
+                .sum::<f64>();
+            Point3::new(value, 0.0, -0.5 + index as f64 / degree as f64)
+        })
+        .collect();
+    let knots = [0.0, 1.0]
+        .into_iter()
+        .flat_map(|knot| std::iter::repeat_n(knot, degree + 1))
+        .collect();
+    crate::bspline::BSpline::new(degree, knots, control_points).unwrap()
+}
+
+fn through_middle(mut radius: Vec<f64>) -> Vec<f64> {
+    let at_middle = radius
+        .iter()
+        .rev()
+        .fold(0.0, |sum, coefficient| sum * 0.5 + coefficient);
+
+    radius[0] += TURNED_MIDDLE_RADIUS - at_middle;
+    radius
+}
+
+fn two_dips_profile() -> crate::bspline::BSpline<Point3> {
+    let (low, high) = (12.1 / 24.0, 12.9 / 24.0);
+
+    let (sum, product) = (low + high, low * high);
+    let (slope, curving) = (
+        (1.0 - SHALLOW_DIP) * 10.0_f64.to_radians().tan_libm(),
+        100.0,
+    );
+
+    bezier_profile(&through_middle(vec![
+        0.0,
+        -slope - curving * product * product,
+        curving * sum * product,
+        -curving * (sum * sum + 2.0 * product) / 3.0,
+        curving * sum / 2.0,
+        -curving / 5.0,
+    ]))
+}
+
+fn dip_before_a_turn_profile() -> crate::bspline::BSpline<Point3> {
+    let (dip, turn) = (12.2 / 24.0, 12.8 / 24.0);
+    let slope = (1.0 - SHALLOW_DIP) * 10.0_f64.to_radians().tan_libm();
+
+    let curving = 0.5 / (turn - dip);
+
+    bezier_profile(&through_middle(vec![
+        0.0,
+        -slope - curving * dip * dip * turn,
+        curving * (dip * dip + 2.0 * dip * turn) / 2.0,
+        -curving * (turn + 2.0 * dip) / 3.0,
+        curving / 4.0,
+    ]))
+}
+
+fn turned(profile: &crate::bspline::BSpline<Point3>) -> Surface {
+    Surface::from(
+        crate::surface::Revolution::new(Curve::BSpline(profile.clone()), Point3::ZERO, Vector3::Z)
+            .unwrap(),
+    )
+}
+
+fn near_dip(profile: &crate::bspline::BSpline<Point3>, at: f64) -> impl Fn(Point3) -> bool {
+    let dip = profile.point(at);
+    move |point: Point3| {
+        (point.z - dip.z).abs() < 0.01
+            && (point.x.hypot_libm(point.y) - dip.x).abs() < 0.01
+            && point.y > 0.0
+    }
+}
+
+#[test]
+fn two_dips_of_a_turned_profile_between_the_same_rows_each_draw_their_closed_outline() {
+    let profile = two_dips_profile();
+    let view = looking_down_towards(FRAC_PI_2);
+
+    let contours = contours_seen(&turned(&profile), &view);
+
+    for at in [12.1 / 24.0, 12.9 / 24.0] {
+        assert_eq!(
+            closed_loops_within(&contours, near_dip(&profile, at)),
+            1,
+            "the dip at {at} has its own outline: {:?}",
+            bounds(&contours)
+        );
+    }
+}
+
+#[test]
+fn a_dip_of_a_turned_profile_between_rows_its_outline_also_crosses_draws_its_closed_outline() {
+    let profile = dip_before_a_turn_profile();
+    let view = looking_down_towards(FRAC_PI_2);
+
+    let contours = contours_seen(&turned(&profile), &view);
+
+    let dip = near_dip(&profile, 12.2 / 24.0);
+
+    assert!(
+        contours
+            .iter()
+            .any(|contour| !contour_points(contour).into_iter().all(&dip)),
+        "the steep top turns away from the view: {:?}",
+        bounds(&contours)
+    );
+    assert_eq!(
+        closed_loops_within(&contours, near_dip(&profile, 12.2 / 24.0)),
+        1,
+        "the dip has its own outline: {:?}",
+        bounds(&contours)
+    );
+}

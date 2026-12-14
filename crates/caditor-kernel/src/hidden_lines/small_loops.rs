@@ -28,6 +28,16 @@ const ON_AXIS: f64 = 1e-9;
 const NET_WORK: usize = 2;
 const SPAN_WORK: usize = 10;
 const RESTRICTION_WORK: usize = 2;
+const LINE_WORK: usize = 1;
+const CRITICAL_STEP_WORK: usize = 2;
+const MAX_CRITICAL_DEPTH: usize = 4;
+const MAX_ISOLATION_DEPTH: usize = 2 * MAX_SEARCH_DEPTH;
+const MAX_CONIC_TURNS: usize = 4;
+const CRITICAL_STEPS: usize = 12;
+const CRITICAL_REACH: f64 = 1e-12;
+const CRITICAL_EDGE: f64 = 1e-9;
+const CRITICAL_APART: f64 = 1e-9;
+const BOX_OVERLAP: f64 = 0.125;
 
 pub(super) fn is_positive(surface: &Surface, uv: Point2, toward: Vector3) -> bool {
     facing(surface, uv, toward) >= -FLAT_FACING
@@ -105,22 +115,26 @@ fn breaks_of(knots: &[f64], domain: Interval) -> Vec<f64> {
     breaks
 }
 
-fn pieces(low: f64, high: f64, domain: Interval, period: Option<f64>) -> Vec<(f64, f64)> {
+fn pieces(low: f64, high: f64, domain: Interval, period: Option<f64>) -> Vec<(f64, f64, f64)> {
     match period {
         Some(period) if period > 0.0 => {
-            let turns = ((low - domain.start()) / period).floor();
-            let (low, high) = (low - turns * period, high - turns * period);
+            let shift = ((low - domain.start()) / period).floor() * period;
+            let (low, high) = (low - shift, high - shift);
 
             if high <= domain.end() {
-                vec![(low, high)]
+                vec![(low, high, shift)]
             } else {
                 vec![
-                    (low, domain.end()),
-                    (domain.start(), (high - period).min(domain.end())),
+                    (low, domain.end(), shift),
+                    (
+                        domain.start(),
+                        (high - period).min(domain.end()),
+                        shift + period,
+                    ),
                 ]
             }
         }
-        _ => vec![(domain.clamp(low), domain.clamp(high))],
+        _ => vec![(domain.clamp(low), domain.clamp(high), 0.0)],
     }
 }
 
@@ -341,6 +355,7 @@ impl Reach {
 struct SpanBound {
     reach: Reach,
     quadrants: Option<Option<Quadrants>>,
+    critical: Option<Vec<Critical>>,
 }
 
 struct SplineFacing<'a> {
@@ -359,7 +374,7 @@ impl<'a> SplineFacing<'a> {
         let count = |breaks: &[f64], low: f64, high: f64, domain: Interval, period| {
             pieces(low, high, domain, period)
                 .iter()
-                .map(|(low, high)| spans_over(breaks, *low, *high).len())
+                .map(|(low, high, _)| spans_over(breaks, *low, *high).len())
                 .sum::<usize>()
         };
         let spans = count(
@@ -392,11 +407,11 @@ impl<'a> SplineFacing<'a> {
         Some((span(&self.u_breaks, column)?, span(&self.v_breaks, row)?))
     }
 
-    fn quadrants(&mut self, column: usize, row: usize, positive: bool) -> Option<&mut Quadrants> {
+    fn bound(&mut self, column: usize, row: usize) -> &mut SpanBound {
         let (spline, toward) = (self.spline, self.toward);
         let span = self.span(column, row);
 
-        let bound = self.spans.entry((column, row)).or_insert_with(|| {
+        self.spans.entry((column, row)).or_insert_with(|| {
             tally::add_searched(NET_WORK);
             SpanBound {
                 reach: span
@@ -406,10 +421,22 @@ impl<'a> SplineFacing<'a> {
                         negative: true,
                     }),
                 quadrants: None,
+                critical: None,
             }
-        });
+        })
+    }
 
-        if !bound.reach.holds(positive) {
+    fn quadrants(
+        &mut self,
+        column: usize,
+        row: usize,
+        wanted: Option<bool>,
+    ) -> Option<&mut Quadrants> {
+        let (spline, toward) = (self.spline, self.toward);
+        let span = self.span(column, row);
+        let bound = self.bound(column, row);
+
+        if wanted.is_some_and(|positive| !bound.reach.holds(positive)) {
             return None;
         }
         bound
@@ -434,13 +461,13 @@ impl<'a> SplineFacing<'a> {
         let u_pieces = pieces(low.x, high.x, spline.u_domain(), spline.u_period());
         let v_pieces = pieces(low.y, high.y, spline.v_domain(), spline.v_period());
 
-        for (u_low, u_high) in u_pieces {
-            for (v_low, v_high) in &v_pieces {
+        for (u_low, u_high, _) in u_pieces {
+            for (v_low, v_high, _) in &v_pieces {
                 let columns = spans_over(&self.u_breaks, u_low, u_high);
                 let rows = spans_over(&self.v_breaks, *v_low, *v_high);
                 for (row, row_low, row_high) in &rows {
                     for (column, column_low, column_high) in &columns {
-                        let Some(quadrants) = self.quadrants(*column, *row, positive) else {
+                        let Some(quadrants) = self.quadrants(*column, *row, Some(positive)) else {
                             continue;
                         };
                         if quadrants.may_hold(
@@ -457,6 +484,293 @@ impl<'a> SplineFacing<'a> {
         }
         false
     }
+
+    fn reaches_both(&mut self, low: Point2, high: Point2) -> bool {
+        let spline = self.spline;
+        let mut reach = Reach {
+            positive: false,
+            negative: false,
+        };
+
+        for (u_low, u_high, _) in pieces(low.x, high.x, spline.u_domain(), spline.u_period()) {
+            for (v_low, v_high, _) in pieces(low.y, high.y, spline.v_domain(), spline.v_period()) {
+                let columns = spans_over(&self.u_breaks, u_low, u_high);
+                for (row, _, _) in spans_over(&self.v_breaks, v_low, v_high) {
+                    for (column, _, _) in &columns {
+                        let span = self.bound(*column, row).reach;
+
+                        reach.positive |= span.positive;
+                        reach.negative |= span.negative;
+                    }
+                }
+            }
+        }
+        reach.positive && reach.negative
+    }
+
+    fn critical(
+        &mut self,
+        column: usize,
+        row: usize,
+        budget: &mut Budget,
+    ) -> Result<&[Critical], HiddenLineError> {
+        let found = match self.spans.get(&(column, row)) {
+            Some(SpanBound {
+                critical: Some(_), ..
+            }) => None,
+            _ => {
+                let polynomial = self
+                    .quadrants(column, row, None)
+                    .and_then(|quadrants| quadrants.polynomial())
+                    .cloned();
+                Some(match polynomial {
+                    Some(polynomial) => critical_points(&polynomial, budget)?,
+                    None => Vec::new(),
+                })
+            }
+        };
+
+        let Some(bound) = self.spans.get_mut(&(column, row)) else {
+            return Ok(&[]);
+        };
+
+        if let Some(found) = found {
+            bound.critical = Some(found);
+        }
+        Ok(bound.critical.as_deref().unwrap_or(&[]))
+    }
+
+    fn extrema(
+        &mut self,
+        low: Point2,
+        high: Point2,
+        wanted: Option<bool>,
+        budget: &mut Budget,
+    ) -> Result<Vec<Point2>, HiddenLineError> {
+        let spline = self.spline;
+        let u_pieces = pieces(low.x, high.x, spline.u_domain(), spline.u_period());
+        let v_pieces = pieces(low.y, high.y, spline.v_domain(), spline.v_period());
+        let mut found = Vec::new();
+
+        for (u_low, u_high, u_shift) in u_pieces {
+            for (v_low, v_high, v_shift) in &v_pieces {
+                let columns = spans_over(&self.u_breaks, u_low, u_high);
+                let rows = spans_over(&self.v_breaks, *v_low, *v_high);
+
+                for (row, row_low, row_high) in &rows {
+                    for (column, column_low, column_high) in &columns {
+                        let Some((u_span, v_span)) = self.span(*column, *row) else {
+                            continue;
+                        };
+                        let within = |at: f64, low: f64, high: f64| {
+                            at >= low - CRITICAL_EDGE && at <= high + CRITICAL_EDGE
+                        };
+
+                        found.extend(
+                            self.critical(*column, *row, budget)?
+                                .iter()
+                                .filter(|critical| {
+                                    within(critical.point.x, *column_low, *column_high)
+                                        && within(critical.point.y, *row_low, *row_high)
+                                        && (!critical.turning
+                                            || wanted.is_none_or(|positive| {
+                                                (critical.value > 0.0) == positive
+                                            }))
+                                })
+                                .map(|critical| {
+                                    Point2::new(
+                                        u_span.at(critical.point.x) + u_shift,
+                                        v_span.at(critical.point.y) + v_shift,
+                                    )
+                                }),
+                        );
+                    }
+                }
+            }
+        }
+        Ok(found)
+    }
+}
+
+struct Slopes {
+    facing: Bernstein,
+    along_u: Bernstein,
+    along_v: Bernstein,
+    along_uu: Option<Bernstein>,
+    along_uv: Option<Bernstein>,
+    along_vv: Option<Bernstein>,
+}
+
+impl Slopes {
+    fn of(facing: &Bernstein) -> Option<Self> {
+        let along_u = facing.slope_u()?;
+        let along_v = facing.slope_v()?;
+        Some(Self {
+            facing: facing.clone(),
+            along_uu: along_u.slope_u(),
+            along_uv: along_u.slope_v(),
+            along_vv: along_v.slope_v(),
+            along_u,
+            along_v,
+        })
+    }
+
+    fn critical_point(&self, start: Point2) -> Option<Critical> {
+        let at = |polynomial: &Option<Bernstein>, point: Point2| {
+            polynomial
+                .as_ref()
+                .map_or(0.0, |polynomial| polynomial.value(point.x, point.y))
+        };
+        let mut point = start;
+
+        for _ in 0..CRITICAL_STEPS {
+            tally::add_searched(CRITICAL_STEP_WORK);
+
+            let (slope_u, slope_v) = (
+                self.along_u.value(point.x, point.y),
+                self.along_v.value(point.x, point.y),
+            );
+            let (bend_uu, bend_uv, bend_vv) = (
+                at(&self.along_uu, point),
+                at(&self.along_uv, point),
+                at(&self.along_vv, point),
+            );
+
+            let determinant = bend_uu * bend_vv - bend_uv * bend_uv;
+
+            if determinant == 0.0 || !determinant.is_finite() {
+                return None;
+            }
+
+            let step = Point2::new(
+                (bend_vv * slope_u - bend_uv * slope_v) / determinant,
+                (bend_uu * slope_v - bend_uv * slope_u) / determinant,
+            );
+
+            point -= step;
+
+            if !point.is_finite() {
+                return None;
+            }
+            if step.length() <= CRITICAL_REACH {
+                return Some(Critical {
+                    point,
+                    turning: determinant > 0.0,
+                    value: self.facing.value(point.x, point.y),
+                });
+            }
+        }
+        None
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Critical {
+    point: Point2,
+    turning: bool,
+    value: f64,
+}
+
+fn within_span(point: Point2) -> bool {
+    let inside = |at: f64| (-CRITICAL_EDGE..=1.0 + CRITICAL_EDGE).contains(&at);
+    inside(point.x) && inside(point.y)
+}
+
+fn critical_points(
+    facing: &Bernstein,
+    budget: &mut Budget,
+) -> Result<Vec<Critical>, HiddenLineError> {
+    let Some(slopes) = Slopes::of(facing) else {
+        return Ok(Vec::new());
+    };
+    let (u_degree, v_degree) = facing.degrees();
+    let floor = BOUND_SLACK * facing.magnitude();
+
+    let (floor_u, floor_v) = (floor * u_degree as f64, floor * v_degree as f64);
+
+    let mut found: Vec<Critical> = Vec::new();
+    let keep = |critical: Critical, found: &mut Vec<Critical>| {
+        let kept = critical.value.abs() > floor
+            && within_span(critical.point)
+            && found
+                .iter()
+                .all(|known| known.point.distance(critical.point) > CRITICAL_APART);
+        if kept {
+            found.push(critical);
+        }
+    };
+
+    for (edge, across) in [(0.0, true), (1.0, true), (0.0, false), (1.0, false)] {
+        tally::add_searched(2 * LINE_WORK);
+
+        let (crossing, line) = if across {
+            (slopes.along_u.at_u(edge), slopes.along_v.at_u(edge))
+        } else {
+            (slopes.along_v.at_v(edge), slopes.along_u.at_v(edge))
+        };
+
+        let (Some(crossing), Some(line)) = (crossing, line) else {
+            continue;
+        };
+        let crossing_floor = if across { floor_u } else { floor_v };
+
+        if !crossing.may_vanish(crossing_floor) {
+            continue;
+        }
+
+        for root in isolated(&line, budget)? {
+            let middle = 0.5 * (root.low + root.high);
+            let start = if across {
+                Point2::new(edge, middle)
+            } else {
+                Point2::new(middle, edge)
+            };
+            if let Some(critical) = slopes.critical_point(start) {
+                keep(critical, &mut found);
+            }
+        }
+    }
+
+    let mut pending = vec![((0.0, 1.0), (0.0, 1.0), 0_usize)];
+
+    while let Some((across, along, depth)) = pending.pop() {
+        if !budget.spend() {
+            break;
+        }
+        interrupt::check()?;
+        tally::add_searched(2 * RESTRICTION_WORK);
+
+        let widened = |(low, high): (f64, f64)| {
+            let margin = BOX_OVERLAP * (high - low);
+            ((low - margin).max(0.0), (high + margin).min(1.0))
+        };
+        let slope_u = slopes.along_u.restricted(widened(across), widened(along));
+        let slope_v = slopes.along_v.restricted(widened(across), widened(along));
+
+        if !slope_u.may_change_sign(floor_u) || !slope_v.may_change_sign(floor_v) {
+            continue;
+        }
+
+        if depth < MAX_CRITICAL_DEPTH {
+            let (u_middle, v_middle) = (0.5 * (across.0 + across.1), 0.5 * (along.0 + along.1));
+
+            for (across, along) in [
+                ((across.0, u_middle), (along.0, v_middle)),
+                ((u_middle, across.1), (along.0, v_middle)),
+                ((across.0, u_middle), (v_middle, along.1)),
+                ((u_middle, across.1), (v_middle, along.1)),
+            ] {
+                pending.push((across, along, depth + 1));
+            }
+            continue;
+        }
+
+        let start = Point2::new(0.5 * (across.0 + across.1), 0.5 * (along.0 + along.1));
+        if let Some(critical) = slopes.critical_point(start) {
+            keep(critical, &mut found);
+        }
+    }
+    Ok(found)
 }
 
 fn spline_missed(
@@ -477,7 +791,8 @@ fn spline_missed(
     let Some(mut bound) = SplineFacing::new(spline, lattice.toward, low, high) else {
         return Ok(Vec::new());
     };
-    let mut found = Vec::new();
+    let apart = SAME_LINE * low.distance(high);
+    let mut found: Vec<Point2> = Vec::new();
 
     for row in 0..lattice.vs.len().saturating_sub(1) {
         interrupt::check()?;
@@ -486,18 +801,36 @@ fn spline_missed(
                 return Ok(found);
             }
 
-            let Some(class) = lattice.settled(column, row) else {
-                continue;
-            };
             let (Some(low), Some(high)) =
                 (lattice.node(column, row), lattice.node(column + 1, row + 1))
             else {
                 continue;
             };
 
-            found.extend(cell_search(lattice, &mut bound, low, high, !class, budget)?);
+            let points = match lattice.settled(column, row) {
+                Some(class) => match cell_search(lattice, &mut bound, low, high, !class, budget)? {
+                    Some(point) => {
+                        let extrema = bound.extrema(low, high, Some(!class), budget)?;
+                        if extrema.is_empty() {
+                            vec![point]
+                        } else {
+                            extrema
+                        }
+                    }
+                    None => Vec::new(),
+                },
+                None if bound.reaches_both(low, high) => bound.extrema(low, high, None, budget)?,
+                None => Vec::new(),
+            };
+
+            for point in points {
+                if found.iter().all(|known| known.distance(point) > apart) {
+                    found.push(point);
+                }
+            }
         }
     }
+    found.truncate(MAX_FOUND);
     Ok(found)
 }
 
@@ -656,37 +989,212 @@ impl<'a> ProfileFacing<'a> {
         })
     }
 
-    fn may_hold(&mut self, low: f64, high: f64, along: f64, up: f64, positive: bool) -> bool {
+    fn roots(
+        &mut self,
+        rows: &[f64],
+        along: f64,
+        up: f64,
+        budget: &mut Budget,
+    ) -> Result<Vec<Root>, HiddenLineError> {
         let (profile, origin, axis) = (self.profile, self.origin, self.axis);
-        let low = profile.domain().clamp(low);
-        let high = profile.domain().clamp(high);
+        let mut roots = Vec::new();
 
-        for (index, from, to) in spans_over(&self.breaks, low, high) {
-            let breaks = &self.breaks;
-            let meridian = &self.meridian;
-
-            let terms = self.spans.entry(index).or_insert_with(|| {
-                tally::add_searched(SPAN_WORK);
-
-                let span = Interval::new(*breaks.get(index)?, *breaks.get(index + 1)?)?;
-                profile_terms(&profile.restricted(span)?, origin, meridian, axis)
-            });
-            let Some([radius, rising, widening, _]) = terms.as_ref() else {
+        for pair in rows.windows(2) {
+            let [low, high] = pair else {
                 continue;
             };
+            let low = profile.domain().clamp(*low);
+            let high = profile.domain().clamp(*high);
 
-            tally::add_searched(RESTRICTION_WORK);
+            for (index, from, to) in spans_over(&self.breaks, low, high) {
+                let breaks = &self.breaks;
+                let meridian = &self.meridian;
 
-            let held = rising
-                .scaled(along)
-                .plus(&widening.scaled(-up))
-                .map(|slope| radius.product(&slope).restricted((from, to), (0.0, 1.0)));
-            if held.is_some_and(|polynomial| polynomial.may_hold(positive, BOUND_SLACK)) {
-                return true;
+                let terms = self.spans.entry(index).or_insert_with(|| {
+                    tally::add_searched(SPAN_WORK);
+
+                    let span = Interval::new(*breaks.get(index)?, *breaks.get(index + 1)?)?;
+                    profile_terms(&profile.restricted(span)?, origin, meridian, axis)
+                });
+                let Some([radius, rising, widening, _]) = terms.as_ref() else {
+                    continue;
+                };
+                let Some(span) = breaks
+                    .get(index)
+                    .zip(breaks.get(index + 1))
+                    .and_then(|(start, end)| Interval::new(*start, *end))
+                else {
+                    continue;
+                };
+
+                let Some(facing) = rising
+                    .scaled(along)
+                    .plus(&widening.scaled(-up))
+                    .map(|slope| radius.product(&slope).restricted((from, to), (0.0, 1.0)))
+                else {
+                    continue;
+                };
+
+                roots.extend(isolated(&facing, budget)?.into_iter().map(|root| Root {
+                    low: span.at(from + (to - from) * root.low),
+                    high: span.at(from + (to - from) * root.high),
+                    unclear: root.unclear,
+                }));
             }
         }
-        false
+        Ok(roots)
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Root {
+    low: f64,
+    high: f64,
+    unclear: bool,
+}
+
+fn isolated(facing: &Bernstein, budget: &mut Budget) -> Result<Vec<Root>, HiddenLineError> {
+    let floor = BOUND_SLACK * facing.magnitude();
+    let mut roots = Vec::new();
+    let mut pending = vec![(0.0, 1.0, 0_usize)];
+
+    while let Some((low, high, depth)) = pending.pop() {
+        if !budget.spend() {
+            break;
+        }
+        interrupt::check()?;
+        tally::add_searched(LINE_WORK);
+
+        match facing
+            .restricted((low, high), (0.0, 1.0))
+            .sign_changes(floor)
+        {
+            0 => {}
+            1 => roots.push(Root {
+                low,
+                high,
+                unclear: false,
+            }),
+            _ if depth < MAX_ISOLATION_DEPTH => {
+                let middle = 0.5 * (low + high);
+
+                pending.push((middle, high, depth + 1));
+                pending.push((low, middle, depth + 1));
+            }
+            _ => roots.push(Root {
+                low,
+                high,
+                unclear: true,
+            }),
+        }
+    }
+    Ok(roots)
+}
+
+struct ConicFacing {
+    centre: f64,
+    radial: [f64; 2],
+    rising: [f64; 2],
+}
+
+impl ConicFacing {
+    fn new(revolution: &Revolution, meridian: &Meridian) -> Option<Self> {
+        let (centre, along_x, along_y) = match revolution.profile() {
+            Curve::Circle(circle) => {
+                let frame = circle.frame();
+                (
+                    circle.center(),
+                    frame.x_axis() * circle.radius(),
+                    frame.y_axis() * circle.radius(),
+                )
+            }
+            Curve::Ellipse(ellipse) => {
+                let frame = ellipse.frame();
+                (
+                    ellipse.center(),
+                    frame.x_axis() * ellipse.major_radius(),
+                    frame.y_axis() * ellipse.minor_radius(),
+                )
+            }
+            _ => return None,
+        };
+        let axis = revolution.axis_direction();
+        Some(Self {
+            centre: (centre - revolution.axis_origin()).dot(meridian.radial),
+            radial: [along_x.dot(meridian.radial), along_y.dot(meridian.radial)],
+            rising: [along_x.dot(axis), along_y.dot(axis)],
+        })
+    }
+
+    fn roots(&self, (low, high): (f64, f64), along: f64, up: f64) -> Vec<Root> {
+        let [radial_cos, radial_sin] = self.radial;
+        let [rising_cos, rising_sin] = self.rising;
+
+        let reach = radial_cos.hypot_libm(radial_sin) + rising_cos.hypot_libm(rising_sin);
+
+        let floor = BOUND_SLACK * reach * (along.abs() + up.abs());
+        let (sine, cosine) = (
+            up * radial_cos - along * rising_cos,
+            along * rising_sin - up * radial_sin,
+        );
+        let mut starts = Vec::new();
+
+        if sine.hypot_libm(cosine) > floor {
+            starts.push(((-cosine).atan2_libm(sine), PI));
+        }
+
+        let spread = radial_cos.hypot_libm(radial_sin);
+
+        if spread > self.centre.abs() + BOUND_SLACK * reach {
+            let turn = radial_sin.atan2_libm(radial_cos);
+            let apart = (-self.centre / spread).acos_libm();
+
+            starts.extend([(turn - apart, 2.0 * PI), (turn + apart, 2.0 * PI)]);
+        }
+
+        let mut roots: Vec<Root> = starts
+            .into_iter()
+            .flat_map(|(start, period)| {
+                let first = ((low - start) / period).ceil();
+                (0..MAX_CONIC_TURNS)
+                    .map(move |turn| start + (first + turn as f64) * period)
+                    .take_while(move |at| *at < high)
+            })
+            .filter(|at| *at > low)
+            .map(|at| Root {
+                low: at,
+                high: at,
+                unclear: false,
+            })
+            .collect();
+
+        roots.sort_by(|a, b| a.low.total_cmp(&b.low));
+        roots
+    }
+}
+
+enum MeridianFacing<'a> {
+    Spline(ProfileFacing<'a>),
+    Conic(ConicFacing),
+    Sampled,
+}
+
+fn separating(rows: &[f64], roots: &[Root]) -> Vec<f64> {
+    let row_within = |low: f64, high: f64| {
+        let first = rows.partition_point(|row| *row < low);
+        rows.get(first).is_some_and(|row| *row <= high)
+    };
+    let unclear = roots
+        .iter()
+        .filter(|root| root.unclear)
+        .map(|root| 0.5 * (root.low + root.high));
+    let between = roots.windows(2).filter_map(|pair| match pair {
+        [before, after] if !row_within(before.high, after.low) => {
+            Some(0.5 * (before.high + after.low))
+        }
+        _ => None,
+    });
+    unclear.chain(between).collect()
 }
 
 fn revolution_missed(
@@ -700,8 +1208,26 @@ fn revolution_missed(
     let (Some(v_low), Some(v_high)) = (lattice.vs.first(), lattice.vs.last()) else {
         return Ok(Vec::new());
     };
+
+    let Some(meridian) = meridian_of(revolution, *v_low, *v_high) else {
+        return Ok(Vec::new());
+    };
     let axis = revolution.axis_direction();
     let up = lattice.toward.dot(axis);
+    let radial = meridian.radial;
+
+    let mut facing = match revolution.profile() {
+        Curve::Line(_) => return Ok(Vec::new()),
+        Curve::Circle(_) | Curve::Ellipse(_) => match ConicFacing::new(revolution, &meridian) {
+            Some(conic) => MeridianFacing::Conic(conic),
+            None => return Ok(Vec::new()),
+        },
+        Curve::BSpline(_) => match ProfileFacing::new(revolution, meridian) {
+            Some(spline) => MeridianFacing::Spline(spline),
+            None => return Ok(Vec::new()),
+        },
+        Curve::Intersection(_) => MeridianFacing::Sampled,
+    };
 
     let mut searched = meridians(
         lattice.surface,
@@ -716,8 +1242,6 @@ fn revolution_missed(
     searched.sort_by(f64::total_cmp);
     searched.dedup();
 
-    let mut bound = meridian_of(revolution, *v_low, *v_high)
-        .and_then(|meridian| ProfileFacing::new(revolution, meridian));
     let mut found = Vec::new();
 
     for u in searched {
@@ -734,75 +1258,27 @@ fn revolution_missed(
         else {
             continue;
         };
-        let along = bound.as_ref().map_or(0.0, |bound| {
-            revolution
-                .rotate(bound.meridian.radial, u)
-                .dot(lattice.toward)
-        });
+        let along = revolution.rotate(radial, u).dot(lattice.toward);
 
-        let found_here = match bound.as_mut() {
-            Some(bound) => meridian_search(lattice, column, budget, &mut |low, high, positive| {
-                bound.may_hold(low, high, along, up, positive)
-            })?,
-            None => meridian_turns(lattice, column, budget),
+        let roots = match &mut facing {
+            MeridianFacing::Spline(spline) => spline.roots(lattice.vs, along, up, budget)?,
+            MeridianFacing::Conic(conic) => conic.roots((*v_low, *v_high), along, up),
+            MeridianFacing::Sampled => {
+                found.extend(meridian_turns(lattice, column, budget));
+                continue;
+            }
         };
 
-        found.extend(found_here);
+        found.extend(
+            separating(lattice.vs, &roots)
+                .into_iter()
+                .map(|v| Point2::new(u, v)),
+        );
         if found.len() >= MAX_FOUND {
             break;
         }
     }
     found.truncate(MAX_FOUND);
-    Ok(found)
-}
-
-fn meridian_search(
-    lattice: &Lattice<'_>,
-    column: usize,
-    budget: &mut Budget,
-    may_hold: &mut dyn FnMut(f64, f64, bool) -> bool,
-) -> Result<Vec<Point2>, HiddenLineError> {
-    let Some(u) = lattice.us.get(column).copied() else {
-        return Ok(Vec::new());
-    };
-    let mut found = Vec::new();
-
-    for (row, pair) in lattice.vs.windows(2).enumerate() {
-        let [low, high] = pair else {
-            continue;
-        };
-        let (Some(below), Some(above)) = (lattice.sign(column, row), lattice.sign(column, row + 1))
-        else {
-            continue;
-        };
-
-        if below != above {
-            continue;
-        }
-
-        let mut pending = vec![(*low, *high, 0_usize)];
-        while let Some((low, high, depth)) = pending.pop() {
-            if !may_hold(low, high, !below) {
-                continue;
-            }
-            if !budget.spend() {
-                return Ok(found);
-            }
-            interrupt::check()?;
-
-            let middle = 0.5 * (low + high);
-            let point = Point2::new(u, middle);
-
-            if is_positive(lattice.surface, point, lattice.toward) != below {
-                found.push(point);
-                break;
-            }
-            if depth < 2 * MAX_SEARCH_DEPTH {
-                pending.push((middle, high, depth + 1));
-                pending.push((low, middle, depth + 1));
-            }
-        }
-    }
     Ok(found)
 }
 
@@ -832,8 +1308,14 @@ fn meridian_turns(lattice: &Lattice<'_>, column: usize, budget: &mut Budget) -> 
 
 #[cfg(test)]
 mod tests {
+    use std::f64::consts::TAU;
+
     use super::*;
-    use crate::{fixtures::bumped_sheet, test_support::Random};
+    use crate::{
+        curve::{Circle, Ellipse},
+        fixtures::bumped_sheet,
+        test_support::Random,
+    };
 
     const REACH: f64 = 1e-7;
     const CLEAR: f64 = 1e-3;
@@ -891,8 +1373,52 @@ mod tests {
         }
     }
 
+    fn roots_follow_the_facing(
+        surface: &Surface,
+        (low, high): (f64, f64),
+        roots: &[Root],
+        u: f64,
+        toward: Vector3,
+    ) {
+        let seen = |v: f64| facing(surface, Point2::new(u, v), toward);
+        let samples: Vec<(f64, f64)> = (0..=4000)
+            .map(|step| {
+                let v = low + (high - low) * step as f64 / 4000.0;
+                (v, seen(v))
+            })
+            .collect();
+
+        for pair in samples.windows(2) {
+            let [(start, at_start), (end, at_end)] = pair else {
+                continue;
+            };
+            if at_start.abs() > CLEAR
+                && at_end.abs() > CLEAR
+                && (*at_start > 0.0) != (*at_end > 0.0)
+            {
+                assert!(
+                    roots
+                        .iter()
+                        .any(|root| root.low <= end + REACH && root.high >= start - REACH),
+                    "no root between {start} and {end} at {u}: {roots:?}"
+                );
+            }
+        }
+
+        for root in roots
+            .iter()
+            .filter(|root| !root.unclear && root.high > root.low)
+        {
+            let (before, after) = (seen(root.low), seen(root.high));
+
+            if before.abs() > CLEAR && after.abs() > CLEAR {
+                assert!((before > 0.0) != (after > 0.0), "{root:?} at {u}");
+            }
+        }
+    }
+
     #[test]
-    fn profile_polynomials_take_the_sign_of_the_facing_on_every_meridian() {
+    fn profile_polynomials_find_every_change_of_the_facing_along_a_meridian() {
         let points = vec![
             Point3::new(2.0, 0.0, -1.0),
             Point3::new(4.0, 0.0, 0.0),
@@ -917,24 +1443,53 @@ mod tests {
 
             let mut bound = ProfileFacing::new(&revolution, meridian).unwrap();
 
-            for _ in 0..8 {
+            for _ in 0..24 {
                 let toward = direction(&mut random);
-                for _ in 0..100 {
-                    let (u, v) = (random.between(0.0, 6.0), random.between(0.01, 0.99));
+                let u = random.between(0.0, 6.0);
 
-                    let seen = facing(&surface, Point2::new(u, v), toward);
+                let along = revolution.rotate(radial, u).dot(toward);
+                let up = toward.dot(Vector3::Z);
+                let mut budget = Budget {
+                    points: MAX_SEARCH_POINTS,
+                };
 
-                    if seen.abs() < CLEAR {
-                        continue;
-                    }
+                let roots = bound.roots(&[0.0, 1.0], along, up, &mut budget).unwrap();
 
-                    let along = revolution.rotate(radial, u).dot(toward);
-                    let up = toward.dot(Vector3::Z);
-                    let (low, high) = (v - REACH, v + REACH);
+                roots_follow_the_facing(&surface, (0.0, 1.0), &roots, u, toward);
+            }
+        }
+    }
 
-                    assert!(bound.may_hold(low, high, along, up, seen > 0.0), "{u} {v}");
-                    assert!(!bound.may_hold(low, high, along, up, seen < 0.0), "{u} {v}");
-                }
+    #[test]
+    fn conic_profiles_find_every_change_of_the_facing_along_a_meridian() {
+        let meridian_plane = |centre: Point3| {
+            caditor_geometry::Plane::from_frame(centre, Vector3::NEG_Y, Vector3::new(1.0, 0.0, 0.4))
+                .unwrap()
+        };
+        let profiles = [
+            Curve::Circle(Circle::new(meridian_plane(Point3::new(3.0, 0.0, 0.5)), 1.0).unwrap()),
+            Curve::Circle(Circle::new(meridian_plane(Point3::new(0.5, 0.0, 0.0)), 1.0).unwrap()),
+            Curve::Ellipse(
+                Ellipse::new(meridian_plane(Point3::new(2.0, 0.0, -1.0)), 1.5, 0.5).unwrap(),
+            ),
+        ];
+        let mut random = Random::new(5);
+
+        for profile in profiles {
+            let revolution = Revolution::new(profile, Point3::ZERO, Vector3::Z).unwrap();
+            let surface = Surface::from(revolution.clone());
+            let meridian = meridian_of(&revolution, 0.0, 1.0).unwrap();
+
+            let conic = ConicFacing::new(&revolution, &meridian).unwrap();
+
+            for _ in 0..24 {
+                let toward = direction(&mut random);
+                let u = random.between(0.0, 6.0);
+
+                let along = revolution.rotate(meridian.radial, u).dot(toward);
+                let roots = conic.roots((0.0, TAU), along, toward.dot(Vector3::Z));
+
+                roots_follow_the_facing(&surface, (0.0, TAU), &roots, u, toward);
             }
         }
     }

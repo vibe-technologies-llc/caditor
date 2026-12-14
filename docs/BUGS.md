@@ -183,12 +183,15 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   `fanned_bend` to fan the sections about. Rounding it needs a tool and fillet face with a pole row
   at the corner, as the seam's rolled face has (`blend/seam.rs`).
 - [low · hard] A traced silhouette in `hidden_lines` still misses a closed loop the search between
-  the grid's nodes passes by (`hidden_lines/small_loops.rs`): a second loop in one cell, one in or
-  next to a cell a contour crosses, one on a spline face of more than `MAX_BOUNDED_SPANS` spans or
-  past the `MAX_SEARCH_POINTS` and `MAX_FOUND` budgets, and on a revolution whose profile is not a
-  B-spline one between two rows where `n·d` shows no turn at them. A contour folding across a
-  bounding edge between two samples is cut only where the slopes at both samples show the turn
-  (`turning_points`), not where two folds share the gap.
+  the grid's nodes passes by (`hidden_lines/small_loops.rs`): on a spline face, one whose extremum
+  Newton does not reach from the centre of a span's box halved `MAX_CRITICAL_DEPTH` times (a
+  degenerate one, such as a flat-topped bump's), and two loops of one class traced as one where a
+  grid side joins their nodes and the saddle between them lies in a cell not searched (one whose
+  nodes share a class and holds no point of the other); one on a spline face of more than
+  `MAX_BOUNDED_SPANS` spans or past the `MAX_SEARCH_POINTS` and `MAX_FOUND` budgets; and on a
+  revolution whose profile is an intersection curve, between two rows where `n·d` shows no turn at
+  them. A contour folding across a bounding edge between two samples is cut only where the slopes
+  at both samples show the turn (`turning_points`), not where two folds share the gap.
 
 ## STEP import
 

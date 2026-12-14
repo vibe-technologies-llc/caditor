@@ -68,27 +68,48 @@ paths:
   where it curves away.
 - What lies between the grid's nodes is looked for before marching (`small_loops.rs`): a row and a
   column are put through each point found, so a node carries it (the grid's lines need not be
-  evenly spaced, `step` is the widest gap). On a spline face `n·d` times positive factors is a
+  evenly spaced, `step` is the widest gap). A closed loop holding no node encloses an extremum of
+  `n·d` times positive factors, and the cell holding that extremum holds both classes, since the
+  loop lies in it or crosses its sides. On a spline face `n·d` times positive factors is a
   polynomial on each knot span, `(Su × Sv)·d` from the span's Bezier net
   (`BSplineSurface::bezier_net`), `w (Au × Av)·d − wu (A × Av)·d + wv (A × Au)·d` in the homogeneous
   `A`, `w` of a rational one, kept in Bernstein form (`bernstein.rs`), so its coefficients bound
   its sign on any part of the span; `Quadrants` halves it, memoised, only where that bound is
   mixed. A span is first settled from its B-spline net, every pair of the two hodographs' control
   vectors (`net_bound`, non-rational), and its polynomial built only where those pairs disagree
-  (measured against one evaluation: a net bound costs about 1.5, a polynomial 10, a restriction 2).
-  A cell whose surrounding 4×4 nodes all share a class, so no contour crosses it or a neighbour
-  (where refining already follows a contour bulging past a grid line), and whose bound allows the
-  other class is searched by quarters to `MAX_SEARCH_DEPTH`, each centre evaluated, the first of
-  the other class kept. Bounds allow `BOUND_SLACK` of the factors' magnitudes, so a face seen
-  edge-on is not searched. On a revolution `n·d` round a parallel is `α + β cos(u − φ)`, so every
-  region of one class reaches a meridian facing the view most or least, or an end of a partial
-  turn: those meridians are grid columns (`meridians`), and each gap between two rows whose nodes
-  on them share a class is searched by halves under the profile's polynomial
-  `r (z′ (R(u) e_r)·d − r′ (axis·d))` (`R (c (Z′W − ZW′) − d_z (R′W − RW′))` for a rational profile)
-  when the profile is a B-spline, by the turning points of `n·d` between rows (below) otherwise.
-  Budgets: `MAX_SEARCH_POINTS` evaluations and `MAX_FOUND` points a face, and no search on a spline
-  face of more than `MAX_BOUNDED_SPANS` spans in its box. `tally::measure_searched` counts this work
-  and the turning points'.
+  (measured against one evaluation: a net bound costs about 1.5, a polynomial 10, a restriction 2,
+  a line's restriction or an edge's line 1, a Newton step on the slopes 2).
+- A cell whose surrounding 4×4 nodes all share a class and whose bound allows the other class is
+  searched by quarters to `MAX_SEARCH_DEPTH`, each centre evaluated; when a point of the other
+  class turns up, the critical points of the cell's spans lying in it replace it (extrema of the
+  other class and every saddle), and it stays when there are none. Any other cell, one a contour
+  crosses or passes near, keeps every critical point of its spans lying in it when their net
+  bounds allow both classes. A span's critical points are found once and kept: on its four edges,
+  wherever the slope across the edge may vanish, by isolating the roots of the slope along it
+  (`isolated`, below); inside, by halving boxes to `MAX_CRITICAL_DEPTH` where both slopes change
+  sign over the box widened by `BOX_OVERLAP` and clipped to the span, then Newton on the slopes
+  (`CRITICAL_STEPS`) from each last box's centre. Widening keeps a critical point on a dividing
+  line inside a box; clipping keeps a span beside a flat one from being searched along their
+  common knot, where both slopes touch zero without changing sign. A point is kept when it lies
+  in the span and `n·d` there is beyond the slack. Saddles are kept because a grid line through
+  two loops of one class otherwise joins their nodes across the side between them, tracing one
+  outline round both.
+- Bounds allow `BOUND_SLACK` of the factors' magnitudes, so a face seen edge-on is not searched. On
+  a revolution `n·d` round a parallel is `α + β cos(u − φ)`, so every region of one class reaches
+  a meridian facing the view most or least, or an end of a partial turn: those meridians are grid
+  columns (`meridians`), and along each every change of sign of `n·d` is found, wherever the rows
+  fall. Along the meridian `n·d` is `r (z′ (R(u) e_r)·d − r′ (axis·d))`: for a B-spline profile
+  that polynomial (`R (c (Z′W − ZW′) − d_z (R′W − RW′))` for a rational one) on each span piece of
+  each row gap is halved until its coefficients change sign at most once (`isolated`,
+  `MAX_ISOLATION_DEPTH`, a deeper piece kept as unclear); for a circle or ellipse profile, a
+  conic `c + a cos t + b sin t`, it is `r(t) (S sin t + C cos t)`, its roots in closed form
+  (`ConicFacing`); a line profile has `n·d` as `r` times a constant, one change at most, and is
+  not searched; an intersection-curve profile falls back to the turning points between rows
+  (below). A row is put between two changes with no row between them, and through an unclear
+  piece (`separating`), so every stretch of one class along the meridian holds a node and no row
+  gap of the meridian's column holds two changes. Budgets: `MAX_SEARCH_POINTS` evaluations and
+  `MAX_FOUND` points a face, and no search on a spline face of more than `MAX_BOUNDED_SPANS` spans
+  in its box. `tally::measure_searched` counts this work and the turning points'.
 - Contours run past the face and are cut to it (`kept_ranges`): the roots of `n·d` along every
   bounding edge (`roots_among`, bisected) are the only places a contour can cross the boundary, so
   they are mapped onto it (when within reach) and the stretch between two is kept when its middle
@@ -193,7 +214,11 @@ paths:
   crossing stage to the serial answer and to cancelling at every poll. A bump on a spline sheet
   between the grid's nodes, a dip of a turned profile between its rows, and that dip crossing the
   rim between two of the rim's samples hold the search and the turning points to closed outlines
-  and to a contour stopping at the rim; `small_loops.rs` holds the span and profile polynomials to
-  the sign of `facing` on plain and rational surfaces, and
+  and to a contour stopping at the rim; two bumps between the same nodes, a bump beside a ridge's
+  outline, two dips of a turned profile between the same rows and a dip between the rows a steep
+  top's outline crosses hold the critical points and the meridian's roots to one closed outline a
+  loop; `small_loops.rs` holds the span polynomials to the sign of `facing` on plain and rational
+  surfaces and the profile polynomials' and conics' roots to every change of `facing` along a
+  meridian, and
   `looking_for_small_loops_and_folds_costs_normal_curved_parts_a_small_share_of_their_work` keeps
   that work within a fifth of the tally on every curved fixture from five views.

@@ -314,6 +314,83 @@ impl Bernstein {
             self.coefficients.iter().any(|value| *value < floor)
         }
     }
+
+    pub(super) fn magnitude(&self) -> f64 {
+        self.magnitude
+    }
+
+    pub(super) fn degrees(&self) -> (usize, usize) {
+        (self.width - 1, self.height() - 1)
+    }
+
+    pub(super) fn slope_u(&self) -> Option<Self> {
+        let degree = self.width - 1;
+        self.along_u().map(|slope| slope.scaled(degree as f64))
+    }
+
+    pub(super) fn slope_v(&self) -> Option<Self> {
+        let degree = self.height() - 1;
+        self.along_v().map(|slope| slope.scaled(degree as f64))
+    }
+
+    pub(super) fn value(&self, u: f64, v: f64) -> f64 {
+        let line: Vec<f64> = self.rows().map(|row| de_casteljau(row, u)).collect();
+        de_casteljau(&line, v)
+    }
+
+    pub(super) fn at_u(&self, u: f64) -> Option<Self> {
+        let line = self.rows().map(|row| de_casteljau(row, u)).collect();
+        Self::line(line).map(|line| line.with_magnitude(self.magnitude))
+    }
+
+    pub(super) fn at_v(&self, v: f64) -> Option<Self> {
+        let line = (0..self.width)
+            .map(|column| {
+                let values: Vec<f64> = (0..self.height()).map(|row| self.at(column, row)).collect();
+                de_casteljau(&values, v)
+            })
+            .collect();
+        Self::line(line).map(|line| line.with_magnitude(self.magnitude))
+    }
+
+    fn with_magnitude(self, magnitude: f64) -> Self {
+        Self { magnitude, ..self }
+    }
+
+    pub(super) fn may_vanish(&self, floor: f64) -> bool {
+        self.coefficients.iter().any(|value| *value <= floor)
+            && self.coefficients.iter().any(|value| *value >= -floor)
+    }
+
+    pub(super) fn may_change_sign(&self, floor: f64) -> bool {
+        self.coefficients.iter().any(|value| *value < -floor)
+            && self.coefficients.iter().any(|value| *value > floor)
+    }
+
+    pub(super) fn sign_changes(&self, floor: f64) -> usize {
+        let mut signs = self
+            .coefficients
+            .iter()
+            .filter(|value| value.abs() > floor)
+            .map(|value| *value > 0.0);
+
+        let Some(first) = signs.next() else {
+            return 0;
+        };
+
+        signs
+            .fold((first, 0), |(last, changes), positive| {
+                (positive, changes + usize::from(positive != last))
+            })
+            .1
+    }
+}
+
+fn de_casteljau(points: &[f64], at: f64) -> f64 {
+    let mut points = points.to_vec();
+
+    keep_below(&mut points, at);
+    points.last().copied().unwrap_or(0.0)
 }
 
 type Range = (f64, f64);
@@ -350,6 +427,10 @@ impl Quadrants {
                 children: None,
             }],
         }
+    }
+
+    pub(super) fn polynomial(&self) -> Option<&Bernstein> {
+        self.nodes.first().map(|node| &node.polynomial)
     }
 
     fn children(&mut self, index: usize) -> Option<[usize; 4]> {
@@ -523,6 +604,53 @@ mod tests {
         }
 
         assert!(Bernstein::line(vec![1.0]).unwrap().along_u().is_none());
+    }
+
+    #[test]
+    fn values_edges_and_slopes_follow_the_polynomial() {
+        let polynomial = sample();
+
+        let slope_u = polynomial.slope_u().unwrap();
+        let slope_v = polynomial.slope_v().unwrap();
+
+        let step = 1e-6;
+
+        for (u, v) in [(0.0, 0.0), (0.2, 0.3), (0.8, 0.5), (1.0, 1.0), (1.25, -0.5)] {
+            let wanted_u =
+                (value(&polynomial, u + step, v) - value(&polynomial, u - step, v)) / (2.0 * step);
+            let wanted_v =
+                (value(&polynomial, u, v + step) - value(&polynomial, u, v - step)) / (2.0 * step);
+
+            assert!((polynomial.value(u, v) - value(&polynomial, u, v)).abs() <= 1e-12);
+            assert!((slope_u.value(u, v) - wanted_u).abs() <= 1e-6);
+            assert!((slope_v.value(u, v) - wanted_v).abs() <= 1e-6);
+            assert!(
+                (polynomial.at_u(u).unwrap().value(v, 0.0) - value(&polynomial, u, v)).abs()
+                    <= 1e-12
+            );
+            assert!(
+                (polynomial.at_v(v).unwrap().value(u, 0.0) - value(&polynomial, u, v)).abs()
+                    <= 1e-12
+            );
+        }
+    }
+
+    #[test]
+    fn sign_changes_count_the_coefficients_beyond_the_floor() {
+        let line = Bernstein::line(vec![1.0, -1e-12, -2.0, 0.5, 3.0]).unwrap();
+        let touching = Bernstein::line(vec![0.0, 1.0, 2.0]).unwrap();
+
+        assert_eq!(line.sign_changes(1e-9), 2);
+        assert!(line.may_change_sign(1e-9));
+        assert!(!touching.may_change_sign(1e-9));
+        assert!(touching.may_vanish(1e-9));
+        assert!(
+            !touching
+                .scaled(-1.0)
+                .plus(&Bernstein::line(vec![-1.0; 3]).unwrap())
+                .unwrap()
+                .may_vanish(1e-9)
+        );
     }
 
     #[test]
