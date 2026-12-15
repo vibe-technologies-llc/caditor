@@ -51,13 +51,13 @@ pub(crate) fn detach(mut command: Command) -> io::Result<()> {
 }
 
 #[cfg(unix)]
-pub(crate) fn launch(address: impl AsRef<OsStr>) -> io::Result<()> {
+pub fn launch(address: impl AsRef<OsStr>) -> io::Result<()> {
     let address = address.as_ref();
     start("xdg-open", &[], address).or_else(|_| start("gio", &["open"], address))
 }
 
 #[cfg(windows)]
-pub(crate) fn launch(address: impl AsRef<OsStr>) -> io::Result<()> {
+pub fn launch(address: impl AsRef<OsStr>) -> io::Result<()> {
     start(
         "rundll32",
         &["url.dll,FileProtocolHandler"],

@@ -55,8 +55,9 @@ inside the workspace.
 | `caditor-notices` | Release tool: writes `THIRD-PARTY-NOTICES.txt` from `cargo metadata` and the font licences. | none |
 | `caditor-xtask` | The check runner behind `cargo xtask`: CI's format, clippy, deny and test lines, narrowed to what changed. | none |
 | `caditor-render` | wgpu viewport, camera, GPU picking, reference pictures, image export; no winit or document dependency. | geometry (windows on Windows) |
+| `caditor-desktop` | The desktop around the window, apart from the app so its D-Bus code compiles beside the model crates: file dialogs through the XDG portal or rfd, the desktop's contrast and motion settings, opening the browser, showing a file in its folder, the window's Wayland export for portal dialogs, the system keyring. | ai, cloud (wayland on Unix, windows on Windows) |
 | `caditor-ui` | The interface's foundation, apart from the app so it compiles beside the model crates: theme and contrast checks, fonts and icon glyphs, the widget kit, dialog parts, panel layout, canvas chrome and the scene palette. | lettering, render |
-| `caditor` | The winit/egui application: UI, commands, sketch editing, file workflow, Home and the cloud manager; the headless MCP server. | ai, cloud, document, expression, file, geometry, kernel, lettering, render, sketch, ui (wayland on Unix, windows on Windows; checks as a dev-dependency) |
+| `caditor` | The winit/egui application: UI, commands, sketch editing, file workflow, Home and the cloud manager; the headless MCP server. | ai, cloud, desktop, document, expression, file, geometry, kernel, lettering, render, sketch, ui (wayland on Unix, windows on Windows; checks as a dev-dependency) |
 
 Platform code is a `cfg(unix)`/`cfg(windows)` pair behind one interface; Windows specifics are in
 `windows.md`.

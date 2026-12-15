@@ -14,6 +14,7 @@ use caditor_cloud::{
     Client, Design, FolderRef, Fusion, Network, Onshape, ProjectId, Provider, SendOutcome, Service,
     Session, Transport, WorkspaceId,
 };
+pub(crate) use caditor_desktop::keyring;
 use parking_lot::Mutex;
 
 use crate::{
@@ -27,7 +28,6 @@ use crate::{
 mod downloads;
 mod failure;
 mod jobs;
-pub(crate) mod keyring;
 pub(crate) mod private;
 mod state;
 mod store;

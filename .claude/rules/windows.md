@@ -3,7 +3,7 @@ paths:
   - "crates/caditor-windows/**"
   - "crates/caditor-file/src/os/**"
   - "crates/caditor-file/src/crash.rs"
-  - "crates/caditor/src/portal/windows.rs"
+  - "crates/caditor-desktop/src/portal/windows.rs"
   - "crates/caditor/build.rs"
   - "crates/caditor/src/defender.rs"
   - "packaging/windows/**"

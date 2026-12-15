@@ -1,4 +1,4 @@
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use std::cell::Cell;
 use std::{
     sync::{
@@ -11,10 +11,9 @@ use std::{
 
 use parking_lot::Mutex;
 
-use crate::{
-    model::Waker,
-    portal::{self, DesktopSettings},
-};
+use crate::portal::{self, DesktopSettings};
+
+pub type Waker = Box<dyn Fn() + Send>;
 
 const POLL: Duration = Duration::from_secs(5);
 
@@ -23,7 +22,7 @@ static CONTRAST: AtomicBool = AtomicBool::new(false);
 static WATCHING: Once = Once::new();
 static WAKE: Mutex<Option<Waker>> = Mutex::new(None);
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 thread_local! {
     static PRETENDED_CONTRAST: Cell<bool> = const { Cell::new(false) };
 }
@@ -32,12 +31,12 @@ pub fn reduces_motion() -> bool {
     REDUCED.load(Ordering::Relaxed)
 }
 
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "test-support")))]
 pub fn more_contrast() -> bool {
     CONTRAST.load(Ordering::Relaxed)
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub fn more_contrast() -> bool {
     PRETENDED_CONTRAST.with(Cell::get)
 }
@@ -47,7 +46,7 @@ pub fn wake_with(wake: Waker) {
 }
 
 pub fn watch() {
-    if cfg!(test) {
+    if cfg!(any(test, feature = "test-support")) {
         return;
     }
     WATCHING.call_once(|| {
@@ -102,12 +101,12 @@ fn poll() {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub fn pretend(reduced: bool) {
     REDUCED.store(reduced, Ordering::Relaxed);
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub fn pretend_contrast(more: bool) {
     PRETENDED_CONTRAST.with(|pretended| pretended.set(more));
 }

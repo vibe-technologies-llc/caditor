@@ -2,12 +2,13 @@
 paths:
   - "crates/caditor/src/files.rs"
   - "crates/caditor/src/files/**"
-  - "crates/caditor/src/portal.rs"
-  - "crates/caditor/src/portal/**"
-  - "crates/caditor/src/system_settings.rs"
+  - "crates/caditor-desktop/src/lib.rs"
+  - "crates/caditor-desktop/src/portal.rs"
+  - "crates/caditor-desktop/src/portal/**"
+  - "crates/caditor-desktop/src/system_settings.rs"
   - "crates/caditor/src/onboarding.rs"
   - "crates/caditor/src/export.rs"
-  - "crates/caditor/src/reveal.rs"
+  - "crates/caditor-desktop/src/reveal.rs"
   - "crates/caditor/src/configuration_export.rs"
   - "crates/caditor/src/contained.rs"
   - "crates/caditor/src/image_export.rs"
@@ -25,7 +26,7 @@ paths:
   - "crates/caditor/src/import_options.rs"
   - "crates/caditor/src/import_unit.rs"
   - "crates/caditor/src/model_properties.rs"
-  - "crates/caditor/src/window_export.rs"
+  - "crates/caditor-desktop/src/window_export.rs"
   - "crates/caditor/src/slicer.rs"
   - "crates/caditor/src/fusion_app.rs"
   - "crates/caditor/src/save_preview.rs"
@@ -760,7 +761,8 @@ paths:
   speed, or none while the desktop turns animations off. `system_settings.rs` keeps the answers
   (reduced motion, more contrast) in atomics that `ViewportState::advance` hands the camera each
   frame, so the UI thread only reads flags; a thread of its own (`system_settings::watch`, started
-  when the preference is first applied as Follow the system for either, never in tests) runs
+  when the preference is first applied as Follow the system for either, never in tests, which set
+  the answers with `pretend` and `pretend_contrast` under `caditor-desktop`'s `test-support`) runs
   `portal::watch_desktop`, which stores both answers (`portal::DesktopSettings`) once and again on
   each change, and falls back to asking `portal::desktop_settings` every `POLL` (a failure counts
   as animations on and standard contrast, logged once) only when the subscription cannot be made or

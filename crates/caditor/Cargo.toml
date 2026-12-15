@@ -22,6 +22,7 @@ fuzzing = ["caditor-file/fuzzing"]
 [dependencies]
 caditor-ai.workspace = true
 caditor-cloud.workspace = true
+caditor-desktop.workspace = true
 caditor-document.workspace = true
 caditor-expression.workspace = true
 caditor-file.workspace = true
@@ -53,11 +54,9 @@ winit.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 caditor-wayland.workspace = true
-zbus.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 caditor-windows.workspace = true
-rfd.workspace = true
 
 [build-dependencies]
 winresource.workspace = true
@@ -66,6 +65,10 @@ winresource.workspace = true
 caditor-ai = { workspace = true, features = ["test-support"] }
 caditor-checks.workspace = true
 caditor-cloud = { workspace = true, features = ["test-support"] }
+caditor-desktop = { workspace = true, features = ["test-support"] }
 caditor-file = { workspace = true, features = ["test-support"] }
 caditor-sketch = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
+
+[target.'cfg(unix)'.dev-dependencies]
+zbus.workspace = true

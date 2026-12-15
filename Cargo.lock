@@ -642,6 +642,7 @@ dependencies = [
  "caditor-ai",
  "caditor-checks",
  "caditor-cloud",
+ "caditor-desktop",
  "caditor-document",
  "caditor-expression",
  "caditor-file",
@@ -665,7 +666,6 @@ dependencies = [
  "parking_lot 0.13.0",
  "png",
  "pollster",
- "rfd",
  "serde",
  "serde_json",
  "tempfile",
@@ -717,6 +717,22 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "ureq",
+]
+
+[[package]]
+name = "caditor-desktop"
+version = "0.1.0"
+dependencies = [
+ "caditor-ai",
+ "caditor-cloud",
+ "caditor-wayland",
+ "caditor-windows",
+ "log",
+ "parking_lot 0.13.0",
+ "rfd",
+ "thiserror 2.0.21",
+ "winit",
+ "zbus 6.6.0",
 ]
 
 [[package]]

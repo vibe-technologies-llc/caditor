@@ -8,7 +8,7 @@ mod credential_manager;
 #[cfg(unix)]
 mod secret_service;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub use self::fake::{FakeAiKeyring, FakeKeyring};
 
 #[derive(Debug, thiserror::Error)]
@@ -37,7 +37,7 @@ pub enum KeyringError {
     #[cfg(windows)]
     #[error("the Credential Manager holds more pieces of a sign-in than caditor ever writes")]
     TooManyPieces,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     #[error("the test keyring is unreachable")]
     Unreachable,
 }
@@ -47,7 +47,7 @@ impl KeyringError {
         match self {
             #[cfg(unix)]
             Self::NoSessionBus(_) | Self::NoSecretService(_) | Self::NoDefaultCollection => true,
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-support"))]
             Self::Unreachable => true,
             _ => false,
         }
@@ -84,7 +84,7 @@ pub fn system_ai() -> Arc<dyn AiKeyring> {
     return Arc::new(credential_manager::CredentialManager);
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 mod fake {
     use std::{
         collections::BTreeMap,

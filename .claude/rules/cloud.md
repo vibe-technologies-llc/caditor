@@ -7,7 +7,9 @@ paths:
   - "crates/caditor/src/cloud_parts.rs"
   - "crates/caditor/src/files/cloud_send.rs"
   - "crates/caditor/src/home.rs"
-  - "crates/caditor/src/browser.rs"
+  - "crates/caditor-desktop/src/browser.rs"
+  - "crates/caditor-desktop/src/keyring.rs"
+  - "crates/caditor-desktop/src/keyring/**"
   - "crates/caditor/src/ui_tests/home.rs"
   - "crates/caditor/src/ui_tests/opening_in_fusion.rs"
 ---
@@ -313,9 +315,9 @@ PKCE, so whether its server takes this has not been verified (`docs/DECISIONS.md
   the manager to choose another; any other failure stays `SendStage::Failed` with Try again, as a
   plain send. Fusion's desktop URL handler is not used (`docs/FEATURES.md`).
 - The session is JSON kept by `SessionStore` (`cloud/store.rs`) in the operating system's keyring
-  (`cloud/keyring.rs`, below), one entry per service, and in `<state>/cloud/<service>-session.json`
-  (`caditor_file::write_privately`, an owner-only file, new or replaced; a test holds the mode) only
-  when no keyring takes it. `save` writes the keyring and then removes any file; when the keyring
+  (`caditor-desktop`'s `keyring.rs`, below), one entry per service, and in
+  `<state>/cloud/<service>-session.json` (`caditor_file::write_privately`, an owner-only file, new or
+  replaced; a test holds the mode) only when no keyring takes it. `save` writes the keyring and then removes any file; when the keyring
   fails it writes the file. `load` reads a file first, since a file is by construction newer than
   any keyring entry (it exists only because a keyring write failed, and a refresh token is spent
   once): it moves the file into the keyring and deletes it on success, and keeps it while the
@@ -443,12 +445,14 @@ PKCE, so whether its server takes this has not been verified (`docs/DECISIONS.md
   service, `CloudSend`, which opens the manager to choose a folder, and `CloudOpenInFusion`; File ›
   Cloud lists both) refused with a reason when it cannot run.
 
-## The keyring (`cloud/keyring.rs`)
+## The keyring (`caditor-desktop`'s `keyring.rs`)
 
 `Keyring` (object safe: `get`, `set`, `delete` of a service's bytes, `KeyringError` an enum of
 specific causes with `is_absent`) is the platform pair behind `keyring::system()`; `CloudServices`
-carries it so tests inject `FakeKeyring` (reachable or not), and the UI tests of the file fallback
-use an unreachable one. No test touches the real keyring.
+carries it so tests inject `FakeKeyring` (reachable or not; with `FakeAiKeyring` and the
+`Unreachable` error behind `caditor-desktop`'s `test-support` feature, which the app's tests
+enable), and the UI tests of the file fallback use an unreachable one. No test touches the real
+keyring.
 
 - Linux (`keyring/secret_service.rs`): the freedesktop Secret Service over `zbus` (the workspace's
   zbus 6, already built for the portal), a new session-bus connection per call under
