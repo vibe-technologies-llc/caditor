@@ -1262,11 +1262,31 @@ pub fn step_title(command: Command, step: Option<&str>, available: bool) -> Stri
 }
 
 pub fn top_menu(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) -> Response {
+    let mut add = Some(add);
+
+    shown_top_menu(ui, title, &mut |ui| {
+        if let Some(add) = add.take() {
+            add(ui);
+        }
+    })
+}
+
+fn shown_top_menu(ui: &mut Ui, title: &str, add: &mut dyn FnMut(&mut Ui)) -> Response {
     ui.menu_button(title, |ui| widgets::fitted_menu(ui, add))
         .response
 }
 
 pub fn submenu(ui: &mut Ui, glyph: &str, title: &str, add: impl FnOnce(&mut Ui)) {
+    let mut add = Some(add);
+
+    shown_submenu(ui, glyph, title, &mut |ui| {
+        if let Some(add) = add.take() {
+            add(ui);
+        }
+    });
+}
+
+fn shown_submenu(ui: &mut Ui, glyph: &str, title: &str, add: &mut dyn FnMut(&mut Ui)) {
     let muted = appearance::tokens(ui).text_muted;
     let submenu = ui.menu_button(
         (widgets::icon(glyph).color(muted), title.to_owned()),

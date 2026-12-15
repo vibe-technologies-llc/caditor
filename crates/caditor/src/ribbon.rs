@@ -309,13 +309,31 @@ pub fn explained<E: Display>(
     title: &str,
     help: &Result<String, E>,
 ) -> Response {
-    let tip = |ui: &mut Ui, text: &str| {
-        ui.label(widgets::strong(title));
-        ui.label(text);
-    };
     match help {
-        Ok(text) => response.on_hover_ui(|ui| tip(ui, text)),
-        Err(text) => response.on_disabled_hover_ui(|ui| tip(ui, &text.to_string())),
+        Ok(text) => explained_by(response, title, text, Availability::Ready),
+        Err(reason) => explained_by(response, title, reason, Availability::Refused),
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Availability {
+    Ready,
+    Refused,
+}
+
+fn explained_by(
+    response: Response,
+    title: &str,
+    text: &dyn Display,
+    availability: Availability,
+) -> Response {
+    let tip = |ui: &mut Ui| {
+        ui.label(widgets::strong(title));
+        ui.label(text.to_string());
+    };
+    match availability {
+        Availability::Ready => response.on_hover_ui(tip),
+        Availability::Refused => response.on_disabled_hover_ui(tip),
     }
 }
 

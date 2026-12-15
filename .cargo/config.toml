@@ -1,2 +1,5 @@
 [alias]
 xtask = "run --quiet --package caditor-xtask --"
+
+[target.'cfg(unix)']
+rustflags = ["-Csplit-debuginfo=unpacked"]

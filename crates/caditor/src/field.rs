@@ -458,6 +458,37 @@ fn field<T, E: Display>(
     behaviour: Behaviour<'_>,
     validate: impl FnOnce(&str) -> Result<T, E>,
 ) -> FieldResponse<T> {
+    let mut validate = Some(validate);
+    let mut accepted = None;
+    let shown = shown_field(ui, id, stored, width, behaviour, &mut |text| match validate
+        .take()
+        .map(|validate| validate(text))
+    {
+        Some(Ok(value)) => {
+            accepted = Some(value);
+            None
+        }
+        Some(Err(error)) => Some(error.to_string()),
+        None => None,
+    });
+    FieldResponse {
+        committed: shown.committed.and(accepted),
+        error: shown.error,
+        edited: shown.edited,
+        typing: shown.typing,
+        left: shown.left,
+        response: shown.response,
+    }
+}
+
+fn shown_field(
+    ui: &mut Ui,
+    id: Id,
+    stored: &str,
+    width: f32,
+    behaviour: Behaviour<'_>,
+    refusal_of: &mut dyn FnMut(&str) -> Option<String>,
+) -> FieldResponse<()> {
     let Behaviour {
         focus,
         value,
@@ -608,15 +639,15 @@ fn field<T, E: Display>(
         if reverted || text.trim() == stored {
             draft = None;
         } else {
-            match validate(text.trim()) {
-                Ok(value) => {
-                    committed = Some(value);
+            match refusal_of(text.trim()) {
+                None => {
+                    committed = Some(());
                     draft = None;
                 }
-                Err(error) => {
+                Some(refusal) => {
                     draft = Some(Draft {
                         text,
-                        error: Some(error.to_string()),
+                        error: Some(refusal),
                         stored: stored.to_owned(),
                     });
                 }

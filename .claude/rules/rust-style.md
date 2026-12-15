@@ -25,6 +25,9 @@ paths:
 - Platform code is whole `cfg(unix)` and `cfg(windows)` items behind one interface
   (`caditor-file`'s `os` and `crash` modules; `portal` in `caditor-desktop`), with a `cfg` at a call
   site only for a step one platform alone takes; Windows details are in `windows.md`.
+- A generic function taking a closure and called from many places is a thin generic shell over a
+  plain body taking `&dyn` (`field::field` over `shown_field`), since every closure type copies the
+  body into the crate's one LLVM module (`build.md`, Release builds).
 - Tests bound cost by work done, never by time: a count a test can read (interrupt polls through the
   kernel's `test_support::polls_during`, or a `tally` of work units in `caditor-kernel`,
   `caditor-file`, `caditor-document`, the STEP reader's `read/tally.rs` and the solver's

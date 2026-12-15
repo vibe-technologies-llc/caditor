@@ -3739,6 +3739,16 @@ impl<'a> CommandFrame<'a> {
         availability: &Result<T, E>,
     ) -> bool {
         let declined = availability.as_ref().err().map(Declined::of);
+
+        self.invoke_declined(command, detail, declined)
+    }
+
+    fn invoke_declined(
+        &mut self,
+        command: Command,
+        detail: Option<String>,
+        declined: Option<Declined>,
+    ) -> bool {
         let triggered = self.take(command);
 
         if triggered && let Some(declined) = &declined {

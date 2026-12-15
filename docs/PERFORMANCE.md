@@ -149,3 +149,16 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   ray after 300 million units, while from 5e2 up the conflict diagnosis of a thousand-line chain
   stretched between held ends (`diagnosis_tests.rs`, which already needed all of
   `DIAGNOSIS_WORK`) runs out of budget.
+
+## Builds
+
+- [medium · hard] A release build is still bound by the app crate (`caditor`): under
+  `codegen-units = 1` and thin LTO it is one LLVM module optimised on one thread, then linked
+  on one thread, about 160 s and 120 s of a 340 s clean build on 16 threads (`build.md`). Moving
+  `caditor-ui` and `caditor-desktop` out took about 45 s off; the rest is one cycle of 212
+  modules and 193,000 lines (`model`, `selection`, `editing`, `commands`, `field`, `bodies`,
+  `visibility`, `feature_fields`, `units`, `feature_tree` and `reference_picking` are the modules
+  most others reach), so each further crate needs a seam cut first, bottom up: the view state and
+  selection the tools read, then the tools, then the MCP server and the assistant, leaving the
+  shell. The MCP server (20,000 lines) uses some 65 of the core modules and can leave only after
+  them; leaving first would build the core twice in a test build, once for each crate's tests.

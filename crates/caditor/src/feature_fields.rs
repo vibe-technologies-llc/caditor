@@ -310,7 +310,14 @@ pub fn expression_row_holding<E: Display>(
     quantity: Quantity<'_>,
     change: impl Fn(Expression) -> Result<Transaction, Pending<E>>,
 ) -> Drafting {
-    let row = expression_row_with(ui, model, (caption, caption), quantity, change, |_| false);
+    let row = expression_row_with(
+        ui,
+        model,
+        (caption, caption),
+        quantity,
+        &change,
+        &mut |_| false,
+    );
     row.drafting
 }
 
@@ -330,9 +337,14 @@ pub fn expression_row_removable<E: Display>(
 ) -> RemovableValue {
     let change = |value| change(value).map_err(Pending::Refused);
 
-    expression_row_with(ui, model, (caption, owned_as), quantity, change, |ui| {
-        widgets::icon_button(ui, icons::REMOVE, remove_hover).clicked()
-    })
+    expression_row_with(
+        ui,
+        model,
+        (caption, owned_as),
+        quantity,
+        &change,
+        &mut |ui| widgets::icon_button(ui, icons::REMOVE, remove_hover).clicked(),
+    )
 }
 
 fn expression_row_with<E: Display>(
@@ -340,8 +352,8 @@ fn expression_row_with<E: Display>(
     model: &Model,
     (caption, owned_as): (&str, &str),
     quantity: Quantity<'_>,
-    change: impl Fn(Expression) -> Result<Transaction, Pending<E>>,
-    trailing: impl FnOnce(&mut Ui) -> bool,
+    change: &dyn Fn(Expression) -> Result<Transaction, Pending<E>>,
+    trailing: &mut dyn FnMut(&mut Ui) -> bool,
 ) -> RemovableValue {
     widgets::caption(ui, caption);
 
@@ -363,7 +375,7 @@ fn expression_row_with<E: Display>(
         current: quantity.expression,
     };
     let waiting = RefCell::new(None::<String>);
-    let validate_draft = |text: &str| named.transaction(text, parse, &change);
+    let validate_draft = |text: &str| named.transaction(text, parse, change);
 
     let validate = |text: &str| {
         let result = validate_draft(text);

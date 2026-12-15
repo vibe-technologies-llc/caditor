@@ -416,18 +416,30 @@ fn assert_opened(name: &str, found: f64, expected: f64) {
     );
 }
 
+type Leanings<'a> = &'a [(f64, &'a [f64])];
+
 #[test]
-fn the_leaning_uprights_of_a_tapered_box_roll_on_between_its_top_fillets() {
-    for (angle, sizes) in [
-        (-24.0, &[1.0][..]),
-        (-15.0, &[0.5, 1.9]),
-        (-4.0, &[1.0]),
-        (-1.0, &[0.5, 1.9]),
-        (1.0, &[1.0]),
-        (4.0, &[0.5, 1.9]),
-        (15.0, &[1.0]),
-        (28.0, &[1.0]),
-    ] {
+fn the_steeply_widening_uprights_of_a_tapered_box_roll_on_between_its_top_fillets() {
+    assert_box_uprights_roll(&[(-24.0, &[1.0]), (-15.0, &[0.5, 1.9])]);
+}
+
+#[test]
+fn the_slightly_widening_uprights_of_a_tapered_box_roll_on_between_its_top_fillets() {
+    assert_box_uprights_roll(&[(-4.0, &[1.0]), (-1.0, &[0.5, 1.9])]);
+}
+
+#[test]
+fn the_slightly_narrowing_uprights_of_a_tapered_box_roll_on_between_its_top_fillets() {
+    assert_box_uprights_roll(&[(1.0, &[1.0]), (4.0, &[0.5, 1.9])]);
+}
+
+#[test]
+fn the_steeply_narrowing_uprights_of_a_tapered_box_roll_on_between_its_top_fillets() {
+    assert_box_uprights_roll(&[(15.0, &[1.0]), (28.0, &[1.0])]);
+}
+
+fn assert_box_uprights_roll(leanings: Leanings<'_>) {
+    for &(angle, sizes) in leanings {
         let topped = top_rounded(angle);
 
         let uprights = rising_edges(&topped, (0.0, HEIGHT));
@@ -450,17 +462,27 @@ fn the_leaning_uprights_of_a_tapered_box_roll_on_between_its_top_fillets() {
 }
 
 #[test]
-fn the_leaning_corners_of_a_tapered_pocket_roll_on_between_its_floor_fills() {
-    for (angle, sizes) in [
-        (-24.0, &[1.0][..]),
-        (-15.0, &[1.0]),
-        (-4.0, &[0.5, 1.9]),
-        (-1.0, &[1.0]),
-        (1.0, &[0.5, 1.9]),
-        (4.0, &[1.0]),
-        (15.0, &[0.5, 1.9]),
-        (24.0, &[1.0]),
-    ] {
+fn the_steeply_widening_corners_of_a_tapered_pocket_roll_on_between_its_floor_fills() {
+    assert_pocket_corners_roll(&[(-24.0, &[1.0]), (-15.0, &[1.0])]);
+}
+
+#[test]
+fn the_slightly_widening_corners_of_a_tapered_pocket_roll_on_between_its_floor_fills() {
+    assert_pocket_corners_roll(&[(-4.0, &[0.5, 1.9]), (-1.0, &[1.0])]);
+}
+
+#[test]
+fn the_slightly_narrowing_corners_of_a_tapered_pocket_roll_on_between_its_floor_fills() {
+    assert_pocket_corners_roll(&[(1.0, &[0.5, 1.9]), (4.0, &[1.0])]);
+}
+
+#[test]
+fn the_steeply_narrowing_corners_of_a_tapered_pocket_roll_on_between_its_floor_fills() {
+    assert_pocket_corners_roll(&[(15.0, &[0.5, 1.9]), (24.0, &[1.0])]);
+}
+
+fn assert_pocket_corners_roll(leanings: Leanings<'_>) {
+    for &(angle, sizes) in leanings {
         let floored = floor_rounded(angle);
 
         let corners = rising_edges(&floored, (PLATE, BLOCK));
@@ -493,14 +515,22 @@ fn upright_span(solid: &Solid, upright: EdgeId) -> (f64, f64) {
 }
 
 #[test]
-fn the_leaning_uprights_of_a_tapered_boss_roll_down_between_its_foot_fills() {
-    for (angle, sizes) in [
-        (-15.0, &[0.5, 3.0][..]),
-        (-4.0, &[1.5]),
-        (1.0, &[0.5, 3.0]),
-        (8.0, &[1.5]),
-        (30.0, &[0.5, 3.0]),
-    ] {
+fn the_overhanging_uprights_of_a_tapered_boss_roll_down_between_its_foot_fills() {
+    assert_boss_uprights_roll_down(&[(-15.0, &[0.5, 3.0]), (-4.0, &[1.5])]);
+}
+
+#[test]
+fn the_slightly_narrowing_uprights_of_a_tapered_boss_roll_down_between_its_foot_fills() {
+    assert_boss_uprights_roll_down(&[(1.0, &[0.5, 3.0]), (8.0, &[1.5])]);
+}
+
+#[test]
+fn the_steeply_narrowing_uprights_of_a_tapered_boss_roll_down_between_its_foot_fills() {
+    assert_boss_uprights_roll_down(&[(30.0, &[0.5, 3.0])]);
+}
+
+fn assert_boss_uprights_roll_down(leanings: Leanings<'_>) {
+    for &(angle, sizes) in leanings {
         let footed = foot_rounded(angle);
 
         let uprights = rising_edges(&footed, (PLATE, PLATE + HEIGHT));
@@ -626,15 +656,17 @@ fn bevel_slice(corner: &Corner, size: f64) -> f64 {
 }
 
 #[test]
-fn the_leaning_uprights_of_a_tapered_boss_run_their_chamfers_down_between_its_foot_fills() {
-    for (angle, sizes) in [
-        (-20.0, &[0.5, 3.0][..]),
-        (-15.0, &[1.5]),
-        (-4.0, &[1.5]),
-        (1.0, &[0.5, 3.0]),
-        (8.0, &[1.5]),
-        (30.0, &[0.5, 3.0]),
-    ] {
+fn the_overhanging_uprights_of_a_tapered_boss_run_their_chamfers_down_between_its_foot_fills() {
+    assert_boss_chamfers_run_down(&[(-20.0, &[0.5, 3.0]), (-15.0, &[1.5]), (-4.0, &[1.5])]);
+}
+
+#[test]
+fn the_narrowing_uprights_of_a_tapered_boss_run_their_chamfers_down_between_its_foot_fills() {
+    assert_boss_chamfers_run_down(&[(1.0, &[0.5, 3.0]), (8.0, &[1.5]), (30.0, &[0.5, 3.0])]);
+}
+
+fn assert_boss_chamfers_run_down(leanings: Leanings<'_>) {
+    for &(angle, sizes) in leanings {
         let footed = foot_rounded(angle);
 
         let uprights = rising_edges(&footed, (PLATE, PLATE + HEIGHT));
