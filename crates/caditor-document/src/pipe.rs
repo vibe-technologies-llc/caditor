@@ -166,9 +166,11 @@ fn failure(feature: &Feature, path: &Path, shape: PipeShape, error: &PipeError) 
     };
     match error {
         PipeError::WallTooThick => failed(SweepCause::WallTooThick { name, shape }, own),
+
         PipeError::BendTooLong { segments } => {
             failed(SweepCause::BendTooLong { at: at(segments) }, own)
         }
+
         PipeError::BendTooTight { segments } => failed(
             SweepCause::BendTooTight {
                 at: at(segments),
@@ -193,6 +195,7 @@ fn failure(feature: &Feature, path: &Path, shape: PipeShape, error: &PipeError) 
             own,
         ),
         PipeError::Path(error) => path_failure(feature, path, error),
+
         PipeError::InvalidSize
         | PipeError::InvalidWall
         | PipeError::InvalidBend
@@ -247,6 +250,7 @@ pub(crate) fn evaluate(
     let path = path_of(feature, inputs, &definition.path)?;
 
     clear_turns(feature, inputs, &definition.path, size)?;
+
     if cancel.is_cancelled() {
         return Err(Failure::Cancelled);
     }

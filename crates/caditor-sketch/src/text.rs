@@ -70,6 +70,7 @@ impl Text {
         if content.chars().any(|c| c.is_control() && c != LINE_BREAK) {
             return Err(TextError::ControlCharacter);
         }
+
         if content.trim().is_empty() {
             return Err(TextError::Blank);
         }
@@ -118,9 +119,11 @@ impl TextSize {
         if !self.height.is_finite() || self.height > MAX_LENGTH {
             return Err(TextError::HeightTooLarge);
         }
+
         if self.height <= 0.0 {
             return Err(TextError::HeightNotPositive);
         }
+
         if !self.angle.is_finite() {
             return Err(TextError::AngleNotFinite);
         }

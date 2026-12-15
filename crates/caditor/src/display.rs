@@ -117,6 +117,7 @@ impl DisplayedSketches {
                     .feature(dragged.feature)
                     .is_some_and(|status| status.state != FeatureState::Outdated)
         });
+
         if reached {
             self.stop_showing_dragged();
         }
@@ -146,6 +147,7 @@ impl DisplayedSketches {
 
         let shown = match known {
             Some(shown) => shown,
+
             None => {
                 let shown = self.show(definition, solved);
 
@@ -204,6 +206,7 @@ impl DisplayedSketches {
         if let Ok(mut memo) = self.indexes.try_borrow_mut() {
             memo.insert(feature.id(), Arc::clone(&built));
         }
+
         #[cfg(test)]
         self.indexed.set(self.indexed.get() + 1);
         Some(built)
@@ -218,6 +221,7 @@ impl DisplayedSketches {
         match solved.map(|solved| merge(definition, solved)) {
             None => Shown::Definition,
             Some(None) => Shown::Solved,
+
             Some(Some(merged)) => {
                 #[cfg(test)]
                 self.merges.set(self.merges.get() + 1);
@@ -255,10 +259,12 @@ fn merge(definition: &Sketch, solved: &Sketch) -> Option<Sketch> {
     let mut merged = definition.clone();
 
     merged.set_plane(solved.plane());
+
     for (id, settled) in solved.entities() {
         let fits = definition
             .entity(id)
             .is_some_and(|defined| defined.same_structure(settled));
+
         if fits && let Err(error) = merged.replace_entity(id, settled.clone()) {
             log::debug!("showing the drawn position of entity {id}: {error}");
         }

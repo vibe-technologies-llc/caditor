@@ -103,30 +103,39 @@ pub fn sniff_picture(bytes: &[u8]) -> Sniffed {
     if starts(b"\x89PNG\r\n\x1a\n") {
         return Sniffed::Supported(PictureFormat::Png);
     }
+
     if starts(&[0xff, 0xd8, 0xff]) {
         return Sniffed::Supported(PictureFormat::Jpeg);
     }
+
     if starts(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
         return Sniffed::Supported(PictureFormat::WebP);
     }
+
     if starts(&[0xff, 0x0a]) || starts(b"\0\0\0\x0cJXL \r\n\x87\n") {
         return Sniffed::Supported(PictureFormat::JpegXl);
     }
+
     if starts(b"GIF87a") || starts(b"GIF89a") {
         return Sniffed::Supported(PictureFormat::Gif);
     }
+
     if starts(b"BM") && bytes.len() >= 26 {
         return Sniffed::Supported(PictureFormat::Bmp);
     }
+
     if starts(b"II*\0") || starts(b"MM\0*") || starts(b"II+\0") || starts(b"MM\0+") {
         return Sniffed::Supported(PictureFormat::Tiff);
     }
+
     if starts(b"qoif") {
         return Sniffed::Supported(PictureFormat::Qoi);
     }
+
     if let Some(unsupported) = iso_media(bytes) {
         return Sniffed::Unsupported(unsupported);
     }
+
     if looks_like_tga(bytes) {
         return Sniffed::Supported(PictureFormat::Tga);
     }
@@ -141,9 +150,11 @@ fn iso_media(bytes: &[u8]) -> Option<UnsupportedPicture> {
     let brands = bytes.get(8..12)?;
     match brands {
         b"avif" | b"avis" => Some(UnsupportedPicture::Avif),
+
         b"heic" | b"heix" | b"hevc" | b"hevx" | b"heim" | b"heis" | b"mif1" | b"msf1" => {
             Some(UnsupportedPicture::Heic)
         }
+
         _ => None,
     }
 }
@@ -210,9 +221,11 @@ impl PixelSize {
         if width == 0 || height == 0 {
             return Err(PictureError::NoPixels);
         }
+
         if width > MAX_PICTURE_SIDE || height > MAX_PICTURE_SIDE {
             return Err(PictureError::TooWide { width, height });
         }
+
         if u64::from(width) * u64::from(height) > MAX_PICTURE_PIXELS {
             return Err(PictureError::TooManyPixels { width, height });
         }
@@ -302,6 +315,7 @@ pub fn picture_format(bytes: &[u8]) -> Result<PictureFormat, PictureError> {
     if bytes.is_empty() {
         return Err(PictureError::Empty);
     }
+
     if bytes.len() > MAX_PICTURE_BYTES {
         return Err(PictureError::TooLarge);
     }

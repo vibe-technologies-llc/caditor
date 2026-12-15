@@ -132,6 +132,7 @@ impl DropTarget {
 
     pub fn events(&mut self) -> Result<Vec<DropEvent>, DropError> {
         self.queue.dispatch_pending(&mut self.state)?;
+
         while let Ok(Finished { ticket, paths }) = self.finished.try_recv() {
             let steps = self.state.tracker.read(ticket, paths);
 
@@ -145,6 +146,7 @@ impl DropTarget {
                 self.perform(step, &mut events);
             }
         }
+
         self.flush()?;
         Ok(events)
     }
@@ -153,11 +155,14 @@ impl DropTarget {
         match step {
             Step::Accept { offer, serial } => {
                 offer.accept(serial, Some(URI_LIST.to_owned()));
+
                 if offer.version() >= ACTIONS_SINCE {
                     offer.set_actions(DndAction::Copy, DndAction::Copy);
                 }
             }
+
             Step::Refuse { offer, serial } => offer.accept(serial, None),
+
             Step::Read { offer, ticket } => {
                 if let Err(error) = self.start_reading(&offer, ticket) {
                     log::warn!("the list of dragged files could not be asked for: {error}");
@@ -167,12 +172,15 @@ impl DropTarget {
                     self.state.steps.extend(steps);
                 }
             }
+
             Step::Finish(offer) => {
                 if offer.version() >= ACTIONS_SINCE {
                     offer.finish();
                 }
+
                 offer.destroy();
             }
+
             Step::Discard(offer) => offer.destroy(),
             Step::Emit(event) => events.push(event),
         }
@@ -192,11 +200,13 @@ impl DropTarget {
             .spawn(move || {
                 let paths = match read_whole(reader, PATIENCE) {
                     Ok(list) => Some(file_paths(&list, &local_host)),
+
                     Err(error) => {
                         log::warn!("{error}");
                         None
                     }
                 };
+
                 if finishing.send(Finished { ticket, paths }).is_ok() {
                     (wake.lock())();
                 }
@@ -217,9 +227,11 @@ impl Drop for DropTarget {
         for offer in self.state.tracker.offers() {
             offer.destroy();
         }
+
         for seat in &self.state.seats {
             seat.release();
         }
+
         if let Err(error) = self.flush() {
             log::debug!("the Wayland drop target could not say goodbye: {error}");
         }
@@ -301,12 +313,15 @@ impl Dispatch<WlDataDevice, ()> for State {
                 };
                 state.tracker.entered(id, entered)
             }
+
             wl_data_device::Event::Leave => state.tracker.left(),
             wl_data_device::Event::Drop => state.tracker.dropped(),
+
             wl_data_device::Event::Selection { id: Some(offer) } => {
                 offer.destroy();
                 Vec::new()
             }
+
             _ => Vec::new(),
         };
 

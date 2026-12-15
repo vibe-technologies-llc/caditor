@@ -48,6 +48,7 @@ fn flat_face_at(solid: &Solid, point: Point3, normal: Vector3) -> FaceId {
             frame.normal().cross(normal).length() < CLOSE
                 && (point - frame.origin()).dot(frame.normal()).abs() < CLOSE
         }
+
         _ => false,
     })
 }

@@ -96,6 +96,7 @@ fn fitting_set_name(name: &str, taken: &SelectionSets, issues: &mut Vec<String>)
         ));
         return numbered;
     }
+
     if name.chars().count() > MAX_SET_NAME_CHARS {
         name = name
             .chars()
@@ -108,6 +109,7 @@ fn fitting_set_name(name: &str, taken: &SelectionSets, issues: &mut Vec<String>)
              characters, so its end was cut off."
         ));
     }
+
     if !taken.is_taken(&name) {
         return name;
     }
@@ -152,6 +154,7 @@ fn restore_members(record: &SelectionSetRecord, issues: &mut Vec<String>) -> Vec
              they were left out."
         )),
     }
+
     if members.len() > MAX_SET_MEMBERS {
         members.truncate(MAX_SET_MEMBERS);
         issues.push(format!(

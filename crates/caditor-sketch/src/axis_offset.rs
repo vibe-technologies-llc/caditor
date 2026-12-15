@@ -26,10 +26,12 @@ impl Sketch {
                 let anchor = self.offset_anchor(to)?;
                 (self.line_crossing(from, anchor, along)?, anchor)
             }
+
             (_, Role::Line) => {
                 let anchor = self.offset_anchor(from)?;
                 (anchor, self.line_crossing(to, anchor, along)?)
             }
+
             _ => (self.offset_anchor(from)?, self.offset_anchor(to)?),
         };
         Some((start, end, along))

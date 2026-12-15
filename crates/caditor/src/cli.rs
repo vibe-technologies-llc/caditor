@@ -63,6 +63,7 @@ impl Invocation {
                     .filter(|port| *port > 0)
                 {
                     Some(port) => connect = Some(port),
+
                     None => {
                         return Self::Refused(
                             "--connect needs a loopback port number after it".to_owned(),
@@ -73,6 +74,7 @@ impl Invocation {
                     Some(folder) => folders.push(PathBuf::from(folder)),
                     None => return Self::Refused(needs_a_value("--folder", "a folder")),
                 },
+
                 Some(option) if option.starts_with('-') && option.len() > 1 => {
                     return Self::Refused(format!(
                         "{} {SERVE_COMMAND} does not take {option}; run {} --help to see what it \
@@ -81,9 +83,11 @@ impl Invocation {
                         about::NAME
                     ));
                 }
+
                 _ => models.push(argument),
             }
         }
+
         if let Some(port) = connect {
             if !models.is_empty() || !folders.is_empty() {
                 return Self::Refused(format!(
@@ -91,6 +95,7 @@ impl Invocation {
                     about::NAME
                 ));
             }
+
             return Self::ConnectMcp { port };
         }
         match <[OsString; 1]>::try_from(models) {
@@ -131,6 +136,7 @@ impl Invocation {
                     Some(path) => output = Some(PathBuf::from(path)),
                     None => return Self::Refused(needs_a_value("--export", "an output file")),
                 },
+
                 Some("--resolution") => {
                     let chosen = arguments.next();
                     match chosen
@@ -139,6 +145,7 @@ impl Invocation {
                         .and_then(resolution_named)
                     {
                         Some(named) => resolution = Some(named),
+
                         None => {
                             return Self::Refused(
                                 "--resolution takes coarse, standard or fine".to_owned(),
@@ -146,6 +153,7 @@ impl Invocation {
                         }
                     }
                 }
+
                 Some("--size") => {
                     let chosen = arguments.next();
                     match chosen
@@ -154,6 +162,7 @@ impl Invocation {
                         .and_then(size_named)
                     {
                         Some(named) => size = Some(named),
+
                         None => {
                             return Self::Refused(
                                 "--size takes a width and a height in pixels, such as 1920x1080"
@@ -162,9 +171,11 @@ impl Invocation {
                         }
                     }
                 }
+
                 Some("--configuration") => {
                     match arguments.next().and_then(|name| name.into_string().ok()) {
                         Some(name) if !name.trim().is_empty() => configuration = Some(name),
+
                         _ => {
                             return Self::Refused(needs_a_value(
                                 "--configuration",
@@ -173,16 +184,20 @@ impl Invocation {
                         }
                     }
                 }
+
                 Some("--all-configurations") => every_configuration = true,
+
                 Some(option) if option.starts_with('-') && option.len() > 1 => {
                     return Self::Refused(format!(
                         "unknown option {option}; run {} --help to see what it accepts",
                         about::NAME
                     ));
                 }
+
                 _ => paths.push(argument),
             }
         }
+
         if paths.len() > 1 {
             return Self::Refused(format!(
                 "{} opens one model at a time; give it a single file",
@@ -196,6 +211,7 @@ impl Invocation {
                     "--configuration and --all-configurations cannot be used together".to_owned(),
                 );
             }
+
             (Some(name), false) => Some(ConfigurationChoice::Named(name)),
             (None, true) => Some(ConfigurationChoice::Every),
             (None, false) => None,
@@ -210,18 +226,23 @@ impl Invocation {
                 configurations: configurations.unwrap_or_default(),
             }),
             (Some(_), None) => Self::Refused("--export needs the model to export".to_owned()),
+
             (None, _) if resolution.is_some() => {
                 Self::Refused("--resolution only applies to --export".to_owned())
             }
+
             (None, _) if size.is_some() => {
                 Self::Refused("--size only applies to --export".to_owned())
             }
+
             (None, _) if configurations == Some(ConfigurationChoice::Every) => {
                 Self::Refused("--all-configurations only applies to --export".to_owned())
             }
+
             (None, _) if configurations.is_some() => {
                 Self::Refused("--configuration only applies to --export".to_owned())
             }
+
             (None, open) => Self::Run { open },
         }
     }

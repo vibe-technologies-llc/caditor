@@ -58,6 +58,7 @@ fn end_face(solid: &Solid, normal: Vector3) -> FaceId {
             Surface::Plane(plane) => {
                 (plane.frame().normal() * face.sense().sign()).distance(normal) < 1e-9
             }
+
             _ => false,
         })
         .map(|(id, _)| id)

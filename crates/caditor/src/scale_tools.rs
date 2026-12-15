@@ -128,6 +128,7 @@ fn picked_point(model: &Model, pickable: Pickable, index: usize) -> Option<Point
             let state = sketch_placement::body_state_before(model, body, index).ok()?;
             reference.on_body(state)
         }
+
         None => measure::point_of(model, pickable),
     }
 }
@@ -145,6 +146,7 @@ fn centred_at(
             let from = point - frame.origin();
             [frame.x_axis(), frame.y_axis(), frame.normal()].map(|axis| from.dot(axis))
         }
+
         None => [point.x, point.y, point.z],
     };
     let unit = model.units().length;

@@ -794,10 +794,12 @@ pub fn parse(source: &str) -> Parsed {
                 Some(Open::Paragraph(lines) | Open::Item(lines)) => {
                     lines.push(trimmed.to_owned());
                 }
+
                 None => open = Some(Open::Paragraph(vec![trimmed.to_owned()])),
             }
         }
     }
+
     close(&mut open, &mut blocks);
 
     let searched = std::iter::once(title.clone())
@@ -822,6 +824,7 @@ pub fn spans(text: &str) -> Vec<Span> {
             if !plain.is_empty() {
                 spans.push(Span::Text(std::mem::take(&mut plain)));
             }
+
             spans.push(span);
             rest = after;
         } else {
@@ -829,6 +832,7 @@ pub fn spans(text: &str) -> Vec<Span> {
             rest = rest.get(next.len_utf8()..).unwrap_or_default();
         }
     }
+
     if !plain.is_empty() {
         spans.push(Span::Text(plain));
     }
@@ -841,11 +845,13 @@ fn marked(text: &str) -> Option<(Span, &str)> {
 
         return Some((Span::Strong(strong.to_owned()), after));
     }
+
     if let Some(inner) = text.strip_prefix('`') {
         let (code, after) = inner.split_once('`')?;
 
         return Some((Span::Code(code.to_owned()), after));
     }
+
     if let Some(inner) = text.strip_prefix("{command:") {
         let (id, after) = inner.split_once('}')?;
         let named =
@@ -1008,6 +1014,7 @@ mod tests {
         let ids: BTreeSet<&str> = Page::ALL.into_iter().map(Page::id).collect();
 
         assert_eq!(ids.len(), Page::ALL.len());
+
         for page in Page::ALL {
             assert!(!page.title().is_empty(), "{} has no title", page.id());
             assert_ne!(page.title(), page.id(), "{} has no title", page.id());
@@ -1024,9 +1031,11 @@ mod tests {
                     target: Target::Unknown(id),
                     ..
                 } => Some(format!("{} links to {id}", page.id())),
+
                 Span::Command(Named::Unknown(id)) => {
                     Some(format!("{} names the command {id}", page.id()))
                 }
+
                 Span::Text(text)
                     if ["**", "`", "](", "{command"]
                         .iter()
@@ -1034,6 +1043,7 @@ mod tests {
                 {
                     Some(format!("{} has an unclosed mark in “{text}”", page.id()))
                 }
+
                 _ => None,
             })
             .collect();
@@ -1080,6 +1090,7 @@ mod tests {
         ] {
             assert!(is_unread_markup(line), "{line}");
         }
+
         for line in [
             "# Title",
             "## Heading",
@@ -1124,9 +1135,11 @@ mod tests {
             );
             assert!(!page.blocks().is_empty());
         }
+
         for kind in Kind::ALL {
             assert_eq!(Page::of_analysis(kind).chapter(), Chapter::Inspecting);
         }
+
         for panel in [
             SidePanel::Measure,
             SidePanel::Interference,

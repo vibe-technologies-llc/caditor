@@ -336,6 +336,7 @@ fn a_next_link_to_a_look_alike_host_port_or_scheme_is_never_followed_with_the_to
         "https://developer.api.autodesk.com:8443/hubs",
         "http://developer.api.autodesk.com/hubs",
     ];
+
     for link in links {
         let net = ScriptedTransport::new().route(
             Method::Get,
@@ -900,6 +901,7 @@ fn an_upload_without_a_storage_object_has_nothing_to_download() {
         r#"{"data":{"type":"versions","id":"v","relationships":{"storage":{"data":{"id":"urn:adsk.objects:os.object:nobucket"}}}}}"#,
         r#"{"data":{"type":"versions","id":"v","relationships":{"storage":{"data":{"id":"urn:other:thing/x"}}}}}"#,
     ];
+
     for body in bodies {
         let net = ScriptedTransport::new().route(Method::Get, &upload_tip(), 200, body);
 

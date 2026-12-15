@@ -231,6 +231,7 @@ pub fn item_of(model: &Model, pickable: Pickable) -> Option<MeasuredItem> {
     let evaluation = model.evaluation();
     Some(match pickable {
         Pickable::Origin => MeasuredItem::Point(PointReference::Origin),
+
         Pickable::Vertex { body, vertex } => {
             let shown = bodies::shown(evaluation, body)?;
             let [_] = shown.names().vertices_named(vertex.name) else {
@@ -241,6 +242,7 @@ pub fn item_of(model: &Model, pickable: Pickable) -> Option<MeasuredItem> {
                 vertex: vertex.name,
             })
         }
+
         Pickable::Edge { body, edge } => {
             let shown = bodies::shown(evaluation, body)?;
             let found = bodies::find_edge(shown, edge)?;
@@ -249,6 +251,7 @@ pub fn item_of(model: &Model, pickable: Pickable) -> Option<MeasuredItem> {
                 edge: Box::new(EdgeReference::capture(&shown.solid, found)?),
             }
         }
+
         Pickable::Face { body, face } => {
             let shown = bodies::shown(evaluation, body)?;
             let found = bodies::find_face(shown, face)?;
@@ -257,6 +260,7 @@ pub fn item_of(model: &Model, pickable: Pickable) -> Option<MeasuredItem> {
                 face: FaceReference::capture(&shown.solid, found)?,
             }
         }
+
         Pickable::SketchEntity { feature, entity } => MeasuredItem::Sketch {
             sketch: feature,
             entity,
@@ -331,9 +335,11 @@ pub fn item_at(
                 Some(TracedEdge::Gone) | None => false,
             }
         }
+
         MeasuredItem::Face { body, face } => {
             state(*body).is_some_and(|solid| face.resolve(solid).is_ok())
         }
+
         MeasuredItem::Point(PointReference::Vertex { body, vertex }) => {
             state(*body).is_some_and(|solid| {
                 vertex_names(solid)
@@ -343,6 +349,7 @@ pub fn item_at(
                     == 1
             })
         }
+
         MeasuredItem::Body(body) => state(*body).is_some(),
         MeasuredItem::Point(_)
         | MeasuredItem::Axis(_)
@@ -376,15 +383,19 @@ impl MeasuredPart {
     pub fn item(self, reading: &Reading) -> Option<&MeasuredItem> {
         match (self, reading) {
             (Self::First, Reading::Of { item, .. } | Reading::Position { item, .. }) => Some(item),
+
             (Self::First, Reading::Between { first, .. } | Reading::Along { first, .. }) => {
                 Some(first)
             }
+
             (Self::Second, Reading::Between { second, .. } | Reading::Along { second, .. }) => {
                 Some(second)
             }
+
             (Self::Axis, Reading::Along { axis, .. } | Reading::Position { axis, .. }) => {
                 Some(axis)
             }
+
             (Self::Second | Self::Axis, _) => None,
         }
     }
@@ -404,6 +415,7 @@ impl MeasuredPart {
                 "Click a point, edge, face, axis, plane, sketch geometry or centre of mass to \
                  measure"
             }
+
             Self::Axis => {
                 "Click an axis, straight edge, round face or sketch line to measure along"
             }
@@ -433,6 +445,7 @@ fn form_of(model: &Model, item: &MeasuredItem, index: usize) -> Form {
         MeasuredItem::Axis(_) => Form::Axis,
         MeasuredItem::Plane(_) => Form::Plane,
         MeasuredItem::Body(_) => Form::Body,
+
         MeasuredItem::Edge { body, edge } => {
             let form = state(*body).and_then(|solid| {
                 let TracedEdge::Found(pieces) = trace_edge(model.document(), solid, edge) else {
@@ -450,6 +463,7 @@ fn form_of(model: &Model, item: &MeasuredItem, index: usize) -> Form {
                 None => Form::Unknown,
             }
         }
+
         MeasuredItem::Face { body, face } => {
             let form = state(*body).and_then(|solid| {
                 let found = face.resolve(solid).ok()?;
@@ -462,6 +476,7 @@ fn form_of(model: &Model, item: &MeasuredItem, index: usize) -> Form {
                 None => Form::Unknown,
             }
         }
+
         MeasuredItem::Sketch { sketch, entity } => {
             let entity = model
                 .document()
@@ -560,6 +575,7 @@ fn read_as(
         Reading::Between { first, second, .. } | Reading::Along { first, second, .. } => {
             Some((first, second))
         }
+
         Reading::Of { .. } | Reading::Position { .. } => None,
     };
     match (quantity, pair, reading) {
@@ -570,11 +586,13 @@ fn read_as(
         {
             Err(MeasurementError::NoAngle)
         }
+
         (Quantity::Between(quantity), Some((first, second)), _) => Ok(Reading::Between {
             quantity,
             first: first.clone(),
             second: second.clone(),
         }),
+
         (Quantity::Along, Some((first, second)), _) => {
             let axis = reading
                 .measuring_axis()
@@ -586,6 +604,7 @@ fn read_as(
                 axis,
             })
         }
+
         (
             Quantity::Of(quantity),
             None,
@@ -603,6 +622,7 @@ fn read_as(
                 })
             }
         }
+
         (Quantity::Position, None, Reading::Of { item, .. } | Reading::Position { item, .. }) => {
             if position_allows(form_of(model, item, index)) {
                 Ok(Reading::Position {
@@ -618,6 +638,7 @@ fn read_as(
                 })
             }
         }
+
         (Quantity::Of(_) | Quantity::Position, _, _) => Err(MeasurementError::OneItemOnly),
         (Quantity::Between(_) | Quantity::Along, _, _) => Err(MeasurementError::OneItemOnly),
     }
@@ -679,6 +700,7 @@ fn with_item(
                     item,
                     axis: principal_x(),
                 },
+
                 None => {
                     return Err(MeasurementError::NothingToRead {
                         item: item.describe(document),
@@ -686,6 +708,7 @@ fn with_item(
                 }
             }
         }
+
         (Reading::Position { axis, .. }, MeasuredPart::First) => {
             let form = form_of(model, &item, index);
             if position_allows(form) {
@@ -700,14 +723,17 @@ fn with_item(
                 Reading::Of { quantity, item }
             }
         }
+
         (Reading::Position { item: kept, .. }, MeasuredPart::Axis) => Reading::Position {
             item: kept,
             axis: item,
         },
+
         (Reading::Of { .. }, MeasuredPart::Second | MeasuredPart::Axis)
         | (Reading::Position { .. }, MeasuredPart::Second) => {
             return Err(MeasurementError::OneItemOnly);
         }
+
         (
             Reading::Between {
                 quantity, second, ..
@@ -749,6 +775,7 @@ fn with_item(
         Err(MeasurementError::NoAngle) => {
             read_as(model, &placed, Quantity::Between(Between::Distance), index)
         }
+
         other => other,
     }
 }
@@ -803,9 +830,11 @@ pub fn item_change(
             datum_tools::axis_reference(model, pickable, index)
                 .ok_or(MeasurementError::NotAnAxis)?,
         ),
+
         MeasuredPart::First | MeasuredPart::Second if reads_a_body => {
             body_at(model, pickable, index)?
         }
+
         MeasuredPart::First | MeasuredPart::Second => item_at(model, pickable, index)?,
     };
     reading_with(model, feature, measurement, part, item)
@@ -828,6 +857,7 @@ pub fn keep(
     let feature = editing::next_feature_name(document, TITLE);
     let label = match reading {
         Reading::Along { .. } => "Keep offset".to_owned(),
+
         Reading::Between { .. } | Reading::Of { .. } | Reading::Position { .. } => {
             format!("Keep {}", reading.label().to_lowercase())
         }

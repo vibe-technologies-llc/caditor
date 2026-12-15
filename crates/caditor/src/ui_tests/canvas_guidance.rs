@@ -119,6 +119,7 @@ fn orbiting_marks_its_pivot_until_shortly_after_the_drag() {
         modifiers: Modifiers::NONE,
     });
     harness.frame();
+
     for step in 1..=4 {
         harness.events.push(Event::PointerMoved(
             from + egui::vec2(20.0 * step as f32, 0.0),
@@ -136,6 +137,7 @@ fn orbiting_marks_its_pivot_until_shortly_after_the_drag() {
         pressed: false,
         modifiers: Modifiers::NONE,
     });
+
     for _ in 0..LINGER_FRAMES {
         harness.frame();
     }
@@ -148,11 +150,13 @@ fn fills_behind(shape: &Shape, text: Rect, fills: &mut Vec<Color32>) {
         Shape::Rect(rect) if rect.rect.contains_rect(text) && rect.fill != Color32::TRANSPARENT => {
             fills.push(rect.fill);
         }
+
         Shape::Vec(shapes) => {
             for shape in shapes {
                 fills_behind(shape, text, fills);
             }
         }
+
         _ => {}
     }
 }
@@ -171,6 +175,7 @@ fn the_key_hint_panel_is_opaque_on_every_canvas_so_no_label_shows_through() {
 
     for high_contrast in [false, true] {
         set_high_contrast(&mut harness, high_contrast);
+
         for canvas in Canvas::ALL {
             harness.perform(Action::Preferences(PreferencesCommand::Change(
                 PreferenceChange::View(ViewChoice::Canvas(canvas)),

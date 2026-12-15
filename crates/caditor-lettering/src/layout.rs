@@ -119,10 +119,12 @@ fn lay_out(
                 .collect();
             lettered.letters.push(letter);
         }
+
         lettered.missing.append(&mut laid.missing);
         lettered.line_widths.push(laid.width);
         position += line.chars().count() + 1;
     }
+
     lettered.width = lettered.line_widths.iter().copied().fold(0.0, larger);
     lettered.line_pitch = pitch;
     Ok(lettered)
@@ -177,6 +179,7 @@ fn lay_line(
                     segments: placed(&outline),
                 });
             }
+
             (None, Some(sign)) => lettered.letters.push(Letter {
                 character,
                 position,
@@ -185,9 +188,11 @@ fn lay_line(
             (None, None) if !character.is_whitespace() => lettered.missing.push(character),
             _ => {}
         }
+
         pen += advance;
         previous = glyph;
     }
+
     lettered.width = pen;
     Ok(lettered)
 }

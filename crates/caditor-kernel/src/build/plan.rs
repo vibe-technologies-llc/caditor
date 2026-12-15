@@ -79,6 +79,7 @@ fn root_of(parents: &mut [usize], mut item: usize) -> usize {
         if let Some(slot) = parents.get_mut(item) {
             *slot = grandparent;
         }
+
         item = grandparent;
     }
     item
@@ -88,6 +89,7 @@ fn join_under_lowest(parents: &mut [usize], a: usize, b: usize) {
     let (a, b) = (root_of(parents, a), root_of(parents, b));
 
     let (low, high) = (a.min(b), a.max(b));
+
     if let Some(slot) = parents.get_mut(high) {
         *slot = low;
     }
@@ -347,6 +349,7 @@ impl Plan {
         for (index, edge) in self.edges.iter().enumerate() {
             groups.entry(edge.name).or_default().push(index);
         }
+
         groups.retain(|_, members| members.len() > 1);
 
         if groups.is_empty() {
@@ -374,6 +377,7 @@ impl Plan {
                 let Some(face) = self.faces.get(*face) else {
                     continue;
                 };
+
                 for vertex in [edge.start, edge.end] {
                     if named.get(vertex).copied().unwrap_or(false)
                         && let Some(set) = around.get_mut(vertex)
@@ -420,6 +424,7 @@ impl Plan {
             named.sort_by_key(|(index, _)| occurrence_order(midpoint(*index)));
 
             let mut occurrences: BTreeMap<EdgeName, u32> = BTreeMap::new();
+
             for (index, name) in named {
                 if counts.get(&name).copied().unwrap_or(0) > 1 {
                     let occurrence = occurrences.entry(name).or_insert(0);
@@ -431,6 +436,7 @@ impl Plan {
                 }
             }
         }
+
         for (index, name) in renamed {
             if let Some(edge) = self.edges.get_mut(index) {
                 edge.name = name;
@@ -447,6 +453,7 @@ impl Plan {
             let Some(first) = faces.next() else {
                 continue;
             };
+
             for other in faces {
                 join_under_lowest(&mut root, first, other);
             }
@@ -518,6 +525,7 @@ impl Plan {
                 }
             }
         }
+
         for edge in &mut self.edges {
             edge.start = root_of(&mut representative, edge.start);
             edge.end = root_of(&mut representative, edge.end);
@@ -537,6 +545,7 @@ impl Plan {
 
         for face in faces {
             let reached = self.labels.partition_point(|(first, _)| first <= face);
+
             if let Some((_, own)) = reached.checked_sub(1).and_then(|at| self.labels.get(at)) {
                 labels.extend(own.iter().copied());
             }
@@ -619,6 +628,7 @@ impl Plan {
 
         for shell_faces in shells {
             let shell = builder.shell()?;
+
             for index in shell_faces {
                 interrupt::check().map_err(BuildError::from)?;
 
@@ -634,13 +644,17 @@ impl Plan {
                 let provenance = self.provenance.get(&index);
 
                 placed.insert(id, index);
+
                 if provenance.is_some_and(|provenance| provenance.keeps_side) {
                     builder.keeps_side(id);
                 }
+
                 builder.set_face_name(id, face.name).map_err(blame)?;
+
                 if let Some(origin) = face.origin {
                     builder.set_face_origin(id, origin).map_err(blame)?;
                 }
+
                 for (position, coedges) in face.loops.iter().enumerate() {
                     let carried = provenance
                         .is_some_and(|provenance| provenance.carried_loops.contains(&position));
@@ -652,6 +666,7 @@ impl Plan {
         }
         match builder.build_blamed() {
             Ok(solid) => Ok((solid, placed)),
+
             Err(blamed) => {
                 let faces = blamed
                     .faces
@@ -707,9 +722,11 @@ impl Plan {
 
             let pcurve = match &coedge.pcurve {
                 PlanPcurve::Given(pcurve) | PlanPcurve::Settled(pcurve) => Ok(pcurve.clone()),
+
                 PlanPcurve::Straight(at_start, at_end) => {
                     straight_pcurve(edge.interval, coedge.sense, *at_start, *at_end)
                 }
+
                 PlanPcurve::Fitted => fit_pcurve(
                     &face.surface,
                     &edge.curve,
@@ -732,6 +749,7 @@ impl Plan {
         if carried && settled.iter().all(|settled| *settled) {
             builder.vouch_loop(face_loop);
         }
+
         builder.settle(face_loop, &settled);
         Ok(())
     }

@@ -74,6 +74,7 @@ fn check(name: &str, solid: &Solid, expected_volume: f64) {
 fn every_fixture_mirrors_into_a_valid_solid_of_the_same_volume_and_names() {
     for (name, solid) in fixtures::every_solid() {
         let original = volume(&solid);
+
         for (plane, mirror) in mirrors() {
             let mirrored = solid.mapped(&mirror).unwrap();
             let label = format!("{name} across {plane}");
@@ -89,6 +90,7 @@ fn every_fixture_mirrors_into_a_valid_solid_of_the_same_volume_and_names() {
 #[test]
 fn mirroring_puts_every_vertex_at_its_image_and_twice_puts_it_back() {
     let mirror = tilted_mirror();
+
     for (name, solid) in fixtures::every_solid() {
         let once = solid.mapped(&mirror).unwrap();
         let twice = once.mapped(&mirror).unwrap();
@@ -99,6 +101,7 @@ fn mirroring_puts_every_vertex_at_its_image_and_twice_puts_it_back() {
                 "{name}"
             );
         }
+
         for ((_, vertex), (_, back)) in solid.vertices().zip(twice.vertices()) {
             assert!(back.point().distance(vertex.point()) < 1e-9, "{name}");
         }
@@ -110,8 +113,10 @@ fn mirroring_puts_every_vertex_at_its_image_and_twice_puts_it_back() {
 #[test]
 fn every_fixture_scales_into_a_valid_solid_of_the_scaled_volume() {
     let center = Point3::new(2.0, -1.0, 3.0);
+
     for (name, solid) in fixtures::every_solid() {
         let original = volume(&solid);
+
         for factor in [0.1, 0.5, 2.0, 25.4] {
             let scaling = Similarity::scaling(center, factor).unwrap();
             let scaled = solid.mapped(&scaling).unwrap();
@@ -139,6 +144,7 @@ fn intersection_edges_are_traced_again_when_enlarged() {
     for factor in [0.25, 25.4, 400.0] {
         let scaling = Similarity::scaling(Point3::ZERO, factor).unwrap();
         let mirrored_and_scaled = tilted_mirror().then(&scaling);
+
         for (label, similarity) in [("scaled", scaling), ("mirrored", mirrored_and_scaled)] {
             let mapped = solid.mapped(&similarity).unwrap();
             let label = format!("{label} by {factor}");

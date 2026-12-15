@@ -77,6 +77,7 @@ impl PartialEq for StepText {
                 },
             ) => length == same && frame == other,
             (Kept::Plain(text), Kept::Plain(other)) => text == other,
+
             (Kept::Packed { .. }, Kept::Plain(_)) | (Kept::Plain(_), Kept::Packed { .. }) => {
                 self.len() == other.len()
                     && matches!((self.text(), other.text()), (Ok(text), Ok(other)) if text == other)

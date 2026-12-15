@@ -105,6 +105,7 @@ pub fn list(folder: &Path) -> Vec<PathBuf> {
     let entries = match fs::read_dir(folder) {
         Ok(entries) => entries,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Vec::new(),
+
         Err(error) => {
             log::warn!(
                 "could not list the templates in {}: {error}",
@@ -148,6 +149,7 @@ impl Files {
             if let Some((purpose, since)) = then {
                 self.pick_since(purpose, since, model);
             }
+
             return;
         };
 
@@ -180,6 +182,7 @@ impl Files {
         model: &Model,
     ) {
         self.templates.listed = listed;
+
         if let Some((purpose, since)) = then {
             self.pick_since(purpose, since, model);
         }
@@ -194,6 +197,7 @@ impl Files {
             Ok(path) => {
                 self.load_template(path, Origin::DefaultTemplate, Since::now(model));
             }
+
             Err(unusable) => {
                 let notice = match unusable {
                     UnusableTemplate::NoFolder => format!(
@@ -274,7 +278,9 @@ impl Files {
                     self.finish_open(opened, model);
                 }
             }
+
             Err(LoadError::Cancelled) => {}
+
             Err(error) => {
                 let name = display_name(Some(&path));
                 let next = if origin == Origin::DefaultTemplate {
@@ -291,6 +297,7 @@ impl Files {
                     )));
                     return;
                 }
+
                 model.replace(Document::default(), None, None, false);
                 model.set_notice(Notice::failure(format!(
                     "Could not start from the template “{name}”: {error}. A new empty model was \
@@ -341,6 +348,7 @@ impl Files {
                 self.check_output(Output::Template { path }, session);
                 return;
             }
+
             TemplateTarget::OwnFile(path) => Notice::warning(format!(
                 "“{}” is the open model's own file, so it is already saved as that template \
                  whenever you save.",
@@ -357,6 +365,7 @@ impl Files {
                      discard them first, or save the template under another name.",
                     display_name(Some(path))
                 ),
+
                 SaveTarget::Ready(path) | SaveTarget::Confirm(path) | SaveTarget::Failed(path) => {
                     format!(
                         "Could not save the template “{}”: caditor ran into an internal error while \
@@ -403,6 +412,7 @@ impl Files {
                 )));
                 self.list_templates(None, model);
             }
+
             Err(error) => model.set_notice(Notice::failure(format!(
                 "Could not save the template “{name}”: {error}."
             ))),
@@ -418,15 +428,18 @@ pub fn menu(ui: &mut Ui, files: &Files, entries: &mut MenuEntries<'_>, actions: 
                 "Start a new untitled model as a copy of {}",
                 path.display()
             ));
+
             if item.clicked() {
                 actions.push(Action::File(FileCommand::NewFromTemplate(Some(
                     path.clone(),
                 ))));
             }
         }
+
         if files.templates.listed().is_empty() {
             ui.label(widgets::muted(NO_TEMPLATES, ui));
         }
+
         ui.separator();
         entries.items(ui, [Command::NewFromTemplate, Command::SaveAsTemplate]);
     });

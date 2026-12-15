@@ -60,6 +60,7 @@ impl KeyStore {
         if let Some(folder) = &self.folder {
             let _ = private::restrict(folder);
         }
+
         if let Some(file_key) = self.read_file(provider) {
             if self
                 .keyring
@@ -70,29 +71,36 @@ impl KeyStore {
 
                 return (file_key, KeySource::Keyring);
             }
+
             return (file_key, KeySource::PrivateFile);
         }
+
         match self.keyring.get_key(provider) {
             Ok(Some(bytes)) => {
                 if let Ok(text) = String::from_utf8(bytes) {
                     let key = ApiKey::new(text);
+
                     if !key.is_empty() {
                         return (key, KeySource::Keyring);
                     }
                 }
             }
+
             Ok(None) => {}
+
             Err(error) => {
                 if !error.is_absent() {
                     log::debug!("could not read {provider} API key from keyring: {error}");
                 }
             }
         }
+
         if self.read_env
             && let Some(var) = provider.env_var()
             && let Ok(raw) = env::var(var)
         {
             let key = ApiKey::new(raw);
+
             if !key.is_empty() {
                 return (key, KeySource::Environment(var));
             }
@@ -110,6 +118,7 @@ impl KeyStore {
                 let _ = self.remove_file(provider);
                 Ok(KeySource::Keyring)
             }
+
             Err(error) => {
                 log::debug!("keyring unavailable for {provider} key ({error}); using private file");
                 self.write_file(provider, key.as_str().as_bytes())

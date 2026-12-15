@@ -42,6 +42,7 @@ impl Carrier {
             Self::Line { through, direction } => {
                 through + direction * (to - through).dot(direction)
             }
+
             Self::Circle { center, radius } => closest_on_circle(center, radius, to),
         }
     }
@@ -73,6 +74,7 @@ impl Shape {
                 .iter()
                 .map(|point| reach(*point))
                 .fold(0.0, larger),
+
             Self::Ellipse(ellipse) => {
                 reach(ellipse.center) + ellipse.major_radius().max(ellipse.minor_radius)
             }
@@ -83,6 +85,7 @@ impl Shape {
         match self {
             Self::Segment { start, end } => closest_on_segment(*start, *end, to),
             Self::Circle { center, radius } => closest_on_circle(*center, *radius, to),
+
             Self::Arc(arc) => {
                 let on_circle = closest_on_circle(arc.center, arc.radius, to);
 
@@ -97,6 +100,7 @@ impl Shape {
                     end
                 }
             }
+
             Self::Spline(spline) => closest_on_spline(spline, to),
             Self::Ellipse(ellipse) => ellipse.closest_point(to),
         }
@@ -110,21 +114,25 @@ pub(crate) fn crossings(carrier: Carrier, other: &Shape, tolerance: f64) -> Vec<
                 .into_iter()
                 .collect()
         }
+
         (Carrier::Line { through, direction }, Shape::Circle { center, radius }) => {
             line_circle(through, direction, *center, *radius, tolerance)
         }
+
         (Carrier::Line { through, direction }, Shape::Arc(arc)) => {
             line_circle(through, direction, arc.center, arc.radius, tolerance)
                 .into_iter()
                 .filter(|point| on_arc(arc, *point, tolerance))
                 .collect()
         }
+
         (Carrier::Line { through, direction }, Shape::Spline(spline)) => {
             let Some(across) = direction.try_normalize() else {
                 return Vec::new();
             };
             spline_roots(spline, |point| across.perp_dot(point - through), tolerance)
         }
+
         (Carrier::Circle { center, radius }, Shape::Segment { start, end }) => {
             let edge = *end - *start;
             let Some(along) = edge.try_normalize() else {
@@ -139,6 +147,7 @@ pub(crate) fn crossings(carrier: Carrier, other: &Shape, tolerance: f64) -> Vec<
                 })
                 .collect()
         }
+
         (
             Carrier::Circle { center, radius },
             Shape::Circle {
@@ -146,21 +155,25 @@ pub(crate) fn crossings(carrier: Carrier, other: &Shape, tolerance: f64) -> Vec<
                 radius: other_radius,
             },
         ) => circle_circle(center, radius, *other, *other_radius, tolerance),
+
         (Carrier::Circle { center, radius }, Shape::Arc(arc)) => {
             circle_circle(center, radius, arc.center, arc.radius, tolerance)
                 .into_iter()
                 .filter(|point| on_arc(arc, *point, tolerance))
                 .collect()
         }
+
         (Carrier::Circle { center, radius }, Shape::Spline(spline)) => {
             spline_roots(spline, |point| point.distance(center) - radius, tolerance)
         }
+
         (Carrier::Line { through, direction }, Shape::Ellipse(ellipse)) => {
             let Some(across) = direction.try_normalize() else {
                 return Vec::new();
             };
             ellipse_roots(ellipse, |point| across.perp_dot(point - through), tolerance)
         }
+
         (Carrier::Circle { center, radius }, Shape::Ellipse(ellipse)) => {
             ellipse_roots(ellipse, |point| point.distance(center) - radius, tolerance)
         }
@@ -238,6 +251,7 @@ pub(crate) fn line_crossings(
             let along = (through - own).perp_dot(direction) / denominator;
             vec![own + own_direction * along]
         }
+
         Carrier::Circle { center, radius } => {
             line_circle(through, direction, center, radius, tolerance)
         }
@@ -287,6 +301,7 @@ fn line_circle(
     if height > radius + tolerance {
         return Vec::new();
     }
+
     if height >= radius - tolerance {
         return vec![foot];
     }
@@ -353,6 +368,7 @@ pub(crate) fn spline_touching(
         if nearer >= gap {
             break;
         }
+
         (own, other, gap) = (closer, beside, nearer);
     }
     (gap <= tolerance).then(|| own.midpoint(other))
@@ -413,6 +429,7 @@ fn settled_closest(spline: &BSpline, to: Point2, rough: f64) -> f64 {
         if (next - parameter).abs() <= f64::EPSILON {
             break;
         }
+
         parameter = next;
     }
 
@@ -555,9 +572,11 @@ fn roots_along(
             roots.push(bisect(&value, low, high, at_low));
         }
     }
+
     if sampled.last().is_some_and(|(_, at_last)| *at_last == 0.0) {
         roots.push(last);
     }
+
     for triple in sampled.windows(3) {
         let &[(before, at_before), (_, at_middle), (after, at_after)] = triple else {
             continue;
@@ -569,10 +588,12 @@ fn roots_along(
             && at_after.signum() == sense
             && at_middle.abs() <= at_before.abs()
             && at_middle.abs() < at_after.abs();
+
         if dips {
             roots.extend(roots_in_dip(&value, (before, after), sense, tolerance));
         }
     }
+
     roots.retain(|root| !overlaps.iter().any(|overlap| overlap.swallows(*root)));
     roots.extend(
         overlaps
@@ -595,6 +616,7 @@ fn overlaps_in(
             &[(low, at_low), (high, at_high)] => {
                 near(at_low) && near(at_high) && near(value((low + high) / 2.0))
             }
+
             _ => false,
         })
         .collect();
@@ -604,12 +626,15 @@ fn overlaps_in(
     for (index, lies_on) in coincident.iter().copied().chain([false]).enumerate() {
         match (lies_on, run_start) {
             (true, None) => run_start = Some(index),
+
             (false, Some(start)) => {
                 run_start = None;
+
                 if index - start >= MIN_OVERLAP_INTERVALS {
                     overlaps.extend(overlap_between(sampled, value, tolerance, start, index));
                 }
             }
+
             _ => {}
         }
     }
@@ -697,6 +722,7 @@ fn deepest_in(value: &impl Fn(f64) -> f64, low: f64, high: f64) -> f64 {
         if at_inner <= 0.0 {
             return inner;
         }
+
         if at_outer <= 0.0 {
             return outer;
         }
@@ -860,6 +886,7 @@ impl ChordPass {
                 foot_on_chord(second, point),
             );
         }
+
         for (sample, point) in [(other, b0), (other + 1, b1)] {
             keep_nearer(&mut self.feet_on_first, sample, foot_on_chord(first, point));
         }
@@ -872,6 +899,7 @@ impl ChordPass {
         if !(-slack..=1.0 + slack).contains(&along) || !(-slack..=1.0 + slack).contains(&across) {
             return;
         }
+
         self.starts.push((
             (s0 + (s1 - s0) * along).clamp(0.0, 1.0),
             (t0 + (t1 - t0) * across).clamp(0.0, 1.0),
@@ -1190,6 +1218,7 @@ pub(crate) fn spline_spline(first: &BSpline, second: &BSpline, tolerance: f64) -
         let on_first = settled_closest(first, point, seed);
         let new = !overlaps.iter().any(|overlap| overlap.swallows(on_first))
             && found.iter().all(|known| known.distance(point) > tolerance);
+
         if new {
             found.push(point);
         }
@@ -1221,6 +1250,7 @@ pub(crate) fn spline_spline(first: &BSpline, second: &BSpline, tolerance: f64) -
         }
 
         tally::add(found.len());
+
         if found.iter().all(|known| known.distance(point) > tolerance) {
             found.push(point);
         }
@@ -1254,6 +1284,7 @@ fn refined_crossing(
         let gap = first.point_at(s) - second.point_at(t);
 
         tally::add(1);
+
         if gap.length() <= tolerance * NEWTON_SETTLED {
             break;
         }

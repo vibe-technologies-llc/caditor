@@ -202,6 +202,7 @@ impl Client {
                 let renewed = self.renew(&session)?;
                 call(&renewed)
             }
+
             other => other,
         }
     }
@@ -226,6 +227,7 @@ impl Client {
                 fresh: None,
             });
         }
+
         if !current.can_refresh() {
             return Err(Error::SignedOut);
         }

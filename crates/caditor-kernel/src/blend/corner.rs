@@ -96,6 +96,7 @@ pub(super) fn find(
                 faces.push(face);
             }
         }
+
         edge_faces.push([a, b]);
     }
 
@@ -130,6 +131,7 @@ pub(super) fn find(
         if setback <= 0.0 {
             return None;
         }
+
         setbacks.insert(*edge, setback);
         edges.push((Some(*edge), pair, direction));
     }
@@ -404,6 +406,7 @@ impl Builder {
 
             coedges.push(PlanCoedge::new(edge, sense));
         }
+
         self.plan.face(PlanFace {
             surface,
             sense,
@@ -483,6 +486,7 @@ impl Corner {
             outer.push(builder.plan.vertex(point));
             touch.push(builder.plan.vertex(self.center + *normal * self.radius));
         }
+
         for (edge, (_, [a, b], _)) in self.edges.iter().enumerate() {
             let corner = at(&along, edge)?;
 
@@ -491,6 +495,7 @@ impl Corner {
             builder.line(corner, at(&outer, *b)?)?;
             builder.arc(at(&touch, *a)?, at(&touch, *b)?, self.center, self.radius)?;
         }
+
         for (outside, contact) in outer.iter().zip(&touch) {
             builder.line(*outside, *contact)?;
         }
@@ -520,6 +525,7 @@ impl Corner {
                 *origin,
             )?;
         }
+
         for (edge, (id, [a, b], direction)) in self.edges.iter().enumerate() {
             let plane = Plane::new(self.center, *direction).ok_or_else(failed)?;
             let name = id

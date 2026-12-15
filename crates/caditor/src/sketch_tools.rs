@@ -113,49 +113,65 @@ impl ConstraintTool {
         match self {
             Self::Coincident => "Join two points, or put a point on a curve",
             Self::Midpoint => "Put a point at the middle of a line, arc or elliptical arc",
+
             Self::Concentric => {
                 "Give circles, arcs and ellipses one centre, or put a point at their centre"
             }
+
             Self::Collinear => "Put lines on one straight line",
             Self::Fix => "Lock points where they are; a curve is locked by its points",
+
             Self::Horizontal => {
                 "Make lines or an ellipse's major axis horizontal, or line points up horizontally"
             }
+
             Self::Vertical => {
                 "Make lines or an ellipse's major axis vertical, or line points up vertically"
             }
+
             Self::Parallel => "Make lines parallel",
+
             Self::Perpendicular => {
                 "Make two lines meet at a right angle, or a line cross a circle or arc square, \
                  through its centre"
             }
+
             Self::Tangent => "Make a line and a curve, or two curves, touch smoothly",
+
             Self::Curvature => {
                 "Make a spline run on from a line, arc or spline it shares an end with, tangent \
                  and bending alike, so the joint shows no kink in its curvature"
             }
+
             Self::Equal => {
                 "Give lines and splines the same length, circles and arcs the same radius, or \
                  ellipses the same radii"
             }
+
             Self::Symmetric => "Mirror two points, lines, circles or arcs about a line or a point",
+
             Self::Distance => {
                 "Fix the distance between two points, lines or circles, any two of them, a spline \
                  and a point, line or circle, the ends of a line, or the length of an arc"
             }
+
             Self::HorizontalDistance => {
                 "Fix the horizontal distance between two points, the ends of a line, a point or \
                  circle and where a line crosses the level through it, or circles' centres"
             }
+
             Self::VerticalDistance => {
                 "Fix the vertical distance between two points, the ends of a line, a point or \
                  circle and where a line crosses the upright through it, or circles' centres"
             }
+
             Self::Angle => {
                 "Fix the angle between two lines or a line and an arc at their shared end, or \
                  how far an arc sweeps"
             }
+
             Self::Radius => "Fix the radius of circles and arcs, or both radii of an ellipse",
+
             Self::Diameter => {
                 "Fix the diameter of circles and arcs, or of a point turned about a line, twice \
                  its distance from it, as a lathe drawing shows a revolved profile"
@@ -168,44 +184,58 @@ impl ConstraintTool {
             Self::Coincident => {
                 "Select two or more points, or points and one line, circle, arc or spline"
             }
+
             Self::Midpoint => "Select a point and a line, arc or elliptical arc",
+
             Self::Concentric => {
                 "Select two or more circles, arcs or ellipses, or a point and one of them"
             }
+
             Self::Collinear | Self::Parallel => "Select two or more lines",
             Self::Fix => "Select the points or curves to lock",
+
             Self::Horizontal | Self::Vertical => {
                 "Select one or more lines or ellipses, or two or more points"
             }
+
             Self::Perpendicular => {
                 "Select two or more lines, the others turning square to the first, or a line and \
                  a circle or arc"
             }
+
             Self::Angle => {
                 "Select two lines, a line and an arc or elliptical arc sharing an end, or one arc"
             }
+
             Self::Tangent => {
                 "Select a line, circle or arc, and one or more circles, arcs, splines or ellipses to \
                  touch it, or two curves"
             }
+
             Self::Curvature => "Select a spline and the line, arc or spline at one of its ends",
+
             Self::Equal => {
                 "Select two or more lines or splines, two or more circles or arcs, or two or more \
                  ellipses"
             }
+
             Self::Symmetric => {
                 "Select two points, lines, circles or arcs, and the line or point to mirror them \
                  about"
             }
+
             Self::Distance => {
                 "Select one line or arc, two of points, lines and circles, or a spline or ellipse \
                  and a point, line, circle or ellipse"
             }
+
             Self::HorizontalDistance | Self::VerticalDistance => {
                 "Select two points, one line, a point or circle and a line, or a point and a \
                  circle, or two circles or arcs"
             }
+
             Self::Radius => "Select one or more circles, arcs or ellipses",
+
             Self::Diameter => {
                 "Select one or more circles or arcs, or a point and the line it turns about"
             }
@@ -261,6 +291,7 @@ impl ConstraintTool {
                 Err(error) => return Err(ConstraintOfferError::Unfit(error)),
             }
         }
+
         if fitting.is_empty() && immovable {
             return Err(ConstraintOfferError::Unfit(SketchError::OnlyReference));
         }
@@ -300,9 +331,11 @@ impl ConstraintTool {
             (Self::Horizontal, &[(_, Point), ..]) => chained(items, Point, |a, b| {
                 Constraint::HorizontalPoints(a, b.into())
             }),
+
             (Self::Vertical, &[(_, Point), ..]) => {
                 chained(items, Point, |a, b| Constraint::VerticalPoints(a, b.into()))
             }
+
             (Self::Horizontal, _) => each(items, Constraint::Horizontal),
             (Self::Vertical, _) => each(items, Constraint::Vertical),
             (Self::Parallel, _) => chained(items, Line, Constraint::Parallel),
@@ -312,6 +345,7 @@ impl ConstraintTool {
             ) => Some(vec![Constraint::Perpendicular(line, curve)]),
             (Self::Perpendicular, _) => chained(items, Line, Constraint::Perpendicular),
             (Self::Tangent, _) => touching(items),
+
             (Self::Curvature, &[(a, first), (b, second)])
                 if (first == Shape::Spline || second == Shape::Spline)
                     && first != Shape::Point
@@ -319,11 +353,13 @@ impl ConstraintTool {
             {
                 Some(vec![Constraint::Tangent(a, b), Constraint::Curvature(a, b)])
             }
+
             (Self::Equal, _) => chained(items, Line, Constraint::Equal)
                 .or_else(|| chained(items, Circular, Constraint::Equal))
                 .or_else(|| chained(items, Elliptic, Constraint::Equal))
                 .or_else(|| equal_lengths(items)),
             (Self::Symmetric, _) => symmetric(definition, shown, items),
+
             (Self::Distance, &[(line, Line)]) => {
                 let Some(&Entity::Line { start, end }) = definition.entity(line) else {
                     return None;
@@ -331,6 +367,7 @@ impl ConstraintTool {
                 let (from, to) = shown.line_endpoints(line)?;
                 Some(vec![distance(start, end, from.distance(to))])
             }
+
             (Self::Distance, &[(point, Point), (spline, Shape::Spline)])
             | (Self::Distance, &[(spline, Shape::Spline), (point, Point)]) => {
                 Some(vec![measured(shown, |value| Constraint::Distance {
@@ -339,15 +376,18 @@ impl ConstraintTool {
                     value,
                 })?])
             }
+
             (Self::Distance, &[(a, Point), (b, Point)]) => {
                 let length = shown.point(a)?.distance(shown.point(b)?);
                 Some(vec![distance(a, b, length)])
             }
+
             (Self::Distance, &[(point, Point), (line, Line)])
             | (Self::Distance, &[(line, Line), (point, Point)]) => {
                 let length = distance_to_line(shown.point(point)?, line_through(shown, line)?);
                 Some(vec![distance(point, line, length)])
             }
+
             (
                 Self::Distance,
                 &[(from, Point), (to, Circular)]
@@ -368,15 +408,18 @@ impl ConstraintTool {
                 to,
                 value,
             })?]),
+
             (Self::HorizontalDistance | Self::VerticalDistance, &[(line, Line)]) => {
                 let Some(&Entity::Line { start, end }) = definition.entity(line) else {
                     return None;
                 };
                 Some(vec![self.offset(shown, start, end)?])
             }
+
             (Self::HorizontalDistance | Self::VerticalDistance, &[(a, Point), (b, Point)]) => {
                 Some(vec![self.offset(shown, a, b)?])
             }
+
             (
                 Self::HorizontalDistance | Self::VerticalDistance,
                 &[(from, Point | Circular), (to, Line | Circular)]
@@ -386,21 +429,26 @@ impl ConstraintTool {
                     self.offset_of(from, to, millimetres(0.0))
                 })])
             }
+
             (Self::Angle, &[(a, Line), (b, Line)]) => Some(vec![angle(shown, a, b)?]),
+
             (Self::Angle, &[(line, Line), (arc, Circular)] | &[(arc, Circular), (line, Line)])
                 if is_arc(definition, arc) =>
             {
                 Some(vec![angle_to_arc(shown, line, arc)?])
             }
+
             (Self::Angle, &[(line, Line), (arc, Elliptic)] | &[(arc, Elliptic), (line, Line)]) => {
                 Some(vec![angle_to_arc(shown, line, arc)?])
             }
+
             (Self::Distance, &[(arc, Circular)]) if is_arc(definition, arc) => {
                 Some(vec![measured(shown, |value| Constraint::ArcLength {
                     arc,
                     value,
                 })?])
             }
+
             (Self::Angle, &[(arc, Circular)]) if is_arc(definition, arc) => {
                 let sweep = shown.measured(&Constraint::Sweep {
                     arc,
@@ -411,7 +459,9 @@ impl ConstraintTool {
                     value: Expression::Measure(rounded_for_display(sweep), Unit::Degree),
                 }])
             }
+
             (Self::Radius, _) => radii(shown, items),
+
             (Self::Diameter, &[(point, Point), (axis, Line)] | &[(axis, Line), (point, Point)]) => {
                 Some(vec![measured(shown, |value| Constraint::AxisDiameter {
                     point,
@@ -419,6 +469,7 @@ impl ConstraintTool {
                     value,
                 })?])
             }
+
             (Self::Diameter, _) => each_measured(shown, items, |entity, value| {
                 Constraint::Diameter { entity, value }
             }),
@@ -521,6 +572,7 @@ fn radii(shown: &Sketch, items: &[Item]) -> Option<Vec<Constraint>> {
                     value,
                 })?);
             }
+
             Shape::Elliptic => {
                 constraints.push(measured(shown, |value| Constraint::MajorRadius {
                     ellipse: entity,
@@ -531,6 +583,7 @@ fn radii(shown: &Sketch, items: &[Item]) -> Option<Vec<Constraint>> {
                     value,
                 })?);
             }
+
             Shape::Spline if is_conic(shown, entity) => {
                 let rho = shown.measured(&Constraint::Rho {
                     conic: entity,
@@ -542,6 +595,7 @@ fn radii(shown: &Sketch, items: &[Item]) -> Option<Vec<Constraint>> {
                     value: Expression::Number(rounded_for_display(rho)),
                 });
             }
+
             Shape::Point | Shape::Line | Shape::Spline => return None,
         }
     }
@@ -580,6 +634,7 @@ fn touching(items: &[Item]) -> Option<Vec<Constraint>> {
     if items.len() < 2 || items.iter().any(|(_, shape)| *shape == Shape::Point) {
         return None;
     }
+
     if let [(first, _), (second, _)] = items {
         return Some(vec![Constraint::Tangent(*first, *second)]);
     }
@@ -653,10 +708,12 @@ fn fixed(definition: &Sketch, shown: &Sketch, items: &[Item]) -> Option<Vec<Cons
     for (entity, shape) in items {
         let owned = match shape {
             Shape::Point => vec![*entity],
+
             Shape::Line | Shape::Circular | Shape::Spline | Shape::Elliptic => {
                 definition.entity(*entity)?.points()
             }
         };
+
         for point in owned {
             if seen.insert(point) {
                 points.push(point);
@@ -686,10 +743,12 @@ impl Mirror {
     fn of(shown: &Sketch, (entity, shape): Item) -> Option<Self> {
         match shape {
             Shape::Point => Some(Self::Point(shown.point(entity)?)),
+
             Shape::Line => {
                 let (origin, direction) = line_through(shown, entity)?;
                 Some(Self::Line(origin, direction.try_normalize()?))
             }
+
             Shape::Circular | Shape::Spline | Shape::Elliptic => None,
         }
     }
@@ -697,6 +756,7 @@ impl Mirror {
     fn reflect(self, point: Point2) -> Point2 {
         match self {
             Self::Point(centre) => centre * 2.0 - point,
+
             Self::Line(origin, direction) => {
                 let offset = point - origin;
                 origin + direction * (2.0 * offset.dot(direction)) - offset
@@ -719,6 +779,7 @@ fn symmetric(definition: &Sketch, shown: &Sketch, items: &[Item]) -> Option<Vec<
         && axis.1 == Shape::Line
     {
         let others: Vec<Item> = items.iter().copied().filter(|item| item != axis).collect();
+
         if let [a, b] = others.as_slice() {
             return mirrored(definition, shown, *a, *b, *axis).map(|(_, constraints)| constraints);
         }
@@ -754,6 +815,7 @@ fn mirrored(
 
     let pairs = match (a.1, b.1) {
         (Shape::Point, Shape::Point) => vec![(a.0, b.0)],
+
         (Shape::Line, Shape::Line) => {
             let ends = |line: EntityId| match definition.entity(line) {
                 Some(&Entity::Line { start, end }) => Some((start, end)),
@@ -769,9 +831,11 @@ fn mirrored(
                 crossed
             }
         }
+
         (Shape::Circular, Shape::Circular) => {
             return mirrored_circular(definition, shown, a.0, b.0, about.0, &mirror);
         }
+
         _ => return None,
     };
     Some((error(&pairs)?, symmetric_pairs(&pairs, about.0)))
@@ -826,6 +890,7 @@ fn mirrored_circular(
             constraints.push(Constraint::Equal(a, b));
             Some((error, constraints))
         }
+
         (
             &Entity::Arc {
                 start: a_start,
@@ -863,6 +928,7 @@ fn mirrored_circular(
             constraints.push(Constraint::Equal(a, b));
             Some((error, constraints))
         }
+
         _ => None,
     }
 }
@@ -1279,6 +1345,7 @@ impl Measuring {
         if let Some(settled) = self.settled_sketch() {
             transaction.settle_sketch(self.feature, &settled.geometry);
         }
+
         self.projections.project(&mut transaction, self.feature);
 
         let constraints: Vec<ConstraintId> = self
@@ -1296,6 +1363,7 @@ impl Measuring {
         for id in &references {
             transaction.set_sketch_constraint_active(self.feature, *id, false);
         }
+
         for (id, offset) in constraints.iter().zip(&self.labels) {
             if let Some(offset) = offset {
                 transaction.set_sketch_label(self.feature, *id, Some(*offset));
@@ -1458,6 +1526,7 @@ pub fn with_their_points(
 
             with_their_unused_points(sketch, &named, entities)
         }
+
         None => entities,
     }
 }
@@ -1725,6 +1794,7 @@ fn scaled_to_first_dimension(
         document.transaction(format!("Scale {} to its first dimension", owner.name));
 
     transaction.settle_sketch(target.feature, &scaled);
+
     for edit in plain.edits() {
         transaction.edit(edit.clone());
     }
@@ -2878,12 +2948,15 @@ fn followed(document: &Document, source: &ProjectionSource) -> String {
         ProjectionSource::DatumPlane { datum, .. }
         | ProjectionSource::DatumAxis { datum, .. }
         | ProjectionSource::DatumPoint { datum } => named(*datum),
+
         ProjectionSource::FramePlane { frame, plane, .. } => {
             format!("{} of {}", plane.name(), named(*frame))
         }
+
         ProjectionSource::FrameAxis { frame, axis, .. } => {
             format!("{} of {}", axis.name(), named(*frame))
         }
+
         ProjectionSource::PrincipalPlane { plane, .. } => format!("the {}", plane.name()),
         ProjectionSource::PrincipalAxis { axis, .. } => format!("the {}", axis.name()),
         ProjectionSource::Origin => "the origin".to_owned(),
@@ -2911,6 +2984,7 @@ impl SplinePointChange {
 
         let near = match points.as_slice() {
             [] => None,
+
             [point] => {
                 if splines.is_empty() {
                     splines = sketch
@@ -2930,6 +3004,7 @@ impl SplinePointChange {
                 }
                 Some(*point)
             }
+
             _ => return Err(SketchChangeError::NothingToInsert),
         };
 
@@ -2937,6 +3012,7 @@ impl SplinePointChange {
             ([], _) | ([_, _, ..], Some(_)) => return Err(SketchChangeError::NothingToInsert),
             _ => {}
         }
+
         for spline in &splines {
             sketch
                 .check_point_insertion(*spline)
@@ -3159,6 +3235,7 @@ impl SplitChange {
                 curve: *curve,
                 point: *point,
             },
+
             ([point], []) => {
                 let carriers: BTreeSet<EntityId> = sketch
                     .constraints_using(*point)
@@ -3189,6 +3266,7 @@ impl SplitChange {
                     _ => return Err(SketchChangeError::NothingToSplit),
                 }
             }
+
             _ => return Err(SketchChangeError::NothingToSplit),
         };
 

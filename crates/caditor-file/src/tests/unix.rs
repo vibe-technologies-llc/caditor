@@ -53,6 +53,7 @@ fn saving_over_a_file_keeps_its_group_and_extended_attributes() {
     if let Some(group) = group {
         assert_eq!(fs::metadata(&path).unwrap().gid(), group);
     }
+
     if tagged {
         assert_eq!(
             xattr::get(&path, "user.caditor.note").unwrap().as_deref(),

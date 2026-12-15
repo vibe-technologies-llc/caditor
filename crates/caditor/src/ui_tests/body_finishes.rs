@@ -139,6 +139,7 @@ fn the_finish_list_is_reached_and_chosen_from_the_keyboard() {
         if focused_label(&harness).as_deref() == Some(wanted) {
             break;
         }
+
         harness.key(Key::Tab, Modifiers::NONE);
         harness.frame();
     }

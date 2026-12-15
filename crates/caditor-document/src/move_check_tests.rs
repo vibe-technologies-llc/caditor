@@ -452,6 +452,7 @@ fn foldered(folders: usize) -> (Document, Vec<[FeatureId; 2]>) {
                 group: Some(format!("Folder {index}")),
             });
         }
+
         members.push(folder);
     }
 

@@ -219,6 +219,7 @@ impl Configurations {
         if self.rows.len() > MAX_CONFIGURATIONS {
             return Err(EditError::TooManyConfigurations);
         }
+
         if self.values.len() > MAX_CONFIGURED_VALUES {
             return Err(EditError::TooManyConfiguredValues);
         }
@@ -230,6 +231,7 @@ impl Configurations {
                 columns.push(value);
             }
         }
+
         self.values = columns;
 
         let mut seen = Vec::with_capacity(self.rows.len());
@@ -242,15 +244,18 @@ impl Configurations {
             if length == 0 {
                 return Err(EditError::ConfigurationNameEmpty);
             }
+
             if length > MAX_CONFIGURATION_NAME_CHARS {
                 return Err(EditError::ConfigurationNameTooLong { length });
             }
+
             if seen
                 .iter()
                 .any(|other: &String| same_name(other, &row.name))
             {
                 return Err(EditError::ConfigurationNameTaken(row.name.clone()));
             }
+
             seen.push(row.name.clone());
 
             let values = &self.values;
@@ -266,6 +271,7 @@ impl Configurations {
                 return Err(EditError::DuplicateId);
             }
         }
+
         if let Some(active) = self.active
             && !ids.contains(&active)
         {
@@ -319,6 +325,7 @@ impl Document {
                 .row(id)
                 .map(|row| format!("{} configuration", row.name)),
             ParameterUser::Configurations => Some(COLUMN_USER.to_owned()),
+
             ParameterUser::Parameter(_) | ParameterUser::Feature(_) | ParameterUser::Drawing(_) => {
                 None
             }
@@ -391,6 +398,7 @@ impl Document {
         if self.configurations.is_active(id) {
             return Ok(Transaction::new(label, Vec::new()));
         }
+
         if let Some(cycle) = self.row_cycle(row) {
             return Err(EditError::ConfigurationCircular {
                 configuration: row.name.clone(),
@@ -447,9 +455,11 @@ impl Document {
             (ConfiguredValue::Parameter(id), Setting::Expression(expression)) => {
                 Ok(Edit::SetParameterExpression { id, expression })
             }
+
             (ConfiguredValue::Suppressed(id), Setting::Suppressed(suppressed)) => {
                 Ok(Edit::SetFeatureSuppressed { id, suppressed })
             }
+
             (ConfiguredValue::Colour(id), Setting::Colour(colour)) => {
                 let mut appearance = self
                     .body_appearance(id)
@@ -459,6 +469,7 @@ impl Document {
                 appearance.colour = colour;
                 Ok(Edit::SetBodyAppearance { id, appearance })
             }
+
             _ => Err(EditError::SettingMismatch),
         }
     }
@@ -487,6 +498,7 @@ impl Document {
             name,
             settings: self.live_settings(),
         });
+
         if table.active.is_none() {
             table.active = Some(id);
         }
@@ -572,14 +584,17 @@ impl Document {
                 .filter(|next| self.row_cycle(next).is_none());
 
             edits.push(Edit::SetActiveConfiguration { active: None });
+
             if let Some(next) = next {
                 edits.extend(self.applying(next)?);
                 edits.push(Edit::SetActiveConfiguration {
                     active: Some(next.id),
                 });
             }
+
             table.active = next.map(|next| next.id);
         }
+
         table.rows.retain(|row| row.id != id);
         edits.push(Edit::SetConfigurations {
             configurations: Box::new(table),
@@ -590,6 +605,7 @@ impl Document {
     pub fn configuring(&self, value: ConfiguredValue) -> Result<Transaction, EditError> {
         let live = self.live_setting(value).ok_or(match value {
             ConfiguredValue::Parameter(_) => EditError::MissingParameter,
+
             ConfiguredValue::Suppressed(_) | ConfiguredValue::Colour(_) => {
                 EditError::MissingFeature
             }
@@ -599,7 +615,9 @@ impl Document {
         if table.configures(value) {
             return Ok(Transaction::new("Configure", Vec::new()));
         }
+
         table.values.push(value);
+
         for row in &mut table.rows {
             row.settings.insert(value, live.clone());
         }
@@ -610,9 +628,11 @@ impl Document {
         let mut table = Configurations::clone(&self.configurations);
 
         table.values.retain(|other| *other != value);
+
         for row in &mut table.rows {
             row.settings.remove(&value);
         }
+
         if value.parameter().is_some() {
             self.check_rows_stay_acyclic(&table)?;
         }
@@ -652,12 +672,14 @@ impl Document {
         if !value.fits(&setting) || !self.configurations.configures(value) {
             return Err(EditError::SettingMismatch);
         }
+
         if self.configurations.is_active(id) {
             return Ok(Transaction::single(
                 label,
                 self.setting_edit(value, setting)?,
             ));
         }
+
         if let (ConfiguredValue::Parameter(target), Setting::Expression(expression)) =
             (value, &setting)
         {

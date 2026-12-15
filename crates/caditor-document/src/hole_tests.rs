@@ -1195,6 +1195,7 @@ fn steps_that_widen_reach_the_bottom_or_no_wider_than_the_hole_are_refused() {
             "A stepped hole has 0 steps, but it needs from 1 to 8.",
         ),
     ];
+
     for (sizes, depth, reason) in cases {
         let mut pair = pair();
 
@@ -1535,6 +1536,7 @@ fn circle_over_a_square(height: f64) -> (Document, FeatureId) {
     ];
 
     outline.add_circle(Point2::ZERO, 10.0);
+
     for index in 0..4 {
         outline.add_line(corners[index], corners[(index + 1) % 4]);
     }

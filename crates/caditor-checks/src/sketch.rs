@@ -61,10 +61,12 @@ fn knot_span(input: &mut Unstructured) -> Result<f64> {
 fn shape(input: &mut Unstructured, sketch: &mut Sketch) -> Result<Option<EntityId>> {
     Ok(match input.int_in_range(0u8..=5)? {
         0 => Some(sketch.add_point(point(input)?)),
+
         1 => {
             let (start, end) = (point_id(input, sketch)?, point_id(input, sketch)?);
             insert(sketch, Entity::Line { start, end })
         }
+
         2 => {
             let center = point_id(input, sketch)?;
             insert(
@@ -75,12 +77,14 @@ fn shape(input: &mut Unstructured, sketch: &mut Sketch) -> Result<Option<EntityI
                 },
             )
         }
+
         3 => {
             let center = point_id(input, sketch)?;
             let start = point_id(input, sketch)?;
             let end = point_id(input, sketch)?;
             insert(sketch, Entity::Arc { center, start, end })
         }
+
         4 => {
             let count = input.int_in_range(2..=MOST_SPLINE_POINTS)?;
             let points = (0..count)
@@ -105,6 +109,7 @@ fn shape(input: &mut Unstructured, sketch: &mut Sketch) -> Result<Option<EntityI
                     lead: input.arbitrary()?,
                     trail: input.arbitrary()?,
                 },
+
                 _ => {
                     let closed: bool = input.arbitrary()?;
                     let spans = if closed {
@@ -122,6 +127,7 @@ fn shape(input: &mut Unstructured, sketch: &mut Sketch) -> Result<Option<EntityI
             };
             insert(sketch, Entity::Spline { points, kind })
         }
+
         _ => {
             let corner = point(input)?;
             let far = Point2::new(corner.x + length(input)?, corner.y + length(input)?);
@@ -154,6 +160,7 @@ pub(crate) fn any_entity(input: &mut Unstructured, sketch: &Sketch) -> Result<En
     let mut candidates: Vec<EntityId> = sketch.entities().map(|(id, _)| id).collect();
 
     candidates.extend(EntityId::REFERENCES);
+
     if input.ratio(1u8, 32)? {
         return Ok(EntityId::from_raw(input.arbitrary()?));
     }
@@ -232,6 +239,7 @@ pub fn constraint(input: &mut Unstructured, sketch: &Sketch) -> Result<Constrain
             to: entity(input)?,
             value: length_value(input)?,
         },
+
         15 => {
             let (from, to) = (entity(input)?, entity(input)?);
             let value = length_value(input)?;
@@ -241,6 +249,7 @@ pub fn constraint(input: &mut Unstructured, sketch: &Sketch) -> Result<Constrain
                 Constraint::VerticalDistance { from, to, value }
             }
         }
+
         16 => Constraint::Angle {
             from: entity(input)?,
             to: entity(input)?,
@@ -257,6 +266,7 @@ pub fn constraint(input: &mut Unstructured, sketch: &Sketch) -> Result<Constrain
             point: entity(input)?,
             corners: some_entities(input, sketch)?,
         },
+
         _ => {
             let circle = entity(input)?;
             let value = length_value(input)?;
@@ -285,6 +295,7 @@ pub fn sketch(input: &mut Unstructured, plane: Plane) -> Result<Sketch> {
             let _ = sketch.set_construction(curve, true);
         }
     }
+
     for _ in 0..input.int_in_range(0..=MOST_CONSTRAINTS)? {
         let constraint = constraint(input, &sketch)?;
         let _ = sketch.add_constraint(constraint);

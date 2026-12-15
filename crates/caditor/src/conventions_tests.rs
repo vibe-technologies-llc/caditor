@@ -29,6 +29,7 @@ fn files_with_extension(root: &Path, extension: &str) -> Vec<PathBuf> {
             }
         }
     }
+
     found.sort();
     found
 }
@@ -45,9 +46,12 @@ fn first_rust_comment(source: &str) -> Option<usize> {
                 line += 1;
                 index += 1;
             }
+
             '/' if matches!(at(index + 1), Some('/' | '*')) => return Some(line),
+
             '"' => {
                 index += 1;
+
                 while let Some(inside) = at(index) {
                     match inside {
                         '\\' => index += 1,
@@ -55,16 +59,21 @@ fn first_rust_comment(source: &str) -> Option<usize> {
                         '\n' => line += 1,
                         _ => {}
                     }
+
                     index += 1;
                 }
+
                 index += 1;
             }
+
             '\'' => {
                 if at(index + 1) == Some('\\') {
                     index += 2;
+
                     while at(index).is_some_and(|inside| inside != '\'') {
                         index += 1;
                     }
+
                     index += 1;
                 } else if at(index + 2) == Some('\'') {
                     index += 3;
@@ -72,6 +81,7 @@ fn first_rust_comment(source: &str) -> Option<usize> {
                     index += 1;
                 }
             }
+
             start if start.is_alphanumeric() || start == '_' => {
                 let begin = index;
 
@@ -80,12 +90,14 @@ fn first_rust_comment(source: &str) -> Option<usize> {
                 }
 
                 let word: String = characters[begin..index].iter().collect();
+
                 if matches!(word.as_str(), "r" | "br" | "cr") {
                     let mut hashes = 0;
 
                     while at(index + hashes) == Some('#') {
                         hashes += 1;
                     }
+
                     if at(index + hashes) == Some('"') {
                         index += hashes + 1;
 
@@ -98,12 +110,15 @@ fn first_rust_comment(source: &str) -> Option<usize> {
                             if characters[index] == '\n' {
                                 line += 1;
                             }
+
                             index += 1;
                         }
+
                         index += closing.len();
                     }
                 }
             }
+
             _ => index += 1,
         }
     }
@@ -130,20 +145,25 @@ fn first_toml_comment(source: &str) -> Option<usize> {
                 if remaining.is_empty() || remaining.starts_with(quote) {
                     break;
                 }
+
                 if quote.starts_with('"') && remaining.starts_with('\\') {
                     end += 1;
                 }
+
                 end += remaining[..].chars().next().map_or(1, char::len_utf8);
             }
+
             line += rest[..end.min(rest.len())].matches('\n').count();
             rest = &rest[(end + quote.len()).min(rest.len())..];
             continue;
         }
+
         match current {
             '#' => return Some(line),
             '\n' => line += 1,
             _ => {}
         }
+
         rest = &rest[current.len_utf8()..];
     }
     None
@@ -401,6 +421,7 @@ fn code_words(characters: &[char]) -> Vec<CodeWord> {
             index = end;
             continue;
         }
+
         if !is_identifier_character(*current) {
             index += 1;
             continue;
@@ -432,16 +453,21 @@ fn after_group(characters: &[char], opening: usize) -> usize {
             index = end;
             continue;
         }
+
         match current {
             '(' | '[' | '{' => depth += 1,
+
             ')' | ']' | '}' => {
                 depth = depth.saturating_sub(1);
+
                 if depth == 0 {
                     return index + 1;
                 }
             }
+
             _ => {}
         }
+
         index += 1;
     }
     index
@@ -456,12 +482,14 @@ fn after_statement(characters: &[char], start: usize) -> usize {
             index = end;
             continue;
         }
+
         match current {
             '(' | '[' | '{' => depth += 1,
             ')' | ']' | '}' => depth = depth.saturating_sub(1),
             ';' if depth == 0 => return index,
             _ => {}
         }
+
         index += 1;
     }
     index
@@ -484,13 +512,16 @@ fn word_depths(characters: &[char], words: &[CodeWord]) -> Vec<usize> {
                 index = end;
                 continue;
             }
+
             match characters.get(index) {
                 Some('{') => depth += 1,
                 Some('}') => depth = depth.saturating_sub(1),
                 _ => {}
             }
+
             index += 1;
         }
+
         depths.push(depth);
     }
     depths
@@ -571,8 +602,10 @@ fn comparison_after(characters: &[char], start: usize) -> bool {
         }
         match characters.get(index) {
             Some('(') => index = after_group(characters, index),
+
             Some('.') => {
                 index += 1;
+
                 while characters
                     .get(index)
                     .is_some_and(|character| is_identifier_character(*character))
@@ -580,6 +613,7 @@ fn comparison_after(characters: &[char], start: usize) -> bool {
                     index += 1;
                 }
             }
+
             _ => return comparison_at(characters, index),
         }
     }
@@ -595,6 +629,7 @@ fn comparison_before(characters: &[char], start: usize) -> bool {
     {
         index -= 1;
     }
+
     while index > 0
         && characters
             .get(index - 1)
@@ -628,6 +663,7 @@ fn first_clock_use(source: &str, compared: bool) -> Option<usize> {
             if let Some(name) = bound_clock_name(&characters, &words, index, &bound) {
                 bound.push((name.to_owned(), *depth));
             }
+
             continue;
         }
 
@@ -691,10 +727,12 @@ fn only_test_items(code: &str) -> String {
             kept.push("");
             continue;
         }
+
         kept.push(line);
 
         let mut depth = 0_i64;
         let mut opened = false;
+
         for inside in lines.by_ref() {
             let opening = inside.matches('{').count();
             let closing = inside.matches('}').count();
@@ -702,6 +740,7 @@ fn only_test_items(code: &str) -> String {
             depth += i64::try_from(opening).unwrap() - i64::try_from(closing).unwrap();
             opened |= opening > 0;
             kept.push(inside);
+
             if (opened && depth <= 0) || (!opened && inside.trim_end().ends_with(';')) {
                 break;
             }
@@ -945,6 +984,7 @@ fn split_frontmatter(text: &str) -> (Vec<String>, String) {
         if line == FRONTMATTER_FENCE {
             break;
         }
+
         if let Some(pattern) = line.trim().strip_prefix("- ") {
             scope.push(pattern.trim_matches('"').to_owned());
         }
@@ -955,6 +995,7 @@ fn split_frontmatter(text: &str) -> (Vec<String>, String) {
 fn segment_matches(pattern: &str, name: &str) -> bool {
     match pattern.split_once('*') {
         None => pattern == name,
+
         Some((before, after)) => {
             name.len() >= before.len() + after.len()
                 && name.starts_with(before)
@@ -966,10 +1007,13 @@ fn segment_matches(pattern: &str, name: &str) -> bool {
 fn glob_matches(pattern: &[&str], path: &[&str]) -> bool {
     match (pattern.split_first(), path.split_first()) {
         (None, _) => path.is_empty(),
+
         (Some((&"**", rest)), _) => {
             (0..=path.len()).any(|skipped| glob_matches(rest, path.get(skipped..).unwrap()))
         }
+
         (Some(_), None) => false,
+
         (Some((segment, rest)), Some((name, remaining))) => {
             segment_matches(segment, name) && glob_matches(rest, remaining)
         }
@@ -1054,6 +1098,7 @@ fn every_rules_file_holds_its_rules_and_the_rules_table_lists_each_one() {
             rule.name
         );
     }
+
     for name in listed {
         assert!(
             names.contains(&name),
@@ -1229,6 +1274,7 @@ fn every_action_is_pinned_by_commit_with_its_version_in_the_step_name() {
 
     for (file, text) in files {
         let lines: Vec<&str> = text.lines().map(str::trim).collect();
+
         for (index, line) in lines.iter().enumerate() {
             let Some(used) = line.strip_prefix("uses: ") else {
                 continue;
@@ -1306,6 +1352,7 @@ fn without_literals(source: &str) -> String {
                 code.push_str("\"\"");
                 index = end;
             }
+
             None => {
                 code.push(*current);
                 index += 1;
@@ -1327,12 +1374,14 @@ fn without_test_items(code: &str) -> String {
 
         let mut depth = 0_i64;
         let mut opened = false;
+
         for skipped in lines.by_ref() {
             let opening = skipped.matches('{').count();
             let closing = skipped.matches('}').count();
 
             depth += i64::try_from(opening).unwrap() - i64::try_from(closing).unwrap();
             opened |= opening > 0;
+
             if (opened && depth <= 0) || (!opened && skipped.trim_end().ends_with(';')) {
                 break;
             }
@@ -1352,14 +1401,18 @@ fn generic_arguments(code: &str, opening: usize) -> Option<&str> {
     for (offset, character) in code.get(opening..)?.char_indices() {
         match character {
             '<' => depth += 1,
+
             '>' if previous != '-' => {
                 depth -= 1;
+
                 if depth == 0 {
                     return code.get(opening + 1..opening + offset);
                 }
             }
+
             _ => {}
         }
+
         previous = character;
     }
     None

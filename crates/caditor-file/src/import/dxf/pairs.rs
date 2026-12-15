@@ -42,12 +42,14 @@ impl Pair<'_> {
         match &self.value {
             Value::Integer(value) => Some(*value),
             Value::Real(value) => Some(*value as i64),
+
             Value::Text(text) => {
                 let text = text.trim();
                 text.parse()
                     .ok()
                     .or_else(|| text.parse::<f64>().ok().map(|value| value as i64))
             }
+
             Value::Bytes => None,
         }
     }
@@ -88,12 +90,14 @@ fn declared_code_page<'a>(
             0 => opening_section = text.eq_ignore_ascii_case(b"SECTION"),
             2 if opening_section && !text.eq_ignore_ascii_case(b"HEADER") => break,
             9 => naming_page = text.eq_ignore_ascii_case(CODE_PAGE_VARIABLE),
+
             3 if naming_page => {
                 return std::str::from_utf8(text)
                     .ok()
                     .and_then(CodePage::named)
                     .unwrap_or(CodePage::DEFAULT);
             }
+
             _ => {}
         }
     }
@@ -155,6 +159,7 @@ impl<'a> Text<'a> {
             {
                 return None;
             }
+
             return Some(Err(damaged(index)));
         }
 
@@ -258,14 +263,17 @@ impl<'a> Binary<'a> {
                 self.take(1)?;
                 Raw::Text(text)
             }
+
             Kind::Real => Raw::Real(f64::from_le_bytes(self.array()?)),
             Kind::Short => Raw::Integer(i64::from(i16::from_le_bytes(self.array()?))),
             Kind::Int => Raw::Integer(i64::from(i32::from_le_bytes(self.array()?))),
             Kind::Long => Raw::Integer(i64::from_le_bytes(self.array()?)),
+
             Kind::Bool => {
                 let [byte] = self.array()?;
                 Raw::Integer(i64::from(byte))
             }
+
             Kind::Bytes => {
                 let [length] = self.array()?;
 

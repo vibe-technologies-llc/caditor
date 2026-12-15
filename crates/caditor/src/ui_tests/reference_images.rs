@@ -221,6 +221,7 @@ fn a_picture_is_inserted_calibrated_shown_locked_traced_saved_and_undone() {
     while harness.model.undo_label() != Some("Insert photo") {
         harness.perform(Action::Undo);
     }
+
     harness.settle();
 
     assert_eq!(image_of(&harness, image).opacity, 60);

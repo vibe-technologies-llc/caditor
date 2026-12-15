@@ -69,6 +69,7 @@ impl Sketch {
                 label: self.entity_label(curve),
             });
         }
+
         *self = working;
         Ok(pieces)
     }
@@ -92,17 +93,21 @@ impl Sketch {
         for curve in curves {
             match working.break_at_crossings(*curve) {
                 Ok(pieces) if pieces.is_empty() => {}
+
                 Ok(pieces) => {
                     broken.curves += 1;
                     broken.pieces.extend(pieces);
                 }
+
                 Err(error) if error.is_unbreakable() => {}
                 Err(error) => return Err(error),
             }
         }
+
         if broken.curves == 0 {
             return Err(BreakError::NothingToBreak);
         }
+
         *self = working;
         Ok(broken)
     }
@@ -116,18 +121,21 @@ impl Sketch {
 
         let cuts = match self.open_cuts(curve) {
             Ok(Some(cuts)) => cuts,
+
             Ok(None) if spline.is_some() => {
                 return Err(BreakError::ClosedSpline {
                     entity: curve,
                     label: label(),
                 });
             }
+
             Ok(None) => {
                 return Err(BreakError::NotBreakable {
                     entity: curve,
                     label: label(),
                 });
             }
+
             Err(error) => return Err(self.unbreakable(curve, error)),
         };
         let mut pieces = Vec::new();
@@ -140,6 +148,7 @@ impl Sketch {
                 .filter(|point| self.check_split(remaining, *point).is_ok());
             let point = match existing {
                 Some(point) => point,
+
                 None => {
                     let point = self.try_add_point(cut.position).map_err(BreakError::Edit)?;
 

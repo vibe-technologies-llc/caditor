@@ -61,6 +61,7 @@ pub fn parameters_csv(document: &Document, values: &ParameterValues) -> String {
         VALUE_COLUMN,
         NOTE_COLUMN,
     ]));
+
     for parameter in document.parameters() {
         let expression = parameter
             .expression
@@ -106,6 +107,7 @@ pub fn parse_parameters(text: &str) -> Result<Vec<ImportedParameter>, ParameterF
     {
         return Err(ParameterFileError::FromEarlierBuild);
     }
+
     if let Some(record) = records.next_if(|record| starts_with_marker(record, VERSION_MARKER)) {
         check_version(&record)?;
     }

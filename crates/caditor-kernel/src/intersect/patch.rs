@@ -28,6 +28,7 @@ fn clamp_range(
 ) -> Result<(f64, f64), IntersectionError> {
     match period {
         Some(period) => Ok((start, end.min(start + period))),
+
         None => {
             let (low, high) = (domain.clamp(start), domain.clamp(end));
             if high < low {
@@ -196,6 +197,7 @@ fn path_bound_in_range(coordinates: [f64; 3], range: Interval, period: Option<f6
             let shift = ((high - range.start()) / period).floor() * period;
             high - low < period && range.end() + shift < low
         }
+
         None => high < range.start() || low > range.end(),
     };
     let reaches = |bound: f64| match period {
@@ -324,6 +326,7 @@ pub(crate) fn patch_bounds(surface: &Surface, bounds: Aabb2) -> Aabb {
             .map(|uv| surface.point_at(uv)),
         )
         .unwrap_or_else(|| Aabb::from_point(Point3::ZERO)),
+
         Surface::Cylinder(_) => {
             let ring = |v: f64| {
                 let (center, axis, x_axis, radius) = rotational_ring(surface, v);
@@ -331,9 +334,11 @@ pub(crate) fn patch_bounds(surface: &Surface, bounds: Aabb2) -> Aabb {
             };
             ring(v_range.start()).union(ring(v_range.end()))
         }
+
         Surface::Cone(_) => {
             rotational_bounds(u_range, v_range, |v| rotational_ring(surface, v), |_| 0.0)
         }
+
         Surface::Sphere(sphere) => {
             let radius = sphere.radius();
             rotational_bounds(
@@ -343,6 +348,7 @@ pub(crate) fn patch_bounds(surface: &Surface, bounds: Aabb2) -> Aabb {
                 |_| radius,
             )
         }
+
         Surface::Torus(torus) => {
             let radius = torus.minor_radius();
             rotational_bounds(
@@ -352,18 +358,21 @@ pub(crate) fn patch_bounds(surface: &Surface, bounds: Aabb2) -> Aabb {
                 |_| radius,
             )
         }
+
         Surface::Revolution(revolution) => rotational_bounds(
             u_range,
             v_range,
             |v| rotational_ring(surface, v),
             |v| revolution.profile().evaluate(v).second.length(),
         ),
+
         Surface::Extrusion(extrusion) => {
             let profile = extrusion.profile().piece_bounds(u_range);
             let direction = extrusion.direction();
             translated(profile, direction * v_range.start())
                 .union(translated(profile, direction * v_range.end()))
         }
+
         Surface::BSpline(spline) => spline.bounds(u_range, v_range),
     }
 }

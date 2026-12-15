@@ -135,6 +135,7 @@ fn landing(solid: &Solid, face: FaceId, target: &Plane) -> Result<Option<Landing
     if still {
         return Ok(None);
     }
+
     if beyond_body(solid, face, target.origin(), outward) {
         return Err(ReplaceError::BeyondBody(face));
     }
@@ -294,6 +295,7 @@ fn joined_on_target(
                 MergedName::OfReplaced => {
                     faces.iter().filter(replaced).min_by_key(|face| name(face))
                 }
+
                 MergedName::OfStill => faces
                     .iter()
                     .filter(still)
@@ -416,13 +418,16 @@ fn replaced(
         if landings.iter().any(|landing| landing.face == *face) {
             continue;
         }
+
         if let Some(landing) = landing(solid, *face, target)? {
             landings.push(landing);
         }
     }
+
     if landings.is_empty() {
         return Err(ReplaceError::AlreadyOnTarget);
     }
+
     interrupt::check()?;
     landed(solid, &grouped(landings), target, naming)
 }
@@ -513,6 +518,7 @@ fn straight_landing(
 
         return Ok(RoundLanding::Offset(Offset::across(aside, growth, sign)));
     }
+
     if slope * wanted_slope < 0.0 {
         return Err(ReplaceError::OpensOtherWay(face));
     }
@@ -558,6 +564,7 @@ fn round_landing(
     }
     match (surface, target) {
         (Surface::Plane(_), _) => Err(ReplaceError::FlatOntoRound(face)),
+
         (Surface::Sphere(own), Surface::Sphere(wanted)) => {
             Ok(RoundLanding::Offset(Offset::across(
                 wanted.frame().origin() - own.frame().origin(),
@@ -565,6 +572,7 @@ fn round_landing(
                 sign,
             )))
         }
+
         (Surface::Torus(own), Surface::Torus(wanted)) => {
             let (own_frame, wanted_frame) = (own.frame(), wanted.frame());
 
@@ -579,6 +587,7 @@ fn round_landing(
                 sign,
             )))
         }
+
         _ => Err(ReplaceError::OtherKind(face)),
     }
 }
@@ -609,10 +618,12 @@ fn onto_round(solid: &Solid, faces: &[FaceId], target: &Surface) -> Result<Solid
                 if offset.outward != 0.0 {
                     inward.insert(*face, -offset.outward);
                 }
+
                 if offset.shifts() {
                     shifted.insert(*face, offset.shift);
                 }
             }
+
             RoundLanding::Tapered(taper) => {
                 match tapers.iter_mut().find(|(first, _)| first.same_as(&taper)) {
                     Some((_, faces)) if !faces.contains(face) => faces.push(*face),
@@ -622,6 +633,7 @@ fn onto_round(solid: &Solid, faces: &[FaceId], target: &Surface) -> Result<Solid
             }
         }
     }
+
     interrupt::check()?;
 
     let moved: Vec<FaceId> = shifted.keys().copied().collect();

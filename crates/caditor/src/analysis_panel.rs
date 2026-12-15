@@ -162,14 +162,18 @@ fn limit_row(
             *expression = parsed;
             *drafted = None;
         }
+
         (None, true, _) => *drafted = None,
+
         (None, false, Some(text)) => {
             if let Ok(parsed) = enter(&text) {
                 *drafted = Some(parsed);
             }
         }
+
         (None, false, None) => {}
     }
+
     ui.end_row();
     if let Some(error) = field.error {
         widgets::error_row(ui, &error);
@@ -208,6 +212,7 @@ fn pull_rows(ui: &mut Ui, context: &AnalysisContext<'_>, tool: &mut AnalysisTool
     {
         tool.pull = Pull::Axis(*axis);
     }
+
     ui.end_row();
 
     widgets::caption(ui, "Direction");
@@ -223,6 +228,7 @@ fn pull_rows(ui: &mut Ui, context: &AnalysisContext<'_>, tool: &mut AnalysisTool
             Ok(_) => use_selected.to_owned(),
             Err(refusal) => refusal.to_string(),
         };
+
         if ui
             .add_enabled(selected.is_ok(), button)
             .on_hover_text(&hover)
@@ -290,6 +296,7 @@ fn legend(
             .cancel(STOP_HOVER)
             .show(ui);
     }
+
     if stop {
         context.analyses.stop();
     }
@@ -306,9 +313,11 @@ fn legend(
                 .clicked();
         });
     }
+
     if again {
         context.analyses.resume();
     }
+
     if tally.failed {
         widgets::callout(ui, Tone::Warning, |ui| ui.label(FAILED));
     }
@@ -323,6 +332,7 @@ fn kind_row(ui: &mut Ui, tool: &mut AnalysisTool) {
         .iter()
         .position(|kind| *kind == tool.kind)
         .unwrap_or(0);
+
     if let Some(index) = widgets::segmented(ui, &choices, chosen)
         && let Some(kind) = Kind::ALL.get(index)
     {
@@ -348,6 +358,7 @@ fn measure_row(ui: &mut Ui, tool: &mut AnalysisTool) {
     {
         tool.measure = *measure;
     }
+
     ui.end_row();
 }
 
@@ -368,6 +379,7 @@ fn stripe_rows(ui: &mut Ui, tool: &mut AnalysisTool) {
     {
         tool.stripes_along = *axis;
     }
+
     ui.end_row();
 
     widgets::caption(ui, STRIPES);
@@ -403,10 +415,12 @@ fn body(
     ui.add_space(SPACE_S);
     ui.label(widgets::muted(about(tool.kind), ui));
     ui.add_space(SPACE_S);
+
     if tool.kind != Kind::Chrome {
         properties(ui, context, tool);
         ui.add_space(SPACE_M);
     }
+
     if !context.style.shows_faces() || context.style.is_translucent() {
         widgets::callout(ui, Tone::Info, |ui| {
             ui.label(HIDDEN_STYLE);
@@ -420,6 +434,7 @@ fn body(
         });
         ui.add_space(SPACE_S);
     }
+
     if context.shown().is_empty() {
         widgets::callout(ui, Tone::Info, |ui| ui.label(NO_BODIES));
         return;
@@ -427,6 +442,7 @@ fn body(
     match tool.analysis(context.model) {
         Ok(Analysis::Faces(analysis)) => legend(ui, context, analysis, commands),
         Ok(Analysis::Reflection(_)) => {}
+
         Err(problem) => {
             widgets::callout(ui, Tone::Warning, |ui| ui.label(problem.to_string()));
         }
@@ -445,6 +461,7 @@ fn properties(ui: &mut Ui, context: &AnalysisContext<'_>, tool: &mut AnalysisToo
                 analysis::check_draft_limit,
             );
         }
+
         Kind::Radius => limit_row(
             ui,
             context.model,
@@ -453,6 +470,7 @@ fn properties(ui: &mut Ui, context: &AnalysisContext<'_>, tool: &mut AnalysisToo
             analysis::check_radius_limit,
         ),
         Kind::Reach => pull_rows(ui, context, tool),
+
         Kind::Curvature => {
             measure_row(ui, tool);
             limit_row(
@@ -463,6 +481,7 @@ fn properties(ui: &mut Ui, context: &AnalysisContext<'_>, tool: &mut AnalysisToo
                 analysis::check_radius_limit,
             );
         }
+
         Kind::Zebra => stripe_rows(ui, tool),
         Kind::Chrome => {}
     });

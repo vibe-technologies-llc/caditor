@@ -68,6 +68,7 @@ impl Free {
                     shape.center - shape.point_at(parameter),
                 )
             }
+
             Self::Spline { curve, .. } => {
                 let [tangent, bend] = curve.derivatives(share);
                 (tangent, bend)
@@ -94,6 +95,7 @@ impl Free {
                     ],
                 )
             }
+
             Self::Spline { curve, .. } => (curve.point_at(share), curve.derivatives(share)),
         }
     }
@@ -129,6 +131,7 @@ impl Free {
             if (next - share).abs() <= f64::EPSILON {
                 break;
             }
+
             share = next;
         }
         nearest
@@ -151,6 +154,7 @@ impl Free {
     fn reach(&self) -> f64 {
         match self {
             Self::Ellipse(shape) => shape.major_radius().max(shape.minor_radius.abs()).max(1.0),
+
             Self::Spline { curve, .. } => {
                 let (low, high) = curve.control_points().iter().fold(
                     (
@@ -170,6 +174,7 @@ impl Free {
                 let share = shape.sweep / TAU;
                 ((FIRST_FIT_POINTS as f64 * share).ceil() as usize).max(MIN_FIT_POINTS)
             }
+
             Self::Spline { curve, .. } => (curve.control_points().len()
                 * FIT_POINTS_PER_CONTROL_POINT)
                 .clamp(FIRST_FIT_POINTS, MAX_FIT_POINTS),
@@ -287,8 +292,10 @@ impl Around {
                 {
                     return Err(OffsetError::CrossesItself);
                 }
+
                 return Ok(points);
             }
+
             count *= 2;
         }
     }
@@ -385,6 +392,7 @@ impl Sketch {
             Entity::Ellipse { .. } | Entity::EllipticalArc { .. } => {
                 Free::Ellipse(self.ellipse(curve)?)
             }
+
             Entity::Spline { kind, .. } => Free::Spline {
                 curve: self.spline(curve)?,
                 closed: kind.is_closed(),

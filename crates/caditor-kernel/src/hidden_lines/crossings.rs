@@ -124,6 +124,7 @@ pub(super) fn face_pairs(scene: &Scene<'_>) -> Vec<FacePair> {
         let mut others = scene.tree.overlapping(&bounds, 0.0);
 
         others.sort_unstable();
+
         for second in others.into_iter().filter(|second| *second > first) {
             let Some(other) = scene.views.get(second) else {
                 continue;
@@ -182,6 +183,7 @@ fn joined_round_the_seam(branch: &IntersectionBranch, mut kept: Vec<Interval>) -
 
     if let Some(joined) = Interval::new(last.start(), first.end() + period) {
         kept.remove(0);
+
         if let Some(end) = kept.last_mut() {
             *end = joined;
         }
@@ -270,6 +272,7 @@ impl Build<'_> {
         let found = match intersect_surfaces(&near.patch, &far.patch) {
             Ok(found) => found,
             Err(IntersectionError::Cancelled(interrupted)) => return Err(interrupted.into()),
+
             Err(_) => {
                 return Ok(Crossings {
                     tracks: Vec::new(),

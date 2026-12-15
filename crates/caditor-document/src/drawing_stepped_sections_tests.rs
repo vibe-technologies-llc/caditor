@@ -43,6 +43,7 @@ fn holed_plate() -> Document {
     for (index, corner) in corners.iter().enumerate() {
         outline.add_line(*corner, corners[(index + 1) % corners.len()]);
     }
+
     for (centre, radius) in [NEAR_HOLE, FAR_HOLE] {
         holes.add_circle(centre, radius);
     }

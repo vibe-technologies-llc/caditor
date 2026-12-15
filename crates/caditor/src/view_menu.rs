@@ -368,6 +368,7 @@ impl ViewMenu {
                 ctx.request_repaint();
                 return Outcome::Open;
             }
+
             Showing::First => entries.focusing_first(),
             Showing::Shown => entries,
         };
@@ -421,6 +422,7 @@ fn contents(ui: &mut Ui, place: Place, held: &Held, entries: &mut MenuEntries<'_
             if feature_open {
                 open_feature(ui, entries);
             }
+
             repeat(ui, entries);
             if on_item {
                 model_item(ui, entries, held);
@@ -428,10 +430,12 @@ fn contents(ui: &mut Ui, place: Place, held: &Held, entries: &mut MenuEntries<'_
                 model_space(ui, entries, selected);
             }
         }
+
         Place::Sketch { on_item } => {
             repeat(ui, entries);
             sketch(ui, entries, on_item, held);
         }
+
         Place::Shape => shape(ui, entries),
     }
 }
@@ -470,13 +474,16 @@ fn model_item(ui: &mut Ui, entries: &mut MenuEntries<'_>, held: &Held) {
     entries.titled_item(ui, Command::EditFeature, &edit);
     entries.offered(ui, Command::EditSketch, &Command::EditSketch.title());
     ui.separator();
+
     if fitting_tools(ui, entries, held) {
         ui.separator();
     }
+
     if let Some(made_by) = &held.made_by {
         made_by_entries(ui, entries, made_by);
         ui.separator();
     }
+
     entries.titled_item(ui, Command::HideSelection, HIDE);
     entries.titled_item(ui, Command::HideOthers, HIDE_OTHERS);
     entries.offered(ui, Command::IsolateBody, &Command::IsolateBody.title());
@@ -496,11 +503,14 @@ fn model_item(ui: &mut Ui, entries: &mut MenuEntries<'_>, held: &Held) {
     if !growing.is_empty() {
         titled_submenu(ui, entries, Command::SelectBody, SELECT, &growing);
     }
+
     entries.item(ui, Command::ListUnderPointer);
 
     let more = [Command::BodyAppearance, Command::CopyFeatures];
+
     if more.iter().any(|command| entries.is_available(*command)) {
         ui.separator();
+
         for command in more {
             entries.offered(ui, command, &command.title());
         }
@@ -519,10 +529,12 @@ fn fitting_tools(ui: &mut Ui, entries: &mut MenuEntries<'_>, held: &Held) -> boo
         .collect();
 
     entries.items(ui, tools.iter().copied());
+
     match body.first() {
         Some(_) if tools.is_empty() || held.whole_bodies => {
             entries.items(ui, body.iter().copied());
         }
+
         Some(first) => menu_bar::submenu(ui, icons::command(*first), BODY_TOOLS, |ui| {
             entries.items(ui, body.iter().copied());
         }),
@@ -539,6 +551,7 @@ fn made_by_entries(ui: &mut Ui, entries: &mut MenuEntries<'_>, made_by: &MadeBy)
         format!("Rename {name}"),
         format!("Delete {name}{asking}"),
     ];
+
     for (command, title) in FEATURE_COMMANDS.into_iter().zip(titles) {
         entries.titled_item_with(ui, command, &title, Ok(()));
     }
@@ -568,6 +581,7 @@ fn model_space(ui: &mut Ui, entries: &mut MenuEntries<'_>, selected: bool) {
             for filter in SelectionFilter::ALL {
                 entries.choice(ui, Command::Filter(filter));
             }
+
             ui.separator();
             entries.item(ui, Command::CycleSelectionPriority);
         },
@@ -581,12 +595,15 @@ fn sketch(ui: &mut Ui, entries: &mut MenuEntries<'_>, on_item: bool, held: &Held
                 entries.titled_item(ui, Command::SketchTool(Tool::Text), "Edit text");
                 ui.separator();
             }
+
             Some(Tool::Gear) => {
                 entries.titled_item(ui, Command::SketchTool(Tool::Gear), "Edit gear");
                 ui.separator();
             }
+
             _ => {}
         }
+
         constraints(ui, entries);
 
         let toggle_title = entries
@@ -614,6 +631,7 @@ fn sketch(ui: &mut Ui, entries: &mut MenuEntries<'_>, on_item: bool, held: &Held
         sketch_modifying(ui, entries);
         ui.separator();
         titled_submenu(ui, entries, Command::MoveGeometry, TRANSFORM, &TRANSFORMING);
+
         for (command, title) in CLIPBOARD {
             entries.titled_item(ui, command, title);
         }
@@ -623,6 +641,7 @@ fn sketch(ui: &mut Ui, entries: &mut MenuEntries<'_>, on_item: bool, held: &Held
         entries.item(ui, Command::ZoomToBox);
         entries.item(ui, Command::LookAtSketch);
     }
+
     ui.separator();
     titled_submenu(ui, entries, Command::SelectAll, SELECT, &SKETCH_SELECTING);
     menu_bar::submenu(
@@ -651,6 +670,7 @@ fn sketch_modifying(ui: &mut Ui, entries: &mut MenuEntries<'_>) {
         .map(Command::SketchTool)
         .filter(|command| entries.is_available(*command))
         .collect();
+
     if let Some(first) = offered.first() {
         menu_bar::submenu(ui, icons::command(*first), MODIFY, |ui| {
             entries.items(ui, offered.iter().copied());
@@ -668,6 +688,7 @@ fn constraints(ui: &mut Ui, entries: &mut MenuEntries<'_>) {
     if offered.is_empty() {
         return;
     }
+
     if offered.len() <= MOST_INLINE_CONSTRAINTS {
         entries.items(ui, offered);
     } else {
@@ -678,6 +699,7 @@ fn constraints(ui: &mut Ui, entries: &mut MenuEntries<'_>) {
             |ui| entries.items(ui, offered),
         );
     }
+
     ui.separator();
 }
 

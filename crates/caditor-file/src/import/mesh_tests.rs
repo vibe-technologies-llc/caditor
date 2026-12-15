@@ -61,13 +61,16 @@ pub(crate) fn binary_stl() -> Vec<u8> {
     let mut bytes = vec![0u8; 80];
 
     bytes.extend(12u32.to_le_bytes());
+
     for triangle in TRIANGLES {
         bytes.extend([0u8; 12]);
+
         for corner in triangle {
             for value in CORNERS[corner] {
                 bytes.extend((value as f32).to_le_bytes());
             }
         }
+
         bytes.extend([0u8; 2]);
     }
     bytes
@@ -117,13 +120,16 @@ fn scaled_text_stl(skipped: usize, factor: f64) -> String {
 
     for triangle in TRIANGLES.iter().skip(skipped) {
         text.push_str("facet normal 0 0 0\nouter loop\n");
+
         for corner in triangle {
             let [x, y, z] = CORNERS[*corner].map(|value| value * factor);
 
             writeln!(text, "vertex {x} {y} {z}").unwrap();
         }
+
         text.push_str("endloop\nendfacet\n");
     }
+
     text.push_str("endsolid cube\n");
     text
 }
@@ -148,6 +154,7 @@ pub(crate) fn cube_obj() -> String {
     for [x, y, z] in CORNERS {
         writeln!(text, "v {x} {y} {z}").unwrap();
     }
+
     for [a, b, c, d] in [
         [1, 4, 3, 2],
         [5, 6, 7, 8],
@@ -187,10 +194,13 @@ pub(crate) fn placed_cube_3mf() -> Vec<u8> {
         )
         .unwrap();
     }
+
     model.push_str("</vertices><triangles>");
+
     for [a, b, c] in TRIANGLES {
         write!(model, "<triangle v1=\"{a}\" v2=\"{b}\" v3=\"{c}\"/>").unwrap();
     }
+
     model.push_str(
         "</triangles></mesh></object><object id=\"2\" type=\"model\"><components>\
          <component objectid=\"1\" transform=\"2 0 0 0 1 0 0 0 1 0 0 0\"/></components></object>\
@@ -346,11 +356,14 @@ pub(crate) fn component_bomb() -> Vec<u8> {
 
     for level in 2..=levels + 1 {
         write!(model, "<object id=\"{level}\"><components>").unwrap();
+
         for _ in 0..4 {
             write!(model, "<component objectid=\"{}\"/>", level - 1).unwrap();
         }
+
         model.push_str("</components></object>");
     }
+
     write!(
         model,
         "</resources><build><item objectid=\"{}\"/></build></model>",
@@ -376,14 +389,19 @@ fn a_3mf_placing_a_triangle_less_object_a_million_times_is_refused_before_its_ve
     for vertex in 0..1000 {
         write!(model, "<vertex x=\"{vertex}\" y=\"0\" z=\"0\"/>").unwrap();
     }
+
     model.push_str("</vertices><triangles/></mesh></object>");
+
     for level in 2..=3 {
         write!(model, "<object id=\"{level}\"><components>").unwrap();
+
         for _ in 0..1000 {
             write!(model, "<component objectid=\"{}\"/>", level - 1).unwrap();
         }
+
         model.push_str("</components></object>");
     }
+
     model.push_str("</resources><build><item objectid=\"3\"/></build></model>");
 
     assert_eq!(
@@ -416,10 +434,13 @@ pub(crate) fn cube_object(id: u32, side: f64) -> String {
 
         write!(object, "<vertex x=\"{x}\" y=\"{y}\" z=\"{z}\"/>").unwrap();
     }
+
     object.push_str("</vertices><triangles>");
+
     for [a, b, c] in TRIANGLES {
         write!(object, "<triangle v1=\"{a}\" v2=\"{b}\" v3=\"{c}\"/>").unwrap();
     }
+
     object.push_str("</triangles></mesh></object>");
     object
 }
@@ -488,6 +509,7 @@ fn a_bambu_style_project_places_the_meshes_its_objects_take_from_other_parts() {
     lowest.sort_by(f64::total_cmp);
 
     assert!((lowest[0] + 100.0).abs() < 1e-9 && (lowest[1] - 100.0).abs() < 1e-9);
+
     for body in &imported.bodies {
         assert!((volume(&body.import.solid) - 1000.0).abs() < 1e-6);
     }
@@ -739,6 +761,7 @@ fn scaled_obj(factor: f64) -> String {
 
         writeln!(text, "v {x} {y} {z}").unwrap();
     }
+
     for [a, b, c] in TRIANGLES {
         writeln!(text, "f {} {} {}", a + 1, b + 1, c + 1).unwrap();
     }
@@ -870,15 +893,20 @@ pub(crate) fn nested_cube_objects(depth: usize) -> String {
 
     for level in 1..=depth {
         write!(model, "<object id=\"{level}\"><mesh><vertices>").unwrap();
+
         for [x, y, z] in CORNERS {
             write!(model, "<vertex x=\"{x}\" y=\"{y}\" z=\"{z}\"/>").unwrap();
         }
+
         model.push_str("</vertices><triangles>");
+
         for [a, b, c] in TRIANGLES {
             write!(model, "<triangle v1=\"{a}\" v2=\"{b}\" v3=\"{c}\"/>").unwrap();
         }
+
         model.push_str("</triangles></mesh>");
     }
+
     model.push_str(&"</object>".repeat(depth));
     model.push_str("</resources><build><item objectid=\"1\"/></build></model>");
     model

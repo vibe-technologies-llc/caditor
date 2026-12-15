@@ -72,6 +72,7 @@ impl Circle {
 
         if unwrapped <= range.end() {
             let [inside, _, _] = self.evaluate(unwrapped);
+
             if inside.distance_squared(point) < best.1 {
                 best = (unwrapped, inside.distance_squared(point));
             }
@@ -155,12 +156,14 @@ fn conic_bounds(frame: &Plane, along_x: f64, along_y: f64, range: Interval) -> A
     for (x_component, y_component) in x.into_iter().zip(y) {
         let extreme = (along_y * y_component).atan2_libm(along_x * x_component);
         let first = ((range.start() - extreme) / PI).ceil();
+
         for step in 0..MAX_EXTREMA_PER_AXIS {
             let parameter = extreme + (first + step as f64) * PI;
 
             if parameter > range.end() {
                 break;
             }
+
             bounds = bounds.including(point(parameter));
         }
     }

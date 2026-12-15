@@ -52,6 +52,7 @@ impl Level {
     ) -> Result<Self, SweepError> {
         match bound {
             LinearBound::Offset(height) => Ok(Self::flat(height)),
+
             LinearBound::Plane(target) => {
                 let facing = target.normal().dot(direction);
 
@@ -96,23 +97,30 @@ fn extreme_points(piece: &Piece, slope: Vector2) -> Vec<Point2> {
 
     match curve {
         Curve2::Line(_) => {}
+
         Curve2::Circle(circle) => {
             let along = Vector2::new(slope.dot(circle.x_axis()), slope.dot(circle.y_axis()));
+
             if along != Vector2::ZERO {
                 let peak = along.y.atan2_libm(along.x);
+
                 for angle in [peak, peak + PI] {
                     let unwrapped = range.start() + (angle - range.start()).rem_euclid(TAU);
+
                     if unwrapped <= range.end() {
                         points.push(curve.point(unwrapped));
                     }
                 }
             }
         }
+
         Curve2::BSpline(spline) => points.extend_from_slice(spline.control_points_over(range)),
+
         Curve2::Ellipse(ellipse) => {
             if let Some(peak) = ellipse.extreme_along(slope) {
                 for angle in [peak, peak + PI] {
                     let unwrapped = range.start() + (angle - range.start()).rem_euclid(TAU);
+
                     if unwrapped <= range.end() {
                         points.push(curve.point(unwrapped));
                     }
@@ -221,6 +229,7 @@ impl Cap {
                     Interval::new(0.0, from.distance(to)).ok_or(SweepError::Unassembled)?;
                 (Line::through(from, to)?.into(), length)
             }
+
             Curve2::Circle(_) | Curve2::Ellipse(_) => {
                 let (middle, along_x, along_y) = match piece.curve() {
                     Curve2::Ellipse(ellipse) => (
@@ -233,6 +242,7 @@ impl Cap {
                         circle.x_axis() * circle.radius(),
                         circle.y_axis() * circle.radius(),
                     ),
+
                     Curve2::Line(_) | Curve2::BSpline(_) => {
                         return Err(SweepError::Unassembled);
                     }
@@ -257,6 +267,7 @@ impl Cap {
                     .ok_or(SweepError::Unassembled)?;
                 (ellipse.into(), shifted)
             }
+
             Curve2::BSpline(spline) => (Curve::BSpline(spline.map_points(at)?), range),
         })
     }
@@ -305,6 +316,7 @@ fn walls<'a>(
         if !least.is_finite() || !most.is_finite() {
             return Err(SweepError::NonFinite);
         }
+
         if least.abs().max(most.abs()) > MAX_SIZE {
             return Err(SweepError::TooLong);
         }
@@ -418,6 +430,7 @@ fn sweep(
             bottom_loops.push(bottom_loop);
             top_loops.push(top_loop);
         }
+
         plan.face(PlanFace {
             surface: PlaneSurface::new(walls.low.plane.flipped())?.into(),
             sense: Sense::Same,
@@ -611,6 +624,7 @@ fn extrude_loop(
         bottom_loop.push(PlanCoedge::new(bottom_edge, travel.reversed()));
         top_loop.push(PlanCoedge::new(top_edge, travel));
     }
+
     bottom_loop.reverse();
     Ok((bottom_loop, top_loop))
 }
@@ -647,6 +661,7 @@ fn cap_pcurve(
         let mut last = *from;
 
         samples.push(last);
+
         while let Some((next, depth)) = pending.pop() {
             let middle = sample(0.5 * (last.uv.x + next.uv.x));
             let straight = 0.5 * (last.uv.y + next.uv.y);
@@ -660,9 +675,12 @@ fn cap_pcurve(
                 last = next;
             }
         }
+
         samples.pop();
     }
+
     samples.extend(seeds.last().copied());
+
     if !sense.is_same() {
         samples.reverse();
     }
@@ -686,10 +704,12 @@ pub(super) fn side_surface(
                     .ok_or(SweepError::Geometry(GeometryError::ZeroDirection))?;
             (PlaneSurface::new(frame)?.into(), false)
         }
+
         Curve2::Circle(_) if !square => (
             Extrusion::new(piece.curve().on_plane(bottom)?, direction)?.into(),
             true,
         ),
+
         Curve2::Circle(circle) => {
             let frame = Plane::from_frame(
                 bottom.to_world(circle.center()),
@@ -699,6 +719,7 @@ pub(super) fn side_surface(
             .ok_or(SweepError::Geometry(GeometryError::ZeroDirection))?;
             (Cylinder::new(frame, circle.radius())?.into(), false)
         }
+
         Curve2::BSpline(_) | Curve2::Ellipse(_) => (
             Extrusion::new(piece.curve().on_plane(bottom)?, direction)?.into(),
             true,

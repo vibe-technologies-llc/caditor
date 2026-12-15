@@ -143,8 +143,10 @@ fn judge(
                 if solid_side.is_some_and(|known| known != class) {
                     return Err(ambiguous().or_faces([key]));
                 }
+
                 solid_side = Some(class);
             }
+
             BoundaryClass::Coincident { face, sense } => {
                 let class = Class::Coincident(sense);
 
@@ -152,17 +154,21 @@ fn judge(
                     along_boundary.get_or_insert(class);
                     continue;
                 }
+
                 if coincident.is_some_and(|known| known != class) {
                     mixed_at.get_or_insert(point);
                 }
+
                 coincident_at.get_or_insert(point);
                 coincident = Some(class);
             }
+
             BoundaryClass::Touching(face) => {
                 if let Some(class) = lying_along(input, other, face, point, outward) {
                     lying.push(class);
                 }
             }
+
             BoundaryClass::Undecided => {}
         }
     }
@@ -332,6 +338,7 @@ fn untouched_components(
 
     for operand in Operand::BOTH {
         let solid = input.solid(operand);
+
         for (id, edge) in solid.edges() {
             let [piece] = arrangement.edge_pieces(operand, id) else {
                 continue;
@@ -347,6 +354,7 @@ fn untouched_components(
                 .filter_map(|coedge| solid.coedge_face(*coedge))
                 .map(|face| FaceKey { operand, face })
                 .collect();
+
             if let [first, second] = faces.as_slice()
                 && untouched.contains(first)
                 && untouched.contains(second)
@@ -447,15 +455,18 @@ fn settle_across_seams(
             let neighbour = lying
                 .then(|| seam_neighbour(arrangement, operand, shared, &outlines, &verdicts, index))
                 .flatten();
+
             if let (Some(class), Some(slot)) = (neighbour, verdicts.get_mut(index)) {
                 *slot = Verdict::sampled(class);
                 settled_any = true;
             }
         }
+
         if !settled_any {
             break;
         }
     }
+
     for ((_, verdict), settled) in judged.iter_mut().zip(verdicts) {
         *verdict = settled;
     }
@@ -497,6 +508,7 @@ impl Regions {
                 }
                 match first_user.get(&piece) {
                     Some(user) => regions.join(*user, index),
+
                     None => {
                         first_user.insert(piece, index);
                     }
@@ -515,6 +527,7 @@ impl Regions {
             if let Some(slot) = self.parents.get_mut(index) {
                 *slot = grandparent;
             }
+
             index = grandparent;
         }
         index
@@ -587,13 +600,17 @@ pub(super) fn select(
             };
             let verdict = match known {
                 Some(class) => Verdict::sampled(class),
+
                 None if face.untouched && apart(input, face.key, other_extent) => {
                     Verdict::sampled(Class::Outside)
                 }
+
                 None if input.carrying && reaches_beyond(arrangement, &fragment, other_extent) => {
                     Verdict::sampled(Class::Outside)
                 }
+
                 None if let Some(class) = regions.class(region) => Verdict::sampled(class),
+
                 None => {
                     let others = match face.key.operand {
                         Operand::First => &second_outlines,
@@ -618,10 +635,13 @@ pub(super) fn select(
             if face.untouched && !matches!(verdict.class, Class::Coincident(_)) {
                 shared_classes.insert(root, verdict.class);
             }
+
             regions.learn(region, verdict);
             judged.push((fragment, verdict));
         }
+
         settle_across_seams(arrangement, face.key.operand, &shared, &mut judged);
+
         for (fragment, verdict) in judged {
             let (sense, fragment) = match keep(face.key.operand, verdict.class, operation) {
                 Keep::No => continue,

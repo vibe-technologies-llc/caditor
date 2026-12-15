@@ -154,6 +154,7 @@ pub fn check_inverse(document: &Document, transaction: &Transaction) {
                 generators(transaction)
             );
         }
+
         Err(_) => assert!(
             applied == *document,
             "a refused change from {} still changed the document",
@@ -200,6 +201,7 @@ pub fn run_steps(
                     .is_ok_and(|applied| applied)
                     .then_some(entry)
             }
+
             Step::Undo => {
                 let entry = editor.next_undo().cloned().map(JournalEntry::Undo);
                 match editor.undo() {
@@ -207,6 +209,7 @@ pub fn run_steps(
                     Err(error) => panic!("undo failed: {error}"),
                 }
             }
+
             Step::Redo => {
                 let entry = editor.next_redo().cloned().map(JournalEntry::Redo);
                 match editor.redo() {
@@ -215,6 +218,7 @@ pub fn run_steps(
                 }
             }
         };
+
         if let Some(entry) = entry {
             changed(editor, entry);
         }

@@ -21,6 +21,7 @@ struct Scoped {
 fn main() -> ExitCode {
     match done() {
         Ok(()) => ExitCode::SUCCESS,
+
         Err(error) => {
             eprintln!("xtask: {error}");
             ExitCode::FAILURE
@@ -55,15 +56,18 @@ fn steps_for(asked: &Asked, root: &Path) -> Result<Vec<Step>, Error> {
         Task::Deny => plan::deny(asked.locked),
         Task::Lint => plan::lint(&scoped(asked, root)?.selection, asked.windows, asked.locked),
         Task::Test => plan::test(&scoped(asked, root)?.selection, testing),
+
         Task::Check => {
             let scoped = scoped(asked, root)?;
 
             let mut steps = plan::format(true);
 
             steps.extend(plan::lint(&scoped.selection, asked.windows, asked.locked));
+
             if scoped.dependencies_moved {
                 steps.extend(plan::deny(asked.locked));
             }
+
             steps.extend(plan::test(&scoped.selection, testing));
             steps
         }
@@ -107,6 +111,7 @@ fn tell(selection: &Selection, since: &str, files: usize) {
                 "{files} files changed since {since}, one of them workspace-wide: every package"
             );
         }
+
         Selection::These { packages, .. } => println!(
             "{files} files changed since {since}: {} packages changed or depending on one{}",
             packages.len(),

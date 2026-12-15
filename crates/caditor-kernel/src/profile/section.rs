@@ -199,6 +199,7 @@ pub fn section_of<'a>(regions: impl IntoIterator<Item = &'a Region>) -> Option<S
         } else {
             integrals
         });
+
         if !exact {
             accuracy = Accuracy::Approximate;
         }
@@ -247,6 +248,7 @@ fn piece_integrals(piece: &Piece, reference: Point2, size: f64) -> (Integrals, b
             ),
             true,
         ),
+
         curve @ (Curve2::BSpline(_) | Curve2::Ellipse(_)) => {
             let forward = adaptive(curve, piece.range(), reference, size);
             let integrals = if piece.is_reversed() {
@@ -309,6 +311,7 @@ fn adaptive(curve: &Curve2, range: Interval, reference: Point2, size: f64) -> In
             [low, high] if high > low => {
                 Some((*low, *high, gauss(curve, *low, *high, reference), 0))
             }
+
             _ => None,
         })
         .collect();

@@ -46,11 +46,13 @@ impl SlowReader {
             while !release.load(Ordering::SeqCst) && Instant::now() < deadline {
                 if cancel.is_cancelled() {
                     saw_cancel.store(true, Ordering::SeqCst);
+
                     if obeys_cancel {
                         finished.store(true, Ordering::SeqCst);
                         return Err(caditor_file::ImportError::Cancelled);
                     }
                 }
+
                 std::thread::sleep(Duration::from_millis(1));
             }
 
@@ -92,6 +94,7 @@ impl SlowLoader {
                     saw_cancel.store(true, Ordering::SeqCst);
                     return Err(caditor_file::LoadError::Cancelled);
                 }
+
                 std::thread::sleep(Duration::from_millis(1));
             }
             caditor_file::load_cancellable(path, cancel)
@@ -230,9 +233,11 @@ fn opening_a_model_does_not_wait_for_a_slow_import() {
     caditor_file::save(&Document::default(), &model, false).unwrap();
 
     harness.command(FileCommand::OpenPath(model.clone()));
+
     if harness.shows("Continue without saving") {
         harness.click("Continue without saving");
     }
+
     harness.wait_until("the model is open beside the running import", |harness| {
         harness.model.path() == Some(model.as_path())
     });

@@ -147,6 +147,7 @@ impl SilhouetteUpload {
                 };
                 (vec![chunk], total.max(1))
             }
+
             None => {
                 let per_chunk = usize::try_from(gpu::buffer_limit(device) / SILHOUETTE_STRIDE)
                     .unwrap_or(usize::MAX)
@@ -202,8 +203,10 @@ impl SilhouetteUpload {
 
                 gpu::write_records(queue, chunk.buffer(), offset, granted, records);
             }
+
             self.next_triangle = next_triangle;
             self.written += staged;
+
             if staged < granted {
                 self.total = self.written;
             }
@@ -235,6 +238,7 @@ fn packed_triangle(corners: &[Corner; 3]) -> [u8; SILHOUETTE_BYTES] {
         for corner in corners {
             record.vec3(corner.position);
         }
+
         for corner in corners {
             record.octahedral(corner.normal);
         }
@@ -351,6 +355,7 @@ impl GpuSilhouette {
         if self.written == Some(written) {
             return;
         }
+
         self.written = Some(written);
         self.corners = self
             .mesh
@@ -535,6 +540,7 @@ impl SilhouetteCache {
                 (None, Some(upload)) => Source::Started(upload),
                 (None, None) => match self.hold(device) {
                     Some(slot) => Source::New(slot),
+
                     None => {
                         self.rejected.push(Arc::clone(&silhouette.mesh));
                         newly_rejected += 1;
@@ -552,7 +558,9 @@ impl SilhouetteCache {
                         ready.write((queue, table), staging, silhouette, anchor);
                         return Prepared::Ready(ready);
                     }
+
                     Source::Started(upload) => upload,
+
                     Source::New(slot) => {
                         SilhouetteUpload::start(device, Arc::clone(&silhouette.mesh), slabs, slot)
                     }
@@ -572,7 +580,9 @@ impl SilhouetteCache {
                     rewritten = true;
                     self.silhouettes.push(*gpu);
                 }
+
                 (Prepared::Uploading(upload), None) => self.uploads.push(upload),
+
                 (prepared, Some(error)) => {
                     drop(prepared);
                     log::warn!(
@@ -585,16 +595,21 @@ impl SilhouetteCache {
                 }
             }
         }
+
         self.started.clear();
         self.refused.clear();
+
         if !self.uploads.is_empty() || self.left_out > 0 {
             rewritten |= self.keep_previous(device, queue, anchor);
         }
+
         self.previous.clear();
         self.slabs.release_unused();
+
         if std::mem::take(&mut self.regrown) {
             rewritten |= self.rewrite_all(device, queue);
         }
+
         self.order.note(&self.silhouettes, rewritten);
         newly_rejected
     }
@@ -612,12 +627,14 @@ impl SilhouetteCache {
                 self.regrown = true;
                 self.table.hold()
             }
+
             (_, Some(error)) => {
                 log::warn!(
                     "the graphics device refused room for the style of a silhouette, so it is not drawn: {error}"
                 );
                 None
             }
+
             (None, None) => {
                 log::warn!(
                     "the styles of more silhouettes do not fit what the graphics device holds, so one is not drawn"
@@ -735,6 +752,7 @@ impl SilhouetteCache {
         if seen.peek().is_none() {
             return;
         }
+
         pass.set_pipeline(pipeline);
 
         let mut styles_window = None;
@@ -749,6 +767,7 @@ impl SilhouetteCache {
                 pass.set_bind_group(1, &self.table.bind_group, &[offset]);
                 styles_window = Some(offset);
             }
+
             for chunk in silhouette.chunks.iter() {
                 let buffer = chunk.buffer();
 

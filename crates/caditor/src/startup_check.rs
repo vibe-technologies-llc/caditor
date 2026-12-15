@@ -74,23 +74,28 @@ impl StartupCheck {
             self.drawn = true;
             log::info!("{FIRST_FRAME}");
         }
+
         if self.progress == Progress::Done {
             return;
         }
         match &self.mode {
             Mode::Off => {}
+
             Mode::Edit if !files.is_blocking() => {
                 self.progress = Progress::Done;
                 edit_and_flush(model);
             }
+
             Mode::Save(path) if !files.is_blocking() => {
                 self.progress = save_sample(path, self.progress, model);
             }
+
             Mode::Restore => {
                 if restore_offered(model, files) {
                     self.progress = Progress::Done;
                 }
             }
+
             Mode::Edit | Mode::Save(_) => {}
         }
     }
@@ -104,11 +109,13 @@ fn save_sample(path: &Path, progress: Progress, model: &mut Model) -> Progress {
                 model.save_to(path.to_path_buf());
                 Progress::Saving
             }
+
             Err(error) => {
                 log::error!("startup check: the sample could not be built: {error:#}");
                 Progress::Done
             }
         },
+
         Progress::Saving if !model.is_saving() => {
             if model.path() == Some(path) && !model.is_dirty() {
                 log::info!("{MODEL_SAVED} {}", path.display());
@@ -120,6 +127,7 @@ fn save_sample(path: &Path, progress: Progress, model: &mut Model) -> Progress {
             }
             Progress::Done
         }
+
         Progress::Saving | Progress::Done => progress,
     }
 }

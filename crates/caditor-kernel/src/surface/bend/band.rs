@@ -47,6 +47,7 @@ impl Band {
     pub(super) fn factored(mut self) -> Result<Self, GeometryError> {
         for row in 0..self.count {
             let first = row.saturating_sub(self.reach);
+
             for column in first..=row {
                 let mut sum = self.at(row, column);
 
@@ -62,6 +63,7 @@ impl Band {
                 } else {
                     sum / self.at(column, column)
                 };
+
                 if let Some(entry) = self
                     .slot(row, column)
                     .and_then(|slot| self.entries.get_mut(slot))
@@ -82,16 +84,19 @@ impl Band {
             for k in row.saturating_sub(self.reach)..row {
                 sum -= values.get(k).copied().unwrap_or(Vector3::ZERO) * self.at(row, k);
             }
+
             if let Some(entry) = values.get_mut(row) {
                 *entry = sum / self.at(row, row);
             }
         }
+
         for row in (0..self.count).rev() {
             let mut sum = values.get(row).copied().unwrap_or(Vector3::ZERO);
 
             for k in row + 1..(row + self.reach + 1).min(self.count) {
                 sum -= values.get(k).copied().unwrap_or(Vector3::ZERO) * self.at(k, row);
             }
+
             if let Some(entry) = values.get_mut(row) {
                 *entry = sum / self.at(row, row);
             }

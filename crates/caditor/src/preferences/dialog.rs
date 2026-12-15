@@ -101,6 +101,7 @@ pub fn dialog(
                 command = Some(PreferencesCommand::Tab(chosen));
                 ui.data_mut(|data| data.remove::<PreferencesTab>(confirm));
             }
+
             if let Some(search) = search_field(ui, view.search) {
                 command = Some(search);
             }
@@ -108,11 +109,13 @@ pub fn dialog(
             let searching = !view.search.trim().is_empty();
 
             body(ui, preferences, view, tab, &mut command);
+
             if let Some(section) = take_reset(ui) {
                 command = Some(PreferencesCommand::Change(
                     PreferenceChange::SectionDefaults(section),
                 ));
             }
+
             if let Some(restoring) = view.restored.and_then(Restored::restoring)
                 && (searching || restoring.tab() == tab)
                 && undo_restoring(ui, restoring)
@@ -126,6 +129,7 @@ pub fn dialog(
                 ui.add_space(SPACE_S);
                 ui.add(Label::new(widgets::muted(searching_note(tab), ui)).wrap());
             }
+
             if confirming {
                 ui.add_space(SPACE_M);
                 dialog_parts::confirmation(
@@ -133,10 +137,12 @@ pub fn dialog(
                     &format!("Restore the defaults of the {} tab?", tab.label()),
                     &tab.defaults(),
                 );
+
                 if let Some(confirmed) =
                     dialog_parts::confirm_footer(ui, RESTORE_DEFAULTS, "Cancel")
                 {
                     ui.data_mut(|data| data.remove::<PreferencesTab>(confirm));
+
                     if confirmed {
                         command = Some(PreferencesCommand::Change(PreferenceChange::Defaults(tab)));
                     }
@@ -260,6 +266,7 @@ fn body(
             .rect
             .height()
         });
+
     if height > tallest + HEIGHT_CHANGE {
         ui.data_mut(|data| data.insert_temp(tallest_id, height));
         ui.ctx().request_repaint();
@@ -277,6 +284,7 @@ fn tab_body(
         PreferencesTab::General => {
             general(ui, shown, view.templates, view.assistant.assistant, command)
         }
+
         PreferencesTab::Appearance => appearance(ui, shown, view.themes, command),
         PreferencesTab::Navigation => motion::navigation(ui, shown, command),
         PreferencesTab::Sketching => motion::sketching(ui, shown, command),
@@ -301,11 +309,13 @@ fn search_results(
         if !matching {
             continue;
         }
+
         any = true;
         ui.add_space(SPACE_M);
         ui.label(widgets::strong(tab.label()));
         tab_body(ui, shown, view, tab, command);
     }
+
     if !any {
         ui.add_space(SPACE_M);
 
@@ -313,6 +323,7 @@ fn search_results(
         let cleared = widgets::empty_state(ui, icons::SEARCH, &text, |ui| {
             ui.add(widgets::button(CLEAR_SEARCH)).clicked()
         });
+
         if cleared {
             *command = Some(PreferencesCommand::Search(String::new()));
         }
@@ -328,6 +339,7 @@ pub fn section(
 ) {
     section_card(ui, shown, section, |ui| {
         widgets::properties(ui, section.id(), rows);
+
         if let Some(note) = note {
             ui.add_space(SPACE_S);
             ui.add(Label::new(widgets::muted(note, ui)).wrap());
@@ -339,6 +351,7 @@ fn section_card(ui: &mut Ui, shown: &Shown<'_>, section: Section, content: impl 
     if !section.matches(shown.query) {
         return;
     }
+
     ui.add_space(SPACE_M);
 
     let reset = reset_name(section);
@@ -353,6 +366,7 @@ fn section_card(ui: &mut Ui, shown: &Shown<'_>, section: Section, content: impl 
     let acted = widgets::section(ui, &id, section.title(), None, action, |ui| {
         widgets::card(ui, content);
     });
+
     if acted {
         ui.data_mut(|data| data.insert_temp(Id::unique(RESET_KEY), section));
     }
@@ -386,6 +400,7 @@ pub fn pick_listed<T: Choice>(ui: &mut Ui, id: &str, current: T) -> Option<T> {
                 let chosen = *option == current;
                 let response = widgets::menu_option(ui, chosen, option.label())
                     .on_hover_text(option.description());
+
                 if response.clicked() && !chosen {
                     picked = Some(*option);
                 }
@@ -414,6 +429,7 @@ pub fn toggle(
                 .changed()
         })
         .inner;
+
     if toggled {
         change(command, make(checked));
     }
@@ -471,6 +487,7 @@ fn general(
     assistant_section(ui, shown, assistant_state, command);
     keyboard(ui, shown, command);
     tips(ui, shown, command);
+
     if defender::ON_WINDOWS {
         saving_on_windows(ui, shown, command);
     }
@@ -547,6 +564,7 @@ fn cloud(ui: &mut Ui, shown: &Shown<'_>, command: &mut Option<PreferencesCommand
                 );
             });
         });
+
         for service in Service::ALL {
             widgets::property(ui, service.app_name(), |ui| {
                 ui.add_enabled_ui(cloud.enabled, |ui| {
@@ -590,6 +608,7 @@ fn client_id_field(
     if response.lost_focus() && differs {
         change(command, PreferenceChange::ClientId(service, text.clone()));
     }
+
     keep_draft(ui, draft_id, text, differs);
 }
 
@@ -612,6 +631,7 @@ pub fn pending_changes(ctx: &egui::Context, preferences: &Preferences) -> Vec<Pr
             Service::Fusion => CLIENT_ID_FIELD,
             Service::Onshape => ONSHAPE_CLIENT_ID_FIELD,
         };
+
         if let Some(text) = draft(key)
             && text.trim() != preferences.cloud.client_id(service)
         {
@@ -630,21 +650,26 @@ pub fn pending_changes(ctx: &egui::Context, preferences: &Preferences) -> Vec<Pr
     {
         pending.push(change_of(PreferenceChange::SlicerProgram(text)));
     }
+
     for provider in ApiProvider::ALL {
         let key = assistant_model_draft_key(provider);
+
         if let Some(text) = draft(&key)
             && text.trim() != preferences.assistant.model_for(provider)
         {
             pending.push(change_of(PreferenceChange::AssistantModel(provider, text)));
         }
     }
+
     if let Some(text) = draft(ASSISTANT_CUSTOM_URL_FIELD)
         && text.trim() != preferences.assistant.custom_base_url
     {
         pending.push(change_of(PreferenceChange::AssistantBaseUrl(text)));
     }
+
     for tool in CliTool::ALL {
         let key = assistant_cli_draft_key(tool);
+
         if let Some(text) = draft(&key)
             && text.trim() != preferences.assistant.cli_program(tool)
         {
@@ -659,6 +684,7 @@ pub fn pending_changes(ctx: &egui::Context, preferences: &Preferences) -> Vec<Pr
             pending.push(change_of(PreferenceChange::AssistantFolders(folders)));
         }
     }
+
     for provider in ApiProvider::ALL {
         let key = assistant_key_draft_key(provider);
 
@@ -730,11 +756,13 @@ fn assistant_section(
                 .show(ui, |ui| {
                     for option in Backend::ALL {
                         let chosen = option == prefs.backend;
+
                         if widgets::menu_option(ui, chosen, option.label()).clicked() && !chosen {
                             picked = Some(option);
                         }
                     }
                 });
+
             if let Some(chosen) = picked {
                 change(command, PreferenceChange::AssistantBackend(chosen));
             }
@@ -746,6 +774,7 @@ fn assistant_section(
             widgets::property(ui, &caption, |ui| {
                 assistant_model_field(ui, provider, prefs.model_for(provider), command);
             });
+
             if provider == ApiProvider::Custom {
                 widgets::property(ui, "Custom API base URL", |ui| {
                     assistant_base_url_field(ui, &prefs.custom_base_url, command);
@@ -773,6 +802,7 @@ fn assistant_section(
 
         widgets::property(ui, "Local CLIs", |ui| {
             let scan = widgets::small_button(ui, icons::RELOAD, "Scan PATH for CLIs");
+
             if ui.add(scan).clicked() {
                 *command = Some(PreferencesCommand::Assistant(AssistantCommand::RefreshClis));
             }
@@ -811,6 +841,7 @@ fn assistant_model_field(
             PreferenceChange::AssistantModel(provider, text.clone()),
         );
     }
+
     keep_draft(ui, draft_id, text, differs);
 }
 
@@ -837,6 +868,7 @@ fn assistant_base_url_field(ui: &mut Ui, stored: &str, command: &mut Option<Pref
     if response.lost_focus() && differs {
         change(command, PreferenceChange::AssistantBaseUrl(text.clone()));
     }
+
     keep_draft(ui, draft_id, text, differs);
 }
 
@@ -889,8 +921,10 @@ fn assistant_key_row(
                     provider, to_save,
                 )));
             }
+
             if source.is_available() {
                 let clear = widgets::small_button(ui, icons::DELETE, "Clear key");
+
                 if ui.add(clear).clicked() {
                     draft.clear();
                     *command = Some(PreferencesCommand::Assistant(
@@ -898,6 +932,7 @@ fn assistant_key_row(
                     ));
                 }
             }
+
             ui.add(Label::new(widgets::muted(source.label(), ui)).wrap());
         });
     });
@@ -941,6 +976,7 @@ fn assistant_cli_field(
             PreferenceChange::AssistantCliProgram(tool, text.clone()),
         );
     }
+
     keep_draft(ui, draft_id, text, differs);
 }
 
@@ -977,6 +1013,7 @@ fn assistant_folders_field(
             PreferenceChange::AssistantFolders(parse_folders(&text)),
         );
     }
+
     keep_draft(ui, draft_id, text, differs);
 }
 
@@ -1051,6 +1088,7 @@ fn exports(ui: &mut Ui, shown: &Shown<'_>, command: &mut Option<PreferencesComma
         if forget {
             change(command, PreferenceChange::ForgetExports);
         }
+
         ui.end_row();
         widgets::property(ui, "Slicer program", |ui| {
             slicer_program_field(
@@ -1095,6 +1133,7 @@ fn slicer_program_field(
     if response.lost_focus() && differs {
         change(command, PreferenceChange::SlicerProgram(text.clone()));
     }
+
     keep_draft(ui, draft_id, text, differs);
 }
 
@@ -1103,12 +1142,15 @@ fn slicer_hint(slicer: Slicer, found: Option<&Result<Installation, FindError>>) 
         Some(Ok(installation)) => {
             format!("{slicer}, found at {}", installation.program().display())
         }
+
         Some(Err(FindError::NotFound { .. })) => {
             format!("{slicer} was not found where it is usually installed")
         }
+
         Some(Err(FindError::ChosenMissing { .. })) => {
             format!("{slicer} is not at the program named")
         }
+
         None => format!("Looking for {slicer}…"),
     }
 }
@@ -1125,6 +1167,7 @@ fn saving_on_windows(ui: &mut Ui, shown: &Shown<'_>, command: &mut Option<Prefer
         |ui| {
             widgets::property(ui, "Microsoft Defender", |ui| {
                 let button = widgets::small_button(ui, icons::DEFENDER, defender::SHOW_AGAIN);
+
                 if ui
                     .add(button)
                     .on_hover_text("Close Preferences and show the reminder over the view")
@@ -1168,6 +1211,7 @@ fn units(ui: &mut Ui, shown: &Shown<'_>, command: &mut Option<PreferencesCommand
                 .zip(&hovers)
                 .map(|(unit, hover)| (*unit, unit.label(), hover.as_str()))
                 .collect();
+
             if let Some(unit) = choice(ui, &options, preferences.unit) {
                 change(command, PreferenceChange::Unit(unit));
             }
@@ -1178,6 +1222,7 @@ fn units(ui: &mut Ui, shown: &Shown<'_>, command: &mut Option<PreferencesCommand
                 .zip(&angle_hovers)
                 .map(|(unit, hover)| (*unit, unit.label(), hover.as_str()))
                 .collect();
+
             if let Some(unit) = choice(ui, &options, preferences.angle) {
                 change(command, PreferenceChange::Angle(unit));
             }
@@ -1248,12 +1293,14 @@ fn new_models(
         widgets::property(ui, "Start from", |ui| {
             let selected: egui::WidgetText = match current {
                 None => EMPTY_MODEL.into(),
+
                 Some(name) if missing => {
                     let warning = appearance::tokens(ui).warn;
                     egui::RichText::new(format!("{} (not found)", templates::title(name)))
                         .color(warning)
                         .into()
                 }
+
                 Some(name) => templates::title(name).into(),
             };
             let combo = widgets::combo("default-template", selected).show(ui, |ui| {
@@ -1263,12 +1310,14 @@ fn new_models(
                 if empty.clicked() && current.is_some() {
                     change(command, PreferenceChange::DefaultTemplate(None));
                 }
+
                 for name in templates.names() {
                     let chosen = current == Some(name);
                     let response = widgets::menu_option(ui, chosen, &templates::title(name))
                         .on_hover_text(format!(
                             "New model starts as a copy of the template {name}"
                         ));
+
                     if response.clicked() && !chosen {
                         change(
                             command,
@@ -1277,6 +1326,7 @@ fn new_models(
                     }
                 }
             });
+
             if missing {
                 combo.response.on_hover_text(
                     "This template is no longer in the templates folder, so New model starts \
@@ -1297,6 +1347,7 @@ fn keyboard(ui: &mut Ui, shown: &Shown<'_>, command: &mut Option<PreferencesComm
                 icons::command(Command::KeyboardShortcuts),
                 &Command::KeyboardShortcuts.title(),
             );
+
             if ui
                 .add(button)
                 .on_hover_text("See every shortcut and change any of them")
@@ -1314,6 +1365,7 @@ fn tips(ui: &mut Ui, shown: &Shown<'_>, command: &mut Option<PreferencesCommand>
     section(ui, shown, Section::Tips, None, |ui| {
         widgets::property(ui, "Getting started", |ui| {
             let mut on = onboarding.hints;
+
             if widgets::checkbox(ui, &mut on, "Show tips in the view").changed() {
                 change(command, PreferenceChange::ShowHints(on));
             }
@@ -1332,6 +1384,7 @@ fn tips(ui: &mut Ui, shown: &Shown<'_>, command: &mut Option<PreferencesCommand>
         if restore {
             change(command, PreferenceChange::RestoreHints);
         }
+
         ui.end_row();
     });
 }
@@ -1409,6 +1462,7 @@ fn theme_cards(
     );
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = egui::vec2(SPACE_M, SPACE_M);
+
         for theme in offered {
             let samples = theme_samples(&theme, themes, current);
             let name = themes.name_of(&theme);
@@ -1422,6 +1476,7 @@ fn theme_cards(
                 theme.description(),
                 chosen,
             );
+
             if response.clicked() && !chosen {
                 change(command, PreferenceChange::Theme(theme));
             }
@@ -1444,16 +1499,19 @@ fn themes_folder(ui: &mut Ui, themes: &UserThemes, command: &mut Option<Preferen
 
     ui.add_space(SPACE_S);
     ui.add(Label::new(widgets::muted(note, ui)).wrap());
+
     for refusal in themes.refused() {
         ui.add_space(SPACE_S);
         widgets::callout(ui, Tone::Warning, |ui| {
             ui.add(Label::new(refusal.words()).wrap());
         });
     }
+
     if themes.folder().is_some() {
         ui.add_space(SPACE_S);
 
         let button = widgets::small_button(ui, icons::RELOAD, RELOAD_THEMES);
+
         if ui
             .add(button)
             .on_hover_text("Read the themes folder again, after adding or changing a theme")
@@ -1489,6 +1547,7 @@ fn accent_swatches(
                 } else {
                     "This accent would not keep its text readable in this theme"
                 });
+
             if response.clicked() && !chosen {
                 change(command, PreferenceChange::Accent(accent));
             }
@@ -1528,6 +1587,7 @@ fn view_swatches(
                 ViewChoice::Theme => widgets::icon_swatch(ui, icons::APPEARANCE, &name, chosen),
                 ViewChoice::Canvas(canvas) => widgets::swatch(ui, canvas.colour(), &name, chosen),
             };
+
             if response.clicked() && !chosen {
                 change(command, PreferenceChange::View(view));
             }
@@ -1576,6 +1636,7 @@ fn grid_swatches(
             if automatic.clicked() && custom.is_some() {
                 change(command, PreferenceChange::Grid(GridColour::Automatic));
             }
+
             if let Some(colour) = custom {
                 widgets::swatch(ui, color32(colour), &custom_grid_name(colour), true);
             }
@@ -1587,17 +1648,20 @@ fn grid_swatches(
     if toggled {
         colour_selector::toggle(ui, selector, shown);
     }
+
     if let Some(colour) = colour_selector::show(ui, selector, shown) {
         match scene_palette::seen_grid(color32(colour), canvas, contrast) {
             Ok(_) => {
                 ui.data_mut(|data| data.remove::<String>(refusal));
                 change(command, PreferenceChange::Grid(GridColour::Custom(colour)));
             }
+
             Err(unseen) => {
                 ui.data_mut(|data| data.insert_temp(refusal, unseen.sentence()));
             }
         }
     }
+
     if !colour_selector::is_open(ui, selector) {
         ui.data_mut(|data| data.remove::<String>(refusal));
     }
@@ -1645,6 +1709,7 @@ fn body_swatches(
             if default.clicked() && custom.is_some() {
                 change(command, PreferenceChange::Body(BodyColour::Default));
             }
+
             for swatch in &SWATCHES {
                 let fill = color32(swatch.colour);
                 let seen = scene_palette::seen_body(fill, canvas, contrast);
@@ -1658,6 +1723,7 @@ fn body_swatches(
                     Ok(_) => response,
                     Err(unseen) => response.on_disabled_hover_text(unseen.sentence()),
                 };
+
                 if response.clicked() && !chosen {
                     change(
                         command,
@@ -1665,6 +1731,7 @@ fn body_swatches(
                     );
                 }
             }
+
             if let Some(colour) =
                 custom.filter(|colour| SWATCHES.iter().all(|swatch| swatch.colour != *colour))
             {
@@ -1680,17 +1747,20 @@ fn body_swatches(
     if toggled {
         colour_selector::toggle(ui, selector, shown);
     }
+
     if let Some(colour) = colour_selector::show(ui, selector, shown) {
         match scene_palette::seen_body(color32(colour), canvas, contrast) {
             Ok(_) => {
                 ui.data_mut(|data| data.remove::<String>(refusal));
                 change(command, PreferenceChange::Body(BodyColour::Custom(colour)));
             }
+
             Err(unseen) => {
                 ui.data_mut(|data| data.insert_temp(refusal, unseen.sentence()));
             }
         }
     }
+
     if !colour_selector::is_open(ui, selector) {
         ui.data_mut(|data| data.remove::<String>(refusal));
     }
@@ -1758,6 +1828,7 @@ fn appearance(
                 (&smaller, current.scale > MIN_SCALE),
                 (&larger, current.scale < MAX_SCALE),
             );
+
             if let Some(step) = step {
                 let scale = current.scale + f32::from(step) * SCALE_STEP;
 
@@ -1766,6 +1837,7 @@ fn appearance(
         });
         widgets::property(ui, "Title bar", |ui| {
             let options = TitleBar::ALL.map(|bar| (bar, bar.label(), bar.description()));
+
             if let Some(bar) = choice(ui, &options, preferences.title_bar) {
                 change(command, PreferenceChange::TitleBar(bar));
             }

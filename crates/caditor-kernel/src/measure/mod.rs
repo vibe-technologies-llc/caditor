@@ -62,10 +62,12 @@ impl Element<'_> {
     fn bounds(&self) -> Option<Aabb> {
         match self {
             Self::Point(point) => Some(Aabb::from_point(*point)),
+
             Self::Edge { solid, edge } => {
                 let definition = solid.edge(*edge)?;
                 Some(definition.curve().bounding_box(definition.interval()))
             }
+
             Self::Face { solid, .. } => solid.bounding_box(),
             Self::Curve { curve, interval } => Some(curve.bounding_box(*interval)),
             Self::Axis(_) | Self::Plane { .. } => None,
@@ -300,9 +302,11 @@ impl<'a> Shape<'a> {
             Element::Point(point) => Self::Point(point),
             Element::Edge { solid, edge } => Self::Edge(EdgeShape::of(solid, edge)?),
             Element::Face { solid, face } => Self::Face(FaceShape::of(solid, face)?),
+
             Element::Curve { curve, interval } => {
                 Self::Edge(EdgeShape::of_curve(Cow::Borrowed(curve), interval))
             }
+
             Element::Axis(axis) => Self::Edge(EdgeShape::axis_within(
                 axis,
                 &other.ok_or(MeasureError::NoClosestPoints)?,

@@ -113,6 +113,7 @@ fn edge_hides_itself(
     if seen <= ALONG_FACE || TAU - seen <= ALONG_FACE {
         return Some(runs_into_material(&one, toward));
     }
+
     if (seen - material).abs() <= ALONG_FACE {
         return Some(runs_into_material(&two, toward));
     }
@@ -223,15 +224,18 @@ pub(super) fn verdict(
         Own::Edge(edge) => {
             edge_hides_itself(own_solid.solid, edge, parameter, point, toward).unwrap_or(false)
         }
+
         Own::Contour(face) => {
             match contour_hides_itself(own_solid.solid, face, point, track.sampled, toward) {
                 Some((on_surface, hidden)) => {
                     point = on_surface;
                     hidden
                 }
+
                 None => false,
             }
         }
+
         Own::Crossing { other, faces } => {
             crossing_hides_itself(scene, [track.solid, other], faces, point, toward)
         }

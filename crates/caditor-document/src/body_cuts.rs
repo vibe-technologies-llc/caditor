@@ -92,6 +92,7 @@ fn edge_curve(solid: &Solid, edge: EdgeId, plane: &Plane, id: u64) -> Option<Pro
             start,
             end,
         } => ProfileCurve::elliptical_arc(id, center, major - center, minor_radius, (start, end)),
+
         Outline::Spline { points, kind } if kind == SplineKind::OPEN => {
             let spline = BSpline::clamped(points)?;
             ProfileCurve::spline(
@@ -101,6 +102,7 @@ fn edge_curve(solid: &Solid, edge: EdgeId, plane: &Plane, id: u64) -> Option<Pro
                 spline.control_points().to_vec(),
             )
         }
+
         Outline::Spline { .. } => return None,
     })
 }
@@ -177,6 +179,7 @@ impl SketchResult {
                 cutters: cut.cutters(),
                 pieces: true,
             },
+
             None => {
                 let profile = self.profile()?;
                 ChosenRegions {
@@ -198,6 +201,7 @@ impl SketchResult {
     pub fn chosen_regions(&self, choice: &RegionChoice) -> Option<Vec<Region>> {
         match choice {
             RegionChoice::All => self.profile().ok()?.select(&Selection::EvenDepth).ok(),
+
             RegionChoice::Chosen(references) => {
                 self.resolve_choice(references).ok()?.regions().ok()
             }
@@ -216,6 +220,7 @@ impl SketchResult {
                     .map(|region| region.region.key())
                     .collect();
             }
+
             RegionChoice::Chosen(references) => references,
         };
         let Ok(chosen) = self.resolve_choice(references) else {

@@ -622,6 +622,7 @@ fn mirrored_bodies(model: &Model, context: editing::Context) -> Vec<FeatureId> {
             FeatureKind::Mirror(mirror) if mirror.mirrors_whole_body() => {
                 Some(mirror.bodies().collect())
             }
+
             _ => None,
         })
         .unwrap_or_default()
@@ -672,6 +673,7 @@ impl LitRows {
 
         for row in rows {
             lit.rows.push(*row);
+
             if let Some(feature) = document.feature(*row) {
                 lit.add_referred(document, evaluation, feature);
             }
@@ -690,6 +692,7 @@ impl LitRows {
                 false => lit.made.extend(made),
             }
         }
+
         lit.rows.sort_unstable();
         lit.rows.dedup();
         lit
@@ -715,12 +718,14 @@ impl LitRows {
                     })
                 }),
         );
+
         for (body, face) in referred.faces {
             let Some(shown) = bodies::shown(evaluation, body) else {
                 continue;
             };
             match drawn_face_key(shown, &face) {
                 Some(key) => self.made.push(Pickable::Face { body, face: key }),
+
                 None => {
                     if let Some((ghost, before)) = ghost.as_mut().zip(before)
                         && ghost.body == body
@@ -730,6 +735,7 @@ impl LitRows {
                 }
             }
         }
+
         for (body, edge) in referred.edges {
             let Some(shown) = bodies::shown(evaluation, body) else {
                 continue;
@@ -738,6 +744,7 @@ impl LitRows {
                 Some(drawn) => self
                     .made
                     .extend(drawn.map(|edge| Pickable::Edge { body, edge })),
+
                 None => {
                     if let Some((ghost, before)) = ghost.as_mut().zip(before)
                         && ghost.body == body
@@ -749,10 +756,12 @@ impl LitRows {
                 }
             }
         }
+
         for (body, vertex) in referred.vertices {
             let Some(shown) = bodies::shown(evaluation, body) else {
                 continue;
             };
+
             if shown.names().vertices_named(vertex).len() == 1 {
                 self.made.push(Pickable::Vertex {
                     body,
@@ -763,6 +772,7 @@ impl LitRows {
                 });
             }
         }
+
         self.made.extend(
             referred
                 .frame_planes
@@ -848,6 +858,7 @@ fn paste_note(pasted: &PastedGeometry) -> Option<String> {
             if pasted.inlined == 1 { "its" } else { "their" },
         ));
     }
+
     parts.extend(pasted.notes.iter().cloned());
     (!parts.is_empty()).then(|| parts.join(" "))
 }
@@ -856,6 +867,7 @@ fn clear_of(label: Rect, keep_out: Rect, view: Rect) -> Rect {
     if !keep_out.is_positive() || !label.intersects(keep_out) {
         return label;
     }
+
     if keep_out.center().x < view.center().x {
         let shift = keep_out.right() + canvas::MARGIN - label.left();
         let moved = label.translate(vec2(shift, 0.0));
@@ -1091,8 +1103,10 @@ impl ViewportState {
         if next == self.isolated {
             return;
         }
+
         self.isolated = next;
         self.isolated_revision = self.isolated_revision.wrapping_add(1);
+
         if !self.isolated.is_empty() {
             self.selection.retain(|pickable| {
                 pickable
@@ -1111,12 +1125,14 @@ impl ViewportState {
         if self.isolated.is_empty() {
             return;
         }
+
         self.isolated.clear();
         self.isolated_revision = self.isolated_revision.wrapping_add(1);
     }
 
     pub fn set_lasso(&mut self, on: bool) {
         self.lasso = on;
+
         if on {
             self.paint = false;
         }
@@ -1124,6 +1140,7 @@ impl ViewportState {
 
     pub fn set_paint(&mut self, on: bool) {
         self.paint = on;
+
         if on {
             self.lasso = false;
         }
@@ -1206,10 +1223,12 @@ impl ViewportState {
         if !commands.invoke(Command::DrawSymmetrically, &offered) {
             return;
         }
+
         if self.symmetry.take().is_some() {
             if commands.state_unseen(Command::DrawSymmetrically) {
                 actions.push(Action::Inform(Notice::info(symmetric_drawing::TURNED_OFF)));
             }
+
             return;
         }
 
@@ -1332,6 +1351,7 @@ impl ViewportState {
         if !self.style.is_translucent() {
             self.style_before_see_through = self.style;
         }
+
         self.style = style;
     }
 
@@ -1383,6 +1403,7 @@ impl ViewportState {
         if self.filter == filter {
             return;
         }
+
         self.filter = filter;
         self.hovered = None;
         self.keyboard_highlight = None;
@@ -1409,6 +1430,7 @@ impl ViewportState {
         if self.sketch_filter == filter {
             return;
         }
+
         self.sketch_filter = filter;
         self.hovered = None;
         self.keyboard_highlight = None;
@@ -1467,6 +1489,7 @@ impl ViewportState {
         }
 
         let destination = self.camera.destination();
+
         if let Some(viewpoint) = Viewpoint::looking_from(
             view.looking_from(),
             destination.target,
@@ -1482,10 +1505,12 @@ impl ViewportState {
                 self.camera = self.fresh_camera(saved_views::viewpoint(home));
                 self.home_applied = true;
             }
+
             None if self.home_applied => {
                 self.camera = self.fresh_camera(initial_viewpoint());
                 self.home_applied = false;
             }
+
             None => {}
         }
     }
@@ -1564,6 +1589,7 @@ impl ViewportState {
         };
         match &self.lit_rows {
             Some((kept, lit)) if *kept == basis => lit.clone(),
+
             Some(_) | None => {
                 let lit = LitRows::of(model.document(), model.evaluation(), &basis.rows);
 
@@ -1631,9 +1657,11 @@ impl ViewportState {
         self.camera.set_projection(navigation.projection);
         self.camera
             .set_field_of_view(navigation.field_of_view.degrees());
+
         if navigation.transitions == Transitions::System {
             system_settings::watch();
         }
+
         self.follow_system_motion();
     }
 
@@ -1648,6 +1676,7 @@ impl ViewportState {
     #[cfg(test)]
     pub fn look_toward(&mut self, direction: Vector3) {
         let destination = self.camera.destination();
+
         if let Some(viewpoint) =
             Viewpoint::looking_from(direction, destination.target, destination.distance)
         {
@@ -1698,9 +1727,11 @@ impl ViewportState {
         self.grid_snapping = toggles.grid_snapping;
         self.size_rounding = toggles.size_rounding;
         self.typed_dimensions = toggles.typed_dimensions;
+
         if self.dimensions_shown && !toggles.model_dimensions {
             self.model_dimensions.clear();
         }
+
         self.dimensions_shown = toggles.model_dimensions;
         self.auto_hide_marks = toggles.auto_hide_marks;
     }
@@ -1781,6 +1812,7 @@ impl ViewportState {
         let drawing_lines = editing
             .active()
             .is_some_and(|active| active.tool == Tool::Line);
+
         if drawing_lines
             && self.drawing.chains_lines()
             && self.drawing.in_progress()
@@ -1798,6 +1830,7 @@ impl ViewportState {
         if self.navigation.transitions == Transitions::System {
             self.follow_system_motion();
         }
+
         self.camera.advance(elapsed);
         self.principal_fade
             .advance(elapsed, self.camera.transition_scale());
@@ -1839,12 +1872,15 @@ impl ViewportState {
         actions: &mut Vec<Action>,
     ) {
         self.clock = ui.input(|input| input.time);
+
         if commands.available(Command::FitView) {
             self.fit_requested = Some(FitAsked::ByUser);
         }
+
         if commands.available(Command::ZoomToBox) {
             self.box_zoom = BoxZoom::Armed;
         }
+
         if self.session != model.session() {
             self.session = model.session();
             self.fit_when_computed = true;
@@ -1852,6 +1888,7 @@ impl ViewportState {
             self.exit_isolate();
             self.start_from_home(model);
         }
+
         if self.fit_when_computed
             && model.status() == RecomputeStatus::UpToDate
             && !model.bodies_pending()
@@ -1865,6 +1902,7 @@ impl ViewportState {
         if commands.invoke(Command::ShowStartCard, &bring_back) {
             self.start_card.bring_back(model.session());
         }
+
         self.keyboard_commands(model, editing, commands, actions);
 
         let key_hints = KeyHints::new(commands, self.navigation.input_mode);
@@ -1895,6 +1933,7 @@ impl ViewportState {
 
             if accessible {
                 let items = self.description.items(model, drawn, editing.feature());
+
                 if let Some(picks) = scene_items(ui, response.id, rect.min, items) {
                     self.replace_selection(picks);
                 }
@@ -1915,19 +1954,23 @@ impl ViewportState {
             self.context_click(&response, model, editing);
             self.hold_to_list(ui, &response, model, editing, actions);
             self.show_pick_list(ui, model, editing, actions);
+
             if self.context_menu.is_some()
                 && ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
             {
                 self.context_menu = None;
             }
+
             if keys_free {
                 self.handle_keys(ui, model, editing, commands.keymap(), actions);
             }
+
             self.annotate(ui, rect, model, editing, actions);
             self.pattern_fields(ui, rect, model);
             self.annotation_context_click(model, editing);
             self.decorate(ui, rect, model, editing, &key_hints);
         });
+
         if self.start_card.take_stop_asked() {
             actions.push(Action::Preferences(PreferencesCommand::Change(
                 PreferenceChange::ShowStartCard(false),
@@ -1972,6 +2015,7 @@ impl ViewportState {
             .active()
             .is_some_and(|active| active.tool == Tool::Select)
             && self.dimensioning.is_none();
+
         if edited != self.edited {
             self.edited = edited;
             self.face_edited_sketch = edited
@@ -1979,6 +2023,7 @@ impl ViewportState {
                 .map(|_| SketchFacing::Entering);
             self.last_pick = None;
         }
+
         self.bodies.update_when_changed(
             (evaluation, model.evaluation_generation()),
             &display.meshing,
@@ -2016,6 +2061,7 @@ impl ViewportState {
                 ..availability
             });
         }
+
         if self.sketch_filter_applies
             && self.sketch_filter != SketchSelectionFilter::Everything
             && let Some(sketch) = edited_sketch(model, editing)
@@ -2125,6 +2171,7 @@ impl ViewportState {
 
         self.isolated
             .retain(|body| document.body_maker(*body).is_some());
+
         if self.isolated.len() != before_isolated {
             self.isolated_revision = self.isolated_revision.wrapping_add(1);
         }
@@ -2226,6 +2273,7 @@ impl ViewportState {
                 .as_ref()
                 .map(|arrows| arrows.drawn(self.pattern_arrow_hover)),
         });
+
         if let Some(highlight) = self.keyboard_highlight
             && !self.scenes.can_highlight(highlight)
             && !(matches!(highlight, Pickable::SketchConstraint { .. })
@@ -2239,6 +2287,7 @@ impl ViewportState {
         let built = self.scenes.built()?;
 
         self.scene_bounds = Some(built.everything);
+
         if self.needs_initial_fit
             && let Some(home) = model.document().saved_views().home
         {
@@ -2289,12 +2338,15 @@ impl ViewportState {
 
             going = Some((heading.fitted(bounds), asked));
         }
+
         if let Some((viewpoint, asked)) = going {
             if asked == FitAsked::ByUser {
                 self.history.leave(self.camera.destination());
             }
+
             self.camera.animate_to(viewpoint);
         }
+
         self.fit_requested = None;
         self.framed_place = None;
         self.look_from = None;
@@ -2699,6 +2751,7 @@ impl ViewportState {
             Some(Pickable::SketchEntity { feature, entity }) if feature == active.feature => {
                 Some(entity)
             }
+
             Some(Pickable::SketchEntity { .. } | Pickable::SketchRegion { .. }) | None => None,
             Some(_) => return None,
         };
@@ -2737,9 +2790,11 @@ impl ViewportState {
         self.placing_freely = ui.input(|input| input.modifiers.command);
         self.snap_held = ui.input(|input| input.modifiers.alt);
         self.scrubbing = ui.input(|input| input.modifiers.shift);
+
         if self.scrubbing && self.drawing.is_scrubbing() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
         }
+
         if self.box_zoom == BoxZoom::Armed && response.hovered()
             || matches!(self.primary, Some(PrimaryDrag::ZoomBox { .. }))
         {
@@ -2762,8 +2817,10 @@ impl ViewportState {
             self.trimming.clear_highlight();
             self.modifying.clear_highlight();
         }
+
         self.cursor = inside.map(|position| self.to_pixels(position - rect.min));
         self.last_cursor = self.cursor.or(self.last_cursor);
+
         if self.cursor.is_none() {
             self.hovered = None;
             self.hover_source = None;
@@ -2780,13 +2837,16 @@ impl ViewportState {
 
         if !ui.input(|input| input.pointer.any_down()) {
             self.history.stop_dragging();
+
             if let Some(mark) = &mut self.orbit_mark {
                 mark.held = false;
             }
         }
+
         if response.drag_started() {
             self.drag_anchor = self.cursor.and_then(|cursor| self.hit_under(cursor));
         }
+
         if response.double_clicked_by(PointerButton::Middle) {
             self.fit_requested = Some(FitAsked::ByUser);
         }
@@ -2817,6 +2877,7 @@ impl ViewportState {
             match motion {
                 Some(DragMotion::Orbit) => self.orbit_by(&view, drag, rect, self.drag_anchor),
                 Some(DragMotion::Pan) => self.pan_by(&view, drag, self.drag_anchor),
+
                 Some(DragMotion::Zoom) => {
                     let pivot = self
                         .drag_anchor
@@ -2826,6 +2887,7 @@ impl ViewportState {
                     self.camera
                         .zoom(pivot, zoom_factor(&self.navigation, -drag.y));
                 }
+
                 None => {}
             }
         }
@@ -2841,6 +2903,7 @@ impl ViewportState {
             scrolled_to_zoom = 0.0;
 
             let sliding = self.to_pixels(scroll);
+
             if sliding != Vector2::ZERO {
                 self.history
                     .moving(Gesture::Wheel, self.camera.destination(), self.clock);
@@ -2935,6 +2998,7 @@ impl ViewportState {
         let depth = self
             .depth_under(model, editing, &view, (from + to) * 0.5)
             .unwrap_or(view.viewpoint().distance);
+
         if let Some(viewpoint) = view.zoomed_to_box(from, to, depth) {
             self.go_to(viewpoint);
         }
@@ -3031,6 +3095,7 @@ impl ViewportState {
             press.hovered = self.hovered;
             press.current = true;
         }
+
         if response.drag_started_by(PointerButton::Primary) {
             let navigating = ui.input(|input| {
                 (self.navigation.input_mode == InputMode::Laptop && input.modifiers.alt)
@@ -3056,18 +3121,22 @@ impl ViewportState {
                 })
                 .map(|press| press.cursor);
             self.primary = press.and_then(|press| self.begin_primary(press, model, editing));
+
             if matches!(self.primary, Some(PrimaryDrag::Paint(_))) && !toggle {
                 self.selection.clear();
             }
+
             if let Some(PrimaryDrag::Trim { from, .. }) = &self.primary {
                 self.trimming.begin_path(*from);
             }
+
             if matches!(self.primary, Some(PrimaryDrag::Pull { .. }))
                 && !self.modifying.begin_pull()
             {
                 self.primary = None;
             }
         }
+
         self.through_held = alt
             && matches!(
                 self.primary,
@@ -3097,6 +3166,7 @@ impl ViewportState {
             Some(PrimaryDrag::Manipulate(manipulating)) if !free => {
                 self.snap_handle(model, manipulating.feature, manipulating.guide())
             }
+
             _ => None,
         };
 
@@ -3110,6 +3180,7 @@ impl ViewportState {
                 });
                 self.primary = None;
             }
+
             Some(PrimaryDrag::Manipulate(manipulating)) => {
                 if let Some(ray) = ray
                     && manipulating.follow(ray, free, snap)
@@ -3120,6 +3191,7 @@ impl ViewportState {
                     });
                 }
             }
+
             Some(PrimaryDrag::SketchHandle(drag))
                 if editing.active().is_none_or(|active| {
                     active.feature != drag.feature || active.tool != Tool::Select
@@ -3128,6 +3200,7 @@ impl ViewportState {
                 self.primary = None;
                 actions.push(Action::Drag(DragCommand::Cancel));
             }
+
             Some(PrimaryDrag::SketchHandle(drag)) => {
                 if let Some(ray) = ray
                     && let Some(command) = drag.follow(ray, free)
@@ -3135,6 +3208,7 @@ impl ViewportState {
                     actions.push(Action::Drag(command));
                 }
             }
+
             Some(PrimaryDrag::PatternArrow(drag))
                 if editing.active().is_none_or(|active| {
                     active.feature != drag.feature || !active.tool.patterns()
@@ -3142,6 +3216,7 @@ impl ViewportState {
             {
                 self.primary = None;
             }
+
             Some(PrimaryDrag::PatternArrow(drag)) => {
                 if let Some(ray) = ray
                     && drag.follow(ray, free)
@@ -3150,32 +3225,39 @@ impl ViewportState {
                     drag.write(settings, model.units());
                 }
             }
+
             Some(PrimaryDrag::Grab(grab)) if Some(grab.feature()) != edited => {
                 self.primary = None;
                 actions.push(Action::Drag(DragCommand::Cancel));
             }
+
             Some(PrimaryDrag::Box { feature, .. }) if Some(*feature) != edited => {
                 self.primary = None;
             }
+
             Some(PrimaryDrag::Trim { feature, .. }) if Some(*feature) != edited => {
                 self.primary = None;
                 self.trimming.cancel_path();
             }
+
             Some(PrimaryDrag::Pull { feature } | PrimaryDrag::Unmovable { feature, .. })
                 if Some(*feature) != edited =>
             {
                 self.primary = None;
             }
+
             Some(PrimaryDrag::Grab(grab)) => {
                 let snapping = grab_snapping
                     .as_ref()
                     .map(|(sketch, index, screen)| (&**sketch, index.as_deref(), screen));
+
                 if let Some(command) =
                     sketch_cursor.and_then(|at| grab.follow(at, snapping, hold, grid))
                 {
                     actions.push(Action::Drag(command));
                 }
             }
+
             Some(
                 PrimaryDrag::Box { area, .. }
                 | PrimaryDrag::ModelBox { area }
@@ -3185,6 +3267,7 @@ impl ViewportState {
                     area.reach(cursor / f64::from(self.pixels_per_point));
                 }
             }
+
             Some(PrimaryDrag::Paint(painting)) => {
                 if let Some(cursor) = cursor {
                     let samples = painting.stroke_to(cursor, f64::from(self.pixels_per_point));
@@ -3192,32 +3275,39 @@ impl ViewportState {
                     self.paint_faces(model, editing, &samples);
                 }
             }
+
             Some(
                 PrimaryDrag::Trim { .. } | PrimaryDrag::Pull { .. } | PrimaryDrag::Unmovable { .. },
             )
             | None => {}
         }
+
         if released {
             self.press = None;
             match self.primary.take() {
                 Some(PrimaryDrag::Grab(grab)) if grab.has_moved() => {
                     actions.push(Action::Drag(grab.finish()));
                 }
+
                 Some(PrimaryDrag::Box { feature, area }) => {
                     let keep = toggle || self.modifying.gathers();
 
                     self.select_within(model, feature, &area, keep);
                 }
+
                 Some(PrimaryDrag::ModelBox { area }) => {
                     self.select_in_model(model, editing, &area, toggle);
                 }
+
                 Some(PrimaryDrag::ZoomBox { area }) => {
                     self.box_zoom = BoxZoom::Ending;
                     self.zoom_to_box(model, editing, &area);
                 }
+
                 Some(PrimaryDrag::Trim { .. }) => {
                     actions.extend(outcome_action(self.trimming.finish_path(model)));
                 }
+
                 Some(PrimaryDrag::Pull { .. }) => {
                     let outcome = match edited_sketch(model, editing) {
                         Some(sketch) => self.modifying.click(model, &sketch),
@@ -3226,6 +3316,7 @@ impl ViewportState {
 
                     self.modify(editing, outcome, actions);
                 }
+
                 Some(PrimaryDrag::Manipulate(manipulating)) => {
                     match manipulating
                         .transaction(model)
@@ -3237,15 +3328,18 @@ impl ViewportState {
                             actions.push(Action::Apply(transaction));
                             actions.extend(announced.map(Action::Inform));
                         }
+
                         None => actions.push(Action::Preview {
                             feature: manipulating.feature,
                             draft: None,
                         }),
                     }
                 }
+
                 Some(PrimaryDrag::SketchHandle(drag)) if drag.has_moved() => {
                     actions.push(Action::Drag(drag.finish()));
                 }
+
                 Some(
                     PrimaryDrag::Grab(_)
                     | PrimaryDrag::SketchHandle(_)
@@ -3290,6 +3384,7 @@ impl ViewportState {
             .flat_map(|face| self.whole_body_of(model, face))
             .filter(|item| !self.selection.contains(*item))
             .collect();
+
         if !added.is_empty() {
             self.selection.extend(added);
         }
@@ -3373,6 +3468,7 @@ impl ViewportState {
         {
             return Some((moving.feature, moving.selected().to_vec(), None));
         }
+
         if let Some(transforming) = self
             .transforming
             .as_ref()
@@ -3399,6 +3495,7 @@ impl ViewportState {
                     Some(PrimaryDrag::SketchHandle(drag)) if drag.feature == feature => {
                         Some(drag.current_pivot())
                     }
+
                     _ => None,
                 };
 
@@ -3565,6 +3662,7 @@ impl ViewportState {
                     ..Preview::default()
                 }
             }
+
             _ => Preview::default(),
         }
     }
@@ -3651,6 +3749,7 @@ impl ViewportState {
 
             return moving.preview(&sketch, target, faceting);
         }
+
         if let Some(transforming) = &self.transforming {
             let amount = self.typed_point.typing_text().and_then(|text| {
                 typed_point::parse_transform(model, text, transforming.transform).ok()
@@ -3723,6 +3822,7 @@ impl ViewportState {
                 area: ScreenArea::starting_at(at, false),
             });
         }
+
         if editing.feature().is_none()
             && editing.solid().is_none()
             && editing.picking().is_none()
@@ -3746,12 +3846,15 @@ impl ViewportState {
                 area: ScreenArea::starting_at(at, self.lasso),
             });
         }
+
         if let Some(manipulating) = self.manipulate_from(press, model) {
             return Some(PrimaryDrag::Manipulate(manipulating));
         }
+
         if let Some(drag) = self.sketch_handle_from(press, model, editing) {
             return Some(PrimaryDrag::SketchHandle(drag));
         }
+
         if let Some(drag) = self.pattern_arrow_from(press, model) {
             return Some(PrimaryDrag::PatternArrow(drag));
         }
@@ -3765,9 +3868,11 @@ impl ViewportState {
 
                 return Some(PrimaryDrag::Trim { feature, from });
             }
+
             Tool::Offset | Tool::Fillet | Tool::Chamfer => {
                 return Some(PrimaryDrag::Pull { feature });
             }
+
             Tool::Mirror | Tool::RectangularPattern | Tool::CircularPattern
                 if self.modifying.gathers() =>
             {
@@ -3778,6 +3883,7 @@ impl ViewportState {
                     area: ScreenArea::starting_at(at, self.lasso),
                 });
             }
+
             Tool::Extend
             | Tool::Mirror
             | Tool::RectangularPattern
@@ -3917,6 +4023,7 @@ impl ViewportState {
                     })
                     .collect()
             }
+
             catch => {
                 let section = self.scenes.section();
                 let slack = section_slack(view.viewpoint().distance);
@@ -3983,9 +4090,11 @@ impl ViewportState {
         let drawn = Drawn::new(document, Some(&self.isolated));
 
         caught.retain(|pickable| pickable.is_available(drawn, evaluation, context));
+
         if !keep {
             self.selection.clear();
         }
+
         for pickable in caught {
             if !self.selection.contains(pickable) {
                 self.selection.toggle(pickable);
@@ -3997,8 +4106,10 @@ impl ViewportState {
         if !keep {
             self.selection.clear();
         }
+
         for entity in entities {
             let pickable = Pickable::SketchEntity { feature, entity };
+
             if !self.selection.contains(pickable) {
                 self.selection.toggle(pickable);
             }
@@ -4013,12 +4124,14 @@ impl ViewportState {
                 if tool.draws() {
                     self.selection.clear();
                 }
+
                 if tool != Tool::Select {
                     self.moving = None;
                     self.transforming = None;
                     self.typed_sketch_grip = None;
                 }
             }
+
             self.last_sketch_tool = current_tool;
         }
 
@@ -4038,9 +4151,11 @@ impl ViewportState {
             .filter(|symmetry| editing.feature() == Some(symmetry.feature))
             .zip(displayed.as_deref())
             .and_then(|(symmetry, sketch)| Mirror::of(sketch, symmetry.line));
+
         if self.mirror.is_none() {
             self.symmetry = None;
         }
+
         self.drawing
             .draw_about(self.mirror.as_ref().map(|mirror| mirror.line));
 
@@ -4056,6 +4171,7 @@ impl ViewportState {
         if let Some(refreshed) = refreshed {
             self.body_snaps = refreshed;
         }
+
         self.drawing.use_bodies(&self.body_snaps);
         self.drawing
             .place_freely(self.placing_freely || !(self.snapping || self.snap_held));
@@ -4085,6 +4201,7 @@ impl ViewportState {
                     .retain(|pickable| dimensioning::picks(pickable, feature)),
                 None => self.selection.clear(),
             }
+
             self.dimensioning = dimensioning;
             self.dimension_of_selection = dimensioning;
         }
@@ -4149,6 +4266,7 @@ impl ViewportState {
                     (self.scenes.faceting(), version),
                 );
             }
+
             _ => {
                 self.drawing.leave();
                 self.body_hovered = None;
@@ -4156,6 +4274,7 @@ impl ViewportState {
                 self.modifying.leave();
             }
         }
+
         self.modifying
             .refresh(self.scenes.faceting(), || model.waker());
     }
@@ -4183,8 +4302,10 @@ impl ViewportState {
                 {
                     Some(notice.text.clone())
                 }
+
                 _ => None,
             });
+
         if let Some(text) = refused {
             self.refusal = Some(RefusalNote::new(text, self.clock));
         }
@@ -4202,18 +4323,23 @@ impl ViewportState {
             if !ui.input(|input| input.pointer.primary_down()) {
                 self.list_hold = false;
             }
+
             return;
         }
+
         if self.typed_click {
             if !ui.input(|input| input.pointer.primary_down()) {
                 self.typed_click = false;
             }
+
             return;
         }
+
         if self.box_zoom == BoxZoom::Ending {
             if !ui.input(|input| input.pointer.primary_down()) {
                 self.box_zoom = BoxZoom::Off;
             }
+
             return;
         }
 
@@ -4253,25 +4379,31 @@ impl ViewportState {
             self.box_zoom = BoxZoom::Off;
             return;
         }
+
         if (!click.double && !click.primary)
             || self.manipulator_hover.is_some()
             || self.context_menu.is_some()
         {
             return;
         }
+
         if let Some(grip) = self.sketch_handle_hover {
             if click.primary {
                 self.typed_sketch_grip = Some(grip);
                 self.typed_point.open();
             }
+
             return;
         }
+
         if let Some(grip) = self.pattern_arrow_hover {
             if click.primary {
                 field::ask_focus(ui.ctx(), sketch_pattern_arrows::field_id(grip.field()));
             }
+
             return;
         }
+
         if self.moving.is_some() || self.moving_label.is_some() || self.transforming.is_some() {
             self.moving = None;
             self.moving_label = None;
@@ -4423,6 +4555,7 @@ impl ViewportState {
 
             self.perform_click(click, model, editing, drawing, actions);
         }
+
         self.cursor = cursor;
         self.sketch_cursor = sketch_cursor;
         self.track_drawing(model, editing);
@@ -4478,9 +4611,11 @@ impl ViewportState {
             actions.push(Action::Editing(command));
             return;
         }
+
         if !click.primary {
             return;
         }
+
         if self.leaves_primitive_place(editing, self.hovered) {
             actions.push(Action::Editing(EditingCommand::StopPicking));
             self.select(model, click.toggle);
@@ -4500,21 +4635,26 @@ impl ViewportState {
             actions.extend(action);
             return;
         }
+
         if let Some(feature) = self.dimensioning {
             self.dimension_click(model, feature, self.pointed(), actions);
             return;
         }
+
         if self.trimming.is_active() {
             actions.extend(outcome_action(self.trimming.click(model)));
             return;
         }
+
         if self.modifying.leave_out_aimed() {
             return;
         }
+
         if self.modifying.gathers() {
             self.gather_click(editing, self.hovered);
             return;
         }
+
         if self.modifying.is_active() {
             let outcome = match edited_sketch(model, editing) {
                 Some(sketch) => self.modifying.click(model, &sketch),
@@ -4524,10 +4664,12 @@ impl ViewportState {
             self.modify(editing, outcome, actions);
             return;
         }
+
         if drawing {
             match self.drawing.click(model) {
                 Ok(Some(transaction)) => actions.push(Action::Apply(transaction)),
                 Ok(None) => {}
+
                 Err(refusal) => {
                     actions.push(Action::Inform(Notice::warning(format!(
                         "{}.",
@@ -4535,14 +4677,18 @@ impl ViewportState {
                     ))));
                 }
             }
+
             return;
         }
+
         if click.double && self.edit_sketch_item(model, editing, actions) {
             return;
         }
+
         if click.double && self.select_chain(model, editing) {
             return;
         }
+
         self.select(model, click.toggle);
     }
 
@@ -4579,6 +4725,7 @@ impl ViewportState {
     ) {
         let staged = match self.staged_picks(model, feature, None) {
             Ok(staged) => staged,
+
             Err(unstaged) => {
                 actions.push(Action::Inform(Notice::warning(format!("{unstaged}."))));
                 return;
@@ -4600,6 +4747,7 @@ impl ViewportState {
             if !staged.picks.is_empty() {
                 self.place_dimension(model, feature, &staged, true, actions);
             }
+
             return;
         };
 
@@ -4610,6 +4758,7 @@ impl ViewportState {
 
         let staged = match self.staged_picks(model, feature, Some(pickable)) {
             Ok(staged) => staged,
+
             Err(unstaged) => {
                 actions.push(Action::Inform(Notice::warning(format!("{unstaged}."))));
                 return;
@@ -4619,12 +4768,14 @@ impl ViewportState {
             dimensioning::Fit::Refused(reason) => {
                 actions.push(Action::Inform(Notice::warning(format!("{reason}."))));
             }
+
             dimensioning::Fit::Ready(_)
                 if staged.picks.len() > 1
                     && !dimensioning::awaits_placement(&staged.shown, &staged.picks) =>
             {
                 self.place_dimension(model, feature, &staged, false, actions);
             }
+
             dimensioning::Fit::Ready(_) | dimensioning::Fit::Waiting => {
                 self.selection.toggle(pickable);
             }
@@ -4641,12 +4792,14 @@ impl ViewportState {
         };
         match dimensioning::fitting(&staged.shown, &staged.picks) {
             dimensioning::Fit::Refused(_) => self.selection.clear(),
+
             dimensioning::Fit::Ready(_)
                 if staged.picks.len() > 1
                     && !dimensioning::awaits_placement(&staged.shown, &staged.picks) =>
             {
                 self.place_dimension(model, feature, &staged, false, actions);
             }
+
             dimensioning::Fit::Ready(_) | dimensioning::Fit::Waiting => {}
         }
     }
@@ -4664,9 +4817,11 @@ impl ViewportState {
             Some(Pickable::SketchEntity { entity, .. }) if !entities.contains(&entity) => {
                 entities.push(entity);
             }
+
             Some(pickable) => {
                 bodies.extend(BodyPick::of(pickable, feature).filter(|pick| !bodies.contains(pick)))
             }
+
             None => {}
         }
         Staged::new(model, feature, &self.body_snaps, &entities, &bodies)
@@ -4697,19 +4852,23 @@ impl ViewportState {
                 let typed = added.driving();
 
                 actions.push(Action::Apply(added.transaction));
+
                 if !added.references.is_empty() {
                     actions.push(Action::Inform(Notice::info(
                         sketch_toolbar::REFERENCE_ADDED,
                     )));
                 }
+
                 if let Some(constraint) = typed {
                     self.edit_dimension(feature, constraint);
                 }
             }
+
             sketch_tools::Adding::Measuring(measuring) => {
                 actions.push(Action::MeasureDimension(measuring));
             }
         }
+
         self.selection.clear();
     }
 
@@ -4765,10 +4924,12 @@ impl ViewportState {
         if rest.is_empty() {
             return false;
         }
+
         self.selection.replace_with(Pickable::SketchEntity {
             feature,
             entity: *first,
         });
+
         for entity in rest {
             self.selection.toggle(Pickable::SketchEntity {
                 feature,
@@ -4781,11 +4942,13 @@ impl ViewportState {
     fn select(&mut self, model: &Model, toggle: bool) {
         match (self.pointed(), toggle) {
             (Some(pickable), true) => self.toggle_chosen(model, pickable),
+
             (Some(pickable), false) => {
                 let chosen = self.whole_body_of(model, pickable);
 
                 self.selection.replace_with_all(chosen);
             }
+
             (None, false) if self.selection.is_empty() => self.tree_dismissed = true,
             (None, false) => self.selection.clear(),
             (None, true) => {}
@@ -4807,6 +4970,7 @@ impl ViewportState {
                     faces
                 }
             }
+
             _ => vec![pickable],
         }
     }
@@ -4863,6 +5027,7 @@ impl ViewportState {
         {
             self.camera.animate_to(viewpoint);
         }
+
         self.view_commands(model, commands, actions);
 
         let facing = editing.feature().ok_or(NOT_IN_A_SKETCH);
@@ -4878,25 +5043,32 @@ impl ViewportState {
         {
             self.look_from = Some(target);
         }
+
         self.selection_commands(model, editing, commands, actions);
+
         for step in CameraMove::ALL {
             if commands.available(Command::Camera(step)) {
                 self.nudge(step);
             }
         }
+
         for turn in ViewTurn::ALL {
             if commands.available(Command::Turn(turn)) {
                 self.turn_view(turn);
             }
         }
+
         if commands.available(Command::ToggleGlyphs) {
             self.glyphs_shown = !self.glyphs_shown;
+
             if !self.glyphs_shown {
                 self.drop_hidden_constraint_highlight(model, editing);
             }
         }
+
         if commands.available(Command::ToggleDimensions) {
             self.dimensions_shown = !self.dimensions_shown;
+
             if !self.dimensions_shown {
                 self.model_dimensions.clear();
                 self.keyboard_highlight = self.keyboard_highlight.filter(|highlight| {
@@ -4907,11 +5079,14 @@ impl ViewportState {
                 });
             }
         }
+
         if commands.available(Command::ToggleAutoHideMarks) {
             self.auto_hide_marks = !self.auto_hide_marks;
         }
+
         if commands.available(Command::ToggleCentresOfMass) {
             self.aids.centres_of_mass = !self.aids.centres_of_mass;
+
             if !self.aids.centres_of_mass {
                 self.selection
                     .retain(|pickable| !matches!(pickable, Pickable::CentreOfMass(_)));
@@ -4920,9 +5095,11 @@ impl ViewportState {
                     .filter(|hovered| !matches!(hovered, Pickable::CentreOfMass(_)));
             }
         }
+
         if commands.available(Command::ToggleControlPolygons) {
             self.aids.control_polygons_hidden = !self.aids.control_polygons_hidden;
         }
+
         for (command, setting) in [
             (Command::ToggleSnapping, &mut self.snapping),
             (Command::ToggleGridSnapping, &mut self.grid_snapping),
@@ -4933,44 +5110,54 @@ impl ViewportState {
             if !commands.available(command) {
                 continue;
             }
+
             *setting = !*setting;
+
             if commands.state_unseen(command)
                 && let Some(text) = toggles::quiet_toggle_notice(command, *setting)
             {
                 actions.push(Action::Inform(Notice::info(text)));
             }
         }
+
         if commands.available(Command::ToggleLasso) {
             let on = !self.lasso;
 
             self.set_lasso(on);
+
             if commands.state_unseen(Command::ToggleLasso)
                 && let Some(text) = toggles::quiet_toggle_notice(Command::ToggleLasso, on)
             {
                 actions.push(Action::Inform(Notice::info(text)));
             }
         }
+
         if commands.available(Command::TogglePaintSelection) {
             let on = !self.paint;
 
             self.set_paint(on);
+
             if commands.state_unseen(Command::TogglePaintSelection)
                 && let Some(text) = toggles::quiet_toggle_notice(Command::TogglePaintSelection, on)
             {
                 actions.push(Action::Inform(Notice::info(text)));
             }
         }
+
         if commands.available(Command::Section(SectionCommand::SliceSketch)) {
             self.sketch_slice = !self.sketch_slice;
         }
+
         if commands.available(Command::ToggleFirstDimensionScales) {
             self.first_dimension_scales = !self.first_dimension_scales;
         }
+
         for style in DisplayStyle::ALL {
             if commands.available(Command::Style(style)) {
                 self.choose_style(style);
             }
         }
+
         for filter in SelectionFilter::ALL {
             if commands.available(Command::Filter(filter)) {
                 self.set_filter(filter);
@@ -4984,14 +5171,17 @@ impl ViewportState {
                 self.set_sketch_filter(filter);
             }
         }
+
         if commands.available(Command::CycleSelectionPriority) {
             self.set_filter(self.filter.next_priority());
         }
+
         if commands.available(Command::ToggleProjection) {
             actions.push(Action::Preferences(PreferencesCommand::Change(
                 PreferenceChange::Projection(self.navigation.projection.other()),
             )));
         }
+
         if commands.available(Command::AutomaticProjection) {
             actions.push(Action::Preferences(PreferencesCommand::Change(
                 PreferenceChange::Projection(self.navigation.projection.automatic_toggled()),
@@ -5029,6 +5219,7 @@ impl ViewportState {
 
         if commands.invoke(Command::ListUnderPointer, &listing) && listing.is_ok() {
             let centre = self.view().map(|view| view.size() / 2.0);
+
             if let Some(cursor) = list_at.or(self.cursor).or(self.last_cursor).or(centre) {
                 self.open_pick_list(model, editing, cursor, actions);
             }
@@ -5039,6 +5230,7 @@ impl ViewportState {
         if commands.invoke(Command::ContextMenu, &menu) && menu.is_ok() {
             self.open_menu_from_keys(model, editing);
         }
+
         if let Some(active) = editing.active() {
             let typable = active.tool.draws()
                 || self.modifying.value_field().is_some()
@@ -5064,6 +5256,7 @@ impl ViewportState {
 
             if commands.invoke(Command::ChainArc, &chain_arc) && chain_arc.is_ok() {
                 let sketch = edited_sketch(model, editing);
+
                 if let Err(reason) = self.drawing.toggle_chain_arc(sketch.as_deref()) {
                     actions.push(Action::Inform(Notice::warning(format!(
                         "{}: {reason}",
@@ -5071,6 +5264,7 @@ impl ViewportState {
                     ))));
                 }
             }
+
             self.shape_commands(model, commands, actions);
 
             let sides = [
@@ -5094,6 +5288,7 @@ impl ViewportState {
                     self.drawing.add_degree(change);
                 }
             }
+
             self.sketch_commands(
                 model,
                 active.feature,
@@ -5102,6 +5297,7 @@ impl ViewportState {
                 actions,
             );
         }
+
         if self.trimming.is_active() {
             let activation = if self.trimming.has_highlight() {
                 Ok(())
@@ -5112,9 +5308,11 @@ impl ViewportState {
             if commands.invoke(Command::ActivateHighlighted, &activation) {
                 actions.extend(outcome_action(self.trimming.activate(model)));
             }
+
             Self::projections_blocked_by_tool(editing, commands);
             return;
         }
+
         if self.modifying.steps_targets() {
             let activation = self.modifying.highlight_needed();
 
@@ -5123,6 +5321,7 @@ impl ViewportState {
 
                 self.modify(editing, outcome, actions);
             }
+
             Self::projections_blocked_by_tool(editing, commands);
             return;
         }
@@ -5215,6 +5414,7 @@ impl ViewportState {
         let activation = self
             .keyboard_highlight
             .ok_or("Highlight an item first, with Highlight the next item in the view");
+
         if commands.invoke(Command::ActivateHighlighted, &activation)
             && let Some(highlight) = self.keyboard_highlight
             && (editing.feature().is_some() || !self.model_dimensions.open(highlight))
@@ -5235,6 +5435,7 @@ impl ViewportState {
             actions.extend(placed);
             return;
         }
+
         if let Some(feature) = self.dimensioning {
             self.dimension_click(model, feature, Some(pickable), actions);
             return;
@@ -5256,6 +5457,7 @@ impl ViewportState {
         match action {
             Some(action) => actions.extend(action),
             None if toggle => self.toggle_chosen(model, pickable),
+
             None => {
                 let chosen = self.whole_body_of(model, pickable);
 
@@ -5380,6 +5582,7 @@ impl ViewportState {
                 .request_repaint_after(Duration::from_secs_f64(wait));
             return;
         }
+
         self.press = None;
         self.list_hold = true;
         self.open_pick_list(model, editing, press.cursor, actions);
@@ -5403,6 +5606,7 @@ impl ViewportState {
         match list.show(ui.ctx(), model.document()) {
             pick_list::Outcome::Open => {}
             pick_list::Outcome::Closed => self.pick_list = None,
+
             pick_list::Outcome::Chosen { pickable, toggle } => {
                 self.pick_list = None;
                 self.choose(model, editing, pickable, toggle, actions);
@@ -5425,11 +5629,13 @@ impl ViewportState {
                 .entity(entity)
             {
                 Some(Entity::Point(position)) => self.drawing.type_point(&sketch, *position),
+
                 Some(_) => {
                     if let Err(reason) = self.drawing.type_on_curve(&sketch, entity) {
                         return Some(Some(Action::Inform(Notice::warning(format!("{reason}.")))));
                     }
                 }
+
                 None => return Some(Some(Action::Inform(Notice::warning(PLACE_AT_A_POINT)))),
             },
             _ => return Some(Some(Action::Inform(Notice::warning(PLACE_AT_A_POINT)))),
@@ -5458,12 +5664,15 @@ impl ViewportState {
                         "Saved the view as {name}. Rename it, or see them all, in Saved views."
                     ))));
                 }
+
                 Err(reason) => actions.push(Action::Inform(Notice::warning(reason.to_string()))),
             }
         }
+
         if commands.available(Command::SavedViews) {
             actions.push(Action::Preferences(PreferencesCommand::ShowSavedViews));
         }
+
         if commands.available(Command::SetHomeView) {
             match saved_views::set_home(document, current) {
                 Ok(transaction) => {
@@ -5472,6 +5681,7 @@ impl ViewportState {
                         "The Isometric view now shows the model like this.",
                     )));
                 }
+
                 Err(reason) => actions.push(Action::Inform(Notice::warning(reason.to_string()))),
             }
         }
@@ -5480,6 +5690,7 @@ impl ViewportState {
             Some(_) => Ok(()),
             None => Err(ISOMETRIC_NOT_CHANGED),
         };
+
         if commands.invoke(Command::ResetHomeView, &redefined) {
             match saved_views::reset_home(document) {
                 Ok(transaction) => actions.push(Action::Apply(transaction)),
@@ -5523,6 +5734,7 @@ impl ViewportState {
                     body_selection::NO_TANGENT_EDGES,
                 )));
             }
+
             self.selection.extend(followed);
         }
 
@@ -5539,6 +5751,7 @@ impl ViewportState {
                     body_selection::NO_TANGENT_FACES,
                 )));
             }
+
             self.selection.extend(spread);
         }
 
@@ -5551,6 +5764,7 @@ impl ViewportState {
             if walls.is_empty() {
                 actions.push(Action::Inform(Notice::info(body_selection::NO_HOLE)));
             }
+
             self.selection.extend(walls);
         }
 
@@ -5600,6 +5814,7 @@ impl ViewportState {
                     body_selection::NO_FEATURE_FACES,
                 )));
             }
+
             self.selection.extend(faces);
         }
 
@@ -5627,8 +5842,10 @@ impl ViewportState {
                 Some(words) if !similar.found.is_empty() => {
                     actions.push(Action::Inform(Notice::info(format!("Selected {words}"))));
                 }
+
                 _ => actions.push(Action::Inform(Notice::info(body_selection::NO_SIMILAR))),
             }
+
             self.selection.extend(similar.found);
         }
 
@@ -5646,6 +5863,7 @@ impl ViewportState {
             self.selection
                 .replace_with_all(body_selection::whole_bodies(model, drawn, &bodies, kind));
         }
+
         self.selection_set_commands(model, in_sketch, commands, actions);
     }
 
@@ -5682,9 +5900,11 @@ impl ViewportState {
                          all in Selection sets.{left_out}"
                     ))));
                 }
+
                 Err(reason) => actions.push(Action::Inform(Notice::warning(reason.to_string()))),
             }
         }
+
         if commands.available(Command::SelectionSets) {
             actions.push(Action::Preferences(PreferencesCommand::ShowSelectionSets));
         }
@@ -5733,18 +5953,22 @@ impl ViewportState {
                     self.moving = Some(moving);
                     self.moving_label = None;
                 }
+
                 Err(_) => self.moving_label = label,
             }
+
             self.transforming = None;
             self.typed_sketch_grip = None;
             self.typed_point.open();
         }
+
         for (command, transform) in [
             (Command::RotateGeometry, Transform::Rotate),
             (Command::ScaleGeometry, Transform::Scale),
         ] {
             let transforming =
                 Transforming::offered(&sketch, feature, &selected, drawing, transform);
+
             if commands.invoke(command, &transforming)
                 && let Ok(transforming) = transforming
             {
@@ -5801,6 +6025,7 @@ impl ViewportState {
                     }
                 }));
         }
+
         self.clipboard_commands(model, feature, &selected, commands, actions);
     }
 
@@ -5850,17 +6075,21 @@ impl ViewportState {
                             self.selection.clear();
                             actions.push(Action::Apply(transaction));
                         }
+
                         Err(error) => actions
                             .push(Action::Inform(Notice::warning(format!("{label}: {error}")))),
                     }
                 }
+
                 Ok((text, what)) => {
                     commands.copy(text);
                     actions.push(Action::Inform(Notice::success(format!("Copied {what}."))));
                 }
+
                 Err(error) => actions.push(Action::Inform(Notice::warning(error.to_string()))),
             }
         }
+
         if commands.invoke(Command::PasteGeometry, &Ok::<(), &'static str>(())) {
             match commands.pasted() {
                 Pasted::Unread => commands.ask_for_paste(Command::PasteGeometry),
@@ -5883,6 +6112,7 @@ impl ViewportState {
             &clipboard::source(model),
         ) {
             Ok(pasted) => pasted,
+
             Err(error) => {
                 actions.push(Action::Inform(Notice::warning(format!(
                     "Nothing was pasted: {error}."
@@ -5905,10 +6135,12 @@ impl ViewportState {
             Ok(transaction) => {
                 actions.push(Action::Apply(transaction));
                 self.add_to_selection(feature, placed, false);
+
                 if let Some(note) = paste_note(&pasted) {
                     actions.push(Action::Inform(Notice::warning(note)));
                 }
             }
+
             Err(reason) => actions.push(Action::Inform(Notice::warning(reason.to_string()))),
         }
     }
@@ -6060,6 +6292,7 @@ impl ViewportState {
             CameraMove::ZoomIn => from.zoomed(target, 1.0 / KEYBOARD_ZOOM_FACTOR),
             CameraMove::ZoomOut => from.zoomed(target, KEYBOARD_ZOOM_FACTOR),
         };
+
         if let Some(moved) = moved {
             self.history.moving(Gesture::Keys, from, self.clock);
             self.camera.glide_to(moved);
@@ -6100,45 +6333,57 @@ impl ViewportState {
         if typed_waits && !self.typed_point.is_open() && self.resubmitted.is_none() {
             actions.push(Action::DropQueued);
         }
+
         self.moving = self
             .moving
             .take()
             .filter(|moving| editing.feature() == Some(moving.feature));
+
         if self.moving.is_some() {
             if matches!(self.primary, Some(PrimaryDrag::SketchHandle(_))) {
                 return;
             }
+
             self.type_move(ui, rect, model, actions);
             return;
         }
+
         self.moving_label = self
             .moving_label
             .take()
             .filter(|moving| editing.feature() == Some(moving.feature));
+
         if self.moving_label.is_some() {
             self.type_label_move(ui, rect, model, actions);
             return;
         }
+
         self.transforming = self
             .transforming
             .take()
             .filter(|transforming| editing.feature() == Some(transforming.feature));
+
         if self.transforming.is_some() {
             if matches!(self.primary, Some(PrimaryDrag::SketchHandle(_))) {
                 return;
             }
+
             self.type_transform(ui, rect, model, actions);
             return;
         }
+
         self.typed_sketch_grip = None;
+
         if self.modifying.value_field().is_some() {
             self.type_value(ui, rect, model, editing, keys_free, actions);
             return;
         }
+
         if editing.feature().is_none() {
             self.type_handle(ui, rect, model, editing, keys_free, actions);
             return;
         }
+
         self.typed_handle = None;
 
         let drawing_sketch = editing
@@ -6210,6 +6455,7 @@ impl ViewportState {
                 self.place_typed_by_click(model, &sketch, from, typed, actions);
                 return;
             }
+
             self.preview_typed_point(model, &sketch, from);
             return;
         };
@@ -6219,15 +6465,19 @@ impl ViewportState {
                 self.typed_point
                     .open_with(typed.entered, reason.to_string());
             }
+
             return;
         }
+
         if let Some(degree) = typed_point::degree(&typed.text) {
             if let Err(reason) = self.drawing.set_degree(degree) {
                 self.typed_point
                     .open_with(typed.entered, reason.to_string());
             }
+
             return;
         }
+
         if let Some(rho) = typed_point::rho(model, &typed.text) {
             let set = rho
                 .map_err(|error| error.to_string())
@@ -6240,8 +6490,10 @@ impl ViewportState {
             if let Err(reason) = set {
                 self.typed_point.open_with(typed.entered, reason);
             }
+
             return;
         }
+
         if let Some(heading) = typed_point::heading(model, &typed.text, from) {
             match heading {
                 Ok(heading) => {
@@ -6253,10 +6505,13 @@ impl ViewportState {
 
                     self.drawing.lock_heading(heading.degrees, dimensions);
                 }
+
                 Err(error) => self.typed_point.open_with(typed.entered, error),
             }
+
             return;
         }
+
         if let Some(lock) = typed_point::length_lock(model, &typed.text, from) {
             let locked = lock.map_err(|error| error.to_string()).and_then(|lock| {
                 let dimensions = lock
@@ -6272,10 +6527,12 @@ impl ViewportState {
             if let Err(error) = locked {
                 self.typed_point.open_with(typed.entered, error);
             }
+
             return;
         }
         match typed_point::parse_placed(model, &typed.text, from) {
             Ok(placed) => self.place_typed(model, &sketch, placed, typed.entered, actions),
+
             Err(error) => {
                 self.typed_point.open_with(typed.entered, error);
             }
@@ -6320,6 +6577,7 @@ impl ViewportState {
         if !self.typed_dimensions {
             placed.dimensions.clear();
         }
+
         self.drawing.type_dimensioned(sketch, placed);
         match self.drawing.click(model) {
             Ok(Some(transaction)) => actions.push(Action::Apply(transaction)),
@@ -6339,14 +6597,18 @@ impl ViewportState {
             if let Ok(heading) = heading {
                 self.drawing.preview_heading(sketch, heading.degrees);
             }
+
             return;
         }
+
         if let Some(lock) = typed_point::length_lock(model, text, from) {
             if let Ok(lock) = lock {
                 self.drawing.preview_length(sketch, lock.length);
             }
+
             return;
         }
+
         if let Ok(placed) = typed_point::parse_placed(model, text, from) {
             self.drawing.preview_typed(sketch, placed.position);
         }
@@ -6373,6 +6635,7 @@ impl ViewportState {
             self.typed_handle = None;
             self.typed_point.close();
         }
+
         if self.typed_handle.is_none() {
             let held = match &self.primary {
                 Some(PrimaryDrag::Manipulate(manipulating)) => Some(manipulating.handle),
@@ -6395,15 +6658,18 @@ impl ViewportState {
             if keys_free {
                 self.typed_point.open_from_typing(ui.ctx());
             }
+
             if !self.typed_point.is_open() {
                 return;
             }
+
             if let Some(PrimaryDrag::Manipulate(manipulating)) = self.primary.take() {
                 actions.push(Action::Preview {
                     feature: manipulating.feature,
                     draft: None,
                 });
             }
+
             self.typed_handle = Some(typing);
             self.typed_handle_preview = None;
         }
@@ -6455,6 +6721,7 @@ impl ViewportState {
                     draft: None,
                 });
             }
+
             return;
         };
         match typing
@@ -6470,6 +6737,7 @@ impl ViewportState {
                 actions.push(Action::Apply(transaction));
                 actions.extend(announced.map(Action::Inform));
             }
+
             Err(error) => {
                 self.typed_handle_preview = None;
                 self.typed_point.open_with(typed.entered, error);
@@ -6500,6 +6768,7 @@ impl ViewportState {
         if keys_free {
             self.typed_point.open_from_typing(ui.ctx());
         }
+
         self.modifying
             .show_text(model, self.typed_point.typing_text());
 
@@ -6542,11 +6811,13 @@ impl ViewportState {
         match outcome {
             Outcome::Nothing => {}
             Outcome::Apply(transaction) => actions.push(Action::Apply(transaction)),
+
             Outcome::Select(entities) => {
                 if let Some(feature) = editing.feature() {
                     self.add_to_selection(feature, entities, false);
                 }
             }
+
             Outcome::Refused(reason) => {
                 actions.push(Action::Inform(Notice::warning(reason.to_string())))
             }
@@ -6569,6 +6840,7 @@ impl ViewportState {
             SketchGrip::AlongX | SketchGrip::AlongY => {
                 format!("Lengths in {}   {base_hint}", model.length_unit().symbol())
             }
+
             SketchGrip::Rotate | SketchGrip::Scale | SketchGrip::OnPlane => base_hint.to_owned(),
         };
         let anchor = rect.center_top() + vec2(0.0, TYPED_POINT_OFFSET);
@@ -6597,6 +6869,7 @@ impl ViewportState {
                 self.transforming = None;
                 self.typed_sketch_grip = None;
             }
+
             return true;
         };
 
@@ -6611,6 +6884,7 @@ impl ViewportState {
                 self.typed_sketch_grip = None;
                 actions.extend(commands.into_iter().map(Action::Drag));
             }
+
             Err(error) => {
                 queue_typed(&typed.entered, label, &error, actions);
                 self.typed_point.open_with(typed.entered, error.to_string());
@@ -6658,6 +6932,7 @@ impl ViewportState {
             } else {
                 self.typed_sketch_grip = None;
             }
+
             return;
         };
         let fresh = fresh_from_sketch(model, moving.feature, |sketch| moving.refreshed(sketch));
@@ -6677,6 +6952,7 @@ impl ViewportState {
                 self.typed_sketch_grip = None;
                 actions.extend(commands.into_iter().map(Action::Drag));
             }
+
             Err(error) => {
                 queue_typed(&typed.entered, typed_point::MOVE_LABEL, &error, actions);
                 self.typed_point.open_with(typed.entered, error.to_string());
@@ -6725,6 +7001,7 @@ impl ViewportState {
             if self.typed_point.is_open() {
                 self.moving_label = Some(moving);
             }
+
             return;
         };
         let from = typed_point::From {
@@ -6736,6 +7013,7 @@ impl ViewportState {
         };
         match typed_point::parse(model, &typed.text, from) {
             Ok(target) => actions.push(Action::Apply(moving.transaction(model, target))),
+
             Err(error) => {
                 self.typed_point.open_with(typed.entered, error);
                 self.moving_label = Some(moving);
@@ -6794,6 +7072,7 @@ impl ViewportState {
             } else {
                 self.typed_sketch_grip = None;
             }
+
             return;
         };
 
@@ -6813,6 +7092,7 @@ impl ViewportState {
                 self.typed_sketch_grip = None;
                 actions.extend(commands.into_iter().map(Action::Drag));
             }
+
             Err(error) => {
                 queue_typed(&typed.entered, field.label, &error, actions);
                 self.typed_point.open_with(typed.entered, error.to_string());
@@ -6845,6 +7125,7 @@ impl ViewportState {
                 actions,
             );
         }
+
         if finish {
             if self.trimming.is_active() {
                 actions.extend(outcome_action(self.trimming.activate(model)));
@@ -6860,6 +7141,7 @@ impl ViewportState {
             } else if let Some((feature, staged)) = self.picked_dimension(model) {
                 match dimensioning::dimension(model, feature, &staged, None, false) {
                     Ok(added) => self.dimension_added(feature, added, actions),
+
                     Err(reason) => {
                         actions.push(Action::Inform(Notice::warning(reason.to_string())))
                     }
@@ -6890,10 +7172,12 @@ impl ViewportState {
             } else if editing.feature().is_none() && editing.solid().is_some() {
                 match editing.picking() {
                     None => actions.push(Action::Editing(EditingCommand::CloseSolid)),
+
                     Some(picking) if picking.slot.keeps_choosing() => {
                         actions.push(Action::Editing(EditingCommand::StopPicking));
                         actions.push(Action::Editing(EditingCommand::CloseSolid));
                     }
+
                     Some(_) => {}
                 }
             }
@@ -6909,6 +7193,7 @@ impl ViewportState {
         if !self.drawing.in_progress() && !self.drawing.resume_chain(model) {
             return;
         }
+
         if self.drawing.remove_last(model.undo_label()) {
             actions.push(Action::Editing(EditingCommand::TakeBackSegment));
         }
@@ -6925,11 +7210,13 @@ impl ViewportState {
         if commands.invoke(Command::TakeBackPoint, &self.drawing.can_take_back()) {
             self.take_back_point(model, actions);
         }
+
         if commands.invoke(Command::FinishShape, &self.drawing.finishable())
             && let Some(ended) = self.drawing.finish(model)
         {
             actions.extend(ended_action(ended));
         }
+
         if commands.invoke(Command::CancelShape, &started) {
             self.drawing.cancel();
         }
@@ -6954,6 +7241,7 @@ impl ViewportState {
             self.menu_waits_for_pick = None;
             self.open_menu(at.cursor, hovered, hovered.is_some(), model, editing);
         }
+
         if !response.secondary_clicked() {
             return;
         }
@@ -7024,6 +7312,7 @@ impl ViewportState {
             Place::Model { on_item: true, .. } => {
                 Held::of(model, self.drawn(model.document()), &self.selection)
             }
+
             Place::Sketch { on_item: true } => editing
                 .feature()
                 .map(|feature| Held::sketch(model, &self.selection, feature))
@@ -7055,6 +7344,7 @@ impl ViewportState {
             .or_else(|| self.screen_centre_of(model, editing, selected))
             .or(centre);
         let on_item = target.is_some() || !self.selection.is_empty();
+
         if let Some(cursor) = cursor {
             self.open_menu(cursor, target, on_item, model, editing);
         }
@@ -7121,9 +7411,11 @@ impl ViewportState {
         if blocked {
             chosen.clear();
         }
+
         if let Some(button) = self.display_button.take().filter(|_| !blocked) {
             chosen.extend(display_picker::menu(&button, entries.fresh()));
         }
+
         chosen.extend(self.show_context_menu(ctx, model, editing, entries, blocked));
         chosen
     }
@@ -7152,20 +7444,24 @@ impl ViewportState {
         };
         match menu.show(ctx, entries) {
             view_menu::Outcome::Open => Vec::new(),
+
             view_menu::Outcome::Closed => {
                 self.context_menu = None;
                 Vec::new()
             }
+
             view_menu::Outcome::Chosen(chosen) => {
                 if chosen.contains(&Command::ListUnderPointer) {
                     self.list_at = Some(menu.cursor());
                 }
+
                 if chosen
                     .iter()
                     .any(|command| view_menu::FEATURE_COMMANDS.contains(command))
                 {
                     self.row_to_choose = menu.held().feature();
                 }
+
                 self.context_menu = None;
                 chosen
             }
@@ -7194,24 +7490,29 @@ impl ViewportState {
         if self.pick_list.take().is_some() {
             return;
         }
+
         if queued {
             actions.push(Action::DropQueued);
             return;
         }
+
         if outlining {
             actions.push(Action::CancelOutline);
             return;
         }
+
         if let Some(primary) = self.primary.take() {
             match primary {
                 PrimaryDrag::Grab(_) | PrimaryDrag::SketchHandle(_) => {
                     actions.push(Action::Drag(DragCommand::Cancel));
                 }
+
                 PrimaryDrag::PatternArrow(drag) => {
                     if let Some((settings, _)) = self.modifying.pattern_parts() {
                         drag.cancel(settings);
                     }
                 }
+
                 PrimaryDrag::Trim { .. } => self.trimming.cancel_path(),
                 PrimaryDrag::Manipulate(manipulating) => actions.push(Action::Preview {
                     feature: manipulating.feature,
@@ -7224,12 +7525,15 @@ impl ViewportState {
                 | PrimaryDrag::Pull { .. }
                 | PrimaryDrag::Unmovable { .. } => {}
             }
+
             return;
         }
+
         if self.box_zoom == BoxZoom::Armed {
             self.box_zoom = BoxZoom::Off;
             return;
         }
+
         if self.typed_point.is_waiting() {
             self.typed_point.close();
             self.moving = None;
@@ -7237,6 +7541,7 @@ impl ViewportState {
             self.typed_sketch_grip = None;
             return;
         }
+
         if self.moving.is_some() || self.transforming.is_some() {
             self.moving = None;
             self.transforming = None;
@@ -7362,9 +7667,11 @@ impl ViewportState {
             actions,
             &mut labels,
         );
+
         if self.dimensioning == Some(feature) {
             self.paint_dimension_preview(ui, model, &surface, feature, &mut labels);
         }
+
         labels.paint(&ui.painter_at(rect));
     }
 
@@ -7402,6 +7709,7 @@ impl ViewportState {
         } else {
             (None, None)
         };
+
         if let Some((shown, constraint)) = candidate {
             Annotations::paint_preview(ui, model, surface, &shown, &constraint, label_at, labels);
         }
@@ -7412,6 +7720,7 @@ impl ViewportState {
             Pickable::FeatureValue { feature, .. } | Pickable::SketchConstraint { feature, .. } => {
                 Some(feature)
             }
+
             _ => feature_of(pickable, model),
         };
         let mut subjects: Vec<FeatureId> = Vec::new();
@@ -7431,6 +7740,7 @@ impl ViewportState {
             if Some(candidate) != editing.solid() && !subjects.contains(&candidate) {
                 subjects.push(candidate);
             }
+
             if subjects.len() >= model_dimensions::MAX_SUBJECTS {
                 break;
             }
@@ -7484,21 +7794,25 @@ impl ViewportState {
 
         self.display_area = display_picker::area(ui, rect, cube_corner, self.style);
         self.display_button = Some(display_picker::show(ui, self.display_area, self.style));
+
         match acted {
             Some(CubeAction::LookFrom(direction)) => {
                 let destination = self.camera.destination();
+
                 if let Some(viewpoint) =
                     Viewpoint::looking_from(direction, destination.target, destination.distance)
                 {
                     self.go_to(viewpoint);
                 }
             }
+
             Some(CubeAction::Orbit(drag)) => self.orbit_with_cube(rect, drag),
             Some(CubeAction::Turn(turn)) => self.turn_view(turn),
             Some(CubeAction::Fit) => self.fit_requested = Some(FitAsked::ByUser),
             Some(CubeAction::Home) => self.look_from(StandardView::Isometric, home),
             None => {}
         }
+
         view_cube::show_axis_triad(
             ui,
             pos2(self.bottom_strip_left(rect), rect.bottom()),
@@ -7510,11 +7824,13 @@ impl ViewportState {
 
         match &self.primary {
             Some(PrimaryDrag::Box { area, .. }) => paint_area(painter, rect, area, false),
+
             Some(PrimaryDrag::ModelBox { area }) => {
                 let through = self.reach_matters() && self.reaches_through();
 
                 paint_area(painter, rect, area, through);
             }
+
             Some(PrimaryDrag::ZoomBox { area }) => {
                 let (from, to) = area.bounds();
 
@@ -7525,14 +7841,17 @@ impl ViewportState {
                     false,
                 );
             }
+
             _ => {}
         }
+
         if let Some((line, label)) = &self.measured
             && let Some(view) = self.view()
             && let Some(pixel) = view.project(line.from.midpoint(line.to))
         {
             let position =
                 rect.min + egui::Vec2::new(pixel.x as f32, pixel.y as f32) / self.pixels_per_point;
+
             if rect.contains(position) {
                 let shown = canvas::label(
                     painter,
@@ -7546,6 +7865,7 @@ impl ViewportState {
                 canvas::announce(ui, shown, "measure", label, None);
             }
         }
+
         if let Some(guide) = &self.calibration
             && let Some(to) = guide.to
             && let Some(label) = &guide.label
@@ -7554,6 +7874,7 @@ impl ViewportState {
         {
             let position =
                 rect.min + egui::Vec2::new(pixel.x as f32, pixel.y as f32) / self.pixels_per_point;
+
             if rect.contains(position) {
                 let shown = canvas::label(
                     painter,
@@ -7567,6 +7888,7 @@ impl ViewportState {
                 canvas::announce(ui, shown, "calibration", label, None);
             }
         }
+
         if let Some(view) = self.view() {
             let interference = self.interference.iter().map(|mark| {
                 let color = match mark.kind {
@@ -7602,6 +7924,7 @@ impl ViewportState {
                 };
                 let position = rect.min
                     + egui::Vec2::new(pixel.x as f32, pixel.y as f32) / self.pixels_per_point;
+
                 if rect.contains(position) {
                     let chip =
                         canvas::Label::new(painter, label, canvas::small(), color, f32::INFINITY);
@@ -7653,11 +7976,13 @@ impl ViewportState {
         let keyboard_description = self.paint_pointer_labels(ui, rect, model, editing);
 
         taken.extend(self.pointer_labels.iter().copied());
+
         if let Some(described) = keyboard_description {
             taken.push(
                 self.paint_keyboard_description(ui, rect, key_hints, bands, prompt, &described),
             );
         }
+
         self.show_crowded_marks_note(ui, rect, editing, cube_corner, &mut taken);
 
         let painter = ui.painter();
@@ -7751,6 +8076,7 @@ impl ViewportState {
         let anchor = pos2(hints_right, rect.bottom() - canvas::MARGIN);
 
         let placed = Align2::RIGHT_BOTTOM.anchor_size(anchor, hints.size());
+
         if placed.left() >= hints_left
             && let Some(placed) = canvas_guidance::first_clear(&[placed], &taken, rect)
         {
@@ -7787,6 +8113,7 @@ impl ViewportState {
             Some(Corner::TopLeft) => {
                 (self.display_area.right() - width).max(rect.left() + canvas::MARGIN)
             }
+
             Some(Corner::TopRight | Corner::BottomLeft | Corner::BottomRight) | None => {
                 self.display_area.left()
             }
@@ -7815,6 +8142,7 @@ impl ViewportState {
             self.auto_hide_marks = false;
             ui.ctx().request_repaint();
         }
+
         taken.push(placed);
     }
 
@@ -7857,6 +8185,7 @@ impl ViewportState {
             self.orbit_mark = None;
             return;
         }
+
         if !mark.held {
             let remaining = canvas_guidance::ORBIT_MARK_LINGER - (self.clock - mark.at);
 
@@ -7868,6 +8197,7 @@ impl ViewportState {
             return;
         };
         let at = rect.min + egui::Vec2::new(pixel.x as f32, pixel.y as f32) / self.pixels_per_point;
+
         if rect.contains(at) {
             canvas_guidance::paint_pivot(ui, at, self.contrast.palette(self.canvas));
         }
@@ -7907,12 +8237,14 @@ impl ViewportState {
                         ui.ctx()
                             .request_repaint_after(Duration::from_secs_f64(wait));
                     }
+
                     labels.push(
                         PointerLabel::new("refused", note.text(), chrome.warning)
                             .faded(opacity)
                             .live(Live::Polite),
                     );
                 }
+
                 None => self.refusal = None,
             }
         }
@@ -7936,6 +8268,7 @@ impl ViewportState {
             Some(PrimaryDrag::Manipulate(manipulating)) => {
                 Some(manipulating.readout(model.units()))
             }
+
             Some(PrimaryDrag::SketchHandle(drag)) => Some(drag.readout(model.units())),
             Some(PrimaryDrag::PatternArrow(drag)) => Some(drag.readout(model.units())),
             _ => None,
@@ -7974,10 +8307,12 @@ impl ViewportState {
 
         match described {
             Some(Described::Highlighted(text)) => keyboard_description = Some(text),
+
             Some(Described::Tool(text)) => {
                 self.hover_delay.waited(None, self.clock);
                 labels.push(PointerLabel::new("description", text, chrome.text).description());
             }
+
             Some(Described::Hovered(text)) => {
                 match self.hover_delay.waited(Some(&text), self.clock) {
                     Waited::Shown => labels
@@ -7988,6 +8323,7 @@ impl ViewportState {
                     Waited::Nothing => {}
                 }
             }
+
             None => {
                 self.hover_delay.waited(None, self.clock);
             }
@@ -8019,9 +8355,11 @@ impl ViewportState {
                     .map_or_else(|| handle.words(), |shown| shown.words(model, handle)),
             ));
         }
+
         if let Some(grip) = self.sketch_handle_hover.filter(|_| self.primary.is_none()) {
             return Some(Described::Tool(grip.words().to_owned()));
         }
+
         if let Some(grip) = self.pattern_arrow_hover.filter(|_| self.primary.is_none())
             && let Some((settings, _)) = self.modifying.pattern_view()
         {
@@ -8121,6 +8459,7 @@ impl ViewportState {
         let live = self.keyboard_highlight.is_some().then_some(Live::Polite);
 
         canvas::announce(ui, shown, "description", description, live);
+
         if self.keyboard_highlight.is_none() {
             return shown;
         }
@@ -8257,6 +8596,7 @@ impl ViewportState {
 
             keys.push(KeyHint::new(chain_arc, next).ranked(Rank::Useful));
         }
+
         if let Some(reverse) = key_hints
             .reverse
             .as_ref()
@@ -8264,6 +8604,7 @@ impl ViewportState {
         {
             keys.push(reverse.clone());
         }
+
         if let Some(sides) = key_hints
             .sides
             .as_ref()
@@ -8272,6 +8613,7 @@ impl ViewportState {
             keys.push(sides.clone());
             keys = keys.and(HintList::parsed_as(SCRUB_HINT, Rank::Extra));
         }
+
         if let Some(degree) = key_hints
             .degree
             .as_ref()
@@ -8279,20 +8621,25 @@ impl ViewportState {
         {
             keys.push(degree.clone());
         }
+
         keys = keys.and(prompt.hints());
+
         if self.drawing.in_progress() {
             keys = keys.and(HintList::parsed(TAKE_BACK_HINT));
         }
+
         if self.snapping {
             keys = keys.and(HintList::parsed_as(FREE_PLACEMENT_HINT, Rank::Extra));
         } else {
             keys = keys.and(HintList::parsed(SNAPPING_OFF_HINT));
         }
+
         keys = keys.and(HintList::parsed_as(HELD_SNAP_HINT, Rank::Extra));
         keys = keys.and(match self.drawing.size_target() {
             Some(_) => HintList::parsed_as(TYPE_SIZE_HINT, Rank::Useful),
             None => HintList::parsed_as(TYPE_POINT_HINT, Rank::Useful),
         });
+
         if self.drawing.can_type_sides() {
             keys = keys.and(HintList::parsed_as(TYPED_SIDES_HINT, Rank::Extra));
         } else if self.drawing.can_type_degree() {
@@ -8325,6 +8672,7 @@ impl ViewportState {
                 (Some(finish), false) => Some(finish.clone()),
                 (None, false) => None,
             };
+
             if let Some(finish) = finish {
                 keys.push(KeyHint::new(&finish, "finish the sketch"));
             }
@@ -8353,6 +8701,7 @@ impl ViewportState {
                 self.style.picks_faces()
                     && Catch::of(self.active_filter(), true) != Catch::SketchGeometry
             }
+
             Some(PrimaryDrag::Paint(_)) => true,
             _ => false,
         }
@@ -8473,42 +8822,54 @@ fn feature_prompt(kind: Option<&FeatureKind>) -> &'static str {
             BlendKind::Fillet => "Click edges to fillet, and again to leave one out",
             BlendKind::Chamfer => "Click edges to chamfer, and again to leave one out",
         },
+
         Some(FeatureKind::Shell(_)) => {
             "Click a face to shell the body open there, and again to close it"
         }
+
         Some(FeatureKind::OffsetFace(_)) => "Click faces to move them, and again to leave one out",
         Some(FeatureKind::MoveFace(_)) => "Click faces to move them, and again to leave one out",
         Some(FeatureKind::Draft(_)) => "Click faces to draft them, and again to leave one out",
+
         Some(FeatureKind::ReplaceFace(_)) => {
             "Click faces to replace them, and again to leave one out"
         }
+
         Some(FeatureKind::DeleteFace(_)) => "Click faces to delete them, and again to keep one",
         Some(FeatureKind::Emboss(emboss)) => match emboss.regions {
             RegionChoice::All => "Click faces to emboss, and again to leave one out",
+
             RegionChoice::Chosen(_) => {
                 "Click faces and regions of the sketch to emboss, and again to leave one out"
             }
         },
         Some(FeatureKind::SplitFace(_)) => "Click faces to split, and again to leave one out",
+
         Some(FeatureKind::Solid(SolidFeature::Extrude(_))) => {
             "Click regions of the sketch to extrude, and again to leave one out"
         }
+
         Some(FeatureKind::Solid(SolidFeature::Revolve(_))) => {
             "Click regions of the sketch to revolve, and again to leave one out"
         }
+
         Some(FeatureKind::Solid(SolidFeature::Sweep(_))) => {
             "Click regions of the sketch to sweep, and again to leave one out"
         }
+
         Some(FeatureKind::Pattern(pattern)) => match pattern.kind {
             PatternKind::Linear { .. } => {
                 "Click a copy to leave it out; set the direction, count and spacing in the panel"
             }
+
             PatternKind::Circular(_) => {
                 "Click a copy to leave it out; set the axis, count and angle in the panel"
             }
+
             PatternKind::Curve(_) => {
                 "Click a copy to leave it out; set the curve to follow and the count in the panel"
             }
+
             PatternKind::Points(_) => {
                 "Click a copy to leave it out; set the sketch whose points the copies go to in \
                  the panel"
@@ -8516,49 +8877,66 @@ fn feature_prompt(kind: Option<&FeatureKind>) -> &'static str {
         },
         Some(FeatureKind::Datum(datum)) => match datum {
             Datum::Plane(_) => "Choose in the panel the plane or flat face the plane starts from",
+
             Datum::PlaneThrough(_) => {
                 "Choose in the panel the points, planes or edges the plane passes through"
             }
+
             Datum::Axis(_) => {
                 "Choose in the panel the edge, axis, planes or points the axis runs along"
             }
+
             Datum::Point(_) | Datum::PointBy(_) => {
                 "Choose in the panel the corner, edge or point where the point goes"
             }
+
             Datum::Frame(_) => "Choose in the panel the frame's origin, X axis and XY plane",
         },
         Some(FeatureKind::Combine(_)) => "Choose the operation and the two bodies in the panel",
+
         Some(FeatureKind::Move(_)) => {
             "Drag an arrow or a square, or type the turns and distances in the panel"
         }
+
         Some(FeatureKind::Scale(_)) => "Type the factor and choose the centre in the panel",
+
         Some(FeatureKind::Mirror(mirror)) if mirror.mirrors_whole_body() => {
             "Click a plane to mirror across, or choose it and the bodies in the panel"
         }
+
         Some(FeatureKind::Mirror(_)) => "Choose the plane to mirror across in the panel",
         Some(FeatureKind::Split(_)) => "Choose what to split along in the panel",
         Some(FeatureKind::Mate(_)) => "Choose the faces or axes to mate in the panel",
+
         Some(FeatureKind::Hole(_)) => {
             "Choose the hole's style and sizes, and where it goes, in the panel"
         }
+
         Some(FeatureKind::Primitive(_)) => {
             "Type the sizes and choose where the shape goes in the panel"
         }
+
         Some(FeatureKind::Pipe(_)) => "Choose the path, the section and its sizes in the panel",
+
         Some(FeatureKind::Loft(_)) => {
             "Choose the profiles in order, where it ends and how its sides run in the panel"
         }
+
         Some(FeatureKind::Coil(_)) => "Choose the axis, the turns and the section in the panel",
         Some(FeatureKind::Helix(_)) => "Choose the axis, the diameter and the turns in the panel",
+
         Some(FeatureKind::Rib(_)) => {
             "Choose the sketch, the body, which way it runs and its thickness in the panel"
         }
+
         Some(FeatureKind::Thread(_)) => {
             "Choose the face to thread, its size and its length in the panel"
         }
+
         Some(FeatureKind::ReferenceImage(_)) => {
             "Choose where the picture lies, its size and how it shows in the panel"
         }
+
         Some(
             FeatureKind::Sketch(_)
             | FeatureKind::Import(_)
@@ -8579,6 +8957,7 @@ fn paint_area(painter: &egui::Painter, rect: Rect, area: &ScreenArea, through: b
             chrome.selected,
             false,
         ),
+
         ScreenArea::Box(area) => {
             let drawn = Rect::from_two_pos(corner(area.from), corner(area.to));
             let (colour, dashed) = match area.mode() {
@@ -8610,6 +8989,7 @@ fn paint_area(painter: &egui::Painter, rect: Rect, area: &ScreenArea, through: b
     } else {
         vec![Stroke::new(BOX_STROKE_WIDTH, colour)]
     };
+
     for stroke in strokes {
         if dashed {
             painter.extend(Shape::dashed_line(&closed, stroke, BOX_DASH, BOX_GAP));
@@ -8777,6 +9157,7 @@ fn open_command(pickable: Option<Pickable>, model: &Model) -> Option<EditingComm
         Pickable::SketchEntity { .. } | Pickable::SketchRegion { .. } => {
             feature_of(pickable, model).map(EditingCommand::Enter)
         }
+
         Pickable::Datum(_)
         | Pickable::FrameAxis { .. }
         | Pickable::FramePlane { .. }
@@ -8837,6 +9218,7 @@ fn pick_action(
             ray,
         ));
     }
+
     if let Some(picking) = editing.picking()
         && picking.slot == Slot::ImagePlace
     {
@@ -8846,6 +9228,7 @@ fn pick_action(
                 .unwrap_or_default(),
         );
     }
+
     if let Some(picking) = editing.picking()
         && picking.slot == Slot::PrimitivePlace
     {
@@ -8855,6 +9238,7 @@ fn pick_action(
                 .unwrap_or_default(),
         );
     }
+
     if let Some(picking) = editing.picking()
         && picking.slot == Slot::HolePlace
     {
@@ -8864,6 +9248,7 @@ fn pick_action(
                 .unwrap_or_default(),
         );
     }
+
     if let Some(picking) = editing.picking()
         && picking.slot == Slot::ShellOwnThickness
     {
@@ -8873,6 +9258,7 @@ fn pick_action(
                 .unwrap_or_default(),
         );
     }
+
     if let Some(picking) = editing.picking()
         && picking.slot == Slot::DraftOwnAngle
     {
@@ -8882,6 +9268,7 @@ fn pick_action(
                 .unwrap_or_default(),
         );
     }
+
     if let Some(picking) = editing.picking()
         && picking.slot == Slot::HoleAdd
     {
@@ -8891,6 +9278,7 @@ fn pick_action(
                 .unwrap_or_default(),
         );
     }
+
     if let Some(picking) = editing.picking() {
         return Some(
             pickable
@@ -8898,6 +9286,7 @@ fn pick_action(
                 .unwrap_or_default(),
         );
     }
+
     if let Some(tool) = editing.awaited_face() {
         return Some(
             pickable
@@ -8905,6 +9294,7 @@ fn pick_action(
                 .unwrap_or_default(),
         );
     }
+
     if let Some(active) = editing.active().filter(|active| active.tool.projects()) {
         let surroundings = Isolating::new(model, drawn);
         let target =
@@ -8914,6 +9304,7 @@ fn pick_action(
             Some(target) => {
                 projecting::projected(projecting::project(&surroundings, active, target, whole))
             }
+
             None => Vec::new(),
         });
     }
@@ -8956,38 +9347,49 @@ fn pick_action(
                 solid_tools::toggle_region(model, feature, region)
             })
         }
+
         Some(Pickable::BlendEdge { feature, edge }) => {
             Some(blend_tools::toggle_edge(model, feature, edge))
         }
+
         Some(Pickable::ShellFace { feature, face }) => {
             let kind = model.document().feature(feature).map(|owner| &owner.kind);
             Some(match kind {
                 Some(FeatureKind::OffsetFace(_)) => {
                     offset_face_tools::toggle_face(model, feature, face)
                 }
+
                 Some(FeatureKind::DeleteFace(_)) => {
                     delete_face_tools::toggle_face(model, feature, face)
                 }
+
                 Some(FeatureKind::MoveFace(_)) => {
                     move_face_tools::toggle_face(model, feature, face)
                 }
+
                 Some(FeatureKind::Draft(_)) => draft_tools::toggle_face(model, feature, face),
+
                 Some(FeatureKind::ReplaceFace(_)) => {
                     replace_face_tools::toggle_face(model, feature, face)
                 }
+
                 Some(FeatureKind::Emboss(_)) => emboss_tools::toggle_face(model, feature, face),
+
                 Some(FeatureKind::SplitFace(_)) => {
                     split_face_tools::toggle_face(model, feature, face)
                 }
+
                 _ => shell_tools::toggle_face(model, feature, face),
             })
         }
+
         _ => None,
     };
 
     if let Some(toggled) = toggled {
         return Some(toggled.map(Action::Apply).into_iter().collect());
     }
+
     if editing.combining().is_some() {
         return Some(
             pickable
@@ -8997,10 +9399,12 @@ fn pick_action(
                 .collect(),
         );
     }
+
     if editing.is_choosing_mirrored() {
         if pickable.is_some_and(|pickable| mirror_tools::names_a_plane(model, pickable)) {
             return None;
         }
+
         return Some(
             pickable
                 .and_then(Pickable::body)
@@ -9008,6 +9412,7 @@ fn pick_action(
                 .unwrap_or_default(),
         );
     }
+
     if !editing.is_choosing_plane() {
         return None;
     }
@@ -9273,6 +9678,7 @@ mod tests {
 
     pub fn settle(model: &mut Model) {
         let deadline = Instant::now() + RECOMPUTE_TIMEOUT;
+
         while matches!(model.status(), RecomputeStatus::Running { .. }) || model.bodies_pending() {
             assert!(Instant::now() < deadline, "the recompute did not finish");
 
@@ -10035,6 +10441,7 @@ mod tests {
 
             lines.push(sketch.add_line(at, at + Vector2::new(4.0, 0.2)));
         }
+
         for [first, second] in lines.as_chunks::<2>().0 {
             sketch
                 .add_constraint(caditor_sketch::Constraint::Parallel(*first, *second))
@@ -10147,6 +10554,7 @@ mod tests {
 
             sketch.add_line(at, at + Vector2::new(1.0, 0.0));
         }
+
         sketch.add_line(Point2::new(200.0, 0.0), Point2::new(210.0, 0.0));
 
         let mut document = Document::default();
@@ -10219,6 +10627,7 @@ mod tests {
                 lines.push(sketch.add_line(at, at + Vector2::new(10.0, 0.0)));
             }
         }
+
         for [first, second] in lines.as_chunks::<2>().0 {
             sketch
                 .add_constraint(caditor_sketch::Constraint::Parallel(*first, *second))
@@ -10317,12 +10726,14 @@ mod tests {
         assert_eq!(state.annotations.open_end_rings().0.len(), 2);
 
         state.selection.clear();
+
         for line in &lines {
             state.selection.toggle(Pickable::SketchEntity {
                 feature,
                 entity: *line,
             });
         }
+
         annotated(&mut state, &context, &model, feature);
 
         assert!(state.annotations.laid_out().is_empty());
@@ -10521,6 +10932,7 @@ mod tests {
             feature,
             vec![button(true), button(false), button(true), button(false)],
         );
+
         for _ in 0..2 {
             annotated(&mut state, &context, &model, feature);
         }
@@ -10576,7 +10988,9 @@ pub mod timing {
             circles.push((sketch.add_circle(at, radius), radius));
             sketch.add_arc(at, at + Vector2::new(8.0, 0.0), at + Vector2::new(0.0, 8.0));
         }
+
         constrain(&mut sketch, &lines, &circles);
+
         for index in 0..200 {
             let at = Point2::new(1100.0, f64::from(index) * 6.0);
 
@@ -10598,6 +11012,7 @@ pub mod timing {
                 .add_constraint(Constraint::Parallel(*first, *second))
                 .unwrap();
         }
+
         for line in lines.iter().take(DIMENSIONED_LINES) {
             let Some(&Entity::Line { start, end }) = sketch.entity(*line) else {
                 panic!("expected a line");
@@ -10611,6 +11026,7 @@ pub mod timing {
                 })
                 .unwrap();
         }
+
         for group in circles.as_chunks::<{ EQUAL_RADII * 2 }>().0 {
             for (first, second) in group.iter().zip(group.iter().skip(EQUAL_RADII)) {
                 sketch
@@ -10651,6 +11067,7 @@ pub mod timing {
                 )
                 .unwrap();
         }
+
         for row in 0..20 {
             for column in 0..20 {
                 let at = Point2::new(
@@ -10831,6 +11248,7 @@ pub mod timing {
                 change(&mut state, index);
                 frame(&mut state);
             }
+
             eprintln!("{name}: {:?} per frame", started.elapsed() / FRAMES);
         }
     }
@@ -10996,6 +11414,7 @@ pub mod timing {
                 );
                 imported.bodies
             }
+
             None => copies_of_the_samples(COPIES_ACROSS * COPIES_ACROSS),
         };
 
@@ -11072,6 +11491,7 @@ pub mod timing {
             model.poll();
             std::thread::sleep(Duration::from_millis(2));
         }
+
         eprintln!("evaluated and meshed in {:?}", started.elapsed());
         model
     }
@@ -11260,12 +11680,14 @@ pub mod timing {
                     warming += u32::from(!renderer.is_uploading());
                     continue;
                 }
+
                 timed.push(Timed {
                     built,
                     drawn,
                     waited,
                 });
             }
+
             Timed::report(name, &timed);
         }
     }
@@ -11293,6 +11715,7 @@ pub mod timing {
             segments[bucket] += shown.len();
             batches[bucket] += 1;
         }
+
         eprintln!(
             "shown edge segments of batches under 8, 32, 128, 512 px and larger: {segments:?} in {batches:?} batches"
         );
@@ -11341,6 +11764,7 @@ pub mod timing {
             scene.lines().count(),
             scene.markers().count(),
         );
+
         if let Some(view) = state.view() {
             segments_by_size_on_screen(&view, &built.scene);
         }
@@ -11558,6 +11982,7 @@ fn scene_items(ui: &mut Ui, view: Id, corner: Pos2, items: &[Item]) -> Option<Ve
         let response = ui.interact(nowhere, id, sense);
 
         response.widget_info(|| WidgetInfo::labeled(role, true, name));
+
         if response.clicked() {
             activated = Some(picks.to_vec());
         }
@@ -11599,6 +12024,7 @@ fn scene_items(ui: &mut Ui, view: Id, corner: Pos2, items: &[Item]) -> Option<Ve
             if item.parts.is_empty() {
                 continue;
             }
+
             ui.scope_builder(within(parent), |ui| {
                 for (part_index, part) in item.parts.iter().enumerate() {
                     let picks: Vec<Pickable> = item

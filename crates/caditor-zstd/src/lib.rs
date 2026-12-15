@@ -102,6 +102,7 @@ pub fn compress_after(data: &[u8], prefix: &[u8], level: Level) -> Result<Vec<u8
     let context = Compressor::new()?;
 
     context.set_level(level)?;
+
     if !prefix.is_empty() {
         context.reach_back(prefix.len().saturating_add(data.len()))?;
     }
@@ -291,6 +292,7 @@ impl Decompressor {
         expected: usize,
     ) -> Result<Vec<u8>, ZstdError> {
         self.accept_any_window()?;
+
         if !prefix.is_empty() {
             #[expect(unsafe_code, reason = "the zstd port is called through raw pointers")]
             let code = unsafe {
@@ -317,6 +319,7 @@ impl Decompressor {
         if actual != expected {
             return Err(ZstdError::WrongSize { expected, actual });
         }
+
         content.truncate(expected);
         Ok(content)
     }

@@ -78,6 +78,7 @@ pub fn capture(model: &Model, selection: &Selection) -> Captured {
             Pickable::Face { body, face } => {
                 faces.entry(body).or_default().insert(face);
             }
+
             Pickable::Edge { body, edge } => edges.entry(body).or_default().push(edge),
             _ => left_out += 1,
         }
@@ -96,6 +97,7 @@ pub fn capture(model: &Model, selection: &Selection) -> Captured {
             members.push(SetMember::Body(body));
             continue;
         }
+
         for key in keys {
             match bodies::find_face(result, key)
                 .and_then(|face| FaceReference::capture(&result.solid, face))
@@ -105,12 +107,14 @@ pub fn capture(model: &Model, selection: &Selection) -> Captured {
             }
         }
     }
+
     for (body, names) in edges {
         let Some(result) = bodies::shown(evaluation, body) else {
             left_out += names.len();
             continue;
         };
         let naming = EdgeNaming::new(&result.solid);
+
         for name in names {
             match bodies::find_edge(result, name)
                 .and_then(|edge| EdgeReference::capture_in(&naming, edge))
@@ -295,6 +299,7 @@ impl Missed {
                 name(*body)
             ));
         }
+
         for (body, count) in &self.edges {
             parts.push(format!(
                 "{} of {} could not be found",
@@ -302,12 +307,14 @@ impl Missed {
                 name(*body)
             ));
         }
+
         for body in &self.bodies {
             parts.push(match document.body_maker(*body) {
                 Some(_) => format!("{} has no body now", name(*body)),
                 None => "a body in it was deleted".to_owned(),
             });
         }
+
         for body in &self.hidden {
             parts.push(format!("{} is hidden", name(*body)));
         }
@@ -325,6 +332,7 @@ fn pickable_of(
             body,
             face: *keys.get(&face)?,
         }),
+
         SetItem::Edge { body, edge } => {
             if bodies::is_seam(&result.solid, edge) {
                 return None;
@@ -382,6 +390,7 @@ pub fn choose(
             if !missed.hidden.contains(&body) {
                 missed.hidden.push(body);
             }
+
             continue;
         }
 
@@ -485,6 +494,7 @@ fn body(
     let mut outcome = None;
 
     widgets::caption(ui, "Sets");
+
     if sets.sets.is_empty() {
         ui.label(widgets::muted(EMPTY, ui));
     } else {
@@ -498,13 +508,17 @@ fn body(
                         outcome = Some(chosen);
                     }
                 }
+
                 widgets::follow_keyboard_focus(ui);
             });
     }
+
     ui.add_space(SPACE_M);
+
     if let Some(saved) = saving(ui, model, selection, draft) {
         outcome = Some(saved);
     }
+
     if let Some(problem) = &draft.problem {
         ui.add_space(SPACE_S);
         widgets::callout(ui, Tone::Error, |ui| ui.label(problem.to_string()));
@@ -525,6 +539,7 @@ fn applying(
             draft.problem = None;
             Some(Outcome::Apply(transaction))
         }
+
         Err(problem) => {
             draft.problem = Some(problem);
             None
@@ -639,16 +654,19 @@ fn row(
         draft.note = None;
         outcome = Some(Outcome::Select(index));
     }
+
     if update {
         let built = self::update(model, selection, &set.name);
 
         outcome = applying_saved(draft, built);
     }
+
     if delete {
         let built = self::delete(model.document(), &set.name);
 
         outcome = applying(draft, built);
     }
+
     if rename {
         draft.renaming = Some(Renaming {
             from: set.name.clone(),
@@ -686,10 +704,12 @@ fn renaming_row(ui: &mut Ui, document: &Document, draft: &mut SetsDraft) -> Opti
         cancelled =
             widgets::icon_button(ui, icons::CLOSE, "Keep the name (Esc)").clicked() || escape;
     });
+
     if cancelled {
         draft.renaming = None;
         return None;
     }
+
     if !done {
         return None;
     }
@@ -723,6 +743,7 @@ fn saving(
                     });
 
                     widgets::tie_to_caption(ui, &field);
+
                     if focus {
                         field.request_focus();
                     }
@@ -734,6 +755,7 @@ fn saving(
             save_now = clicked || enter;
         });
     });
+
     if !save_now {
         return None;
     }

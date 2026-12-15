@@ -176,8 +176,10 @@ fn a_midpoint_holds_a_point_halfway_round_an_arc_on_the_arc_itself() {
             curve: most,
         },
     );
+
     for arc in [quarter, most] {
         let points = sketch.entity(arc).unwrap().points();
+
         for point in points {
             fix(&mut sketch, point);
         }
@@ -918,6 +920,7 @@ fn circles_keep_their_gap_outside_or_within_each_other() {
             },
         );
     }
+
     add(
         &mut sketch,
         Constraint::HorizontalPoints(outside_centre, middle.into()),
@@ -1116,6 +1119,7 @@ fn a_line_square_to_a_circle_or_arc_runs_through_its_centre() {
     let (start, end) = ends(&sketch, line);
 
     let (start, end) = (at(&solved, start), at(&solved, end));
+
     for centre in [Point2::new(10.0, 4.0), Point2::new(-6.0, 2.0)] {
         let across = (end - start).normalize().perp_dot(centre - start);
 
@@ -1167,6 +1171,7 @@ fn new_kinds_survive_degenerate_starts_without_nan() {
                 }
             }
         }
+
         Err(error) => assert!(
             matches!(
                 error,
@@ -1484,6 +1489,7 @@ fn the_end_factor_gives_the_curvature_at_either_end_of_a_spline() {
         Point2::new(19.0, 4.0),
         Point2::new(22.0, -1.0),
     ];
+
     for count in 3..=points.len() {
         let used = &points[..count];
         let curve = crate::curve::BSpline::clamped(used.to_vec()).unwrap();

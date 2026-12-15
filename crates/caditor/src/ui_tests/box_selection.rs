@@ -125,6 +125,7 @@ fn where_the_style_picks_no_faces_a_box_takes_every_edge_and_painting_draws_a_bo
     for style in [DisplayStyle::Wireframe, DisplayStyle::XRay] {
         harness.workspace.viewport.set_style(style);
         harness.frame();
+
         for filter in [
             SelectionFilter::Everything,
             SelectionFilter::Edges,
@@ -135,6 +136,7 @@ fn where_the_style_picks_no_faces_a_box_takes_every_edge_and_painting_draws_a_bo
             caught.push(selected_kinds(&harness));
         }
     }
+
     harness
         .workspace
         .viewport

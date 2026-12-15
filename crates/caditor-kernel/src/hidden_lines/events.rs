@@ -94,6 +94,7 @@ fn refined_crossing(
         if determinant.abs() <= SINGULAR {
             break;
         }
+
         a = range_a.clamp(a + gap.perp_dot(along_b) / determinant);
         b = range_b.clamp(b + gap.perp_dot(along_a) / determinant);
     }
@@ -182,6 +183,7 @@ fn nearest_on(track: &Track, segment: &Segment, end: Point2, view: &Plane) -> Op
         if speed_squared <= SINGULAR {
             break;
         }
+
         parameter = range.clamp(parameter + (end - point).dot(along) / speed_squared);
     }
 
@@ -209,10 +211,12 @@ impl Reach<'_> {
             let Some(segment) = self.segments.get(index) else {
                 continue;
             };
+
             for found in self.tree.overlapping(&segment.bounds(), self.reach) {
                 if found <= index {
                     continue;
                 }
+
                 tally::add(1);
 
                 let Some(other) = self.segments.get(found) else {
@@ -222,6 +226,7 @@ impl Reach<'_> {
                 if other.track == segment.track && other.index <= segment.index + 1 {
                     continue;
                 }
+
                 add_crossing(self.tracks, &mut splits, segment, other, self.view);
             }
         }
@@ -241,11 +246,13 @@ impl Reach<'_> {
             if track.closed {
                 continue;
             }
+
             for (parameter, end) in [track.samples.first(), track.samples.last()]
                 .into_iter()
                 .flatten()
             {
                 let lifted = Aabb::from_point(Point3::new(end.x, end.y, 0.0));
+
                 for found in self.tree.overlapping(&lifted, self.reach) {
                     tally::add(1);
 
@@ -266,6 +273,7 @@ impl Reach<'_> {
                     else {
                         continue;
                     };
+
                     if distance <= self.reach {
                         splits.push(segment.track, on_other);
                     }
@@ -300,6 +308,7 @@ fn add_turn_backs(tracks: &[Track], splits: &mut Splits) {
             let [(_, first), (middle_parameter, middle), (_, last)] = triple else {
                 continue;
             };
+
             if (*middle - *first).dot(*last - *middle) < 0.0 {
                 splits.push(index, *middle_parameter);
             }

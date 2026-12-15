@@ -78,6 +78,7 @@ pub fn stream(
             on_event,
         )?;
     }
+
     finish_tool(&mut active_tool, &mut tool_calls, on_event);
 
     Ok(TurnResponse {
@@ -95,6 +96,7 @@ fn build_payload(config: &RequestConfig, messages: &[Message], tools: &[ToolDefi
                 "role": "user",
                 "content": text,
             }),
+
             Message::Assistant { text, tool_calls } => {
                 let mut blocks = Vec::new();
 
@@ -104,6 +106,7 @@ fn build_payload(config: &RequestConfig, messages: &[Message], tools: &[ToolDefi
                         "text": text,
                     }));
                 }
+
                 for call in tool_calls {
                     blocks.push(json!({
                         "type": "tool_use",
@@ -112,6 +115,7 @@ fn build_payload(config: &RequestConfig, messages: &[Message], tools: &[ToolDefi
                         "input": call.arguments,
                     }));
                 }
+
                 if blocks.is_empty() {
                     blocks.push(json!({
                         "type": "text",
@@ -123,6 +127,7 @@ fn build_payload(config: &RequestConfig, messages: &[Message], tools: &[ToolDefi
                     "content": blocks,
                 })
             }
+
             Message::ToolResults(results) => {
                 let blocks: Vec<Value> = results
                     .iter()
@@ -146,6 +151,7 @@ fn build_payload(config: &RequestConfig, messages: &[Message], tools: &[ToolDefi
                         item.insert("type".to_owned(), json!("tool_result"));
                         item.insert("tool_use_id".to_owned(), json!(result.call_id));
                         item.insert("content".to_owned(), content);
+
                         if result.is_error {
                             item.insert("is_error".to_owned(), json!(true));
                         }
@@ -176,10 +182,13 @@ fn build_payload(config: &RequestConfig, messages: &[Message], tools: &[ToolDefi
     payload.insert("model".to_owned(), json!(config.effective_model()));
     payload.insert("max_tokens".to_owned(), json!(config.max_tokens));
     payload.insert("stream".to_owned(), json!(true));
+
     if !config.system_prompt.is_empty() {
         payload.insert("system".to_owned(), json!(config.system_prompt));
     }
+
     payload.insert("messages".to_owned(), Value::Array(encoded_messages));
+
     if !encoded_tools.is_empty() {
         payload.insert("tools".to_owned(), Value::Array(encoded_tools));
     }
@@ -226,6 +235,7 @@ fn handle_event(
                 });
             }
         }
+
         "content_block_delta" => {
             if let Some(delta) = parsed.get("delta") {
                 match delta.get("type").and_then(Value::as_str).unwrap_or("") {
@@ -237,6 +247,7 @@ fn handle_event(
                             on_event(StreamEvent::TextDelta(chunk.to_owned()));
                         }
                     }
+
                     "input_json_delta" => {
                         if let Some(partial) = delta.get("partial_json").and_then(Value::as_str)
                             && let Some(tool) = active_tool.as_mut()
@@ -244,13 +255,16 @@ fn handle_event(
                             tool.json_chunks.push_str(partial);
                         }
                     }
+
                     _ => {}
                 }
             }
         }
+
         "content_block_stop" => {
             finish_tool(active_tool, tool_calls, on_event);
         }
+
         "message_delta" => {
             if let Some(reason) = parsed
                 .get("delta")
@@ -265,6 +279,7 @@ fn handle_event(
                 };
             }
         }
+
         "error" => {
             let detail = parsed
                 .get("error")
@@ -278,6 +293,7 @@ fn handle_event(
                 body: detail,
             });
         }
+
         _ => {}
     }
     Ok(())

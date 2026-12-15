@@ -80,6 +80,7 @@ impl Context<'_> {
 
         for face in faces {
             let name = self.describe_face(solid, *face);
+
             if !names.contains(&name) {
                 names.push(name);
             }
@@ -142,15 +143,19 @@ impl DeleteFaceCause {
             Self::FaceGone { body } => {
                 format!("A face to delete is no longer part of the body of {body}.")
             }
+
             Self::Everything { body } => {
                 format!("Deleting every face of the body of {body} would leave nothing.")
             }
+
             Self::CannotClose { face } => {
                 format!("The faces around {face} cannot close the gap it leaves.")
             }
+
             Self::Vanishes { face } => {
                 format!("{} would vanish as the gap closes.", capitalized(face))
             }
+
             Self::Invalid { body, near } => {
                 let near = if near.is_empty() {
                     String::new()
@@ -162,6 +167,7 @@ impl DeleteFaceCause {
                      faces around it would have to pass through another part of it."
                 )
             }
+
             Self::Crosses { first, second } => format!(
                 "{} and {second} would cross each other once the gap closes.",
                 capitalized(first)
@@ -174,17 +180,21 @@ impl DeleteFaceCause {
             Self::FaceGone { .. } => {
                 "Choose the faces again, or undo the change that removed it.".to_owned()
             }
+
             Self::Everything { .. } => {
                 "Leave out the faces that should stay, or remove the body instead.".to_owned()
             }
+
             Self::CannotClose { .. } => {
                 "Choose the faces next to it as well, such as the whole chain of a fillet, the \
                  floor of a blind hole or every face of a boss, or leave this face out."
                     .to_owned()
             }
+
             Self::Vanishes { .. } => {
                 "Delete that face too, or leave out the faces whose gap swallows it.".to_owned()
             }
+
             Self::Invalid { .. } | Self::Crosses { .. } => {
                 "Choose the faces next to the deleted ones as well, or leave some out.".to_owned()
             }

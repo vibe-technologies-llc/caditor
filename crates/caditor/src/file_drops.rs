@@ -16,6 +16,7 @@ impl FileDrops {
     pub fn attach(window: &Arc<Window>, wake: Waker) -> Self {
         let target = match DropTarget::attach(Arc::clone(window), wake) {
             Ok(target) => target,
+
             Err(error) => {
                 log::warn!("files dragged onto the window will not be seen: {error}");
                 None
@@ -30,6 +31,7 @@ impl FileDrops {
         };
         match target.events() {
             Ok(events) => events.into_iter().flat_map(window_events).collect(),
+
             Err(error) => {
                 log::warn!("files dragged onto the window will no longer be seen: {error}");
                 self.target = None;

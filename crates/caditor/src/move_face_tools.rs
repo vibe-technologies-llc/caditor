@@ -163,6 +163,7 @@ pub fn create_actions(
             .chain(told)
             .collect()
         }
+
         Err(reason) => vec![queued::refused(Command::MoveFace, TITLE, &reason)],
     }
 }

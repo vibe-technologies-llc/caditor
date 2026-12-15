@@ -48,6 +48,7 @@ pub(super) fn flatten(
 ) -> Result<Vec<Flat>, GeometryError> {
     match curve {
         Curve::Line(_) => Ok(straight(curve, range, view)?.into_iter().collect()),
+
         Curve::Circle(circle) => {
             let frame = circle.frame();
             conic(
@@ -61,6 +62,7 @@ pub(super) fn flatten(
                 },
             )
         }
+
         Curve::Ellipse(ellipse) => {
             let frame = ellipse.frame();
             conic(
@@ -74,6 +76,7 @@ pub(super) fn flatten(
                 },
             )
         }
+
         Curve::BSpline(spline) => {
             if !spread(curve, range, view) {
                 return Ok(Vec::new());
@@ -85,6 +88,7 @@ pub(super) fn flatten(
                 sampled: false,
             }])
         }
+
         Curve::Intersection(_) => {
             let points: Vec<(f64, Point3)> = curve
                 .sample(range, tolerance)
@@ -115,6 +119,7 @@ fn polyline(points: &[(f64, Point3)], view: &Plane) -> Result<Option<Flat>, Geom
         if parameters.last().is_some_and(|last| parameter <= last) {
             continue;
         }
+
         parameters.push(*parameter);
         flat.push(view.to_local(*point));
     }
@@ -175,6 +180,7 @@ fn conic(
     if scale <= VANISHED * VANISHED {
         return Ok(Vec::new());
     }
+
     if difference.abs() <= ROUND * scale && twice_shared.abs() <= ROUND * scale {
         let counter_clockwise = along.perp_dot(across) > 0.0;
         let circle = Circle2::with_axes(conic.center, along.length(), along, counter_clockwise)?;
@@ -226,6 +232,7 @@ fn folded(
         ends.push(turn + fold * PI);
         fold += 1.0;
     }
+
     ends.push(range.end());
 
     let mut flats = Vec::with_capacity(ends.len());
@@ -247,9 +254,11 @@ fn folded(
 pub(super) fn flat_parameter(flat: &Flat, curve: &Curve, parameter: f64, view: &Plane) -> f64 {
     match (&flat.mapping, &flat.curve) {
         (Mapping::Offset(offset), _) => parameter - offset,
+
         (Mapping::AlongLine, Curve2::Line(line)) => {
             line.parameter_of(view.to_local(curve.point(parameter)))
         }
+
         (Mapping::Same | Mapping::AlongLine, _) => parameter,
     }
 }
@@ -264,11 +273,13 @@ pub(super) fn polyline_curve(
     for point in points {
         match kept.last() {
             Some(last) if last.distance(*point) <= VANISHED => {}
+
             Some(last) => {
                 travelled += last.distance(*point);
                 kept.push(*point);
                 lengths.push(travelled);
             }
+
             None => {
                 kept.push(*point);
                 lengths.push(0.0);

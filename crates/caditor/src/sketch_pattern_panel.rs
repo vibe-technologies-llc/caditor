@@ -121,6 +121,7 @@ pub fn show(
                 ui.add_space(SPACE_S);
                 widgets::properties(ui, "sketch-pattern-values", |ui| {
                     chosen.kind = shapes(ui, kind);
+
                     match kind {
                         PatternKind::Rectangular => {
                             distribution_row(ui, settings);
@@ -138,6 +139,7 @@ pub fn show(
                                     removed = Some(direction);
                                 }
                             }
+
                             if let Some(direction) = removed {
                                 settings.remove_direction(direction);
                                 patterning.remove_direction(direction);
@@ -148,11 +150,13 @@ pub fn show(
                                     .on_hover_text(ADD_DIRECTION_ABOUT)
                                     .clicked()
                             });
+
                             if add {
                                 settings.add_direction(context.model);
                                 patterning.direction_added();
                             }
                         }
+
                         PatternKind::Circular => {
                             chosen.origin = centre_row(ui, context.sketch, centre);
                             turn_row(ui, settings);
@@ -167,11 +171,13 @@ pub fn show(
                             field_rows(ui, &shown, settings, &PatternField::CIRCULAR);
                         }
                     }
+
                     if let Ok(spec) = &evaluation.spec {
                         copies_row(ui, context.sketch, spec, patterning);
                     } else {
                         patterning.set_panel_aimed(None);
                     }
+
                     widgets::property(ui, REPEATS, |ui| match patterning.repeated() {
                         0 => wrapped(ui, widgets::muted(NOTHING_REPEATED, ui)),
                         items => wrapped(ui, count(items, "item", "items")),
@@ -187,12 +193,15 @@ pub fn show(
     if panel.closed {
         actions.push(Action::Editing(EditingCommand::SetTool(Tool::Select)));
     }
+
     if let Some(other) = chosen.kind.filter(|other| *other != kind) {
         actions.push(Action::Editing(EditingCommand::SetTool(other.tool())));
     }
+
     if chosen.origin {
         patterning.choose_centre(EntityId::ORIGIN);
     }
+
     if panel.inner {
         actions.push(match patterning.make(context.model, context.feature) {
             Ok(transaction) => Action::Apply(transaction),
@@ -238,6 +247,7 @@ fn distribution_row(ui: &mut Ui, settings: &mut PatternSettings) {
         widgets::segmented(ui, &choices, index)
             .and_then(|index| DISTRIBUTIONS.get(index).map(|(choice, ..)| *choice))
     });
+
     if let Some(picked) = picked {
         settings.set_distribution(picked);
     }
@@ -253,6 +263,7 @@ fn turn_row(ui: &mut Ui, settings: &mut PatternSettings) {
             .unwrap_or(usize::MAX);
         widgets::segmented(ui, &choices, index).and_then(|index| TurnKind::ALL.get(index).copied())
     });
+
     if let Some(picked) = picked {
         settings.set_turn(picked);
     }
@@ -291,6 +302,7 @@ fn direction_rows(
                 (false, Some(name)) => wrapped(ui, name),
                 (false, None) => wrapped(ui, widgets::muted(BY_ANGLE, ui)),
             }
+
             if picking {
                 return ui
                     .add(widgets::button(STOP_CHOOSING))
@@ -318,6 +330,7 @@ fn direction_rows(
         Some(DirectionAsk::Angle) => patterning.use_angle(direction),
         None => {}
     }
+
     field_rows(ui, shown, settings, &[PatternField::Angle(direction)]);
 
     let current = settings.sides(direction);
@@ -373,6 +386,7 @@ fn copies_row(ui: &mut Ui, sketch: Option<&Sketch>, spec: &Spec, patterning: &mu
             for row in &rows {
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing.x = ui.spacing().item_spacing.y;
+
                     for copy in row {
                         let kept = !patterning.is_left_out(copy);
                         let response = ui
@@ -389,6 +403,7 @@ fn copies_row(ui: &mut Ui, sketch: Option<&Sketch>, spec: &Spec, patterning: &mu
                         if response.hovered() && !copy.is_original() {
                             hovered = Some(copy.clone());
                         }
+
                         if response.clicked() {
                             toggled = Some(copy.clone());
                         }
@@ -403,6 +418,7 @@ fn copies_row(ui: &mut Ui, sketch: Option<&Sketch>, spec: &Spec, patterning: &mu
             };
 
             wrapped(ui, widgets::muted(summary, ui));
+
             if left_out > 0 {
                 let button = widgets::small_button(ui, icons::ADD, BRING_BACK);
 
@@ -411,9 +427,11 @@ fn copies_row(ui: &mut Ui, sketch: Option<&Sketch>, spec: &Spec, patterning: &mu
         });
     });
     patterning.set_panel_aimed(hovered);
+
     if let Some(copy) = toggled {
         patterning.toggle(&copy);
     }
+
     if brought_back {
         patterning.bring_back();
     }
@@ -437,6 +455,7 @@ fn copy_rows(sketch: Option<&Sketch>, spec: &Spec) -> Vec<Vec<PatternCopy>> {
             });
             vec![every]
         }
+
         Spec::Rectangular(pattern) => {
             let rightward = drawn_sign(sketch, pattern.directions.first(), true);
             let upward = drawn_sign(sketch, pattern.directions.get(1), false);
@@ -459,6 +478,7 @@ fn copy_rows(sketch: Option<&Sketch>, spec: &Spec) -> Vec<Vec<PatternCopy>> {
                         PatternCopy::Steps(steps) => {
                             steps.first().copied().unwrap_or_default() * rightward
                         }
+
                         PatternCopy::Turn(_) => 0,
                     });
                     row
@@ -481,6 +501,7 @@ fn drawn_sign(sketch: Option<&Sketch>, row: Option<&PatternRow>, horizontal: boo
                 radians.sin()
             }
         }
+
         Heading::Along { line, square } => {
             let vector = if *line == EntityId::HORIZONTAL_AXIS {
                 Some(caditor_geometry::Vector2::X)
@@ -517,6 +538,7 @@ fn centre_row(ui: &mut Ui, sketch: Option<&Sketch>, centre: Option<EntityId>) ->
                 Some(name) => wrapped(ui, name),
                 None => wrapped(ui, widgets::muted(NO_CENTRE, ui)),
             }
+
             wrapped(ui, widgets::muted(CENTRE_HINT, ui));
             centre != Some(EntityId::ORIGIN) && ui.add(widgets::button(USE_ORIGIN)).clicked()
         })
@@ -572,12 +594,14 @@ fn outcome(
         widgets::callout(ui, Tone::Error, |ui| wrapped(ui, problem.to_string()));
         return;
     }
+
     if let Some(problem) = patterning.problem() {
         widgets::callout(ui, Tone::Error, |ui| {
             wrapped(ui, capitalized(&format!("{problem}.")))
         });
         return;
     }
+
     if kind == PatternKind::Circular {
         widgets::callout(ui, Tone::Info, |ui| {
             wrapped(ui, format!("{}.", turn.about()))

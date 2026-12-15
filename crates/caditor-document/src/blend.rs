@@ -128,6 +128,7 @@ impl EdgeRule {
         match self {
             Self::Convex => with_convexity(solid, candidates, EdgeConvexity::Convex),
             Self::Concave => with_convexity(solid, candidates, EdgeConvexity::Concave),
+
             Self::MadeBy(feature) => {
                 let order = feature_order(document);
                 candidates
@@ -190,9 +191,11 @@ impl GroupResolution {
         let faces: Vec<FaceId> = match self {
             Self::Body => return blendable(solid, solid.edges().map(|(id, _)| id)),
             Self::Rule { edges, .. } => return edges.clone(),
+
             Self::Face(resolution @ (Resolution::One(_) | Resolution::Pieces(_))) => {
                 resolution.found().to_vec()
             }
+
             Self::Face(Resolution::Tied(_) | Resolution::Missing) => Vec::new(),
         };
         blendable(
@@ -368,9 +371,11 @@ impl Blend {
             None => {
                 self.edges.remove(index);
             }
+
             Some(group) if group < self.groups.len() => {
                 self.groups.remove(group);
             }
+
             Some(_) => {}
         }
     }
@@ -384,6 +389,7 @@ impl Blend {
                         pieces_of_one_face(solid, pieces)
                     }))
                 }
+
                 EdgeGroup::Body => GroupResolution::Body,
                 EdgeGroup::Rule(rule) => GroupResolution::Rule {
                     rule: *rule,
@@ -485,6 +491,7 @@ impl Context<'_> {
                         .feature(FeatureId::from_raw(feature))
                         .map(|earlier| earlier.name.clone())
                 }
+
                 _ => None,
             })
     }
@@ -532,9 +539,11 @@ impl Context<'_> {
                 FilletSizing::Radius => Requested::Shape(BlendShape::Fillet { radius: size }),
                 FilletSizing::ChordLength => Requested::Chord(size),
             },
+
             (BlendKind::Chamfer, ChamferForm::Equal) => {
                 Requested::Shape(BlendShape::Chamfer { distance: size })
             }
+
             (BlendKind::Chamfer, ChamferForm::TwoDistances { second }) => {
                 Requested::Shape(BlendShape::TwoDistanceChamfer {
                     first: size,
@@ -542,6 +551,7 @@ impl Context<'_> {
                     flipped,
                 })
             }
+
             (BlendKind::Chamfer, ChamferForm::DistanceAngle { angle }) => {
                 let degrees = self.value(angle, Dimension::ANGLE, "angle")?;
 
@@ -660,6 +670,7 @@ impl Context<'_> {
                 size: self.definition.size_name(),
                 edge,
             }),
+
             BlendError::UnsupportedEnd { vertex, .. } => {
                 match vertex.and_then(|vertex| self.earlier_blend_at(solid, vertex)) {
                     Some(earlier) => self.error(BlendCause::CornerBlended {
@@ -671,7 +682,9 @@ impl Context<'_> {
                     None => self.error(BlendCause::EndUnsupported { kind, edge }),
                 }
             }
+
             BlendError::Lost(_) => self.error(BlendCause::Lost { kind, edge }),
+
             BlendError::AfterFill(inner) => {
                 log::warn!("{} could not be built: {inner}", self.feature.name);
                 self.error(BlendCause::AfterFill {
@@ -679,6 +692,7 @@ impl Context<'_> {
                     body: self.body_name.clone(),
                 })
             }
+
             BlendError::Profile { .. }
             | BlendError::Sweep { .. }
             | BlendError::Boolean { .. }
@@ -779,16 +793,21 @@ impl BlendCause {
         match self {
             Self::NotPositive { what } => format!("The {what} must be more than zero."),
             Self::AngleTooWide => "The angle must be less than 180 degrees.".to_owned(),
+
             Self::SizeTooSmall { size } => {
                 format!("The {size} must be more than 0.000001 mm.")
             }
+
             Self::AngleOutOfRange => "The angle must be between 0 and 180 degrees.".to_owned(),
+
             Self::AngleMisses { edge } => {
                 format!("At this angle the cut never meets the other face next to {edge}.")
             }
+
             Self::EdgeGone { body } => {
                 format!("A chosen edge is no longer part of the body of {body}.")
             }
+
             Self::Unsupported { kind, edge } => format!(
                 "A {} cannot follow {edge}: the faces there do not meet along one edge on each \
                  side, or the edge turns from an outer corner to an inner one.",
@@ -798,12 +817,15 @@ impl BlendCause {
                 "The faces next to {edge} curve too sharply for the {} to follow.",
                 kind.noun()
             ),
+
             Self::Smooth { edge } => {
                 format!("The faces meet smoothly at {edge}, so there is no corner to blend.")
             }
+
             Self::TooLarge { size, edge, .. } => {
                 format!("The {size} is too large for the faces next to {edge}.")
             }
+
             Self::BackToBack { kind, edge } => format!(
                 "The faces at {edge} meet back to back, as two holes that touch do, so no {} of \
                  any size fits there.",
@@ -852,11 +874,13 @@ impl BlendCause {
                 "The {} could not be built on the body of {body}.",
                 kind.noun()
             ),
+
             Self::PartlyFollowed { count: 1 } => {
                 "A chosen edge was split into pieces by a sketch edit, and only some of the \
                  pieces can still be traced back to it."
                     .to_owned()
             }
+
             Self::PartlyFollowed { count } => format!(
                 "{count} chosen edges were split into pieces by a sketch edit, and only some of \
                  the pieces can still be traced back to them."
@@ -875,26 +899,33 @@ impl BlendCause {
     pub(crate) fn remedy(&self) -> String {
         match self {
             Self::NotPositive { what } => format!("Enter a {what} above zero."),
+
             Self::AngleTooWide | Self::AngleOutOfRange => {
                 "Enter an angle between 0 and 180 degrees, such as 45 deg.".to_owned()
             }
+
             Self::SizeTooSmall { size } => format!("Enter a larger {size}."),
+
             Self::AngleMisses { .. } => {
                 "Enter a smaller angle, flip the chamfer to measure from the other face, or \
                  leave this edge out."
                     .to_owned()
             }
+
             Self::EdgeGone { .. } => {
                 "Choose the edges again, or undo the change that removed it.".to_owned()
             }
+
             Self::Unsupported { .. } => {
                 "Blend the outer and inner parts of the edge in separate features, or leave this \
                  edge out."
                     .to_owned()
             }
+
             Self::Intricate { size, .. } | Self::TooLarge { size, .. } => {
                 format!("Enter a smaller {size}, or leave this edge out.")
             }
+
             Self::Smooth { .. } | Self::BackToBack { .. } => "Leave this edge out.".to_owned(),
             Self::WrapsAround { size, .. } => format!(
                 "Also choose the edges that continue from it, enter a smaller {size}, or leave \
@@ -906,12 +937,15 @@ impl BlendCause {
                 "Move {feature} above {earlier} in the tree, so the corner is blended after \
                  this edge, or leave this edge out."
             ),
+
             Self::EndUnsupported { .. } => {
                 "Also choose the edges that continue from it, or leave it out.".to_owned()
             }
+
             Self::Lost { .. } | Self::AfterFill { .. } => {
                 "Blend the inner and the outer edges in separate features.".to_owned()
             }
+
             Self::Unbuilt {
                 size,
                 edge: Some(_),
@@ -920,13 +954,16 @@ impl BlendCause {
             Self::Unbuilt {
                 size, edge: None, ..
             } => format!("Change the {size} slightly, or choose fewer edges."),
+
             Self::PartlyFollowed { .. } => {
                 "Choose the pieces of the edge again, or undo the sketch edit that split it."
                     .to_owned()
             }
+
             Self::ChordVaries { .. } => {
                 "Size the fillet by radius instead, or leave this edge out.".to_owned()
             }
+
             Self::ChordDiffers { .. } => {
                 "Fillet the edges that meet at each angle in a feature of their own, or size the \
                  fillet by radius."
@@ -970,6 +1007,7 @@ pub(crate) fn evaluate(
             let (unresolved, chosen) = match unresolved {
                 BlendUnresolved::Edges(unresolved) => (unresolved, Chosen::Edges),
                 BlendUnresolved::Faces(unresolved) => (unresolved, Chosen::Faces),
+
                 BlendUnresolved::PartlyFollowed(count) => {
                     return context.error(BlendCause::PartlyFollowed { count });
                 }

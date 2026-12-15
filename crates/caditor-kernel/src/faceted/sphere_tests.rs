@@ -227,10 +227,12 @@ fn a_torus_sweeping_a_quarter_turn_round_its_axis_stays_faceted() {
             ]);
         }
     }
+
     for end in [0, pieces] {
         let center = positions.len();
 
         positions.push((0..24).map(|step| positions[at(end, step)]).sum::<Point3>() / 24.0);
+
         for step in 0..24 {
             if end == 0 {
                 triangles.push([center, at(end, step + 1), at(end, step)]);

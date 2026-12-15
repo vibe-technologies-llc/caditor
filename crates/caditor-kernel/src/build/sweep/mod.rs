@@ -169,6 +169,7 @@ impl SweepShape {
                     fraction: stop.fraction,
                 });
             }
+
             before = stop.fraction;
         }
         Ok(())
@@ -280,6 +281,7 @@ impl PathSweepError {
             | Self::ProfileTooLarge { segment }
             | Self::TooIntricate { segment } => vec![*segment],
             Self::Branches { segments } | Self::Apart { segments } => segments.clone(),
+
             Self::Corner { segments }
             | Self::CornerTooSharp { segments }
             | Self::ShapedCorner { segments } => {
@@ -288,6 +290,7 @@ impl PathSweepError {
                 named.dedup();
                 named
             }
+
             Self::NoPath
             | Self::TooLong
             | Self::StartsAlongProfile
@@ -414,14 +417,17 @@ impl Stage {
             Motion::Straight { direction, length } => {
                 RigidTransform::translation(*direction * (length * fraction))
             }
+
             Motion::Turn {
                 origin,
                 axis,
                 angle,
             } => RigidTransform::rotation_about(*origin, *axis, angle * fraction),
+
             Motion::Slide { path, from } => {
                 RigidTransform::translation(path.point(path.domain().at(fraction)) - *from)
             }
+
             Motion::Fitted(stations) => return Ok(stations.finish()),
         }
         .ok_or_else(degenerate)?;
@@ -475,6 +481,7 @@ impl Section {
                     piece.curve().on_plane(&plane.transformed(&rigid))?,
                     piece.range(),
                 ),
+
                 None => {
                     let (curve, stretch) = piece.curve().on_plane(plane)?.mapped(placement)?;
                     let range = stretch.interval(piece.range()).ok_or_else(degenerate)?;
@@ -492,6 +499,7 @@ impl Section {
     fn level_on(&self, placed: &Plane, direction: Vector3) -> Result<Option<Level>, SweepError> {
         match self {
             Self::Placed(_) => Ok(None),
+
             Self::Mitre { mitre, .. } => {
                 Level::along(placed, direction, LinearBound::Plane(*mitre)).map(Some)
             }
@@ -573,10 +581,12 @@ fn smooth_slopes(points: &[(f64, f64)]) -> Vec<f64> {
                 (None, true) if secants.len() == 1 => at(0).0,
                 (None, true) => leaning(at(0).0, at(1).0, (at(0).1, at(1).1)),
                 (Some(last), false) if secants.len() == 1 => at(last).0,
+
                 (Some(last), false) => {
                     let before = last.saturating_sub(1);
                     leaning(at(last).0, at(before).0, (at(last).1, at(before).1))
                 }
+
                 (Some(last), true) => {
                     flat_or_between(at(last).0, at(index).0, (at(last).1, at(index).1))
                 }
@@ -667,6 +677,7 @@ impl Shaping {
                 at = (knot.fraction, knot.twist);
             }
         }
+
         turned += (self.state_at(to).0 - at.1).abs();
         (turned / STATION_TURN).ceil() as usize
     }
@@ -723,9 +734,11 @@ pub fn sweep_shaped(
     if regions.is_empty() {
         return Err(SweepError::NoRegions.into());
     }
+
     if !shape.usable() {
         return Err(PathSweepError::UnusableShape);
     }
+
     shape.ordered()?;
 
     let outline = Outline::of(plane, regions)?;
@@ -762,6 +775,7 @@ pub fn sweep_shaped(
                 Closing::Corrected,
             )?
         }
+
         other => other?,
     };
     let solid = course.build(plane, regions, feature)?;
@@ -791,6 +805,7 @@ fn bend_check(
         let reach = point - derivatives.point;
         let stretch =
             (1.0 - bend.dot(reach)) * tangent.dot(normal) + bend.dot(normal) * tangent.dot(reach);
+
         if !stretch.is_finite() || facing * stretch <= FOLD_MARGIN {
             return Err(PathSweepError::ProfileTooLarge { segment });
         }
@@ -827,11 +842,13 @@ fn fold_check(
 
         let travel = path.point(*to).distance(path.point(*from));
         let normal = here.apply_direction(plane.normal());
+
         for (start, end) in outline
             .placed(plane, here)
             .zip(outline.placed(plane, there))
         {
             let advance = facing * (end - start).dot(normal);
+
             if !advance.is_finite() || advance <= FOLD_MARGIN * travel {
                 return Err(PathSweepError::ProfileTooLarge { segment });
             }
@@ -859,6 +876,7 @@ fn rise_check(
             .try_normalize()
             .ok_or_else(degenerate)?;
         let rise = facing * tangent.dot(normal);
+
         if !rise.is_finite() || rise < LEAST_RISE {
             return Err(PathSweepError::TurnsAlongProfile { segment });
         }
@@ -947,6 +965,7 @@ impl Course {
 
             match next {
                 None => sections.push(Section::Placed(end)),
+
                 Some(next) => {
                     let incoming = leg.end_tangent().ok_or_else(degenerate)?;
                     let outgoing = next.start_tangent().ok_or_else(degenerate)?;
@@ -989,13 +1008,16 @@ impl Course {
                     }
                 }
             }
+
             stages.push(stage);
         }
+
         if chain.closed {
             match sections.pop() {
                 Some(Section::Placed(end)) => {
                     let slack = match closing {
                         Closing::Exact => FIT_TOLERANCE,
+
                         Closing::Corrected => {
                             let reach = outline
                                 .placed(plane, &Similarity::IDENTITY)
@@ -1017,6 +1039,7 @@ impl Course {
 
                         return Err(PathSweepError::ClosedPathTwists { turned });
                     }
+
                     if let Some(Stage {
                         motion: Motion::Fitted(stations),
                         ..
@@ -1025,6 +1048,7 @@ impl Course {
                         stations.closing_on(Similarity::IDENTITY);
                     }
                 }
+
                 Some(Section::Mitre { .. }) | None => {
                     let last = chain.legs.last().map_or(0, |leg| leg.segment);
 
@@ -1080,6 +1104,7 @@ impl Course {
                 .unwrap_or(Level::flat(length))
                 .minus(start.unwrap_or(Level::flat(0.0)));
             let (least, _) = span(&gap, regions).ok_or(SweepError::NoRegions)?;
+
             if !least.is_finite() || least <= self.tolerance {
                 return Err(PathSweepError::CornerTooSharp {
                     segments: [stage.segment(), neighbour],
@@ -1136,6 +1161,7 @@ impl Course {
                 start_loops.push(start_loop);
                 end_loops.push(end_loop);
             }
+
             if self.closed {
                 continue;
             }
@@ -1208,6 +1234,7 @@ impl Course {
             for piece in pieces {
                 row.push(plan.vertex(section.point(plane, piece.start())?));
             }
+
             vertices.push(row);
         }
 
@@ -1253,6 +1280,7 @@ impl Course {
 
                 row.push(Some(plan.edge(curve, range, ends, name)));
             }
+
             sections.push(row);
         }
 
@@ -1285,6 +1313,7 @@ impl Course {
                     .copied()
                     .ok_or_else(degenerate)
             };
+
             for (index, piece) in pieces.iter().enumerate() {
                 let surface = self.surface_of(plane, stage, piece)?;
                 let middle = piece.range().middle();
@@ -1331,6 +1360,7 @@ impl Course {
                 if self.facing < 0.0 {
                     coedges = turned_over(coedges);
                 }
+
                 plan.face(PlanFace {
                     surface,
                     sense,
@@ -1371,6 +1401,7 @@ impl Course {
                     let frame = turn_frame(plane, stage, (*origin, *axis), *angle, self.tolerance)?;
                     Ok(prepare(&frame, piece)?.kind == Kind::Flat)
                 }
+
                 Motion::Straight { .. } | Motion::Slide { .. } | Motion::Fitted(_) => Ok(false),
             },
             _ => Ok(false),
@@ -1419,6 +1450,7 @@ impl Course {
         let start = plan.point(from).ok_or_else(degenerate)?;
         Ok(match &stage.motion {
             Motion::Straight { .. } => plan.line(from, to, name)?,
+
             Motion::Turn {
                 origin,
                 axis,
@@ -1437,12 +1469,14 @@ impl Course {
                 let interval = Interval::new(0.0, *angle).ok_or_else(degenerate)?;
                 plan.edge(circle.into(), interval, (from, to), name)
             }
+
             Motion::Slide { path, from: origin } => {
                 let shift = start - *origin;
                 let moved = path.map_points(|point| point + shift)?;
                 let interval = moved.domain();
                 plan.edge(Curve::BSpline(moved), interval, (from, to), name)
             }
+
             Motion::Fitted(stations) => {
                 let unplaced = stations
                     .first()
@@ -1465,6 +1499,7 @@ impl Course {
         let placed = plane.transformed(&stage.start);
         Ok(match &stage.motion {
             Motion::Straight { direction, .. } => side_surface(&placed, *direction, piece)?.0,
+
             Motion::Turn {
                 origin,
                 axis,
@@ -1473,10 +1508,12 @@ impl Course {
                 let frame = turn_frame(plane, stage, (*origin, *axis), *angle, self.tolerance)?;
                 surface_of(&frame, &prepare(&frame, piece)?)?
             }
+
             Motion::Slide { path, from } => {
                 let profile = piece_spline(&placed, piece)?;
                 Surface::from(sliding_surface(&profile, path, *from)?)
             }
+
             Motion::Fitted(stations) => {
                 Surface::from(stations.surface(&piece_spline(plane, piece)?)?)
             }
@@ -1573,6 +1610,7 @@ fn motion_of(
                 length: from.distance(to),
             })
         }
+
         (_, SweepOrientation::Parallel) => {
             rise_check(&leg.curve, leg.range, plane.normal(), facing, segment)?;
             Ok(Motion::Slide {
@@ -1580,6 +1618,7 @@ fn motion_of(
                 from: leg.start_point(),
             })
         }
+
         (Curve::Circle(circle), SweepOrientation::Square) => {
             bend_check(plane, outline, &leg.curve, start, facing, segment)?;
 
@@ -1610,6 +1649,7 @@ fn motion_of(
             )?;
             Ok(Motion::Fitted(stations))
         }
+
         (_, SweepOrientation::Square) if let Some(axis) = leg.winding => {
             let path = Curve::BSpline(leg.spline()?);
             let frames = |parameters: &[f64]| winding(&path, axis, parameters, *placement);
@@ -1626,6 +1666,7 @@ fn motion_of(
             fold_check(plane, outline, &path, &stations, facing, segment)?;
             Ok(Motion::Fitted(stations))
         }
+
         (_, SweepOrientation::Square) => {
             let path = Curve::BSpline(leg.spline()?);
             let frames = |parameters: &[f64]| rotation_minimising(&path, parameters, *placement);
@@ -1689,6 +1730,7 @@ fn shaped_motion(
             rise_check(&leg.curve, leg.range, plane.normal(), facing, segment)?;
             fit(&|parameters: &[f64]| sliding(&path, parameters, *placement))?
         }
+
         (Curve::Line(_), SweepOrientation::Square) => {
             let starting = Similarity::from(*placement);
 
@@ -1702,6 +1744,7 @@ fn shaped_motion(
             )?;
             fit(&|parameters: &[f64]| sliding(&path, parameters, *placement))?
         }
+
         (Curve::Circle(circle), SweepOrientation::Square) => {
             let turning = (circle.center(), circle.frame().normal());
             let from = leg.range.start();
@@ -1712,12 +1755,14 @@ fn shaped_motion(
             bent(&leg.curve, &stations)?;
             stations
         }
+
         (_, SweepOrientation::Square) if let Some(axis) = leg.winding => {
             let stations = fit(&|parameters: &[f64]| winding(&path, axis, parameters, *placement))?;
 
             fold_check(plane, outline, &path, &stations, facing, segment)?;
             stations
         }
+
         (_, SweepOrientation::Square) => {
             let stations =
                 fit(&|parameters: &[f64]| rotation_minimising(&path, parameters, *placement))?;

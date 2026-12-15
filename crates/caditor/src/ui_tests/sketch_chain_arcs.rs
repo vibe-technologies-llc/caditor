@@ -45,8 +45,10 @@ fn press_and_move_through(harness: &mut Harness, from: Pos2, through: &[Point2])
             ));
             harness.frame();
         }
+
         at = harness.on_screen(*point);
     }
+
     harness.events.push(Event::PointerButton {
         pos: at,
         button: PointerButton::Primary,

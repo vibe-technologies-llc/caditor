@@ -742,6 +742,7 @@ pub fn visuals(skin: &Skin) -> Visuals {
         state.corner_radius = radius;
         state.expansion = 0.0;
     }
+
     if high_contrast {
         widgets.hovered.bg_stroke = Stroke::new(FOCUS_WIDTH, tokens.text);
         widgets.active.bg_stroke = Stroke::new(FOCUS_WIDTH, tokens.focus);
@@ -915,6 +916,7 @@ fn required_pairs(high_contrast: bool) -> Vec<Pair> {
             pairs.push(pair(foreground, background, READABLE));
         }
     }
+
     for background in [
         AccentSubtle,
         AccentSurface,
@@ -928,10 +930,12 @@ fn required_pairs(high_contrast: bool) -> Vec<Pair> {
         pairs.push(pair(Text, background, body));
         pairs.push(pair(TextMuted, background, READABLE));
     }
+
     for background in [Panel, Raised, Sunken, AccentSurface] {
         pairs.push(pair(FieldBorder, background, VISIBLE_OUTLINE));
         pairs.push(pair(Focus, background, VISIBLE_OUTLINE));
     }
+
     for fill in [
         Accent,
         AccentHover,
@@ -942,6 +946,7 @@ fn required_pairs(high_contrast: bool) -> Vec<Pair> {
     ] {
         pairs.push(pair(TextOnAccent, fill, READABLE));
     }
+
     if high_contrast {
         pairs.push(pair(Border, Panel, VISIBLE_OUTLINE));
     }
@@ -959,6 +964,7 @@ pub fn check(tokens: &Tokens, high_contrast: bool) -> Result<(), ContrastFailure
         let background_colour = background.of(tokens);
 
         let ratio = contrast_ratio(foreground_colour, background_colour);
+
         if ratio < minimum {
             return Err(ContrastFailure {
                 foreground,
@@ -988,6 +994,7 @@ pub mod tests {
         for (dark, high_contrast) in [(true, false), (false, false), (true, true), (false, true)] {
             skins.push(Skin::built_in(dark, high_contrast));
         }
+
         for (tokens, dark) in [
             (MIDNIGHT, true),
             (GRAPHITE, true),
@@ -1044,6 +1051,7 @@ pub mod tests {
                 visuals.window_fill,
                 body,
             );
+
             for background in [panel, visuals.window_fill] {
                 for (what, colour) in [
                     ("weak text", visuals.weak_text_color()),
@@ -1054,6 +1062,7 @@ pub mod tests {
                     assert_readable(&case(what), colour, background, READABLE);
                 }
             }
+
             for (state, style) in [
                 ("button", widgets.inactive),
                 ("hovered button", widgets.hovered),
@@ -1066,6 +1075,7 @@ pub mod tests {
                     READABLE,
                 );
             }
+
             assert_readable(
                 &case("typed text"),
                 widgets.inactive.text_color(),
@@ -1078,6 +1088,7 @@ pub mod tests {
                 visuals.selection.bg_fill,
                 READABLE,
             );
+
             if skin.high_contrast {
                 assert_readable(
                     &case("focus outline"),
@@ -1174,6 +1185,7 @@ pub mod tests {
 
             token.set(&mut tokens, Color32::from_rgb(index as u8, 1, 2));
         }
+
         for (index, token) in Token::ALL.into_iter().enumerate() {
             assert_eq!(token.of(&tokens), Color32::from_rgb(index as u8, 1, 2));
         }

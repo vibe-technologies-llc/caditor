@@ -310,9 +310,11 @@ pub fn command(command: Command) -> &'static str {
         | Command::PatternUseSelected
         | Command::PatternSecondUseSelected
         | Command::MoveTurnAboutSelected => USE_SELECTED,
+
         Command::ChamferEqual | Command::ChamferTwoDistances | Command::ChamferDistanceAngle => {
             blend(BlendKind::Chamfer)
         }
+
         Command::FlipChamfer => phosphor::ARROWS_LEFT_RIGHT,
         Command::FilletByRadius
         | Command::FilletByChord
@@ -499,9 +501,11 @@ fn camera_move(camera: CameraMove) -> &'static str {
         CameraMove::OrbitRight => phosphor::ARROW_ARC_RIGHT,
         CameraMove::OrbitUp => phosphor::ARROW_BEND_RIGHT_UP,
         CameraMove::OrbitDown => phosphor::ARROW_BEND_RIGHT_DOWN,
+
         CameraMove::PanLeft | CameraMove::PanRight | CameraMove::PanUp | CameraMove::PanDown => {
             phosphor::HAND_GRABBING
         }
+
         CameraMove::ZoomIn => phosphor::MAGNIFYING_GLASS_PLUS,
         CameraMove::ZoomOut => phosphor::MAGNIFYING_GLASS_MINUS,
     }

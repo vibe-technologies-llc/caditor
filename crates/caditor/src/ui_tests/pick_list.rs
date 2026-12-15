@@ -61,6 +61,7 @@ fn a_press_held_on_the_model_lists_the_faces_behind_one_another_and_a_row_select
     let hold_frames = (HOLD_TO_LIST.as_secs_f64() / FRAME_SECONDS).ceil() as usize;
 
     button(&mut harness, middle, true);
+
     for _ in 0..hold_frames - 2 {
         harness.frame();
     }

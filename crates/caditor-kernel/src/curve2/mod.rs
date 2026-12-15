@@ -73,6 +73,7 @@ impl Curve2 {
         match self {
             Self::Line(line) => range.clamp(line.parameter_of(point)),
             Self::Circle(circle) => circle.closest_parameter(point, range),
+
             Self::BSpline(_) | Self::Ellipse(_) => {
                 parametric::closest_parameter(self, point, range)
             }
@@ -84,8 +85,10 @@ impl Curve2 {
             Self::Line(line) => {
                 Aabb2::from_point(line.point(range.start())).including(line.point(range.end()))
             }
+
             Self::Circle(circle) => circle.bounds(range),
             Self::Ellipse(ellipse) => ellipse.bounds(range),
+
             Self::BSpline(spline) => {
                 Aabb2::from_points(spline.control_points_over(range).iter().copied())
                     .unwrap_or_else(|| Aabb2::from_point(spline.point(range.start())))
@@ -101,6 +104,7 @@ impl Curve2 {
                     parametric::tight_bounds(self, range, [coarse.min(), coarse.max()]);
                 Aabb2::from_point(low).including(high)
             }
+
             _ => coarse,
         }
     }
@@ -184,9 +188,11 @@ impl Curve2 {
                 transform.apply_vector(circle.x_axis()),
                 circle.is_counter_clockwise(),
             )?),
+
             Self::BSpline(spline) => {
                 Self::BSpline(spline.map_points(|point| transform.apply_point(point))?)
             }
+
             Self::Ellipse(ellipse) => Self::Ellipse(Ellipse2::with_axes(
                 transform.apply_point(ellipse.center()),
                 ellipse.major_radius(),
@@ -204,6 +210,7 @@ impl Curve2 {
                 plane.to_world(line.origin()),
                 lift(line.direction()),
             )?),
+
             Self::Circle(circle) => {
                 let x_axis = lift(circle.x_axis());
                 let normal = x_axis.cross(lift(circle.y_axis()));
@@ -212,9 +219,11 @@ impl Curve2 {
                     .ok_or(GeometryError::ZeroDirection)?;
                 Curve::Circle(Circle::new(frame, circle.radius())?)
             }
+
             Self::BSpline(spline) => {
                 Curve::BSpline(spline.map_points(|point| plane.to_world(point))?)
             }
+
             Self::Ellipse(ellipse) => {
                 let x_axis = lift(ellipse.x_axis());
                 let normal = x_axis.cross(lift(ellipse.y_axis()));

@@ -63,6 +63,7 @@ impl Write for Gated {
 
         if let (Some(gate), true) = (&self.gate, progress) {
             let deadline = Instant::now() + PATIENCE;
+
             while !gate.cancellations.is_cancelled(&gate.request) && Instant::now() < deadline {
                 thread::sleep(Duration::from_millis(1));
             }
@@ -97,6 +98,7 @@ impl Client {
 
             let session =
                 server::serve_watching(BufReader::new(input), output, session, cancellations);
+
             if let Some(closing) = session.close() {
                 assert!(closing.wait(PATIENCE));
             }
@@ -141,6 +143,7 @@ impl Client {
             if message.get("id") == Some(id) {
                 return message;
             }
+
             self.notifications.push(message);
         }
     }
@@ -193,6 +196,7 @@ impl Client {
 
     pub fn finish(mut self) {
         self.requests = None;
+
         if let Some(server) = self.server.take() {
             server.join().unwrap();
         }
@@ -569,6 +573,7 @@ fn an_id_is_free_again_once_its_request_is_answered() {
 
         assert_eq!(pong["result"], json!({}));
     }
+
     client.finish();
 }
 

@@ -60,6 +60,7 @@ impl Round {
                 centre: sphere.frame().origin(),
                 radius: sphere.radius(),
             }),
+
             Surface::Torus(torus) => {
                 let origin = torus.frame().origin();
                 let axis = torus.frame().normal();
@@ -71,6 +72,7 @@ impl Round {
                     facing: facing(solid, face, origin, axis),
                 })
             }
+
             _ => None,
         }
     }
@@ -81,7 +83,9 @@ impl Round {
                 let along = (point - origin).dot(axis);
                 (point - origin - axis * along).try_normalize()
             }
+
             Self::Sphere { centre, .. } => (point - centre).try_normalize(),
+
             Self::Torus {
                 origin,
                 axis,
@@ -223,6 +227,7 @@ impl Round {
 
                 if slope != 0.0 {
                     let apex = -radius / slope;
+
                     if apex > low && apex < high {
                         if height > apex {
                             low = apex;
@@ -237,9 +242,11 @@ impl Round {
                 if radius_at(low) > SMALLEST_RADIUS {
                     corners.push(Point2::new(radius_at(low), low));
                 }
+
                 if radius_at(high) > SMALLEST_RADIUS {
                     corners.push(Point2::new(radius_at(high), high));
                 }
+
                 corners.push(Point2::new(0.0, high));
 
                 let curves: Vec<ProfileCurve> = corners
@@ -250,6 +257,7 @@ impl Round {
                     .collect();
                 swept(&plane, &curves, feature)
             }
+
             Self::Sphere { centre, radius } => {
                 let axis = (near - centre)
                     .any_orthonormal_vector()
@@ -267,6 +275,7 @@ impl Round {
                 ];
                 swept(&plane, &curves, feature)
             }
+
             Self::Torus {
                 origin,
                 axis,

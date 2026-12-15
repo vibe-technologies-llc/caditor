@@ -86,6 +86,7 @@ impl StartCard {
         if enabled && !self.enabled {
             self.closed_in = None;
         }
+
         self.enabled = enabled;
     }
 
@@ -131,10 +132,12 @@ impl StartCard {
             .show(&mut child, |ui| {
                 ui.set_width(inner_width);
                 closed = header(ui);
+
                 if !placed.under_cube {
                     ui.add_space(SPACE_M);
                     widgets::balanced_label(ui, widgets::muted(TEXT, ui));
                 }
+
                 ui.add_space(spacing.section_gap);
                 chosen = start_buttons(ui, starts, spacing.button_gap);
                 ui.add_space(spacing.section_gap);
@@ -149,6 +152,7 @@ impl StartCard {
             self.drawn_height = drawn_height;
             ui.ctx().request_repaint();
         }
+
         if closed || chosen.is_some() {
             self.finish(session, closed);
         }
@@ -160,6 +164,7 @@ impl StartCard {
             self.closed_in = Some(session);
             self.brought_back_in = None;
         }
+
         self.stop_asked = std::mem::take(&mut self.dont_show_again);
     }
 }
@@ -190,6 +195,7 @@ fn start_buttons(ui: &mut Ui, starts: &[Start], button_gap: f32) -> Option<Comma
         let clicked = centred(ui, width, |ui| {
             ui.add(primary).on_hover_text(&first.hover).clicked()
         });
+
         if clicked {
             chosen = Some(first.command);
         }
@@ -213,6 +219,7 @@ fn start_buttons(ui: &mut Ui, starts: &[Start], button_gap: f32) -> Option<Comma
             start.label,
             vec2(button_width, BUTTON_HEIGHT),
         );
+
         if centred(ui, button_width, |ui| {
             ui.add(button).on_hover_text(&start.hover).clicked()
         }) {
@@ -223,6 +230,7 @@ fn start_buttons(ui: &mut Ui, starts: &[Start], button_gap: f32) -> Option<Comma
     if side_by_side {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = button_gap;
+
             for start in &rest {
                 secondary(ui, start);
             }
@@ -266,9 +274,11 @@ fn placement(view: Rect, cube: Rect, display_area: Rect, height: f32) -> Placed 
             band_right = band_right.min(cube.left() - canvas::MARGIN);
         }
     }
+
     if display_area.is_positive() {
         let display_at_top = display_area.center().y <= view.center().y;
         let reaches_display = display_at_top || top + height > display_area.top() - canvas::MARGIN;
+
         if reaches_display {
             if display_area.center().x < view.center().x {
                 band_left = band_left.max(display_area.right() + canvas::MARGIN);
@@ -402,6 +412,7 @@ mod tests {
     #[test]
     fn the_card_keeps_clear_of_the_view_cube_in_every_corner_and_size() {
         let view = Rect::from_min_size(pos2(0.0, 0.0), vec2(560.0, 400.0));
+
         for size in [CubeSize::Small, CubeSize::Standard, CubeSize::Large] {
             for corner in Corner::ALL {
                 let cube = CubePlacement { size, corner }.area(view);

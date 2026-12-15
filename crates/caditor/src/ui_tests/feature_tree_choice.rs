@@ -573,6 +573,7 @@ fn body_rows_far_out_of_view_are_not_laid_out_until_scrolled_to() {
             "5 mm",
         );
     }
+
     harness.perform(Action::Apply(transaction.finish()));
     harness.settle();
     harness.click(&format!("Bodies ({BLOCKS})"));

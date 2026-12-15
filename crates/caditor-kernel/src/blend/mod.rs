@@ -129,6 +129,7 @@ impl BlendShape {
             {
                 Err(BlendError::InvalidAngle)
             }
+
             _ => Ok(()),
         }
     }
@@ -136,6 +137,7 @@ impl BlendShape {
     fn origin(self, feature: u64) -> FaceOrigin {
         match self {
             Self::Fillet { .. } => FaceOrigin::Fillet { feature },
+
             Self::Chamfer { .. } | Self::TwoDistanceChamfer { .. } | Self::AngledChamfer { .. } => {
                 FaceOrigin::Chamfer { feature }
             }
@@ -169,6 +171,7 @@ impl BlendShape {
             Self::TwoDistanceChamfer { flipped, .. } | Self::AngledChamfer { flipped, .. } => {
                 flipped
             }
+
             Self::Fillet { .. } | Self::Chamfer { .. } => false,
         }
     }
@@ -401,6 +404,7 @@ impl EdgeGeometry {
         let local = self.frame.to_world(point);
         match self.sweep {
             Sweep::Along { .. } => Some(local + self.frame.normal() * travelled),
+
             Sweep::Around { .. } => {
                 RigidTransform::rotation_about(self.frame.origin(), self.frame.y_axis(), travelled)
                     .map(|turn| turn.apply_point(local))
@@ -502,6 +506,7 @@ fn along_curve(surface: &Surface, direction: Vector3, frame: &Plane) -> Option<S
         Surface::Plane(plane) => (plane.frame().normal().dot(direction).abs()
             <= DIRECTION_TOLERANCE)
             .then_some(SectionCurve::Line),
+
         Surface::Cylinder(cylinder) => {
             let axis = cylinder.frame();
             parallel_within(axis.normal(), direction, DIRECTION_TOLERANCE).then(|| {
@@ -511,6 +516,7 @@ fn along_curve(surface: &Surface, direction: Vector3, frame: &Plane) -> Option<S
                 }
             })
         }
+
         _ => None,
     }
 }
@@ -527,19 +533,23 @@ fn around_curve(
     match surface {
         Surface::Plane(plane) => parallel_within(plane.frame().normal(), axis, DIRECTION_TOLERANCE)
             .then_some(SectionCurve::Line),
+
         Surface::Cylinder(cylinder) => {
             coaxial(cylinder.frame().origin(), cylinder.frame().normal())
                 .then_some(SectionCurve::Line)
         }
+
         Surface::Cone(cone) => {
             coaxial(cone.frame().origin(), cone.frame().normal()).then_some(SectionCurve::Line)
         }
+
         Surface::Sphere(sphere) => {
             on_axis(sphere.center(), center, axis).then(|| SectionCurve::Circle {
                 center: frame.to_local(sphere.center()),
                 radius: sphere.radius(),
             })
         }
+
         Surface::Torus(torus) => {
             coaxial(torus.frame().origin(), torus.frame().normal()).then(|| SectionCurve::Circle {
                 center: frame.to_local(torus.frame().origin())
@@ -547,6 +557,7 @@ fn around_curve(
                 radius: torus.minor_radius(),
             })
         }
+
         Surface::Extrusion(_) | Surface::Revolution(_) | Surface::BSpline(_) => None,
     }
 }
@@ -579,6 +590,7 @@ fn analyze(solid: &Solid, edge: EdgeId) -> Result<EdgeGeometry, BlendError> {
     if smooth_within(normals[0], normals[1]) {
         return Err(BlendError::Smooth(edge));
     }
+
     if knife_within(normals[0], normals[1]) {
         return Err(BlendError::BackToBack(edge));
     }
@@ -598,6 +610,7 @@ fn analyze(solid: &Solid, edge: EdgeId) -> Result<EdgeGeometry, BlendError> {
                 Point2::ZERO,
             )
         }
+
         Curve::Circle(circle) => {
             let axis = circle.frame().normal();
             let radial = (start - circle.center())
@@ -615,6 +628,7 @@ fn analyze(solid: &Solid, edge: EdgeId) -> Result<EdgeGeometry, BlendError> {
                 Point2::new(circle.radius(), 0.0),
             )
         }
+
         _ => return Err(unsupported()),
     };
 
@@ -624,6 +638,7 @@ fn analyze(solid: &Solid, edge: EdgeId) -> Result<EdgeGeometry, BlendError> {
             (Curve::Circle(circle), Sweep::Around { .. }) => {
                 around_curve(surface, circle.center(), circle.frame().normal(), &frame)
             }
+
             _ => along_curve(surface, tangent, &frame),
         }
         .ok_or_else(unsupported)
@@ -670,6 +685,7 @@ impl Topology {
 
         for (id, edge) in solid.edges() {
             around.entry(edge.start()).or_default().push(id);
+
             if edge.end() != edge.start() {
                 around.entry(edge.end()).or_default().push(id);
             }
@@ -761,13 +777,16 @@ fn propagate(
             smooth = smooth.or(Some(*edge));
             continue;
         }
+
         if chosen.insert(*edge) {
             queue.push(*edge);
         }
     }
+
     if let (true, Some(edge)) = (chosen.is_empty(), smooth) {
         return Err(BlendError::Smooth(edge));
     }
+
     follow(solid, topology, &mut chosen, queue, is_sharp);
     Ok(chosen.into_iter().collect())
 }
@@ -783,10 +802,12 @@ fn follow(
         let Some(definition) = solid.edge(edge) else {
             continue;
         };
+
         for vertex in [definition.start(), definition.end()] {
             let Some(point) = solid.vertex(vertex).map(|vertex| vertex.point()) else {
                 continue;
             };
+
             for other in topology.edges_at(vertex) {
                 if !chosen.contains(other)
                     && continues(solid, edge, *other, vertex)
@@ -844,6 +865,7 @@ fn end_at(
     {
         return Ok((End::Setback(*setback), None));
     }
+
     if let Some(seam) = seams.get(&vertex).filter(|seam| seam.edge == edge) {
         return Ok((seam.end(), None));
     }
@@ -894,12 +916,15 @@ fn end_at(
     if !free && let Some(mitre) = mitre(around, geometry, vertex, point, end_face, reach) {
         return Ok((mitre, Some(end_face)));
     }
+
     if let Some(clipped) = walls.end(solid, geometry, (vertex, point), out, reach) {
         return Ok((clipped, Some(end_face)));
     }
+
     if planar && square == SquareEnd::Flush && cosine.abs() >= 1.0 - PERPENDICULAR_END {
         return Ok((End::Flush, Some(end_face)));
     }
+
     if cosine.abs() < SHALLOWEST_END {
         return Err(refused);
     }
@@ -909,6 +934,7 @@ fn end_at(
     if free {
         return Ok((End::Extended(extension), Some(end_face)));
     }
+
     if !planar {
         let round = Round::of(solid, end_face).ok_or(refused)?;
 
@@ -1008,6 +1034,7 @@ fn out_through_corner(
         if !is_planar(solid, *face) || !free || cosine.abs() < SHALLOWEST_END {
             return None;
         }
+
         extension = extension.max(extension_past(cosine, reach));
     }
     Some(End::Extended(extension))
@@ -1134,6 +1161,7 @@ fn out_through_blends(
         if !is_planar(solid, *face) || !free || cosine.abs() < SHALLOWEST_END {
             return None;
         }
+
         extension = extension.max(extension_past(cosine, reach));
     }
 
@@ -1247,6 +1275,7 @@ fn ends(
         if between_corners && left.abs() <= LINEAR_RESOLUTION {
             return Ok(Span::UsedUpByCorners);
         }
+
         if left <= LINEAR_RESOLUTION {
             return Err(BlendError::TooLarge(geometry.edge));
         }
@@ -1409,6 +1438,7 @@ fn foot_path(geometry: &EdgeGeometry, foot: Point2) -> Option<(Curve, Interval)>
             Line::new(start, geometry.frame.normal()).ok()?.into(),
             Interval::new(0.0, length)?,
         )),
+
         Sweep::Around { angle, .. } => {
             let axis = geometry.frame.y_axis();
             let origin = geometry.frame.origin();
@@ -1625,6 +1655,7 @@ fn innermost(curves: &[ProfileCurve]) -> f64 {
         .iter()
         .map(|curve| match &curve.shape {
             ProfileShape::Line { start, end } => start.x.min(end.x),
+
             ProfileShape::Arc { center, start, end } => {
                 let (from, to) = (*start - *center, *end - *center);
 
@@ -1637,11 +1668,13 @@ fn innermost(curves: &[ProfileCurve]) -> f64 {
                     ends
                 }
             }
+
             ProfileShape::Circle { center, radius } => center.x - radius,
             ProfileShape::Spline { control_points, .. } => control_points
                 .iter()
                 .map(|point| point.x)
                 .fold(f64::INFINITY, f64::min),
+
             ProfileShape::Ellipse { .. } | ProfileShape::EllipticalArc { .. } => {
                 curve.curve().map_or(f64::INFINITY, |(shape, range)| {
                     shape.bounding_box(range).min().x
@@ -1697,6 +1730,7 @@ fn tool(
             LinearExtent::new(-start.extension(), length + end.extension())?,
             feature,
         )?,
+
         Sweep::Around { angle, closed } => {
             let axis = Axis2::new(Point2::ZERO, Vector2::Y)?;
             let extent = if closed {
@@ -1873,6 +1907,7 @@ fn cut_ends(
 
                 shaped = boolean(&shaped, &cutter, BooleanOperation::Difference)?;
             }
+
             End::Trimmed {
                 extension,
                 round,
@@ -1888,9 +1923,11 @@ fn cut_ends(
 
                 cutters.push(round.region_beyond(cut, feature, cap, &refused)?);
             }
+
             End::Flush | End::Extended(_) | End::Setback(_) | End::OntoSeam(_) => {}
         }
     }
+
     if !geometry.convex {
         for ((beside, cap), cutters) in ends.beside.iter().zip(caps).zip(&mut beyond_rounds) {
             for (at, face) in beside {
@@ -1910,6 +1947,7 @@ fn cut_ends(
             }
         }
     }
+
     for cutters in beyond_rounds {
         for cutter in united_cutters(cutters)? {
             shaped = boolean(&shaped, &cutter, BooleanOperation::Difference)?;
@@ -1925,6 +1963,7 @@ fn united_cutters(cutters: Vec<Solid>) -> Result<Vec<Solid>, BlendError> {
         let joined = match united.last() {
             Some(last) => match boolean(last, &cutter, BooleanOperation::Union) {
                 Ok(joined) => Some(joined),
+
                 Err(error) => {
                     cancelled(error)?;
                     None
@@ -1937,6 +1976,7 @@ fn united_cutters(cutters: Vec<Solid>) -> Result<Vec<Solid>, BlendError> {
                 united.pop();
                 united.push(joined);
             }
+
             None => united.push(cutter),
         }
     }
@@ -1980,6 +2020,7 @@ pub fn tangent_faces(solid: &Solid, faces: &[FaceId]) -> Vec<FaceId> {
             if !meets_smoothly(solid, edge) {
                 continue;
             }
+
             for (other, _) in edge_faces(solid, edge) {
                 if chosen.insert(other) {
                     queue.push(other);
@@ -2041,6 +2082,7 @@ pub fn edge_convexity(solid: &Solid, edge: EdgeId) -> Option<EdgeConvexity> {
     if a.dot(b) > 0.0 && a.angle_between(b) <= TANGENT_FACE_ANGLE {
         return Some(EdgeConvexity::Smooth);
     }
+
     if back_to_back(&normals) {
         return None;
     }
@@ -2132,6 +2174,7 @@ fn planned_and_applied(
             let lofted = Plan::of(solid, topology, chosen, Swept::Lofted)?.ending_at(walls);
             apply_plan(solid, topology, &lofted, shape, feature).map_err(|_| error)
         }
+
         outcome => outcome,
     }
 }
@@ -2158,12 +2201,15 @@ impl Plan {
                 Ok(_) if swept == Swept::Lofted => {
                     unsupported.insert(*edge);
                 }
+
                 Ok(geometry) => {
                     exact.insert(*edge, geometry);
                 }
+
                 Err(BlendError::Unsupported(edge)) => {
                     unsupported.insert(edge);
                 }
+
                 Err(error) => return Err(error),
             }
         }
@@ -2191,6 +2237,7 @@ impl Plan {
                     exact.remove(edge);
                     convex.insert(*edge, is_convex);
                 }
+
                 general.push(chain);
             }
         }
@@ -2228,6 +2275,7 @@ fn blend_edges(
     feature: u64,
 ) -> Result<Solid, BlendError> {
     shape.check()?;
+
     if edges.is_empty() {
         return Err(BlendError::NoEdges);
     }
@@ -2258,6 +2306,7 @@ fn blend_edges(
             interrupt::check()?;
             convex_first(solid, &topology, &naming, sides, shape, feature).map_err(|_| error)
         }
+
         outcome => outcome,
     }
 }
@@ -2613,6 +2662,7 @@ fn find_again(
                 successors => successors.to_vec(),
             },
         };
+
         for piece in found {
             original.insert(piece, *edge);
         }
@@ -2664,6 +2714,7 @@ fn apply_plan(
                 &mut rolled,
             )
         }
+
         outcome => outcome,
     }
 }
@@ -2853,6 +2904,7 @@ fn applied_plan(
                 .collect();
             (corners, Vec::new())
         }
+
         BlendShape::Chamfer { .. }
         | BlendShape::TwoDistanceChamfer { .. }
         | BlendShape::AngledChamfer { .. } => {
@@ -2935,6 +2987,7 @@ fn applied_plan(
                 .map_err(|error| error.at(Some(geometry.edge)))?,
         );
     }
+
     for corner in corners.values() {
         interrupt::check()?;
         tools.push(Tool {
@@ -2943,6 +2996,7 @@ fn applied_plan(
             edge: None,
         });
     }
+
     for corner in &chamfer_corners {
         interrupt::check()?;
         tools.push(Tool {
@@ -3067,6 +3121,7 @@ impl ToolGroup {
                     let bounds = solid.bounding_box();
                     Some((solid, bounds))
                 }
+
                 Err(error) => {
                     cancelled(error)?;
                     None
@@ -3115,19 +3170,24 @@ fn grouped(tools: &[Solid]) -> Result<Vec<ToolGroup>, BooleanError> {
                 next.extend([first, second]);
                 continue;
             }
+
             progressed = true;
             match first.united(&second)? {
                 Some(group) => next.push(group),
+
                 None => {
                     refused.insert(pair);
                     next.extend([first, second]);
                 }
             }
         }
+
         groups = next;
+
         if groups.len() <= 1 || !progressed {
             return Ok(groups);
         }
+
         groups.rotate_left(1);
     }
 }
@@ -3147,9 +3207,11 @@ fn applied(
                     result = next;
                     continue;
                 }
+
                 Err(error) => cancelled(error)?,
             }
         }
+
         for member in &group.members {
             let Some(tool) = tools.get(*member) else {
                 continue;

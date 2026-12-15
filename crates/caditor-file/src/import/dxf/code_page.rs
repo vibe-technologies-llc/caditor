@@ -80,6 +80,7 @@ fn unescaped(text: Cow<'_, str>) -> Cow<'_, str> {
                 out.push(character);
                 digits_end
             }
+
             None => {
                 out.push_str(ESCAPE);
                 ESCAPE.len()
@@ -88,6 +89,7 @@ fn unescaped(text: Cow<'_, str>) -> Cow<'_, str> {
 
         rest = escape.get(consumed..).unwrap_or_default();
     }
+
     out.push_str(rest);
     Cow::Owned(out)
 }

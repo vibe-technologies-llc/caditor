@@ -98,28 +98,36 @@ impl Inference {
             Self::Horizontal => "A line drawn nearly level becomes horizontal",
             Self::Vertical => "A line drawn nearly upright becomes vertical",
             Self::Parallel => "A line drawn nearly parallel to another becomes parallel to it",
+
             Self::Perpendicular => {
                 "A line drawn nearly square to another becomes perpendicular to it"
             }
+
             Self::Tangent => {
                 "A line leaving a circle or arc, or ending where it would touch one, becomes \
                  tangent to it"
             }
+
             Self::EqualLength => {
                 "A line drawn nearly as long as a nearby line becomes equal in length to it"
             }
+
             Self::Coincident => "A point placed on an existing point joins it",
             Self::OnCurve => "A point placed on a line, circle, arc, spline or axis stays on it",
+
             Self::Midpoint => {
                 "A point placed at the middle of a line or arc, or midway between two corners or \
                  round edges of a body passed over, is held there"
             }
+
             Self::Centre => "A point placed at the centre of an outline or a round is held there",
             Self::Intersection => "A point placed where two curves cross is held there",
+
             Self::Quadrant => {
                 "A point placed at a quadrant of a circle or arc, or at the end of an ellipse's \
                  axis, is held there"
             }
+
             Self::Tracks => {
                 "A point placed level or upright with, or along a line through, a point the \
                  pointer passed over is held in line with it"

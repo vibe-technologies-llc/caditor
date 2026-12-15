@@ -97,6 +97,7 @@ impl LoopbackBridge {
         self.stop.store(true, Ordering::Release);
 
         let _ = TcpStream::connect(SocketAddrV4::new(Ipv4Addr::LOCALHOST, self.port));
+
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
         }
@@ -145,9 +146,11 @@ fn accept_loop(
                     .name("mcp bridge client".to_owned())
                     .spawn(move || serve_connection(stream, &expected, &stop_client, &*handler));
             }
+
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                 thread::sleep(ACCEPT_POLL);
             }
+
             Err(error) => {
                 log::debug!("mcp bridge accept stopped: {error}");
                 break;
@@ -176,6 +179,7 @@ fn serve_connection(
                 return;
             }
         }
+
         _ => return,
     }
 
@@ -195,17 +199,21 @@ fn serve_connection(
         };
         let message = match line {
             Line::End => break,
+
             Line::TooLong => {
                 let error = json_rpc::error(None, Code::ParseError, "the request line is too long");
 
                 if json_rpc::write_message(&mut writer, &error).is_err() {
                     break;
                 }
+
                 continue;
             }
+
             Line::Text(bytes) => match json_rpc::parse(&bytes) {
                 Ok(Some(incoming)) => incoming,
                 Ok(None) => continue,
+
                 Err(rejected) => {
                     let error = json_rpc::error(
                         rejected.id.as_ref(),
@@ -216,6 +224,7 @@ fn serve_connection(
                     if json_rpc::write_message(&mut writer, &error).is_err() {
                         break;
                     }
+
                     continue;
                 }
             },
@@ -223,10 +232,12 @@ fn serve_connection(
         match message {
             Incoming::Request { id, method, params } => {
                 let response = respond(&id, &method, params, &mut protocol, stop, handler);
+
                 if json_rpc::write_message(&mut writer, &response).is_err() {
                     break;
                 }
             }
+
             Incoming::Notification { .. } | Incoming::Response => {}
         }
     }
@@ -328,11 +339,13 @@ fn call_tool(
             let mut result = Map::new();
 
             result.insert("content".to_owned(), Value::Array(content));
+
             if protocol >= STRUCTURED_FROM {
                 result.insert("structuredContent".to_owned(), Value::Object(answer.data));
             }
             Ok(Value::Object(result))
         }
+
         Err(error) => Ok(json!({
             "content": [{ "type": "text", "text": error.to_string() }],
             "isError": true
@@ -389,6 +402,7 @@ pub fn connect_stdio(port: u16) -> Result<ExitCode> {
                 line.clear();
                 match stdin.read_line(&mut line) {
                     Ok(0) | Err(_) => break,
+
                     Ok(_) => {
                         if to_server.write_all(line.as_bytes()).is_err()
                             || to_server.flush().is_err()
@@ -410,6 +424,7 @@ pub fn connect_stdio(port: u16) -> Result<ExitCode> {
         line.clear();
         match from_server.read_line(&mut line) {
             Ok(0) | Err(_) => break,
+
             Ok(_) => {
                 if stdout.write_all(line.as_bytes()).is_err() || stdout.flush().is_err() {
                     break;

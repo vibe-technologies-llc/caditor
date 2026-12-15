@@ -161,6 +161,7 @@ pub fn test(selection: &Selection, testing: Testing<'_>) -> Vec<Step> {
         if narrowed {
             extra.push("--no-tests=warn".to_owned());
         }
+
         extra.extend(testing.passed_on.iter().cloned());
 
         steps.push(

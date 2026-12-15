@@ -41,6 +41,7 @@ fn shell_boxes(solid: &Solid) -> Option<Shells> {
 
             bounds = edges.chain(bulge).chain(bounds).reduce(Aabb::union);
         }
+
         ids.push(id);
         boxes.push(bounds?);
     }
@@ -56,6 +57,7 @@ fn root(parents: &mut [usize], mut item: usize) -> usize {
         if let Some(slot) = parents.get_mut(item) {
             *slot = grandparent;
         }
+
         item = grandparent;
     }
     item
@@ -123,12 +125,15 @@ pub(super) fn combine_reached(
         (Err(BooleanError::Cancelled(interrupted)), _) => {
             Some(Err(BooleanError::Cancelled(interrupted)))
         }
+
         (Err(BooleanError::Empty), BooleanOperation::Intersection) => {
             Some(Err(BooleanError::Empty))
         }
+
         (Err(BooleanError::Empty), _) => Some(Ok(left_alone)),
         (Err(_), _) => None,
         (Ok(Planned { solid, .. }), BooleanOperation::Intersection) => Some(Ok(solid)),
+
         (
             Ok(Planned {
                 solid,

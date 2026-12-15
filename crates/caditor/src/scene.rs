@@ -274,6 +274,7 @@ impl PickTable {
             let Some((pickable, priority)) = self.resolve(hit.id) else {
                 continue;
             };
+
             if filter.allows(pickable)
                 && hit.offset_points <= priority.tolerance_points()
                 && !listed.contains(&pickable)
@@ -513,6 +514,7 @@ impl Parts {
             {
                 kept
             }
+
             Some(_) | None => KeptLooks {
                 appearance: appearance.clone(),
                 result,
@@ -607,9 +609,11 @@ impl PartKey {
             Pickable::Face { body, .. }
             | Pickable::Edge { body, .. }
             | Pickable::Vertex { body, .. } => Some(Self::Body(body)),
+
             Pickable::SketchEntity { feature, entity } if !entity.is_reference() => {
                 Some(Self::Sketch(feature))
             }
+
             Pickable::SketchRegion { feature, .. } => Some(Self::Regions(feature)),
             _ => None,
         }
@@ -638,6 +642,7 @@ impl LitParts {
                 lit.selected.entry(part).or_default().push(pickable);
             }
         }
+
         for pickable in highlight.hovered {
             if let Some(part) = PartKey::of(*pickable) {
                 lit.hovered.entry(part).or_default().push(*pickable);
@@ -704,12 +709,15 @@ impl LitTarget {
                 highlight.lit_color(&palette.lines, pickable)?,
                 widening(HIGHLIGHT_EXTRA_DIAMETER),
             ),
+
             Lights::Region if highlight.is_hovered(pickable) => {
                 (palette.lines.hovered.with_alpha(HOVERED_REGION_ALPHA), 0.0)
             }
+
             Lights::Region if highlight.selection.contains(pickable) => {
                 (palette.chosen_region, 0.0)
             }
+
             Lights::Region => return None,
         };
         Some(LitPick {
@@ -918,6 +926,7 @@ impl ShapeSource {
                         .copied()
                         .eq(handles.iter().map(|line| handle_key(sketch, *line)))
             }
+
             Self::Text { .. } | Self::Gear { .. } => false,
         }
     }
@@ -941,6 +950,7 @@ impl ShapeSource {
                     && *anchor == sketch.point(text.anchor)
                     && *size == sketch.text_size(id)
             }
+
             Self::Entity { .. } | Self::Gear { .. } => false,
         }
     }
@@ -957,6 +967,7 @@ impl ShapeSource {
             Self::Gear { centre, values } => {
                 *centre == sketch.point(gear.centre) && *values == sketch.gear_values(id)
             }
+
             Self::Entity { .. } | Self::Text { .. } => false,
         }
     }
@@ -967,9 +978,11 @@ fn entity_points(entity: &Entity) -> impl Iterator<Item = EntityId> + '_ {
         Entity::Point(_) => ([None; 4], &[]),
         Entity::Line { start, end } => ([Some(*start), Some(*end), None, None], &[]),
         Entity::Circle { center, .. } => ([Some(*center), None, None, None], &[]),
+
         Entity::Arc { center, start, end } => {
             ([Some(*center), Some(*start), Some(*end), None], &[])
         }
+
         Entity::Spline { points, .. } => ([None; 4], points),
         Entity::Ellipse { center, major, .. } => ([Some(*center), Some(*major), None, None], &[]),
         Entity::EllipticalArc {
@@ -1051,6 +1064,7 @@ impl<'a> Faceter<'a> {
     ) -> Option<SketchShape> {
         let faceted = match earlier.find(entity).filter(|kept| drew(&kept.0.drawn_from)) {
             Some(kept) => kept.clone(),
+
             None => {
                 #[cfg(test)]
                 {
@@ -1262,8 +1276,10 @@ impl SketchShapes {
             if within {
                 break;
             }
+
             faceting = Faceting::within(faceting.chord() * 2.0);
         }
+
         self.counted = drawn
             .into_iter()
             .map(|(feature, counted)| (feature.id(), counted))
@@ -1297,6 +1313,7 @@ impl SketchShapes {
         let source = SketchSource::of(sources, feature.id())?;
         let kept = match previous.remove(&feature.id()) {
             Some(kept) if kept.source == source => kept,
+
             earlier => {
                 #[cfg(test)]
                 {
@@ -1321,6 +1338,7 @@ impl SketchShapes {
                             Some(_) | None => Shared(Arc::new(faceted)),
                         })
                     }
+
                     (Some(_) | None, _) => None,
                 };
                 KeptShapes { source, shapes }
@@ -1360,6 +1378,7 @@ impl OpenView {
     fn of(evaluation: &Evaluation, bodies: &BodyMeshes, open: &BodyBefore) -> Self {
         let computed = match bodies.draft_computed() {
             Some(computed) => computed,
+
             None => {
                 !evaluation.is_pending(open.feature)
                     && evaluation
@@ -1508,6 +1527,7 @@ pub fn build_keeping(
                 let earlier = document
                     .active_features()
                     .take_while(|earlier| earlier.id() != feature.id());
+
                 for datum in earlier {
                     if !datum.hidden && datum.kind.datum().is_some_and(Datum::is_plane) {
                         builder.datum((document, evaluation), datum.id(), false, reference_size);
@@ -1522,7 +1542,9 @@ pub fn build_keeping(
                 );
             }
         }
+
         None if bare => {}
+
         None => {
             for plane in PrincipalPlane::ALL {
                 if let Some(presence) = PrincipalPresence::of(
@@ -1533,10 +1555,13 @@ pub fn build_keeping(
                     builder.principal_plane(plane, reference_size, presence);
                 }
             }
+
             builder.principal_axes_and_origin((document, context.principal), reference_size);
+
             for feature in document.active_features() {
                 let opened = context.solid == Some(feature.id());
                 let curve = feature.kind.helix().is_some();
+
                 if (curve || feature.kind.datum().is_some())
                     && (opened || !feature.hidden)
                     && !context.bodies_only
@@ -1554,6 +1579,7 @@ pub fn build_keeping(
             }
         }
     }
+
     for feature in document.active_features() {
         let FeatureKind::ReferenceImage(image) = &feature.kind else {
             continue;
@@ -1598,6 +1624,7 @@ pub fn build_keeping(
         };
         let lit = match presence {
             Presence::Background => PartLit::default(),
+
             Presence::Normal | Presence::Edited | Presence::Projectable => {
                 lit_parts.of_part(highlight, PartKey::Sketch(feature.id()))
             }
@@ -1654,12 +1681,14 @@ pub fn build_keeping(
                     .then(|| bodies.drafted(body).map_or(mesh, |draft| &draft.mesh));
                 continue;
             }
+
             Some((open, OpenView::Result)) if open.body == body => {
                 let shown = bodies.drafted(body).map_or(mesh, |draft| &draft.mesh);
 
                 builder.open_result(document, evaluation, open, shown);
                 continue;
             }
+
             Some(_) | None => {}
         }
 
@@ -1710,6 +1739,7 @@ pub fn build_keeping(
 
         let part = match previous.remove(&body) {
             Some(part) if part.look == look && part.lit == lit => part,
+
             Some(part) if part.look == look => {
                 let picks =
                     PickBlock::spanning(part.picks.first, part.picks.end - part.picks.first);
@@ -1720,6 +1750,7 @@ pub fn build_keeping(
                 }
                 restyled
             }
+
             Some(_) | None => {
                 let room = mesh.faces.len() + mesh.edges.len() + mesh.vertices.len();
                 builder.body_part(body, mesh, (look, lit), parts.picks_for(room))
@@ -1728,6 +1759,7 @@ pub fn build_keeping(
 
         builder.add_part(&part);
         parts.bodies.insert(body, part);
+
         if aids.centres_of_mass
             && editing.is_none()
             && let Some(mass) = mesh.mass()
@@ -1735,6 +1767,7 @@ pub fn build_keeping(
             builder.centre_of_mass(body, mass, placement);
         }
     }
+
     if editing.is_none() {
         let open_draft = context
             .solid
@@ -1742,29 +1775,36 @@ pub fn build_keeping(
 
         builder.threads(document, evaluation, context.solid, open_draft, isolated);
     }
+
     match open_view {
         Some((open, OpenView::Before)) => {
             builder.open_before(document, evaluation, open, true);
+
             if let Some(result) = split_preview {
                 builder.split_edges(open, result);
             }
         }
+
         Some((open, OpenView::Ghost)) => builder.ghost(document, evaluation, open),
         Some((_, OpenView::Result)) | None => {}
     }
+
     for ghost in highlight.ghosts {
         let shown = bodies
             .ghost(ghost.feature)
             .filter(|before| Drawn::new(document, isolated).body(before.body));
+
         if let Some(before) = shown {
             builder.lit_ghost(document, evaluation, before, ghost);
         }
     }
+
     if cutting.is_some() {
         for cut in bodies.cuts() {
             builder.cut_preview(cut);
         }
     }
+
     if let Some(feature) = context.solid {
         builder.swept(sources, feature, reference_size);
     }
@@ -1983,11 +2023,13 @@ impl<'a> ConstraintStates<'a> {
             FeatureState::Failed(error) if !error.constraints.is_empty() => {
                 states.conflicting = entities_of(definition, &error.constraints);
             }
+
             FeatureState::Failed(_)
             | FeatureState::Waiting(_)
             | FeatureState::Outdated
             | FeatureState::Suppressed
             | FeatureState::RolledBack => states.failed = true,
+
             FeatureState::UpToDate => {
                 states.solution = status
                     .result
@@ -2284,6 +2326,7 @@ impl<'a> Builder<'a> {
                 stroke: Stroke::Solid,
             });
         }
+
         self.scene.fills.push(Fill::convex(
             &corners,
             presence.faded(self.highlight.fill_color(
@@ -2324,6 +2367,7 @@ impl<'a> Builder<'a> {
             };
             let width = PLANE_EDGE_WIDTH + extra + self.emphasis(item) * HIGHLIGHT_EXTRA_WIDTH;
             let next = corners.iter().cycle().skip(1);
+
             for (start, end) in corners.iter().zip(next) {
                 self.scene.lines.push(Line {
                     start: *start,
@@ -2336,6 +2380,7 @@ impl<'a> Builder<'a> {
                 });
             }
         }
+
         if let Some(texture) = texture {
             self.pictures.push(ScenePicture {
                 texture: Arc::clone(texture),
@@ -2407,6 +2452,7 @@ impl<'a> Builder<'a> {
                     self.picks.register(pickable, PickPriority::Surface),
                 ));
             }
+
             Some(DatumResult::Axis(ray)) => {
                 let [start, end] = axis_ends(ray, Point3::ZERO, size);
 
@@ -2414,6 +2460,7 @@ impl<'a> Builder<'a> {
 
                 self.scene.lines.push(axis);
             }
+
             Some(DatumResult::Point(position)) => {
                 let extra = if opened {
                     OPENED_DATUM_POINT_EXTRA
@@ -2431,6 +2478,7 @@ impl<'a> Builder<'a> {
                     pick: self.picks.register(pickable, PickPriority::Point),
                 });
             }
+
             Some(DatumResult::Frame(frame)) => {
                 self.frame(feature, &frame, (failed, extra), size);
                 self.scene.markers.push(Marker {
@@ -2443,6 +2491,7 @@ impl<'a> Builder<'a> {
                     pick: self.picks.register(pickable, PickPriority::Point),
                 });
             }
+
             None => {}
         }
     }
@@ -2536,6 +2585,7 @@ impl<'a> Builder<'a> {
                 pick,
             ));
         }
+
         for axis in PrincipalAxis::ALL {
             let Some(ray) = axis.in_frame(frame) else {
                 continue;
@@ -2647,6 +2697,7 @@ impl<'a> Builder<'a> {
                 (Some(analysed), Some(base)) => {
                     self.analysed_faces(body, mesh, analysed, |face| face_base(own(face, base)))
                 }
+
                 _ => mesh
                     .faces
                     .iter()
@@ -2667,6 +2718,7 @@ impl<'a> Builder<'a> {
                                 finish,
                             }
                         }
+
                         None if pickable => {
                             let pickable = Pickable::Face {
                                 body,
@@ -2682,6 +2734,7 @@ impl<'a> Builder<'a> {
                                 finish: None,
                             }
                         }
+
                         None => FaceStyle {
                             color: self.palette.background_body,
                             pick: None,
@@ -2706,6 +2759,7 @@ impl<'a> Builder<'a> {
                 if analysed.is_none() && !looks.opacities.is_empty() {
                     let alphas: Vec<f32> =
                         mesh.faces.iter().map(|face| own_alpha(face, 1.0)).collect();
+
                     if alphas.iter().any(|alpha| *alpha < 1.0) {
                         let (solid, clear): (Vec<FaceStyle>, Vec<FaceStyle>) = instance
                             .faces
@@ -2730,6 +2784,7 @@ impl<'a> Builder<'a> {
                         instance.faces = solid.into();
                     }
                 }
+
                 self.meshes.push(instance);
             }
         }
@@ -2793,6 +2848,7 @@ impl<'a> Builder<'a> {
                 dashed,
                 dashed_where_hidden: shows_hidden_edges,
             };
+
             if let Ok(polyline) = u32::try_from(edge.polyline()) {
                 polylines.push(RunPolyline {
                     polyline,
@@ -2803,6 +2859,7 @@ impl<'a> Builder<'a> {
                 });
             }
         }
+
         if !polylines.is_empty() {
             self.scene.runs.push(PolylineRun {
                 source: mesh.polylines(),
@@ -2811,9 +2868,11 @@ impl<'a> Builder<'a> {
                 polylines,
             });
         }
+
         if color.is_none() && !pickable_edges {
             return;
         }
+
         for vertex in &mesh.vertices {
             let pickable = Pickable::Vertex {
                 body,
@@ -2853,6 +2912,7 @@ impl<'a> Builder<'a> {
         if self.edges.outlines_hidden {
             return;
         }
+
         self.silhouettes.push(Silhouette {
             mesh: Arc::clone(mesh),
             color: self.palette.body_edge,
@@ -2968,6 +3028,7 @@ impl<'a> Builder<'a> {
         });
 
         let width = self.edge_width();
+
         for edge in &cut.edges {
             let segments = cut.points(edge).segments().map(|(start, end)| Line {
                 start,
@@ -3001,6 +3062,7 @@ impl<'a> Builder<'a> {
                     | FaceChoice::Splitting,
                 ..
             } => self.choosable_faces(open.feature, &mesh.faces, opened, color, |_| true),
+
             OpenChoice::Faces {
                 opened,
                 choice: FaceChoice::Opening,
@@ -3017,6 +3079,7 @@ impl<'a> Builder<'a> {
                     openable_before.contains(&face.key)
                 })
             }
+
             OpenChoice::Edges { .. } | OpenChoice::Nothing => mesh
                 .faces
                 .iter()
@@ -3050,6 +3113,7 @@ impl<'a> Builder<'a> {
                     stroke: Stroke::Solid,
                 }));
         }
+
         if let OpenChoice::Faces {
             opened,
             choice: FaceChoice::Opening | FaceChoice::Deleting,
@@ -3058,12 +3122,14 @@ impl<'a> Builder<'a> {
         {
             self.opened_faces(open, opened);
         }
+
         self.open_before(document, evaluation, open, false);
     }
 
     fn split_edges(&mut self, open: &BodyBefore, result: &BodyMesh) {
         let before: BTreeSet<EdgeName> = open.before.edges.iter().map(|edge| edge.name).collect();
         let width = self.edge_width() + CHOSEN_EDGE_EXTRA_WIDTH;
+
         for edge in result
             .edges
             .iter()
@@ -3173,6 +3239,7 @@ impl<'a> Builder<'a> {
             faces,
             placement: None,
         });
+
         for edge in &before.before.edges {
             let (colour, width, dashed) = if ghost.edges.contains(&edge.name) {
                 (
@@ -3184,6 +3251,7 @@ impl<'a> Builder<'a> {
                 (self.palette.body_edge, self.edge_width(), true)
             };
             let mut along = 0.0;
+
             for (start, end) in before.before.points(edge).segments() {
                 let stroke = match dashed {
                     true => Stroke::Dashed { along },
@@ -3268,6 +3336,7 @@ impl<'a> Builder<'a> {
                         face.openable || choice != FaceChoice::Opening
                     })
                 }
+
                 None => open
                     .before
                     .faces
@@ -3287,6 +3356,7 @@ impl<'a> Builder<'a> {
             });
             self.plain_silhouette(&open.before.mesh);
         }
+
         for edge in &open.before.edges {
             let (color, width, pick) = match &chosen {
                 Some(chosen) => {
@@ -3315,6 +3385,7 @@ impl<'a> Builder<'a> {
                         self.picks.register(pickable, PickPriority::Curve),
                     )
                 }
+
                 None => (self.palette.body_edge, self.edge_width(), None),
             };
 
@@ -3354,6 +3425,7 @@ impl<'a> Builder<'a> {
             .and_then(|result| result.solid())
             .and_then(SolidResult::bounding_box)
             .map_or(Point3::ZERO, |bounds| bounds.center());
+
         for axis in pattern.axes() {
             let Some(ray) = displayed_axis(evaluation, feature, axis) else {
                 continue;
@@ -3415,6 +3487,7 @@ impl<'a> Builder<'a> {
                 RevolveAxis::Model(axis) => displayed_axis(evaluation, feature, axis)
                     .map(|ray| axis_ends(ray, plane.origin(), reference_size)),
             };
+
             if let Some([start, end]) = ends {
                 self.scene.lines.push(Line {
                     start,
@@ -3540,6 +3613,7 @@ impl<'a> Builder<'a> {
                     });
                     self.palette.closed_region
                 }
+
                 None => self.region_color(region, self.palette.closed_region),
             };
 
@@ -3573,6 +3647,7 @@ impl<'a> Builder<'a> {
                 .collect(),
             None => placed_threads(document, evaluation),
         };
+
         for thread in placed.into_iter().filter(|thread| !thread.modelled) {
             let opened = open == Some(thread.feature);
             let hidden = document
@@ -3613,6 +3688,7 @@ impl<'a> Builder<'a> {
             let drawn = std::iter::once((circle(placement.start), false))
                 .chain(std::iter::once((circle(end), true)))
                 .chain(sides.into_iter().map(|side| (side, true)));
+
             for (points, dashed) in drawn {
                 let stroke = EdgeStroke {
                     color,
@@ -3660,6 +3736,7 @@ impl<'a> Builder<'a> {
                 self.axis(axis, size, presence);
             }
         }
+
         if let Some(presence) =
             PrincipalPresence::of(document, principal, PrincipalGeometry::Origin)
         {
@@ -3679,11 +3756,13 @@ impl<'a> Builder<'a> {
         let earlier = document
             .active_features()
             .take_while(|earlier| earlier.id() != sketch);
+
         for datum in earlier {
             let projectable = datum
                 .kind
                 .datum()
                 .is_some_and(|kind| kind.is_axis() || kind.is_point());
+
             if !datum.hidden && projectable {
                 self.datum((document, evaluation), datum.id(), false, size);
             }
@@ -3764,9 +3843,11 @@ impl<'a> Builder<'a> {
             };
             let (state, emphasis, pickable) = match presence {
                 Presence::Background => (SketchState::Background, 0.0, None),
+
                 Presence::Projectable if shape.entity.is_reference() => {
                     (SketchState::Background, self.emphasis(pickable), None)
                 }
+
                 Presence::Projectable => (SketchState::Background, 0.0, Some(pickable)),
                 Presence::Normal | Presence::Edited => (shape.state, 0.0, Some(pickable)),
             };
@@ -3796,6 +3877,7 @@ impl<'a> Builder<'a> {
                         layer,
                         pick: target(pick, Lights::Point),
                     });
+
                     if look.fill == PointFill::Hollow {
                         self.scene.markers.push(Marker {
                             position: *position,
@@ -3806,6 +3888,7 @@ impl<'a> Builder<'a> {
                         });
                     }
                 }
+
                 Outline::Curve(segments) => {
                     if presence == Presence::Edited && self.control_polygons {
                         self.scene
@@ -3911,6 +3994,7 @@ fn curve_segments(plane: Plane, points: &[Point2], dashed: bool) -> impl Iterato
                 stroke,
             })
         }
+
         _ => None,
     })
 }
@@ -3939,6 +4023,7 @@ pub fn add_preview(scene: &mut Batch, palette: &ScenePalette, plane: Plane, prev
 
         scene.lines.extend(curve_lines(plane, curve, style));
     }
+
     for curve in &preview.removed {
         let style = CurveStyle {
             color: palette.trimmed_curve,
@@ -3950,6 +4035,7 @@ pub fn add_preview(scene: &mut Batch, palette: &ScenePalette, plane: Plane, prev
 
         scene.lines.extend(curve_lines(plane, curve, style));
     }
+
     for curve in &preview.left_out {
         let style = CurveStyle {
             color: palette.trimmed_curve,
@@ -3961,6 +4047,7 @@ pub fn add_preview(scene: &mut Batch, palette: &ScenePalette, plane: Plane, prev
 
         scene.lines.extend(curve_lines(plane, curve, style));
     }
+
     for curve in &preview.aimed {
         let style = CurveStyle {
             color: palette.lines.hovered,
@@ -3972,6 +4059,7 @@ pub fn add_preview(scene: &mut Batch, palette: &ScenePalette, plane: Plane, prev
 
         scene.lines.extend(curve_lines(plane, curve, style));
     }
+
     for guide in &preview.guides {
         let style = CurveStyle {
             color: palette.snap,
@@ -4040,6 +4128,7 @@ pub fn add_measurement(scene: &mut Batch, palette: &ScenePalette, from: Point3, 
         pick: None,
         stroke: Stroke::Solid,
     });
+
     for position in [from, to] {
         scene.markers.push(Marker {
             position,
@@ -4083,6 +4172,7 @@ pub fn add_calibration(
         layer: Layer::Front,
         pick: None,
     });
+
     if let Some(to) = to {
         add_measurement(scene, palette, from, to);
     }
@@ -4122,6 +4212,7 @@ pub fn add_interference(scene: &mut Batch, palette: &ScenePalette, mark: &Mark) 
             [start, end] => Some((*start, *end)),
             _ => None,
         });
+
     for (start, end) in segments {
         scene.lines.push(Line {
             start,
@@ -4285,11 +4376,13 @@ impl Healths {
             let health = healths.entry(body).or_insert(Health::Sound);
             match evaluation.feature(feature.id()).map(|status| &status.state) {
                 Some(FeatureState::Failed(_)) => *health = Health::Failed,
+
                 Some(FeatureState::Outdated | FeatureState::Waiting(_)) => {
                     if *health == Health::Sound {
                         *health = Health::Outdated;
                     }
                 }
+
                 Some(
                     FeatureState::UpToDate | FeatureState::Suppressed | FeatureState::RolledBack,
                 )
@@ -4545,6 +4638,7 @@ fn drawn_bounds(
         Some(placement) => {
             Aabb::from_points(bounds.corners().map(|corner| placement.apply_point(corner)))
         }
+
         None => Some(bounds),
     }
 }
@@ -4613,8 +4707,10 @@ fn datum_points(
             let middle = datum_tools::plane_middle(document, evaluation, feature, &plane);
             datum_plane_corners(plane, middle, size).to_vec()
         }
+
         Some(DatumResult::Axis(ray)) => axis_ends(ray, Point3::ZERO, size).to_vec(),
         Some(DatumResult::Point(point)) => vec![point],
+
         Some(DatumResult::Frame(frame)) => {
             let length = size * FRAME_AXIS_SCALE;
             std::iter::once(frame.origin())
@@ -4625,6 +4721,7 @@ fn datum_points(
                 )
                 .collect()
         }
+
         None => image_tools::placed(evaluation, feature).map_or_else(
             || helix_tools::points(evaluation, feature),
             |placed| placed.corners().to_vec(),
@@ -5287,6 +5384,7 @@ mod tests {
         for index in 0..4 {
             sketch.add_line(corners[index], corners[(index + 1) % 4]);
         }
+
         sketch.add_line(Point2::new(20.0, 0.0), Point2::new(30.0, 0.0));
 
         let mut transaction = document.transaction("Add sketch");
@@ -5451,6 +5549,7 @@ mod tests {
                 "{drawn:?}"
             );
         }
+
         for drawn in editing.scene.markers() {
             assert_eq!(
                 in_front(drawn.layer),
@@ -5726,6 +5825,7 @@ mod tests {
         for point in [loose_start, loose_end] {
             assert!(hollow(&high, entity(point)), "{point:?}");
         }
+
         for point in [start, end] {
             assert!(!hollow(&high, entity(point)), "{point:?}");
         }
@@ -6164,6 +6264,7 @@ mod tests {
         for _ in 0..REPEATS {
             shapes.drawn_faceting(&sources, Context::default(), Faceting::within(0.1));
         }
+
         eprintln!("drawn_faceting: {:?} per call", started.elapsed() / REPEATS);
     }
 

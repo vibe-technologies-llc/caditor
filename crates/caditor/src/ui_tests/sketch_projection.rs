@@ -61,6 +61,7 @@ fn the_project_tool_brings_a_face_outline_into_the_sketch_and_follows_the_keyboa
 
     for line in &lines {
         let (start, end) = shown.line_endpoints(*line).unwrap();
+
         for end in [start, end] {
             assert!(
                 [0.0, 40.0].iter().any(|edge| (end.x - edge).abs() < 1e-9)
@@ -151,6 +152,7 @@ fn the_intersect_tool_draws_where_the_sketch_cuts_a_face_the_whole_body_or_a_dat
         if harness.workspace.viewport.keyboard_highlight() == Some(top) {
             break;
         }
+
         harness.key(Key::N, Modifiers::NONE);
         harness.frame();
     }
@@ -348,6 +350,7 @@ fn shift_click_or_the_palette_projects_a_whole_earlier_sketch_in_one_step() {
     for (start, end) in corners.iter().zip(corners.iter().cycle().skip(1)).skip(1) {
         outline.add_line(*start, *end);
     }
+
     outline.add_point(Point2::new(20.0, 20.0));
 
     let source = harness.add_sketch(outline);
@@ -369,6 +372,7 @@ fn shift_click_or_the_palette_projects_a_whole_earlier_sketch_in_one_step() {
             .events
             .push(egui::Event::ModifiersChanged(Modifiers::SHIFT));
         harness.frame();
+
         for pressed in [true, false] {
             harness.events.push(egui::Event::PointerButton {
                 pos: position,
@@ -378,6 +382,7 @@ fn shift_click_or_the_palette_projects_a_whole_earlier_sketch_in_one_step() {
             });
             harness.frame();
         }
+
         harness
             .events
             .push(egui::Event::ModifiersChanged(Modifiers::NONE));
@@ -453,9 +458,11 @@ fn shift_click_or_the_palette_projects_a_whole_earlier_sketch_in_one_step() {
         ) {
             break;
         }
+
         harness.key(Key::N, Modifiers::NONE);
         harness.frame();
     }
+
     run_from_palette(&mut harness, "project every curve of another sketch");
     harness.settle();
 
@@ -524,6 +531,7 @@ fn an_unlinked_projection_stays_where_it_is_while_the_rest_follow_the_face() {
             Entity::Point(at) if (at.x - 40.0).abs() < 1e-9 => {
                 Some((id, Entity::Point(Point2::new(60.0, at.y))))
             }
+
             _ => None,
         })
         .collect();
@@ -536,6 +544,7 @@ fn an_unlinked_projection_stays_where_it_is_while_the_rest_follow_the_face() {
             entity,
         });
     }
+
     harness.perform(Action::Apply(transaction.finish()));
     harness.settle();
 
@@ -602,6 +611,7 @@ fn highlight_body(harness: &mut Harness, body: FeatureId) {
         ) {
             return;
         }
+
         harness.key(Key::N, Modifiers::NONE);
         harness.frame();
     }

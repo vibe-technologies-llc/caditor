@@ -105,9 +105,11 @@ fn scaling_about_a_point_off_a_mirror_plane_moves_the_mirror_onto_new_datums() {
     let before = harness.document().features().count();
 
     run_from_palette(&mut harness, "Scale model");
+
     if let Some(draft) = harness.workspace.scale_model.as_mut() {
         draft.centre = scale_model::Centre::Datum(point);
     }
+
     harness.frame();
 
     assert!(harness.shows_containing("moves Mirror 1 (the YZ plane) onto new datums"));

@@ -305,10 +305,12 @@ impl ScriptedDialogs {
 
     fn respond(&self, directory: Option<PathBuf>, respond: Respond) {
         self.asked_in.lock().push(directory);
+
         if let Some(held) = self.held.lock().as_mut() {
             held.push(respond);
             return;
         }
+
         respond(self.reply());
     }
 }
@@ -601,6 +603,7 @@ impl Harness {
         self.text_rows.clear();
         self.text_clips.clear();
         self.text_colors.clear();
+
         for clipped in shapes {
             let ClippedShape {
                 shape, clip_rect, ..
@@ -618,6 +621,7 @@ impl Harness {
 
     fn pass(&mut self) -> Vec<ClippedShape> {
         self.time += FRAME_SECONDS;
+
         if let Some((forced, _)) = self.forced_hover
             && self
                 .events
@@ -672,34 +676,42 @@ impl Harness {
                 self.textures.apply(id, &delta);
             }
         }
+
         for id in std::mem::take(&mut output.textures_delta.free) {
             self.textures.free(id);
         }
+
         if self.painted.is_some() {
             self.painted = Some(Painted {
                 shapes: output.shapes.clone(),
                 pixels_per_point: output.pixels_per_point,
             });
         }
+
         for command in &output.platform_output.commands {
             if let egui::OutputCommand::CopyText(text) = command {
                 self.clipboard = Some(text.clone());
             }
         }
+
         if let Some(root) = output.viewport_output.get_mut(&ViewportId::ROOT) {
             self.repaint_after = root.repaint_delay;
+
             if root.commands.contains(&ViewportCommand::RequestPaste)
                 && let Some(text) = self.clipboard.clone()
             {
                 self.events.push(Event::Paste(text));
             }
+
             self.window_commands.append(&mut root.commands);
         }
+
         self.accessible_live = match output.platform_output.accesskit_update.take() {
             Some(update) => {
                 self.accessible = update.nodes;
                 true
             }
+
             None => false,
         };
         self.cursor = output.platform_output.cursor_icon;
@@ -709,10 +721,12 @@ impl Harness {
             &mut self.files,
             &mut self.workspace,
         );
+
         if self.model.is_checking_constraints() {
             self.model.finish_checking_constraints();
             self.workspace.editing.sync(&self.model);
         }
+
         self.render_image();
         self.render_thumbnail();
         self.render_preview();
@@ -743,6 +757,7 @@ impl Harness {
         };
         let pixels: Result<ReadPixels, ImageError> = match self.image_failure.take() {
             Some(error) => Err(error),
+
             None => {
                 let texel = match job.background {
                     Background::Viewport => [27, 28, 31, 255],
@@ -872,8 +887,10 @@ impl Harness {
                 self.model.poll();
                 std::thread::yield_now();
             }
+
             self.frame();
             self.frame();
+
             if !self.computing() {
                 return;
             }
@@ -893,6 +910,7 @@ impl Harness {
     fn frames_while_woken(&mut self) {
         let mut seen = self.wakes.load(Ordering::SeqCst);
         let mut quiet_since = Instant::now();
+
         while quiet_since.elapsed() < WAKELESS_QUIET {
             let wakes = self.wakes.load(Ordering::SeqCst);
 
@@ -900,6 +918,7 @@ impl Harness {
                 std::thread::sleep(Duration::from_millis(2));
                 continue;
             }
+
             seen = wakes;
             quiet_since = Instant::now();
             self.frame();
@@ -915,6 +934,7 @@ impl Harness {
             std::thread::sleep(Duration::from_millis(2));
             self.frame();
         }
+
         self.frame();
     }
 
@@ -975,6 +995,7 @@ impl Harness {
 
     fn answer_held_dialogs(&self, path: Option<PathBuf>) {
         let held = self.dialogs.held.lock().take().unwrap_or_default();
+
         for respond in held {
             respond(Ok(path.clone()));
         }
@@ -992,9 +1013,11 @@ impl Harness {
         let selection = self.workspace.viewport.selection_mut();
 
         selection.clear();
+
         for item in items {
             selection.toggle(item);
         }
+
         self.frame();
     }
 
@@ -1049,6 +1072,7 @@ impl Harness {
             .clone();
 
         self.events.push(Event::PointerMoved(rect.center()));
+
         for _ in 0..TOOLTIP_FRAMES {
             self.frame();
         }
@@ -1199,9 +1223,11 @@ impl Harness {
         self.aim_steadily(first, |harness| {
             harness.find_button_rect(name).map(|rect| rect.center())
         });
+
         for _ in 0..TOOLTIP_FRAMES {
             self.frame();
         }
+
         if !reading {
             self.context.disable_accesskit();
         }
@@ -1270,13 +1296,16 @@ impl Harness {
 
     fn focus(&mut self, focus: Focus) {
         self.workspace.panels.request_focus(focus);
+
         for _ in 0..10 {
             self.frame();
+
             if self.focused() == Some(focus.field_id()) {
                 self.let_animations_finish();
                 return;
             }
         }
+
         panic!("{focus:?} never received focus");
     }
 
@@ -1285,10 +1314,12 @@ impl Harness {
             let before = self.texts.clone();
 
             self.frame();
+
             if self.texts == before {
                 return;
             }
         }
+
         panic!("the interface kept moving");
     }
 
@@ -1370,6 +1401,7 @@ impl Harness {
             });
             self.frame();
         }
+
         self.frame();
     }
 
@@ -1462,10 +1494,12 @@ impl Harness {
     fn wheel_until_shown(&mut self, over: Pos2, label: &str, wheel: Wheel) {
         self.events.push(Event::PointerMoved(over));
         self.frame();
+
         for _ in 0..WHEEL_TRIES {
             if self.fully_shown(label) {
                 return;
             }
+
             self.events.push(Event::MouseWheel {
                 source: egui::MouseWheelSource::Unknown,
                 unit: egui::MouseWheelUnit::Point,
@@ -1475,19 +1509,23 @@ impl Harness {
             });
             self.let_animations_finish();
         }
+
         panic!("'{label}' never came into view");
     }
 
     fn tab_until_shown(&mut self, label: &str) {
         self.frame();
+
         for _ in 0..TAB_TRIES {
             if self.fully_shown(label) {
                 return;
             }
+
             std::thread::sleep(Duration::from_millis(2));
             self.key(Key::Tab, Modifiers::NONE);
             self.let_animations_finish();
         }
+
         panic!("'{label}' never came into view by Tab");
     }
 
@@ -1628,14 +1666,17 @@ impl Harness {
         self.context.memory_mut(|memory| memory.request_focus(id));
         self.frame();
         self.key(Key::A, Modifiers::COMMAND);
+
         for (index, line) in lines.iter().enumerate() {
             if index > 0 {
                 self.key(Key::Enter, Modifiers::NONE);
                 self.frame();
             }
+
             self.events.push(Event::Text((*line).to_owned()));
             self.frame();
         }
+
         self.frame();
     }
 
@@ -1725,6 +1766,7 @@ impl Harness {
             if let Some((_, node)) = self.accessible.iter().find(|(id, _)| *id == parent) {
                 hidden.extend_from_slice(node.children());
             }
+
             index += 1;
         }
         self.accessible
@@ -1788,11 +1830,13 @@ fn collect_texts(
             texts.push((shown, rect));
             rows.push(text.galley.rows.iter().map(|row| row.row.text()).collect());
         }
+
         Shape::Vec(shapes) => {
             for shape in shapes {
                 collect_texts(shape, texts, rows, colors);
             }
         }
+
         _ => {}
     }
 }
@@ -1844,13 +1888,16 @@ fn cube_stl(side: f64) -> String {
 
     for triangle in triangles {
         text.push_str("facet normal 0 0 0\nouter loop\n");
+
         for corner in triangle {
             let [x, y, z] = corners[corner];
 
             text.push_str(&format!("vertex {x} {y} {z}\n"));
         }
+
         text.push_str("endloop\nendfacet\n");
     }
+
     text.push_str("endsolid cube\n");
     text
 }
@@ -2059,6 +2106,7 @@ fn rectangle(sketch: &mut Sketch, min: Point2, max: Point2) {
         max,
         Point2::new(min.x, max.y),
     ];
+
     for (index, corner) in corners.iter().enumerate() {
         sketch.add_line(*corner, corners[(index + 1) % 4]);
     }
@@ -2169,10 +2217,12 @@ fn drag_path(harness: &mut Harness, path: &[Pos2]) {
         modifiers: Modifiers::NONE,
     });
     harness.frame();
+
     for position in path.iter().skip(1) {
         harness.events.push(Event::PointerMoved(*position));
         harness.frame();
     }
+
     harness.events.push(Event::PointerButton {
         pos: last,
         button: PointerButton::Primary,
@@ -2255,6 +2305,7 @@ fn add_parameters(harness: &mut Harness, rows: &[(&str, &str)]) -> Vec<Parameter
         ids.push(transaction.add_parameter(*name, expression));
         harness.perform(Action::Apply(transaction.finish()));
     }
+
     harness.settle();
     ids
 }
@@ -2331,6 +2382,7 @@ fn combine_nearly_touching_blocks(harness: &mut Harness) -> FeatureId {
     let mut peg = Sketch::new(Plane::XY);
 
     peg.add_circle(Point2::new(9.99999942597485, 5.000001385819298), 2.500001);
+
     for (name, outline) in [("Plate", plate), ("Peg", peg)] {
         let sketch = transaction.add_feature(format!("{name} sketch"), FeatureKind::from(outline));
 
@@ -2529,6 +2581,7 @@ fn dimensioned_line(
     let line = sketch.add_line(Point2::ZERO, end);
 
     sketch.add_constraint(direction(line))?;
+
     if let Some((from, to)) = endpoints(&sketch, line) {
         sketch.add_constraint(Constraint::Distance { from, to, value })?;
     }
@@ -2588,12 +2641,14 @@ fn drag_screen(harness: &mut Harness, from: Pos2, to: Pos2) {
         modifiers: Modifiers::NONE,
     });
     harness.frame();
+
     for step in 1..=4 {
         let position = from + (to - from) * (step as f32 / 4.0);
 
         harness.events.push(Event::PointerMoved(position));
         harness.frame();
     }
+
     harness.events.push(Event::PointerButton {
         pos: to,
         button: PointerButton::Primary,
@@ -2617,9 +2672,11 @@ fn press_without_moving(harness: &mut Harness, at: Pos2) {
         pressed: true,
         modifiers: Modifiers::NONE,
     });
+
     for _ in 0..HELD_PRESS_FRAMES {
         harness.frame();
     }
+
     harness.events.push(Event::PointerButton {
         pos: at,
         button: PointerButton::Primary,
@@ -2654,26 +2711,31 @@ fn open_combo(harness: &mut Harness, caption: &str) {
     if harness.computing() {
         harness.settle();
     }
+
     if harness.accessible.is_empty() {
         harness.context.enable_accesskit();
         harness.frame();
     }
+
     harness.hold_still();
 
     let mut center = combo_centre(harness, caption);
 
     harness.events.push(Event::PointerMoved(center));
     harness.hold_still();
+
     for _ in 0..STILL_FRAMES {
         let settled = combo_centre(harness, caption);
 
         if settled == center {
             break;
         }
+
         center = settled;
         harness.events.push(Event::PointerMoved(center));
         harness.hold_still();
     }
+
     harness.click_screen(center);
     harness.show_new_windows();
     harness.frame();
@@ -2788,6 +2850,7 @@ fn drag_in_sketch(harness: &mut Harness, from: Pos2, to: Point2) {
         modifiers: Modifiers::NONE,
     });
     harness.frame();
+
     for step in 1..=4 {
         let target = harness.on_screen(to);
         let position = from + (target - from) * (step as f32 / 4.0);
@@ -2795,6 +2858,7 @@ fn drag_in_sketch(harness: &mut Harness, from: Pos2, to: Point2) {
         harness.events.push(Event::PointerMoved(position));
         harness.frame();
     }
+
     harness.events.push(Event::PointerButton {
         pos: harness.on_screen(to),
         button: PointerButton::Primary,
@@ -2902,6 +2966,7 @@ fn click_with(harness: &mut Harness, label: &str, modifiers: Modifiers) {
     harness.events.push(Event::ModifiersChanged(modifiers));
     harness.events.push(Event::PointerMoved(position));
     harness.frame();
+
     for pressed in [true, false] {
         harness.events.push(Event::PointerButton {
             pos: position,
@@ -2911,6 +2976,7 @@ fn click_with(harness: &mut Harness, label: &str, modifiers: Modifiers) {
         });
         harness.frame();
     }
+
     harness
         .events
         .push(Event::ModifiersChanged(Modifiers::NONE));
@@ -2927,12 +2993,14 @@ fn hold_drag(harness: &mut Harness, from: Pos2, to: Pos2) {
         modifiers: Modifiers::NONE,
     });
     harness.frame();
+
     for step in 1..=6 {
         let position = from + (to - from) * (step as f32 / 6.0);
 
         harness.events.push(Event::PointerMoved(position));
         harness.frame();
     }
+
     harness.frame();
 }
 
@@ -3002,6 +3070,7 @@ fn scroll_in_view(harness: &mut Harness, delta: egui::Vec2) {
         phase: egui::TouchPhase::Move,
         modifiers: harness.held,
     });
+
     for _ in 0..8 {
         harness.frame();
     }
@@ -3028,6 +3097,7 @@ fn open_extrude(harness: &Harness, feature: FeatureId) -> caditor_document::Extr
         .unwrap()
     {
         caditor_document::SolidFeature::Extrude(extrude) => extrude.clone(),
+
         caditor_document::SolidFeature::Revolve(_) | caditor_document::SolidFeature::Sweep(_) => {
             panic!("the feature is a revolve")
         }

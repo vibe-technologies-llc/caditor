@@ -79,6 +79,7 @@ impl SketchSummary {
                 beyond: 0,
                 problem: Some(error.fix.map_or(Focus::Feature(feature), Focus::from)),
             },
+
             Some(FeatureState::UpToDate) => {
                 let solution = up_to_date_solution(evaluation, feature);
                 Self {
@@ -96,6 +97,7 @@ impl SketchSummary {
                     problem: None,
                 }
             }
+
             Some(FeatureState::Outdated | FeatureState::Waiting(_)) | None => Self {
                 status: SketchStatus::NotSolved,
                 redundant: 0,
@@ -226,6 +228,7 @@ impl SketchSummary {
             SketchStatus::NotSolved | SketchStatus::Suppressed | SketchStatus::RolledBack => {
                 Tone::Neutral
             }
+
             SketchStatus::FullyConstrained => Tone::Success,
             SketchStatus::Free(_) => Tone::Info,
             SketchStatus::Conflicting | SketchStatus::Failed => Tone::Error,
@@ -310,6 +313,7 @@ impl Count {
             Pills::Full => {
                 widgets::glyph_pill(ui, self.tone, self.tone.icon(), self.words.clone(), role)
             }
+
             Pills::Counts => widgets::count_pill(ui, self.tone, self.glyph, self.amount, role),
         };
         let hover = match (pills, self.act) {

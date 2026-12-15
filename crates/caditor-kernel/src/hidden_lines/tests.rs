@@ -92,6 +92,7 @@ fn assert_close(found: f64, wanted: f64, what: &str) {
 
 fn edge_totals(solid: &Solid, lines: &HiddenLines, view: &HiddenLineView) {
     let frame = view.frame();
+
     for (id, edge) in solid.edges() {
         let pieces: Vec<&ViewPiece> = lines
             .pieces
@@ -146,6 +147,7 @@ fn a_block_seen_along_its_hole_shows_the_top_and_hides_the_bottom() {
         40.0 + TAU * 2.5,
         "the bottom rectangle and rim",
     );
+
     for piece in edges(&lines) {
         if let Curve2::Circle(circle) = &piece.curve {
             assert_close(circle.radius(), 2.5, "the rim stays a circle");
@@ -153,6 +155,7 @@ fn a_block_seen_along_its_hole_shows_the_top_and_hides_the_bottom() {
             assert!(piece.exact);
         }
     }
+
     edge_totals(&solid, &lines, &view);
 }
 
@@ -224,6 +227,7 @@ fn a_cylinder_seen_side_on_has_two_silhouette_lines() {
             "a silhouette's distance from the axis",
         );
     }
+
     assert_close(
         total(edges(&lines), Visibility::Hidden) + total(edges(&lines), Visibility::Visible),
         24.0 + 5.0,
@@ -392,6 +396,7 @@ fn a_torus_seen_side_on_hides_the_inner_half_of_its_tube_circles() {
         2.0 * 12.0 + TAU * 2.0,
         "two lines and two outer half circles",
     );
+
     for piece in &outline {
         if piece.visibility == Visibility::Visible {
             assert!(
@@ -468,6 +473,7 @@ fn a_cone_seen_side_on_has_silhouette_rulings_to_its_apex() {
     let outline = silhouettes(&lines);
 
     assert_eq!(outline.len(), 2);
+
     for piece in &outline {
         assert_eq!(piece.visibility, Visibility::Visible);
 
@@ -619,6 +625,7 @@ fn an_extruded_spline_has_traced_free_ruling_silhouettes_on_its_arch() {
 
         assert_close(piece.length(), 5.0, "a ruling of the extrusion");
     }
+
     edge_totals(&solid, &lines, &view);
 }
 
@@ -727,6 +734,7 @@ fn a_surface_of_revolution_is_traced_by_its_widest_profile() {
 
     for piece in &seen {
         assert!(!piece.exact);
+
         for step in 0..=32 {
             widest = widest.max(
                 piece
@@ -815,6 +823,7 @@ fn the_lines_of_a_turned_body_are_the_same_as_those_of_a_turned_view() {
                 <= 1e-4
         );
     }
+
     edge_totals(&solid, &straight, &view);
     edge_totals(&turned, &matched, &turned_view);
 }
@@ -972,6 +981,7 @@ fn track_verdicts_agree_with_a_fine_mesh(name: &str, solid: &Solid, view: &Hidde
 
     for track in &tracks {
         let ends = piece_ends(track, plane);
+
         for pair in ends.windows(2) {
             let range = Interval::new(pair[0], pair[1]).unwrap();
             let start = plane.to_local(track.curve.point(range.start()));
@@ -1022,6 +1032,7 @@ fn track_verdicts_agree_with_a_fine_mesh(name: &str, solid: &Solid, view: &Hidde
 fn verdicts_agree_with_rays_cast_at_a_fine_mesh() {
     let oblique =
         HiddenLineView::new(Vector3::new(0.35, 0.8, -0.5).normalize(), Vector3::Z).unwrap();
+
     for (name, solid) in crate::fixtures::every_solid() {
         for view in [oblique, tilted_from_axis(70.0), from_front()] {
             track_verdicts_agree_with_a_fine_mesh(name, &solid, &view);
@@ -1271,6 +1282,7 @@ fn ring_pinched_at_one_corner(order: [usize; 4]) -> Solid {
         if position > 0 {
             fixture.next_shell();
         }
+
         add_cuboid(
             &mut fixture,
             Point3::new(x0, y0, z0),
@@ -1453,6 +1465,7 @@ fn a_pin_through_a_block_crosses_its_front_face_in_seen_lines_and_its_back_face_
             "the pin meets the back face in a hidden line behind it",
         );
     }
+
     assert_close(
         total(crossing.iter().copied(), Visibility::Visible),
         20.0,
@@ -1664,6 +1677,7 @@ fn a_bump_between_the_nodes_of_the_grid_on_a_spline_sheet_draws_its_closed_outli
             assert!(point.distance(bump) < 2.0, "{point:?} is not on the bump");
         }
     }
+
     edge_totals(&solid, &lines, &view);
 }
 
@@ -1797,6 +1811,7 @@ fn a_turned_dip_between_the_rows_of_the_grid_draws_its_closed_outline() {
             assert!(point.distance(back) < 0.5, "{point:?} is not at the dip");
         }
     }
+
     edge_totals(&solid, &lines, &view);
 }
 

@@ -15,10 +15,12 @@ fn dimension_line(harness: &mut Harness, scales: bool, typed: &str) -> (f64, f64
     let feature = edit_free_sketch(harness, sketch);
 
     harness.settle();
+
     if scales {
         run_from_palette(harness, SCALE_FIRST);
         harness.frame();
     }
+
     harness.select([Pickable::SketchEntity {
         feature,
         entity: line,

@@ -47,9 +47,11 @@ pub fn leave_out(model: &Model, feature: &Feature, shell: &Shell, index: usize) 
         None => {
             changed.open.remove(index);
         }
+
         Some(own) if own < changed.faces.len() => {
             changed.faces.remove(own);
         }
+
         Some(_) => {}
     }
     feature_fields::applied(&feature.name, change(model, feature.id(), changed))
@@ -153,6 +155,7 @@ fn faces_row(ui: &mut Ui, row: &FacesRow<'_>, cache: &mut RowCache, actions: &mu
         } else {
             ui.label(&listed.summary);
         }
+
         for (index, text) in listed.rows.iter().take(shell.open.len()).enumerate() {
             let text = widgets::muted(text, ui);
             let row = widgets::removable_row_hovered(ui, text, "Close this face");
@@ -168,6 +171,7 @@ fn faces_row(ui: &mut Ui, row: &FacesRow<'_>, cache: &mut RowCache, actions: &mu
                     })
                     .unwrap_or_default();
             }
+
             if row.removed {
                 actions.push(leave_out(model, feature, shell, index));
             }
@@ -184,15 +188,19 @@ fn faces_row(ui: &mut Ui, row: &FacesRow<'_>, cache: &mut RowCache, actions: &mu
                 if let Some(transaction) = shell_tools::with_selected_faces(model, id, selection) {
                     actions.push(Action::Apply(transaction));
                 }
+
                 actions.push(Action::Editing(EditingCommand::OpenSolid(id)));
             }
+
             Some(ListChoosing::Stop) => actions.push(Action::Editing(EditingCommand::CloseSolid)),
             None => {}
         }
     });
+
     if !previewed.is_empty() {
         cache.preview(previewed);
     }
+
     ui.end_row();
 }
 
@@ -248,8 +256,10 @@ fn own_thickness_list(ui: &mut Ui, row: &FacesRow<'_>, actions: &mut Vec<Action>
 
         let slot = (id, Slot::ShellOwnThickness);
         let stop = feature_fields::STOP_CHOOSING;
+
         if !feature_fields::choosing_prompt(ui, model, slot, stop, actions) {
             let add = widgets::small_button(ui, icons::ADD, ADD_OWN_THICKNESS);
+
             if ui.add(add).on_hover_text(ADD_OWN_THICKNESS_HOVER).clicked() {
                 actions.push(Action::Editing(EditingCommand::Pick(Picking::new(
                     id,
@@ -277,6 +287,7 @@ fn own_thickness_rows(
     } = *row;
     let id = feature.id();
     let evaluation = model.evaluation();
+
     for (index, entry) in shell.faces.iter().enumerate() {
         let caption = described.get(index).map_or(GONE, String::as_str);
         let owned_as = own_thickness_caption(index);
@@ -305,6 +316,7 @@ fn own_thickness_rows(
         );
 
         actions.extend(value.drafting.into_actions(id));
+
         if value.hovered && opened {
             let previewed = bodies::input(evaluation, id)
                 .map(|input| {
@@ -318,12 +330,14 @@ fn own_thickness_rows(
 
             cache.preview(previewed);
         }
+
         if value.removed {
             let mut changed = shell.clone();
 
             if index < changed.faces.len() {
                 changed.faces.remove(index);
             }
+
             actions.push(feature_fields::applied(
                 &feature.name,
                 change(model, id, changed),

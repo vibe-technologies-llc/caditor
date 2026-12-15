@@ -142,6 +142,7 @@ impl Judging<'_> {
             #[cfg(test)]
             unsettled_count(self.ctx).fetch_sub(1, Ordering::SeqCst);
         }
+
         self.ctx
             .data_mut(|data| data.insert_temp(self.id(), asked.clone()));
         asked

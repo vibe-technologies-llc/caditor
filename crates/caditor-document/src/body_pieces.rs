@@ -26,6 +26,7 @@ const BODY_EDGES_DRAWER: u32 = 0;
 pub(crate) fn source_piece_key(source: FeatureId) -> PieceKey {
     match u32::try_from(source.raw()) {
         Ok(raw) if raw < PIECE_SOURCE_KEYS => PieceKey::from_raw(raw),
+
         _ => {
             let digest = blake3::hash(&source.raw().to_le_bytes());
             let [a, b, c, d, ..] = *digest.as_bytes();
@@ -246,6 +247,7 @@ impl PieceStandIns {
                 .into_iter()
                 .filter(|joined| !removed.contains(joined))
                 .min_by_key(|joined| kept.standing_for(*joined));
+
             if let Some(carrier) = carrier
                 && stood_for < kept.standing_for(carrier)
             {
@@ -390,6 +392,7 @@ pub(crate) fn separated(
 
         pieces.push((body, lump));
     }
+
     pieces.sort_by_key(|(body, _)| *body);
 
     if pieces.windows(2).any(|pair| match pair {
@@ -407,10 +410,12 @@ fn piece_keys(curves: &[u64]) -> Option<Vec<PieceKey>> {
     let mut ranks: BTreeMap<u32, u32> = BTreeMap::new();
 
     order.sort_by_key(|index| curves.get(*index));
+
     for index in order {
         let curve = *curves.get(index)?;
         let key = match PieceKey::of_entity(EntityId::from_raw(curve)) {
             Some(key) => key,
+
             None => {
                 let rank = ranks.entry(drawer_of(curve)).or_default();
                 let key = PieceKey::drawn_by(drawer_of(curve), *rank)?;
@@ -524,9 +529,11 @@ impl PiecesCause {
                 "Two separate pieces of {feature} are drawn by the same curves, so they cannot be \
                  told apart as bodies."
             ),
+
             Self::TooLarge { feature } => {
                 format!("The pieces of {feature} cannot each become a body in a model this large.")
             }
+
             Self::Apart { feature } => {
                 format!("The separate pieces of {feature} could not be taken apart.")
             }
@@ -538,7 +545,9 @@ impl PiecesCause {
             Self::Untold { .. } => {
                 "Draw each piece with a curve of its own, or keep the pieces one body.".to_owned()
             }
+
             Self::TooLarge { .. } => "Keep the pieces one body.".to_owned(),
+
             Self::Apart { .. } => {
                 "Keep the pieces one body, or change the sketch slightly.".to_owned()
             }

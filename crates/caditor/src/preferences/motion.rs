@@ -50,6 +50,7 @@ pub fn navigation(ui: &mut Ui, shown: &Shown<'_>, command: &mut Option<Preferenc
                     projection_description(projection),
                 )
             });
+
             if let Some(projection) = choice(ui, &options, navigation.projection) {
                 change(command, PreferenceChange::Projection(projection));
             }
@@ -68,6 +69,7 @@ pub fn navigation(ui: &mut Ui, shown: &Shown<'_>, command: &mut Option<Preferenc
     section(ui, shown, Section::Input, None, |ui| {
         widgets::property(ui, "Input mode", |ui| {
             let options = InputMode::ALL.map(|mode| (mode, mode.label(), mode.description()));
+
             if let Some(mode) = choice(ui, &options, navigation.input_mode) {
                 change(command, PreferenceChange::InputMode(mode));
             }

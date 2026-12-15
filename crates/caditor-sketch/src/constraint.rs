@@ -157,6 +157,7 @@ impl Constraint {
             Self::HorizontalPoints(point, target) | Self::VerticalPoints(point, target) => {
                 return distinct(std::iter::once(*point).chain(target.entities()));
             }
+
             Self::OnDirection {
                 point,
                 through,
@@ -169,9 +170,11 @@ impl Constraint {
                         .chain([*line]),
                 );
             }
+
             Self::Centroid { point, corners } => {
                 return distinct(std::iter::once(*point).chain(corners.iter().copied()));
             }
+
             _ => {}
         }
         match *self {
@@ -270,6 +273,7 @@ impl Constraint {
     pub fn check_dimension_value(&self, value: f64) -> Result<(), DimensionError> {
         match self {
             _ if !value.is_finite() => Err(DimensionError::NotFinite),
+
             Self::Distance { .. }
             | Self::HorizontalDistance { .. }
             | Self::VerticalDistance { .. }
@@ -277,20 +281,25 @@ impl Constraint {
             {
                 Err(DimensionError::Negative)
             }
+
             Self::Radius { .. } | Self::MajorRadius { .. } | Self::MinorRadius { .. }
                 if value <= 0.0 =>
             {
                 Err(DimensionError::NotPositive)
             }
+
             Self::Diameter { .. } if value <= 0.0 => Err(DimensionError::DiameterNotPositive),
             Self::AxisDiameter { .. } if value < 0.0 => Err(DimensionError::Negative),
             Self::ArcLength { .. } if value <= 0.0 => Err(DimensionError::ArcLengthNotPositive),
+
             Self::Sweep { .. } if value <= 0.0 || value >= FULL_TURN_DEGREES => {
                 Err(DimensionError::SweepOutsideTurn)
             }
+
             Self::Rho { .. } if !SplineKind::rho_is_valid(value) => {
                 Err(DimensionError::RhoOutOfRange)
             }
+
             Self::Angle { .. } | Self::Sweep { .. } | Self::Rho { .. } => Ok(()),
             _ if self.dimension().is_some() && value > MAX_LENGTH => Err(DimensionError::TooLong),
             _ => Ok(()),
@@ -374,10 +383,12 @@ impl Constraint {
                 ellipse: entity, ..
             }
             | Self::Rho { conic: entity, .. } => *entity = swap(*entity),
+
             Self::HorizontalPoints(point, target) | Self::VerticalPoints(point, target) => {
                 *point = swap(*point);
                 target.map_entities(&swap);
             }
+
             Self::OnDirection {
                 point,
                 through,
@@ -388,12 +399,15 @@ impl Constraint {
                 through.map_entities(&swap);
                 *line = swap(*line);
             }
+
             Self::Centroid { point, corners } => {
                 *point = swap(*point);
+
                 for corner in corners {
                     *corner = swap(*corner);
                 }
             }
+
             Self::Coincident(a, b)
             | Self::Parallel(a, b)
             | Self::Perpendicular(a, b)
@@ -418,6 +432,7 @@ impl Constraint {
                 *a = swap(*a);
                 *b = swap(*b);
             }
+
             Self::Symmetric {
                 first,
                 second,

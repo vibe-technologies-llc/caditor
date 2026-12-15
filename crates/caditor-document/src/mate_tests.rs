@@ -61,6 +61,7 @@ fn face(solid: &Solid, normal: Vector3, at: Point3) -> FaceReference {
                 (outward - normal).length() < 1e-9
                     && (plane.frame().origin() - at).dot(normal).abs() < 1e-9
             }
+
             _ => false,
         })
         .unwrap();

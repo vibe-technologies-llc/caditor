@@ -79,6 +79,7 @@ impl FrameLimit {
         match key {
             "display" => Some(Self::Display),
             "unlimited" => Some(Self::Unlimited),
+
             _ => {
                 let asked = key
                     .trim()
@@ -115,6 +116,7 @@ impl FrameLimit {
                          not known here, so nothing limits it"
                     .to_owned(),
             },
+
             Self::Unlimited => {
                 "Draw as often as possible while the view moves; with vsync on, the display still \
                  sets the pace"
@@ -158,6 +160,7 @@ impl CurveQuality {
                 "Fewer, larger facets on round faces and edges: quicker to prepare after an edit \
                  and lighter on memory for very large models"
             }
+
             Self::Smooth => {
                 "Round faces and edges drawn with fine facets, so holes, fillets and revolved \
                  bodies look round"
@@ -207,10 +210,12 @@ fn adapter_hover(adapter: AdapterPreference) -> &'static str {
             "Choose by the computer: the most powerful graphics card on a desktop, the \
              integrated graphics on a laptop or when caditor cannot tell"
         }
+
         AdapterPreference::PowerSaving => {
             "Prefer the integrated graphics when the computer has a choice: cooler, quieter and \
              kinder to a battery"
         }
+
         AdapterPreference::Performance => {
             "Prefer the most powerful graphics card: smoother with very large models, and \
              warmer"
@@ -269,6 +274,7 @@ pub fn shading_label(shading: Shading) -> &'static str {
 fn shading_hover(shading: Shading) -> &'static str {
     match shading {
         Shading::Standard => "A key light and a headlight: even shading that is quickest to draw",
+
         Shading::Enhanced => {
             "Light from the sky and the ground, a key and a fill light, crisper highlights and a \
              soft rim, so the shape of curved faces reads more clearly"
@@ -399,9 +405,11 @@ impl Hardware {
                 if adapter.vsync { "on" } else { "off" }
             ));
         }
+
         if let Some(rate) = usable_rate(self.refresh_rate) {
             lines.push(format!("Display: {rate:.0} Hz"));
         }
+
         lines.push(format!(
             "Adapter choice: {}",
             adapter_label(graphics.adapter)
@@ -485,6 +493,7 @@ fn display(
                     );
 
                 widgets::tie_to_caption(ui, &response);
+
                 if response.changed() {
                     preferences::change(command, PreferenceChange::Vsync(vsync));
                 }
@@ -502,12 +511,14 @@ fn display(
                             )
                             .on_hover_text(mode.hover(hardware.refresh_rate))
                             .clicked();
+
                             if chosen && !current.same_mode(mode) {
                                 preferences::change(command, PreferenceChange::FrameLimit(mode));
                             }
                         }
                     });
             });
+
             if let Some(current) = graphics.frame_limit.rate() {
                 widgets::property(ui, "Frames a second", |ui| {
                     let mut rate = current;
@@ -566,12 +577,14 @@ fn quality(
                 .iter()
                 .position(|msaa| *msaa == graphics.msaa)
                 .unwrap_or(usize::MAX);
+
             if let Some(msaa) = widgets::segmented_with(ui, &segments, selected)
                 .and_then(|index| Msaa::ALL.get(index).copied())
             {
                 preferences::change(command, PreferenceChange::Msaa(msaa));
             }
         });
+
         if let Some(used) = fallback {
             ui.label("");
             widgets::callout(ui, Tone::Info, |ui| {
@@ -583,15 +596,18 @@ fn quality(
             });
             ui.end_row();
         }
+
         widgets::property(ui, "Shading", |ui| {
             let options = Shading::ALL
                 .map(|shading| (shading, shading_label(shading), shading_hover(shading)));
+
             if let Some(shading) = preferences::choice(ui, &options, graphics.shading) {
                 preferences::change(command, PreferenceChange::Shading(shading));
             }
         });
         widgets::property(ui, "Curve smoothness", |ui| {
             let options = CurveQuality::ALL.map(|curves| (curves, curves.label(), curves.hover()));
+
             if let Some(curves) = preferences::choice(ui, &options, graphics.curves) {
                 preferences::change(command, PreferenceChange::CurveQuality(curves));
             }
@@ -618,38 +634,46 @@ fn adapter(
             widgets::property(ui, "Prefer", |ui| {
                 let options = AdapterPreference::ALL
                     .map(|adapter| (adapter, adapter_label(adapter), adapter_hover(adapter)));
+
                 if let Some(adapter) = preferences::choice(ui, &options, graphics.adapter) {
                     preferences::change(command, PreferenceChange::Adapter(adapter));
                 }
             });
+
             if graphics.adapter == AdapterPreference::Auto {
                 ui.label("");
                 ui.add(Label::new(widgets::muted(auto_summary(Machine::detect()), ui)).wrap());
                 ui.end_row();
             }
+
             match &hardware.adapter {
                 Some(adapter) => {
                     widgets::property(ui, "Adapter", |ui| {
                         ui.add(Label::new(adapter.adapter.as_str()).wrap());
                     });
                     widgets::property(ui, "Backend", |ui| ui.label(adapter.backend.as_str()));
+
                     if !adapter.driver.is_empty() {
                         widgets::property(ui, "Driver", |ui| {
                             ui.add(Label::new(adapter.driver.as_str()).wrap());
                         });
                     }
                 }
+
                 None => {
                     widgets::property(ui, "Adapter", |ui| {
                         ui.label(widgets::muted("Not drawing yet", ui));
                     });
                 }
             }
+
             if let Some(rate) = usable_rate(hardware.refresh_rate) {
                 widgets::property(ui, "Display", |ui| ui.label(format!("{rate:.0} Hz")));
             }
+
             widgets::property(ui, "Details", |ui| {
                 let button = widgets::small_button(ui, icons::COPY_PATH, COPY_DETAILS);
+
                 if ui
                     .add(button)
                     .on_hover_text("Copy the adapter, driver and settings in use")

@@ -246,6 +246,7 @@ impl Assistant {
             Backend::Api(provider) => {
                 !provider.requires_key() || self.key_source(provider).is_available()
             }
+
             Backend::Cli(tool) => self.cli_state(tool).is_available(),
         }
     }
@@ -258,6 +259,7 @@ impl Assistant {
         if !self.keys_requested {
             self.start_loading_keys();
         }
+
         if !self.clis_requested {
             self.refresh_clis(prefs);
         }
@@ -265,6 +267,7 @@ impl Assistant {
 
     pub fn toggle(&mut self, prefs: &AssistantPreferences) {
         self.open = !self.open;
+
         if self.open {
             self.focus_composer = true;
             self.ensure_loaded(prefs);
@@ -274,6 +277,7 @@ impl Assistant {
     pub fn cancel(&mut self) {
         if let Some(active) = self.active_turn.take() {
             active.cancel.store(true, Ordering::Release);
+
             if let Some(entry) = self
                 .entries
                 .iter_mut()
@@ -285,8 +289,10 @@ impl Assistant {
                 entry.text = "Stopped.".to_owned();
             }
         }
+
         self.status = AssistantStatus::Idle;
         self.pending_snapshot = None;
+
         if let Some(save) = self.pending_save.take() {
             let _ = save.reply.send(Err(SaveFailure::WriterStopped));
         }
@@ -303,6 +309,7 @@ impl Assistant {
 
     pub fn note_model_session(&mut self, model: &Model) {
         let session = model.session();
+
         if self
             .observed_session
             .replace(session)
@@ -332,22 +339,27 @@ impl Assistant {
                 self.ensure_loaded(prefs);
                 actions.push(Action::Preferences(PreferencesCommand::Show));
             }
+
             AssistantCommand::SelectBackend(backend) => {
                 actions.push(Action::Preferences(PreferencesCommand::Change(
                     PreferenceChange::AssistantBackend(backend),
                 )));
             }
+
             AssistantCommand::SetModel(provider, model) => {
                 actions.push(Action::Preferences(PreferencesCommand::Change(
                     PreferenceChange::AssistantModel(provider, model),
                 )));
             }
+
             AssistantCommand::SendPrompt(prompt) => {
                 self.start_turn(prompt, prefs);
             }
+
             AssistantCommand::Cancel => {
                 self.cancel();
             }
+
             AssistantCommand::ClearChat => {
                 self.cancel();
                 self.entries.clear();
@@ -355,17 +367,21 @@ impl Assistant {
                 self.cli_sessions.clear();
                 self.last_prompt = None;
             }
+
             AssistantCommand::RetryLast => {
                 if let Some(prompt) = self.last_prompt.clone() {
                     self.start_turn(prompt, prefs);
                 }
             }
+
             AssistantCommand::SaveApiKey(provider, raw) => {
                 self.spawn_save_key(provider, ApiKey::new(raw));
             }
+
             AssistantCommand::ClearApiKey(provider) => {
                 self.spawn_clear_key(provider);
             }
+
             AssistantCommand::RefreshClis => {
                 self.refresh_clis(prefs);
             }
@@ -384,9 +400,11 @@ impl Assistant {
 
         self.drain_events(&mut drained);
         actions.extend(drained);
+
         for outcome in model.take_save_outcomes() {
             self.observe_save_outcome(outcome);
         }
+
         self.drain_bridge(model, actions);
         self.fulfill_pending_snapshot(model);
     }
@@ -408,6 +426,7 @@ impl Assistant {
                     }));
                 }
             }
+
             crate::model::SaveOutcome::ChangedOnDisk { path } if path == pending.target => {
                 if let Some(save) = self.pending_save.take() {
                     let _ = save.reply.send(Err(SaveFailure::ChangedOnDisk {
@@ -415,6 +434,7 @@ impl Assistant {
                     }));
                 }
             }
+
             crate::model::SaveOutcome::Failed { path, error } if path == pending.target => {
                 if let Some(save) = self.pending_save.take() {
                     let _ = save.reply.send(Err(SaveFailure::Writing {
@@ -423,6 +443,7 @@ impl Assistant {
                     }));
                 }
             }
+
             _ => {}
         }
     }
@@ -476,6 +497,7 @@ impl Assistant {
                         source,
                         Some(Notice::success(format!("Saved the {provider} API key."))),
                     ),
+
                     Err(error) => {
                         let (existing, existing_source) = store.load(provider);
                         (
@@ -576,6 +598,7 @@ impl Assistant {
         if prompt.is_empty() || self.is_busy() {
             return;
         }
+
         self.ensure_loaded(prefs);
         self.last_prompt = Some(prompt.clone());
 
@@ -652,10 +675,12 @@ impl Assistant {
                             wake_worker: &*wake_worker,
                         });
                     });
+
                 if spawned.is_err() {
                     self.fail_turn_immediately(assistant_id, AssistantFailure::ThreadUnavailable);
                 }
             }
+
             Backend::Cli(tool) => {
                 let cli = Arc::clone(&self.services.cli);
                 let override_path = prefs.cli_program(tool).to_owned();
@@ -683,6 +708,7 @@ impl Assistant {
                             wake_worker: &*wake_worker,
                         });
                     });
+
                 if spawned.is_err() {
                     self.fail_turn_immediately(assistant_id, AssistantFailure::ThreadUnavailable);
                 }
@@ -694,6 +720,7 @@ impl Assistant {
         if let Some(entry) = self.entries.iter_mut().find(|entry| entry.id == entry_id) {
             entry.failure = Some(failure);
         }
+
         self.active_turn = None;
         self.status = AssistantStatus::Idle;
     }
@@ -712,6 +739,7 @@ impl Assistant {
                         );
                     }
                 }
+
                 WorkerEvent::KeyUpdated {
                     provider,
                     key,
@@ -719,10 +747,12 @@ impl Assistant {
                     notice,
                 } => {
                     self.keys.insert(provider, (key, source));
+
                     if let Some(notice) = notice {
                         actions.push(Action::Inform(notice));
                     }
                 }
+
                 WorkerEvent::ClisDiscovered {
                     generation,
                     discovered,
@@ -731,6 +761,7 @@ impl Assistant {
                         self.clis = discovered;
                     }
                 }
+
                 WorkerEvent::TextDelta { turn_id, chunk } => {
                     let Some(active) = &self.active_turn else {
                         continue;
@@ -739,7 +770,9 @@ impl Assistant {
                     if active.id != turn_id {
                         continue;
                     }
+
                     self.status = AssistantStatus::Thinking;
+
                     if let Some(entry) = self
                         .entries
                         .iter_mut()
@@ -748,6 +781,7 @@ impl Assistant {
                         entry.text.push_str(&chunk);
                     }
                 }
+
                 WorkerEvent::Executor { turn_id, event } => {
                     let Some(active) = &self.active_turn else {
                         continue;
@@ -772,6 +806,7 @@ impl Assistant {
                                 title: title.clone(),
                                 progress: None,
                             };
+
                             if let Some(entry) = entry {
                                 entry.tools.push(ToolActivity {
                                     id,
@@ -785,6 +820,7 @@ impl Assistant {
                                 });
                             }
                         }
+
                         ExecutorEvent::Progress { id, progress } => {
                             if let AssistantStatus::RunningTool {
                                 progress: active_progress,
@@ -793,6 +829,7 @@ impl Assistant {
                             {
                                 *active_progress = Some(progress.clone());
                             }
+
                             if let Some(entry) = entry
                                 && let Some(tool) =
                                     entry.tools.iter_mut().find(|tool| tool.id == id)
@@ -800,6 +837,7 @@ impl Assistant {
                                 tool.progress = Some(progress);
                             }
                         }
+
                         ExecutorEvent::Finished {
                             id,
                             succeeded,
@@ -807,6 +845,7 @@ impl Assistant {
                             preview,
                         } => {
                             self.status = AssistantStatus::Thinking;
+
                             if let Some(entry) = entry
                                 && let Some(tool) =
                                     entry.tools.iter_mut().find(|tool| tool.id == id)
@@ -823,6 +862,7 @@ impl Assistant {
                         }
                     }
                 }
+
                 WorkerEvent::TurnFinished {
                     turn_id,
                     history,
@@ -841,12 +881,15 @@ impl Assistant {
 
                     self.active_turn = None;
                     self.status = AssistantStatus::Idle;
+
                     if !history.is_empty() {
                         self.api_history = history;
                     }
+
                     if let Some(session_id) = cli_session {
                         self.cli_sessions.insert(CliTool::ClaudeCode, session_id);
                     }
+
                     if let Some(failure) = failure
                         && let Some(entry) =
                             self.entries.iter_mut().find(|entry| entry.id == entry_id)
@@ -864,6 +907,7 @@ impl Assistant {
                 BridgeRequest::Snapshot { reply } => {
                     self.pending_snapshot = Some(reply);
                 }
+
                 BridgeRequest::Commit {
                     expected_session,
                     expected_revision,
@@ -875,16 +919,19 @@ impl Assistant {
 
                         continue;
                     }
+
                     if model.revision() != expected_revision {
                         let _ = reply.send(CommitOutcome::Stale);
 
                         continue;
                     }
+
                     for change in changes {
                         match change {
                             Change::Apply(transaction) => {
                                 actions.push_back(Action::Apply(transaction));
                             }
+
                             Change::Undo => actions.push_back(Action::Undo),
                             Change::Redo => actions.push_back(Action::Redo),
                         }
@@ -892,6 +939,7 @@ impl Assistant {
 
                     let _ = reply.send(CommitOutcome::Applied);
                 }
+
                 BridgeRequest::Save {
                     expected_session,
                     path,
@@ -905,6 +953,7 @@ impl Assistant {
 
                     let target = match path.or_else(|| model.path().map(PathBuf::from)) {
                         Some(target) => target,
+
                         None => {
                             let _ = reply.send(Err(SaveFailure::NoFilePath));
 
@@ -1024,6 +1073,7 @@ fn run_api_turn(params: ApiTurnParams<'_>) {
                 text: turn.text,
                 tool_calls: turn.tool_calls,
             });
+
             if calls.is_empty() {
                 return Ok(());
             }
@@ -1040,12 +1090,14 @@ fn run_api_turn(params: ApiTurnParams<'_>) {
 
                 results.push(result);
             }
+
             history.push(Message::ToolResults(results));
         }
         Err(AssistantFailure::StepLimitReached)
     }));
 
     drop(executor);
+
     if let Some(handle) = forwarder {
         let _ = handle.join();
     }
@@ -1104,6 +1156,7 @@ fn run_cli_turn(params: CliWorkerParams<'_>) {
         Some(CliState::Found(path)) => path,
         _ => match cli.discover(tool, &override_path) {
             CliState::Found(path) => path,
+
             CliState::Missing { expected } => {
                 let _ = tx.send(WorkerEvent::TurnFinished {
                     turn_id,
@@ -1118,6 +1171,7 @@ fn run_cli_turn(params: CliWorkerParams<'_>) {
                 wake_worker();
                 return;
             }
+
             CliState::Checking => {
                 let _ = tx.send(WorkerEvent::TurnFinished {
                     turn_id,
@@ -1150,8 +1204,10 @@ fn run_cli_turn(params: CliWorkerParams<'_>) {
     let executor = Arc::new(LiveMcpExecutor::new(bridge_tx, exec_tx, wake_exec, folders));
     let mut bridge = match start_bridge_for_cli(Arc::clone(&executor)) {
         Ok(bridge) => bridge,
+
         Err(failure) => {
             drop(executor);
+
             if let Some(handle) = forwarder {
                 let _ = handle.join();
             }
@@ -1189,6 +1245,7 @@ fn run_cli_turn(params: CliWorkerParams<'_>) {
 
     bridge.shutdown();
     drop(executor);
+
     if let Some(handle) = forwarder {
         let _ = handle.join();
     }

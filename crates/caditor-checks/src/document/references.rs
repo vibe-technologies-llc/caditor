@@ -169,6 +169,7 @@ impl Scene<'_> {
             .unwrap_or_default();
 
         entities.extend(EntityId::REFERENCES);
+
         if input.ratio(1u8, 32)? {
             return Ok(EntityId::from_raw(input.int_in_range(0u64..=16)?));
         }
@@ -351,6 +352,7 @@ impl Scene<'_> {
         Ok(match input.int_in_range(0u8..=6)? {
             0 | 1 => AxisReference::Principal(*input.choose(&PrincipalAxis::ALL)?),
             2 => AxisReference::Datum(self.datum(input)?),
+
             3 => {
                 let body = self.body(input)?;
                 AxisReference::Edge {
@@ -358,6 +360,7 @@ impl Scene<'_> {
                     edge: Box::new(self.edge(input, body)?),
                 }
             }
+
             4 => {
                 let body = self.body(input)?;
                 AxisReference::Face {
@@ -365,6 +368,7 @@ impl Scene<'_> {
                     face: self.face(input, body)?,
                 }
             }
+
             5 => {
                 let sketch = self.sketch(input)?;
                 AxisReference::Sketch {
@@ -372,6 +376,7 @@ impl Scene<'_> {
                     entity: self.sketch_entity(input, sketch)?,
                 }
             }
+
             _ => AxisReference::Frame {
                 frame: self.datum(input)?,
                 axis: *input.choose(&PrincipalAxis::ALL)?,
@@ -383,6 +388,7 @@ impl Scene<'_> {
         Ok(match input.int_in_range(0u8..=6)? {
             0 => PointReference::Origin,
             1 => PointReference::Datum(self.datum(input)?),
+
             2 => {
                 let body = self.body(input)?;
                 PointReference::Vertex {
@@ -390,6 +396,7 @@ impl Scene<'_> {
                     vertex: self.vertex(input, body)?,
                 }
             }
+
             3 => {
                 let body = self.body(input)?;
                 PointReference::Centre {
@@ -397,6 +404,7 @@ impl Scene<'_> {
                     edge: Box::new(self.edge(input, body)?),
                 }
             }
+
             4 => {
                 let body = self.body(input)?;
                 PointReference::SurfaceCentre {
@@ -404,6 +412,7 @@ impl Scene<'_> {
                     face: self.face(input, body)?,
                 }
             }
+
             5 => {
                 let sketch = self.sketch(input)?;
                 PointReference::Sketch {
@@ -411,6 +420,7 @@ impl Scene<'_> {
                     entity: self.sketch_entity(input, sketch)?,
                 }
             }
+
             _ => PointReference::Frame(self.datum(input)?),
         })
     }

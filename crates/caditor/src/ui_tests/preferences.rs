@@ -226,6 +226,7 @@ fn dragging_a_speed_slider_applies_at_once_and_is_saved_when_released() {
     harness.frame();
     harness.events.push(button(true));
     harness.frame();
+
     for step in 1..=4 {
         harness.events.push(Event::PointerMoved(Pos2::new(
             start.x + 10.0 * step as f32,
@@ -338,6 +339,7 @@ fn preferences_tabs_switch_by_mouse_and_keyboard_and_the_last_one_stays_open() {
         if focused_tab(&harness).is_some() {
             break;
         }
+
         harness.key(Key::Tab, Modifiers::NONE);
         harness.frame();
         harness.frame();
@@ -394,6 +396,7 @@ fn every_preferences_tab_fits_the_window_at_the_largest_interface_size() {
         harness.click(tab.label());
 
         assert_eq!(harness.workspace.preferences_tab, tab);
+
         for label in PreferencesTab::ALL
             .map(PreferencesTab::label)
             .into_iter()
@@ -706,6 +709,7 @@ impl CliBackend for GatedCli {
             while !*open {
                 self.opened.wait(&mut open);
             }
+
             self.returned.store(true, Ordering::SeqCst);
         }
         state

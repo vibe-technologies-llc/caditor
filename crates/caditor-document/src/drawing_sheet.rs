@@ -218,9 +218,11 @@ impl ViewMovement {
     fn of(view: DrawnView, front_drawn: bool) -> Self {
         match view {
             DrawnView::Standard(StandardView::Top) if front_drawn => Self::Up,
+
             DrawnView::Standard(StandardView::Right | StandardView::Left) if front_drawn => {
                 Self::Across
             }
+
             _ => Self::Free,
         }
     }
@@ -334,9 +336,11 @@ impl SheetPlan {
                 drawing.positions.insert(auxiliary, at);
             }
         }
+
         if view != DrawnView::Standard(StandardView::Front) {
             return;
         }
+
         for aligned in [StandardView::Top, StandardView::Right, StandardView::Left] {
             let aligned = DrawnView::Standard(aligned);
 
@@ -377,6 +381,7 @@ fn rectangle(marks: &mut Vec<SheetMark>, bounds: Aabb2) {
         high,
         Point2::new(low.x, high.y),
     ];
+
     for (index, corner) in corners.iter().enumerate() {
         let next = corners
             .get((index + 1) % corners.len())
@@ -467,6 +472,7 @@ fn cell_texts(texts: &mut Vec<SheetText>, origin: Point2, cell: &Cell, room_take
         anchor: TextAnchor::Start,
         angle: 0.0,
     });
+
     if cell.value.is_empty() {
         return;
     }
@@ -691,6 +697,7 @@ fn revision_row(
                 angle: 0.0,
             });
         }
+
         x += width;
     }
 }
@@ -715,6 +722,7 @@ fn revision_table(
     marks.push(SheetMark::Line(at(left, base), at(left, top)));
     marks.push(SheetMark::Line(at(left, top), at(right, top)));
     marks.push(SheetMark::Line(at(right, top), at(right, base)));
+
     for row in 1..=revisions.len() {
         let y = base + REVISION_ROW * row as f64;
 
@@ -729,6 +737,7 @@ fn revision_table(
     }
 
     revision_row(texts, left, base, |field| field.caption().to_owned());
+
     for (row, revision) in revisions.iter().enumerate() {
         let bottom = base + REVISION_ROW * (row + 1) as f64;
 
@@ -956,6 +965,7 @@ impl Grid {
 fn chosen_scale(drawing: &Drawing, grid: &Grid, area: Aabb2) -> (ScaleRatio, bool) {
     match drawing.scale {
         DrawingScale::Ratio(ratio) => (ratio, grid.fits(area, ratio.factor())),
+
         DrawingScale::Fit => {
             if grid.is_empty() {
                 return (ScaleRatio::new(1, 1), true);
@@ -966,6 +976,7 @@ fn chosen_scale(drawing: &Drawing, grid: &Grid, area: Aabb2) -> (ScaleRatio, boo
                 .find(|ratio| grid.fits(area, ratio.factor()));
             match fitting {
                 Some(ratio) => (ratio, true),
+
                 None => {
                     let smallest = ScaleRatio::PREFERRED
                         .last()
@@ -1029,6 +1040,7 @@ fn side_labels(
         if let Some(label) = side.label(sheet_scale) {
             marking.label(placed.extent, label);
         }
+
         if let SideKind::Detail(detail) = side.kind {
             marking.marks.push(SheetMark::Circle {
                 center: placed.on_sheet(detail.centre),
@@ -1060,6 +1072,7 @@ fn by_hand(drawing: &Drawing, area: Aabb2, views: &mut [PlacedView]) {
         let shift = match ViewMovement::of(placed.view, front_shift.is_some()) {
             ViewMovement::Free => at.map_or(Vector2::ZERO, |at| at - centre),
             ViewMovement::Up => Vector2::new(carried.x, at.map_or(carried.y, |at| at.y - centre.y)),
+
             ViewMovement::Across => {
                 Vector2::new(at.map_or(carried.x, |at| at.x - centre.x), carried.y)
             }
@@ -1127,6 +1140,7 @@ fn placed_views(
             *bounds,
         ));
     }
+
     views.extend(placed_side(
         &grid.side,
         grid_left + width + grid.joining_gap(),
@@ -1252,8 +1266,10 @@ impl Trace {
                 chain.push(point(at, height));
                 chain.push(point(at, beyond));
             }
+
             height = beyond;
         }
+
         chain.push(point(high, height) + way * CUTTING_OVERSHOOT);
         Some(chain)
     }
@@ -1314,6 +1330,7 @@ fn cutting_line(
             chain,
         });
     }
+
     if !cut.steps.is_empty() {
         let chain = trace.stepped(&cut.steps, frame, pointing, parent)?;
         let (start, end) = chain.first().zip(chain.last())?;
@@ -1445,6 +1462,7 @@ fn cutting_lines(
 
 fn detail_circles(drawing: &Drawing, views: &[PlacedView], marking: &mut Marking<'_>) {
     let outward = Vector2::new(1.0, 1.0).normalize();
+
     for detail in &drawing.details {
         let drawn = DrawnView::Detail(detail.letter);
         let Some(parent) = views
@@ -1590,6 +1608,7 @@ impl Placing<'_> {
             if arranged.strays.is_empty() {
                 return arranged;
             }
+
             fallback.get_or_insert(arranged);
         }
         fallback.unwrap_or_else(|| {
@@ -1646,11 +1665,13 @@ impl Placing<'_> {
                 if !within(self.areas.layout, placed.extent) {
                     strays.insert(letter);
                 }
+
                 if let Some(at) = self.drawing.position(view) {
                     let wanted = self.areas.placing.center() + at.clamp(-half, half);
 
                     placed = placed.shifted(wanted - placed.extent.center());
                 }
+
                 views.push(placed);
             }
 
@@ -1747,6 +1768,7 @@ fn auxiliary_marks(
         if projected.is_some_and(|projected| projected.aligned) {
             continue;
         }
+
         marking.label(placed.extent, auxiliary.label());
 
         let parent = arranged
@@ -1765,6 +1787,7 @@ fn auxiliary_marks(
 
                 marking.arrow(tip, -across, letter);
             }
+
             None => unmarked.push(letter),
         }
     }

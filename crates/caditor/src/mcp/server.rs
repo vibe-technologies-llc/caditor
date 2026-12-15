@@ -44,6 +44,7 @@ impl Cancellations {
     fn register(&self, id: &RequestId) -> Option<Arc<AtomicBool>> {
         match self.0.lock().entry(id.key()) {
             Entry::Occupied(_) => None,
+
             Entry::Vacant(vacant) => {
                 let flag = Arc::new(AtomicBool::new(false));
 
@@ -57,6 +58,7 @@ impl Cancellations {
         let Some(id) = params.get("requestId").and_then(RequestId::of) else {
             return;
         };
+
         if let Some(flag) = self.0.lock().get(&id.key()) {
             flag.store(true, Ordering::Release);
         }
@@ -100,6 +102,7 @@ impl<W: Write> Output<W> {
         if self.broken.get() {
             return;
         }
+
         if let Err(error) = json_rpc::write_message(&mut *self.writer.borrow_mut(), message) {
             log::warn!("the client stopped reading: {error}");
             self.broken.set(true);
@@ -159,6 +162,7 @@ where
 
     for message in inbound {
         server.handle(message);
+
         if server.output.broken.get() {
             break;
         }
@@ -170,6 +174,7 @@ fn read_messages(mut input: impl BufRead, sender: &Sender<Inbound>, cancellation
     loop {
         let line = match json_rpc::read_line(&mut input, MAX_LINE_BYTES) {
             Ok(line) => line,
+
             Err(error) => {
                 log::warn!("could not read from the client: {error}");
                 return;
@@ -185,11 +190,14 @@ fn read_messages(mut input: impl BufRead, sender: &Sender<Inbound>, cancellation
             }),
             Line::Text(bytes) => match json_rpc::parse(&bytes) {
                 Ok(None | Some(Incoming::Response)) => continue,
+
                 Ok(Some(Incoming::Notification { method, params })) if method == CANCELLED => {
                     cancellations.cancel(&params);
                     continue;
                 }
+
                 Ok(Some(Incoming::Notification { method, .. })) => Inbound::Notification { method },
+
                 Ok(Some(Incoming::Request { id, method, params })) => {
                     match cancellations.register(&id) {
                         Some(cancelled) => Inbound::Request {
@@ -204,9 +212,11 @@ fn read_messages(mut input: impl BufRead, sender: &Sender<Inbound>, cancellation
                         }),
                     }
                 }
+
                 Err(rejected) => Inbound::Rejected(rejected),
             },
         };
+
         if sender.send(inbound).is_err() {
             return;
         }
@@ -225,13 +235,16 @@ impl<W: Write> Server<W> {
                 let response = self.respond(&id, &method, params, &cancelled);
 
                 self.cancellations.forget(&id);
+
                 if !cancelled.load(Ordering::Acquire) {
                     self.output.send(&response);
                 }
             }
+
             Inbound::Notification { method } => {
                 log::debug!("notification {method}");
             }
+
             Inbound::Rejected(rejected) => {
                 let error = json_rpc::error(
                     rejected.id.as_ref(),
@@ -342,6 +355,7 @@ impl<W: Write> Server<W> {
         match ran {
             Ok(Ok(answer)) => Ok(self.answered(answer)),
             Ok(Err(error)) => Ok(failed(&error)),
+
             Err(_) => {
                 self.session.forget_evaluation();
                 Err((
@@ -369,6 +383,7 @@ impl<W: Write> Server<W> {
 
         result.insert("content".to_owned(), Value::Array(content));
         result.insert("isError".to_owned(), json!(false));
+
         if self.protocol >= STRUCTURED_FROM {
             result.insert("structuredContent".to_owned(), Value::Object(data));
         }
@@ -391,10 +406,13 @@ impl<W: Write> Server<W> {
         let read = panic::catch_unwind(AssertUnwindSafe(|| resources::read(session, &work, uri)));
         match read {
             Ok(Ok(contents)) => Ok(contents),
+
             Ok(Err(error @ ResourceError::NotFound { .. })) => {
                 Err((Code::ResourceNotFound, error.to_string()))
             }
+
             Ok(Err(error)) => Err((Code::InternalError, error.to_string())),
+
             Err(_) => {
                 self.session.forget_evaluation();
                 Err((

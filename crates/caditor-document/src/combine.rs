@@ -102,6 +102,7 @@ pub(crate) fn evaluate(
         if tool == definition.body {
             return Err(context.error(CombineCause::WithItself));
         }
+
         if !seen.insert(tool) {
             return Err(context.error(CombineCause::RepeatedTool {
                 tool: context.name(tool),
@@ -155,6 +156,7 @@ fn failure(
             tool,
         }),
         BooleanError::NonManifold(_) => context.error(CombineCause::Edgewise { target, tool }),
+
         BooleanError::Intersection { .. }
         | BooleanError::Split(_)
         | BooleanError::Ambiguous(_)
@@ -213,9 +215,11 @@ impl CombineCause {
                 target,
                 tool,
             } => format!("The bodies of {target} and {tool} do not overlap, so nothing is left."),
+
             Self::Nothing { target, tool, .. } => {
                 format!("Cutting {tool} from {target} would leave nothing.")
             }
+
             Self::Edgewise { target, tool } => format!(
                 "The result would have parts of {target} and {tool} that meet only along an edge."
             ),
@@ -233,9 +237,11 @@ impl CombineCause {
         match self {
             Self::WithItself => "Choose another body for the tool.".to_owned(),
             Self::RepeatedTool { .. } => "Choose each tool body once.".to_owned(),
+
             Self::Nothing { .. } => {
                 "Move a body so part of the target stays, or choose another operation.".to_owned()
             }
+
             Self::Edgewise { .. } => "Move a body so they overlap more or stay clear.".to_owned(),
             Self::Uncombined { trouble, .. } => trouble.remedy(),
         }
@@ -283,9 +289,11 @@ impl Document {
                 Some(evaluation) if earlier.separates_pieces() => {
                     bodies.extend(evaluation.pieces_made_by(earlier.id()));
                 }
+
                 _ if earlier.makes_body() => bodies.push(earlier.id()),
                 _ => {}
             }
+
             for consumed in earlier.kind.consumed_bodies() {
                 bodies.retain(|body| *body != consumed);
             }

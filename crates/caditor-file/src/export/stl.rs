@@ -58,6 +58,7 @@ pub(super) fn write_binary(
         if cancel.is_cancelled() {
             return Err(ExportError::Cancelled);
         }
+
         for [a, b, c] in body.corners() {
             let vectors = [normal(a, b, c), a + shift, b + shift, c + shift];
             let mut facet = [0; FACET_LENGTH];
@@ -77,6 +78,7 @@ pub(super) fn write_binary(
                     *bytes = (coordinate as f32).to_le_bytes();
                 }
             }
+
             out.write_all(&facet).map_err(writing)?;
         }
     }
@@ -92,6 +94,7 @@ pub(super) fn write_text(
         if cancel.is_cancelled() {
             return Err(ExportError::Cancelled);
         }
+
         write_solid(out, body).map_err(writing)?;
     }
     Ok(())
@@ -101,6 +104,7 @@ fn write_solid(out: &mut impl Write, body: &MeshBody<'_>) -> io::Result<()> {
     let name = solid_name(body.name);
 
     writeln!(out, "solid {name}")?;
+
     for [a, b, c] in body.corners() {
         let facing = normal(a, b, c);
 
@@ -111,6 +115,7 @@ fn write_solid(out: &mut impl Write, body: &MeshBody<'_>) -> io::Result<()> {
             Coordinate(facing.y),
             Coordinate(facing.z)
         )?;
+
         for corner in [a, b, c] {
             writeln!(
                 out,
@@ -120,6 +125,7 @@ fn write_solid(out: &mut impl Write, body: &MeshBody<'_>) -> io::Result<()> {
                 Coordinate(corner.z)
             )?;
         }
+
         writeln!(out, "    endloop\n  endfacet")?;
     }
     writeln!(out, "endsolid {name}")
@@ -161,6 +167,7 @@ fn header(offset: Option<Vector3>) -> [u8; HEADER_LENGTH] {
                 plain
             }
         }
+
         None => plain,
     };
     let mut header = [b' '; HEADER_LENGTH];

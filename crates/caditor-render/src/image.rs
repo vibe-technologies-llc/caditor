@@ -176,6 +176,7 @@ pub fn unpremultiply(color: [u8; 3], alpha: u8) -> [u8; 4] {
     match alpha {
         0 => [0; 4],
         OPAQUE => [color[0], color[1], color[2], OPAQUE],
+
         _ => {
             let [red, green, blue] = color.map(|channel| {
                 let straight = (u32::from(channel) * u32::from(OPAQUE) + u32::from(alpha) / 2)
@@ -223,6 +224,7 @@ pub fn start(
     wake: Wake,
 ) -> Result<(ImageTiles, ImageBands), ImageError> {
     check_size(request.size)?;
+
     if gpu.loss.is_lost() {
         return Err(ImageError::DeviceLost);
     }
@@ -293,6 +295,7 @@ fn refusal(error: &wgpu::Error) -> ImageError {
             log::warn!("the exported image did not fit in graphics memory: {error}");
             ImageError::OutOfMemory
         }
+
         _ => {
             log::warn!("the graphics device refused to draw the exported image: {error}");
             ImageError::Refused
@@ -330,6 +333,7 @@ impl ImageTiles {
             match self.returned.try_recv() {
                 Ok(buffer) => self.spare.push(buffer),
                 Err(TryRecvError::Empty) => break,
+
                 Err(TryRecvError::Disconnected) => {
                     self.drawn = None;
                     return None;
@@ -375,6 +379,7 @@ impl ImageTiles {
         if created {
             self.made += 1;
         }
+
         if let Some(error) = error {
             self.fail(refusal(&error));
             return;
@@ -394,6 +399,7 @@ impl ImageTiles {
                 mapped,
             }))
         });
+
         if !matches!(sent, Some(Ok(()))) {
             self.drawn = None;
         }
@@ -439,6 +445,7 @@ impl ImageBands {
         }
         match self.fill_band() {
             Ok(bytes) => Some(self.band.get(..bytes).ok_or(ImageError::Readback)),
+
             Err(error) => {
                 self.next_row = self.size.height;
                 self.hang_up();
@@ -459,6 +466,7 @@ impl ImageBands {
             if tile.y != self.next_row || tile.x != covered {
                 return Err(ImageError::Readback);
             }
+
             wait_until_mapped(
                 &drawn.mapped,
                 &self.loss,
@@ -477,9 +485,11 @@ impl ImageBands {
             let copied = copy_tile(&drawn, &mut self.band, row_bytes);
 
             drawn.buffer.unmap();
+
             if let Some(link) = &self.link {
                 let _ = link.returned.send(drawn.buffer);
             }
+
             (self.wake)();
             copied?;
             covered += tile.width;
@@ -491,6 +501,7 @@ impl ImageBands {
         for texel in band.as_chunks_mut::<{ TEXEL_BYTES as usize }>().0 {
             straighten(texel, self.order);
         }
+
         self.next_row = self.next_row.saturating_add(rows as u32);
         Ok(bytes)
     }
@@ -509,6 +520,7 @@ impl ImageBands {
 
     fn hang_up(&mut self) {
         self.inline = None;
+
         if self.link.take().is_some() {
             (self.wake)();
         }
@@ -557,10 +569,12 @@ fn wait_until_mapped(
     };
     match gpu::poll_until(poll, finished, limit) {
         PolledUntil::Finished(outcome) => outcome,
+
         PolledUntil::Failed(error) => {
             log::warn!("could not poll the graphics device for an exported image: {error}");
             Err(ImageError::Readback)
         }
+
         PolledUntil::TimedOut => {
             log::warn!(
                 "the graphics device did not map an exported image's tile within {} seconds",

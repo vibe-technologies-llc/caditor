@@ -205,6 +205,7 @@ impl Respacing {
                 solved.set_point(*point, at + *step * remaining);
             }
         }
+
         self.last_steps = None;
         solved
     }
@@ -279,6 +280,7 @@ fn miss_of_its_measure(
 
             return (miss > DISTANCE_SETTLING * wanted.abs().max(1.0)).then_some(miss);
         }
+
         Constraint::Tangent(first, second) => {
             let (spline, other) = if moved.spline(*first).is_some() {
                 (*first, *second)
@@ -293,6 +295,7 @@ fn miss_of_its_measure(
             let (on_spline, on_other) = moved.spline_gap(spline, other)?;
             on_spline.distance(on_other)
         }
+
         Constraint::Coincident(first, second) => {
             let (point, spline) = if moved.spline(*first).is_some() {
                 (*second, *first)
@@ -305,6 +308,7 @@ fn miss_of_its_measure(
             let at = moved.point(point)?;
             moved.closest_on_curve(spline, at)?.distance(at)
         }
+
         _ => return None,
     };
     (miss > DISTANCE_SETTLING).then_some(miss)
@@ -334,6 +338,7 @@ fn solve_from_drawn(
             .variables
             .iter()
             .any(|variable| stiff.contains(variable));
+
         if !held || !solves_from(solver, &failure.component, drawn, values)? {
             unsolved.push(failure);
         }
@@ -391,6 +396,7 @@ fn settle_pressed<'a>(
         if !pressed_toward_its_targets(solver, component, dragged) {
             continue;
         }
+
         for (variable, pressed) in component.variables.iter().zip(&failure.settled.end) {
             if let Some(slot) = values.get_mut(*variable) {
                 *slot = *pressed;
@@ -785,6 +791,7 @@ impl Sketch {
                             .next()
                             .is_some()
                     });
+
                     if collapsed {
                         let equations: Vec<usize> = failed
                             .iter()
@@ -796,10 +803,12 @@ impl Sketch {
                         });
                     }
                 }
+
                 for component in parts.at(&system, &values).iter() {
                     solver.reach(component, &targets, &drawn, &mut values, &mut work)?;
                 }
             }
+
             join_coincident_fit_points(
                 &current,
                 &system,
@@ -807,6 +816,7 @@ impl Sketch {
                 &parts.at(&system, &values),
                 &mut values,
             );
+
             if round < SPACING_ROUNDS
                 && let Some(respaced) = respaced(&current, &system, &values)
             {
@@ -814,6 +824,7 @@ impl Sketch {
                 round += 1;
                 continue;
             }
+
             if let Some(Unsettled {
                 moved,
                 missing,
@@ -826,15 +837,18 @@ impl Sketch {
                         && !keeps_converging(&misses));
 
                 misses.push(worst);
+
                 if out_of_rounds {
                     return Err(SketchError::Conflict {
                         constraints: missing,
                     });
                 }
+
                 current = Cow::Owned(moved);
                 reparameterised += 1;
                 continue;
             }
+
             for component in parts.at(&system, &values).iter() {
                 if pressed_toward_its_targets(&solver, component, &dragged)
                     && !meets_its_targets(&solver, component, &targets, &values)
@@ -842,6 +856,7 @@ impl Sketch {
                     recall.remember_beyond_reach(component, &values);
                 }
             }
+
             return Ok(finish(Finished {
                 dimensions: dimensions.clone(),
                 system: &system,
@@ -859,12 +874,15 @@ impl Sketch {
         for (point, x) in &system.points {
             geometry.set_point(*point, Point2::new(value(values, *x), value(values, x + 1)));
         }
+
         for (circle, radius) in &system.radii {
             geometry.set_radius(*circle, value(values, *radius));
         }
+
         for (conic, rho) in &system.rhos {
             geometry.set_rho(*conic, *rho);
         }
+
         geometry.set_text_sizes(&system.text_sizes);
         geometry.set_gear_values(&system.gear_values);
         geometry

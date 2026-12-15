@@ -48,6 +48,7 @@ impl TransformError {
             | ValidationError::Tessellation(TessellationError::Cancelled(interrupted)) => {
                 Self::Cancelled(interrupted)
             }
+
             error => Self::Invalid(error),
         }
     }
@@ -60,6 +61,7 @@ impl Solid {
         if similarity.scale() > 1.0 {
             mapped.settle_enlarged_edges()?;
         }
+
         if !similarity.is_rigid() {
             mapped.validate().map_err(TransformError::invalid)?;
         }
@@ -82,6 +84,7 @@ impl Solid {
             if reach > MAX_SIZE {
                 return Err(GeometryError::BeyondMaximum(reach).into());
             }
+
             *vertex = Vertex { point };
         }
 
@@ -95,12 +98,15 @@ impl Solid {
                 .ok_or(GeometryError::NonFinite)?;
             edge.curve = curve;
             edge.bounds = edge.curve.bounding_box(edge.interval);
+
             if similarity.scale() < 1.0 {
                 let length = edge.curve.length(edge.interval);
+
                 if length < LINEAR_RESOLUTION {
                     return Err(GeometryError::BelowResolution(length).into());
                 }
             }
+
             edge_maps.push(along);
         }
 
@@ -110,11 +116,14 @@ impl Solid {
             let (surface, map) = face.surface.mapped(similarity)?;
 
             face.surface = surface;
+
             if mirrored == map.keeps_orientation() {
                 face.sense = face.sense.reversed();
             }
+
             face_maps.push(map);
         }
+
         for face_loop in &mut mapped.loops {
             let Some(face_map) = face_maps.get(face_loop.face.index()) else {
                 continue;
@@ -150,10 +159,12 @@ impl Solid {
                     samples.reverse();
                     coedge.sense = coedge.sense.reversed();
                 }
+
                 settle_pole_ends(&face.surface, &mut samples);
                 coedge.pcurve = Pcurve::new(samples, coedge.pcurve.tolerance())
                     .map_err(|error| TransformError::pcurve(coedge.edge, error))?;
             }
+
             if mirrored {
                 face_loop.coedges.reverse();
             }
@@ -185,6 +196,7 @@ impl Solid {
         if self.distinct_faces(id).is_none() {
             return false;
         }
+
         if matches!(edge.curve, Curve::Intersection(_)) {
             return true;
         }
@@ -241,6 +253,7 @@ impl Solid {
         if let Some(point) = points.first_mut() {
             *point = from;
         }
+
         if let Some(point) = points.last_mut() {
             *point = to;
         }
@@ -262,6 +275,7 @@ impl Solid {
         for coedge_id in [first, second] {
             self.refit_pcurve(coedge_id, &curve, interval)?;
         }
+
         if let Some(edge) = self.edges.get_mut(id.index()) {
             edge.bounds = curve.bounding_box(interval);
             edge.curve = curve;
@@ -326,6 +340,7 @@ impl Solid {
 
             refined.push((*coedge_id, pcurve));
         }
+
         for (coedge_id, pcurve) in refined {
             if let Some(coedge) = self.coedges.get_mut(coedge_id.index()) {
                 coedge.pcurve = pcurve;

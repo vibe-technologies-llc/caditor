@@ -242,6 +242,7 @@ fn look_at_sketch_turns_the_view_square_on_to_the_edited_sketch_again() {
     for _ in 0..3 {
         harness.key(orbit.logical_key, orbit.modifiers);
     }
+
     harness.frame();
     harness.workspace.viewport.advance(CAMERA_SETTLE);
     harness.frame();

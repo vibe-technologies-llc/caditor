@@ -55,6 +55,7 @@ fn elliptic(
     let handle = 4.0 / 3.0 * (step / 4.0).tan();
 
     point(text, "m", at(start))?;
+
     for piece in 0..pieces {
         let from = start + step * piece as f64;
         let to = from + step;
@@ -91,6 +92,7 @@ fn letters(text: &mut String, label: &Text) -> Result<(), ExportError> {
 
     let start = match label.anchor {
         Anchor::Start => label.at,
+
         Anchor::Middle => {
             label.at - along * (laid.width * label.height / 2.0) - up * (label.height / 2.0)
         }
@@ -112,11 +114,14 @@ fn letters(text: &mut String, label: &Text) -> Result<(), ExportError> {
             if pen.is_none_or(|pen| pen.distance(first) > 1e-9) {
                 point(text, "m", first)?;
             }
+
             for next in rest {
                 point(text, "l", place(*next))?;
             }
+
             pen = rest.last().map(|last| place(*last)).or(Some(first));
         }
+
         if pen.is_some() {
             writeln!(text, "f")?;
         }
@@ -132,6 +137,7 @@ fn stroked(text: &mut String, shape: &Shape) -> Result<(), ExportError> {
                 point(text, "m", *from)?;
                 point(text, "l", *to)?;
             }
+
             Shape::Circle { center, radius } => {
                 elliptic(
                     text,
@@ -142,6 +148,7 @@ fn stroked(text: &mut String, shape: &Shape) -> Result<(), ExportError> {
                     TAU,
                 )?;
             }
+
             Shape::Arc {
                 center,
                 radius,
@@ -186,16 +193,20 @@ fn stroked(text: &mut String, shape: &Shape) -> Result<(), ExportError> {
             };
             filled(text).map_err(|_| ExportError::Encoding)
         }
+
         Shape::Text(label) => letters(text, label),
+
         Shape::Dimension(dimension) => {
             for mark in &dimension.marks {
                 stroked(text, mark)?;
             }
+
             for label in std::iter::once(&dimension.text).chain(&dimension.more) {
                 letters(text, label)?;
             }
             Ok(())
         }
+
         _ => Ok(()),
     }
 }
@@ -208,6 +219,7 @@ fn layer_style(layer: Layer) -> (f64, &'static [f64]) {
         Layer::Cutting | Layer::Centre => (THIN_WIDTH, &CHAIN),
         Layer::Frame => (FRAME_WIDTH, &[]),
         Layer::Construction => (HAIRLINE, &[CONSTRUCTION_DASH, CONSTRUCTION_GAP]),
+
         Layer::Sketch | Layer::Outline | Layer::Holes | Layer::Dimensions | Layer::Labels => {
             (HAIRLINE, &[])
         }
@@ -225,6 +237,7 @@ fn content(figure: &Figure) -> Result<String, ExportError> {
     };
 
     opening(&mut text).map_err(|_| ExportError::Encoding)?;
+
     for layer in figure.layers() {
         let (width, dash) = layer_style(layer);
 
@@ -237,6 +250,7 @@ fn content(figure: &Figure) -> Result<String, ExportError> {
         };
 
         styled(&mut text).map_err(|_| ExportError::Encoding)?;
+
         for (_, shape) in figure.shapes.iter().filter(|(on, _)| *on == layer) {
             stroked(&mut text, shape)?;
         }
@@ -282,6 +296,7 @@ pub(super) fn encode(figure: &Figure, width: f64, height: f64) -> Result<Vec<u8>
     for offset in offsets {
         trailer.push_str(&format!("{offset:010} 00000 n \n"));
     }
+
     trailer.push_str(&format!(
         "trailer\n<< /Size {} /Root 1 0 R /Info {} 0 R >>\nstartxref\n{table}\n%%EOF\n",
         objects.len() + 1,

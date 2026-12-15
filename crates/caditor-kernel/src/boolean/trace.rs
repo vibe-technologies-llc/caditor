@@ -215,6 +215,7 @@ fn shortest_travel<'a>(
         if chord >= shortest {
             break;
         }
+
         if let Some((curve, piece)) = arrangement.curve(travel.piece) {
             shortest = curve
                 .polyline_length_up_to(piece.interval, shortest)?
@@ -458,6 +459,7 @@ pub(super) fn trace(
         let hint = members
             .iter()
             .find_map(|index| half_edges.get(*index).and_then(|half_edge| half_edge.hint));
+
         if let Some(normal) = vertex_normal(arrangement, chart, *vertex, hint) {
             normals.insert(*vertex, normal);
         }
@@ -519,13 +521,16 @@ pub(super) fn trace(
                 Some(flag) if !*flag => *flag = true,
                 _ => return Err(BooleanError::split().or_point(|| stuck_at(current, false))),
             }
+
             members.push(*half_edges.get(current).ok_or_else(BooleanError::split)?);
             current = next(current)?
                 .ok_or_else(|| BooleanError::split().or_point(|| stuck_at(current, true)))?;
+
             if current == start {
                 break;
             }
         }
+
         loops.push(members);
     }
     Ok(loops)
@@ -575,6 +580,7 @@ pub(super) fn fit_loop(
             pcurve,
         });
     }
+
     place_runs_from_poles(chart, &hinted, &mut coedges);
     snap_ends(arrangement, chart.surface, &mut coedges);
 
@@ -584,6 +590,7 @@ pub(super) fn fit_loop(
         let next = coedges
             .get((index + 1) % count)
             .ok_or_else(BooleanError::split)?;
+
         if !continues(chart.surface, coedge.pcurve.end(), next.pcurve.start()) {
             return Err(BooleanError::split()
                 .or_point(|| Some(chart.surface.point_at(coedge.pcurve.end()))));
@@ -594,6 +601,7 @@ pub(super) fn fit_loop(
 
     traced.area = signed_area(&traced.polygon());
     settle_winding(arrangement, chart, &mut traced)?;
+
     if !traced.area.is_finite() || traced.area == 0.0 {
         return Err(BooleanError::split().or_point(|| traced.point_on(chart.surface)));
     }
@@ -635,10 +643,12 @@ pub(super) fn snap_ends(arrangement: &Arrangement, surface: &Surface, coedges: &
     }
 
     let count = coedges.len();
+
     for index in 0..count {
         let Some(end) = coedges.get(index).map(|coedge| coedge.pcurve.end()) else {
             continue;
         };
+
         if let Some(next) = coedges.get_mut((index + 1) % count)
             && next.pcurve.start() != end
             && (next.pcurve.start() - end).abs().max_element() <= JOINT_MATCH
@@ -657,6 +667,7 @@ fn place_runs_from_poles(chart: &Chart, hinted: &[bool], coedges: &mut [Coedge])
     let at_pole = |coedge: &Coedge| surface.pole_at(coedge.pcurve.start()).is_some();
     let count = coedges.len();
     let mut index = 0;
+
     while index < count {
         let free =
             !hinted.get(index).copied().unwrap_or(true) && coedges.get(index).is_some_and(at_pole);
@@ -696,6 +707,7 @@ fn place_runs_from_poles(chart: &Chart, hinted: &[bool], coedges: &mut [Coedge])
                 coedge.half_edge.hint = Some(coedge.pcurve.start());
             }
         }
+
         index = end;
     }
 }
@@ -805,6 +817,7 @@ pub(super) fn group(chart: &Chart, loops: Vec<TracedLoop>) -> Result<Vec<Fragmen
             else {
                 continue;
             };
+
             if best.is_none_or(|(_, smallest, _)| outer.area < smallest) {
                 best = Some((index, outer.area, offset));
             }
@@ -836,11 +849,13 @@ fn scan(polygons: &[Vec<Point2>], level: f64, across: bool) -> Vec<f64> {
 
     for polygon in polygons {
         let count = polygon.len();
+
         for (index, a) in polygon.iter().enumerate() {
             let Some(b) = polygon.get((index + 1) % count) else {
                 continue;
             };
             let (ha, hb) = (height(*a), height(*b));
+
             if (ha > level) != (hb > level) {
                 let fraction = (level - ha) / (hb - ha);
 
@@ -848,6 +863,7 @@ fn scan(polygons: &[Vec<Point2>], level: f64, across: bool) -> Vec<f64> {
             }
         }
     }
+
     crossings.sort_by(f64::total_cmp);
     crossings
 }
@@ -868,6 +884,7 @@ fn spans(fragment: &Fragment, surface: &Surface) -> Vec<(f64, Point2)> {
         } else {
             (bounds.min().y, bounds.max().y)
         };
+
         for step in 0..SCAN_LEVELS {
             let fraction = (step as f64 + 0.5 + 0.1 * (step % 3) as f64) / SCAN_LEVELS as f64;
             let level = low + (high - low) * fraction;
@@ -876,6 +893,7 @@ fn spans(fragment: &Fragment, surface: &Surface) -> Vec<(f64, Point2)> {
                 .get(step % SPAN_OFFSETS.len())
                 .copied()
                 .unwrap_or(0.5);
+
             for [a, b] in crossings.as_chunks::<2>().0 {
                 let along = a + (b - a) * offset;
                 let uv = if across {
@@ -890,12 +908,14 @@ fn spans(fragment: &Fragment, surface: &Surface) -> Vec<(f64, Point2)> {
                     derivatives.du.length()
                 };
                 let width = (b - a) * speed;
+
                 if width.is_finite() && width > 0.0 {
                     spans.push((width, uv));
                 }
             }
         }
     }
+
     spans.sort_by(|a, b| b.0.total_cmp(&a.0));
     spans
 }
@@ -963,8 +983,10 @@ fn depths(fragment: &Fragment, surface: &Surface) -> Vec<(f64, Point2)> {
         } else {
             (bounds.min().y, bounds.max().y)
         };
+
         for step in 0..SCAN_LEVELS {
             let level = low + (high - low) * (step as f64 + 0.5) / SCAN_LEVELS as f64;
+
             for [a, b] in scan(&polygons, level, across).as_chunks::<2>().0 {
                 let middle = 0.5 * (a + b);
                 let uv = if across {
@@ -973,12 +995,14 @@ fn depths(fragment: &Fragment, surface: &Surface) -> Vec<(f64, Point2)> {
                     Point2::new(middle, level)
                 };
                 let depth = depth_at(&polygons, surface, uv);
+
                 if depth.is_finite() && depth > 0.0 {
                     candidates.push((depth, uv));
                 }
             }
         }
     }
+
     candidates.sort_by(|a, b| b.0.total_cmp(&a.0));
     candidates
 }

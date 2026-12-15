@@ -40,6 +40,7 @@ fn answered_pick(picking: &mut crate::picking::Picking, device: &wgpu::Device) -
         if polled != crate::PickPoll::Pending || Instant::now() > deadline {
             return polled;
         }
+
         std::thread::sleep(Duration::from_millis(1));
     }
 }
@@ -1617,6 +1618,7 @@ fn a_viewport_away_from_the_corner_draws_and_picks_inside_its_rect_only() {
     let [red, _, blue, _] = pixel(&rendered, corner + DVec2::new(5.0, 5.0));
 
     assert!(blue > red, "the fill did not reach the viewport's corner");
+
     for outside in [
         DVec2::new(10.0, 10.0),
         DVec2::new(59.0, 100.0),
@@ -2119,9 +2121,11 @@ fn red_runs(rendered: &Rendered, pixels: impl Iterator<Item = DVec2>) -> Vec<f64
                 *sum += at.y;
                 *count += 1.0;
             }
+
             (true, _, _) => runs.push((at.y, 1.0)),
             (false, _, _) => {}
         }
+
         previous = lit;
     }
     runs.into_iter().map(|(sum, count)| sum / count).collect()
@@ -2260,6 +2264,7 @@ fn red_run_count(rendered: &Rendered, pixels: impl Iterator<Item = DVec2>) -> us
         if lit && !previous {
             runs += 1;
         }
+
         previous = lit;
     }
     runs
@@ -2289,6 +2294,7 @@ fn a_silhouette_dashed_where_hidden_shows_dashes_only_where_a_face_covers_it_and
         let mut scene = silhouetted(&cylinder, true);
 
         scene.meshes.push(covering.clone());
+
         if let Some(silhouette) = scene.silhouettes.first_mut() {
             silhouette.dashed_where_hidden = dashed_where_hidden;
         }
@@ -2596,6 +2602,7 @@ fn a_face_on_the_grid_plane_hides_the_grid_and_a_reference_fill_without_speckles
                 continue;
             };
             let [red, green, blue, _] = pixel(&rendered, on_screen.round());
+
             if blue > green || red > green {
                 tainted.push((at, [red, green, blue]));
             }
@@ -2857,9 +2864,11 @@ fn a_failed_readback_replaces_the_pick_buffer_and_the_next_pick_is_read() {
         queue.submit([encoder.finish()]);
 
         renderer.picking().after_submit(&device, &no_wake());
+
         if lose_readback {
             renderer.picking().destroy_readback();
         }
+
         device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
         answered_pick(renderer.picking(), &device)
     };
@@ -3188,6 +3197,7 @@ fn polylines_join_round_where_their_segments_meet_and_translucent_ones_blend_onc
         ] {
             assert_eq!(red_at(&folded, inside), once, "at {inside} of the fold");
         }
+
         for inside in triangle {
             assert_eq!(red_at(&closed, inside), once, "at {inside} of the triangle");
         }
@@ -4131,6 +4141,7 @@ impl<'a> Bench<'a> {
                 uploading_frames += u32::from(renderer.is_uploading());
             }
         }
+
         eprintln!(
             "{name}: {:?} per frame on the UI thread, {worst:?} at worst, {:?} waiting for the GPU, {uploading_frames} frames still uploading",
             elapsed / BENCH_FRAMES,
@@ -4341,6 +4352,7 @@ fn frame_costs_of_the_rendered_view() {
             })
             .collect();
     }
+
     scene.silhouettes.clear();
 
     let viewpoint = Viewpoint::looking_from(
@@ -4451,6 +4463,7 @@ fn a_mesh_over_the_frame_budget_uploads_across_frames_while_the_one_it_replaces_
         if !renderer.is_uploading() {
             break rendered;
         }
+
         while_uploading.push(rendered);
 
         assert!(while_uploading.len() < 10);
@@ -5829,11 +5842,13 @@ fn an_unchanged_frame_copies_the_kept_view_and_every_change_draws_it_again() {
 
         last = drawn_again_once(&mut renderer, gpu, &frame, &last, &expected);
     }
+
     for frame in [inset(&gridded), doubled(&gridded)] {
         let expected = fresh(4, Shading::Standard, &frame);
 
         last = drawn_again_once(&mut renderer, gpu, &frame, &last, &expected);
     }
+
     renderer.set_shading(Shading::Enhanced);
 
     let expected = fresh(4, Shading::Enhanced, &doubled(&gridded));
@@ -5890,6 +5905,7 @@ fn sphere_mesh(radius: f64, around: u32) -> ShadedMesh {
 
     for ring in 0..=up {
         let polar = std::f64::consts::PI * f64::from(ring) / f64::from(up);
+
         for step in 0..=around {
             let azimuth = std::f64::consts::TAU * f64::from(step) / f64::from(around);
             let normal = Vector3::new(
@@ -6776,6 +6792,7 @@ fn a_metal_renders_apart_from_a_dielectric_of_its_colour_and_exposure_brightens_
             .any(|(plain, metal)| brightness(*plain).abs_diff(brightness(*metal)) > 40),
         "{dielectric:?} {metallic:?}"
     );
+
     for (before, after) in dielectric.iter().zip(&brighter) {
         assert!(
             brightness(*after) > brightness(*before),
@@ -7434,6 +7451,7 @@ fn stopping_the_upload_leaves_meshes_and_silhouettes_not_yet_uploaded_out_until_
 
         state = frame(&mut renderer);
     }
+
     renderer.stop_uploading();
 
     let stopped = [

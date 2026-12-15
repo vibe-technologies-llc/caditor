@@ -54,6 +54,7 @@ impl Mirroring {
             self.selected = selected.to_vec();
             self.image = None;
         }
+
         if selected.is_empty() {
             self.gathering = true;
             self.gathered = true;
@@ -81,6 +82,7 @@ impl Mirroring {
             self.image = None;
             return;
         }
+
         self.hover = pointer.and_then(|pointer| line_under(sketch, screen, pointer));
         self.highlight = self.highlight.filter(|line| is_mirror(sketch, *line));
         self.image = self
@@ -90,6 +92,7 @@ impl Mirroring {
 
     pub fn leave(&mut self) {
         self.hover = None;
+
         if self.highlight.is_none() {
             self.image = None;
         }
@@ -106,6 +109,7 @@ impl Mirroring {
             preview.curves = image.curves.clone();
             preview.points = image.points.clone();
         }
+
         if let Some(axis) = self.aim().filter(|line| line.is_reference()) {
             let span = preview
                 .curves
@@ -175,9 +179,11 @@ impl Mirroring {
         if !self.gathering {
             return self.activate(model, feature);
         }
+
         if self.selected.is_empty() {
             return Outcome::Refused(Refusal::NothingToMirror);
         }
+
         self.gathering = false;
         Outcome::Nothing
     }

@@ -93,6 +93,7 @@ pub fn fitting(sketch: &Sketch, picks: &[EntityId]) -> Fit {
 
     match kinds.as_slice() {
         [Kind::Ellipse] => return Fit::Ready(ConstraintTool::Radius),
+
         [Kind::Line, Kind::Ellipse] | [Kind::Ellipse, Kind::Line]
             if picks
                 .first()
@@ -101,8 +102,10 @@ pub fn fitting(sketch: &Sketch, picks: &[EntityId]) -> Fit {
         {
             return Fit::Ready(ConstraintTool::Angle);
         }
+
         [_, Kind::Ellipse] | [Kind::Ellipse, _] => return Fit::Ready(ConstraintTool::Distance),
         _ if kinds.contains(&Kind::Ellipse) => return Fit::Refused(Unfit::Ellipse),
+
         [Kind::Spline]
             if picks
                 .iter()
@@ -110,7 +113,9 @@ pub fn fitting(sketch: &Sketch, picks: &[EntityId]) -> Fit {
         {
             return Fit::Ready(ConstraintTool::Radius);
         }
+
         [Kind::Spline] => return Fit::Waiting,
+
         [
             Kind::Point | Kind::Line | Kind::Circle | Kind::Arc,
             Kind::Spline,
@@ -121,6 +126,7 @@ pub fn fitting(sketch: &Sketch, picks: &[EntityId]) -> Fit {
         ] => {
             return Fit::Ready(ConstraintTool::Distance);
         }
+
         _ if kinds.contains(&Kind::Spline) => return Fit::Refused(Unfit::Spline),
         _ => {}
     }
@@ -129,14 +135,17 @@ pub fn fitting(sketch: &Sketch, picks: &[EntityId]) -> Fit {
         ([Kind::Line], _) => Fit::Ready(ConstraintTool::Distance),
         ([Kind::Circle], _) => Fit::Ready(ConstraintTool::Diameter),
         ([Kind::Arc], _) => Fit::Ready(ConstraintTool::Radius),
+
         ([Kind::Line, Kind::Line], &[first, second]) if !parallel(sketch, first, second) => {
             Fit::Ready(ConstraintTool::Angle)
         }
+
         ([Kind::Line, Kind::Arc] | [Kind::Arc, Kind::Line], &[first, second])
             if sketch.angle_vertex(first, second).is_some() =>
         {
             Fit::Ready(ConstraintTool::Angle)
         }
+
         ([_, _], _) => Fit::Ready(ConstraintTool::Distance),
         _ => Fit::Refused(Unfit::PickFirst),
     }
@@ -248,6 +257,7 @@ pub fn placed(
             .point(*first)
             .zip(sketch.point(*second))
             .map(|(start, end)| oriented(start, end, pointer)),
+
         ([Some(Kind::Point), Some(Kind::Line)] | [Some(Kind::Line), Some(Kind::Point)], _) => {
             about_axis(sketch, picks)
                 .and_then(|(point, axis)| across_axis(sketch, point, axis, pointer))
@@ -259,6 +269,7 @@ pub fn placed(
                     }
                 })
         }
+
         ([Some(Kind::Circle)], [circle]) => sketch.circle(*circle).map(|(center, radius)| {
             if pointer.distance(center) < radius {
                 ConstraintTool::Radius
@@ -336,15 +347,19 @@ pub fn words(sketch: &Sketch, names: &Names, tool: ConstraintTool, picks: &[Enti
         (ConstraintTool::Distance, [arc_picked]) if arc(arc_picked) => {
             format!("the length of {}", label(arc_picked))
         }
+
         (ConstraintTool::Angle, [arc_picked]) if arc(arc_picked) => {
             format!("the sweep of {}", label(arc_picked))
         }
+
         (ConstraintTool::HorizontalDistance, [line]) => {
             format!("the horizontal length of {}", label(line))
         }
+
         (ConstraintTool::VerticalDistance, [line]) => {
             format!("the vertical length of {}", label(line))
         }
+
         (ConstraintTool::HorizontalDistance, [first, second]) => format!(
             "the horizontal distance between {} and {}",
             label(first),
@@ -361,18 +376,24 @@ pub fn words(sketch: &Sketch, names: &Names, tool: ConstraintTool, picks: &[Enti
             Some((point, axis)) => {
                 format!("the diameter of {} across {}", label(&point), label(&axis))
             }
+
             None => format!("a {}", ConstraintTool::Diameter.label().to_lowercase()),
         },
+
         (ConstraintTool::Radius, [ellipse]) if kind(sketch, *ellipse) == Some(Kind::Ellipse) => {
             format!("the major and minor radii of {}", label(ellipse))
         }
+
         (ConstraintTool::Radius, [conic]) if sketch_tools::is_conic(sketch, *conic) => {
             format!("the rho of {}", label(conic))
         }
+
         (ConstraintTool::Radius, [arc]) => format!("the radius of {}", label(arc)),
+
         (ConstraintTool::Angle, [first, second]) => {
             format!("the angle between {} and {}", label(first), label(second))
         }
+
         (_, [first, second]) => {
             format!(
                 "the distance between {} and {}",
@@ -380,6 +401,7 @@ pub fn words(sketch: &Sketch, names: &Names, tool: ConstraintTool, picks: &[Enti
                 label(second)
             )
         }
+
         (tool, _) => format!("a {}", tool.label().to_lowercase()),
     }
 }
@@ -404,6 +426,7 @@ pub fn prompt(
             AXIS_KEYS,
         );
     }
+
     if awaits_placement(sketch, picks)
         && let Some(tool) = as_placed
     {
@@ -425,6 +448,7 @@ pub fn prompt(
             ),
             POINT_KEYS,
         ),
+
         (_, Fit::Ready(tool)) if is_lone_arc(sketch, picks) && as_placed.is_some() => {
             let here =
                 as_placed.map_or_else(String::new, |placed| words(sketch, names, placed, picks));
@@ -436,6 +460,7 @@ pub fn prompt(
                 PICKED_KEYS,
             )
         }
+
         (_, Fit::Ready(tool)) => {
             let here =
                 as_placed
@@ -454,6 +479,7 @@ pub fn prompt(
                 PICKED_KEYS,
             )
         }
+
         (_, Fit::Waiting | Fit::Refused(_)) => (Unfit::PickFirst.to_string(), FIRST_KEYS),
     }
 }
@@ -480,6 +506,7 @@ pub fn hover_words(
             label_of(sketch, names, point)
         );
     }
+
     if awaits_placement(sketch, &picked) {
         return format!(
             "Click to pick {label}, then click where {} goes",
@@ -491,12 +518,15 @@ pub fn hover_words(
             "Click to pick {label}, then press Enter for {} or click a second item",
             words(sketch, names, tool, &picked)
         ),
+
         (_, Fit::Ready(tool)) => {
             format!("Click to dimension {}", words(sketch, names, tool, &picked))
         }
+
         (_, Fit::Waiting) => {
             format!("Click to measure from {label}, then click what to measure to")
         }
+
         (_, Fit::Refused(reason)) => reason.to_string(),
     }
 }
@@ -541,11 +571,13 @@ pub fn dimension(
 
     let tool = match fitting(shown, picks) {
         Fit::Ready(tool) => placed(shown, picks, pointer).unwrap_or(tool),
+
         Fit::Waiting => {
             return Err(DimensionToolError::Waiting {
                 prompt: prompt(shown, staged.names(), picks, pointer).0,
             });
         }
+
         Fit::Refused(reason) => return Err(DimensionToolError::Unfitting(reason)),
     };
     let constraints = tool.candidates_among(definition, shown, picks, &definition.relations())?;

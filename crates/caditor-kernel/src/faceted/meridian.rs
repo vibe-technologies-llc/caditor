@@ -32,6 +32,7 @@ fn line_distance(line: Meridian, point: Point2) -> Option<f64> {
         Meridian::Line { radius, slope } => {
             Some((point.x - radius - slope * point.y) / (1.0 + slope * slope).sqrt())
         }
+
         Meridian::Level(height) => Some(point.y - height),
         Meridian::Arc { .. } => None,
     }
@@ -66,13 +67,16 @@ pub(super) fn meet(first: Meridian, second: Meridian, near: Point2) -> Option<Po
 
             (up.is_finite() && across.is_finite() && across > 0.0).then(|| Point2::new(across, up))
         }
+
         (Meridian::Line { radius, slope }, Meridian::Level(height))
         | (Meridian::Level(height), Meridian::Line { radius, slope }) => {
             let across = radius + slope * height;
 
             (across.is_finite() && across > 0.0).then(|| Point2::new(across, height))
         }
+
         (Meridian::Level(_), Meridian::Level(_)) => None,
+
         (Meridian::Arc { center, radius }, line @ (Meridian::Line { .. } | Meridian::Level(_)))
         | (line @ (Meridian::Line { .. } | Meridian::Level(_)), Meridian::Arc { center, radius }) =>
         {
@@ -89,6 +93,7 @@ pub(super) fn meet(first: Meridian, second: Meridian, near: Point2) -> Option<Po
 
             nearest([foot + along * half, foot - along * half], near)
         }
+
         (
             Meridian::Arc {
                 center: first_center,

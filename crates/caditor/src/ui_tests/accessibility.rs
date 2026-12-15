@@ -151,6 +151,7 @@ fn the_contrast_setting_is_offered_with_each_of_its_choices_named() {
     harness.read_screen();
 
     assert_readable(&harness, "The Appearance preferences");
+
     for setting in ContrastSetting::ALL {
         assert!(
             harness.accessible_named(Role::Button, setting.label())
@@ -171,16 +172,19 @@ fn frame_strokes(harness: &Harness, color: Color32) -> (usize, usize) {
             {
                 counts.0 += 1;
             }
+
             Shape::LineSegment { stroke, .. }
                 if stroke.color == color && stroke.width == annotations::FRAME_WIDTH =>
             {
                 counts.1 += 1;
             }
+
             Shape::Vec(shapes) => {
                 for shape in shapes {
                     walk(shape, color, counts);
                 }
             }
+
             _ => {}
         }
     }
@@ -841,9 +845,11 @@ fn icon_buttons_are_named_and_captions_label_their_fields_for_screen_readers() {
     harness.show_new_windows();
     harness.read_screen();
     assert_readable(&harness, "Preferences");
+
     for tab in PreferencesTab::ALL {
         assert!(harness.accessible_named(Role::Tab, tab.label()), "{tab:?}");
     }
+
     harness.click("Appearance");
     harness.read_screen();
     assert_readable(&harness, "The Appearance preferences");

@@ -156,6 +156,7 @@ impl SweepCause {
             Self::PathUnavailable { sketch } => {
                 format!("It needs the path drawn in {sketch}, which is not available.")
             }
+
             Self::CurveGone { sketch, feature } => format!(
                 "A curve of the path is no longer a curve of {sketch}, so {feature} cannot \
                  follow it."
@@ -167,16 +168,20 @@ impl SweepCause {
             Self::EdgeGone { body, feature } => format!(
                 "An edge of the path is no longer part of {body}, so {feature} cannot follow it."
             ),
+
             Self::EdgeMissing { body } => {
                 format!("An edge of the path is no longer part of {body}.")
             }
+
             Self::HelixUnavailable { helix } => {
                 format!("It needs {helix} as its path, which is not available.")
             }
+
             Self::EndScale { feature, scale } => format!(
                 "The end scale of {feature} must be more than zero, and {} is not.",
                 format_decimals(*scale, TWIST_DECIMALS)
             ),
+
             Self::ShortSegment {
                 label,
                 owner,
@@ -188,19 +193,24 @@ impl SweepCause {
                 };
                 format!("{}{owner} is too short to {along}.", capital(label))
             }
+
             Self::Branches { at } => {
                 format!("The path branches where {}{} meet.", at.labels, at.owner)
             }
+
             Self::Apart { at, single } => format!(
                 "{}{} {} not join the rest of the path.",
                 capital(&at.labels),
                 at.owner,
                 if *single { "does" } else { "do" }
             ),
+
             Self::Unsupported { name, label, owner } => {
                 format!("{name} cannot follow {label}{owner}.")
             }
+
             Self::TooLong => "The path reaches farther than the largest model allows.".to_owned(),
+
             Self::Intricate {
                 label,
                 owner,
@@ -215,6 +225,7 @@ impl SweepCause {
                     capital(label)
                 )
             }
+
             Self::Corner { at, name, follower } => {
                 let which = match follower {
                     Follower::Feature => format!("{name} cannot follow"),
@@ -227,6 +238,7 @@ impl SweepCause {
                     at.labels, at.owner
                 )
             }
+
             Self::CornerTooSharp { at, name, follower } => match follower {
                 Follower::Sweep => format!(
                     "The corner between {}{} is too sharp for the profile: its mitre would cut \
@@ -257,10 +269,12 @@ impl SweepCause {
                      centre the path bends around."
                 ),
             },
+
             Self::ClosedTwists => {
                 "Following the closed path brings the section back turned, so it would not close."
                     .to_owned()
             }
+
             Self::CrossesItself { name, .. } => format!("{name} runs into itself along its path."),
             Self::Unbuilt { name } => format!("{name} cannot be built along this path."),
             Self::StartsAlongProfile { sketch } => format!(
@@ -279,17 +293,21 @@ impl SweepCause {
                  would not close.",
                 format_decimals(*turned, TWIST_DECIMALS)
             ),
+
             Self::ClosedTilted => {
                 "Following the closed path brings the profile back tilted, so the sweep would \
                  not close."
                     .to_owned()
             }
+
             Self::ClosedScales { name } => format!(
                 "{name} follows a closed path, so its end is its start and cannot be scaled."
             ),
+
             Self::UnusableShape { name } => {
                 format!("The twist or end scale of {name} is out of range.")
             }
+
             Self::ShapeLawOrder { name, fraction } => format!(
                 "A row of the twist and scale table of {name} lies at {} of the path, which is not \
                  after the row before it and before the end.",
@@ -333,30 +351,38 @@ impl SweepCause {
             Self::PathUnavailable { sketch } => {
                 format!("Fix {sketch} first, or choose another path.")
             }
+
             Self::CurveGone { .. }
             | Self::EdgeAmbiguous { .. }
             | Self::EdgeGone { .. }
             | Self::EdgeMissing { .. } => "Choose the path again.".to_owned(),
+
             Self::HelixUnavailable { helix } => {
                 format!("Fix {helix} first, or choose another path.")
             }
+
             Self::EndScale { .. } => {
                 "Enter an end scale above zero, such as 0.5 to end at half the size or 1 to keep \
                  it."
                 .to_owned()
             }
+
             Self::ShortSegment { .. } => "Lengthen it, or leave it out of the path.".to_owned(),
+
             Self::Branches { .. } => {
                 "Choose curves or edges that follow one another end to end, without forks."
                     .to_owned()
             }
+
             Self::Apart { .. } => {
                 "Choose curves or edges that meet end to end, or close the gap between them."
                     .to_owned()
             }
+
             Self::Unsupported { .. } => {
                 "Choose lines, arcs, splines or edges as the path.".to_owned()
             }
+
             Self::TooLong => "Choose a shorter path.".to_owned(),
             Self::Intricate { .. } => "Simplify that curve.".to_owned(),
             Self::Corner { follower, .. } => match follower {
@@ -365,16 +391,19 @@ impl SweepCause {
                      on both sides."
                         .to_owned()
                 }
+
                 Follower::Sweep => {
                     "Round the corner with a fillet in the path, keep the profile parallel, or \
                      meet it with straight lines on both sides so it is mitred."
                         .to_owned()
                 }
+
                 Follower::Pipe => {
                     "Give the pipe a bend radius, or round the corner with a fillet in the \
                      path's sketch."
                         .to_owned()
                 }
+
                 Follower::Shaped => {
                     "Round the corner with a fillet in the path, or set the twist to 0° and the \
                      end scale to 1."
@@ -387,11 +416,13 @@ impl SweepCause {
                      smaller."
                         .to_owned()
                 }
+
                 Follower::Pipe => {
                     "Open the corner up, lengthen the lines at it, or give the pipe a bend \
                      radius."
                         .to_owned()
                 }
+
                 Follower::Feature | Follower::Shaped => {
                     "Open the corner up, or lengthen the lines at it.".to_owned()
                 }
@@ -400,61 +431,78 @@ impl SweepCause {
                 Some(_) => "Make the profile smaller or the bend gentler.".to_owned(),
                 None => "Make it smaller or the bend gentler.".to_owned(),
             },
+
             Self::ClosedTwists => {
                 "Use a closed path lying in one plane, or an open path.".to_owned()
             }
+
             Self::CrossesItself { follower, .. } => match follower {
                 Follower::Sweep => {
                     "Make the profile smaller, or move the parts of the path farther apart."
                         .to_owned()
                 }
+
                 _ => "Make it smaller, or move the parts of the path farther apart.".to_owned(),
             },
             Self::Unbuilt { .. } => "Choose another path or change its sizes.".to_owned(),
+
             Self::StartsAlongProfile { .. } => {
                 "Draw the path so it starts across the profile's plane, in a sketch on a plane \
                  crossing the profile's."
                     .to_owned()
             }
+
             Self::TurnsAlongProfile { .. } => {
                 "Keep the profile square to the path, or choose a path that keeps rising out of \
                  the profile's plane."
                     .to_owned()
             }
+
             Self::ClosedMissesProfile { .. } => {
                 "Move the profile onto the path, or the path through the profile.".to_owned()
             }
+
             Self::ClosedTwistsBy { needed, .. } => format!(
                 "Set the twist to {}°, or that plus or minus whole turns, so the profile comes \
                  back where it started.",
                 format_decimals(*needed, TWIST_DECIMALS)
             ),
+
             Self::ClosedTilted => {
                 "Draw the profile square to the path where they meet, use a closed path lying in \
                  one plane, or an open path."
                     .to_owned()
             }
+
             Self::ClosedScales { .. } => {
                 "Set the end scale to 1, or choose an open path.".to_owned()
             }
+
             Self::UnusableShape { .. } => "Enter an end scale nearer 1.".to_owned(),
+
             Self::ShapeLawOrder { .. } => {
                 "Enter fractions above 0 and below 1, each larger than the one before it."
                     .to_owned()
             }
+
             Self::ShapeLawLong { .. } => {
                 format!("Remove rows from the table, leaving {MAX_SHAPE_ROWS} or fewer.")
             }
+
             Self::WallTooThick { .. } => "Make the wall thinner or the pipe larger.".to_owned(),
+
             Self::SpiralTurnsTouch { name, spiral, .. } => {
                 format!("Make the pitch of {spiral} larger, or {name} smaller.")
             }
+
             Self::BendTooLong { .. } => {
                 "Make the bend radius smaller, or lengthen the curves at the corner.".to_owned()
             }
+
             Self::BendTooTight { .. } => {
                 "Make the bend radius larger or the pipe smaller.".to_owned()
             }
+
             Self::PipeUnbuilt { .. } => {
                 "Change its size, wall thickness or bend radius.".to_owned()
             }

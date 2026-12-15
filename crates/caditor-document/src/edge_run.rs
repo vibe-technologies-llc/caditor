@@ -9,6 +9,7 @@ pub(crate) fn parameter_at_length(curve: &Curve, interval: Interval, along: f64)
     match curve {
         Curve::Line(_) => interval.start() + along,
         Curve::Circle(circle) => interval.start() + along / circle.radius(),
+
         _ => {
             let (mut low, mut high) = (interval.start(), interval.end());
 
@@ -133,6 +134,7 @@ impl<'a> EdgeRun<'a> {
             at = if forward { edge.end() } else { edge.start() };
             chain.push(Traversed::new(id, edge, forward));
         }
+
         if !left.is_empty() {
             return None;
         }
@@ -179,6 +181,7 @@ impl<'a> EdgeRun<'a> {
             if along <= before + piece.length {
                 return piece.at(along - before);
             }
+
             before += piece.length;
         }
 

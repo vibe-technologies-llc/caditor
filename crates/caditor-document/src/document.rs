@@ -213,6 +213,7 @@ impl FeatureKind {
             Self::Solid(solid) => solid.heap_size(),
             Self::Blend(blend) => blend.heap_size(),
             Self::Shell(shell) => shell.heap_size(),
+
             Self::OffsetFace(offset) => {
                 size_of_val(offset.faces.as_slice())
                     + offset
@@ -222,6 +223,7 @@ impl FeatureKind {
                         .sum::<usize>()
                     + offset.distance.heap_size()
             }
+
             Self::MoveFace(moving) => moving.heap_size(),
             Self::Draft(draft) => draft.heap_size(),
             Self::ReplaceFace(replace) => replace.heap_size(),
@@ -241,6 +243,7 @@ impl FeatureKind {
             Self::Split(split) => split.heap_size(),
             Self::Scale(scale) => scale.heap_size(),
             Self::Hole(hole) => hole.heap_size(),
+
             Self::Import(import) => {
                 import.source.len()
                     + import.path_len()
@@ -248,6 +251,7 @@ impl FeatureKind {
                     + import.solid.approximate_size()
                     + import.placement.heap_size()
             }
+
             Self::Pattern(pattern) => size_of::<Pattern>() + pattern.heap_size(),
             Self::Datum(datum) => datum.heap_size(),
             Self::Remove(_) => 0,
@@ -412,40 +416,51 @@ impl FeatureKind {
                 used.extend(solid.end_bodies());
                 used.extend(solid.path_body());
             }
+
             Self::Datum(datum) => used.extend(datum.bodies()),
             Self::Pattern(pattern) => used.extend(pattern.bodies()),
+
             Self::Move(movement) => {
                 used.extend(movement.bodies());
                 used.extend(movement.axis_body());
             }
+
             Self::Mate(mate) => used.extend(mate.bodies()),
             Self::Combine(combine) => used.extend(combine.tools()),
+
             Self::Mirror(mirror) => {
                 used.extend(mirror.bodies());
                 used.extend(mirror.plane.body());
             }
+
             Self::Split(split) => used.extend(split.along.body()),
+
             Self::SplitFace(split) => {
                 used.extend(split.along.body());
                 used.extend(split.direction_body());
             }
+
             Self::Primitive(primitive) => used.extend(primitive.plane.body()),
             Self::Pipe(pipe) => used.extend(pipe.path.body()),
             Self::Loft(loft) => used.extend(loft.end.as_ref().and_then(PointReference::body)),
             Self::Coil(coil) => used.extend(coil.axis.body()),
+
             Self::Helix(helix) => {
                 used.extend(helix.axis.body());
                 used.extend(helix.start_point.as_ref().and_then(PointReference::body));
             }
+
             Self::Rib(_) => {}
             Self::Sketch(sketch) => used.extend(sketch.projected_bodies()),
             Self::Hole(hole) => used.extend(hole.end_body()),
             Self::Measurement(measurement) => used.extend(measurement.bodies()),
             Self::MoveFace(moving) => used.extend(moving.reference_bodies()),
             Self::Draft(draft) => used.extend(draft.neutral.body()),
+
             Self::ReplaceFace(replace) => {
                 used.extend(replace.target.as_ref().and_then(PlaneReference::body));
             }
+
             Self::Blend(_)
             | Self::Shell(_)
             | Self::OffsetFace(_)
@@ -455,6 +470,7 @@ impl FeatureKind {
             | Self::Import(_)
             | Self::Remove(_)
             | Self::Thread(_) => {}
+
             Self::ReferenceImage(image) => {
                 used.extend(image.plane.reference().and_then(PlaneReference::body))
             }
@@ -777,12 +793,14 @@ impl FeatureKind {
     pub fn reference_sketches(&self) -> BTreeSet<FeatureId> {
         match self {
             Self::Measurement(measurement) => measurement.sketches(),
+
             Self::Datum(datum) => {
                 let mut sketches = datum.point_sketches();
 
                 sketches.extend(datum.axis_sketches());
                 sketches
             }
+
             Self::Solid(solid) => solid.reference_sketches(),
             Self::Pattern(pattern) => pattern.sketches(),
             Self::Move(movement) => movement.axis_sketch().into_iter().collect(),
@@ -1587,6 +1605,7 @@ impl FeatureKind {
                     && own.attachment == theirs.attachment
                     && own.projections == theirs.projections
             }
+
             _ => self == other,
         }
     }
@@ -1806,9 +1825,11 @@ impl Feature {
             FeatureKind::DeleteFace(delete) => Some(delete.body),
             FeatureKind::Emboss(emboss) => Some(emboss.body),
             FeatureKind::SplitFace(split) => Some(split.body),
+
             FeatureKind::Primitive(primitive) => {
                 Some(primitive.operation.target().unwrap_or(self.id))
             }
+
             FeatureKind::Pipe(pipe) => Some(pipe.operation.target().unwrap_or(self.id)),
             FeatureKind::Loft(loft) => Some(loft.operation.target().unwrap_or(self.id)),
             FeatureKind::Coil(coil) => Some(coil.operation.target().unwrap_or(self.id)),
@@ -1997,16 +2018,19 @@ impl Document {
         {
             return Some(Cow::Borrowed(own));
         }
+
         if let Some(source) = self.image_source(body) {
             let source = self.body_label(source).unwrap_or_default();
 
             return Some(Cow::Owned(format!("{} (image of {source})", feature.name)));
         }
+
         if let Some(source) = self.copy_source(body) {
             let source = self.body_label(source).unwrap_or_default();
 
             return Some(Cow::Owned(format!("{} (copy of {source})", feature.name)));
         }
+
         if let Some(copy) = self.pattern_copy(body) {
             return Some(Cow::Owned(format!("{} ({copy})", feature.name)));
         }
@@ -2092,6 +2116,7 @@ impl Document {
     pub fn bar_index(&self) -> usize {
         match self.rollback {
             RollbackBar::AtEnd => self.features.len(),
+
             RollbackBar::Before(feature) => {
                 self.feature_index(feature).unwrap_or(self.features.len())
             }
@@ -2318,6 +2343,7 @@ impl Document {
                 }
                 Arc::new(raised)
             }
+
             _ => Arc::clone(restored),
         }
     }
@@ -2433,10 +2459,12 @@ pub(crate) fn path_to(
             queue.push_back(step);
         }
     }
+
     while let Some(current) = queue.pop_front() {
         if current == target {
             return Some(path_back_to(target, &parents));
         }
+
         for next in dependencies.get(&current).into_iter().flatten() {
             if !parents.contains_key(next) {
                 parents.insert(*next, current);
@@ -2456,11 +2484,14 @@ fn path_back_to(
 
     while let Some(step) = current {
         path.push(step);
+
         if step == target || path.len() > parents.len() + 1 {
             break;
         }
+
         current = parents.get(&step).copied();
     }
+
     path.reverse();
     path
 }

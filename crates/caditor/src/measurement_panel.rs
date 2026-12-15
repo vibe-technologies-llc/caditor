@@ -107,6 +107,7 @@ impl Panel<'_> {
             } else {
                 ui.add(Label::new(item.describe(model.document())).wrap());
             }
+
             feature_fields::reference_picker(ui, model, picker, &mut picked);
         });
         self.actions.extend(picked);
@@ -151,6 +152,7 @@ impl Panel<'_> {
                 Some(result) => {
                     ui.label(measurement_tools::reading_text(self.model.units(), result));
                 }
+
                 None => {
                     ui.label(widgets::muted(NO_READING, ui));
                 }
@@ -165,6 +167,7 @@ impl Panel<'_> {
                 Some(name) => {
                     ui.label(name);
                 }
+
                 None => {
                     ui.label(widgets::muted(NOT_NAMED, ui));
                 }
@@ -192,9 +195,11 @@ pub fn show(
     widgets::properties(ui, ("measurement-properties", feature.id()), |ui| {
         feature_fields::description_row(ui, DESCRIPTION);
         panel.quantity_row(ui);
+
         for part in MeasuredPart::of(&measurement.reading) {
             panel.item_row(ui, part);
         }
+
         panel.reading_rows(ui);
     });
 }

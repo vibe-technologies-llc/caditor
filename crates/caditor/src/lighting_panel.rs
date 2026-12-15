@@ -190,6 +190,7 @@ fn slider(
             track(ui, setting, lighting, command);
             return;
         }
+
         ui.horizontal(|ui| {
             track(ui, setting, lighting, command);
 
@@ -203,15 +204,18 @@ fn slider(
             );
 
             typed.response.on_hover_text(ANGLE_HOVER);
+
             if let Some(degrees) = typed.committed {
                 let mut changed = lighting;
 
                 *(setting.value)(&mut changed) = degrees;
                 preferences::change(command, PreferenceChange::Lighting(changed));
             }
+
             refusal = typed.error;
         });
     });
+
     if let Some(error) = refusal {
         widgets::error_row(ui, &error);
     }
@@ -301,6 +305,7 @@ pub fn rows(
 
     for setting in &settings {
         slider(ui, place, setting, lighting, command);
+
         if setting.caption == TEMPERATURE {
             let [red, green, blue] = lighting.swatch();
 
@@ -314,8 +319,10 @@ pub fn rows(
             });
         }
     }
+
     widgets::property(ui, "", |ui| {
         let mut shadows = lighting.shadows;
+
         if widgets::checkbox(ui, &mut shadows, SHADOWS)
             .on_hover_text(SHADOWS_HOVER)
             .changed()
@@ -331,6 +338,7 @@ pub fn rows(
     });
     widgets::property(ui, "", |ui| {
         let mut floor = lighting.floor;
+
         if widgets::checkbox(ui, &mut floor, FLOOR)
             .on_hover_text(FLOOR_HOVER)
             .changed()
@@ -383,6 +391,7 @@ pub fn backdrop_colour(
             {
                 chosen = Some(None);
             }
+
             for (name, colour) in BACKDROPS {
                 let seen = scene_palette::seen_backdrop(color32(colour), body);
                 let picked = current == Some(colour);
@@ -396,10 +405,12 @@ pub fn backdrop_colour(
                     Ok(_) => response,
                     Err(unseen) => response.on_disabled_hover_text(unseen.sentence()),
                 };
+
                 if response.clicked() && !picked {
                     chosen = Some(Some(colour));
                 }
             }
+
             if let Some(colour) =
                 current.filter(|colour| BACKDROPS.iter().all(|(_, known)| known != colour))
             {
@@ -415,20 +426,24 @@ pub fn backdrop_colour(
     if toggled {
         colour_selector::toggle(ui, selector, shown);
     }
+
     if let Some(colour) = colour_selector::show(ui, selector, shown) {
         match scene_palette::seen_backdrop(color32(colour), body) {
             Ok(_) => {
                 ui.data_mut(|data| data.remove::<String>(refusal));
                 chosen = Some(Some(colour));
             }
+
             Err(unseen) => {
                 ui.data_mut(|data| data.insert_temp(refusal, unseen.sentence()));
             }
         }
     }
+
     if !colour_selector::is_open(ui, selector) {
         ui.data_mut(|data| data.remove::<String>(refusal));
     }
+
     if let Some(backdrop_colour) = chosen {
         preferences::change(
             command,
@@ -463,6 +478,7 @@ fn sky_picture(ui: &mut Ui, lighting: Lighting, sky: SkyPicture<'_>, asked: &mut
 
             ui.label(name);
         });
+
         if matches!(sky.status, Status::Ready(..)) {
             for setting in [
                 Setting {
@@ -492,6 +508,7 @@ fn sky_picture(ui: &mut Ui, lighting: Lighting, sky: SkyPicture<'_>, asked: &mut
             }
         }
     });
+
     match sky.status {
         Status::Loading(path) => {
             ui.label(widgets::muted(
@@ -499,6 +516,7 @@ fn sky_picture(ui: &mut Ui, lighting: Lighting, sky: SkyPicture<'_>, asked: &mut
                 ui,
             ));
         }
+
         Status::Failed(path, failure) => {
             widgets::callout(ui, Tone::Error, |ui| {
                 ui.label(format!(
@@ -507,8 +525,10 @@ fn sky_picture(ui: &mut Ui, lighting: Lighting, sky: SkyPicture<'_>, asked: &mut
                 ));
             });
         }
+
         Status::Plain | Status::Ready(..) => {}
     }
+
     ui.add_space(SPACE_S);
     ui.horizontal_wrapped(|ui| {
         let choose = widgets::small_button(ui, icons::SKY_PICTURE, CHOOSE_PICTURE);
@@ -516,8 +536,10 @@ fn sky_picture(ui: &mut Ui, lighting: Lighting, sky: SkyPicture<'_>, asked: &mut
         if ui.add(choose).clicked() {
             asked.run = Some(Command::ChooseBackdrop);
         }
+
         if sky.path.is_some() {
             let plain = widgets::small_button(ui, icons::RESET_SECTION, USE_PLAIN_SKY);
+
             if ui.add(plain).clicked() {
                 asked.run = Some(Command::ClearBackdrop);
             }
@@ -543,17 +565,20 @@ pub fn show(
         |ui| {
             ui.label(widgets::muted(ABOUT, ui));
             ui.add_space(SPACE_S);
+
             if !style.is_rendered() {
                 widgets::callout(ui, Tone::Info, |ui| {
                     ui.label(OTHER_STYLE);
 
                     let button = widgets::small_button(ui, icons::LIGHTING, SHOW_RENDERED);
+
                     if ui.add(button).clicked() {
                         asked.run = Some(Command::Style(DisplayStyle::Rendered));
                     }
                 });
                 ui.add_space(SPACE_S);
             }
+
             widgets::properties(ui, "lighting-properties", |ui| {
                 rows(
                     ui,
@@ -575,6 +600,7 @@ pub fn show(
             ui.add_space(SPACE_M);
 
             let reset = widgets::small_button(ui, icons::RESET_SECTION, RESET);
+
             if ui.add(reset).clicked() {
                 asked.run = Some(Command::ResetLighting);
             }

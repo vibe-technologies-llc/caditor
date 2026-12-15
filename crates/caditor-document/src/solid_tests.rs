@@ -649,6 +649,7 @@ impl Evaluator for Interfering {
         if feature.name != self.name {
             return ModelEvaluator.evaluate(feature, inputs, cancel);
         }
+
         if self.cut_short {
             return Err(Failure::Cancelled);
         }
@@ -825,10 +826,12 @@ fn single_body(extent_or_revolve: FeatureKind, sketch: Sketch) -> (Document, Fea
             extrude.sketch = section;
             FeatureKind::Solid(SolidFeature::Extrude(extrude))
         }
+
         FeatureKind::Solid(SolidFeature::Revolve(mut revolve)) => {
             revolve.sketch = section;
             FeatureKind::Solid(SolidFeature::Revolve(revolve))
         }
+
         other => other,
     };
     let body = transaction.add_feature("Body", kind);
@@ -985,6 +988,7 @@ fn symmetric_and_two_sided_extrusions_reach_both_ways() {
 fn one_sided_and_symmetric_revolutions_sweep_their_angle() {
     let section = rectangle(Plane::XZ, (2.0, 0.0), (4.0, 3.0));
     let full = std::f64::consts::PI * (16.0 - 4.0) * 3.0;
+
     for (extent, fraction) in [
         (
             RevolveExtent::OneSide {
@@ -1626,6 +1630,7 @@ fn heights(evaluation: &Evaluation, body: FeatureId) -> (f64, f64) {
 #[test]
 fn an_extrusion_can_start_off_its_sketch_plane_either_way() {
     let mut engine = Recompute::default();
+
     for (start, expected) in [
         (None, (0.0, 4.0)),
         (Some("5 mm"), (5.0, 9.0)),
@@ -1651,6 +1656,7 @@ fn an_extrusion_can_start_off_its_sketch_plane_either_way() {
 #[test]
 fn a_start_offset_that_cannot_be_evaluated_or_reaches_too_far_fails_the_extrusion_alone() {
     let mut engine = Recompute::default();
+
     for (start, reason) in [
         ("5 deg", "The start offset cannot be evaluated"),
         ("1e12 mm", "The start offset cannot be more than"),
@@ -1834,6 +1840,7 @@ fn a_closed_spline_of_a_chosen_degree_extrudes_into_a_body_the_polygon_bounds() 
     }
 
     assert!((volumes[0] - 5.0 * polygon_area).abs() < 1e-6 * volumes[0]);
+
     for volume in &volumes[1..] {
         assert!(
             *volume > 0.5 * volumes[0] && *volume < volumes[0],

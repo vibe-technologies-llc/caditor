@@ -190,9 +190,11 @@ impl Occlusion {
         if self.made.as_ref().is_some_and(|made| made.size == size) {
             return OcclusionReady::Ready;
         }
+
         if self.refused == Some(size) {
             return OcclusionReady::Refused;
         }
+
         self.made = None;
 
         let (made, error) = gpu::scoped(device, || Made::new(device, &self.layouts, size));
@@ -202,6 +204,7 @@ impl Occlusion {
                 self.refused = None;
                 OcclusionReady::Ready
             }
+
             Some(error) => {
                 let (width, height) = size;
 
@@ -238,6 +241,7 @@ impl Occlusion {
                 pass.set_viewport(x, y, width, height, 0.0, 1.0);
                 pass.set_scissor_rect(left, top, across, down);
             }
+
             pass.set_bind_group(0, passes.view, &[]);
         };
 

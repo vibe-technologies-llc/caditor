@@ -151,6 +151,7 @@ impl<'a> LineStrips<'a> {
             let index = match indices.entry(key) {
                 Entry::Occupied(entry) => *entry.get(),
                 Entry::Vacant(_) if next >= capacity => break,
+
                 Entry::Vacant(entry) => {
                     keys.push(key);
                     *entry.insert(u32::try_from(next).unwrap_or(u32::MAX))
@@ -256,6 +257,7 @@ impl<'a> LineStrips<'a> {
                 Some(run) if extendable => run.end = drawn.end,
                 _ => runs.push(drawn),
             }
+
             extendable = true;
         }
         runs
@@ -345,6 +347,7 @@ impl<'a> LineStrips<'a> {
             }
 
             let kept = kept_corners(lines, tolerance);
+
             for pair in kept.windows(2) {
                 let &[from, to] = pair else {
                     continue;
@@ -401,6 +404,7 @@ impl Looks {
     fn of_row(&mut self, key: RowKey, index: u32) -> u32 {
         match self.rows {
             Rows::Shared => index,
+
             Rows::PerPick => {
                 let next = u32::try_from(self.looks.len()).unwrap_or(u32::MAX);
                 *self.looks.entry(key.style).or_insert(next)
@@ -469,6 +473,7 @@ fn kept_corners(lines: &[&Line], tolerance: f64) -> Vec<usize> {
             *keep = before.pick != after.pick;
         }
     }
+
     for end in [0, count] {
         if let Some(keep) = kept.get_mut(end) {
             *keep = true;
@@ -497,6 +502,7 @@ fn kept_corners(lines: &[&Line], tolerance: f64) -> Vec<usize> {
                 Some((index, distance_to_segment(point, start, end)))
             })
             .max_by(|a, b| a.1.total_cmp(&b.1));
+
         if let Some((index, distance)) = farthest
             && distance > tolerance
             && let Some(keep) = kept.get_mut(index)
@@ -555,6 +561,7 @@ fn strips(lines: &[&Line], row_of: &[Row], shown_lines: usize) -> Vec<Strip> {
             }),
         }
     }
+
     for strip in &mut strips {
         let ends = strip
             .lines

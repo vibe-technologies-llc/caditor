@@ -224,12 +224,15 @@ impl Sprocket {
         if !(MIN_SPROCKET_TEETH..=MAX_SPROCKET_TEETH).contains(&self.teeth) {
             return Err(GearError::SprocketTeethOutOfRange { teeth: self.teeth });
         }
+
         if !self.chain.valid() {
             return Err(GearError::ChainNotPositive);
         }
+
         if self.bore.is_nan() || self.bore < 0.0 {
             return Err(GearError::BoreNegative);
         }
+
         if self.bore > self.largest_bore() {
             return Err(GearError::BoreTooLarge {
                 bore: self.bore,

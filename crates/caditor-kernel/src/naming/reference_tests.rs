@@ -264,6 +264,7 @@ fn pieces_of_a_split_edge_are_told_apart_by_their_ends() {
 
     let after = plate_with_slot(6.0);
     let moved = pieces_at(&after);
+
     for (reference, on_left) in references {
         let resolved = reference.resolve(&after).unwrap();
         let x = moved

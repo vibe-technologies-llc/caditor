@@ -112,6 +112,7 @@ fn piece_shape(piece: &ViewPiece, placed: &PlacedView) -> (Shape, bool) {
             placed.on_sheet(piece.curve.point(piece.range.start())),
             placed.on_sheet(piece.curve.point(piece.range.end())),
         )),
+
         Curve2::Circle(circle) => {
             let center = placed.on_sheet(circle.center());
             let radius = circle.radius() * scale;
@@ -129,6 +130,7 @@ fn piece_shape(piece: &ViewPiece, placed: &PlacedView) -> (Shape, bool) {
                 })
             }
         }
+
         Curve2::Ellipse(ellipse) => {
             let (start, end) = if is_full_turn(piece.range) {
                 (0.0, TAU)
@@ -163,6 +165,7 @@ fn piece_shape(piece: &ViewPiece, placed: &PlacedView) -> (Shape, bool) {
                 }
             }))
         }
+
         Curve2::BSpline(spline) => spline.restricted(piece.range).map(|restricted| {
             Shape::Spline(Spline {
                 degree: restricted.degree(),
@@ -274,30 +277,39 @@ fn annotation_shapes(figure: &mut Figure, laid: &SheetAnnotation, exported: &mut
                 })),
             );
         }
+
         (Annotation::Note(_), _) => {
             exported.notes += 1;
+
             for shape in marks().chain(texts().map(Shape::Text)) {
                 figure.push(Layer::Annotation, shape);
             }
         }
+
         (Annotation::Centre(_), _) if !lost => {
             exported.centres += 1;
+
             for shape in marks() {
                 figure.push(Layer::Centre, shape);
             }
         }
+
         (Annotation::Callout(_), _) if !lost => {
             exported.callouts += 1;
+
             for shape in marks().chain(texts().map(Shape::Text)) {
                 figure.push(Layer::Annotation, shape);
             }
         }
+
         (Annotation::DimensionSet(_), None) if !lost => {
             exported.dimensions += 1;
+
             for shape in marks().chain(texts().map(Shape::Text)) {
                 figure.push(Layer::Annotation, shape);
             }
         }
+
         (
             Annotation::Dimension(_)
             | Annotation::Centre(_)
@@ -319,14 +331,17 @@ pub(super) fn sheet_figure(
     for mark in &plan.marks {
         figure.push(Layer::Frame, mark_shape(mark));
     }
+
     for text in &plan.texts {
         figure.push(Layer::Frame, Shape::Text(text_shape(text)));
     }
+
     for line in &plan.cutting {
         match line.chain.as_slice() {
             [from, to] => figure.push(Layer::Cutting, Shape::Line(*from, *to)),
             _ => figure.push(Layer::Cutting, Shape::Polyline(line.chain.clone())),
         }
+
         for (from, to) in &line.ends {
             figure.push(Layer::Visible, Shape::Line(*from, *to));
         }
@@ -336,10 +351,12 @@ pub(super) fn sheet_figure(
 
     for view in views {
         exported.views += 1;
+
         for (from, to) in drawn_hatching(view.lines, &view.placed, &gaps) {
             exported.hatching += 1;
             figure.push(Layer::Hatching, Shape::Line(from, to));
         }
+
         for piece in view.lines.drawn_pieces(hidden_lines) {
             let (shape, exact) = piece_shape(piece, &view.placed);
             let layer = match piece.visibility {
@@ -347,6 +364,7 @@ pub(super) fn sheet_figure(
                     exported.visible += 1;
                     Layer::Visible
                 }
+
                 Visibility::Hidden => {
                     exported.hidden += 1;
                     Layer::Hidden
@@ -356,16 +374,20 @@ pub(super) fn sheet_figure(
             if !exact {
                 exported.approximated += 1;
             }
+
             figure.push(layer, shape);
         }
+
         if let Some((from, to)) = drawn_symmetry_line(view.lines, &view.placed) {
             figure.push(Layer::Centre, Shape::Line(from, to));
         }
+
         for line in drawn_break_lines(view.lines, &view.placed) {
             exported.breaks += 1;
             figure.push(Layer::Break, Shape::Polyline(line));
         }
     }
+
     for laid in &plan.annotations {
         annotation_shapes(&mut figure, laid, &mut exported);
     }
@@ -395,6 +417,7 @@ pub fn export_sheet(
     if cancel.is_cancelled() {
         return Err(ExportError::Cancelled);
     }
+
     write_atomically(path, &bytes)
         .map_err(|error| ExportError::Writing(WriteFailure::of(&error)))?;
     Ok(exported)

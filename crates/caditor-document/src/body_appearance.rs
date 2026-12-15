@@ -147,6 +147,7 @@ impl FaceSplits {
                 .copied()
                 .filter(|name| chosen.contains(name))
                 .collect();
+
             for _ in 0..SPLIT_PASSES {
                 round = round
                     .iter()
@@ -208,6 +209,7 @@ impl BodyAppearance {
             .iter()
             .filter_map(|name| group_name(name))
             .collect();
+
         for face in &mut self.faces {
             face.opacity = face.opacity.map(|opacity| opacity.min(OPAQUE_PERCENT));
         }
@@ -335,6 +337,7 @@ pub fn density_of(density: &Expression, values: &ParameterValues) -> Result<f64,
     if value <= 0.0 {
         return Err(DensityError::NotAboveZero(value));
     }
+
     if value > MAX_DENSITY {
         return Err(DensityError::TooHigh(value));
     }

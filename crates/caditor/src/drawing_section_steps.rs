@@ -51,9 +51,11 @@ impl Stepping {
         let at = match (steps.last(), self.span) {
             (None, Some((low, high))) => (low + high) / 2.0,
             (None, None) => 0.0,
+
             (Some(last), Some((_, high))) if high > last.at + 2.0 * MIN_STEP_SPACING => {
                 (last.at + high) / 2.0
             }
+
             (Some(last), _) => last.at + NEXT_STEP,
         };
         let least = steps
@@ -95,9 +97,11 @@ pub fn stepped_checkbox(
         SectionExtent::Half(_) => {
             Some("A half section cannot also be stepped; untick Half section first")
         }
+
         SectionExtent::Aligned(_) => {
             Some("An aligned section cannot also be stepped; untick Aligned first")
         }
+
         SectionExtent::Full | SectionExtent::Stepped(_) => None,
     };
 
@@ -160,6 +164,7 @@ fn step_rows_of(
         widgets::label_before_icon_buttons(ui, &format!("Step {number}"), 1);
 
         let remove = format!("Remove step {number}");
+
         if widgets::icon_button(ui, icons::DELETE, &remove).clicked() {
             let label = if steps.len() > 1 {
                 "Remove a step"
@@ -239,6 +244,7 @@ pub fn step_rows(
     if steps.is_empty() {
         return;
     }
+
     for (index, step) in steps.iter().enumerate() {
         step_rows_of(
             ui,
@@ -276,6 +282,7 @@ pub fn remedy(error: &DrawingViewError) -> Option<String> {
                 "{error}; correct that step's {PLANE_AT} or the parameters it uses"
             ))
         }
+
         _ => None,
     }
 }

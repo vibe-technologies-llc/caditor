@@ -162,6 +162,7 @@ fn flattened(shape: &Shape, shapes: &mut Vec<Shape>) {
                 flattened(shape, shapes);
             }
         }
+
         shape => shapes.push(shape.clone()),
     }
 }
@@ -171,6 +172,7 @@ fn reaches_into(shape: &Shape, inside: Rect) -> bool {
         Shape::Rect(rect) if rect.fill.a() == 0 && rect.rect.contains_rect(inside.expand(2.0)) => {
             false
         }
+
         shape => shape.visual_bounding_rect().intersects(inside),
     }
 }
@@ -197,6 +199,7 @@ fn painted_under_and_over_label(harness: &Harness, label: &str) -> (Vec<Shape>, 
             Shape::Rect(rect) if rect.rect.contains_rect(text_rect) && rect.fill.a() > 0 => {
                 Some((index, rect.rect))
             }
+
             _ => None,
         })
         .expect("the label is painted on a backdrop");

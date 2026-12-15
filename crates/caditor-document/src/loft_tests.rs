@@ -44,6 +44,7 @@ fn add_square(sketch: &mut Sketch, (x, y): (f64, f64), half: f64) {
         Point2::new(x + half, y + half),
         Point2::new(x - half, y + half),
     ];
+
     for index in 0..4 {
         sketch.add_line(corners[index], corners[(index + 1) % 4]);
     }
@@ -406,6 +407,7 @@ fn square_ends_follow_their_weight_parameter_and_refuse_a_weight_of_zero() {
         loft.square_start = Some(Expression::Parameter(weight));
         loft.square_end = Some(Expression::number(1.0));
     }
+
     transaction.edit(Edit::SetFeatureKind {
         id: model.loft,
         kind: squared,

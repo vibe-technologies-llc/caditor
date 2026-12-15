@@ -117,15 +117,18 @@ impl CloudNaming {
         if stem.is_empty() {
             return Err(NameRefusal::Empty);
         }
+
         if let Some(unsafe_character) = stem
             .chars()
             .find(|character| character.is_control() || UNSAFE_NAME_CHARACTERS.contains(character))
         {
             return Err(NameRefusal::UnsafeCharacter(unsafe_character));
         }
+
         if stem.ends_with('.') {
             return Err(NameRefusal::TrailingDot);
         }
+
         if cloud::is_device_name(stem) {
             return Err(NameRefusal::DeviceName(stem.to_owned()));
         }
@@ -174,6 +177,7 @@ pub fn name_dialog(ctx: &egui::Context, naming: &CloudNaming) -> Option<CloudNam
                     }
                 });
             });
+
             if let Some(refusal) = &refusal {
                 ui.add_space(SPACE_S);
                 widgets::callout(ui, Tone::Warning, |ui| {
@@ -190,10 +194,12 @@ pub fn name_dialog(ctx: &egui::Context, naming: &CloudNaming) -> Option<CloudNam
             if send.clicked() {
                 command = Some(CloudNameCommand::Send);
             }
+
             if ui.add(widgets::button(NAME_CANCEL)).clicked() {
                 command = Some(CloudNameCommand::Cancel);
             }
         });
+
         if command.is_none() && text != naming.text {
             command = Some(CloudNameCommand::Edit(text));
         }
@@ -236,12 +242,15 @@ impl Files {
         if self.config.state_dir.is_none() {
             return Err(CloudSendRefusal::NoFolder);
         }
+
         if self.cloud_sending.stage.is_some() {
             return Err(CloudSendRefusal::Preparing);
         }
+
         if self.exporter.is_running() {
             return Err(CloudSendRefusal::ExportRunning);
         }
+
         if matches!(model.status(), RecomputeStatus::Running { .. }) {
             return Err(CloudSendRefusal::WaitingForRecompute);
         }
@@ -285,8 +294,10 @@ impl Files {
                 Ok(()) => self.cloud_sending.naming = Some(self.naming_for(destination, model)),
                 Err(refusal) => model.set_notice(Notice::warning(format!("{refusal}."))),
             }
+
             return;
         }
+
         self.begin_cloud_send(destination, None, model);
     }
 
@@ -310,7 +321,9 @@ impl Files {
                     naming.text = text;
                 }
             }
+
             CloudNameCommand::Cancel => self.cloud_sending.naming = None,
+
             CloudNameCommand::Send => {
                 let Some(Ok(name)) = self
                     .cloud_sending
@@ -331,6 +344,7 @@ impl Files {
                     )));
                     return;
                 }
+
                 self.cloud_sending.named = Some((naming.session, naming.text.trim().to_owned()));
                 self.begin_cloud_send(naming.destination, Some(name), model);
             }
@@ -390,6 +404,7 @@ impl Files {
         let service = destination.service;
         let folder = match folder {
             Ok(folder) => folder,
+
             Err(kind) => {
                 model.set_notice(Notice::failure(format!(
                     "Could not prepare the model to send to {service}: {kind}. Check the free \
@@ -405,6 +420,7 @@ impl Files {
             )));
             return;
         }
+
         if let Err(refusal) = self.cloud_send_availability(model) {
             model.set_notice(Notice::warning(format!("{refusal}.")));
             return;
@@ -431,6 +447,7 @@ impl Files {
                 path: sent,
                 destination,
             }) if sent == path => Some(destination),
+
             other => {
                 self.cloud_sending.stage = other;
                 None
@@ -450,6 +467,7 @@ impl Files {
         if !wrote {
             return exported;
         }
+
         if exported.kind != NoticeKind::Success {
             return Notice::failure(format!("{} Nothing was sent to {service}.", exported.text));
         }

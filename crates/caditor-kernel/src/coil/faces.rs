@@ -95,6 +95,7 @@ impl Motion {
             points.push(self.control(middle, at, 1.0 / middle_weight));
             weights.push(weight * middle_weight);
         }
+
         points.push(self.point(piece.end(), at));
         weights.push(weight);
         (points, weights)
@@ -272,6 +273,7 @@ pub(super) fn build(layout: &Layout, feature: u64) -> Result<Solid, CoilError> {
                     .map_err(|_| CoilError::Unassembled)?
             };
         }
+
         joints.push(ring_joints);
     }
 
@@ -295,6 +297,7 @@ pub(super) fn build(layout: &Layout, feature: u64) -> Result<Solid, CoilError> {
                 EdgeName::between(before, after),
             );
         }
+
         helices.push(ring_helices);
     }
 
@@ -303,6 +306,7 @@ pub(super) fn build(layout: &Layout, feature: u64) -> Result<Solid, CoilError> {
 
         let ring = ring_of(&helices, turn)?;
         let (starts, ends) = (ring_of(&joints, turn)?, ring_of(&joints, turn + 1)?);
+
         for index in 0..SECTION_PIECES {
             let side = Side {
                 section: section_of(layout, index)?,

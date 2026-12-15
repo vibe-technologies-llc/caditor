@@ -38,6 +38,7 @@ fn reals_always_carry_a_decimal_point_and_round_trip() {
     assert_eq!(real(-0.5), "-0.5");
     assert_eq!(real(1e-7), "1.E-7");
     assert_eq!(real(1.5e300), "1.5E300");
+
     for value in [0.1, 1.0 / 3.0, -123_456.789, 6.02e23, 5e-324] {
         assert_eq!(real(value).replace('E', "e").parse::<f64>().unwrap(), value);
     }
@@ -385,6 +386,7 @@ fn uncoloured_bodies_write_no_presentation() {
 fn points_directions_and_placements_are_written_once() {
     for (name, solid) in fixtures::all() {
         let step = written(name, &solid);
+
         for entity in ["CARTESIAN_POINT", "DIRECTION", "AXIS2_PLACEMENT_3D"] {
             let mut bodies: Vec<&str> = step
                 .lines()
@@ -494,6 +496,7 @@ fn samples_for_an_outside_checker() {
     let Some(directory) = std::env::var_os("STEP_SAMPLES") else {
         return;
     };
+
     for (name, solid) in fixtures::all() {
         let step = written(name, &solid);
         let path =

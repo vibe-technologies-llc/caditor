@@ -69,6 +69,7 @@ impl SheetLines {
         let index = self.segments.len();
 
         self.segments.push(((from, to), owner));
+
         for cell in cells_along((from, to)) {
             self.cells.entry(cell).or_default().push(index);
         }
@@ -157,6 +158,7 @@ pub(crate) fn clip_span((from, to): Segment, (low, high): (Point2, Point2)) -> O
             if start < least || start > most {
                 return None;
             }
+
             continue;
         }
 
@@ -165,6 +167,7 @@ pub(crate) fn clip_span((from, to): Segment, (low, high): (Point2, Point2)) -> O
 
         enter = enter.max(first.min(second));
         leave = leave.min(first.max(second));
+
         if enter > leave {
             return None;
         }
@@ -324,6 +327,7 @@ fn piece_segments(piece: &ViewPiece, placed: &PlacedView) -> Vec<Segment> {
             placed.on_sheet(piece.curve.point(piece.range.start())),
             placed.on_sheet(piece.curve.point(piece.range.end())),
         )],
+
         _ => {
             let chord = LINE_CHORD / placed.scale.max(f64::MIN_POSITIVE);
             let tolerance = SamplingTolerance::new(chord, LINE_ANGLE)
@@ -351,8 +355,10 @@ fn outside(mut inside: Vec<(f64, f64)>, total: f64) -> Vec<(f64, f64)> {
         if enter > from {
             kept.push((from, enter));
         }
+
         from = from.max(leave);
     }
+
     if total > from {
         kept.push((from, total));
     }
@@ -415,6 +421,7 @@ impl ValueGaps {
                 self.cells.entry((column, row)).or_default().push(index);
             }
         }
+
         self.reach = Some(match self.reach {
             Some((least, most)) => (least.min(low), most.max(high)),
             None => (low, high),
@@ -602,23 +609,28 @@ impl Clearance {
                     clearance.lines.add(segment, None);
                 }
             }
+
             if let Some(segment) = drawn_symmetry_line(view_lines, placed) {
                 clearance.lines.add(segment, None);
             }
+
             for line in drawn_break_lines(view_lines, placed) {
                 for segment in line.iter().copied().zip(line.iter().skip(1).copied()) {
                     clearance.lines.add(segment, None);
                 }
             }
         }
+
         for cutting in &plan.cutting {
             for segment in cutting.chain_segments() {
                 clearance.lines.add(segment, None);
             }
+
             for end in &cutting.ends {
                 clearance.lines.add(*end, None);
             }
         }
+
         clearance.add_drawn(&plan.marks, &plan.texts);
         clearance
     }
@@ -642,6 +654,7 @@ impl Clearance {
             self.labels.add(label_footprint(text));
             self.texts.add(None, TextBox::of(text), self.sheet);
         }
+
         for segment in marks.iter().flat_map(mark_segments) {
             self.lines.add(segment, None);
         }

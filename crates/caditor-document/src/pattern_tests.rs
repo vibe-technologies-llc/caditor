@@ -529,6 +529,7 @@ fn a_pattern_keeps_its_body_and_datum_axis_in_use_and_undoes_as_one_step() {
     assert_eq!(evaluation.failed_count(), 0);
 
     assert_volume(&evaluation, model.base, 3.0 * 320.0);
+
     for used in [model.base, axis] {
         assert!(
             model
@@ -935,6 +936,7 @@ fn a_pattern_of_features_repeats_primitives_adding_to_and_cutting_the_body() {
     if let FeatureKind::Pattern(pattern) = &mut pattern {
         pattern.repeated = vec![pocket, peg];
     }
+
     transaction
         .edit(Edit::MoveFeature {
             id: seeded.pattern,

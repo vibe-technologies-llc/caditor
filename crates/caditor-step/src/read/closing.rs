@@ -69,10 +69,12 @@ pub(crate) fn closed_over(
                 mesh.triangles.extend(triangles);
                 holes_kept += group.len() - 1;
             }
+
             None if facing_apart(&rings) => fanned.extend(group),
             None => return Err(Fault::HolesNotClosedOver),
         }
     }
+
     for opening in fanned {
         fan(&mut mesh, &opening);
     }
@@ -132,9 +134,11 @@ fn openings(mesh: &TriangleMesh, corner: impl Fn(usize) -> usize) -> Option<Vec<
             if next == start {
                 break;
             }
+
             opening.push(next);
             at = next;
         }
+
         openings.push(opening);
     }
     Some(openings)
@@ -158,6 +162,7 @@ fn fan(mesh: &mut TriangleMesh, opening: &[usize]) {
     let middle = mesh.positions.len();
 
     mesh.positions.push(centre);
+
     for (from, to) in sides(opening) {
         mesh.triangles.push([to, from, middle]);
     }

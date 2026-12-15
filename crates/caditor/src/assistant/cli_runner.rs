@@ -146,9 +146,11 @@ impl CliBackend for SystemCliBackend {
                         if cancel_watcher.load(Ordering::Acquire) {
                             break;
                         }
+
                         line.clear();
                         match reader.read_line(&mut line) {
                             Ok(0) | Err(_) => break,
+
                             Ok(_) => {
                                 if line_tx.send(line.clone()).is_err() {
                                     break;
@@ -164,6 +166,7 @@ impl CliBackend for SystemCliBackend {
             while let Ok(line) = line_rx.try_recv() {
                 parse_cli_line(request.tool, &line, &mut result, on_text);
             }
+
             if cancel.load(Ordering::Acquire) {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -173,6 +176,7 @@ impl CliBackend for SystemCliBackend {
             match child.try_wait() {
                 Ok(Some(status)) => break status,
                 Ok(None) => thread::sleep(CANCEL_POLL),
+
                 Err(error) => {
                     let _ = child.kill();
 
@@ -187,6 +191,7 @@ impl CliBackend for SystemCliBackend {
         if let Some(handle) = stdout_handle {
             let _ = handle.join();
         }
+
         while let Ok(line) = line_rx.try_recv() {
             parse_cli_line(request.tool, &line, &mut result, on_text);
         }
@@ -244,6 +249,7 @@ fn build_command(
     let mut command = Command::new(&request.binary);
 
     command.env(TOKEN_ENV, request.bridge_token);
+
     match request.tool {
         CliTool::ClaudeCode => {
             let config = json!({
@@ -274,10 +280,12 @@ fn build_command(
                 .arg(request.system_prompt)
                 .arg("--permission-mode")
                 .arg("bypassPermissions");
+
             if let Some(session_id) = request.session_id {
                 command.arg("--resume").arg(session_id);
             }
         }
+
         CliTool::GeminiCli => {
             let gemini_dir = runtime_dir.join(".gemini");
 
@@ -312,6 +320,7 @@ fn build_command(
                 .arg("stream-json")
                 .arg("--yolo");
         }
+
         CliTool::CodexCli => {
             let args_toml = format!("[\"mcp\", \"--connect\", \"{port_text}\"]");
             let cmd_toml = serde_json::to_string(&exe_str).map_err(io::Error::other)?;
@@ -389,6 +398,7 @@ pub fn parse_cli_line(
                 append_delta(text, result, on_text);
             }
         }
+
         CliTool::GeminiCli => {
             let kind = parsed.get("type").and_then(Value::as_str).unwrap_or("");
             if kind == "message"
@@ -404,6 +414,7 @@ pub fn parse_cli_line(
                 append_delta(text, result, on_text);
             }
         }
+
         CliTool::CodexCli => {
             let kind = parsed.get("type").and_then(Value::as_str).unwrap_or("");
             if matches!(kind, "item.completed" | "item.updated")
@@ -427,6 +438,7 @@ fn append_delta(text: &str, result: &mut CliTurnResult, on_text: &mut dyn FnMut(
         result.text.push('\n');
         on_text("\n".to_owned());
     }
+
     result.text.push_str(text);
     on_text(text.to_owned());
 }
@@ -440,9 +452,11 @@ pub fn find_on_path(binary: &str) -> Option<PathBuf> {
         if candidate.is_file() {
             return Some(candidate);
         }
+
         #[cfg(windows)]
         for ext in [".exe", ".cmd", ".bat"] {
             let with_ext = dir.join(format!("{binary}{ext}"));
+
             if with_ext.is_file() {
                 return Some(with_ext);
             }

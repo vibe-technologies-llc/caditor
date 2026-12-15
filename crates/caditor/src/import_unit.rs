@@ -120,6 +120,7 @@ pub fn dialog(ctx: &egui::Context, model: &Model, scaling: &Scaling) -> Option<I
             if ui.add(widgets::primary_button(ui, "Import")).clicked() {
                 command = Some(ImportUnitCommand::Confirm);
             }
+
             if ui.add(widgets::button("Cancel")).clicked() {
                 command = Some(ImportUnitCommand::Cancel);
             }

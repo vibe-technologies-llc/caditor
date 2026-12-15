@@ -256,71 +256,93 @@ impl ShapeMode {
     pub fn description(self) -> &'static str {
         match self {
             Self::Line(LineMode::End) => "Draw connected lines, one click per corner",
+
             Self::Line(LineMode::Middle) => {
                 "Draw a line from its middle and one end, kept centred on a point at its middle"
             }
+
             Self::Rectangle(RectangleMode::Corners) => "Draw a rectangle from two opposite corners",
+
             Self::Rectangle(RectangleMode::Center) => {
                 "Draw a rectangle from its centre and a corner, kept centred on it"
             }
+
             Self::Rectangle(RectangleMode::ThreePoints) => {
                 "Draw a rectangle at any angle: one side from corner to corner, then its width"
             }
+
             Self::Circle(CircleMode::Center) => "Draw a circle from its centre and a point on it",
+
             Self::Circle(CircleMode::TwoPoints) => {
                 "Draw a circle through the two ends of a diameter"
             }
+
             Self::Circle(CircleMode::ThreePoints) => "Draw a circle through three points on it",
+
             Self::Polygon(PolygonMode::Corner) => {
                 "Draw a regular polygon from its centre and a corner"
             }
+
             Self::Polygon(PolygonMode::SideMiddle) => {
                 "Draw a regular polygon from its centre and the middle of a side, sized across \
                  its flats by a circle inside it"
             }
+
             Self::Polygon(PolygonMode::Side) => {
                 "Draw a regular polygon from the two ends of one side, lying to the left of it"
             }
+
             Self::Slot(SlotMode::Ends) => {
                 "Draw a slot from the centres of its round ends and its width"
             }
+
             Self::Slot(SlotMode::Center) => {
                 "Draw a slot from its centre, the centre of one end and its width, kept \
                  centred on it"
             }
+
             Self::Slot(SlotMode::Arc) => {
                 "Draw a curved slot along an arc from the arc's centre, the centres of its ends \
                  and its width"
             }
+
             Self::Spline(SplineMode::Control) => {
                 "Draw a spline bending toward control points, open unless it ends on its first \
                  point"
             }
+
             Self::Spline(SplineMode::Fit) => {
                 "Draw a spline passing through every point placed, each a point to constrain and \
                  dimension"
             }
+
             Self::Spline(SplineMode::ClosedControl) => {
                 "Draw a smooth closed loop bending toward control points, closed on finishing"
             }
+
             Self::Spline(SplineMode::ClosedFit) => {
                 "Draw a smooth closed loop passing through every point placed, closed on \
                  finishing"
             }
+
             Self::Blend(BlendMode::Tangent) => {
                 "Join the ends of two curves with a spline leaving each along its direction (G1)"
             }
+
             Self::Blend(BlendMode::Curvature) => {
                 "Join the ends of two curves with a spline leaving each along its direction and \
                  bending as tightly as it does there (G2)"
             }
+
             Self::Offset(OffsetMode::OneSide) => {
                 "Offset a chain of curves to the side the pointer is on, held at its distance"
             }
+
             Self::Offset(OffsetMode::BothRound) => {
                 "Offset an open chain to both sides, closing its ends with round caps, as a slot \
                  round a path; a closed chain gets a copy inside and outside"
             }
+
             Self::Offset(OffsetMode::BothFlat) => {
                 "Offset an open chain to both sides, closing its ends with flat caps square to \
                  them, as a wall round its middle; a closed chain gets a copy inside and outside"

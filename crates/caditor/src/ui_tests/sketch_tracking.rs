@@ -36,6 +36,7 @@ fn back_to_select(harness: &mut Harness) {
         if harness.tool() == Some(Tool::Select) {
             return;
         }
+
         harness.key(Key::Escape, Modifiers::NONE);
         harness.frame();
     }
@@ -773,6 +774,7 @@ fn dragging_a_point_to_the_centre_of_a_rectangle_highlights_all_of_it_and_the_co
         modifiers: Modifiers::NONE,
     });
     harness.frame();
+
     for step in 1..=4 {
         let target = harness.on_screen(Point2::new(30.2, 20.1));
         let position = grabbed + (target - grabbed) * (step as f32 / 4.0);

@@ -39,6 +39,7 @@ impl PipeShape {
     fn outline(self, size: f64, first: u64) -> Vec<ProfileCurve> {
         let corners = match self {
             Self::Round => return vec![ProfileCurve::circle(first, Point2::ZERO, size / 2.0)],
+
             Self::Square => {
                 let half = size / 2.0;
                 vec![
@@ -48,6 +49,7 @@ impl PipeShape {
                     Point2::new(-half, half),
                 ]
             }
+
             Self::Triangle => {
                 let inradius = size * INRADIUS_PER_SIDE;
                 vec![
@@ -108,6 +110,7 @@ impl PipeSection {
             if inner <= LINEAR_RESOLUTION {
                 return Err(PipeError::WallTooThick);
             }
+
             curves.extend(self.shape.outline(inner, OUTER + self.shape.curves()));
         }
 
@@ -196,6 +199,7 @@ impl Rounded {
                         segments: *segments,
                     };
                 }
+
                 _ => PathSweepError::ProfileTooLarge {
                     segment: one(segment),
                 },
@@ -293,17 +297,21 @@ fn corners(chain: &Chain, radius: f64) -> Result<Corners, PipeError> {
         if let Some([_, end]) = kept.get_mut(index) {
             *end = incoming_end;
         }
+
         if let Some([start, _]) = kept.get_mut(next) {
             *start = outgoing_start;
         }
+
         for (trimmed, held) in [(index, leg), (next, after)] {
             let overran = kept
                 .get(trimmed)
                 .is_some_and(|ends| overrun(held, *ends) > LINEAR_RESOLUTION);
+
             if overran {
                 return Err(PipeError::BendTooLong { segments });
             }
         }
+
         if let Some(slot) = bends.get_mut(index) {
             *slot = Some(Bend { segment, segments });
         }
@@ -325,6 +333,7 @@ fn rounded(chain: &Chain, radius: f64) -> Result<Rounded, PipeError> {
             segments.push(leg.segment_over(left));
             sources.push(Source::Segment(leg.segment));
         }
+
         if let Some(Bend {
             segment,
             segments: joined,
@@ -416,6 +425,7 @@ fn sampled_middles(leg: &Leg, after: &Leg, turn: f64, bend: f64) -> Vec<BendMidd
     if bend.is_finite() && bend > 0.0 && bend <= MAX_SIZE {
         radii.push(bend);
     }
+
     radii.sort_by(f64::total_cmp);
 
     let mut middles = vec![BendMiddle {

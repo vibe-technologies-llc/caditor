@@ -395,6 +395,7 @@ impl Modifying {
                 State::Offset(offsetting) => self.last.keep_offset(offsetting),
                 _ => {}
             }
+
             self.context = context;
 
             let round = self.last.of(CornerCut::Round);
@@ -410,14 +411,17 @@ impl Modifying {
                 (Some((_, Tool::CircularPattern)), _) => State::Pattern(Box::new(
                     Patterning::starting(PatternKind::Circular, selected),
                 )),
+
                 (Some((_, Tool::TangentCircle)), Some(sketch)) => {
                     State::Tangent(Box::new(TangentCircling::starting(sketch, selected)))
                 }
+
                 (Some((_, Tool::TangentCircle)), None) => State::Tangent(Box::default()),
                 (Some((_, Tool::BlendCurve)), Some(sketch)) => State::Blend(Box::new(
                     BlendCurving::starting(sketch, selected, modes.blend()),
                 )),
                 (Some((_, Tool::BlendCurve)), None) => State::Blend(Box::default()),
+
                 (Some((_, Tool::Gear)), Some(sketch)) => {
                     self.gear.begin(Some(sketch), selected);
                     State::Gear(Box::new(Gearing::starting(
@@ -426,10 +430,12 @@ impl Modifying {
                         self.gear.editing(),
                     )))
                 }
+
                 (Some((_, Tool::Gear)), None) => {
                     self.gear.begin(None, selected);
                     State::Gear(Box::default())
                 }
+
                 (Some((_, Tool::Text)), Some(sketch)) => {
                     self.text.begin(Some(sketch), selected);
                     State::Text(Box::new(Texting::starting(
@@ -438,22 +444,27 @@ impl Modifying {
                         self.text.editing(),
                     )))
                 }
+
                 (Some((_, Tool::Text)), None) => {
                     self.text.begin(None, selected);
                     State::Text(Box::default())
                 }
+
                 (Some((_, Tool::Fillet)), Some(sketch)) => State::Fillet(Box::new(
                     Filleting::starting(sketch, selected, CornerCut::Round, round),
                 )),
                 (Some((_, Tool::Chamfer)), Some(sketch)) => State::Fillet(Box::new(
                     Filleting::starting(sketch, selected, CornerCut::Chamfer, chamfer),
                 )),
+
                 (Some((_, Tool::Fillet)), None) => {
                     State::Fillet(Box::new(Filleting::new(CornerCut::Round, round)))
                 }
+
                 (Some((_, Tool::Chamfer)), None) => {
                     State::Fillet(Box::new(Filleting::new(CornerCut::Chamfer, chamfer)))
                 }
+
                 _ => State::Idle,
             };
         }
@@ -488,19 +499,24 @@ impl Modifying {
         match &mut self.state {
             State::Offset(offsetting) => offsetting.hover(sketch, screen, pointer),
             State::Mirror(mirroring) => mirroring.hover(sketch, screen, pointer, faceting),
+
             State::Pattern(patterning) => {
                 patterning.set_spec(self.pattern.spec(patterning.kind()));
                 patterning.hover(sketch, screen, pointer, faceting);
             }
+
             State::Fillet(filleting) => filleting.hover(sketch, version, screen, pointer),
             State::Tangent(tangent) => tangent.hover(sketch, screen, pointer),
             State::Blend(blend) => blend.hover(sketch, version, screen, pointer),
+
             State::Gear(gearing) => {
                 gearing.hover(sketch, screen, (pointer, snapping), self.gear.part());
             }
+
             State::Text(texting) => {
                 texting.hover(sketch, screen, (pointer, snapping), self.text.lettering());
             }
+
             State::Idle => {}
         }
     }
@@ -641,6 +657,7 @@ impl Modifying {
             State::Offset(offsetting) => offsetting.show_text(model, text),
             State::Fillet(filleting) => filleting.show_text(model, text),
             State::Tangent(tangent) => tangent.show_text(model, text),
+
             State::Mirror(_)
             | State::Pattern(_)
             | State::Blend(_)
@@ -674,6 +691,7 @@ impl Modifying {
                     .map_err(EntryError::Tangent),
                 None => Ok(Outcome::Nothing),
             },
+
             State::Mirror(_)
             | State::Pattern(_)
             | State::Blend(_)
@@ -824,6 +842,7 @@ impl Modifying {
                     None => Outcome::Nothing,
                 }
             }
+
             State::Mirror(mirroring) => mirroring.activate(model, feature),
             State::Pattern(patterning) => patterning.activate(),
             State::Fillet(filleting) => filleting.activate(model, feature),

@@ -402,6 +402,7 @@ fn a_drag_in_a_conflicting_sketch_names_the_conflict() {
         ));
         harness.frame();
     }
+
     harness.wait_until("the cue shows", |harness| {
         harness.shows_containing(crate::viewport::DRAG_CONFLICT)
     });
@@ -630,6 +631,7 @@ fn escape_during_a_drag_puts_the_geometry_back_and_changes_nothing() {
         harness.events.push(Event::PointerMoved(position));
         harness.frame();
     }
+
     harness.wait_until("the dragged circle is shown", |harness| {
         harness
             .shown(feature)
@@ -709,6 +711,7 @@ fn a_point_dragged_in_small_steps_is_not_held_by_the_point_tied_to_it() {
                 .is_some_and(|shown| (shown.x - wanted).abs() < 0.5 / per_millimetre)
         });
     }
+
     release_drag(&mut harness, grabbed + egui::vec2(30.0, 0.0));
 
     let dragged = harness.sketch(feature).point(end).unwrap();

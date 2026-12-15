@@ -257,6 +257,7 @@ impl AxisReference {
         match self {
             Self::Edge { edge, .. } => origins::of_edge(edge),
             Self::Face { face, .. } => origins::of_face(face).into_iter().collect(),
+
             Self::Principal(_) | Self::Datum(_) | Self::Sketch { .. } | Self::Frame { .. } => {
                 BTreeSet::new()
             }
@@ -391,6 +392,7 @@ impl PointReference {
                 let found = vertex_named(solid, *vertex).ok()?;
                 Some(solid.vertex(found)?.point())
             }
+
             Self::Centre { edge, .. } => edge_centre(solid, edge.resolve(solid).ok()?),
             Self::SurfaceCentre { face, .. } => surface_centre(solid, face.resolve(solid).ok()?),
             Self::Origin | Self::Datum(_) | Self::Sketch { .. } | Self::Frame(_) => None,
@@ -587,6 +589,7 @@ impl Datum {
                         rotation.axis.heap_size() + rotation.angle.heap_size()
                     })
             }
+
             Self::PlaneThrough(_)
             | Self::Axis(_)
             | Self::Point(_)
@@ -628,10 +631,12 @@ impl Datum {
             )
             | Self::Axis(DatumAxis::SquareToFace(tangent)) => Some(tangent.face.heap_size()),
             Self::PointBy(PointBy::FaceCentre { face, .. }) => Some(face.heap_size()),
+
             Self::PlaneThrough(PlaneThrough::SquareToCurve(_))
             | Self::PointBy(PointBy::Along(_) | PointBy::EdgeMiddle { .. }) => {
                 Some(size_of::<EdgeReference>())
             }
+
             Self::Frame(_) => Some(size_of::<DatumFrame>()),
             _ => None,
         }
@@ -746,6 +751,7 @@ impl Datum {
                 .into_iter()
                 .collect(),
             Self::Frame(frame) => vec![&frame.x_axis],
+
             Self::Axis(DatumAxis::Along(axis))
             | Self::PlaneThrough(
                 PlaneThrough::AxisAndPoint(axis, _) | PlaneThrough::NormalTo(axis, _),
@@ -753,6 +759,7 @@ impl Datum {
             | Self::PointBy(PointBy::AxisAndPlane(axis, _)) => {
                 vec![axis]
             }
+
             Self::PlaneThrough(PlaneThrough::Lines(first, second))
             | Self::PointBy(PointBy::LinesCross(first, second)) => vec![first, second],
             Self::Axis(
@@ -952,6 +959,7 @@ pub fn describe_plane(document: &Document, reference: &PlaneReference) -> String
         PlaneReference::Principal(plane) => format!("the {}", plane.name()),
         PlaneReference::Datum(feature) => feature_name(document, *feature),
         PlaneReference::Face(attachment) => describe_origin(document, attachment.face.origin()),
+
         PlaneReference::Frame { frame, plane } => {
             format!("the {} of {}", plane.name(), feature_name(document, *frame))
         }
@@ -962,12 +970,15 @@ pub fn describe_axis(document: &Document, reference: &AxisReference) -> String {
     match reference {
         AxisReference::Principal(axis) => format!("the {}", axis.name()),
         AxisReference::Datum(feature) => feature_name(document, *feature),
+
         AxisReference::Edge { body, .. } => {
             format!("an edge of {}", feature_name(document, *body))
         }
+
         AxisReference::Face { face, .. } => {
             format!("the axis of {}", describe_origin(document, face.origin()))
         }
+
         AxisReference::Sketch { sketch, entity } => {
             let label = document
                 .feature(*sketch)
@@ -978,6 +989,7 @@ pub fn describe_axis(document: &Document, reference: &AxisReference) -> String {
                 );
             format!("{label} of {}", feature_name(document, *sketch))
         }
+
         AxisReference::Frame { frame, axis } => {
             format!("the {} of {}", axis.name(), feature_name(document, *frame))
         }
@@ -996,18 +1008,22 @@ pub fn describe_point(document: &Document, reference: &PointReference) -> String
     match reference {
         PointReference::Origin => "the origin".to_owned(),
         PointReference::Datum(feature) => feature_name(document, *feature),
+
         PointReference::Vertex { body, .. } => {
             format!("a corner of {}", feature_name(document, *body))
         }
+
         PointReference::Centre { body, .. } => {
             format!(
                 "the centre of a round edge of {}",
                 feature_name(document, *body)
             )
         }
+
         PointReference::SurfaceCentre { face, .. } => {
             format!("the centre of {}", describe_origin(document, face.origin()))
         }
+
         PointReference::Sketch { sketch, entity } => {
             let label = document
                 .feature(*sketch)
@@ -1018,6 +1034,7 @@ pub fn describe_point(document: &Document, reference: &PointReference) -> String
                 );
             format!("{label} of {}", feature_name(document, *sketch))
         }
+
         PointReference::Frame(frame) => {
             format!("the origin of {}", feature_name(document, *frame))
         }
@@ -1047,9 +1064,11 @@ pub fn describe_points(document: &Document, points: &[&PointReference]) -> Strin
             match (count, corners, round_edges) {
                 (1, _, _) => text,
                 (count, Some(body), _) => format!("{} corners of {body}", count_word(count)),
+
                 (count, None, Some(body)) => {
                     format!("the centres of {} round edges of {body}", count_word(count))
                 }
+
                 (count, None, None) => format!("{text} ({} times)", count_word(count)),
             }
         })
@@ -1131,18 +1150,22 @@ pub fn displayed_axis(
             .as_deref()?
             .datum()?
             .axis(),
+
         AxisReference::Edge { body, edge } => {
             let solid = body_seen(*body)?;
             edge_ray(solid, edge.resolve(solid).ok()?)
         }
+
         AxisReference::Face { body, face } => {
             let solid = body_seen(*body)?;
             face_axis(solid, face.resolve(solid).ok()?)
         }
+
         AxisReference::Sketch { sketch, entity } => {
             let result = evaluation.feature(*sketch)?.result.as_deref()?.sketch()?;
             sketch_line(&result.geometry, *entity)
         }
+
         AxisReference::Frame { frame, axis } => {
             axis.in_frame(&displayed_frame(evaluation, *frame)?)
         }
@@ -1171,12 +1194,14 @@ pub fn displayed_plane(
             .as_deref()?
             .datum()?
             .plane(),
+
         PlaneReference::Face(attachment) => {
             let solid = evaluation
                 .body_seen_by(user, attachment.body)
                 .or_else(|| evaluation.body(attachment.body))?;
             attachment.resolve(solid).ok()
         }
+
         PlaneReference::Frame { frame, plane } => {
             plane.in_frame(&displayed_frame(evaluation, *frame)?)
         }
@@ -1244,6 +1269,7 @@ impl Resolver<'_> {
                 .datum(*feature)?
                 .plane()
                 .ok_or_else(|| self.not(*feature, Kind::Plane)),
+
             PlaneReference::Face(attachment) => {
                 let solid = self.body(attachment.body)?;
                 let body = feature_name(self.inputs.document, attachment.body);
@@ -1251,6 +1277,7 @@ impl Resolver<'_> {
                     .resolve(solid)
                     .map_err(|error| self.error(DatumCause::BasisFace { error, body }))
             }
+
             PlaneReference::Frame { frame, plane } => {
                 plane.in_frame(&self.frame(*frame)?).ok_or_else(|| {
                     self.error(DatumCause::FramePartUnplaced {
@@ -1273,6 +1300,7 @@ impl Resolver<'_> {
                 .datum(*feature)?
                 .axis()
                 .ok_or_else(|| self.not(*feature, Kind::Axis)),
+
             AxisReference::Edge { body, edge } => {
                 let solid = self.body(*body)?;
                 let name = feature_name(document, *body);
@@ -1280,6 +1308,7 @@ impl Resolver<'_> {
                 let pieces = match edge.resolve(solid) {
                     Ok(found) => vec![found],
                     Err(ReferenceError::Ambiguous(pieces)) => pieces,
+
                     Err(ReferenceError::Missing) => {
                         return Err(self.error(DatumCause::EdgeGone { name }));
                     }
@@ -1287,6 +1316,7 @@ impl Resolver<'_> {
                 one_line(pieces.iter().map(|piece| edge_ray(solid, *piece)))
                     .ok_or_else(|| self.error(DatumCause::EdgeBent { name }))
             }
+
             AxisReference::Face { body, face } => {
                 let solid = self.body(*body)?;
                 let described = describe_origin(document, face.origin());
@@ -1294,6 +1324,7 @@ impl Resolver<'_> {
                 let pieces = match face.resolve(solid) {
                     Ok(found) => vec![found],
                     Err(ReferenceError::Ambiguous(pieces)) => pieces,
+
                     Err(ReferenceError::Missing) => {
                         return Err(self.error(DatumCause::AxisFaceGone {
                             described,
@@ -1304,6 +1335,7 @@ impl Resolver<'_> {
                 one_line(pieces.iter().map(|piece| face_axis(solid, *piece)))
                     .ok_or_else(|| self.error(DatumCause::FaceNotRound { described }))
             }
+
             AxisReference::Sketch { sketch, entity } => {
                 let name = feature_name(document, *sketch);
                 let result = self
@@ -1317,6 +1349,7 @@ impl Resolver<'_> {
                 sketch_line(&result.geometry, *entity)
                     .ok_or_else(|| self.error(DatumCause::LineGone { name }))
             }
+
             AxisReference::Frame { frame, axis } => {
                 axis.in_frame(&self.frame(*frame)?).ok_or_else(|| {
                     self.error(DatumCause::FramePartUnplaced {
@@ -1338,6 +1371,7 @@ impl Resolver<'_> {
                 .datum(*feature)?
                 .point()
                 .ok_or_else(|| self.not(*feature, Kind::Point)),
+
             PointReference::Vertex { body, vertex } => {
                 let solid = self.body(*body)?;
                 let name = feature_name(document, *body);
@@ -1346,14 +1380,17 @@ impl Resolver<'_> {
                         .vertex(found)
                         .map(|found| found.point())
                         .ok_or_else(|| self.error(DatumCause::CornerGone { name })),
+
                     Err(ReferenceError::Missing) => {
                         Err(self.error(DatumCause::CornerGone { name }))
                     }
+
                     Err(ReferenceError::Ambiguous(_)) => {
                         Err(self.error(DatumCause::CornerSeveral { name }))
                     }
                 }
             }
+
             PointReference::Centre { body, edge } => {
                 let solid = self.body(*body)?;
                 let name = feature_name(document, *body);
@@ -1361,6 +1398,7 @@ impl Resolver<'_> {
                 let pieces = match edge.resolve(solid) {
                     Ok(found) => vec![found],
                     Err(ReferenceError::Ambiguous(pieces)) => pieces,
+
                     Err(ReferenceError::Missing) => {
                         return Err(self.error(DatumCause::RoundEdgeGone { name }));
                     }
@@ -1377,9 +1415,11 @@ impl Resolver<'_> {
                     {
                         Ok(*first)
                     }
+
                     _ => Err(self.error(DatumCause::EdgeNotRound { name })),
                 }
             }
+
             PointReference::SurfaceCentre { body, face } => {
                 let solid = self.body(*body)?;
                 let described = describe_origin(document, face.origin());
@@ -1387,6 +1427,7 @@ impl Resolver<'_> {
                 let pieces = match face.resolve(solid) {
                     Ok(found) => vec![found],
                     Err(ReferenceError::Ambiguous(pieces)) => pieces,
+
                     Err(ReferenceError::Missing) => {
                         return Err(self.error(DatumCause::PointFaceGone {
                             described,
@@ -1406,9 +1447,11 @@ impl Resolver<'_> {
                     {
                         Ok(*first)
                     }
+
                     _ => Err(self.error(DatumCause::FaceNotSphere { described })),
                 }
             }
+
             PointReference::Sketch { sketch, entity } => {
                 let name = feature_name(document, *sketch);
                 let result = self
@@ -1491,6 +1534,7 @@ fn plane_through(resolver: &Resolver<'_>, through: &PlaneThrough) -> Result<Plan
             Plane::with_x_axis(first, normal, along)
                 .ok_or_else(|| resolver.error(DatumCause::Unplaced(Unplaced::PlaneThroughPoints)))
         }
+
         PlaneThrough::Midway(first, second) => {
             let (one, other) = (resolver.plane(first)?, resolver.plane(second)?);
 
@@ -1523,6 +1567,7 @@ fn plane_through(resolver: &Resolver<'_>, through: &PlaneThrough) -> Result<Plan
             Plane::with_x_axis(line.origin(), normal, line.direction())
                 .ok_or_else(|| resolver.error(DatumCause::Unplaced(Unplaced::PlaneBetween)))
         }
+
         PlaneThrough::AxisAndPoint(axis, point) => {
             let line = resolver.axis(axis)?;
             let at = resolver.point(point)?;
@@ -1539,17 +1584,21 @@ fn plane_through(resolver: &Resolver<'_>, through: &PlaneThrough) -> Result<Plan
                 resolver.error(DatumCause::Unplaced(Unplaced::PlaneThroughAxisAndPoint))
             })
         }
+
         PlaneThrough::NormalTo(axis, point) => {
             let line = resolver.axis(axis)?;
             let at = resolver.point(point)?;
             Plane::new(at, line.direction())
                 .ok_or_else(|| resolver.error(DatumCause::Unplaced(Unplaced::PlaneSquareToAxis)))
         }
+
         PlaneThrough::Tangent(tangent) => datum_construction::tangent_plane(resolver, tangent),
         PlaneThrough::TangentAt(tangent) => datum_construction::tangent_plane_at(resolver, tangent),
+
         PlaneThrough::SquareToCurve(station) => {
             datum_construction::square_to_curve(resolver, station)
         }
+
         PlaneThrough::Lines(first, second) => {
             datum_construction::plane_through_lines(resolver, first, second)
         }
@@ -1560,6 +1609,7 @@ fn axis_through(resolver: &Resolver<'_>, axis: &DatumAxis) -> Result<Ray, Failur
     let document = resolver.inputs.document;
     match axis {
         DatumAxis::Along(reference) => resolver.axis(reference),
+
         DatumAxis::Intersection(first, second) => {
             let planes = (resolver.plane(first)?, resolver.plane(second)?);
             intersection(planes.0, planes.1).ok_or_else(|| {
@@ -1571,6 +1621,7 @@ fn axis_through(resolver: &Resolver<'_>, axis: &DatumAxis) -> Result<Ray, Failur
                 })
             })
         }
+
         DatumAxis::Points(first, second) => {
             let (from, to) = (resolver.point(first)?, resolver.point(second)?);
 
@@ -1585,7 +1636,9 @@ fn axis_through(resolver: &Resolver<'_>, axis: &DatumAxis) -> Result<Ray, Failur
             Ray::new(from, to - from)
                 .ok_or_else(|| resolver.error(DatumCause::Unplaced(Unplaced::AxisThroughPoints)))
         }
+
         DatumAxis::SquareToFace(tangent) => datum_construction::square_to_face(resolver, tangent),
+
         DatumAxis::NormalTo(plane, point) => {
             let square = resolver.plane(plane)?;
             Ray::new(resolver.point(point)?, square.normal())
@@ -1605,6 +1658,7 @@ fn datum_point(resolver: &Resolver<'_>, point: &DatumPoint) -> Result<Point3, Fa
         .enumerate()
     {
         let value = resolver.value(expression, what, Dimension::LENGTH)?;
+
         if let Some(slot) = offset.as_mut().get_mut(index) {
             *slot = value;
         }
@@ -1630,6 +1684,7 @@ pub(crate) fn evaluate(
         Datum::PlaneThrough(through) => DatumResult::Plane(plane_through(&resolver, through)?),
         Datum::Point(point) => DatumResult::Point(datum_point(&resolver, point)?),
         Datum::PointBy(by) => DatumResult::Point(datum_construction::point_by(&resolver, by)?),
+
         Datum::Plane(definition) => {
             let mut plane = resolver.plane(&definition.base)?;
 
@@ -1669,7 +1724,9 @@ pub(crate) fn evaluate(
             .ok_or_else(|| resolver.error(DatumCause::Unplaced(Unplaced::PlaneMoved)))?;
             DatumResult::Plane(moved)
         }
+
         Datum::Axis(axis) => DatumResult::Axis(axis_through(&resolver, axis)?),
+
         Datum::Frame(frame) => {
             DatumResult::Frame(datum_construction::coordinate_system(&resolver, frame)?)
         }

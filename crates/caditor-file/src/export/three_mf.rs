@@ -78,9 +78,11 @@ pub(super) fn write(
         )
         .as_bytes(),
     )?;
+
     if let Some(png) = thumbnail {
         zip.add(THUMBNAIL_PATH, png)?;
     }
+
     zip.add_deflated(
         MODEL_PATH,
         model_size_bound(bodies, properties),
@@ -215,13 +217,16 @@ fn write_resources_start(
         xml,
         r#"<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="en-US" xmlns="{CORE_NAMESPACE}""#
     )?;
+
     if bodies.iter().any(|body| !body.threads.is_empty()) {
         write!(xml, r#" xmlns:{CADITOR_PREFIX}="{CADITOR_NAMESPACE}""#)?;
     }
+
     write!(
         xml,
         r#"><metadata name="Application">{APPLICATION}</metadata>"#
     )?;
+
     for (property, value) in exported_properties(properties) {
         if let Some(name) = metadata_name(property) {
             write!(
@@ -231,6 +236,7 @@ fn write_resources_start(
             )?;
         }
     }
+
     xml.write_str("<resources>")?;
 
     let materials = bodies.len() + 1;
@@ -241,6 +247,7 @@ fn write_resources_start(
 
     if !looks.is_empty() {
         write!(xml, r#"<basematerials id="{materials}">"#)?;
+
         for (body, look) in &looks {
             write!(
                 xml,
@@ -249,6 +256,7 @@ fn write_resources_start(
                 look.colour.hex().to_uppercase()
             )?;
         }
+
         xml.write_str("</basematerials>")?;
     }
     Ok(())
@@ -266,12 +274,15 @@ fn write_object(
         r#"<object id="{object}" type="model" name="{}""#,
         Escaped(body.name)
     )?;
+
     if let Some(look) = look {
         write!(xml, r#" pid="{materials}" pindex="{look}""#)?;
     }
+
     xml.write_char('>')?;
     write_threads(xml, body.threads)?;
     xml.write_str("<mesh><vertices>")?;
+
     for position in &body.positions {
         write!(
             xml,
@@ -281,7 +292,9 @@ fn write_object(
             Coordinate(position.z)
         )?;
     }
+
     xml.write_str("</vertices><triangles>")?;
+
     for [a, b, c] in &body.triangles {
         write!(xml, r#"<triangle v1="{a}" v2="{b}" v3="{c}"/>"#)?;
     }
@@ -292,7 +305,9 @@ fn write_threads(xml: &mut impl fmt::Write, threads: &[ExportThread]) -> fmt::Re
     if threads.is_empty() {
         return Ok(());
     }
+
     xml.write_str("<metadatagroup>")?;
+
     for (index, thread) in threads.iter().enumerate() {
         let number = index + 1;
         let side = match thread.side {
@@ -307,6 +322,7 @@ fn write_threads(xml: &mut impl fmt::Write, threads: &[ExportThread]) -> fmt::Re
             ("start", &Triple(thread.start.to_array())),
             ("direction", &Triple(thread.direction.to_array())),
         ];
+
         for (field, value) in entries {
             write!(
                 xml,
@@ -331,9 +347,11 @@ fn write_build(
 
     for (object, _) in object_ids(bodies) {
         write!(xml, r#"<item objectid="{object}""#)?;
+
         if let Some(part_number) = part_number {
             write!(xml, r#" partnumber="{}""#, Escaped(part_number))?;
         }
+
         xml.write_str("/>")?;
     }
     xml.write_str("</build></model>")

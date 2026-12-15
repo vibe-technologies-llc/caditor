@@ -180,6 +180,7 @@ impl Factored {
             }
 
             let rows = self.rows_touching(&moving, &removed);
+
             if let Some(values) =
                 self.settled_locally(solver, &from.values, &moving, &rows, &mut allowance, charge)?
             {
@@ -294,6 +295,7 @@ impl Factored {
             if !shrank {
                 return Ok(None);
             }
+
             left = now;
         }
         Ok(self
@@ -319,6 +321,7 @@ impl Factored {
             let Some(reach) = self.reach.get_mut(*row) else {
                 continue;
             };
+
             for variable in now {
                 if !reach.contains(&variable) {
                     reach.push(variable);
@@ -397,6 +400,7 @@ impl Factored {
             for (weight, column) in absorbed.iter().zip(&columns) {
                 add_scaled(&mut moved, column, *weight);
             }
+
             for (variable, delta) in self.component.variables.iter().zip(&moved) {
                 if let Some(slot) = values.get_mut(*variable) {
                     *slot += delta;
@@ -412,6 +416,7 @@ impl Factored {
             if kept.clone().any(|(_, residual)| !residual.is_finite()) {
                 return Ok(None);
             }
+
             if kept
                 .clone()
                 .all(|(_, residual)| residual.abs() <= self.tolerance)
@@ -424,6 +429,7 @@ impl Factored {
             if current >= CHORD_SHRINK * previous {
                 return Ok(None);
             }
+
             previous = current;
         }
         Ok(None)
@@ -610,6 +616,7 @@ fn absorbed(
         let largest = sizes.diagonal().max();
 
         let (shift, _) = least_norm(sizes, projections(&along, &start), NO_WEIGHT * largest)?;
+
         for (amount, direction) in shift.iter().zip(&free) {
             weights += direction * *amount;
         }

@@ -97,6 +97,7 @@ pub(crate) fn clamp(
         .iter_mut()
         .take(degree + 1)
         .for_each(|knot| *knot = start);
+
     while copies(&knots, end) < degree {
         insert(degree, &mut knots, &mut points, end)?;
     }
@@ -155,6 +156,7 @@ fn insert(
 
         inserted.push(point);
     }
+
     knots.insert(span + 1, value);
     *points = inserted;
     Some(())
@@ -189,6 +191,7 @@ pub(crate) fn evaluate(
             };
             let previous = *local.get(index - 1)?;
             let current = local.get_mut(index)?;
+
             for (slot, before) in current.iter_mut().zip(previous) {
                 *slot = before + (*slot - before) * alpha;
             }
@@ -231,6 +234,7 @@ mod tests {
             let value = start + (end - start) * step as f64 / 20.0;
             let before = evaluate(degree, &knots, &points, value).unwrap();
             let after = evaluate(degree, &clamped_knots, &clamped_points, value).unwrap();
+
             for axis in 0..4 {
                 assert!(
                     (before[axis] - after[axis]).abs() < 1e-12,

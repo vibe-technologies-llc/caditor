@@ -161,12 +161,14 @@ impl Circle2 {
         for (x_component, y_component) in components {
             let extreme = y_component.atan2_libm(x_component);
             let first = ((range.start() - extreme) / PI).ceil();
+
             for step in 0..MAX_EXTREMA_PER_AXIS {
                 let parameter = extreme + (first + step as f64) * PI;
 
                 if parameter > range.end() {
                     break;
                 }
+
                 bounds = bounds.including(point(parameter));
             }
         }
@@ -279,12 +281,14 @@ impl Ellipse2 {
                 continue;
             };
             let first = ((range.start() - extreme) / PI).ceil();
+
             for step in 0..MAX_EXTREMA_PER_AXIS {
                 let parameter = extreme + (first + step as f64) * PI;
 
                 if parameter > range.end() {
                     break;
                 }
+
                 bounds = bounds.including(point(parameter));
             }
         }

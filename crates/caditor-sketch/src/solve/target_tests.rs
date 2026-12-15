@@ -135,6 +135,7 @@ fn a_point_level_with_where_a_line_crosses_a_spline_follows_the_line_along_the_s
         &mut sketch,
         Constraint::HorizontalPoints(point, PointTarget::Crossing(spline, line)),
     );
+
     if let Some(Entity::Spline { points, .. }) = sketch.entity(spline).cloned() {
         for control in points {
             let place = sketch.point(control).unwrap();
@@ -142,6 +143,7 @@ fn a_point_level_with_where_a_line_crosses_a_spline_follows_the_line_along_the_s
             pin(&mut sketch, control, place);
         }
     }
+
     pin_line(
         &mut sketch,
         line,
@@ -475,6 +477,7 @@ fn a_point_held_level_with_a_middle_and_fixed_elsewhere_names_both_as_the_confli
             assert!(constraints.contains(&level), "{constraints:?}");
             assert!(constraints.contains(&fixed), "{constraints:?}");
         }
+
         other => panic!("a conflict is expected, found {other:?}"),
     }
 }

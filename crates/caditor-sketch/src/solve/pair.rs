@@ -42,6 +42,7 @@ impl Course {
                 let [tangent, bend] = curve.derivatives(parameter);
                 (curve.point_at(parameter), tangent, bend)
             }
+
             Self::Ellipse(shape) => {
                 let angle = TAU * parameter;
                 let point = shape.point_at(angle);
@@ -270,6 +271,7 @@ fn refined_pair(first: &Course, second: &Course, rough: (f64, f64)) -> (f64, f64
         let moved = step.0.abs() + step.1.abs();
 
         (one, other) = next;
+
         if moved <= f64::EPSILON {
             break;
         }
@@ -319,6 +321,7 @@ impl Joints {
     ) -> Option<PairJoint> {
         match (sketch.role(a)?, sketch.role(b)?) {
             (Role::Elliptic, Role::Elliptic) => self.joint(sketch, a, b).map(PairJoint::Point),
+
             (Role::Spline, Role::Elliptic) => {
                 self.spline_end_on(sketch, a, b)
                     .map(|end| PairJoint::SplineEnd {
@@ -327,6 +330,7 @@ impl Joints {
                         ellipse: b,
                     })
             }
+
             (Role::Elliptic, Role::Spline) => {
                 self.spline_end_on(sketch, b, a)
                     .map(|end| PairJoint::SplineEnd {
@@ -335,6 +339,7 @@ impl Joints {
                         ellipse: a,
                     })
             }
+
             _ => None,
         }
     }
@@ -357,6 +362,7 @@ impl System {
     ) -> Result<Vec<(EntityId, f64)>, SketchError> {
         let (a, b) = match *constraint {
             Constraint::Distance { from, to, .. } => (from, to),
+
             Constraint::Tangent(a, b) => {
                 let joints = joints.get_or_init(|| Joints::of(sketch));
 
@@ -365,6 +371,7 @@ impl System {
                 }
                 (a, b)
             }
+
             _ => return Ok(Vec::new()),
         };
 
@@ -502,6 +509,7 @@ impl System {
                     fallbacks: (normal(a)?, normal(b)?),
                 }])
             }
+
             Some(PairJoint::SplineEnd {
                 spline,
                 end,
@@ -514,6 +522,7 @@ impl System {
                     ellipse: self.ellipse(sketch, ellipse)?,
                 }])
             }
+
             None => self.curves_touch(sketch, (a, b), self.parameter_pair(id)?),
         }
     }

@@ -247,6 +247,7 @@ fn dragged(
             ) => (radius - to).abs() <= REACHED_TOLERANCE * to.max(1.0),
             _ => false,
         },
+
         Drag::Text { .. } | Drag::Gear { .. } => {
             sketch_drag::kept(&geometry, std::slice::from_ref(drag)).is_empty()
         }
@@ -254,6 +255,7 @@ fn dragged(
     let mut planned = Planned::of(transaction);
 
     planned.details.insert("reached".to_owned(), json!(reached));
+
     if !reached {
         planned.details.insert(
             "note".to_owned(),

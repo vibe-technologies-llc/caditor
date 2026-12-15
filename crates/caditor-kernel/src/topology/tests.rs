@@ -91,6 +91,7 @@ fn seam_coedges_sit_one_period_apart() {
         let offsets = seam_offsets(&solid);
 
         assert!(!offsets.is_empty(), "{name}");
+
         for offset in offsets {
             assert!((offset - TAU).abs() < 1e-9, "{name}: {offset}");
         }
@@ -110,6 +111,7 @@ fn a_sphere_loop_closes_along_its_poles() {
         .collect();
 
     assert_eq!(pcurves.len(), 2);
+
     for (current, next) in [(0, 1), (1, 0)] {
         let end = pcurves[current].end();
         let start = pcurves[next].start();
@@ -194,6 +196,7 @@ fn an_edge_off_its_face_surface_is_found() {
         Err(ValidationError::EdgeOffSurface { distance, .. }) => {
             assert!((distance - 0.01).abs() < 1e-9)
         }
+
         other => panic!("expected an edge off its surface, found {other:?}"),
     }
 }
@@ -493,6 +496,7 @@ fn a_dangling_edge_inside_a_flat_face_is_found() {
             coedges.push(fixture.line(cycle[0], middle));
             coedges.push(fixture.line(middle, cycle[0]));
         }
+
         coedges.extend(fixture.polygon_loop(&cycle));
         fixture.face(PlaneSurface::new(plane).unwrap(), Sense::Same, &[coedges]);
     }
@@ -608,6 +612,7 @@ fn transformed_solids_stay_valid() {
     )
     .unwrap()
     .then(&RigidTransform::translation(Vector3::new(50.0, -20.0, 5.0)).unwrap());
+
     for (name, solid) in fixtures::every_solid() {
         let moved = solid.transformed(&transform).unwrap();
 
@@ -782,6 +787,7 @@ fn fitting_pcurves_and_validating_cancelled_anywhere_stop_with_cancelled() {
 fn a_sphere_is_bounded_where_no_edge_reaches() {
     let ball = crate::fixtures::sphere(5.0);
     let bounds = ball.bounding_box().unwrap();
+
     for axis in 0..3 {
         assert!((bounds.min()[axis] + 5.0).abs() < 1e-6, "{bounds:?}");
         assert!((bounds.max()[axis] - 5.0).abs() < 1e-6, "{bounds:?}");
@@ -800,6 +806,7 @@ fn a_tilted_torus_is_bounded_by_its_extremes_between_samples() {
     let bounds = ring.bounding_box().unwrap();
 
     let slanted = 20.0 * std::f64::consts::FRAC_1_SQRT_2 + 5.0;
+
     for (axis, reach) in [(0, 25.0), (1, slanted), (2, slanted)] {
         assert!((bounds.min()[axis] + reach).abs() < 1e-6, "{bounds:?}");
         assert!((bounds.max()[axis] - reach).abs() < 1e-6, "{bounds:?}");
@@ -984,6 +991,7 @@ fn a_hole_crossing_its_outer_loop_crosses_its_own_face() {
 fn blended_solids_do_not_cross() {
     let fillet = crate::blend::BlendShape::Fillet { radius: 0.5 };
     let chamfer = crate::blend::BlendShape::Chamfer { distance: 0.5 };
+
     for (name, solid, shape) in [
         (
             "rounded box",
@@ -1026,6 +1034,7 @@ fn imported_solids_name_faces_by_position_and_edges_uniquely() {
         crate::boolean::BooleanOperation::Intersection,
     )
     .unwrap();
+
     for (name, solid) in fixtures::every_solid()
         .into_iter()
         .chain([("half drum", half_drum)])
@@ -1103,6 +1112,7 @@ fn polygonal_prism(sides: usize) -> Solid {
 
     fixture.polygon(&reversed, &[]);
     fixture.polygon(&top, &[]);
+
     for index in 0..sides {
         let next = (index + 1) % sides;
 
@@ -1234,6 +1244,7 @@ fn block_beside_a_hollow_ball(ball_void: Point3, block_void: Option<Point3>) -> 
     add_sphere_at(&mut fixture, Point3::ZERO, 5.0, Sense::Same);
     fixture.next_shell();
     add_sphere_at(&mut fixture, ball_void, 1.0, Sense::Reversed);
+
     if let Some(center) = block_void {
         fixture.next_shell();
         add_sphere_at(&mut fixture, center, 1.0, Sense::Reversed);

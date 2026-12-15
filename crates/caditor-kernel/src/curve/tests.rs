@@ -76,6 +76,7 @@ fn dense(curve: &Curve, range: Interval, count: usize) -> Vec<(f64, Point3)> {
 #[test]
 fn derivatives_match_finite_differences() {
     let step = 1e-6;
+
     for (curve, range) in curves() {
         for index in 1..10 {
             let parameter = range.at(index as f64 / 10.0);
@@ -101,6 +102,7 @@ fn derivatives_match_finite_differences() {
 #[test]
 fn closest_parameter_recovers_points_on_the_curve() {
     let mut random = Random::new(7);
+
     for (curve, range) in curves() {
         for _ in 0..200 {
             let parameter = range.at(random.unit());
@@ -118,8 +120,10 @@ fn closest_parameter_recovers_points_on_the_curve() {
 #[test]
 fn closest_parameter_beats_dense_sampling_for_points_off_the_curve() {
     let mut random = Random::new(11);
+
     for (curve, range) in curves() {
         let samples = dense(&curve, range, 4000);
+
         for _ in 0..100 {
             let point = random.point(25.0);
             let found = curve.closest_parameter(point, range);
@@ -160,12 +164,14 @@ fn closest_parameter_on_a_circle_follows_the_range_across_the_seam() {
 #[test]
 fn sampling_holds_the_chord_and_angle_tolerances() {
     let tolerance = SamplingTolerance::new(0.01, 0.2).unwrap();
+
     for (curve, range) in curves() {
         let samples = curve.sample(range, &tolerance);
 
         assert_eq!(samples.first().unwrap().parameter, range.start());
         assert_eq!(samples.last().unwrap().parameter, range.end());
         assert!(samples.len() < 10_000);
+
         for pair in samples.windows(2) {
             let [a, b] = pair else {
                 panic!("windows of two")
@@ -327,6 +333,7 @@ fn a_rational_spline_keeps_every_seed_and_a_closed_one_is_never_one_run() {
 #[test]
 fn sampling_stays_bounded_for_extreme_tolerances() {
     let tolerance = SamplingTolerance::new(1e-300, 1e-300).unwrap();
+
     for (curve, range) in curves() {
         let samples = curve.sample(range, &tolerance);
 
@@ -340,6 +347,7 @@ fn lengths_match_closed_forms_and_dense_polylines() {
     let circle = Curve::from(Circle::new(tilted_frame(), 6.0).unwrap());
 
     assert!((circle.length(Interval::new(0.0, FRAC_PI_2).unwrap()) - 3.0 * PI).abs() < 1e-12);
+
     for (curve, range) in curves() {
         let polyline: f64 = dense(&curve, range, 200_000)
             .windows(2)
@@ -363,6 +371,7 @@ fn bounding_boxes_contain_the_curve_and_are_tight_for_conics() {
         assert!(samples.iter().all(|(_, point)| {
             point.cmpge(bounds.min()).all() && point.cmple(bounds.max()).all()
         }));
+
         if matches!(curve, Curve::Circle(_) | Curve::Ellipse(_) | Curve::Line(_)) {
             let tight =
                 caditor_geometry::Aabb::from_points(samples.iter().map(|(_, point)| *point))
@@ -381,6 +390,7 @@ fn reversal_retraces_every_curve_backwards() {
         let mirrored = curve.reversed_range(range);
 
         assert!((mirrored.length() - range.length()).abs() < 1e-12);
+
         for index in 0..=20 {
             let parameter = range.at(index as f64 / 20.0);
             let back = curve.reversed_parameter(parameter);
@@ -404,8 +414,10 @@ fn rigid_transforms_move_every_point() {
     )
     .unwrap()
     .then(&RigidTransform::translation(Vector3::new(5.0, -3.0, 8.0)).unwrap());
+
     for (curve, range) in curves() {
         let moved = curve.transformed(&transform).unwrap();
+
         for index in 0..=10 {
             let parameter = range.at(index as f64 / 10.0);
             let expected = transform.apply_point(curve.point(parameter));
@@ -548,6 +560,7 @@ fn a_curve_traced_to_its_ends_ends_on_a_point_both_nearly_tangent_surfaces_hold(
     let domain = pinned.domain();
 
     assert!(pinned.point(domain.end()).distance(end) < 1e-9);
+
     for step in 0..=200 {
         let point = pinned.point(domain.at(step as f64 / 200.0));
 
@@ -707,6 +720,7 @@ fn closest_parameter_on_a_spline_of_many_spans_finds_the_nearest_point() {
     let range = Interval::UNIT;
 
     let samples = dense(&curve, range, 40_000);
+
     for _ in 0..200 {
         let point = curve.point(random.unit()) + random.point(1.5);
 
@@ -727,6 +741,7 @@ fn closest_parameter_on_a_spline_of_many_spans_finds_the_nearest_point() {
 fn a_circle_curves_towards_its_centre_by_the_inverse_of_its_radius() {
     let frame = tilted_frame();
     let circle: Curve = Circle::new(frame, 6.0).unwrap().into();
+
     for parameter in [0.0, 1.0, 2.5, 5.0] {
         let curvature = circle.curvature(parameter).unwrap();
         let towards_centre = (frame.origin() - circle.point(parameter)).normalize();

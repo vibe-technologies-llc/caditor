@@ -92,6 +92,7 @@ pub fn selected_faces(
                 Some(known) if known != owner => return Err(ShellError::SeveralBodies),
                 _ => body = Some(owner),
             }
+
             faces.push(face);
         } else {
             left_out.push(pickable);
@@ -105,6 +106,7 @@ pub fn selected_faces(
                 bodies::shown(model.evaluation(), body).ok_or(ShellError::NoShape { body })?;
                 body
             }
+
             Standing::Several => return Err(ShellError::NoFacesOfSeveral),
             Standing::None => return Err(ShellError::NoBodyShown),
         },
@@ -179,6 +181,7 @@ pub fn create_actions(
             .chain(told)
             .collect()
         }
+
         Err(reason) => vec![queued::refused(Command::Shell, TITLE, &reason)],
     }
 }
@@ -309,6 +312,7 @@ pub fn with_selected_faces(
         changed.open.push(FaceReference::capture(solid, found)?);
         taken.insert(found);
     }
+
     without_own_thickness(&mut changed, solid, &taken);
     (changed.open.len() > shell.open.len()).then(|| {
         finish_edit(
@@ -365,6 +369,7 @@ fn own_thickness_toggled(
     if opened {
         return Err(ShellError::Opened);
     }
+
     if !openable_face(solid, clicked) {
         return Err(ShellError::NotOffset);
     }

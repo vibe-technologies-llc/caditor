@@ -162,12 +162,14 @@ impl SessionStore {
                 self.folder.display()
             );
         }
+
         if let Some(session) = self.load_file()? {
             return Ok(Some(session));
         }
         match self.keyring.get(self.service) {
             Ok(Some(bytes)) => Ok(self.parse_kept(&bytes)),
             Ok(None) => Ok(None),
+
             Err(error) => {
                 log_unreachable("read the saved sign-in", &error);
                 Ok(None)
@@ -187,6 +189,7 @@ impl SessionStore {
         *last_kept = Some(ticket);
         match self.keyring.set(self.service, &bytes) {
             Ok(()) => self.remove_file(),
+
             Err(error) => {
                 log_unreachable("keep the sign-in", &error);
                 self.write_file(&bytes)
@@ -221,6 +224,7 @@ impl SessionStore {
                 self.move_into_keyring(&bytes);
                 Ok(Some(session))
             }
+
             Err(error) => {
                 log::warn!(
                     "the saved {} sign-in is damaged and was set aside ({})",
@@ -242,6 +246,7 @@ impl SessionStore {
                     );
                 }
             }
+
             Err(error) => log_unreachable("move the sign-in into it", &error),
         }
     }
@@ -249,11 +254,13 @@ impl SessionStore {
     fn parse_kept(&self, bytes: &[u8]) -> Option<Session> {
         match serde_json::from_slice(bytes) {
             Ok(session) => Some(session),
+
             Err(error) => {
                 log::warn!(
                     "the sign-in kept in the keyring is damaged and was removed ({})",
                     position(&error)
                 );
+
                 if let Err(error) = self.keyring.delete(self.service) {
                     log::warn!(
                         "the damaged sign-in could not be removed from the keyring: {error}"
@@ -320,6 +327,7 @@ impl SessionStore {
         if destinations.is_empty() {
             return remove_if_present(&self.destination_path);
         }
+
         if let Some(folder) = self.destination_path.parent() {
             private::create_dir_all(folder)?;
         }

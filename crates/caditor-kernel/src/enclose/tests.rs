@@ -133,6 +133,7 @@ fn faces_whose_opening_is_not_flat_are_refused() {
             Surface::Plane(plane) => {
                 plane.frame().normal().z > 0.5 || plane.frame().normal().x > 0.5
             }
+
             _ => false,
         })
         .map(|(id, _)| id)

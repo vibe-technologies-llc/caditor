@@ -119,6 +119,7 @@ fn interior_uv(surface: &Surface, random: &mut Random) -> Point2 {
 fn derivatives_match_finite_differences() {
     let mut random = Random::new(5);
     let step = 1e-6;
+
     for surface in surfaces() {
         for _ in 0..40 {
             let uv = interior_uv(&surface, &mut random);
@@ -162,6 +163,7 @@ fn derivatives_match_finite_differences() {
 #[test]
 fn normals_follow_the_parametrization() {
     let mut random = Random::new(9);
+
     for surface in surfaces() {
         for _ in 0..40 {
             let uv = interior_uv(&surface, &mut random);
@@ -176,6 +178,7 @@ fn normals_follow_the_parametrization() {
 #[test]
 fn projection_round_trips_points_on_and_near_the_surface() {
     let mut random = Random::new(13);
+
     for surface in surfaces() {
         for _ in 0..100 {
             let uv = interior_uv(&surface, &mut random);
@@ -203,10 +206,12 @@ fn projection_round_trips_points_on_and_near_the_surface() {
 #[test]
 fn projection_picks_the_periodic_branch_nearest_the_hint() {
     let mut random = Random::new(17);
+
     for surface in surfaces() {
         let (Some(u_period), v_period) = (surface.u_period(), surface.v_period()) else {
             continue;
         };
+
         for _ in 0..20 {
             let uv = interior_uv(&surface, &mut random);
             let point = surface.point_at(uv);
@@ -302,8 +307,10 @@ fn transforms_move_every_point() {
     .unwrap()
     .then(&RigidTransform::translation(Vector3::new(-4.0, 6.0, 1.0)).unwrap());
     let mut random = Random::new(19);
+
     for surface in surfaces() {
         let moved = surface.transformed(&transform).unwrap();
+
         for _ in 0..10 {
             let uv = interior_uv(&surface, &mut random);
             let expected = transform.apply_point(surface.point_at(uv));
@@ -318,6 +325,7 @@ fn every_surface_is_the_same_as_itself_and_its_transformed_copy_is_not() {
     let shift = RigidTransform::translation(Vector3::new(0.0, 0.0, 0.01))
         .unwrap()
         .then(&RigidTransform::rotation_about(Point3::ZERO, Vector3::X, 0.01).unwrap());
+
     for surface in surfaces() {
         assert_eq!(
             surface.same_surface(&surface),
@@ -578,6 +586,7 @@ fn a_line_extruded_almost_along_itself_is_refused_and_a_steep_one_projects_exact
 
     let steep = Line::new(Point3::new(3.0, -2.0, 1.0), Vector3::new(1e-4, 0.0, 1.0)).unwrap();
     let surface: Surface = Extrusion::new(steep.into(), Vector3::Z).unwrap().into();
+
     for (u, v) in [(0.0, 0.0), (250.0, -40.0), (-3_000.0, 7_000.0)] {
         let point = surface.evaluate(u, v).point;
         let found = surface.project(point, None);
@@ -598,6 +607,7 @@ fn a_pole_far_from_the_origin_keeps_the_hints_angle() {
     let sphere: Surface = Sphere::new(frame, 5.0).unwrap().into();
     let cone: Surface = Cone::new(frame, 5.0, 0.4).unwrap().into();
     let hint = Point2::new(1.25, 0.0);
+
     for (surface, pole) in [
         (&sphere, far + frame.normal() * 5.0),
         (&sphere, far - frame.normal() * 5.0),
@@ -665,6 +675,7 @@ fn a_spline_patch_with_a_bump_narrower_than_the_sampling_grid_is_not_a_plane() {
 #[test]
 fn projection_onto_a_profile_of_many_spans_finds_the_nearest_foot() {
     let mut random = Random::new(23);
+
     for surface in [
         Surface::from(dense_extrusion()),
         Surface::from(dense_revolution()),
@@ -679,6 +690,7 @@ fn projection_onto_a_profile_of_many_spans_finds_the_nearest_foot() {
             .flat_map(|v| u_range.split(2400).map(move |u| Point2::new(u, v)))
             .map(|uv| surface.point_at(uv))
             .collect();
+
         for _ in 0..60 {
             let uv = interior_uv(&surface, &mut random);
             let point = surface.point_at(uv) + random.point(1.5);
@@ -757,6 +769,7 @@ fn a_point_just_beyond_the_side_of_a_strip_of_many_turns_projects_onto_its_own_t
     for span in 1..spans {
         v_knots.extend([span as f64; 2]);
     }
+
     v_knots.extend([spans as f64; 3]);
 
     let control_points: Vec<Point3> = (0..count)

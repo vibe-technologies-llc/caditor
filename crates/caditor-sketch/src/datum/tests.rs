@@ -39,6 +39,7 @@ fn rectangle(sketch: &mut Sketch, low: Point2, high: Point2) -> Vec<EntityId> {
             .add_constraint(Constraint::Coincident(end, start))
             .unwrap();
     }
+
     for (index, side) in sides.iter().enumerate() {
         let direction = if index % 2 == 0 {
             Constraint::Horizontal(*side)
@@ -89,6 +90,7 @@ fn a_rectangle_is_dimensioned_from_its_corner_and_the_corner_from_the_origin() {
 
     assert!(solved.solution.is_fully_constrained());
     assert!(solved.solution.redundancies().is_empty());
+
     for (id, entity) in sketch.entities() {
         if let Entity::Point(at) = entity {
             assert!(solved.geometry.point(id).unwrap().distance(*at) < 1e-6);

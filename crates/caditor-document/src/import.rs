@@ -150,6 +150,7 @@ impl ImportCause {
                  model.",
                 format_number(*factor)
             ),
+
             Self::TooFar { feature } => {
                 format!("The placement would take the body of {feature} too far from the origin.")
             }
@@ -161,12 +162,15 @@ impl ImportCause {
             Self::Unreadable { feature, source } => {
                 format!("Delete {feature} and import “{source}” again.")
             }
+
             Self::ScaleRange { .. } => {
                 "Enter a scale above zero, such as 25.4 for a part drawn in inches.".to_owned()
             }
+
             Self::Unscalable { .. } | Self::ScaledTooMuch { .. } => {
                 "Enter a scale nearer 1.".to_owned()
             }
+
             Self::TooFar { .. } => "Enter smaller distances.".to_owned(),
         }
     }

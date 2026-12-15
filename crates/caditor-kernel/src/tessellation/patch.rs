@@ -83,6 +83,7 @@ impl FacePatch {
                 None => kept.push(*triangle),
             }
         }
+
         self.triangles = kept;
 
         let position = self.push_interior(point)?;

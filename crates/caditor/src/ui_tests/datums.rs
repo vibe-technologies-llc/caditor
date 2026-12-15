@@ -85,6 +85,7 @@ fn a_datum_plane_carries_a_sketch_that_follows_its_offset() {
     harness.use_tool(Key::P);
     harness.click_at(Point2::new(5.0, 5.0));
     harness.settle();
+
     for _ in 0..2 {
         harness.key(Key::Escape, Modifiers::NONE);
         harness.frame();

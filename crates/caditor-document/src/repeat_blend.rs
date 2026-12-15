@@ -67,6 +67,7 @@ impl CopiedNames {
             Some(feature) if self.tools.contains(&feature) => {
                 Followed::Copied(FaceName::pattern(self.pattern, copy, name))
             }
+
             Some(_) => Followed::Lost,
             None => Followed::Kept,
         }
@@ -171,15 +172,19 @@ impl CopiedNames {
                     .map(|reference| reference.resolve_by_names_in(&naming));
                 match resolved {
                     Some(Ok(id)) => found.push((edge.reference.name(), id)),
+
                     Some(Err(ReferenceError::Ambiguous(_))) => {
                         return Err(CopyBlendError::Ambiguous { copy });
                     }
+
                     None | Some(Err(ReferenceError::Missing)) => missing += 1,
                 }
             }
+
             if found.is_empty() {
                 continue;
             }
+
             if missing > 0 {
                 return Err(CopyBlendError::Missing {
                     copy,
@@ -203,6 +208,7 @@ impl CopiedNames {
                 })?;
 
             renamed.extend(self.corner_names(copy, recipe.feature, &repeated));
+
             for (original, id) in found {
                 if let Some(edge) = body.edge(id) {
                     renamed.push((
@@ -211,8 +217,10 @@ impl CopiedNames {
                     ));
                 }
             }
+
             body = blended;
         }
+
         self.renamed.extend(renamed);
         self.blends.insert(recipe.feature.raw());
         Ok(body)
@@ -395,6 +403,7 @@ impl RepeatCause {
                 repeater.repeats(),
                 kind.noun()
             ),
+
             Self::BlendMissing {
                 repeater,
                 blend,
@@ -412,6 +421,7 @@ impl RepeatCause {
                     repeater.repeated()
                 )
             }
+
             Self::BlendAmbiguous {
                 repeater,
                 blend,
@@ -421,6 +431,7 @@ impl RepeatCause {
                  there.",
                 repeater.repeated()
             ),
+
             Self::BlendFailed {
                 repeater,
                 blend,
@@ -432,9 +443,11 @@ impl RepeatCause {
                     BlendWhy::TooLarge => {
                         format!("the {} is too large for the faces there", kind.size_name())
                     }
+
                     BlendWhy::Differs => {
                         "the faces around its edges there differ from the original's".to_owned()
                     }
+
                     BlendWhy::Unbuilt => format!("the {} could not be built there", kind.noun()),
                 };
                 format!(
@@ -442,6 +455,7 @@ impl RepeatCause {
                     repeater.repeated()
                 )
             }
+
             Self::ShellOpeningLost { repeater, shell } => format!(
                 "{shell} could not be {}: a face it opens is no longer part of the body once \
                  {} are added.",
@@ -457,6 +471,7 @@ impl RepeatCause {
                  match there, as the copy meets the body differently.",
                 repeater.repeated()
             ),
+
             Self::ShellFailed {
                 repeater,
                 shell,
@@ -467,13 +482,16 @@ impl RepeatCause {
                     ShellWhy::TooThick => {
                         format!("the walls are too thick for the body with {copies}")
                     }
+
                     ShellWhy::Overhang => {
                         "a face leans over an opening, so its wall would be cut thin".to_owned()
                     }
+
                     ShellWhy::Unbuilt => format!("the walls could not be built with {copies}"),
                 };
                 format!("{shell} could not hollow {copies}: {why}.")
             }
+
             Self::CopyEnd {
                 repeater,
                 name,
@@ -576,6 +594,7 @@ impl RepeatCause {
                     Self::leave_out(*repeater, name)
                 ),
             },
+
             Self::CopyUnnamed => {
                 "Change the spacing or the plane slightly and try again.".to_owned()
             }
@@ -634,11 +653,13 @@ pub(crate) fn failure(
             blend: named,
             copy: copy(*at),
         },
+
         CopyBlendError::Blend { copy: at, error } => {
             let place = copy(*at);
             let why = match error {
                 BlendError::TooLarge(_) => BlendWhy::TooLarge,
                 BlendError::Unsupported(_) | BlendError::UnsupportedEnd { .. } => BlendWhy::Differs,
+
                 error => {
                     log::warn!("{blend} could not be repeated on {place}: {error}");
                     BlendWhy::Unbuilt

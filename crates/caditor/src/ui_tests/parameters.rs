@@ -287,6 +287,7 @@ fn a_parameter_s_menu_lists_what_uses_it_and_goes_to_it() {
 
     harness.events.push(Event::PointerMoved(spot));
     harness.frame();
+
     for pressed in [true, false] {
         harness.events.push(Event::PointerButton {
             pos: spot,
@@ -296,6 +297,7 @@ fn a_parameter_s_menu_lists_what_uses_it_and_goes_to_it() {
         });
         harness.frame();
     }
+
     harness.show_new_windows();
 
     let listed = harness.shows(crate::parameter_table::USED_BY);

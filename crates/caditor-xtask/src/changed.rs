@@ -197,6 +197,7 @@ pub fn dependents(
         "--format",
         "{p}",
     ]);
+
     for package in touched {
         command.args(["--invert", package]);
     }

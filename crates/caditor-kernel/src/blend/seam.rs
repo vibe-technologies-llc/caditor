@@ -160,6 +160,7 @@ fn crossing_the_square(
     if ahead_of_start(behind) >= 0.0 || ahead_of_start(ahead) <= 0.0 {
         return None;
     }
+
     for _ in 0..BISECTIONS {
         let middle = 0.5 * (behind + ahead);
 
@@ -296,6 +297,7 @@ fn leaving_seam(
     if blended.faces.contains(&first) || blended.faces.contains(&second) {
         return None;
     }
+
     if rises_from(first)? == rises_from(second)? {
         return None;
     }
@@ -624,12 +626,14 @@ fn first_sections(rolling: &Rolling<'_>, count: usize) -> Option<(Spine, Vec<Cro
     let mut crosses = Vec::with_capacity(count + 1);
 
     crosses.push(first);
+
     for index in 1..count {
         let previous = crosses.last()?;
         let next = rolling.onward(&spine, index as f64 / count as f64, previous)?;
 
         crosses.push(next);
     }
+
     crosses.push(last);
     Some((spine, crosses))
 }
@@ -677,6 +681,7 @@ fn rolled(rolling: &Rolling<'_>, length: f64) -> Result<Option<Rolled>, Interrup
                 rows,
             }));
         }
+
         if count * 2 > MAX_STATIONS {
             return Ok(None);
         }
@@ -687,6 +692,7 @@ fn rolled(rolling: &Rolling<'_>, length: f64) -> Result<Option<Rolled>, Interrup
             doubled.push(*cross);
             doubled.push(middle);
         }
+
         doubled.extend(crosses.last().copied());
         crosses = doubled;
         count *= 2;
@@ -854,6 +860,7 @@ fn runs_in(
             let (edge, [_, end]) = walked.get((first + step) % count)?;
 
             edges.push(*edge);
+
             if *end == to {
                 runs.push((first, edges));
                 break;
@@ -938,6 +945,7 @@ fn closed_over(
         }
 
         dropped.extend(reached);
+
         for vertex in &dropped {
             excised.extend(edges_around(solid, *vertex));
         }
@@ -1239,6 +1247,7 @@ fn rebuilt(solid: &Solid, seam: &Seam, found: &Found) -> Result<Solid, RoundingE
     for (id, _) in solid.shells() {
         shells.insert(id, builder.shell()?);
     }
+
     for (id, face) in solid.faces() {
         let shell = *shells.get(&face.shell()).ok_or_else(unfound)?;
 
@@ -1258,6 +1267,7 @@ fn rebuilt(solid: &Solid, seam: &Seam, found: &Found) -> Result<Solid, RoundingE
 
                 coedges.push((row.edge, sense));
             }
+
             builder.add_loop(built, &coedges)?;
             continue;
         }
@@ -1306,6 +1316,7 @@ fn rebuilt(solid: &Solid, seam: &Seam, found: &Found) -> Result<Solid, RoundingE
                     });
                     continue;
                 }
+
                 if in_run(index) {
                     continue;
                 }
@@ -1330,9 +1341,11 @@ fn rebuilt(solid: &Solid, seam: &Seam, found: &Found) -> Result<Solid, RoundingE
             if placed.is_empty() {
                 continue;
             }
+
             if !closes(&placed) {
                 return Err(unfound());
             }
+
             loops.push(placed);
         }
 
@@ -1343,9 +1356,11 @@ fn rebuilt(solid: &Solid, seam: &Seam, found: &Found) -> Result<Solid, RoundingE
         let built = builder.face(shell, face.surface().clone(), face.sense())?;
 
         builder.set_face_name(built, face.name())?;
+
         if let Some(origin) = face.origin() {
             builder.set_face_origin(built, origin)?;
         }
+
         for placed in loops {
             let settled: Vec<bool> = placed.iter().map(|placed| placed.settled).collect();
             let built_loop = builder.add_loop_with_pcurves(

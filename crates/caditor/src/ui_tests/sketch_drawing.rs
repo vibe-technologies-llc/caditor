@@ -328,6 +328,7 @@ fn the_size_of_what_is_being_drawn_shows_beside_the_pointer() {
             "30.00 mm",
         ),
     ];
+
     for (tool, start, to, expected) in cases {
         let mut harness = Harness::new();
 
@@ -372,6 +373,7 @@ fn arcs_and_slots_show_their_radius_sweep_and_width_while_the_second_point_is_ch
             "30.00 mm × Ø 8.00 mm",
         ),
     ];
+
     for (tool, modifiers, placed, to, expected) in cases {
         let mut harness = Harness::new();
 
@@ -381,6 +383,7 @@ fn arcs_and_slots_show_their_radius_sweep_and_width_while_the_second_point_is_ch
         for point in placed {
             harness.click_at(point);
         }
+
         harness.point_at(to);
         harness.point_at(to);
 
@@ -405,9 +408,11 @@ fn tangent_arcs_arc_slots_and_spline_legs_show_their_size_too() {
     let mut harness = Harness::new();
 
     harness.draw_on_new_sketch();
+
     for _ in 0..3 {
         harness.use_tool(Key::U);
     }
+
     harness.click_at(Point2::new(20.0, 20.0));
     harness.point_at(Point2::new(30.0, 20.0));
 

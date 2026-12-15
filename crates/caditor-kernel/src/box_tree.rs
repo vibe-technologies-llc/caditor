@@ -53,6 +53,7 @@ fn build(nodes: &mut Vec<Node>, items: &mut [(usize, Aabb)], first: usize) -> Op
         count: items.len(),
         children: None,
     });
+
     if items.len() > LEAF_SIZE {
         let axis = widest_axis(items);
         let middle = items.len() / 2;
@@ -64,6 +65,7 @@ fn build(nodes: &mut Vec<Node>, items: &mut [(usize, Aabb)], first: usize) -> Op
         let (low, high) = items.split_at_mut(middle);
 
         let children = build(nodes, low, first).zip(build(nodes, high, first + middle));
+
         if let Some(node) = nodes.get_mut(index) {
             node.children = children.map(|(left, right)| [left, right]);
         }
@@ -108,15 +110,18 @@ impl BoxTree {
         if !self.nodes.is_empty() {
             pending.push(0);
         }
+
         while let Some(index) = pending.pop() {
             let Some(node) = self.nodes.get(index) else {
                 continue;
             };
 
             tally::add(1);
+
             if !test(&node.bounds) {
                 continue;
             }
+
             if let Some(children) = node.children {
                 pending.extend(children);
                 continue;
@@ -134,6 +139,7 @@ impl BoxTree {
                     .map(|(item, _)| *item),
             );
         }
+
         found.sort_unstable();
         found
     }
@@ -154,15 +160,18 @@ impl BoxTree {
         if !self.nodes.is_empty() {
             pending.push(0);
         }
+
         while let Some(index) = pending.pop() {
             let Some(node) = self.nodes.get(index) else {
                 continue;
             };
 
             tally::add(1);
+
             if nearest_squared(&node.bounds, point) > reach {
                 continue;
             }
+
             if let Some([left, right]) = node.children {
                 let distance = |child: usize| {
                     self.nodes
@@ -183,6 +192,7 @@ impl BoxTree {
                 .items
                 .get(node.first..node.first + node.count)
                 .unwrap_or_default();
+
             for (_, bounds) in members.iter().filter(|(item, _)| accept(*item)) {
                 reach = reach.min(farthest_squared(bounds, point));
             }
@@ -233,6 +243,7 @@ mod tests {
             })
             .collect();
         let tree = BoxTree::new(boxes.iter().copied());
+
         for query in [
             cube(0.0, 0.0, 0.0, 3.0),
             cube(20.0, 10.0, 5.0, 8.0),
@@ -260,6 +271,7 @@ mod tests {
             })
             .collect();
         let tree = BoxTree::new(boxes.iter().copied());
+
         for (origin, direction) in [
             (Point3::new(-5.0, 20.0, 15.0), Vector3::X),
             (Point3::ZERO, Vector3::new(5.0, 4.0, 3.0).normalize()),
@@ -295,6 +307,7 @@ mod tests {
             })
             .collect();
         let tree = BoxTree::new(boxes.iter().copied());
+
         for point in [
             Point3::new(10.0, 10.0, 10.0),
             Point3::new(-20.0, 5.0, 3.0),

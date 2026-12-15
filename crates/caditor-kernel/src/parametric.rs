@@ -41,6 +41,7 @@ pub(crate) fn refined_seeds(curve: &impl Parametric, range: Interval, factor: us
             refined.extend(piece.split(factor).skip(1));
         }
     }
+
     refined.dedup();
     refined
 }
@@ -108,6 +109,7 @@ pub(crate) fn length_up_to<C: Parametric>(curve: &C, range: Interval, cap: f64) 
             let [_, first, _] = curve.evaluate(parameter);
             first.norm()
         });
+
         if travelled >= cap {
             return cap;
         }
@@ -135,9 +137,11 @@ pub(crate) fn polyline_length_up_to<C: Parametric>(
         let next = point(parameter);
 
         travelled += previous.distance_to(next);
+
         if travelled >= cap {
             return Ok(cap);
         }
+
         previous = next;
     }
     Ok(travelled)
@@ -161,9 +165,11 @@ pub(crate) fn longer_than<C: Parametric>(curve: &C, range: Interval, bound: f64)
         let next = point(parameter);
 
         travelled += previous.distance_to(next);
+
         if travelled > bound {
             return true;
         }
+
         previous = next;
     }
     length(curve, range) > bound
@@ -195,6 +201,7 @@ pub(crate) fn adaptive_parameters_from<C: Parametric>(
         };
 
         let mut pending = vec![(*start, *end, 0)];
+
         while let Some((low, high, depth)) = pending.pop() {
             let budget_left = parameters.len() + pending.len() < MAX_SAMPLES;
             let split = (depth < MAX_DEPTH && budget_left)
@@ -205,11 +212,14 @@ pub(crate) fn adaptive_parameters_from<C: Parametric>(
                     pending.push((middle, high, depth + 1));
                     pending.push((low, middle, depth + 1));
                 }
+
                 None => parameters.push(high.parameter),
             }
         }
     }
+
     parameters.dedup();
+
     if parameters.len() < 2 {
         parameters.push(range.end());
     }
@@ -240,6 +250,7 @@ pub(crate) fn merged_parameters<C: Parametric>(
         (Some([_, start_tangent]), Some([_, tangent])) => {
             angle_between(*start_tangent, *tangent) <= tolerance.angle()
         }
+
         _ => false,
     };
     let point_of = |index: usize| samples.get(index).map(|[point, _]| *point);
@@ -301,6 +312,7 @@ pub(crate) fn merged_parameters<C: Parametric>(
             let next = reach + 1;
 
             turning_little = turning_little && turns_little(anchor, next);
+
             if !turning_little {
                 break;
             }
@@ -316,6 +328,7 @@ pub(crate) fn merged_parameters<C: Parametric>(
                 Some(carried) => {
                     farthest(anchor, next, reach, reach).map(|fresh| fresh.max(carried))
                 }
+
                 None => farthest(anchor, next, anchor + 1, anchor),
             };
             let Some(found) = found else {
@@ -325,6 +338,7 @@ pub(crate) fn merged_parameters<C: Parametric>(
             deviation = Some(found);
             reach = next;
         }
+
         merged.extend(parameters.get(reach));
         anchor = reach;
     }

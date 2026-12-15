@@ -41,6 +41,7 @@ fn hyperbola(
         if size.is_nan() || size <= 0.0 {
             return Err(GeometryError::NonPositive(size));
         }
+
         if size < LINEAR_RESOLUTION {
             return Err(GeometryError::BelowResolution(size));
         }
@@ -80,6 +81,7 @@ fn hyperbola(
             vec![end; 2]
         });
     }
+
     points.push(point(reach.cosh(), reach.sinh()));
     weights.push(1.0);
     BSpline::rational(2, knots, points, weights)
@@ -126,6 +128,7 @@ fn polyline(id: u64, points: Vec<Point3>) -> Read<Curve> {
             knots.push(travelled);
         }
     }
+
     knots.push(travelled);
     BSpline::new(1, knots, points)
         .map(Curve::BSpline)
@@ -231,6 +234,7 @@ impl<'a> Geometry<'a> {
         if entity.kind() != "POINT_REPLICA" {
             return self.cartesian_point(id);
         }
+
         if depth > MAX_CURVE_DEPTH {
             return Err(Problem::new(id, Fault::SelfReference));
         }
@@ -283,6 +287,7 @@ impl<'a> Geometry<'a> {
 
         let reference = match fields.optional_reference(3) {
             Some(reference) => self.direction(reference)?,
+
             None => {
                 if axis.x.abs() < 0.9 {
                     Vector3::X
@@ -311,9 +316,11 @@ impl<'a> Geometry<'a> {
         if let Some(known) = self.curves.borrow().get(&id) {
             return known.clone();
         }
+
         if depth > MAX_CURVE_DEPTH {
             return Err(Problem::new(id, Fault::SelfReference));
         }
+
         self.charge(id)?;
 
         let built = self.build_curve(id, depth);
@@ -334,12 +341,14 @@ impl<'a> Geometry<'a> {
                 let direction = self.vector_direction(fields.reference(2)?)?;
                 Ok(Line::new(origin, direction).map_err(kernel)?.into())
             }
+
             "CIRCLE" => {
                 let fields = entity.record("CIRCLE")?;
                 let frame = self.placement(fields.reference(1)?)?;
                 let radius = self.length(&fields, 2)?;
                 Ok(Circle::new(frame, radius).map_err(kernel)?.into())
             }
+
             "ELLIPSE" => {
                 let fields = entity.record("ELLIPSE")?;
                 let frame = self.placement(fields.reference(1)?)?;
@@ -347,6 +356,7 @@ impl<'a> Geometry<'a> {
                 let minor = self.length(&fields, 3)?;
                 Ok(Ellipse::new(frame, major, minor).map_err(kernel)?.into())
             }
+
             "HYPERBOLA" => {
                 let fields = entity.record("HYPERBOLA")?;
                 let frame = self.placement(fields.reference(1)?)?;
@@ -356,12 +366,14 @@ impl<'a> Geometry<'a> {
                     hyperbola(&frame, semi_axis, imaginary).map_err(kernel)?,
                 ))
             }
+
             "PARABOLA" => {
                 let fields = entity.record("PARABOLA")?;
                 let frame = self.placement(fields.reference(1)?)?;
                 let focal = self.length(&fields, 2)?;
                 Ok(Curve::BSpline(parabola(&frame, focal).map_err(kernel)?))
             }
+
             "SURFACE_CURVE" | "SEAM_CURVE" | "INTERSECTION_CURVE" | "BOUNDED_SURFACE_CURVE" => {
                 let basis = match entity.fields() {
                     Ok(fields) => fields.reference(1)?,
@@ -369,18 +381,23 @@ impl<'a> Geometry<'a> {
                 };
                 self.curve_at(basis, depth + 1)
             }
+
             "TRIMMED_CURVE" => {
                 let fields = entity.record("TRIMMED_CURVE")?;
                 self.curve_at(fields.reference(1)?, depth + 1)
             }
+
             "OFFSET_CURVE_3D" => self.offset_curve(entity, depth),
+
             "CURVE_REPLICA" => {
                 let fields = entity.record("CURVE_REPLICA")?;
                 let parent = self.curve_at(fields.reference(1)?, depth + 1)?;
                 let similarity = self.transformation(id, fields.reference(2)?)?;
                 Ok(parent.similar(&similarity).map_err(kernel)?)
             }
+
             _ if entity.is("COMPOSITE_CURVE") => self.composite_curve(entity, depth),
+
             "POLYLINE" => {
                 let fields = entity.record("POLYLINE")?;
                 let points = fields
@@ -397,18 +414,22 @@ impl<'a> Geometry<'a> {
                         knots.push(travelled);
                     }
                 }
+
                 knots.insert(0, 0.0);
                 knots.push(travelled);
                 Ok(Curve::BSpline(
                     BSpline::new(1, knots, points).map_err(kernel)?,
                 ))
             }
+
             "BEZIER_CURVE" | "UNIFORM_CURVE" | "QUASI_UNIFORM_CURVE" => {
                 Ok(Curve::BSpline(self.spline_curve(entity)?))
             }
+
             _ if entity.is("B_SPLINE_CURVE") || entity.is("B_SPLINE_CURVE_WITH_KNOTS") => {
                 Ok(Curve::BSpline(self.spline_curve(entity)?))
             }
+
             other => Err(Problem::new(id, Fault::UnsupportedEdge(other.to_owned()))),
         }
     }
@@ -444,6 +465,7 @@ impl<'a> Geometry<'a> {
         if depth > MAX_CURVE_DEPTH {
             return Err(Problem::new(id, Fault::SelfReference));
         }
+
         self.charge(id)?;
 
         let entity = self.graph.entity(id)?;
@@ -495,6 +517,7 @@ impl<'a> Geometry<'a> {
 
         if let Some(period) = curve.period() {
             high = low + (high - low).rem_euclid(period);
+
             if high - low <= period * 1e-12 {
                 high = low + period;
             }
@@ -531,11 +554,13 @@ impl<'a> Geometry<'a> {
         let entity = self.graph.entity(basis)?;
         Ok(match entity.kind() {
             "CIRCLE" | "ELLIPSE" => self.units.angle,
+
             "LINE" => {
                 let vector = entity.record("LINE")?.reference(2)?;
                 let magnitude = self.graph.entity(vector)?.record("VECTOR")?.real(2)?;
                 magnitude.abs() * self.units.length
             }
+
             "CURVE_REPLICA" => {
                 let fields = entity.record("CURVE_REPLICA")?;
                 let parent = fields.reference(1)?;
@@ -546,6 +571,7 @@ impl<'a> Geometry<'a> {
                 };
                 self.parameter_scale(parent)? * stretch
             }
+
             _ => 1.0,
         })
     }
@@ -609,12 +635,14 @@ impl<'a> Geometry<'a> {
                         expand_knots(&multiplicities, &fields.reals(7)?, expected)
                             .ok_or_else(mismatched)?
                     }
+
                     "UNIFORM_CURVE" => uniform_knots(points.len(), degree, false),
                     "BEZIER_CURVE" => bezier_knots(points.len(), degree),
                     _ => uniform_knots(points.len(), degree, true),
                 };
                 (degree, points, knots)
             }
+
             Err(_) => {
                 let curve = entity.record("B_SPLINE_CURVE")?;
                 let degree = spline_degree(curve.integer(0)?, id)?;
@@ -669,9 +697,11 @@ impl<'a> Geometry<'a> {
         if let Some(known) = self.surfaces.borrow().get(&id) {
             return known.clone();
         }
+
         if depth > MAX_CURVE_DEPTH {
             return Err(Problem::new(id, Fault::SelfReference));
         }
+
         self.charge(id)?;
 
         let built = self.build_surface(id, depth);
@@ -691,12 +721,14 @@ impl<'a> Geometry<'a> {
                 let frame = self.placement(fields.reference(1)?)?;
                 Ok(PlaneSurface::new(frame).map_err(kernel)?.into())
             }
+
             "CYLINDRICAL_SURFACE" => {
                 let fields = entity.record("CYLINDRICAL_SURFACE")?;
                 let frame = self.placement(fields.reference(1)?)?;
                 let radius = self.length(&fields, 2)?;
                 Ok(Cylinder::new(frame, radius).map_err(kernel)?.into())
             }
+
             "CONICAL_SURFACE" => {
                 let fields = entity.record("CONICAL_SURFACE")?;
                 let frame = self.placement(fields.reference(1)?)?;
@@ -704,12 +736,14 @@ impl<'a> Geometry<'a> {
                 let angle = fields.real(3)? * self.units.angle;
                 Ok(Cone::new(frame, radius, angle).map_err(kernel)?.into())
             }
+
             "SPHERICAL_SURFACE" => {
                 let fields = entity.record("SPHERICAL_SURFACE")?;
                 let frame = self.placement(fields.reference(1)?)?;
                 let radius = self.length(&fields, 2)?;
                 Ok(Sphere::new(frame, radius).map_err(kernel)?.into())
             }
+
             "TOROIDAL_SURFACE" => {
                 let fields = entity.record("TOROIDAL_SURFACE")?;
                 let frame = self.placement(fields.reference(1)?)?;
@@ -717,6 +751,7 @@ impl<'a> Geometry<'a> {
                 let minor = self.length(&fields, 3)?;
                 Ok(Torus::new(frame, major, minor).map_err(kernel)?.into())
             }
+
             "DEGENERATE_TOROIDAL_SURFACE" => {
                 let fields = entity.record("DEGENERATE_TOROIDAL_SURFACE")?;
                 let frame = self.placement(fields.reference(1)?)?;
@@ -739,12 +774,14 @@ impl<'a> Geometry<'a> {
                 let minor = if horn { major } else { minor };
                 Ok(spindle(&frame, major, minor, outer).map_err(kernel)?.into())
             }
+
             "SURFACE_OF_LINEAR_EXTRUSION" => {
                 let fields = entity.record("SURFACE_OF_LINEAR_EXTRUSION")?;
                 let profile = self.curve(fields.reference(1)?)?;
                 let direction = self.vector_direction(fields.reference(2)?)?;
                 Ok(Extrusion::new(profile, direction).map_err(kernel)?.into())
             }
+
             "SURFACE_OF_REVOLUTION" => {
                 let fields = entity.record("SURFACE_OF_REVOLUTION")?;
                 let profile = self.curve(fields.reference(1)?)?;
@@ -761,12 +798,15 @@ impl<'a> Geometry<'a> {
                     .map_err(kernel)?
                     .into())
             }
+
             "BEZIER_SURFACE" | "UNIFORM_SURFACE" | "QUASI_UNIFORM_SURFACE" => {
                 Ok(Surface::from(self.spline_surface(entity)?))
             }
+
             _ if entity.is("B_SPLINE_SURFACE") || entity.is("B_SPLINE_SURFACE_WITH_KNOTS") => {
                 Ok(Surface::from(self.spline_surface(entity)?))
             }
+
             "OFFSET_SURFACE" => {
                 let fields = entity.record("OFFSET_SURFACE")?;
                 let basis_id = fields.reference(1)?;
@@ -797,6 +837,7 @@ impl<'a> Geometry<'a> {
                 self.follow_sense(id, reversed);
                 Ok(surface)
             }
+
             "SURFACE_REPLICA" => {
                 let fields = entity.record("SURFACE_REPLICA")?;
                 let parent_id = fields.reference(1)?;
@@ -808,6 +849,7 @@ impl<'a> Geometry<'a> {
                 self.follow_sense(id, self.reversed(parent_id) != (sense == Sense::Reversed));
                 Ok(surface)
             }
+
             "RECTANGULAR_TRIMMED_SURFACE" => {
                 let fields = entity.record("RECTANGULAR_TRIMMED_SURFACE")?;
                 let basis_id = fields.reference(1)?;
@@ -816,6 +858,7 @@ impl<'a> Geometry<'a> {
                 self.follow_sense(id, self.reversed(basis_id));
                 Ok(surface)
             }
+
             other => Err(Problem::new(id, Fault::Unsupported(other.to_owned()))),
         }
     }
@@ -859,12 +902,14 @@ fn spindle(
         weights.push(1.0);
         points.push(center + (point(angle + 0.5 * step) - center) / weight);
         weights.push(weight);
+
         if index > 0 {
             let knot = index as f64 / pieces as f64;
 
             knots.extend([knot, knot]);
         }
     }
+
     points.push(point(range.end()));
     weights.push(1.0);
     knots.extend([1.0; 3]);
@@ -887,6 +932,7 @@ impl Geometry<'_> {
                     Some(fields),
                     8,
                 ),
+
                 Err(_) => {
                     let fields = entity.record("B_SPLINE_SURFACE")?;
                     let knots = entity.find("B_SPLINE_SURFACE_WITH_KNOTS");
@@ -948,10 +994,12 @@ impl Geometry<'_> {
                     _ => return Err(Problem::new(id, Fault::KnotsMismatch)),
                 }
             }
+
             _ if entity.is("BEZIER_SURFACE") => (
                 bezier_knots(columns, u_degree),
                 bezier_knots(count, v_degree),
             ),
+
             _ => {
                 let clamped = !entity.is("UNIFORM_SURFACE");
                 (
@@ -996,6 +1044,7 @@ impl Geometry<'_> {
                 if weight.is_nan() || weight <= 0.0 {
                     return Err(Problem::new(id, Fault::WeightsNotPositive));
                 }
+
                 if let Some(target) = rows_by_v.get_mut(v_index) {
                     target.push([point.x * weight, point.y * weight, point.z * weight, weight]);
                 }
@@ -1086,6 +1135,7 @@ pub(crate) fn cartesian(points: &[Homogeneous]) -> Option<(Vec<Point3>, Vec<f64>
         if weight.is_nan() || *weight <= 0.0 {
             return None;
         }
+
         cartesian.push(Point3::new(x / weight, y / weight, z / weight));
         weights.push(*weight);
     }
@@ -1119,6 +1169,7 @@ mod tests {
                 far.iter().all(|reach| *reach >= MODEL_EXTENT * 0.99),
                 "{far:?}"
             );
+
             for index in 0..=400 {
                 let local = frame.to_local(curve.point(range.at(index as f64 / 400.0)));
                 let scale = 1.0 + local.length();

@@ -73,6 +73,7 @@ fn copies_made(
             } if copy.pattern == repeating.raw() && from == feature.raw() && kind == made => {
                 Some(copy.index)
             }
+
             _ => None,
         })
         .collect()

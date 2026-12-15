@@ -56,6 +56,7 @@ fn assert_areas(profile: &Profile, expected: &[f64]) {
     let mut expected = expected.to_vec();
 
     expected.sort_by(f64::total_cmp);
+
     for (actual, expected) in actual.iter().zip(&expected) {
         assert!(close(*actual, *expected), "{actual} vs {expected}");
     }
@@ -64,6 +65,7 @@ fn assert_areas(profile: &Profile, expected: &[f64]) {
 fn assert_closed(region: &Region) {
     for profile_loop in region.loops() {
         let pieces = profile_loop.pieces();
+
         for (index, piece) in pieces.iter().enumerate() {
             let next = &pieces[(index + 1) % pieces.len()];
 
@@ -79,6 +81,7 @@ fn assert_closed(region: &Region) {
     }
 
     assert!(region.outer().signed_area() > 0.0);
+
     for hole in region.holes() {
         assert!(hole.signed_area() < 0.0);
     }
@@ -180,6 +183,7 @@ fn an_ellipse_is_a_hole_and_a_line_across_it_splits_it_in_two() {
     let ellipse = 18.0 * PI;
 
     assert_areas(&holed, &[ellipse, 400.0 - ellipse]);
+
     for region in holed.regions() {
         assert_closed(region);
     }
@@ -253,6 +257,7 @@ fn a_line_across_a_rectangle_splits_it_in_two() {
     let left = 0.5 * (3.5 + 4.5) * 4.0;
 
     assert_areas(&profile, &[left, 40.0 - left]);
+
     for region in profile.regions() {
         assert_closed(region);
     }
@@ -344,6 +349,7 @@ fn a_spline_crossing_a_line_three_times_makes_distinct_keys() {
 
     assert!(profile.regions().len() >= 3, "{:?}", areas(&profile));
     assert_eq!(keys(&profile).len(), profile.regions().len());
+
     for region in profile.regions() {
         assert_closed(region);
     }
@@ -364,6 +370,7 @@ fn a_self_crossing_spline_bounds_two_lobes() {
     )]);
 
     assert_eq!(profile.regions().len(), 2, "{:?}", areas(&profile));
+
     for region in profile.regions() {
         assert_closed(region);
     }
@@ -485,6 +492,7 @@ fn tangent_circles_touch_at_one_point() {
     let inside = profile(&[circle(1, (0.0, 0.0), 3.0), circle(2, (1.0, 0.0), 2.0)]);
 
     assert_areas(&inside, &[4.0 * PI, 5.0 * PI]);
+
     for region in inside.regions() {
         assert_closed(region);
     }
@@ -603,6 +611,7 @@ fn keys_ignore_unrelated_curves_and_their_ids() {
     renamed.push(line(78, (-5.0, -5.0), (-4.0, -7.0)));
 
     let with_renamed = signature(&profile(&renamed));
+
     for (key, pieces) in &expected {
         assert_eq!(with_renamed.get(key), Some(pieces));
     }
@@ -795,6 +804,7 @@ fn a_circle_moved_around_another_keeps_the_names_of_their_arcs() {
             piece_through(&after, 1, chosen)
         );
     }
+
     for chosen in [near, far] {
         assert_eq!(
             piece_through(&before, 2, chosen),
@@ -1069,6 +1079,7 @@ fn a_spline_tangent_to_a_line_touches_it_once() {
     ]);
 
     assert_areas(&profile, &[5.0 / 6.0, 5.0 / 6.0]);
+
     for region in profile.regions() {
         assert_closed(region);
     }
@@ -1088,6 +1099,7 @@ fn a_line_ending_where_two_lines_overlap_splits_the_outline_in_two() {
     let profile = profile(&curves);
 
     assert_areas(&profile, &[15.0, 85.0]);
+
     for region in profile.regions() {
         assert_closed(region);
     }
@@ -1274,6 +1286,7 @@ fn many_squares_and_a_long_dangling_chain() {
             let (x, y) = (f64::from(column) * 3.0, f64::from(row) * 3.0);
 
             let corners = [(x, y), (x + 2.0, y), (x + 2.0, y + 2.0), (x, y + 2.0)];
+
             for index in 0..4 {
                 curves.push(line(next(), corners[index], corners[(index + 1) % 4]));
             }
@@ -1308,6 +1321,7 @@ fn a_plate_with_thousands_of_holes_is_divided_and_selected() {
             let (x, y) = (f64::from(column) * 3.0, f64::from(row) * 3.0);
 
             let corners = [(x, y), (x + 2.0, y), (x + 2.0, y + 2.0), (x, y + 2.0)];
+
             for index in 0..4 {
                 entity += 1;
                 curves.push(line(entity, corners[index], corners[(index + 1) % 4]));
@@ -1332,6 +1346,7 @@ fn a_column_of_squares_sharing_their_x_is_divided() {
     for row in 0..1000 {
         let y = f64::from(row) * 3.0;
         let corners = [(0.0, y), (2.0, y), (2.0, y + 2.0), (0.0, y + 2.0)];
+
         for index in 0..4 {
             entity += 1;
             curves.push(line(entity, corners[index], corners[(index + 1) % 4]));
@@ -1623,6 +1638,7 @@ fn a_region_whose_arc_starts_a_rounding_error_off_its_line_still_triangulates() 
     let profile = profile(&curves);
 
     assert_areas(&profile, &[300.0 - 16.0 * PI, 48.0 * PI, 16.0 * PI]);
+
     for region in profile.regions() {
         let extent = region.bounds().unwrap().size().length();
         let mesh = region
@@ -1764,6 +1780,7 @@ fn mesh_area_and_share_outside(region: &Region) -> (f64, f64) {
         let covered = (b - a).perp_dot(c - a).abs() / 2.0;
 
         area += covered;
+
         if !region.contains((a + b + c) / 3.0) {
             outside += covered;
         }

@@ -222,6 +222,7 @@ impl FallbackFonts {
             });
         match spawned {
             Ok(_) => Self::Searching(receiver),
+
             Err(error) => {
                 log::warn!("fonts for other scripts are not looked for: {error}");
                 Self::Off
@@ -240,7 +241,9 @@ impl FallbackFonts {
                 *self = Self::Found(found.into());
                 arrived
             }
+
             Err(TryRecvError::Empty) => false,
+
             Err(TryRecvError::Disconnected) => {
                 *self = Self::Off;
                 false
@@ -306,6 +309,7 @@ fn font_files(directories: &[PathBuf]) -> BTreeMap<String, PathBuf> {
 
         for entry in entries.flatten() {
             visited = visited.saturating_add(1);
+
             if visited > MAX_ENTRIES {
                 log::debug!("stopped looking for fonts after {MAX_ENTRIES} entries");
                 return files;
@@ -317,6 +321,7 @@ fn font_files(directories: &[PathBuf]) -> BTreeMap<String, PathBuf> {
                 if depth < MAX_DEPTH {
                     subdirectories.push((path, depth.saturating_add(1)));
                 }
+
                 continue;
             }
 
@@ -327,10 +332,12 @@ fn font_files(directories: &[PathBuf]) -> BTreeMap<String, PathBuf> {
             let is_font = name
                 .rsplit_once('.')
                 .is_some_and(|(_, extension)| FONT_EXTENSIONS.contains(&extension));
+
             if is_font {
                 files.entry(name).or_insert(path);
             }
         }
+
         subdirectories.sort();
         pending.extend(subdirectories.into_iter().rev());
     }
@@ -347,6 +354,7 @@ fn load(path: &Path) -> Option<FallbackFont> {
 
     let bytes = match fs::read(path) {
         Ok(bytes) => bytes,
+
         Err(error) => {
             log::debug!("{} could not be read: {error}", path.display());
             return None;

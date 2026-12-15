@@ -127,6 +127,7 @@ impl Level {
                 let bottom = ((y + 1) * self.height / height).max(top + 1);
 
                 let count = (right - left) * (bottom - top);
+
                 for channel in 0..RGBA {
                     let mut sum = 0;
 
@@ -135,6 +136,7 @@ impl Level {
                             sum += texel(sample_x, sample_y, channel);
                         }
                     }
+
                     rgba.push(u8::try_from((sum + count / 2) / count).unwrap_or(u8::MAX));
                 }
             }
@@ -266,6 +268,7 @@ impl PictureCache {
                 if let Some(error) = error {
                     log::warn!("the graphics device refused a reference image: {error}");
                 }
+
                 prepared.refused += u32::from(view.is_none());
                 self.textures.push(GpuTexture {
                     source: Arc::clone(&picture.texture),
@@ -274,6 +277,7 @@ impl PictureCache {
                 prepared.changed = true;
             }
         }
+
         if self.pictures.len() > pictures.len() {
             self.pictures.truncate(pictures.len());
             prepared.changed = true;
@@ -287,6 +291,7 @@ impl PictureCache {
                 .any(|picture| Arc::ptr_eq(&picture.texture, &kept.source))
         });
         prepared.changed |= self.pictures.len() != held_before;
+
         for (index, picture) in pictures.iter().enumerate() {
             let bytes = uniform_bytes(picture, anchor);
             let rebind = self
@@ -309,11 +314,14 @@ impl PictureCache {
                 } else {
                     self.pictures.push(made);
                 }
+
                 prepared.changed = true;
             }
+
             if let Some(kept) = self.pictures.get_mut(index) {
                 kept.in_front = picture.in_front;
                 kept.picked = picture.pick.is_some();
+
                 if kept.written != bytes {
                     queue.write_buffer(&kept.uniform, 0, &bytes);
                     kept.written = bytes;
@@ -387,11 +395,13 @@ impl PictureCache {
         in_front: bool,
     ) {
         let mut set = false;
+
         for picture in self.drawn().filter(|picture| picture.in_front == in_front) {
             if !set {
                 pass.set_pipeline(pipeline);
                 set = true;
             }
+
             pass.set_bind_group(1, picture.bind_group.as_ref(), &[]);
             pass.draw(0..PICTURE_VERTICES, 0..1);
         }
@@ -399,11 +409,13 @@ impl PictureCache {
 
     pub fn draw_pick(&self, pass: &mut wgpu::RenderPass<'_>, pipeline: &wgpu::RenderPipeline) {
         let mut set = false;
+
         for picture in self.drawn().filter(|picture| picture.picked) {
             if !set {
                 pass.set_pipeline(pipeline);
                 set = true;
             }
+
             pass.set_bind_group(1, picture.bind_group.as_ref(), &[]);
             pass.draw(0..PICTURE_VERTICES, 0..1);
         }
@@ -493,6 +505,7 @@ fn uniform_bytes(picture: &ScenePicture, anchor: Point3) -> Vec<u8> {
 
     for corner in picture.corners.iter().take(CORNERS) {
         let relative = relative_to_eye(*corner, anchor);
+
         for value in [relative.x, relative.y, relative.z, 1.0] {
             bytes.extend_from_slice(&value.to_le_bytes());
         }
@@ -507,6 +520,7 @@ fn uniform_bytes(picture: &ScenePicture, anchor: Point3) -> Vec<u8> {
     for value in [alpha, f32::from(u8::from(picture.in_front)), 0.0, 0.0] {
         bytes.extend_from_slice(&value.to_le_bytes());
     }
+
     for value in [PickId::raw(picture.pick), 0, 0, 0] {
         bytes.extend_from_slice(&value.to_le_bytes());
     }

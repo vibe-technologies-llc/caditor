@@ -267,6 +267,7 @@ impl MeshTable {
                     target.write(queue, bytes, span);
                 }
             }
+
             None => target.write(queue, bytes, 0..count),
         }
     }
@@ -377,6 +378,7 @@ impl StyleTarget<'_> {
 
     fn pack(&self, bytes: &mut Bytes, faces: Range<usize>) {
         bytes.clear();
+
         for face in faces {
             let style = self.faces.get(face).copied().unwrap_or(UNSTYLED_FACE);
 

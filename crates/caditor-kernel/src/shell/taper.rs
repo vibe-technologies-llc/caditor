@@ -177,6 +177,7 @@ impl Taper {
                 let carried = Circle::new(frame, radius).ok()?;
                 Some((carried.into(), interval))
             }
+
             Curve::Line(line) => {
                 let start = edge.curve().point(interval.start());
                 let end = edge.curve().point(interval.end());
@@ -192,6 +193,7 @@ impl Taper {
                 let carried = Line::through(from, to).ok()?;
                 Some((carried.into(), Interval::new(0.0, from.distance(to))?))
             }
+
             _ => None,
         }
     }

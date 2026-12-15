@@ -153,6 +153,7 @@ fn faces_row(ui: &mut Ui, row: &FacesRow<'_>, cache: &mut RowCache, actions: &mu
         } else {
             ui.label(&listed.summary);
         }
+
         for (index, text) in listed.rows.iter().enumerate() {
             let text = widgets::muted(text, ui);
             let row = widgets::removable_row_hovered(ui, text, "Leave this face out");
@@ -168,6 +169,7 @@ fn faces_row(ui: &mut Ui, row: &FacesRow<'_>, cache: &mut RowCache, actions: &mu
                     })
                     .unwrap_or_default();
             }
+
             if row.removed {
                 actions.push(leave_out(model, feature, offset, index));
             }
@@ -186,15 +188,19 @@ fn faces_row(ui: &mut Ui, row: &FacesRow<'_>, cache: &mut RowCache, actions: &mu
                 {
                     actions.push(Action::Apply(transaction));
                 }
+
                 actions.push(Action::Editing(EditingCommand::OpenSolid(id)));
             }
+
             Some(ListChoosing::Stop) => actions.push(Action::Editing(EditingCommand::CloseSolid)),
             None => {}
         }
     });
+
     if !previewed.is_empty() {
         cache.preview(previewed);
     }
+
     ui.end_row();
 }
 
@@ -211,6 +217,7 @@ pub fn show(ui: &mut Ui, row: &FacesRow<'_>, cache: &mut RowCache, actions: &mut
         feature_fields::description_row(ui, DESCRIPTION);
         faces_row(ui, row, cache, actions);
         distance_row(ui, model, id, offset, actions);
+
         if let Some(tangent) = feature_fields::reverse_row(ui, TANGENT, offset.tangent) {
             actions.push(feature_fields::applied(
                 &feature.name,
@@ -224,6 +231,7 @@ pub fn show(ui: &mut Ui, row: &FacesRow<'_>, cache: &mut RowCache, actions: &mut
                 ),
             ));
         }
+
         feature_fields::feature_row(ui, model.document(), "Body", offset.body);
     });
 }

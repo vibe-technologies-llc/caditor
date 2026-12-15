@@ -40,6 +40,7 @@ fn sideways_shift(input: &Input) -> Option<Vector3> {
                 (Surface::Cylinder(cylinder), Surface::Cylinder(other)) => {
                     onto_axis(cylinder, other)
                 }
+
                 (Surface::Cone(cone), Surface::Plane(plane)) => apex_onto(cone, plane.frame()),
                 _ => None,
             },
@@ -139,9 +140,11 @@ fn growth_onto(surface: &Surface, target: &Surface) -> Option<f64> {
         (Surface::Plane(plane), Surface::Plane(other)) => {
             plane_growth(plane.frame(), other.frame())
         }
+
         (Surface::Cylinder(cylinder), Surface::Plane(plane)) => {
             tangent_growth(cylinder, plane.frame())
         }
+
         (Surface::Plane(plane), Surface::Cone(cone)) => apex_growth(plane.frame(), cone),
         (Surface::Cylinder(cylinder), Surface::Cylinder(other)) => coaxial_growth(cylinder, other),
         _ => None,

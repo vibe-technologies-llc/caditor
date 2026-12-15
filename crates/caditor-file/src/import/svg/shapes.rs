@@ -116,12 +116,14 @@ pub(super) fn outline_of(node: Node<'_, '_>, viewport: Vector2) -> Outline {
 
     match node.name() {
         "path" => return path_outline(node.attribute("d").unwrap_or_default()),
+
         "line" => {
             let from = at("x1", "y1");
 
             outline.move_to(from);
             outline.line_through(from, at("x2", "y2"));
         }
+
         "circle" => {
             if let Some(radius) = get("r", Axis::Diagonal).filter(|radius| *radius > 0.0) {
                 outline.ellipse(
@@ -133,9 +135,11 @@ pub(super) fn outline_of(node: Node<'_, '_>, viewport: Vector2) -> Outline {
                 );
             }
         }
+
         "ellipse" => {
             let rx = get("rx", Axis::Horizontal);
             let ry = get("ry", Axis::Vertical);
+
             if let (Some(rx), Some(ry)) = (rx.or(ry), ry.or(rx))
                 && rx > 0.0
                 && ry > 0.0
@@ -143,6 +147,7 @@ pub(super) fn outline_of(node: Node<'_, '_>, viewport: Vector2) -> Outline {
                 outline.ellipse(at("cx", "cy"), Vector2::X * rx, Vector2::Y * ry, 0.0, TAU);
             }
         }
+
         "rect" => rectangle(&mut outline, node, viewport),
         name => points(&mut outline, node, name == "polygon"),
     }
@@ -189,6 +194,7 @@ fn rectangle(outline: &mut Outline, node: Node<'_, '_>, viewport: Vector2) {
                 outline.line(*from, *to);
             }
         }
+
         return;
     }
 
@@ -206,6 +212,7 @@ fn rectangle(outline: &mut Outline, node: Node<'_, '_>, viewport: Vector2) {
         (corner(size.x - rx, size.y), corner(rx, size.y)),
         (corner(0.0, size.y - ry), corner(0.0, ry)),
     ];
+
     for ((from, to), (center, start)) in edges.into_iter().zip(rounds) {
         outline.line(from, to);
         outline.ellipse(center, Vector2::X * rx, Vector2::Y * ry, start, FRAC_PI_2);
@@ -223,11 +230,13 @@ fn points(outline: &mut Outline, node: Node<'_, '_>, closed: bool) {
     if let Some(first) = corners.first() {
         outline.move_to(*first);
     }
+
     for pair in corners.windows(2) {
         if let [from, to] = pair {
             outline.line_through(*from, *to);
         }
     }
+
     if closed
         && corners.len() > 2
         && let (Some(first), Some(last)) = (corners.first(), corners.last())

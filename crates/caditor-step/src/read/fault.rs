@@ -202,25 +202,32 @@ fn describe_build(error: &BuildError, precision: Option<f64>) -> String {
         | BuildError::UnknownShell(_) => {
             "refers to a part of the body that it does not contain".to_owned()
         }
+
         BuildError::NonFinitePoint => {
             "has a point whose position is not a finite number".to_owned()
         }
+
         BuildError::VertexOffCurve { distance, .. } => format!(
             "has a vertex {} mm away from the end of its edge",
             short(*distance)
         ),
         BuildError::ZeroLengthEdge => "has an edge of no length".to_owned(),
+
         BuildError::IntervalOutsideDomain => {
             "has an edge that runs past the end of its curve".to_owned()
         }
+
         BuildError::EmptyLoop => "has a face whose boundary has no edges".to_owned(),
         BuildError::TooManyEntities => "has more parts than caditor can hold".to_owned(),
+
         BuildError::Pcurve { .. } => {
             "has an edge that could not be followed across its face".to_owned()
         }
+
         BuildError::Geometry(_) => {
             "has a curve or surface that caditor cannot represent".to_owned()
         }
+
         BuildError::Invalid(validation) => describe_validation(validation, precision),
         BuildError::Cancelled(_) => "was not rebuilt, because the import was cancelled".to_owned(),
     }
@@ -244,9 +251,11 @@ fn describe_validation(error: &ValidationError, precision: Option<f64>) -> Strin
                 short(LINEAR_RESOLUTION)
             ),
         },
+
         ValidationError::Cancelled(_) => {
             "was not checked, because the import was cancelled".to_owned()
         }
+
         other => format!(
             "does not make a closed, valid solid: {}",
             invalid_reason(other)
@@ -271,50 +280,66 @@ fn invalid_reason(error: &ValidationError) -> String {
         ValidationError::EdgeUseCount { uses, .. } => format!(
             "an edge is used {uses} times instead of by exactly two faces, so the faces do not close up"
         ),
+
         ValidationError::EdgeSenses(_) => {
             "two faces run the same way along a shared edge, so one of them faces the wrong way"
                 .to_owned()
         }
+
         ValidationError::EdgeAcrossShells(_) => {
             "an edge joins faces of two separate shells".to_owned()
         }
+
         ValidationError::LoopBreak { .. } => {
             "the edges around a face do not join end to end".to_owned()
         }
+
         ValidationError::PcurveEnds(_)
         | ValidationError::PcurveGap(_)
         | ValidationError::PcurveOffEdge { .. } => {
             "an edge cannot be followed across its face".to_owned()
         }
+
         ValidationError::EdgeOffSurface { .. } => "an edge does not lie on its face".to_owned(),
+
         ValidationError::LoopOrientation { .. } => {
             "the boundary of a face winds the wrong way round it".to_owned()
         }
+
         ValidationError::InnerLoopOutside(_) => {
             "a hole in a face lies outside the face's outer boundary".to_owned()
         }
+
         ValidationError::ShellDisconnected { .. } => {
             "a face is not connected to the rest of its shell".to_owned()
         }
+
         ValidationError::EulerPoincare { .. } => {
             "its faces do not close up into one surface without gaps or extra edges".to_owned()
         }
+
         ValidationError::Tessellation(_) => {
             "its faces could not be turned into a mesh to check them".to_owned()
         }
+
         ValidationError::EmptyVolume(_) => "one of its shells encloses no volume".to_owned(),
+
         ValidationError::VoidOutside(_) => {
             "a shell facing inward lies inside no outer shell".to_owned()
         }
+
         ValidationError::LumpsOverlap { .. } => {
             "two of its shells overlap or lie inside one another".to_owned()
         }
+
         ValidationError::LumpsCoincide { .. } => {
             "two of its shells lie on top of each other".to_owned()
         }
+
         ValidationError::DanglingEdge { .. } => {
             "a face uses an edge twice at the same place".to_owned()
         }
+
         ValidationError::Cancelled(_) => {
             "it was not checked, because the import was cancelled".to_owned()
         }

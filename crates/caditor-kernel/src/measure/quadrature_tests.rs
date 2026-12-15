@@ -118,6 +118,7 @@ fn the_mean_length_holds_where_the_textbook_form_cancels() {
 
         assert_mean_length(start, end, sampled_mean_length(start, end));
     }
+
     assert_mean_length(start, start, start.length());
 }
 

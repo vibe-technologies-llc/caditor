@@ -133,6 +133,7 @@ impl Staged {
 
             let curve = match known {
                 Some(id) => id,
+
                 None => {
                     let added = transaction.add_projected(
                         feature,
@@ -143,6 +144,7 @@ impl Staged {
                     for (id, entity) in added.entities {
                         staged.insert(id, entity);
                     }
+
                     staged
                         .projections
                         .added
@@ -174,10 +176,12 @@ impl Staged {
             let inserted = sketch
                 .insert_entity(id, entity.clone())
                 .and_then(|()| sketch.set_projected(id, true));
+
             if let Err(error) = inserted {
                 log::debug!("the staged sketch does not see projected entity {id}: {error}");
             }
         }
+
         self.projections.fixed.push(id);
     }
 
@@ -259,6 +263,7 @@ fn projected<'a>(
     {
         return (*id, false);
     }
+
     if let Some(id) = projecting::existing_projection(definition, &body.projection) {
         return (id, false);
     }
@@ -269,10 +274,12 @@ fn projected<'a>(
         let inserted = shadow
             .insert_entity(id, entity)
             .and_then(|()| shadow.set_projected(id, true));
+
         if let Err(error) = inserted {
             log::debug!("the drag check does not see projected entity {id}: {error}");
         }
     }
+
     made.push((&body.projection, added.id));
     (added.id, true)
 }

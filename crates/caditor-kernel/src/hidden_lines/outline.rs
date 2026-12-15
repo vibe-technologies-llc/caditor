@@ -68,6 +68,7 @@ impl Sides<'_> {
         match covered_along(self.scene, origin, self.view.normal(), &[]) {
             RayView::Covered => Ok(true),
             RayView::Clear => Ok(false),
+
             RayView::Undecided => {
                 interrupt::check()?;
                 Err(HiddenLineError::OutlineUndecided)
@@ -202,6 +203,7 @@ fn distance_to_chain(point: Point2, chain: &[Point2]) -> f64 {
                 };
                 Some(point.distance(*start + along * fraction))
             }
+
             _ => None,
         })
         .fold(f64::INFINITY, f64::min)
@@ -261,6 +263,7 @@ fn without_coincident(
                 && distance_to_chain(middle, other_chain) <= allowed
                 && !chain.is_empty()
         });
+
         if !covered {
             kept.push(*run);
         }
@@ -298,6 +301,7 @@ fn joined_runs(runs: Vec<Run>, tracks: &[Track]) -> Vec<Run> {
                     last.range = range;
                 }
             }
+
             _ => joined.push(run),
         }
     }
@@ -329,6 +333,7 @@ fn joined_runs(runs: Vec<Run>, tracks: &[Track]) -> Vec<Run> {
                     first.range = range;
                 }
             }
+
             None => seam_joined.push(run),
         }
     }
@@ -457,6 +462,7 @@ impl Walk<'_> {
         let mut current = first;
 
         self.take(first);
+
         loop {
             interrupt::check()?;
 
@@ -473,6 +479,7 @@ impl Walk<'_> {
             if next == first {
                 break;
             }
+
             self.take(next);
             members.push(next);
             current = next;
@@ -503,9 +510,11 @@ pub(super) fn outer_loops_of(
 
     for first in 0..chains.len() {
         interrupt::check()?;
+
         if walk.is_used(first) {
             continue;
         }
+
         if let Some(members) = walk.loop_from(first)? {
             kept.extend(members);
         }
@@ -566,6 +575,7 @@ fn numbered(pieces: Vec<OutlinePiece>) -> Vec<OutlinePiece> {
         });
 
         let of = group.len();
+
         for (occurrence, mut piece) in group.into_iter().enumerate() {
             piece.occurrence = occurrence;
             piece.of = of;

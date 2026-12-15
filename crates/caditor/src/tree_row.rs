@@ -195,6 +195,7 @@ pub fn sense(ui: &mut Ui, id: Id, from: f32, name: &str, item: Item) -> Response
     ui.ctx().accesskit_node_builder(response.id, |node| {
         node.set_level(item.level);
         node.set_selected(item.selected);
+
         if let Some(expanded) = item.expanded {
             node.set_expanded(expanded);
         }

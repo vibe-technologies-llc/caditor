@@ -65,6 +65,7 @@ pub(crate) fn between(
         (Curve2::Line(a), Curve2::Line(b)) => {
             Ok(line_line(a, first.range, b, second.range, tolerance))
         }
+
         (Curve2::Line(line), Curve2::Circle(circle)) => Ok(line_circle(
             line,
             first.range,
@@ -72,6 +73,7 @@ pub(crate) fn between(
             second.range,
             tolerance,
         )),
+
         (Curve2::Circle(circle), Curve2::Line(line)) => {
             Ok(
                 line_circle(line, second.range, circle, first.range, tolerance)
@@ -80,9 +82,11 @@ pub(crate) fn between(
                     .collect(),
             )
         }
+
         (Curve2::Circle(a), Curve2::Circle(b)) => {
             Ok(circle_circle(a, first.range, b, second.range, tolerance))
         }
+
         _ => {
             let mut hits = Vec::new();
             let mut budget = MAX_BOX_TESTS;
@@ -91,10 +95,12 @@ pub(crate) fn between(
 
             for (first_segment, first_box) in first_segments.iter().zip(&first_boxes) {
                 interrupt::check()?;
+
                 for (second_segment, second_box) in second_segments.iter().zip(&second_boxes) {
                     if !near(first_box, second_box, scale.tolerance) {
                         continue;
                     }
+
                     hits.extend(subdivide(
                         (first, *first_segment),
                         (second, *second_segment),
@@ -119,6 +125,7 @@ pub(crate) fn within(
 
     for (index, first) in segments.iter().enumerate() {
         interrupt::check()?;
+
         for (offset, second) in segments.iter().enumerate().skip(index + 1) {
             let (Some(first_box), Some(second_box)) = (boxes.get(index), boxes.get(offset)) else {
                 continue;
@@ -355,7 +362,9 @@ fn subdivide(
         if !near(&a_box, &b_box, scale.tolerance) {
             continue;
         }
+
         *budget = budget.checked_sub(1).ok_or(Unresolved::TooIntricate)?;
+
         if budget.is_multiple_of(POLL_EVERY) {
             interrupt::check()?;
         }
@@ -376,10 +385,12 @@ fn subdivide(
                     pending.push(if split_first { (half, b) } else { (a, half) });
                 }
             }
+
             None => {
                 if leaves.len() >= MAX_LEAVES {
                     return Err(Unresolved::Overlapping);
                 }
+
                 leaves.push((a.range.middle(), b.range.middle()));
             }
         }
@@ -401,6 +412,7 @@ fn subdivide(
             hit.point.distance(point) <= scale.tolerance
                 && !first.longer_between(hit.first, s, LEAF_TOLERANCES * scale.tolerance)
         });
+
         if distance <= scale.tolerance && !repeated {
             hits.push(Hit {
                 first: s,
@@ -475,6 +487,7 @@ fn converge(
 
                 let next = residual(next_s, next_t);
                 let next_norm = next.length();
+
                 if next_norm < norm {
                     s = next_s;
                     t = next_t;
@@ -485,8 +498,10 @@ fn converge(
                     break;
                 }
             }
+
             damping *= 10.0;
         }
+
         if !improved {
             break;
         }
@@ -510,6 +525,7 @@ fn consolidate(
             kept.point.distance(hit.point) <= scale.tolerance
                 && !first.longer_between(kept.first, hit.first, LEAF_TOLERANCES * scale.tolerance)
         });
+
         if !repeated {
             distinct.push(hit);
         }
@@ -547,6 +563,7 @@ fn consolidate(
         if first.longer_between(start.first, end.first, TANGENT_SPAN * scale.size) {
             return Err(Unresolved::Overlapping);
         }
+
         if let Some(middle) = chain.get(chain.len() / 2) {
             result.push(*middle);
         }

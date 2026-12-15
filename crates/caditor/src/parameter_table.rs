@@ -143,6 +143,7 @@ pub fn show(ui: &mut Ui, model: &Model, state: &mut PanelState, actions: &mut Ve
     if document.parameters().is_empty() {
         widgets::empty_state(ui, icons::PARAMETERS, NONE_YET, |ui| {
             let button = widgets::small_button(ui, icons::ADD, ADD_LABEL);
+
             if ui.add(button).on_hover_text(ADD_HOVER).clicked() {
                 add(model, state, actions);
             }
@@ -165,12 +166,14 @@ pub fn show(ui: &mut Ui, model: &Model, state: &mut PanelState, actions: &mut Ve
     if own.is_empty() && named.is_empty() {
         widgets::empty_state(ui, icons::SEARCH, NO_MATCH, |ui| {
             let button = widgets::small_button(ui, icons::CLOSE, CLEAR_FILTER_LABEL);
+
             if ui.add(button).clicked() {
                 state.parameter_filter.clear();
             }
         });
         return;
     }
+
     if !query.is_empty() {
         let matched = own.len() + named.len();
         let count = document.parameters().len();
@@ -178,17 +181,21 @@ pub fn show(ui: &mut Ui, model: &Model, state: &mut PanelState, actions: &mut Ve
         ui.add(Label::new(widgets::muted(format!("{matched} of {count}"), ui)).wrap());
         ui.add_space(SPACE_XS);
     }
+
     if !own.is_empty() {
         table(ui, OWN_TABLE, model, state, actions, &own, widths);
     }
+
     if !named.is_empty() {
         if !own.is_empty() {
             ui.add_space(SPACE_M);
         }
+
         ui.label(widgets::strong(MODEL_PARAMETERS))
             .on_hover_text(MODEL_PARAMETERS_EXPLANATION);
         table(ui, NAMED_TABLE, model, state, actions, &named, widths);
     }
+
     delete_unused_button(ui, model, state, actions);
 }
 
@@ -227,6 +234,7 @@ fn filter_field(ui: &mut Ui, state: &mut PanelState, count: usize) -> String {
     if escaped || clicked_clear {
         state.parameter_filter.clear();
     }
+
     ui.add_space(SPACE_XS);
     state.parameter_filter.trim().to_lowercase()
 }
@@ -349,6 +357,7 @@ fn delete_unused_button(
 
     let label = delete_unused_label(deletion.names.len());
     let button = widgets::small_button(ui, icons::command(Command::DeleteUnusedParameters), &label);
+
     if ui.add(button).on_hover_text(DELETE_UNUSED_HOVER).clicked() {
         deletion.perform(document, actions);
     }
@@ -446,13 +455,16 @@ fn table(
                             widgets::column_caption(ui, caption);
                         });
                     }
+
                     ui.end_row();
+
                     for parameter in parameters {
                         row_index += 1;
 
                         let error = row(ui, model, state, actions, parameter, (widths, row_index));
 
                         ui.end_row();
+
                         if let Some(owner) = &parameter.owner {
                             row_index += 1;
                             owner_row(
@@ -463,6 +475,7 @@ fn table(
                                 (right, row_index),
                             );
                         }
+
                         if let Some(problem) = error {
                             row_index += 1;
                             refusal_row(ui, &problem, (right, row_index));
@@ -523,6 +536,7 @@ fn owner_row(
                      Click to go to it.",
                     parameter.name, parameter.name
                 );
+
                 if widgets::truncated_link(ui, &text)
                     .on_hover_text(hover)
                     .clicked()
@@ -530,6 +544,7 @@ fn owner_row(
                     go_to_owner(state, owner);
                 }
             }
+
             None => {
                 let hover = format!(
                     "{}. {} is kept as a value of its own.",
@@ -796,16 +811,20 @@ fn row(
     if ellipsize_clipped_name(ui, &name.response, &parameter.name) {
         name.response.clone().on_hover_text(&parameter.name);
     }
+
     if expression.typing.is_none()
         && ellipsize_clipped_name(ui, &expression.response, &expression_text)
     {
         expression.response.clone().on_hover_text(&expression_text);
     }
+
     state.focus_reached(name_focus, name.response.has_focus());
     state.focus_reached(value_focus, expression.response.has_focus());
+
     if name.response.has_focus() || expression.response.has_focus() {
         state.parameter = Some(id);
     }
+
     for transaction in [name.committed, expression.committed].into_iter().flatten() {
         actions.push(Action::Apply(transaction));
     }
@@ -830,6 +849,7 @@ fn row(
 
                     widgets::described_icon(ui, icons::UNUSED, color, &unused(&parameter.name));
                 }
+
                 note_icon(ui, parameter);
 
                 let shown = model.units().show(*value);
@@ -838,11 +858,13 @@ fn row(
                     .on_hover_ui(|ui| {
                         ui.label(&shown);
                         ui.label(used_by(&document.parameter_users(id)));
+
                         if insertable {
                             ui.label(INSERT_HINT);
                         }
                     });
             }
+
             Some(Err(error)) => {
                 note_icon(ui, parameter);
 
@@ -858,6 +880,7 @@ fn row(
                     ),
                 );
             }
+
             None => {}
         });
     });
@@ -922,6 +945,7 @@ fn row_menu(
 ) {
     for direction in Direction::BOTH {
         let moving = direction.transaction(document, parameter);
+
         if menu_entry(ui, direction.glyph(), direction.label(), &moving)
             && let Ok(transaction) = moving
         {
@@ -939,14 +963,17 @@ fn row_menu(
         state.noting = Some(NoteDraft::of(parameter));
         ui.close();
     }
+
     if used {
         users_menu(ui, document, state, actions, parameter);
     }
+
     ui.separator();
 
     let deletion = Deletion::of(document, parameter, used);
     let response = widgets::menu_item(ui, icons::DELETE, &deletion.label(), None)
         .on_hover_text(deletion.hint(document));
+
     if response.clicked() {
         deletion.perform(document, actions);
         ui.close();
@@ -964,6 +991,7 @@ fn users_menu(
 
     ui.separator();
     ui.label(widgets::muted(USED_BY, ui));
+
     for user in users.iter().take(MAX_LISTED_USERS) {
         let (glyph, name, focus) = match *user {
             ParameterUser::Parameter(id) => (
@@ -979,12 +1007,14 @@ fn users_menu(
                 ),
                 None => continue,
             },
+
             ParameterUser::Configuration(_) | ParameterUser::Configurations => {
                 match document.configuration_user_name(*user) {
                     Some(name) => (icons::command(Command::Configurations), name, None),
                     None => continue,
                 }
             }
+
             ParameterUser::Drawing(_) => match document.drawing_user_name(*user) {
                 Some(name) => (icons::command(Command::Drawings), name, None),
                 None => continue,
@@ -993,6 +1023,7 @@ fn users_menu(
 
         let response = widgets::menu_item(ui, glyph, &name, None)
             .on_hover_text(format!("Go to {name}, which uses {}", parameter.name));
+
         if response.clicked() {
             match focus {
                 Some(focus) => {
@@ -1000,10 +1031,13 @@ fn users_menu(
                         state.choose_only(id);
                         state.reveal(id);
                     }
+
                     state.request_focus(focus);
                 }
+
                 None => match *user {
                     ParameterUser::Drawing(drawing) => state.shown_drawing = Some(drawing),
+
                     ParameterUser::Parameter(_)
                     | ParameterUser::Feature(_)
                     | ParameterUser::Configuration(_)
@@ -1012,11 +1046,13 @@ fn users_menu(
                     }
                 },
             }
+
             ui.close();
         }
     }
 
     let more = users.len().saturating_sub(MAX_LISTED_USERS);
+
     if more > 0 {
         ui.label(widgets::muted(format!("and {more} more"), ui));
     }
@@ -1195,11 +1231,13 @@ impl Deletion {
     fn perform(&self, document: &Document, actions: &mut Vec<Action>) {
         match self.transaction() {
             Ok(transaction) => actions.push(Action::Apply(transaction.clone())),
+
             Err(reason) => {
                 actions.push(Action::Inform(Notice::warning(reason.to_string())));
                 return;
             }
         }
+
         if let Self::Inlined {
             id,
             name,
@@ -1267,6 +1305,7 @@ pub fn note_dialog(
 
         widgets::named(field.clone(), &title);
         widgets::leave_on_escape(ui, &field);
+
         if std::mem::take(&mut draft.focus_pending) {
             field.request_focus();
         }
@@ -1300,6 +1339,7 @@ pub fn note_dialog(
     };
 
     state.noting = None;
+
     if save && changed {
         actions.push(Action::Apply(Transaction::single(label, edit)));
     }
@@ -1313,6 +1353,7 @@ pub fn used_by(users: &[String]) -> String {
     match users {
         [] => "Nothing uses it yet.".to_owned(),
         [only] => format!("Used by {only}."),
+
         users => {
             let named: Vec<&str> = users
                 .iter()
@@ -1351,6 +1392,7 @@ pub fn commands(
             || Err(NoParameterChosen.into()),
             |parameter| direction.transaction(document, parameter),
         );
+
         if commands.invoke_detailed(direction.command(), detail.clone(), &moving)
             && let Ok(moving) = moving
         {
@@ -1382,6 +1424,7 @@ pub fn commands(
         .as_ref()
         .ok()
         .map(|deletion| delete_unused_label(deletion.names.len()));
+
     if commands.invoke_detailed(Command::DeleteUnusedParameters, detail, &unused)
         && let Ok(deletion) = unused
     {
@@ -1446,6 +1489,7 @@ fn delete_button(
     } else {
         response
     };
+
     if response.clicked() {
         Deletion::of(document, parameter, used).perform(document, actions);
     }

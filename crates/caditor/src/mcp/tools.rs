@@ -390,46 +390,55 @@ impl Tool {
                  and redo would do, how many features, parameters and bodies it has and which \
                  features fail."
             }
+
             Self::ListFeatures => {
                 "Lists the feature tree in order: each feature's id, name, kind and state (up to \
                  date, failed, waiting, outdated, suppressed, below the rollback bar), with the \
                  plain reason and remedy of a failure, and a sketch's degrees of freedom."
             }
+
             Self::ListParameters => {
                 "Lists the model's parameters: id, name, expression, value with its unit, note \
                  and what uses each."
             }
+
             Self::ListBodies => {
                 "Lists the bodies standing at the end of the tree with their exact volume (mm³), \
                  surface area (mm²), centre of mass and bounding box (mm). Reports progress and \
                  can be cancelled."
             }
+
             Self::ListFaces => {
                 "Lists the faces of one body with a stable key (pass it to add_sketch), a \
                  description in words, the kind of surface, a flat face's outward normal and \
                  point, a round face's radius and the area. With before, the faces as that feature received the body."
             }
+
             Self::GetSketch => {
                 "Describes one sketch: its plane in model coordinates, what it lies on, its \
                  entities with positions in sketch coordinates (mm), its constraints and \
                  dimensions, the degrees of freedom left and any conflicting or redundant \
                  constraints named."
             }
+
             Self::RenderView => {
                 "Draws the model as a PNG from a standard view, fitted to the bodies, as the \
                  headless image export does. Needs a graphics adapter."
             }
+
             Self::SetParameter => {
                 "Sets a parameter's expression, adding the parameter when no parameter has that \
                  name. Expressions take units (mm, cm, m, um, deg, rad) and other parameters, \
                  such as \"width / 2 + 3 mm\". One undo step."
             }
+
             Self::AddSketch => {
                 "Adds an empty sketch at the end of the tree on a principal plane (XY, XZ or YZ), \
                  on a flat face of a body (a key from list_faces), on a datum plane (datum), or \
                  on a plane of a coordinate system (frame with plane). One undo step. Returns \
                  the sketch's plane: sketch x and y map to its x_axis and y_axis from its origin."
             }
+
             Self::AddSketchGeometry => {
                 "Draws points, lines, polylines, rectangles, circles, arcs, tangent arcs, slots, \
                  arc slots, polygons, splines, conics, ellipses and elliptical arcs into a \
@@ -441,6 +450,7 @@ impl Tool {
                  circle, which a radius dimension can drive). Returns the ids of what was drawn. \
                  One undo step."
             }
+
             Self::AddSketchConstraints => {
                 "Adds constraints and dimensions to a sketch, referring to entities by the ids \
                  add_sketch_geometry and get_sketch give (or origin, horizontal_axis, \
@@ -448,12 +458,14 @@ impl Tool {
                  that conflict with the sketch are refused, naming what they conflict with. One \
                  undo step."
             }
+
             Self::RemoveSketchItems => {
                 "Removes constraints and dimensions (by the ids get_sketch gives) and entities \
                  from a sketch. Removing an entity removes the curves built on a point and the \
                  constraints using it; the answer lists everything removed. The sketch's origin \
                  and axes stay. One undo step."
             }
+
             Self::ModifySketch => {
                 "Changes a sketch's geometry as the app's sketch tools do, one operation a call: \
                  trim pieces back to the curves crossing them, extend an end to the next curve, \
@@ -469,11 +481,13 @@ impl Tool {
                  from another. Lengths and angles are expressions with units and parameters. \
                  Returns the entities added and removed. One undo step."
             }
+
             Self::EditSketchConstraint => {
                 "Changes a dimension's value (an expression with units and parameters, such as \
                  \"30 mm\" or \"width / 2\") and/or turns a constraint on or off; a dimension \
                  turned off is a reference, measured but no longer driving. One undo step."
             }
+
             Self::AddExtrusion => {
                 "Extrudes every closed region of a sketch, or the regions chosen by a point inside each, or a thin wall along its curves. Ends at a distance, through all, the next face, a plane or a curved face, on one side or both, square to the sketch or along an axis. With no operation, it decides like \
                  the app: a sketch on a face cuts into that body, otherwise it adds to the body \
@@ -481,6 +495,7 @@ impl Tool {
                  intersect) it does that; a cut from a sketch on the cut body's face runs into \
                  it. One undo step; returns any feature the change made fail."
             }
+
             Self::AddHole => {
                 "Drills a hole at every free point and circle centre of a sketch, square to the \
                  sketch plane, into the body the sketch lies on (or the given body). Depth is an \
@@ -488,136 +503,181 @@ impl Tool {
                  round or slot, flat or drill point, sized by the diameter given or by the \
                  circles drawn. One undo step."
             }
+
             Self::Undo => "Undoes the last change, whoever made it in this session.",
             Self::Redo => "Redoes the last change undone.",
+
             Self::Save => {
                 "Saves the model to its file, atomically, keeping the version it replaces in \
                  the file's history."
             }
+
             Self::Export => {
                 "Exports the bodies to a file in the model's folder or one the user allowed: \
                  .step or .stp, .stl, .3mf, .obj, .glb, or .png (a picture, which needs a \
                  graphics adapter). A relative path is taken from the model's folder. A file that already exists is refused unless replace is true or this session exported it earlier."
             }
+
             Self::ListEdges => {
                 "Lists the edges of one body with a stable key (pass it to add_fillet, add_chamfer, measure or as an axis), a description in words naming the faces it lies between, its kind (line, circle, arc, ellipse, curve), its length and a line's ends or a round edge's centre and radius. With before, the edges as that feature received the body."
             }
+
             Self::Measure => {
                 "Measures the shortest distance between two things, each a point, a face or an edge of a body, with the closest points on each, and the angle between them when they have one (two planes, two lines, a line and a plane)."
             }
+
             Self::AddRevolve => {
                 "Revolves every closed region of a sketch (or the regions chosen by a point inside each, or a thin wall along its curves) about an axis: a line of the sketch, its horizontal or vertical axis, or a model axis. A full turn unless an angle is given, or up to the next face, a plane, a face or where its profile leaves a body. With no operation it decides like the app: it adds to the body it reaches or makes a new body. One undo step."
             }
+
             Self::AddFillet => {
                 "Rounds edges of a body: edge keys from list_edges, every edge around faces from list_faces, or every edge of the body. Sized by a radius, or by a chord_length (the straight distance between the fillet's two tangent lines, for faces that meet at one angle along the edges). One undo step; a size too large for the edges fails the feature with the reason."
             }
+
             Self::AddChamfer => {
                 "Bevels edges of a body, chosen as add_fillet chooses them, by one distance, two distances or a distance and an angle. One undo step."
             }
+
             Self::AddShell => {
                 "Hollows a body out to a wall thickness, leaving the given faces open. One undo step."
             }
+
             Self::AddOffsetFace => {
                 "Moves faces of a body along their normals by a distance, the faces around them following, so a body grows or shrinks there. One undo step."
             }
+
             Self::AddPrimitive => {
                 "Adds a box, cylinder, sphere, torus, cone, wedge or prism on a plane or a flat face, sized by expressions. On a face it adds to that body unless an operation says otherwise; elsewhere it makes a new body. One undo step."
             }
+
             Self::AddMirror => {
                 "Mirrors a body, or holes, cuts and bosses of one body, across a plane: a principal plane, a flat face or a datum plane. One undo step."
             }
+
             Self::AddLinearPattern => {
                 "Repeats a body, or holes, cuts and bosses of one body, in a row along an axis, and optionally along a second axis as a grid. One undo step."
             }
+
             Self::AddCircularPattern => {
                 "Repeats a body, or holes, cuts and bosses of one body, around an axis, spread evenly over a full turn or a given angle. One undo step."
             }
+
             Self::AddCombine => {
                 "Joins bodies to a body, cuts them from it or keeps only what they share. One undo step."
             }
+
             Self::AddMove => {
                 "Moves or turns a body, or a copy of it, by offsets along X, Y and Z and turns about its own centre or about an axis. One undo step."
             }
+
             Self::AddDatumPlane => {
                 "Adds a datum plane for sketches, mirrors and primitives to use: offset from a plane or flat face and optionally turned about an axis, through three points, midway between two planes, through two lines, holding an axis and a point, square to an axis at a point, touching a curved face nearest a point, or square to an edge at a distance along it. One undo step."
             }
+
             Self::AddDatumAxis => {
                 "Adds a datum axis along an edge, round face, sketch line or principal axis, where two planes meet, through two points, square to a plane at a point, or square to a curved face nearest a point. One undo step."
             }
+
             Self::AddDatumPoint => {
                 "Adds a datum point at a point (origin, a corner, a round edge's or sphere's centre, a sketch point, another datum point) with an offset, where two lines cross, where an axis meets a plane, where three planes meet, at a distance along an edge, at an edge's middle or at a face's centre. One undo step."
             }
+
             Self::AddCoordinateSystem => {
                 "Adds a coordinate system from an origin point, an axis for its X direction and a plane for its XY plane, either reversed; sketches, mates and other features can use its planes, axes and origin. One undo step."
             }
+
             Self::AddMate => {
                 "Moves a body by its geometry onto another body, a plane, an axis or a point, and keeps it there when that changes: a flat face flush with a plane (at a distance), an axis concentric with another, both at once, a round face resting on a plane, a flat face resting on a round face, a point on a point or plane, or a face or axis turned to an angle. One undo step."
             }
+
             Self::AddHelix => {
                 "Adds a helix about an axis, sized by its diameter and two of turns, pitch and height, optionally tapered, or with flat a flat spiral (a clock spring) in the plane square to the axis, sized by its inner diameter and two of turns, pitch and outer diameter, for pipes and sweeps to follow. One undo step."
             }
+
             Self::AddCurvePattern => {
                 "Repeats a body, or holes, cuts and bosses of one body, along the curves of a sketch joined end to end, spread evenly or a spacing apart, keeping or following the curve's turn. One undo step."
             }
+
             Self::AddPointPattern => {
                 "Repeats a body, or holes, cuts and bosses of one body, at each lone point of a sketch, each copy moved from a base point. One undo step."
             }
+
             Self::Import => {
                 "Imports a file from the model's folder or one the user allowed: the bodies of a STEP model or an STL, OBJ or 3MF mesh, or a DXF or SVG drawing into a new sketch on a plane or into an existing sketch. A relative path is taken from the model's folder. One undo step."
             }
+
             Self::SaveAs => {
                 "Saves the model under a new name ending in .caditor, in the model's folder or one the user allowed, and goes on working on that file; it never replaces an existing file."
             }
+
             Self::AddSweep => {
                 "Sweeps every closed region of a sketch along a path: lines, arcs and curves of another sketch, edges of a body, or a helix. With no operation it adds to the body it reaches or makes a new body. One undo step."
             }
+
             Self::AddPipe => {
                 "Runs a round, square or triangular section of a size along a path (sketch curves, body edges or a helix), bending sharp corners by a bend radius, solid or hollow with a wall. One undo step."
             }
+
             Self::AddLoft => {
                 "Lofts a solid through the closed regions of two or more sketches, in order, smoothly or ruled. One undo step."
             }
+
             Self::AddCoil => {
                 "Winds a round or square section along a helix about an axis, sized by its diameter and two of turns, pitch and height, optionally tapered. One undo step."
             }
+
             Self::AddRib => {
                 "Thickens an open line or arc chain of a sketch into a rib or web joining a body, grown until it meets the body. One undo step."
             }
+
             Self::AddThread => {
                 "Threads a round face of a body (a bore, shaft or boss) to a standard size, modelled or cosmetic, over its whole length or a length. One undo step."
             }
+
             Self::AddSplitFace => {
                 "Splits faces of a body along a plane, a sketch's curves or another body, so each piece can be picked on its own. One undo step."
             }
+
             Self::AddDeleteFace => {
                 "Deletes faces of a body and heals the gap the surrounding faces leave. One undo step."
             }
+
             Self::AddEmboss => {
                 "Raises the closed outlines or text of a sketch (all of them, or the regions chosen by a point inside each) from faces of a body, or recesses them into it, by a depth: flat faces of one plane take the sketch parallel to them, faces of one cylinder or cone take it wrapped round them. One undo step."
             }
+
             Self::AddMoveFace => {
                 "Shifts faces of a body along a direction and tilts them about an axis, the faces around them extending or trimming to follow, as on an imported body with no history. One undo step."
             }
+
             Self::AddDraft => {
                 "Tilts flat faces of a body about the line where each meets the neutral plane, and turns round faces (cylinders and cones) about the pull direction into cones hinged on the circle where each meets it, so each makes the draft angle with the pull direction (the neutral plane's normal, reversed by flipped), the faces around them following; beyond splits the faces at the neutral plane and drafts the part beyond it at an angle of its own. One undo step."
             }
+
             Self::AddReplaceFace => {
                 "Replaces flat faces of a body with a target plane (a principal, datum or coordinate system plane, or a flat face of any body), each face turned and moved onto it keeping the side it faces, the faces around them extending or trimming to meet it, as on an imported body with no history. One undo step."
             }
+
             Self::AddSplit => {
                 "Splits a body in two along a plane, a sketch's curves or another body; flipped swaps which side is kept first. One undo step."
             }
+
             Self::AddScale => "Scales a body by a factor about a centre point. One undo step.",
+
             Self::EditFeature => {
                 "Changes an existing feature, as one undo step, with the arguments of the tool that adds its kind (add_extrusion for an extrusion, add_fillet for a fillet, and so on): what is given replaces that part, the rest stays as it is, and name renames it. Faces and edges of the feature's own body are named as that feature received it (list_faces and list_edges with before), so an edge a fillet rounded away can be named again. Sketches change through the sketch tools."
             }
+
             Self::RenameFeature => "Renames a feature. One undo step.",
+
             Self::SuppressFeatures => {
                 "Suppresses features, leaving them out when the model is computed, or brings them back with suppressed false. One undo step."
             }
+
             Self::MoveFeature => {
                 "Moves a feature before or after another in the tree; refused when it would come before what it uses or after what uses it. One undo step."
             }
+
             Self::DeleteFeatures => {
                 "Deletes features. When other features use them, dependents says whether those go too or stay, failing; without it the call is refused naming them. One undo step."
             }
@@ -1058,9 +1118,11 @@ impl Call {
             Self::SetParameter(value) => writing::set_parameter(session, work, value),
             Self::AddSketch(sketch) => writing::add_sketch(session, work, sketch),
             Self::AddSketchGeometry(drawing) => writing::draw(session, work, drawing),
+
             Self::AddSketchConstraints(constraining) => {
                 writing::constrain(session, work, constraining)
             }
+
             Self::RemoveSketchItems(removing) => sketching::remove(session, work, removing),
             Self::EditSketchConstraint(edit) => sketching::edit_constraint(session, work, edit),
             Self::ModifySketch(modification) => sketch_edits::modify(session, work, modification),
@@ -1079,12 +1141,15 @@ impl Call {
             Self::AddOffsetFace(offset) => features::offset_face(session, work, offset),
             Self::AddPrimitive(primitive) => features::primitive(session, work, primitive),
             Self::AddMirror(mirroring) => features::mirror(session, work, mirroring),
+
             Self::AddLinearPattern(patterning) => {
                 features::linear_pattern(session, work, patterning)
             }
+
             Self::AddCircularPattern(patterning) => {
                 features::circular_pattern(session, work, patterning)
             }
+
             Self::AddCombine(combining) => features::combine(session, work, combining),
             Self::AddMove(moving) => features::move_body(session, work, moving),
             Self::AddDatumPlane(planing) => datums::datum_plane(session, work, planing),

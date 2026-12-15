@@ -147,6 +147,7 @@ pub(super) fn leaning_cone(
         offsets.push(Point2::from_angle(angle + FRAC_PI_4) / middle_weight);
         weights.push(middle_weight);
     }
+
     offsets.push(Point2::from_angle(seam));
     weights.push(1.0);
 
@@ -157,6 +158,7 @@ pub(super) fn leaning_cone(
 
         knots.extend([knot, knot]);
     }
+
     knots.extend([1.0; 3]);
 
     let columns = offsets.len();

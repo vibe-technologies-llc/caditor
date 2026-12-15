@@ -8,6 +8,7 @@ pub fn base64_url(bytes: &[u8]) -> String {
         let [first, second, third] = [0, 1, 2].map(|at| chunk.get(at).copied().unwrap_or(0));
 
         let group = (u32::from(first) << 16) | (u32::from(second) << 8) | u32::from(third);
+
         for index in 0..=chunk.len() {
             let sextet = (group >> (18 - 6 * index)) & 0x3f;
             let symbol = usize::try_from(sextet)
@@ -29,6 +30,7 @@ pub fn percent_encode(text: &str) -> String {
             encoded.push(char::from(byte));
         } else {
             encoded.push('%');
+
             for nibble in [byte >> 4, byte & 0x0f] {
                 let digit = HEX.get(usize::from(nibble)).copied().unwrap_or(b'0');
 
@@ -46,12 +48,14 @@ pub fn percent_decode(text: &str) -> Option<String> {
     while let Some(byte) = rest.next() {
         match byte {
             b'+' => bytes.push(b' '),
+
             b'%' => {
                 let high = rest.next().and_then(hex_value)?;
                 let low = rest.next().and_then(hex_value)?;
 
                 bytes.push((high << 4) | low);
             }
+
             other => bytes.push(other),
         }
     }

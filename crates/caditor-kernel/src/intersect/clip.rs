@@ -51,18 +51,23 @@ fn runs(range: Interval, flags: &[(f64, bool)], test: impl Fn(f64) -> bool) -> V
         match (previous, inside) {
             (None, true) => open = Some(parameter),
             (Some((before, false)), true) => open = Some(boundary(before, parameter, &test)),
+
             (Some((before, true)), false) => {
                 let end = boundary(parameter, before, &test);
+
                 if let Some(start) = open.take()
                     && let Some(interval) = Interval::new(start, end)
                 {
                     intervals.push(interval);
                 }
             }
+
             _ => {}
         }
+
         previous = Some((parameter, inside));
     }
+
     if let Some(start) = open
         && let Some(interval) = Interval::new(start, range.end())
     {
@@ -116,8 +121,10 @@ pub(crate) fn guided_intervals<S: Copy>(
         if let Some(&before) = index.checked_sub(1).and_then(|at| probed.get(at)) {
             refine(before, here, 0, &probe, &guide, &mut flags)?;
         }
+
         flags.push((here.parameter, here.inside));
     }
+
     interrupt::check()?;
     Ok(runs(range, &flags, |parameter| probe(parameter).0))
 }
@@ -146,6 +153,7 @@ fn refine<S: Copy>(
     if parameter <= low.parameter || parameter >= high.parameter {
         return Ok(());
     }
+
     interrupt::check()?;
 
     let (inside, sample) = probe(parameter);
@@ -165,7 +173,9 @@ fn refine<S: Copy>(
     if !settled {
         refine(low, middle, depth + 1, probe, guide, flags)?;
     }
+
     flags.push((parameter, inside));
+
     if !settled {
         refine(middle, high, depth + 1, probe, guide, flags)?;
     }

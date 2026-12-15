@@ -69,17 +69,21 @@ pub fn check_name(name: &str) -> Result<(), NameError> {
     if !(first.is_alphabetic() || first == '_') {
         return Err(NameError::InvalidStart);
     }
+
     if let Some(invalid) =
         characters.find(|character| !(character.is_alphanumeric() || *character == '_'))
     {
         return Err(NameError::InvalidCharacter(invalid));
     }
+
     if Unit::from_symbol(name).is_some() || parse::unit_with_power(name).is_some() {
         return Err(NameError::Unit(name.to_owned()));
     }
+
     if Function::from_name(name).is_some() {
         return Err(NameError::Function(name.to_owned()));
     }
+
     if Constant::from_name(name).is_some() {
         return Err(NameError::Constant(name.to_owned()));
     }
@@ -273,6 +277,7 @@ mod tests {
             );
             assert!(!error.to_string().contains("write in"), "{text}");
         }
+
         for text in ["in", "ft", "2 + in"] {
             assert!(
                 matches!(error_kind(text), ParseErrorKind::ImperialUnit { .. }),
@@ -332,6 +337,7 @@ mod tests {
         let wraps = ["-(X)", "(X)^2", "2^(X)", "max(X, 1)", "(X) mm", "(X) mm^2"];
 
         assert!(Expression::parse_stored(&deepest).is_ok());
+
         for wrap in wraps {
             let refused = Expression::parse_stored(&wrap.replace('X', &deepest));
             let accepted = Expression::parse_stored(&wrap.replace('X', &one_short));
@@ -757,6 +763,7 @@ mod tests {
             ("π/2", "pi / 2"),
             ("1 / (2 * width)", "1 / (2 * width)"),
         ];
+
         for (input, printed) in cases {
             let expression = parse(input).unwrap();
             let text = expression.to_text(&name_of);

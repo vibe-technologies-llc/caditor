@@ -36,6 +36,7 @@ impl Placed<'_> {
         let frame = &self.geometry.frame;
         match self.geometry.sweep {
             Sweep::Along { .. } => frame.to_local(point),
+
             Sweep::Around { .. } => {
                 let offset = point - frame.origin();
                 Point2::new(
@@ -56,6 +57,7 @@ impl Placed<'_> {
                 let along = frame.signed_distance(point);
                 along >= from - CLEARANCE && along <= to + CLEARANCE
             }
+
             Sweep::Around { closed, .. } => {
                 let offset = point - frame.origin();
                 let past_the_start =
@@ -92,6 +94,7 @@ impl Placed<'_> {
                 }
                 ((at - corner).dot(reach) / length, length)
             }
+
             SectionCurve::Circle { center, radius } => {
                 let angle_to = |target: Point2| (corner - center).angle_to(target - center);
                 let total = angle_to(*foot);
@@ -140,6 +143,7 @@ pub(super) fn crossing(
 ) -> Option<EdgeId> {
     for (index, placed) in planned.iter().enumerate() {
         let geometry = placed.geometry;
+
         for (other, neighbour) in planned.iter().enumerate() {
             let (edge, other_edge) = (geometry.edge, neighbour.geometry.edge);
 
@@ -166,6 +170,7 @@ pub(super) fn crossing(
                 let crosses = placed.foot_points(*foot).any(|point| {
                     neighbour.covers(other_side, point) && on_face(solid, classifier, *face, point)
                 });
+
                 if crosses {
                     return Some(geometry.edge);
                 }

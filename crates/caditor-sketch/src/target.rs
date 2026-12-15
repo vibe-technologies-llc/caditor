@@ -139,10 +139,12 @@ impl PointTarget {
             | Self::EllipseEnd {
                 ellipse: entity, ..
             } => *entity = swap(*entity),
+
             Self::Crossing(first, second) => {
                 *first = swap(*first);
                 *second = swap(*second);
             }
+
             Self::Centroid(corners) => {
                 for corner in corners {
                     *corner = swap(*corner);
@@ -164,6 +166,7 @@ impl Sketch {
                 .map(|(center, radius)| center + side.outward() * radius)
                 .into_iter()
                 .collect(),
+
             PointTarget::EllipseEnd { ellipse, end } => {
                 end_of(self, *ellipse, *end).into_iter().collect()
             }
@@ -214,6 +217,7 @@ impl Sketch {
                 let (start, end) = self.line_endpoints(curve)?;
                 Some(start.midpoint(end))
             }
+
             &Entity::Arc { center, start, end } => {
                 let (center, start, end) =
                     (self.point(center)?, self.point(start)?, self.point(end)?);
@@ -227,10 +231,12 @@ impl Sketch {
                 let arc = self.arc(curve)?;
                 Some(arc.point_at(arc.start_angle + arc.sweep / 2.0))
             }
+
             Entity::EllipticalArc { .. } => {
                 let ellipse = self.ellipse(curve)?;
                 Some(ellipse.point_at(ellipse.start + ellipse.sweep / 2.0))
             }
+
             Entity::Point(_)
             | Entity::Circle { .. }
             | Entity::Spline { .. }
@@ -250,16 +256,20 @@ impl Sketch {
         match target {
             PointTarget::Point(point) => label(*point),
             PointTarget::Middle(curve) => format!("the midpoint of {}", label(*curve)),
+
             PointTarget::Crossing(first, second) => {
                 format!("the crossing of {} and {}", label(*first), label(*second))
             }
+
             PointTarget::Centroid(corners) => format!(
                 "the centre of {}",
                 listed(corners.iter().map(|corner| label(*corner)).collect())
             ),
+
             PointTarget::Quadrant { curve, side } => {
                 format!("the {} of {}", side.name(), label(*curve))
             }
+
             PointTarget::EllipseEnd { ellipse, end } => {
                 format!("{} of {}", end.words(), label(*ellipse))
             }
@@ -293,6 +303,7 @@ impl Sketch {
         };
         match target {
             PointTarget::Point(point) => self.expect_role(*point, &[Role::Point], "a point"),
+
             PointTarget::Middle(curve) => {
                 let needed = "a line, an arc or an elliptical arc";
                 match self.entity(*curve) {
@@ -302,6 +313,7 @@ impl Sketch {
                     _ => Err(wrong(*curve, needed)),
                 }
             }
+
             PointTarget::Crossing(first, second) => {
                 let needed = "a line, a circle, an arc, a spline or an ellipse";
                 let curves = [Role::Line, Role::Circular, Role::Spline, Role::Elliptic];
@@ -309,6 +321,7 @@ impl Sketch {
                 self.expect_role(*first, &curves, needed)?;
                 self.expect_role(*second, &curves, needed)
             }
+
             PointTarget::Centroid(corners) => {
                 if corners.len() < FEWEST_CORNERS {
                     return Err(SketchError::TooFewCorners);
@@ -321,9 +334,11 @@ impl Sketch {
                     }
                 })
             }
+
             PointTarget::Quadrant { curve, .. } => {
                 self.expect_role(*curve, &[Role::Circular], "a circle or an arc")
             }
+
             PointTarget::EllipseEnd { ellipse, .. } => self.expect_role(
                 *ellipse,
                 &[Role::Elliptic],
@@ -384,12 +399,14 @@ fn carrier_of(sketch: &Sketch, curve: EntityId) -> Option<Carrier> {
                 direction: Vector2::X,
             });
         }
+
         Some(Reference::VerticalAxis) => {
             return Some(Carrier::Line {
                 through: Point2::ZERO,
                 direction: Vector2::Y,
             });
         }
+
         Some(Reference::Origin) => return None,
         None => {}
     }
@@ -401,10 +418,12 @@ fn carrier_of(sketch: &Sketch, curve: EntityId) -> Option<Carrier> {
                 direction: (end - start).try_normalize()?,
             })
         }
+
         Entity::Circle { .. } | Entity::Arc { .. } => {
             let (center, radius) = sketch.circle(curve)?;
             Some(Carrier::Circle { center, radius })
         }
+
         Entity::Point(_)
         | Entity::Spline { .. }
         | Entity::Ellipse { .. }
@@ -419,9 +438,11 @@ fn crossing_places(sketch: &Sketch, first: EntityId, second: EntityId) -> Vec<Po
         | (Some(Carrier::Line { through, direction }), Some(carrier)) => {
             line_crossings(carrier, through, direction, tolerance)
         }
+
         (Some(carrier), Some(Carrier::Circle { center, radius })) => {
             crossings(carrier, &Shape::Circle { center, radius }, tolerance)
         }
+
         (Some(carrier), None) => carried_crossings(sketch, carrier, second, tolerance),
         (None, Some(carrier)) => carried_crossings(sketch, carrier, first, tolerance),
         (None, None) => sketch.curve_crossings(first, second),
@@ -459,6 +480,7 @@ fn shared_carrier(sketch: &Sketch, first: EntityId, second: EntityId) -> Option<
             direction.perp_dot(other_direction).abs() <= CROSSING_TOLERANCE
                 && direction.perp_dot(other_through - through).abs() <= tolerance
         }
+
         (
             Carrier::Circle { center, radius },
             Carrier::Circle {
@@ -468,6 +490,7 @@ fn shared_carrier(sketch: &Sketch, first: EntityId, second: EntityId) -> Option<
         ) => {
             center.distance(other_center) <= tolerance && (radius - other_radius).abs() <= tolerance
         }
+
         _ => false,
     };
     shared.then_some(own)
@@ -484,6 +507,7 @@ fn level_places(carrier: Carrier, held: Point2, across: Vector2) -> Vec<Point2> 
     }
     match carrier {
         Carrier::Line { .. } => vec![carrier.closest(held)],
+
         Carrier::Circle { center, radius } => {
             let toward = if across.dot(held - center) < 0.0 {
                 -1.0
@@ -512,6 +536,7 @@ fn touching_places(sketch: &Sketch, first: EntityId, second: EntityId) -> Vec<Po
         .into_iter()
         .find_map(|(spline, other)| match carrier_of(sketch, other) {
             Some(carrier) => sketch.spline_touching(spline, |point| carrier.closest(point)),
+
             None => {
                 let shape = sketch.shape_of(other)?;
                 sketch.spline_touching(spline, |point| shape.closest(point))

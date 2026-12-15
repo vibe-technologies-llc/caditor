@@ -56,12 +56,14 @@ fn hold_at(harness: &mut Harness, from: Pos2, to: Pos2) {
         modifiers: Modifiers::NONE,
     });
     harness.frame();
+
     for step in 1..=4 {
         let position = from + (to - from) * (step as f32 / 4.0);
 
         harness.events.push(Event::PointerMoved(position));
         harness.frame();
     }
+
     harness.frame();
 }
 
@@ -1131,6 +1133,7 @@ fn dragging_a_circular_pattern_s_angle_back_past_the_original_turns_it_the_other
     };
 
     run_from_palette(&mut harness, "Fit view");
+
     for _ in 0..5 {
         drag_value_arrow(&mut harness, Measured::CircularAngle, -60.0);
     }

@@ -32,6 +32,7 @@ fn shape_hover(shape: PipeShape) -> &'static str {
     match shape {
         PipeShape::Round => "A round section of a diameter",
         PipeShape::Square => "A square section of a width, its sides along the path's plane",
+
         PipeShape::Triangle => {
             "An equilateral triangle of a side length, one side along the path's plane"
         }
@@ -93,6 +94,7 @@ impl Panel<'_> {
             (!path.is_empty()).then_some(CLEAR_PATH),
             self.actions,
         );
+
         if removed {
             self.apply(pipe_tools::cleared(self.pipe));
         }

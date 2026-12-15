@@ -1330,6 +1330,7 @@ fn a_notch_trimmed_into_a_filleted_edge_keeps_both_pieces_rounded() {
         (found - notched).abs() < 0.02,
         "volume {found} instead of {notched}"
     );
+
     if let Some(healing) = healing {
         let FeatureKind::Blend(refreshed) = &healing.refreshed else {
             panic!("a blend heals into a blend");
@@ -1484,6 +1485,7 @@ fn a_split_off_piece_moved_off_the_line_fails_the_fillet_in_words() {
             .replace_entity(id, caditor_sketch::Entity::Point(Point2::new(6.0, -1.0)))
             .unwrap();
     }
+
     reshape_outline(&mut model.document, outline, &after);
 
     let evaluation = evaluate(&model.document, &mut model.engine);
@@ -2001,6 +2003,7 @@ fn the_rim_a_hole_leaves_through_the_far_tapered_side_is_rounded_and_chamfered()
             {
                 Some((id, *plane.frame()))
             }
+
             _ => None,
         })
         .unwrap();

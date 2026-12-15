@@ -50,6 +50,7 @@ fn a_flat_spiral_lies_on_its_archimedean_spiral_in_the_frame_s_plane() {
 
         for turn in &pieces {
             let range = turn.range();
+
             for step in 0..=400 {
                 let point = turn.curve().point(range.at(f64::from(step) / 400.0));
                 let turned = (point.y.atan2_libm(point.x) - previous + PI).rem_euclid(TAU) - PI;
@@ -249,6 +250,7 @@ fn assert_lies_on_its_law(spec: &SpiralSpec) {
 
             assert!(start.distance(end) < 1e-9, "{start} then {end}");
         }
+
         for step in 0..=200 {
             let point = turn.curve().point(range.at(f64::from(step) / 200.0));
             let turned = (point.y.atan2_libm(point.x) - previous + PI).rem_euclid(TAU) - PI;
@@ -263,6 +265,7 @@ fn assert_lies_on_its_law(spec: &SpiralSpec) {
                 spec.radius_at(angle)
             );
         }
+
         joined = Some(turn.curve().point(range.end()));
     }
 

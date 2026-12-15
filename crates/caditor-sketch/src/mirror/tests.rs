@@ -63,6 +63,7 @@ fn half_a_profile_mirrored_about_the_axis_shares_its_ends_there_and_follows_its_
     for (a, b) in [(corner, side_start), (side_end, top_start)] {
         sketch.add_constraint(Constraint::Coincident(a, b)).unwrap();
     }
+
     sketch
         .add_constraint(Constraint::Coincident(foot, EntityId::ORIGIN))
         .unwrap();

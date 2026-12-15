@@ -13,6 +13,7 @@ const ROUNDING: f64 = 64.0 * f64::EPSILON;
 pub(crate) fn periodic_near(value: f64, period: f64, hint: Option<f64>) -> f64 {
     match hint.filter(|hint| hint.is_finite()) {
         Some(hint) => value + ((hint - value) / period).round() * period,
+
         None => {
             let wrapped = value.rem_euclid(period);
             if period - wrapped <= PERIODIC_SNAP * period {
@@ -85,11 +86,13 @@ pub(crate) fn refine_among(
                 accepted = Some((candidate, value));
                 break;
             }
+
             scale *= 0.5;
         }
 
         let (next, value) = match accepted {
             Some(accepted) => accepted,
+
             None if settling_steps < SETTLING_STEPS => {
                 settling_steps += 1;
 
@@ -101,12 +104,14 @@ pub(crate) fn refine_among(
                 }
                 (candidate, value.min(current))
             }
+
             None => break,
         };
         let moved = (next - uv).length();
 
         uv = next;
         current = value;
+
         if moved <= smallest_move {
             break;
         }

@@ -169,7 +169,9 @@ impl Plan {
                 blended(start - (degree - offset))?,
             ));
         }
+
         slots.push(Slot::Added(blended(start)?));
+
         for index in span + degree..span + count {
             slots.push(Slot::Kept(point(index)?));
         }
@@ -244,20 +246,24 @@ impl Sketch {
                     label: label(),
                 });
             }
+
             SplineKind::Conic { .. } => {
                 return Err(InsertError::Conic {
                     entity: curve,
                     label: label(),
                 });
             }
+
             SplineKind::Control { closed: false } if count == 2 => Form::Straight,
             SplineKind::Control { closed: false } if count == 3 => Form::Quadratic,
+
             SplineKind::Control { closed: false }
             | SplineKind::Piece { .. }
             | SplineKind::Graded { closed: false, .. }
             | SplineKind::Knotted { closed: false, .. } => {
                 Form::Knotted(self.spline_source(curve).ok_or_else(no_length)?.knotted)
             }
+
             SplineKind::Control { closed: true } => Form::Looped {
                 degree: MAX_SPLINE_DEGREE,
                 spans: vec![1.0; count],
@@ -321,6 +327,7 @@ impl Sketch {
                     .ok_or_else(no_length)?;
                 vec![(index, span, parameter)]
             }
+
             None => spans_longest_first(source),
         };
         let mut blocked = None;
@@ -360,10 +367,12 @@ impl Sketch {
         for slot in plan.slots {
             let point = match slot {
                 Slot::Kept(point) => point,
+
                 Slot::Moved(point, position) => {
                     self.replace_entity(point, Entity::Point(position))?;
                     point
                 }
+
                 Slot::Added(position) => {
                     let point = self.try_add_point(position)?;
 

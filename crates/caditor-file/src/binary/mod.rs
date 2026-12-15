@@ -211,6 +211,7 @@ impl<'a> Chunk<'a> {
             content.extend_from_slice(&part.unpack_part(newer)?);
             position = end;
         }
+
         if content.len() != self.content_length {
             return Err(UnpackError::WrongLength {
                 expected: self.content_length,
@@ -299,6 +300,7 @@ pub(crate) fn preview_of_prefix(prefix: &[u8]) -> Option<Preview> {
     if chunk.kind != Some(ChunkKind::Preview) || chunk.continues() || chunk.is_continuation() {
         return None;
     }
+
     if chunk.content_length() > MAX_PREVIEW_BYTES {
         return None;
     }
@@ -342,6 +344,7 @@ fn scan_body(body: &[u8]) -> (Vec<Piece<'_>>, usize) {
                 pieces.add(body, position, chunk, next);
                 position = next;
             }
+
             Err(Rejected::Chunk) => {
                 pieces.damaged();
 
@@ -350,6 +353,7 @@ fn scan_body(body: &[u8]) -> (Vec<Piece<'_>>, usize) {
                 skipped += next - position;
                 position = next;
             }
+
             Err(Rejected::OverBudget) => {
                 pieces.damaged();
                 break;
@@ -370,6 +374,7 @@ impl<'a> Pieces<'a> {
         let (start, chunk) = match self.open.take() {
             Some((open_start, open)) => match open.followed_by(&chunk, body.get(open_start..end)) {
                 Some(joined) => (open_start, joined),
+
                 None => {
                     self.damaged();
                     (start, chunk)
@@ -388,6 +393,7 @@ impl<'a> Pieces<'a> {
 
     fn damaged(&mut self) {
         self.open = None;
+
         if self.done.last() != Some(&Piece::Damaged) {
             self.done.push(Piece::Damaged);
         }
@@ -422,6 +428,7 @@ fn read_chunk<'a>(
     *hashing_budget = hashing_budget
         .checked_sub(chunk.payload.len())
         .ok_or(Rejected::OverBudget)?;
+
     if checksum_of(header, chunk.payload) != checksum {
         return Err(Rejected::Chunk);
     }
@@ -603,6 +610,7 @@ fn delta_content(content: &[u8]) -> Cow<'_, [u8]> {
         if let Some(last) = damaged.last_mut() {
             *last ^= 0x55;
         }
+
         return Cow::Owned(damaged);
     }
     Cow::Borrowed(content)
@@ -685,6 +693,7 @@ pub(crate) fn append(bytes: &mut Vec<u8>, extra: &[u8]) -> Result<(), PackError>
 
 fn write_checksum(header: &mut [u8], checksum: u64) {
     let slots = header.get_mut(CHECKSUM).unwrap_or_default();
+
     for (slot, byte) in slots.iter_mut().zip(checksum.to_le_bytes()) {
         *slot = byte;
     }
@@ -711,6 +720,7 @@ pub(crate) fn reseal(bytes: &[u8]) -> Vec<u8> {
         if let Some(header) = body.get_mut(position..position + CHUNK_HEADER_LENGTH) {
             write_checksum(header, checksum);
         }
+
         position = end;
     }
     sealed

@@ -56,10 +56,12 @@ fn assert_balanced(name: &str, mesh: &Mesh) {
 
     for [a, b, c] in mesh.position_triangles() {
         assert!(a != b && b != c && a != c, "{name}: degenerate triangle");
+
         for edge in [(a, b), (b, c), (c, a)] {
             *directed.entry(edge).or_default() += 1;
         }
     }
+
     for ((from, to), count) in &directed {
         assert_eq!(
             directed.get(&(*to, *from)),
@@ -227,6 +229,7 @@ fn an_extruded_ellipse_is_an_elliptic_cylinder_on_an_extrusion_surface() {
     assert!((profile[0].area() - PI * major * minor).abs() < 1e-6);
 
     let around = perimeter(&profile[0]);
+
     for plane in [Plane::XY, tilted()] {
         let solid = extrude(&plane, &profile, one_side(height), FEATURE).unwrap();
 
@@ -729,6 +732,7 @@ fn random_sketches_give_closed_regions_and_valid_solids() {
     let mut random = Random::new(11);
     let axis = Axis2::new(Point2::new(-30.0, 0.0), Vector2::new(0.3, 1.0)).unwrap();
     let wedge = AngularExtent::new(0.3, 2.0).unwrap();
+
     for round in 0..24 {
         let curves = random_curves(&mut random);
         let profile = Profile::new(&curves).unwrap();
@@ -750,6 +754,7 @@ fn random_sketches_give_closed_regions_and_valid_solids() {
         let chosen = profile.select(&Selection::EvenDepth).unwrap();
 
         extrude(&Plane::XY, &chosen, one_side(1.0), FEATURE).unwrap();
+
         for extent in [full(), wedge] {
             revolve(&Plane::XY, &chosen, axis, extent, FEATURE).unwrap();
         }
@@ -1480,6 +1485,7 @@ fn a_crescent_whose_inner_side_is_sampled_densely_meshes_without_its_tips_crossi
 #[test]
 fn a_crescent_revolves_part_way_wherever_its_tip_lies() {
     let quarter = AngularExtent::one_side(FRAC_PI_2).unwrap();
+
     for degrees in [0.0, 30.0, 45.0, 200.0, 311.0] {
         let tip = f64::to_radians(degrees);
         let centroid = 6.0 - 0.8 * tip.cos_libm();
@@ -1569,8 +1575,10 @@ fn profiles_touching_a_slanted_axis_revolve_into_valid_solids() {
     for degrees in [3.0, 73.0, 123.0, 163.0, 193.0, 343.0] {
         let slant = f64::to_radians(degrees);
         let axis = Axis2::new(Point2::new(0.3, -0.7), Vector2::from_angle(slant)).unwrap();
+
         for (name, curves) in touching_the_axis(axis) {
             let chosen = regions(&curves);
+
             for extent in [AngularExtent::one_side(FRAC_PI_2).unwrap(), full()] {
                 let solid = revolve(&Plane::XY, &chosen, axis, extent, FEATURE);
 
@@ -2190,6 +2198,7 @@ fn a_nearly_flat_revolved_cone_around_a_hole_meshes_without_reaching_into_the_ho
     let off_axis = |point: Point3| (point.x * point.x + point.z * point.z).sqrt();
 
     assert_eq!(cones, 1);
+
     for quality in [MeshQuality::COARSE, MeshQuality::SMOOTH] {
         let mesh = solid.display_mesh(&quality).unwrap();
         let nearest = mesh

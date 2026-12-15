@@ -374,6 +374,7 @@ fn a_cross_gable_ending_inside_the_main_roof_below_its_ridge_never_shells_into_c
                     assert_eq!(result.find_crossing(), Ok(CrossingCheck::Clear), "{name}");
                     assert!(thickness < 2.0, "{name}: shelled past the bridged range");
                 }
+
                 Err(error) => assert!(
                     thickness >= 2.0
                         && matches!(

@@ -54,7 +54,9 @@ pub(super) fn loop_polygon(
         if piece.is_reversed() {
             samples.reverse();
         }
+
         samples.pop();
+
         for point in samples {
             if !polygon
                 .last()
@@ -64,6 +66,7 @@ pub(super) fn loop_polygon(
             }
         }
     }
+
     while polygon.len() > 1
         && matches!((polygon.first(), polygon.last()), (Some(first), Some(last)) if first.distance(*last) <= LINEAR_RESOLUTION)
     {
@@ -129,26 +132,33 @@ pub(super) fn triangulate(region: &Region, tolerance: &SamplingTolerance) -> Opt
 
         for point in polygon {
             let handle = welded.vertex(&mut cdt, point)?;
+
             if ring.last() != Some(&handle) {
                 ring.push(handle);
             }
         }
+
         if ring.len() > 1 && ring.first() == ring.last() {
             ring.pop();
         }
+
         if ring.len() < 3 {
             continue;
         }
+
         for (index, from) in ring.iter().enumerate() {
             let to = ring.get((index + 1) % ring.len())?;
 
             if from == to || cdt.exists_constraint(*from, *to) {
                 continue;
             }
+
             cdt.add_constraint_and_split(*from, *to, |crossing| crossing);
         }
+
         bounded = true;
     }
+
     if !bounded {
         return None;
     }
@@ -179,10 +189,12 @@ pub fn triangulate_rings(rings: &[Vec<Point2>]) -> Option<Vec<[usize; 3]>> {
         if ring.len() < 3 {
             return None;
         }
+
         for point in ring {
             handles.push(cdt.insert(PlanePoint::new(point.x, point.y)).ok()?);
         }
     }
+
     if cdt.num_vertices() != handles.len() {
         return None;
     }
@@ -198,8 +210,10 @@ pub fn triangulate_rings(rings: &[Vec<Point2>]) -> Option<Vec<[usize; 3]>> {
                 return None;
             }
         }
+
         first += ring.len();
     }
+
     if cdt.num_constraints() != handles.len() {
         return None;
     }
@@ -234,6 +248,7 @@ fn inside_faces(cdt: &Cdt) -> Vec<bool> {
             }
 
             let crossing = cdt.is_constraint_edge(edge.fix().as_undirected());
+
             if let Some(slot) = parity.get_mut(face.fix().index())
                 && slot.is_none()
             {
@@ -242,6 +257,7 @@ fn inside_faces(cdt: &Cdt) -> Vec<bool> {
             }
         }
     }
+
     while let Some(fixed) = pending.pop_front() {
         let face = cdt.face(fixed);
         let here = parity
@@ -249,11 +265,13 @@ fn inside_faces(cdt: &Cdt) -> Vec<bool> {
             .copied()
             .flatten()
             .unwrap_or(false);
+
         for edge in face.adjacent_edges() {
             let Some(neighbour) = edge.rev().face().as_inner() else {
                 continue;
             };
             let crossing = cdt.is_constraint_edge(edge.fix().as_undirected());
+
             if let Some(slot) = parity.get_mut(neighbour.fix().index())
                 && slot.is_none()
             {

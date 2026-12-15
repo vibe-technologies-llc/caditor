@@ -217,6 +217,7 @@ fn widened(samples: &[u8], channels: u32) -> Option<Vec<u8>> {
     let mut rgba = Vec::new();
 
     rgba.try_reserve_exact(samples.len() / stride * RGBA).ok()?;
+
     for pixel in samples.chunks_exact(stride) {
         let sample = |at: usize| pixel.get(at).copied();
         let opaque = u8::MAX;

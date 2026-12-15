@@ -74,6 +74,7 @@ impl RowCache {
                 }
                 entry
             }
+
             btree_map::Entry::Vacant(vacant) => vacant.insert(fresh()),
         };
 

@@ -106,6 +106,7 @@ fn centre_point(evaluation: &Evaluation, feature: FeatureId) -> Option<Point3> {
 fn centre_name(document: &Document, centre: Centre) -> String {
     match centre {
         Centre::Origin => ORIGIN.to_owned(),
+
         Centre::Datum(feature) => {
             let name = document
                 .feature(feature)
@@ -272,6 +273,7 @@ pub fn summary(factor: f64, summary: &ScaleSummary) -> String {
         "no longer matches a standard size, so the size was cleared.",
         "no longer match a standard size, so the sizes were cleared.",
     ));
+
     if !summary.moved.is_empty() {
         let moved: Vec<String> = summary
             .moved
@@ -286,6 +288,7 @@ pub fn summary(factor: f64, summary: &ScaleSummary) -> String {
             listed(&summary.datums)
         ));
     }
+
     parts.extend(said(
         &summary.threads,
         "keeps its thread size; check that it still fits.",
@@ -306,6 +309,7 @@ pub fn dialog(ctx: &egui::Context, model: &Model, draft: &mut ScaleDraft) -> Opt
                 ui.add_space(SPACE_S);
                 widgets::callout(ui, Tone::Info, |ui| ui.label(moving));
             }
+
             if let Some(problem) = &draft.problem {
                 ui.add_space(SPACE_S);
                 widgets::callout(ui, Tone::Error, |ui| ui.label(problem.to_string()));
@@ -327,6 +331,7 @@ pub fn dialog(ctx: &egui::Context, model: &Model, draft: &mut ScaleDraft) -> Opt
         false => Some(Outcome::Close),
         true => match scaling(model, draft) {
             Ok((transaction, summary)) => Some(Outcome::Scale(transaction, summary)),
+
             Err(problem) => {
                 draft.problem = Some(problem);
                 None
@@ -350,6 +355,7 @@ fn fields(ui: &mut Ui, model: &Model, draft: &mut ScaleDraft) -> bool {
                 if live.changed {
                     draft.problem = None;
                 }
+
                 if let Some(refusal) = &live.refusal {
                     widgets::error_text(ui, refusal);
                 } else if let Some(problem) =
@@ -372,9 +378,11 @@ fn fields(ui: &mut Ui, model: &Model, draft: &mut ScaleDraft) -> bool {
                 |ui| {
                     let choices = std::iter::once(Centre::Origin)
                         .chain(centres(document).into_iter().map(Centre::Datum));
+
                     for centre in choices {
                         let chosen = draft.centre == centre;
                         let label = centre_name(document, centre);
+
                         if widgets::menu_option(ui, chosen, &label).clicked() {
                             draft.centre = centre;
                             draft.problem = None;
@@ -392,6 +400,7 @@ fn fields(ui: &mut Ui, model: &Model, draft: &mut ScaleDraft) -> bool {
                 ScaledValues::Plain => 0,
                 ScaledValues::AndParameters => 1,
             };
+
             if let Some(chosen) = widgets::segmented(ui, &choices, current) {
                 draft.values = if chosen == 0 {
                     ScaledValues::Plain

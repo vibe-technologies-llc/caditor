@@ -91,6 +91,7 @@ pub fn parse_dxf(bytes: &[u8]) -> Result<Drawing, ImportError> {
             drawing.notes.push(damage_note(&damage));
             Ok(drawing)
         }
+
         (Err(ImportError::Empty { .. }), Some(damage)) => Err(damage),
         (reported, _) => reported,
     }
@@ -101,6 +102,7 @@ fn damage_note(damage: &ImportError) -> String {
         ImportError::DamagedAt(line) => format!(
             "The drawing is damaged near line {line}, so only what comes before it was imported."
         ),
+
         _ => {
             "The drawing is damaged, so only what comes before the damage was imported.".to_owned()
         }
@@ -240,10 +242,12 @@ impl<'a, I: Iterator<Item = Result<Pair<'a>, ImportError>>> Records<I> {
             if !EXTENDED_DATA.contains(&pair.code) {
                 pairs.push(pair);
             }
+
             if pairs.len() > self.limit {
                 return Err(ImportError::TooManyValues);
             }
         }
+
         if let Some(Err(error)) = self.pairs.next_if(Result::is_err) {
             return Err(error);
         }
@@ -299,6 +303,7 @@ impl LineStyles {
         if let Some(handle) = style.text(5) {
             self.by_handle.insert(handle.to_ascii_uppercase(), flags);
         }
+
         if let Some(name) = style.text(2) {
             self.by_name.insert(name.to_ascii_uppercase(), flags);
         }
@@ -389,10 +394,12 @@ impl<'a> DxfFile<'a> {
         for record in records {
             let record = match record {
                 Ok(record) => record,
+
                 Err(damage @ (ImportError::DamagedAt(_) | ImportError::Damaged)) => {
                     file.damage = Some(damage);
                     break;
                 }
+
                 Err(error) => return Err(error),
             };
 
@@ -405,13 +412,16 @@ impl<'a> DxfFile<'a> {
                     if name == "HEADER" {
                         file.units = header_units(&record);
                     }
+
                     section = Some(name);
                     continue;
                 }
+
                 "ENDSEC" => {
                     section = None;
                     continue;
                 }
+
                 "EOF" => break,
                 _ => {}
             }
@@ -431,6 +441,7 @@ impl<'a> DxfFile<'a> {
                         },
                     );
                 }
+
                 Some("TABLES") if record.kind == "LTYPE" => {
                     if record.flags(73) > 0 {
                         charge(&mut kept, RECORD_VALUES, limit)?;
@@ -440,6 +451,7 @@ impl<'a> DxfFile<'a> {
                         file.dashed_linetypes.insert(name);
                     }
                 }
+
                 Some("BLOCKS") => match record.kind.as_str() {
                     "BLOCK" => {
                         charge(&mut kept, RECORD_VALUES, limit)?;
@@ -452,11 +464,13 @@ impl<'a> DxfFile<'a> {
                             },
                         ));
                     }
+
                     "ENDBLK" => {
                         if let Some((name, finished)) = block.take() {
                             file.blocks.insert(name, finished);
                         }
                     }
+
                     _ => {
                         if let Some((_, open)) = &mut block {
                             charge(&mut kept, kept_record_values(&record), limit)?;
@@ -464,17 +478,21 @@ impl<'a> DxfFile<'a> {
                         }
                     }
                 },
+
                 Some("ENTITIES") => {
                     charge(&mut kept, kept_record_values(&record), limit)?;
                     file.entities.push(record);
                 }
+
                 Some("OBJECTS") if record.kind == "MLINESTYLE" => {
                     charge(&mut kept, RECORD_VALUES, limit)?;
                     file.line_styles.add(&record);
                 }
+
                 _ => {}
             }
         }
+
         if sections == 0 {
             return Err(file.damage.take().unwrap_or(ImportError::NotDxf));
         }
@@ -491,6 +509,7 @@ fn kept_record_values(record: &Record) -> usize {
 
 fn charge(kept: &mut usize, values: usize, limit: usize) -> Result<(), ImportError> {
     *kept = kept.saturating_add(values);
+
     if *kept > limit {
         return Err(ImportError::TooManyValues);
     }
@@ -541,8 +560,10 @@ fn items<'a>(records: &'a [Record<'a>]) -> Vec<Item<'a>> {
                     vertices.push(follower);
                 }
             }
+
             records.next_if(|next| next.kind == "SEQEND");
         }
+
         items.push(Item { record, vertices });
     }
     items
@@ -686,6 +707,7 @@ impl Tally {
         for (category, count) in &self.left_out.clone() {
             let before = since.left_out.get(category).copied().unwrap_or(0);
             let extra = count.saturating_sub(before).saturating_mul(repeats);
+
             if let Some(slot) = self.left_out.get_mut(category) {
                 *slot = slot.saturating_add(extra);
             }
@@ -769,6 +791,7 @@ impl<'a> Interpreter<'a> {
         if external {
             return false;
         }
+
         if depth > MAX_BLOCK_DEPTH {
             return true;
         }
@@ -803,12 +826,15 @@ impl<'a> Interpreter<'a> {
     ) -> Result<(), ImportError> {
         for item in items {
             self.visit()?;
+
             match item.placement.visibility(inherited_hidden) {
                 Visibility::Skipped => continue,
+
                 Visibility::Hidden => {
                     self.tally.hidden += 1;
                     continue;
                 }
+
                 Visibility::Shown => {}
             }
 
@@ -821,7 +847,9 @@ impl<'a> Interpreter<'a> {
                 Decoded::Insert(insertion) => {
                     self.insert(insertion, transform, dashed, layer, blocks)?;
                 }
+
                 Decoded::Shapes(shapes) => self.push(shapes, transform, dashed, layer)?,
+
                 Decoded::Hatch(boundaries) => {
                     let mut drawn = false;
 
@@ -831,14 +859,18 @@ impl<'a> Interpreter<'a> {
                             self.push(&boundary.shapes, transform, dashed, layer)?;
                         }
                     }
+
                     if drawn {
                         self.tally.hatches += 1;
                     }
                 }
+
                 Decoded::Unreadable => self.tally.unreadable += 1,
+
                 Decoded::LeftOut(category) => {
                     *self.tally.left_out.entry(*category).or_default() += 1;
                 }
+
                 Decoded::Ignored => {}
             }
         }
@@ -867,6 +899,7 @@ impl<'a> Interpreter<'a> {
     ) -> Result<(), ImportError> {
         self.visited = self.visited.saturating_add(shapes.len());
         tally::add(shapes.len());
+
         if self.visited > MAX_EXPANDED_OBJECTS {
             return Err(ImportError::TooManyObjects);
         }
@@ -876,14 +909,18 @@ impl<'a> Interpreter<'a> {
         let (kept, beyond) = shapes.split_at(room.min(shapes.len()));
 
         self.beyond_the_limit = self.beyond_the_limit.saturating_add(beyond.len());
+
         for shape in kept {
             self.points = self.points.saturating_add(shape.size());
+
             if self.points > MAX_DRAWING_POINTS {
                 return Err(ImportError::TooDetailed);
             }
+
             if dashed {
                 self.construction.insert(self.shapes.len());
             }
+
             self.shapes.push(shape.transformed(transform));
             self.shape_layers.push(layer);
         }
@@ -907,6 +944,7 @@ impl<'a> Interpreter<'a> {
     fn visit(&mut self) -> Result<(), ImportError> {
         self.visited += 1;
         tally::add(1);
+
         if self.visited > MAX_EXPANDED_OBJECTS {
             return Err(ImportError::TooManyObjects);
         }
@@ -930,6 +968,7 @@ impl<'a> Interpreter<'a> {
             } else {
                 self.missing.insert(insertion.written_name.clone());
             }
+
             return Ok(());
         };
 
@@ -937,6 +976,7 @@ impl<'a> Interpreter<'a> {
             self.external.insert(insertion.written_name.clone());
             return Ok(());
         }
+
         if blocks.len() >= MAX_BLOCK_DEPTH || blocks.contains(name) {
             self.tally.too_deep += 1;
             return Ok(());
@@ -954,6 +994,7 @@ impl<'a> Interpreter<'a> {
         let local = Affine::translation(-block.base).then(&Affine::scale(insertion.scale));
 
         blocks.push(name.clone());
+
         if !draws {
             let before = self.tally.clone();
 
@@ -974,6 +1015,7 @@ impl<'a> Interpreter<'a> {
             blocks.pop();
             return Ok(());
         }
+
         for row in 0..insertion.rows {
             for column in 0..insertion.columns {
                 let offset = Vector3::new(column as f64, row as f64, 0.0) * insertion.spacing;
@@ -986,9 +1028,11 @@ impl<'a> Interpreter<'a> {
                     self.tally.unreadable += 1;
                     continue;
                 }
+
                 self.add(&contents, &cell, SHOWN, dashed, layer, blocks)?;
             }
         }
+
         blocks.pop();
         Ok(())
     }
@@ -1016,6 +1060,7 @@ impl<'a> Interpreter<'a> {
                 )
             ));
         }
+
         if self.beyond_the_limit > 0 {
             drawing.notes.push(format!(
                 "Only the first {MAX_READ_CURVES} curves were read, more than a sketch can hold; \
@@ -1024,6 +1069,7 @@ impl<'a> Interpreter<'a> {
                 were(self.beyond_the_limit)
             ));
         }
+
         if tally.hatches > 0 {
             drawing.notes.push(if tally.hatches == 1 {
                 "The boundary of 1 hatch was imported without its fill.".to_owned()
@@ -1034,6 +1080,7 @@ impl<'a> Interpreter<'a> {
                 )
             });
         }
+
         if tally.hidden > 0 {
             drawing.notes.push(format!(
                 "{} on hidden, frozen or non-plotting layers {} left out.",
@@ -1041,6 +1088,7 @@ impl<'a> Interpreter<'a> {
                 were(tally.hidden)
             ));
         }
+
         if !self.external.is_empty() {
             let names: Vec<String> = self.external.into_iter().collect();
 
@@ -1049,6 +1097,7 @@ impl<'a> Interpreter<'a> {
                 list(&names)
             ));
         }
+
         if !self.missing.is_empty() {
             let names: Vec<String> = self.missing.into_iter().collect();
 
@@ -1057,6 +1106,7 @@ impl<'a> Interpreter<'a> {
                 list(&names)
             ));
         }
+
         if self.unnamed > 0 {
             drawing.notes.push(format!(
                 "{} naming no block {} left out.",
@@ -1064,6 +1114,7 @@ impl<'a> Interpreter<'a> {
                 were(self.unnamed)
             ));
         }
+
         if tally.too_deep > 0 {
             drawing.notes.push(format!(
                 "{} nested too deeply or inside themselves {} left out.",
@@ -1071,6 +1122,7 @@ impl<'a> Interpreter<'a> {
                 were(tally.too_deep)
             ));
         }
+
         if tally.unreadable > 0 {
             drawing.notes.push(format!(
                 "{} could not be read and {} left out.",
@@ -1082,6 +1134,7 @@ impl<'a> Interpreter<'a> {
                 were(tally.unreadable)
             ));
         }
+
         if drawing.curves.is_empty() {
             return Err(ImportError::Empty {
                 left_out: drawing.notes.split_off(earlier),
@@ -1115,14 +1168,17 @@ fn shapes(file: &DxfFile, item: &Item<'_>) -> Decoded {
         ),
         "ELLIPSE" => ellipse(record),
         "LWPOLYLINE" => light_polyline(record),
+
         "POLYLINE" if record.flags(70) & POLYLINE_MESH != 0 => {
             return Decoded::LeftOut(("3D object", "3D objects"));
         }
+
         "POLYLINE" => polyline(record, &item.vertices),
         "SPLINE" => spline(record),
         "SOLID" | "TRACE" => filled_outline(record),
         "3DFACE" => face_outline(record),
         "MLINE" => mline(record, file.line_styles.of(record)),
+
         other => {
             return match left_out(other) {
                 Some(category) => Decoded::LeftOut(category),
@@ -1147,12 +1203,15 @@ fn left_out(kind: &str) -> Option<(&'static str, &'static str)> {
         "3DSOLID" | "BODY" | "REGION" | "SURFACE" | "PLANESURFACE" | "EXTRUDEDSURFACE"
         | "LOFTEDSURFACE" | "REVOLVEDSURFACE" | "SWEPTSURFACE" | "NURBSURFACE" | "MESH"
         | "POLYFACE" => ("3D object", "3D objects"),
+
         "IMAGE" | "OLEFRAME" | "OLE2FRAME" | "PDFUNDERLAY" | "DWFUNDERLAY" | "DGNUNDERLAY" => {
             ("image", "images")
         }
+
         "VIEWPORT" | "ATTDEF" | "SEQEND" | "VERTEX" | "ATTRIB" | "ENDBLK" | "BLOCK" => {
             return None;
         }
+
         _ => ("other object", "other objects"),
     })
 }
@@ -1233,6 +1292,7 @@ fn polyline(record: &Record, vertices: &[&Record]) -> Option<Vec<Shape>> {
         {
             shapes.push(Shape::Line(*last, *first));
         }
+
         return Some(shapes);
     }
 
@@ -1280,6 +1340,7 @@ fn bulge_segment(start: Point2, end: Point2, bulge: f64, elevation: f64) -> Opti
     if length == 0.0 {
         return None;
     }
+
     if bulge.abs() < BULGE_EPSILON || !bulge.is_finite() {
         return Some(Shape::Line(lift(start), lift(end)));
     }
@@ -1349,6 +1410,7 @@ fn unit_note(units: HeaderUnits, notes: &mut Vec<String>) -> (f64, UnitSource) {
             }
             (scale, UnitSource::Named)
         }
+
         Some((code, None)) => {
             notes.push(format!(
                 "The drawing names a unit caditor does not know (code {code}), so its numbers \
@@ -1356,6 +1418,7 @@ fn unit_note(units: HeaderUnits, notes: &mut Vec<String>) -> (f64, UnitSource) {
             ));
             (1.0, UnitSource::Assumed)
         }
+
         None => {
             notes.push(
                 "The drawing does not say which unit it uses, so its numbers were read as \
@@ -1447,10 +1510,13 @@ mod tests {
         for _ in 0..entities {
             text.push_str("0\nPOINT\n8\n0\n10\n1.0\n20\n2.0\n1001\nAPP\n1000\nnote\n");
         }
+
         text.push_str("0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n");
+
         for _ in 0..objects {
             text.push_str("0\nXRECORD\n5\nA\n1\nstored\n40\n1.5\n");
         }
+
         text.push_str("0\nENDSEC\n0\nEOF\n");
         text
     }
@@ -1485,6 +1551,7 @@ mod tests {
         for _ in 0..count {
             text.push_str(&format!("0\n{kind}\n"));
         }
+
         text.push_str("0\nENDSEC\n0\nEOF\n");
         text
     }
@@ -1500,6 +1567,7 @@ mod tests {
                 .len(),
             1000
         );
+
         for (section, kind) in [
             ("ENTITIES", "POINT"),
             ("BLOCKS", "BLOCK"),

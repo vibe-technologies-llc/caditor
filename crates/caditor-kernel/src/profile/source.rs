@@ -48,6 +48,7 @@ impl Source {
                 let range = Interval::new(0.0, start.distance(*end)).ok_or(non_finite)?;
                 Ok(Self::open(entity, line.into(), range))
             }
+
             ProfileShape::Circle { center, radius } => {
                 let circle = Circle2::new(*center, *radius).map_err(invalid)?;
                 Ok(Self {
@@ -57,6 +58,7 @@ impl Source {
                     closed: true,
                 })
             }
+
             ProfileShape::Arc { center, start, end } => {
                 if !center.is_finite() || !start.is_finite() || !end.is_finite() {
                     return Err(non_finite);
@@ -78,6 +80,7 @@ impl Source {
                 let range = Interval::new(first, first + sweep).ok_or(non_finite)?;
                 Ok(Self::open(entity, circle.into(), range))
             }
+
             ProfileShape::Spline {
                 degree,
                 knots,
@@ -97,6 +100,7 @@ impl Source {
                 let range = spline.domain();
                 Ok(Self::open(entity, spline.into(), range))
             }
+
             ProfileShape::Ellipse {
                 center,
                 major,
@@ -114,6 +118,7 @@ impl Source {
                     closed: true,
                 })
             }
+
             ProfileShape::EllipticalArc {
                 center,
                 major,
@@ -181,6 +186,7 @@ impl Source {
             Some(period) => {
                 self.range.start() + (parameter - self.range.start()).rem_euclid(period)
             }
+
             None => self.range.clamp(parameter),
         }
     }
@@ -207,6 +213,7 @@ impl Source {
                 start = end;
             }
         }
+
         if segments.is_empty() {
             segments.push(self.range);
         }
@@ -222,12 +229,14 @@ fn circle_breaks(circle: &Circle2, range: Interval) -> Vec<f64> {
 
     for base in bases {
         let first = ((range.start() - base) / PI).ceil();
+
         for step in 0..MAX_QUARTER_BREAKS {
             let parameter = base + (first + step as f64) * PI;
 
             if parameter >= range.end() {
                 break;
             }
+
             breaks.push(parameter);
         }
     }
@@ -262,6 +271,7 @@ fn spline_breaks(curve: &Curve2, range: Interval) -> Vec<f64> {
                         above = middle;
                     }
                 }
+
                 breaks.push(0.5 * (below + above));
             }
         }

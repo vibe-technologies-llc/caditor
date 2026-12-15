@@ -57,8 +57,10 @@ impl Holdings {
         if let Some(result) = &kept.entry.result {
             result_buffers(result, &mut |buffer| found.push(buffer));
         }
+
         found.sort_unstable_by_key(|buffer| buffer.address());
         found.dedup_by_key(|buffer| buffer.address());
+
         for buffer in &found {
             let holding = self
                 .buffers
@@ -71,8 +73,10 @@ impl Holdings {
             if holding.holders == 0 {
                 self.bytes += holding.bytes;
             }
+
             holding.holders += 1;
         }
+
         kept.held = found.iter().map(|buffer| buffer.address()).collect();
     }
 
@@ -83,6 +87,7 @@ impl Holdings {
             };
 
             holding.holders = holding.holders.saturating_sub(1);
+
             if holding.holders == 0 {
                 self.bytes = self.bytes.saturating_sub(holding.bytes);
                 self.buffers.remove(address);
@@ -148,11 +153,14 @@ impl ResultHistory {
             if let Some(found) = kept.get_mut(at) {
                 earlier.release(found);
             }
+
             if let Some(latest) = kept.first_mut() {
                 earlier.hold(latest.demoted(self.latest_used.get(&feature)));
             }
+
             kept.get_mut(..=at)?.rotate_right(1);
         }
+
         Arc::make_mut(&mut self.latest_used).insert(feature, self.clock);
         self.latest(feature)
     }
@@ -169,6 +177,7 @@ impl ResultHistory {
         if let Some(latest) = kept.first_mut() {
             Arc::make_mut(&mut self.earlier).hold(latest.demoted(self.latest_used.get(&feature)));
         }
+
         kept.insert(
             0,
             Kept {
@@ -177,9 +186,11 @@ impl ResultHistory {
                 used: self.clock,
             },
         );
+
         for mut dropped in kept.drain(RESULTS_KEPT_PER_FEATURE.min(kept.len())..) {
             Arc::make_mut(&mut self.earlier).release(&mut dropped);
         }
+
         Arc::make_mut(&mut self.latest_used).insert(feature, self.clock);
         self.trim();
     }
@@ -200,6 +211,7 @@ impl ResultHistory {
         let earlier = Arc::make_mut(&mut self.earlier);
 
         candidates.sort_unstable();
+
         for (used, feature) in candidates {
             if earlier.bytes <= budget {
                 break;
@@ -404,9 +416,11 @@ fn owned_bytes(result: &FeatureResult) -> usize {
                     .display_mesh()
                     .map_or(0, DisplayMesh::approximate_size)
         }
+
         FeatureResult::Sketch(sketch) => {
             size_of_val(sketch) + sketch.geometry.entities().len() * SKETCH_ENTITY_BYTES
         }
+
         FeatureResult::Datum(datum) => size_of_val(datum),
         FeatureResult::Thread(thread) => size_of_val(thread) + thread.designation.len(),
         FeatureResult::Measurement(measurement) => size_of_val(measurement),

@@ -81,6 +81,7 @@ impl JobGate {
         drop(held);
 
         let mut panics = self.0.panics.lock();
+
         if *panics > 0 {
             *panics -= 1;
             drop(panics);
@@ -332,6 +333,7 @@ fn saves_sharing_earlier_versions_with_the_file_they_replace_keep_every_version(
 
         bulk.add_parameter(format!("extra{index}"), bulk.parse(&text).unwrap());
     }
+
     editor.apply(bulk.finish()).unwrap();
 
     let mut saved = Vec::new();
@@ -2029,6 +2031,7 @@ fn recent_files_are_deduplicated_limited_and_persisted() {
     for index in 0..12 {
         recent.add(PathBuf::from(format!("/models/{index}.caditor")));
     }
+
     recent.add(PathBuf::from("/models/5.caditor"));
 
     assert_eq!(recent.paths().len(), RECENT_LIMIT);
@@ -2442,6 +2445,7 @@ fn tracked_sketch() -> Sketch {
             },
         });
     }
+
     held(&mut sketch, &|point| Constraint::Centroid {
         point,
         corners: corners.clone(),
@@ -2480,6 +2484,7 @@ fn constraints_holding_points_at_targets_round_trip_and_older_readers_report_the
     assert_eq!(loaded.document, document);
 
     let reported = older.issues.join(" ");
+
     for kind in [
         "horizontal_beyond",
         "vertical_beyond",
@@ -2577,6 +2582,7 @@ fn a_spline_with_knots_of_its_own_round_trips_and_older_readers_report_it() {
             .insert_control_point(spline, Some(Point2::new(at, 2.0)))
             .unwrap();
     }
+
     transaction.add_feature("Curves", FeatureKind::from(sketch));
     document.apply(transaction.finish()).unwrap();
 
@@ -3762,6 +3768,7 @@ fn history(editor: &Editor) -> Vec<(Document, Option<Transaction>, Option<Transa
             walker.next_undo().cloned(),
             walker.next_redo().cloned(),
         ));
+
         if walker.redo().unwrap().is_none() {
             return states;
         }
@@ -4187,6 +4194,7 @@ fn without_region_references(value: &mut serde_json::Value) {
             fields.remove("region_references");
             fields.values_mut().for_each(without_region_references);
         }
+
         serde_json::Value::Array(items) => items.iter_mut().for_each(without_region_references),
         _ => {}
     }
@@ -5372,6 +5380,7 @@ fn a_placement_change_round_trips_through_the_journal() {
     let (document, _, sketch) = attached_model();
 
     let attachment = document.feature(sketch).unwrap().kind.attachment().cloned();
+
     for attachment in [attachment, None] {
         let transaction = Transaction::single(
             "Place",
@@ -5806,6 +5815,7 @@ fn a_split_face_wrapping_its_sketch_is_a_kind_older_readers_report() {
     if let FeatureKind::SplitFace(definition) = &mut kind {
         definition.carry = SplitCarry::Wrapped;
     }
+
     document
         .apply(Transaction::single(
             "Wrap",
@@ -5846,6 +5856,7 @@ fn a_split_face_carried_along_an_axis_is_a_kind_older_readers_report() {
             PrincipalAxis::X,
         )));
     }
+
     document
         .apply(Transaction::single(
             "Slant",
@@ -6600,6 +6611,7 @@ fn a_twist_and_scale_law_wraps_the_sweep_record_and_round_trips() {
             Expression::parse_stored("2").unwrap(),
         )];
     }
+
     transaction.edit(Edit::SetFeatureKind {
         id: along_curves,
         kind,
@@ -6634,8 +6646,10 @@ fn a_twisted_or_scaled_sweep_wraps_its_record_so_an_older_reader_leaves_it_out()
             shaped.twist = twist;
             shaped.scale = Expression::parse_stored(scale).unwrap();
         }
+
         transaction.edit(Edit::SetFeatureKind { id: sweep, kind });
     }
+
     document.apply(transaction.finish()).unwrap();
 
     let text = encode(&document).unwrap();
@@ -7219,6 +7233,7 @@ fn cones_wedges_and_prisms_are_saved_and_loaded_with_their_sizes() {
             }),
         );
     }
+
     document.apply(transaction.finish()).unwrap();
 
     let text = encode(&document).unwrap();
@@ -7338,6 +7353,7 @@ fn spread_and_skipping(document: &mut Document, linear: FeatureId, circular: Fea
     if let PatternKind::Linear { first, .. } = &mut spread.kind {
         first.measured = LinearSpacing::Total;
     }
+
     spread.skipped.insert([1, 1]);
 
     let skipping = document
@@ -9297,6 +9313,7 @@ fn edit_until_rebased(storage: &Storage, editor: &mut Editor) -> Rebased {
                 Report::Rebased { entries, base } => Some((entries, base)),
                 _ => None,
             });
+
         if let Some((folded, base)) = rebased {
             assert_eq!(base, states[folded]);
 
@@ -9306,6 +9323,7 @@ fn edit_until_rebased(storage: &Storage, editor: &mut Editor) -> Rebased {
             };
         }
     }
+
     panic!("the journal never rebased");
 }
 
@@ -9634,6 +9652,7 @@ fn extents_to_faces_planes_and_the_next_face_and_two_angles_are_saved_and_loaded
     assert!(text.contains("\"forward\":\"30 deg\""));
     assert_eq!(loaded.issues, Vec::<String>::new());
     assert_eq!(loaded.document, document);
+
     for feature in features {
         let kind = document.feature(feature).unwrap().kind.clone();
         let transaction = Transaction::single("Edit", Edit::SetFeatureKind { id: feature, kind });
@@ -10138,6 +10157,7 @@ fn starts_at_a_plane_or_off_a_revolution_are_saved_in_kinds_older_readers_report
     assert!(text.contains("\"start\":{\"distance\":\"3 mm\"}"));
     assert_eq!(loaded.issues, Vec::<String>::new());
     assert_eq!(loaded.document, document);
+
     for feature in features {
         let kind = document.feature(feature).unwrap().kind.clone();
         let transaction = Transaction::single("Edit", Edit::SetFeatureKind { id: feature, kind });
@@ -10208,6 +10228,7 @@ fn a_revolution_keeping_one_side_of_its_axis_is_a_kind_older_readers_report() {
     assert!(older.document.feature(left).is_none());
     assert!(older.document.feature(right).is_none());
     assert!(!older.issues.is_empty());
+
     for feature in [left, right] {
         let kind = document.feature(feature).unwrap().kind.clone();
         let transaction = Transaction::single("Edit", Edit::SetFeatureKind { id: feature, kind });
@@ -10329,6 +10350,7 @@ fn document_taper(document: &Document, feature: FeatureId) -> Option<Box<Express
         Some(FeatureKind::Solid(caditor_document::SolidFeature::Extrude(extrude))) => {
             extrude.taper.clone()
         }
+
         _ => None,
     }
 }
@@ -10354,6 +10376,7 @@ fn an_unreadable_start_falls_back_to_the_sketch_plane_and_is_reported() {
             "The start offset of “Lifted” could not be read, so it was set to 0 mm.",
         ]
     );
+
     for (feature, expected) in [
         (raised, None),
         (
@@ -10368,9 +10391,11 @@ fn an_unreadable_start_falls_back_to_the_sketch_plane_and_is_reported() {
             FeatureKind::Solid(caditor_document::SolidFeature::Revolve(revolve)) => {
                 assert_eq!(revolve.start, expected);
             }
+
             FeatureKind::Solid(caditor_document::SolidFeature::Extrude(extrude)) => {
                 assert_eq!(extrude.start, expected);
             }
+
             other => panic!("expected a solid, found {other:?}"),
         }
     }
@@ -10481,6 +10506,7 @@ fn a_session_log_stops_at_its_size_limit_and_old_logs_are_pruned() {
     for _ in 0..MAX_LOG_SIZE / (1 << 20) + 3 {
         log.write(&line).unwrap();
     }
+
     log.end();
 
     let old: Vec<PathBuf> = (0..LOGS_KEPT as u64 + 3)
@@ -10907,6 +10933,7 @@ fn an_extrusions_start_offset_is_saved_for_both_kinds_of_ends_and_older_files_ha
         FeatureKind::Solid(caditor_document::SolidFeature::Extrude(extrude)) => {
             extrude.start.clone()
         }
+
         other => panic!("expected an extrusion, found {other:?}"),
     };
 
@@ -11208,6 +11235,7 @@ fn holes_of_every_style_are_saved_and_loaded() {
     use caditor_document::HoleStyle;
 
     let parse = |text: &str| Expression::parse_stored(text).unwrap();
+
     for (style, through) in [
         (HoleStyle::Plain, false),
         (
@@ -11433,6 +11461,7 @@ fn a_hole_drilled_up_to_a_face_or_the_next_face_is_a_kind_older_readers_report()
 
     assert_eq!(restored.depth, HoleDepth::ThroughAll);
     assert_eq!(damaged.issues.len(), 1, "{:?}", damaged.issues);
+
     for feature in [to_face, to_next] {
         let kind = document.feature(feature).unwrap().kind.clone();
         let transaction = Transaction::single("Edit", Edit::SetFeatureKind { id: feature, kind });
@@ -11494,6 +11523,7 @@ fn a_hole_scaling_its_head_by_circles_and_new_standard_fits_round_trip() {
             fit: HoleFit::TappedFine(FinePitch::Third),
         });
     }
+
     document
         .apply(Transaction::single(
             "Size by circles",
@@ -11594,6 +11624,7 @@ fn mirrors_across_principal_planes_and_faces_are_saved_and_loaded() {
             [FaceName::from_digest(7)],
         ),
     });
+
     for (plane, outcome, record) in [
         (
             PlaneReference::Principal(PrincipalPlane::Xz),
@@ -11849,6 +11880,7 @@ fn splits_along_a_body_or_a_sketch_are_a_record_kind_of_their_own() {
         .find(|feature| feature.name == "Outline")
         .unwrap()
         .id();
+
     for (along, stored, flipped) in [
         (
             SplitAlong::Body(turned),
@@ -11937,6 +11969,7 @@ fn mates_are_saved_and_loaded_as_a_record_kind_of_their_own() {
         axis: AxisReference::Principal(PrincipalAxis::X),
         target: AxisReference::Principal(PrincipalAxis::Z),
     }));
+
     for (pair, flipped) in [(faces_mate("2.5 mm"), false), (axes, true)] {
         let (document, mate) = mated_model(pair, flipped);
 
@@ -13345,6 +13378,7 @@ fn a_fillet_sized_by_chord_length_round_trips_and_a_radius_one_stays_plain() {
     if let FeatureKind::Blend(definition) = &mut kind {
         definition.sizing = FilletSizing::ChordLength;
     }
+
     document
         .apply(Transaction::single(
             "Size by chord",
@@ -13458,6 +13492,7 @@ fn a_fillet_keeps_the_chamfer_form_it_would_switch_back_to() {
         };
         definition.flipped = true;
     }
+
     document
         .apply(Transaction::single(
             "Reshape",
@@ -13728,6 +13763,7 @@ fn offsets_along_an_axis_sweeps_and_perimeters_are_saved_and_loaded() {
             }),
         );
     }
+
     document.apply(transaction.finish()).unwrap();
 
     let text = encode(&document).unwrap();
@@ -13797,6 +13833,7 @@ fn positions_and_body_volumes_and_masses_are_saved_and_loaded() {
             }),
         );
     }
+
     document.apply(transaction.finish()).unwrap();
 
     let text = encode(&document).unwrap();
@@ -13903,6 +13940,7 @@ fn a_helix_started_at_an_angle_wraps_its_record_so_an_older_reader_leaves_it_out
     if let FeatureKind::Helix(started) = &mut kind {
         started.start = Expression::parse_stored("30 deg").unwrap();
     }
+
     document
         .apply(Transaction::single(
             "Start",
@@ -14248,6 +14286,7 @@ fn a_flat_spiral_stored_before_it_followed_a_pitch_law_keeps_its_even_shape() {
     let before = decode_text(&text.replace("pitched_spiral", "flat_spiral"));
 
     assert_eq!(before.issues, Vec::<String>::new());
+
     for feature in [progressive, tabled] {
         let restored = before
             .document

@@ -72,6 +72,7 @@ pub(super) fn roots_among(parameters: &[f64], mut value: impl FnMut(f64) -> f64)
             roots.push(bisected(turn.parameter, *end, turn.value, &mut value));
         }
     }
+
     roots.dedup();
     roots
 }
@@ -242,6 +243,7 @@ fn bisected(mut low: f64, mut high: f64, at_low: f64, value: &mut impl FnMut(f64
     let sign = at_low.signum();
 
     tally::add(BISECTIONS);
+
     for _ in 0..BISECTIONS {
         let middle = 0.5 * (low + high);
         if value(middle).signum() == sign {
@@ -395,8 +397,10 @@ fn torus_contours(
         if major > minor {
             contours.push(circle_contour(*frame, major - minor)?);
         }
+
         return Ok(contours);
     }
+
     if along_axis.abs() <= SEEN_ALONG_AXIS {
         let lifted = |height: f64| {
             level_frame(
@@ -421,6 +425,7 @@ fn torus_contours(
 
             contours.push(circle_contour(tube, minor)?);
         }
+
         return Ok(contours);
     }
 
@@ -434,6 +439,7 @@ fn torus_contours(
             (-across).atan2_libm(along_axis) + branch
         };
         let points = torus_branch(torus, &tube, tolerance)?;
+
         if let Some((curve, range)) = polyline_curve(&points)? {
             contours.push(Contour {
                 curve,
@@ -460,6 +466,7 @@ fn torus_branch(
 
         let start = seed as f64 * step;
         let mut pending = vec![(start, start + step, 0_usize)];
+
         while let Some((low, high, depth)) = pending.pop() {
             let middle = 0.5 * (low + high);
             let (from, to, halfway) = (at(low), at(high), at(middle));
@@ -505,6 +512,7 @@ fn extrusion_contours(
 
     let (low, high) = match profile.period() {
         Some(period) if span >= period => (uv_box.min().x, uv_box.min().x + period),
+
         _ => {
             let margin = margin_of(span);
             let domain = profile.domain();
@@ -556,6 +564,7 @@ pub(super) fn contours(
         Surface::Sphere(sphere) => sphere_contours(sphere, view),
         Surface::Torus(torus) => torus_contours(torus, toward, tolerance),
         Surface::Extrusion(extrusion) => extrusion_contours(extrusion, uv_box, toward, tolerance),
+
         Surface::Revolution(_) | Surface::BSpline(_) => {
             traced_contours(surface, uv_box, toward, tolerance)
         }
@@ -579,10 +588,12 @@ pub(super) fn kept_ranges(
 
     for point in boundary_points {
         let parameter = contour.curve.closest_parameter(*point, contour.range);
+
         if contour.curve.point(parameter).distance(*point) <= reach {
             parameters.push(parameter);
         }
     }
+
     parameters.sort_by(f64::total_cmp);
     parameters.dedup();
 
@@ -611,6 +622,7 @@ pub(super) fn kept_ranges(
                     *last = joined;
                 }
             }
+
             _ => kept.push(piece),
         }
     }

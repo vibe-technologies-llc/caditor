@@ -231,6 +231,7 @@ impl SelectionOffers {
         };
         let (_, offers) = match self.current.take() {
             Some((known, offers)) if known == basis => self.current.insert((known, offers)),
+
             Some(_) | None => {
                 #[cfg(test)]
                 {

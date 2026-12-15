@@ -92,10 +92,12 @@ impl SolidShells {
                 Vec::new(),
             ),
             "FACETED_BREP" => (entity.fields()?.reference(1)?, Vec::new(), Vec::new()),
+
             "BREP_WITH_VOIDS" => {
                 let fields = entity.record("BREP_WITH_VOIDS")?;
                 (fields.reference(1)?, fields.references(2)?, Vec::new())
             }
+
             "SHELL_BASED_SURFACE_MODEL" => {
                 let mut closed = closed_shells(graph, entity)?.into_iter();
 
@@ -104,6 +106,7 @@ impl SolidShells {
                     .ok_or_else(|| Problem::new(id, Fault::NoClosedShell))?;
                 (first, Vec::new(), closed.collect())
             }
+
             other => {
                 return Err(Problem::new(id, Fault::Unsupported(other.to_owned())));
             }
@@ -165,6 +168,7 @@ pub(crate) fn unreadable_faces(geometry: &Geometry<'_>, shells: &SolidShells) ->
                     _ => Err(Problem::new(face, Fault::NoSurface)),
                 })
                 .ok();
+
             if let Some(Err(problem)) = surface.map(|surface| geometry.surface(surface)) {
                 found.push(Unreadable {
                     shell,
@@ -187,6 +191,7 @@ fn face_edges(graph: Graph<'_>, face: u64) -> Read<BTreeSet<u64>> {
         if loop_entity.kind() != "EDGE_LOOP" {
             continue;
         }
+
         for oriented in loop_entity.fields()?.references(1)? {
             edges.insert(
                 graph
@@ -344,6 +349,7 @@ impl<'g, 'a> Topology<'g, 'a> {
         for lump in lumps {
             shells.push(self.plan_shell(*lump, false)?);
         }
+
         for void in voids.iter().copied() {
             let void_entity = graph.entity(void)?;
             let (shell, flipped) = match void_entity.kind() {
@@ -351,6 +357,7 @@ impl<'g, 'a> Topology<'g, 'a> {
                     let fields = void_entity.record("ORIENTED_CLOSED_SHELL")?;
                     (fields.reference(2)?, !fields.logical(3)?)
                 }
+
                 _ => (void, true),
             };
             let reversed = self
@@ -360,14 +367,18 @@ impl<'g, 'a> Topology<'g, 'a> {
 
             shells.push(self.plan_shell(shell, flipped != reversed)?);
         }
+
         if matches!(self.healing, Healing::Snapped | Healing::Bent) {
             self.snap(id)?;
         }
+
         if self.healing == Healing::Bent {
             self.conform(id)?;
         }
+
         self.keep_vertex_order();
         self.merge_ends_of_collapsed();
+
         for shell in &shells {
             if let Err(problem) = self.build_shell(shell) {
                 return match self.of_no_length(&problem) {
@@ -379,12 +390,15 @@ impl<'g, 'a> Topology<'g, 'a> {
                         again.collapsed.insert(edge);
                         again.solid(id, solid_shells)
                     }
+
                     None => Err(problem),
                 };
             }
         }
+
         if self.reversed_voids.is_none() {
             let outward = self.outward_voids(voids, 1 + lumps.len());
+
             if !outward.is_empty() {
                 let mut again = self.again();
 
@@ -456,11 +470,13 @@ impl<'g, 'a> Topology<'g, 'a> {
                 [Some(first), Some(second)] => Some([first, second]),
                 _ => Some([id, id]),
             },
+
             CrossingCheck::Crossing(crossing) => {
                 let fault = match entities(crossing.faces) {
                     [Some(first), Some(second)] if first == second => {
                         Fault::FaceCrossesItself { face: first }
                     }
+
                     [Some(first), Some(second)] => Fault::FacesCross { first, second },
                     _ => Fault::SomeFacesCross,
                 };
@@ -587,6 +603,7 @@ impl<'g, 'a> Topology<'g, 'a> {
         if closes_another {
             return;
         }
+
         for goes in merged.keys() {
             let stays = kept(&merged, *goes);
             let faces = self.vertex_faces.get(goes).cloned().unwrap_or_default();
@@ -595,6 +612,7 @@ impl<'g, 'a> Topology<'g, 'a> {
             self.vertex_faces.entry(stays).or_default().extend(faces);
             self.vertex_edges.entry(stays).or_default().extend(edges);
         }
+
         self.merged = merged;
     }
 
@@ -669,11 +687,13 @@ impl<'g, 'a> Topology<'g, 'a> {
         if snapped.surfaces.is_empty() && self.healing == Healing::Snapped {
             return Err(Problem::new(id, Fault::NoFaceToSnap));
         }
+
         for (face, surface) in &snapped.surfaces {
             if let Some(plan) = self.faces.get_mut(face) {
                 plan.surface = surface.clone();
             }
         }
+
         self.snapping = Snapping {
             flat: snapped.flat,
             curved: snapped.curved,
@@ -696,6 +716,7 @@ impl<'g, 'a> Topology<'g, 'a> {
                 plan.surface = surface.clone();
             }
         }
+
         self.conformed = conformed;
         Ok(())
     }
@@ -728,6 +749,7 @@ impl<'g, 'a> Topology<'g, 'a> {
                     (written, settle_on(written, &surfaces, f64::INFINITY).0)
                 })
             });
+
             if order_flips(curve, [start.0, end.0], [start.1, end.1]) {
                 flips.push((curve, *ends, [start, end]));
             }
@@ -763,6 +785,7 @@ impl<'g, 'a> Topology<'g, 'a> {
             kept.insert(first, from);
             kept.insert(second, to);
         }
+
         self.kept_in_order = kept;
     }
 
@@ -863,6 +886,7 @@ impl<'g, 'a> Topology<'g, 'a> {
         let entity = graph.entity(id)?;
         let faces = match entity.kind() {
             "CLOSED_SHELL" | "OPEN_SHELL" => entity.fields()?.references(1)?,
+
             other => {
                 return Err(Problem::new(
                     id,
@@ -884,9 +908,11 @@ impl<'g, 'a> Topology<'g, 'a> {
                 face_flipped ^= !fields.logical(3)?;
                 entity = graph.entity(fields.reference(2)?)?;
             }
+
             if self.left_out.contains(&entity.id) {
                 continue;
             }
+
             self.plan_face(entity)?;
             planned.push((entity.id, face_flipped));
         }
@@ -900,6 +926,7 @@ impl<'g, 'a> Topology<'g, 'a> {
 
         let fields = match entity.kind() {
             "ADVANCED_FACE" | "FACE_SURFACE" | "FACE" => entity.fields()?,
+
             other => {
                 return Err(Problem::new(
                     entity.id,
@@ -954,13 +981,16 @@ impl<'g, 'a> Topology<'g, 'a> {
             }
 
             let fins = self.fins_in(&uses, &surface, alone)?;
+
             for (edge, _) in uses {
                 if fins.contains(&edge) {
                     continue;
                 }
+
                 self.edge_faces.entry(edge).or_default().insert(entity.id);
 
                 let edge_fields = graph.entity(edge)?.record("EDGE_CURVE")?;
+
                 for vertex in [edge_fields.reference(1)?, edge_fields.reference(2)?] {
                     self.vertex_faces
                         .entry(vertex)
@@ -970,6 +1000,7 @@ impl<'g, 'a> Topology<'g, 'a> {
                 }
             }
         }
+
         self.faces.insert(
             entity.id,
             FacePlan {
@@ -1003,6 +1034,7 @@ impl<'g, 'a> Topology<'g, 'a> {
                 kept.push_back(used);
             }
         }
+
         while kept.len() > 2 {
             match kept.back().copied() {
                 Some(last)
@@ -1012,12 +1044,15 @@ impl<'g, 'a> Topology<'g, 'a> {
                     kept.pop_front();
                     fins.insert(last.0);
                 }
+
                 _ => break,
             }
         }
+
         if kept.is_empty() && alone {
             return Ok(BTreeSet::new());
         }
+
         self.fins.extend(fins.iter().copied());
         Ok(fins)
     }
@@ -1033,6 +1068,7 @@ impl<'g, 'a> Topology<'g, 'a> {
             let point = self
                 .geometry
                 .point(vertex.record("VERTEX_POINT")?.reference(1)?)?;
+
             if poles.iter().any(|pole| pole.point.distance(point) <= reach) {
                 return Ok(true);
             }
@@ -1069,6 +1105,7 @@ impl<'g, 'a> Topology<'g, 'a> {
                 bounds.push(bound);
             }
         }
+
         if bounds.is_empty() {
             let seam = self
                 .seam_around(&surface)
@@ -1080,6 +1117,7 @@ impl<'g, 'a> Topology<'g, 'a> {
                 coedges: vec![(seam, Sense::Same), (seam, Sense::Reversed)],
             });
         }
+
         self.order_bounds(&mut bounds, &surface, sense);
 
         let face = self
@@ -1123,6 +1161,7 @@ impl<'g, 'a> Topology<'g, 'a> {
                     Interval::new(-FRAC_PI_2, FRAC_PI_2).ok_or(BuildError::NonFinitePoint)?;
                 Some((curve, interval))
             }
+
             Surface::Revolution(revolution) if surface.poles().len() == 2 => {
                 let profile = revolution.profile();
                 let interval = profile
@@ -1131,6 +1170,7 @@ impl<'g, 'a> Topology<'g, 'a> {
                     .ok_or(BuildError::NonFinitePoint)?;
                 Some((profile.clone(), interval))
             }
+
             Surface::BSpline(spline) if spline.u_period().is_some() => {
                 let column: Vec<Point3> = (0..spline.rows())
                     .filter_map(|row| spline.control_point(0, row))
@@ -1150,6 +1190,7 @@ impl<'g, 'a> Topology<'g, 'a> {
                 let interval = curve.domain();
                 Some((Curve::BSpline(curve), interval))
             }
+
             _ => None,
         };
         let Some((curve, interval)) = seam else {
@@ -1177,6 +1218,7 @@ impl<'g, 'a> Topology<'g, 'a> {
         for bound in bounds {
             let bound = graph.entity(*bound)?;
             let loop_entity = graph.entity(bound.fields()?.reference(1)?)?;
+
             if loop_entity.kind() == "POLY_LOOP" {
                 let points = loop_entity
                     .fields()?
@@ -1186,6 +1228,7 @@ impl<'g, 'a> Topology<'g, 'a> {
                     .collect::<Read<Vec<Point3>>>()?;
                 let orientation = bound.fields()?.logical(2)?;
                 let outer = bound.kind() == "FACE_OUTER_BOUND";
+
                 if outer || outline.is_none() {
                     outline = Some((points, orientation));
                 }
@@ -1223,13 +1266,16 @@ impl<'g, 'a> Topology<'g, 'a> {
 
         for point in points {
             let corner = self.corner(*point)?;
+
             if corners.last() != Some(&corner) {
                 corners.push(corner);
             }
         }
+
         if corners.len() > 1 && corners.first() == corners.last() {
             corners.pop();
         }
+
         if corners.len() < 3 {
             return Err(Problem::new(id, Fault::FewerThanThreeCorners));
         }
@@ -1246,6 +1292,7 @@ impl<'g, 'a> Topology<'g, 'a> {
                 coedges.push((*edge, Sense::Reversed));
                 continue;
             }
+
             if let Some(edge) = self.sides.get(&(*from, to)) {
                 coedges.push((*edge, Sense::Same));
                 continue;
@@ -1273,18 +1320,22 @@ impl<'g, 'a> Topology<'g, 'a> {
         let edges = match loop_entity.kind() {
             "EDGE_LOOP" => loop_entity.fields()?.references(1)?,
             "VERTEX_LOOP" => return Ok(None),
+
             "POLY_LOOP" => {
                 let points = loop_entity.fields()?.references(1)?;
                 let mut coedges = self.polygon(loop_entity.id, &points)?;
 
                 if reversed {
                     coedges.reverse();
+
                     for (_, sense) in &mut coedges {
                         *sense = sense.reversed();
                     }
                 }
+
                 return Ok(Some(Bound { outer, coedges }));
             }
+
             other => {
                 return Err(Problem::new(
                     loop_entity.id,
@@ -1313,9 +1364,11 @@ impl<'g, 'a> Topology<'g, 'a> {
 
             coedges.push((edge, sense));
         }
+
         if coedges.is_empty() {
             return Ok(None);
         }
+
         if reversed {
             coedges.reverse();
         }
@@ -1348,6 +1401,7 @@ impl<'g, 'a> Topology<'g, 'a> {
             .or_else(|| self.kept_in_order.get(&id))
         {
             Some(placed) => *placed,
+
             None => {
                 let reach = self.vertex_reach(point, &surfaces);
                 let (point, gap) = settle_on(point, &surfaces, reach);
@@ -1420,6 +1474,7 @@ impl<'g, 'a> Topology<'g, 'a> {
         if farthest_foot(centre) > precision {
             return point;
         }
+
         self.note_repair(Some(centre.distance(point)));
         centre
     }
@@ -1481,6 +1536,7 @@ impl<'g, 'a> Topology<'g, 'a> {
                 self.note_repair(Some(gap));
                 healed
             }
+
             None => (curve, interval),
         };
 
@@ -1680,6 +1736,7 @@ impl<'g, 'a> Topology<'g, 'a> {
             bounds.swap(0, index);
             return;
         }
+
         if bounds.len() < 2 {
             return;
         }
@@ -1726,6 +1783,7 @@ impl<'g, 'a> Topology<'g, 'a> {
                 signed_area(&polygon) * sense.sign()
             }
         };
+
         if let Some(index) = bounds
             .iter()
             .enumerate()
@@ -1749,6 +1807,7 @@ impl<'g, 'a> Topology<'g, 'a> {
         if sense == Sense::Reversed {
             points.reverse();
         }
+
         points.pop();
         points
     }
@@ -1833,6 +1892,7 @@ pub(crate) fn parameter_range(
             }
             Interval::new(low, high)
         }
+
         None if closed => domain.bounded(),
         None => Interval::new(low, high),
     }
@@ -1898,6 +1958,7 @@ pub(crate) fn settle_on(point: Point3, surfaces: &[Surface], reach: f64) -> (Poi
 
         current = next;
         current_worst = next_worst;
+
         if current_worst <= 1e-3 * LINEAR_RESOLUTION {
             break;
         }
@@ -1931,6 +1992,7 @@ fn linearised_gaps(
                 *entry += value * other;
             }
         }
+
         for (entry, value) in right.iter_mut().zip(components) {
             *entry += value * gap;
         }
@@ -1953,14 +2015,17 @@ fn damped_step(
                 *entry += *damping;
             }
         }
+
         if let Some(step) = solve3(damped, right) {
             let next = current + step;
             let next_worst = worst(next);
+
             if next_worst < current_worst && within_reach(next) {
                 *damping = (*damping * DAMPING_RELIEF).max(VERTEX_DAMPING);
                 return Some((next, next_worst));
             }
         }
+
         *damping *= DAMPING_GROWTH;
     }
     None
@@ -2013,12 +2078,15 @@ fn facets(builder: &SolidBuilder, lost: Option<&[BTreeSet<EdgeId>]>) -> Result<F
         };
         match faceted_solids(&mesh, FaceFitting::Flat) {
             Ok(built) if built.solids.is_empty() => return Err(Fault::NotOneSolid),
+
             Ok(mut built) => {
                 let solid = match built.solids.len() {
                     1 => built.solids.pop().ok_or(Fault::NotOneSolid)?,
+
                     _ if !built.solids.iter().all(has_thickness) => {
                         return Err(Fault::PieceWithoutThickness);
                     }
+
                     _ => Solid::joined(built.solids).map_err(Fault::PiecesNotJoined)?,
                 };
 
@@ -2033,9 +2101,11 @@ fn facets(builder: &SolidBuilder, lost: Option<&[BTreeSet<EdgeId>]>) -> Result<F
                     solid,
                 });
             }
+
             Err(FacetedError::TooDetailed { faces }) => {
                 last = Some(Fault::TooManyFlatFaces { faces });
             }
+
             Err(error) => return Err(Fault::NotClosedIntoSolid(error)),
         }
     }
@@ -2083,6 +2153,7 @@ fn upright(surface: Surface) -> (Surface, bool) {
                 (Surface::BSpline(spline), false)
             }
         }
+
         other => (other, false),
     }
 }
@@ -2280,6 +2351,7 @@ mod tests {
                 let note = Fault::build(error.clone(), precision).to_string();
 
                 assert!(!note.is_empty());
+
                 for word in forbidden {
                     assert!(
                         !note.contains(word),

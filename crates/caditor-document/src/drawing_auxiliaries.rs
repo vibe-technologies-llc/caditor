@@ -136,9 +136,11 @@ impl AuxiliaryView {
         let AttachedFace { plane, solid } = attached_face(&self.face, document, evaluation)
             .map_err(|trouble| match trouble {
                 FaceTrouble::BodyMissing => DrawingViewError::AuxiliaryBodyMissing,
+
                 FaceTrouble::BodyNotBuilt { name } => {
                     DrawingViewError::AuxiliaryBodyNotBuilt { name }
                 }
+
                 FaceTrouble::Attachment { name, error } => match error {
                     AttachmentError::Missing => DrawingViewError::AuxiliaryFaceLost { name },
                     AttachmentError::Ambiguous => DrawingViewError::AuxiliaryFaceAmbiguous { name },
@@ -372,13 +374,16 @@ impl Partial<'_> {
                 Some(edge) if breaking.contains(&edge) => {
                     joined(&mut broken, edge, piece);
                 }
+
                 Some(edge) if edges.contains(&edge) => pieces.push(piece),
+
                 _ => {
                     let inside = piece.visibility == Visibility::Visible
                         && self
                             .outlines
                             .iter()
                             .any(|outline| outline.holds(&piece, margin));
+
                     if inside {
                         pieces.push(piece);
                     }
@@ -416,6 +421,7 @@ fn joined(broken: &mut BTreeMap<EdgeId, ViewPiece>, edge: EdgeId, piece: ViewPie
                 kept.range = range;
             }
         }
+
         None => {
             broken.insert(edge, piece);
         }
@@ -522,6 +528,7 @@ fn overshot(points: &mut Vec<Point2>, start_free: bool, end_free: bool) {
     {
         points.push(past);
     }
+
     if start_free
         && let (Some(first), Some(after)) = (points.first().copied(), points.get(1).copied())
         && let Some(past) = reach(first, after)
@@ -541,6 +548,7 @@ fn along(points: &[Point2], distance: f64) -> Option<(Point2, Vector2)> {
 
             return Some((*from + direction * (distance - walked), direction));
         }
+
         walked += length;
     }
     None
@@ -583,10 +591,13 @@ fn zigzagged(points: Vec<Point2>) -> Vec<Point2> {
                 drawn.extend(zigzag);
                 placed = true;
             }
+
             drawn.push(*point);
         }
+
         walked += length;
     }
+
     if !placed {
         drawn.extend(zigzag);
     }

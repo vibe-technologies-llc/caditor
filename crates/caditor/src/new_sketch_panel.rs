@@ -69,6 +69,7 @@ pub fn show(ui: &mut Ui, model: &Model, actions: &mut Vec<Action>) {
             ui.end_row();
             actions.extend(chosen);
         });
+
         if ui
             .add(widgets::button(CANCEL))
             .on_hover_text(CANCEL_HOVER)

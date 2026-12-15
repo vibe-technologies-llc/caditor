@@ -132,6 +132,7 @@ impl SampleGrid {
                 )
             })
             .collect();
+
         for (block, found) in self.blocks.iter_mut().zip(bounds) {
             if let Some(found) = found {
                 block.bounds = found;
@@ -174,6 +175,7 @@ impl SampleGrid {
             if full && nearest.last().is_some_and(|(worst, _)| lower > *worst) {
                 break;
             }
+
             for index in self.members(block) {
                 let Some((_, sample)) = self.samples.get(index) else {
                     continue;
@@ -239,9 +241,11 @@ impl BSplineSurface {
         found(SharedBuffer::slice(&self.u_knots));
         found(SharedBuffer::slice(&self.v_knots));
         found(SharedBuffer::slice(&self.control_points));
+
         if let Some(weights) = &self.weights {
             found(SharedBuffer::slice(weights));
         }
+
         found(SharedBuffer::of(
             &self.grid,
             size_of::<SampleGrid>()
@@ -287,6 +291,7 @@ impl BSplineSurface {
                 points: control_points.len(),
             });
         }
+
         for (degree, count, knots) in [(u_degree, columns, &u_knots), (v_degree, rows, &v_knots)] {
             if knots.len() != count + degree + 1 {
                 return Err(GeometryError::KnotCount {
@@ -296,6 +301,7 @@ impl BSplineSurface {
                 });
             }
         }
+
         if !control_points.iter().all(|point| point.is_finite()) {
             return Err(GeometryError::NonFinite);
         }
@@ -307,6 +313,7 @@ impl BSplineSurface {
                     weights: weights.len(),
                 });
             }
+
             Some(weights) => {
                 if let Some(bad) = weights
                     .iter()
@@ -319,6 +326,7 @@ impl BSplineSurface {
                     .any(|weight| *weight != 1.0)
                     .then(|| Arc::from(weights))
             }
+
             None => None,
         };
         let u_domain = clamped_domain(&u_knots, u_degree).ok_or(GeometryError::Knots)?;
@@ -347,6 +355,7 @@ impl BSplineSurface {
         surface.grid = Arc::new(surface.sample_grid());
         surface.spans = Arc::new(surface.span_index());
         surface.poles = surface.find_poles();
+
         if surface
             .grid
             .samples
@@ -552,6 +561,7 @@ impl BSplineSurface {
                     a.distance(*b) <= LINEAR_RESOLUTION
                         && (self.weight(first) - self.weight(last)).abs() <= 1e-12
                 }
+
                 _ => false,
             }
         })
@@ -602,6 +612,7 @@ impl BSplineSurface {
 
         for (j, v_value) in along_v.values.iter().take(self.v_degree + 1).enumerate() {
             let row = along_v.first + j;
+
             for (i, u_value) in along_u.values.iter().take(self.u_degree + 1).enumerate() {
                 let index = row * self.columns + along_u.first + i;
                 let Some(point) = self.control_points.get(index) else {
@@ -613,6 +624,7 @@ impl BSplineSurface {
                 weight_sum += factor;
             }
         }
+
         if weight_sum <= 0.0 {
             return Point3::ZERO;
         }
@@ -817,6 +829,7 @@ impl BSplineSurface {
 
         for (offset, index) in indices.iter().enumerate() {
             *points.get_mut(*index)? = *curve.control_points().get(offset)?;
+
             if let Some(weights) = weights.as_mut() {
                 *weights.get_mut(*index)? = curve
                     .weights()
@@ -940,6 +953,7 @@ impl BSplineSurface {
 
         for (j, v_values) in (0..=self.v_degree).map(|j| (j, column_of(&along_v, j))) {
             let row = along_v.first + j;
+
             for i in 0..=self.u_degree {
                 let column = along_u.first + i;
                 let index = row * self.columns + column;
@@ -948,6 +962,7 @@ impl BSplineSurface {
                 };
                 let weight = self.weight(index);
                 let u_values = column_of(&along_u, i);
+
                 for (k, u_value) in u_values.iter().enumerate() {
                     for (l, v_value) in v_values.iter().enumerate() {
                         if k + l > 2 {
@@ -955,6 +970,7 @@ impl BSplineSurface {
                         }
 
                         let factor = u_value * v_value * weight;
+
                         if let Some(slot) = sums.get_mut(k).and_then(|row| row.get_mut(l)) {
                             slot.0 += *point * factor;
                             slot.1 += factor;
@@ -1048,6 +1064,7 @@ impl BSplineSurface {
             .into_iter()
             .all(|index| match patches.get(index).and_then(Option::as_ref) {
                 Some(patch) => patch.misses(bounds),
+
                 None => {
                     self.spans.spans.get(index).is_none_or(|span| {
                         self.span_misses(span.first_column, span.first_row, bounds)
@@ -1196,6 +1213,7 @@ impl BSplineSurface {
             near.select_nth_unstable_by(MAX_SPAN_SEARCHES, |a, b| a.0.total_cmp(&b.0));
             near.truncate(MAX_SPAN_SEARCHES);
         }
+
         near.sort_by(|a, b| a.0.total_cmp(&b.0));
         near
     }
@@ -1227,6 +1245,7 @@ impl BSplineSurface {
                 );
                 self.u_domain.start() + offset
             }
+
             _ => uv.x,
         };
         let v = match self.v_period() {
@@ -1238,6 +1257,7 @@ impl BSplineSurface {
                 );
                 self.v_domain.start() + offset
             }
+
             _ => uv.y,
         };
         Point2::new(u, v)
@@ -1251,6 +1271,7 @@ impl BSplineSurface {
                 .reduce(Aabb::union)
                 .unwrap_or_else(|| Aabb::from_point(Point3::ZERO));
         }
+
         if let Some(pieces) = seam_pieces(v_range, self.v_domain, self.v_closed) {
             return pieces
                 .into_iter()
@@ -1442,6 +1463,7 @@ impl BSplineSurface {
 
         for row in 0..=rows {
             let v = self.v_domain.at(row as f64 / rows as f64);
+
             for column in 0..=columns {
                 let u = self.u_domain.at(column as f64 / columns as f64);
 
@@ -1496,6 +1518,7 @@ fn restrict(
 
     for parameter in [low, high] {
         let present = knots.iter().filter(|knot| **knot == parameter).count();
+
         for _ in present..degree {
             insert_knot(&mut knots, &mut points, degree, parameter)?;
         }
@@ -1550,6 +1573,7 @@ fn insert_knot(
 
         inserted.push(point);
     }
+
     knots.insert(span + 1, parameter);
     *points = inserted;
     Some(())
@@ -1582,6 +1606,7 @@ fn insert_into_lines(
             *line = points;
             inserted = Some(line_knots);
         }
+
         knots = inserted?;
     }
     Some(knots)
@@ -1643,6 +1668,7 @@ fn extend_lines(
     if fractions == [0.0; 2] {
         return Some((knots.to_vec(), lines));
     }
+
     if occurrences(start) <= degree || occurrences(end) <= degree {
         return None;
     }
@@ -1676,11 +1702,13 @@ fn extend_lines(
         let attempts = (0..EXTENSION_ATTEMPTS).map(|attempt| {
             fraction * span * EXTENSION_SHRINK.powi(i32::try_from(attempt).unwrap_or(i32::MAX))
         });
+
         for reach in attempts.filter(|reach| *reach > 0.0) {
             let extended: Option<Lines> = lines
                 .iter()
                 .map(|line| extend_line(line, degree, side == 0, reach / span))
                 .collect();
+
             if let (Some(extended), Some(slot)) = (extended, reaches.get_mut(side)) {
                 lines = extended;
                 *slot = reach;
@@ -1712,12 +1740,14 @@ fn extend_line(
 
     if at_start {
         let first = line.get(..=degree)?;
+
         for (slot, point) in extended.iter_mut().zip(bezier_after(first, -beyond)) {
             *slot = point;
         }
     } else {
         let first = line.len().checked_sub(degree + 1)?;
         let last = line.get(first..)?;
+
         for (slot, point) in extended
             .iter_mut()
             .skip(first)
@@ -1837,6 +1867,7 @@ fn basis_table<const WIDTH: usize>(
     let mut right = [0.0f64; WIDTH];
 
     *table.get_mut(0)?.get_mut(0)? = 1.0;
+
     for j in 1..=degree {
         *left.get_mut(j)? = parameter - knot(span + 1 - j);
         *right.get_mut(j)? = knot(span + j) - parameter;
@@ -1857,6 +1888,7 @@ fn basis_table<const WIDTH: usize>(
             *table.get_mut(r)?.get_mut(j)? = saved + *right.get(r + 1)? * temp;
             saved = *left.get(j - r)? * temp;
         }
+
         *table.get_mut(j)?.get_mut(j)? = saved;
     }
     Some(BasisTable { span, table })
@@ -1899,6 +1931,7 @@ fn basis<const WIDTH: usize>(
         let (mut s1, mut s2) = (0usize, 1usize);
 
         *a.get_mut(0)?.get_mut(0)? = 1.0;
+
         for k in 1..=2usize.min(degree) {
             let mut d = 0.0;
             let rk = r as isize - k as isize;
@@ -1936,6 +1969,7 @@ fn basis<const WIDTH: usize>(
                 *a.get_mut(s2)?.get_mut(j)? = value;
                 d += value * *table.get(index)?.get(pk)?;
             }
+
             if r <= pk {
                 let denominator = *table.get(pk + 1)?.get(r)?;
                 let value = if denominator != 0.0 {
@@ -1947,6 +1981,7 @@ fn basis<const WIDTH: usize>(
                 *a.get_mut(s2)?.get_mut(k)? = value;
                 d += value * *table.get(r)?.get(pk)?;
             }
+
             *values.get_mut(k)?.get_mut(r)? = d;
             std::mem::swap(&mut s1, &mut s2);
         }
@@ -1958,6 +1993,7 @@ fn basis<const WIDTH: usize>(
         for j in 0..=degree {
             *values.get_mut(k)?.get_mut(j)? *= factor;
         }
+
         factor *= (degree - k) as f64;
     }
     Some(Basis {
@@ -2094,6 +2130,7 @@ mod tests {
 
             assert!(wide_u.start() < u.start() && wide_u.end() > u.end());
             assert!(wide_v.start() < v.start() && wide_v.end() > v.end());
+
             for row in 0..=12 {
                 for column in 0..=12 {
                     let (s, t) = (column as f64 / 12.0, row as f64 / 12.0);
@@ -2156,8 +2193,10 @@ mod tests {
     #[test]
     fn the_point_alone_is_the_point_of_the_full_evaluation() {
         let mut random = crate::test_support::Random::new(21);
+
         for spline in [wavy(), quarter_cylinder(), bumpy(false), bumpy(true)] {
             let (u, v) = (spline.u_domain, spline.v_domain);
+
             for _ in 0..200 {
                 let (s, t) = (random.between(-0.2, 1.2), random.between(-0.2, 1.2));
 
@@ -2197,9 +2236,11 @@ mod tests {
     fn projection_evaluates_the_surface_sparingly() {
         for surface in [wavy(), quarter_cylinder(), bumpy(true)].map(Surface::from) {
             let points = lifted_points(&surface, 11, 500);
+
             for hinted in [false, true] {
                 counting::DERIVATIVES.with(|count| count.set(0));
                 counting::POINTS.with(|count| count.set(0));
+
                 for (point, uv) in &points {
                     surface.project(*point, hinted.then_some(*uv + Point2::splat(0.01)));
                 }
@@ -2223,6 +2264,7 @@ mod tests {
             let (u, v) = (surface.u_domain, surface.v_domain);
 
             let whole = surface.bounds(u, v);
+
             for (low, high) in [(0.1, 0.2), (0.45, 0.55), (0.8, 0.95)] {
                 let (u_box, v_box) = (
                     Interval::new(u.at(low), u.at(high)).unwrap(),
@@ -2232,6 +2274,7 @@ mod tests {
                 let bounds = surface.bounds(u_box, v_box);
 
                 assert!(bounds.diagonal() < 0.5 * whole.diagonal(), "{bounds:?}");
+
                 for row in 0..=8 {
                     for column in 0..=8 {
                         let point = surface
@@ -2253,6 +2296,7 @@ mod tests {
     fn derivatives_match_finite_differences() {
         let surface = wavy();
         let step = 1e-5;
+
         for (u, v) in [(0.2, 0.3), (0.55, 1.1), (0.9, 1.9), (0.3, 0.6)] {
             let at = surface.evaluate(u, v);
             let point = |u: f64, v: f64| surface.evaluate(u, v);
@@ -2261,6 +2305,7 @@ mod tests {
             let duu = (point(u + step, v).du - point(u - step, v).du) / (2.0 * step);
             let duv = (point(u, v + step).du - point(u, v - step).du) / (2.0 * step);
             let dvv = (point(u, v + step).dv - point(u, v - step).dv) / (2.0 * step);
+
             for (name, exact, estimate) in [
                 ("du", at.du, du),
                 ("dv", at.dv, dv),
@@ -2314,6 +2359,7 @@ mod tests {
         assert!(grid.blocks.len() > 1);
 
         let mut random = crate::test_support::Random::new(7);
+
         for _ in 0..200 {
             let point = random.point(15.0) + Vector3::new(5.0, 6.0, 0.0);
             let mut scanned: Vec<(f64, usize)> = grid
@@ -2338,6 +2384,7 @@ mod tests {
     #[test]
     fn projection_finds_the_foot_of_points_off_the_surface() {
         let surface = Surface::from(wavy());
+
         for (u, v, lift) in [
             (0.1, 0.2, 0.3),
             (0.5, 1.0, -0.2),
@@ -2393,6 +2440,7 @@ mod tests {
 
             let point = surface.point_at(Point2::new(u, v));
             let found = surface.point_at(surface.project(point, None));
+
             if found.distance(point) > LINEAR_RESOLUTION {
                 missed += 1;
             }

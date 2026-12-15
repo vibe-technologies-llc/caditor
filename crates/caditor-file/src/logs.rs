@@ -69,12 +69,14 @@ impl SessionLog {
             log.cut = true;
             return writeln!(log.file, "{CUT}");
         }
+
         log.written = log.written.saturating_add(length);
         log.file.write_all(bytes)
     }
 
     pub fn end(&self) {
         let mut log = self.file.lock();
+
         if let Err(error) = writeln!(log.file, "{ENDED}").and_then(|()| log.file.sync_data()) {
             log::warn!("could not close the log: {error}");
         }
@@ -143,6 +145,7 @@ pub fn ended_unexpectedly(state_dir: &Path, own: &Path) -> Vec<PathBuf> {
         .filter(|log| log.path != own && !running(log.process))
         .filter(|log| match last_line(&log.path) {
             Ok(line) => !line.ends_with(ENDED) && !line.ends_with(REPORTED),
+
             Err(error) => {
                 log::warn!("could not read {}: {error}", log.path.display());
                 false
@@ -164,6 +167,7 @@ pub fn prune_logs(state_dir: &Path, own: &Path) {
         if log.path == own || running(log.process) {
             continue;
         }
+
         if let Err(error) = fs::remove_file(&log.path) {
             log::warn!("could not remove {}: {error}", log.path.display());
         }

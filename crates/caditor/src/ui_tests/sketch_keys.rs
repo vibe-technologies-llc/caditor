@@ -24,6 +24,7 @@ fn hold_key(harness: &mut Harness, key: Key, repeats: usize) {
         });
         harness.frame();
     }
+
     harness.events.push(Event::Key {
         key,
         physical_key: None,

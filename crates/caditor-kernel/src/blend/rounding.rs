@@ -194,6 +194,7 @@ fn targets(
                 (stations.crosses.first(), chord.outlines.first()),
                 (stations.crosses.last(), chord.outlines.last()),
             ];
+
             for (cross, shape) in ends {
                 let (Some(cross), Some(shape)) = (cross, shape) else {
                     return Err(GeometryError::ZeroDirection);
@@ -282,6 +283,7 @@ fn restricted(curve: &Curve, from: Point3, to: Point3) -> Option<(Curve, Interva
     {
         return None;
     }
+
     if start < end {
         return Some((curve.clone(), Interval::new(start, end)?));
     }
@@ -321,6 +323,7 @@ fn traced(
     let mut points = Vec::with_capacity(count + 1);
 
     points.push(start);
+
     for index in 1..count {
         let parameter = interval.start() + interval.length() * index as f64 / count as f64;
         let derivatives = definition.curve().evaluate(parameter);
@@ -331,6 +334,7 @@ fn traced(
 
         points.push(on_both(surfaces, derivatives.point, across).ok_or(RoundingError::Untraced)?);
     }
+
     points.push(end);
 
     let curve = IntersectionCurve::through(
@@ -429,6 +433,7 @@ fn new_curve(
     };
     match (swapped.get(first), swapped.get(second)) {
         (Some(a), Some(b)) if a == b => Err(RoundingError::Untraced),
+
         (Some(_), Some(_)) => {
             if let Some(joint) = joints
                 .iter()
@@ -443,6 +448,7 @@ fn new_curve(
             };
             traced(solid, edge, [a, b], ends)
         }
+
         (Some(index), None) | (None, Some(index)) => {
             let other = if swapped.contains_key(first) {
                 *second
@@ -456,6 +462,7 @@ fn new_curve(
             {
                 return Ok(found);
             }
+
             if let Some(joint) = joints
                 .iter()
                 .find(|joint| segment_distance(middle, joint.chord) <= ON_SURFACE)
@@ -473,6 +480,7 @@ fn new_curve(
                 .ok_or(RoundingError::Untraced)?;
             traced(solid, edge, [&target.fillet, other_surface], ends)
         }
+
         (None, None) => Err(RoundingError::Untraced),
     }
 }
@@ -482,6 +490,7 @@ fn edges_at_vertices(solid: &Solid) -> BTreeMap<VertexId, Vec<EdgeId>> {
 
     for (id, edge) in solid.edges() {
         found.entry(edge.start()).or_default().push(id);
+
         if edge.end() != edge.start() {
             found.entry(edge.end()).or_default().push(id);
         }
@@ -503,6 +512,7 @@ fn foot_parameter(curve: &Curve, point: Point3, from: f64) -> f64 {
         let step = (point - derivatives.point).dot(derivatives.first) / speed;
 
         parameter += step;
+
         if step.abs() * speed.sqrt() <= SETTLED_STEP {
             break;
         }
@@ -537,6 +547,7 @@ fn crossing(row: &Curve, guide: &Curve, starts: [f64; 2], face: &Surface) -> Opt
         let step = (on_row.point - on_guide.point).dot(across) / rate;
 
         along -= step;
+
         if step.abs() * on_row.first.length() <= SETTLED_STEP {
             break;
         }
@@ -593,6 +604,7 @@ fn guide_at<'a>(
                 edge: Some((*edge, at_start)),
             })
         }
+
         [] => around
             .iter()
             .filter_map(|edge| rows.get(edge))
@@ -626,6 +638,7 @@ fn onto_rows(
         let Some(definition) = solid.edge(*edge) else {
             continue;
         };
+
         for vertex in [definition.start(), definition.end()] {
             if moves.vertices.contains_key(&vertex) {
                 continue;
@@ -679,6 +692,7 @@ fn onto_rows(
 
                 moves.edges.insert(guided, (curve, reached));
             }
+
             moves.vertices.insert(vertex, foot.row.point(along));
         }
     }
@@ -734,6 +748,7 @@ fn rebuilt(solid: &Solid, changes: &Changes) -> Result<Solid, RoundingError> {
 
         builder.vertex(point)?;
     }
+
     for (id, edge) in solid.edges() {
         let (curve, interval) = changes
             .edges
@@ -751,6 +766,7 @@ fn rebuilt(solid: &Solid, changes: &Changes) -> Result<Solid, RoundingError> {
     for (id, _) in solid.shells() {
         shells.insert(id, builder.shell()?);
     }
+
     for (id, face) in solid.faces() {
         let shell = *shells.get(&face.shell()).ok_or(RoundingError::Unmatched)?;
         let (surface, sense) = changes
@@ -762,11 +778,13 @@ fn rebuilt(solid: &Solid, changes: &Changes) -> Result<Solid, RoundingError> {
         let built = builder.face(shell, surface.clone(), sense)?;
 
         builder.set_face_name(built, face.name())?;
+
         if let Some(origin) = face.origin() {
             builder.set_face_origin(built, origin)?;
         }
 
         let refit_all = changes.faces.contains_key(&id);
+
         for loop_id in face.loops() {
             let Some(face_loop) = solid.face_loop(*loop_id) else {
                 continue;

@@ -151,13 +151,17 @@ impl PrimitiveShape {
                 width,
                 height,
             } => vec![("length", length), ("width", width), ("height", height)],
+
             Self::Cylinder { diameter, height } => {
                 vec![("diameter", diameter), ("height", height)]
             }
+
             Self::Sphere { diameter } => vec![("diameter", diameter)],
+
             Self::Torus { diameter, tube } => {
                 vec![("diameter", diameter), ("tube diameter", tube)]
             }
+
             Self::Cone {
                 bottom,
                 top,
@@ -508,27 +512,34 @@ impl PrimitiveCause {
             Self::NotPositive { what, shape } => {
                 format!("The {what} of the {shape} must be more than zero.")
             }
+
             Self::Negative { what, shape } => {
                 format!("The {what} of the {shape} cannot be negative.")
             }
+
             Self::Sides { what } => format!(
                 "The {what} of the prism must be a whole number from {MIN_PRISM_SIDES} to \
                  {MAX_PRISM_SIDES}."
             ),
+
             Self::TorusTube => {
                 "The tube diameter of the torus must be less than its diameter, measured across \
                  the middle of the tube."
                     .to_owned()
             }
+
             Self::ConeFlat => {
                 "The bottom and top diameters of the cone cannot both be zero.".to_owned()
             }
+
             Self::WedgeTop => {
                 "The top length of the wedge cannot be more than its length.".to_owned()
             }
+
             Self::Unbuildable { shape } => {
                 format!("The {shape} cannot be built with these sizes here.")
             }
+
             Self::Vanishes {
                 shape,
                 body,
@@ -536,12 +547,15 @@ impl PrimitiveCause {
             } => format!(
                 "The {shape} does not overlap the body of {body}, so nothing would be left."
             ),
+
             Self::Vanishes { shape, body, .. } => {
                 format!("The {shape} removes all of the body of {body}.")
             }
+
             Self::Edgewise { shape, body } => {
                 format!("The {shape} and the body of {body} meet only along an edge or at a point.")
             }
+
             Self::Uncombined {
                 shape,
                 body,
@@ -556,18 +570,23 @@ impl PrimitiveCause {
         match self {
             Self::NotPositive { what, .. } => format!("Enter a {what} above zero."),
             Self::Negative { what, .. } => format!("Enter a {what} of zero or more."),
+
             Self::Sides { .. } => {
                 format!("Enter a whole number from {MIN_PRISM_SIDES} to {MAX_PRISM_SIDES}.")
             }
+
             Self::TorusTube => "Make the tube thinner or the torus wider.".to_owned(),
             Self::ConeFlat => "Enter a diameter above zero for the bottom or the top.".to_owned(),
             Self::WedgeTop => "Make the top shorter or the wedge longer.".to_owned(),
+
             Self::Unbuildable { .. } => {
                 "Change its sizes or place it nearer the origin.".to_owned()
             }
+
             Self::Vanishes { shape, .. } => {
                 format!("Move or resize the {shape} so that part of the body stays.")
             }
+
             Self::Edgewise { shape, .. } => format!(
                 "Move or resize the {shape} so it overlaps the body, or choose New body instead."
             ),
@@ -630,6 +649,7 @@ impl Sizes {
             PrimitiveShape::Sphere { diameter } => Self::Sphere {
                 radius: context.size(diameter, "diameter")? / 2.0,
             },
+
             PrimitiveShape::Torus { diameter, tube } => {
                 let ring = context.size(diameter, "diameter")? / 2.0;
                 let tube = context.size(tube, "tube diameter")? / 2.0;
@@ -639,6 +659,7 @@ impl Sizes {
                 }
                 Self::Torus { ring, tube }
             }
+
             PrimitiveShape::Cone {
                 bottom,
                 top,
@@ -657,6 +678,7 @@ impl Sizes {
                     height,
                 }
             }
+
             PrimitiveShape::Wedge {
                 length,
                 width,
@@ -675,6 +697,7 @@ impl Sizes {
                 }
                 Self::Wedge { extents, top }
             }
+
             PrimitiveShape::Prism {
                 sides,
                 diameter,
@@ -693,6 +716,7 @@ impl Sizes {
             Self::Cylinder { radius, height } => [2.0 * radius, 2.0 * radius, height],
             Self::Sphere { radius } => [2.0 * radius; 3],
             Self::Torus { ring, tube } => [2.0 * (ring + tube), 2.0 * (ring + tube), 2.0 * tube],
+
             Self::Cone {
                 bottom,
                 top,
@@ -701,6 +725,7 @@ impl Sizes {
                 let widest = 2.0 * bottom.max(top);
                 [widest, widest, height]
             }
+
             Self::Wedge { extents, .. } => extents,
             Self::Prism { radius, height, .. } => [2.0 * radius, 2.0 * radius, height],
         }
@@ -774,6 +799,7 @@ fn tool(
                 .map_err(|error| unbuildable(&error))?;
             extrude(&frame, profile.regions(), extent, raw).map_err(|error| unbuildable(&error))
         }
+
         Sizes::Cylinder { radius, height } => {
             let frame = Plane::from_frame(placement.low, normal, x)
                 .ok_or_else(|| unbuildable(&"the plane has no direction"))?;
@@ -787,6 +813,7 @@ fn tool(
                 .map_err(|error| unbuildable(&error))?;
             extrude(&frame, profile.regions(), extent, raw).map_err(|error| unbuildable(&error))
         }
+
         Sizes::Sphere { radius } => {
             let centre = placement.low + (x + y) * radius + up * radius;
             let curves = [
@@ -800,12 +827,14 @@ fn tool(
             ];
             revolved(context, centre, x, normal, &curves, raw)
         }
+
         Sizes::Torus { ring, tube } => {
             let outer = ring + tube;
             let centre = placement.low + (x + y) * outer + up * tube;
             let curves = [ProfileCurve::circle(ROUND, Point2::new(ring, 0.0), tube)];
             revolved(context, centre, x, normal, &curves, raw)
         }
+
         Sizes::Cone {
             bottom,
             top,
@@ -826,11 +855,13 @@ fn tool(
                     Point2::new(0.0, height),
                 ));
             }
+
             curves.push(ProfileCurve::line(
                 ON_AXIS,
                 Point2::new(0.0, height),
                 Point2::ZERO,
             ));
+
             if bottom > 0.0 {
                 curves.push(ProfileCurve::line(
                     BASE,
@@ -840,6 +871,7 @@ fn tool(
             }
             revolved(context, centre, x, up, &curves, raw)
         }
+
         Sizes::Wedge {
             extents: [length, width, height],
             top,
@@ -863,6 +895,7 @@ fn tool(
                     Point2::new(0.0, height),
                 ));
             }
+
             curves.push(ProfileCurve::line(
                 WEDGE_LEFT,
                 Point2::new(0.0, height),
@@ -874,6 +907,7 @@ fn tool(
                 .map_err(|error| unbuildable(&error))?;
             extrude(&frame, profile.regions(), extent, raw).map_err(|error| unbuildable(&error))
         }
+
         Sizes::Prism {
             sides,
             radius,
@@ -942,6 +976,7 @@ fn combine_failure(
             shape: shape.to_owned(),
             body: body_name,
         }),
+
         BooleanError::Intersection { .. }
         | BooleanError::Split(_)
         | BooleanError::Ambiguous(_)

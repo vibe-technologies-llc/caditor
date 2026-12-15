@@ -303,6 +303,7 @@ fn extrude_refuses_a_revolved_face_just_off_flat_saying_how_to_make_it_flat() {
     for (index, corner) in corners.iter().enumerate() {
         section.add_line(*corner, corners[(index + 1) % corners.len()]);
     }
+
     harness.add_sketch(section);
     harness.select([]);
     harness.click("Revolve");
@@ -329,6 +330,7 @@ fn extrude_refuses_a_revolved_face_just_off_flat_saying_how_to_make_it_flat() {
                     .and_then(|id| shown.solid.face(id))
                     .is_some_and(|face| matches!(face.surface(), caditor_kernel::Surface::Cone(_)))
             }
+
             _ => false,
         })
         .expect("the top is a cone a little off flat");

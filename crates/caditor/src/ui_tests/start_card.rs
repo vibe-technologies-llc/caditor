@@ -59,6 +59,7 @@ fn set_scale(harness: &mut Harness, scale: f32) {
     harness.perform(Action::Preferences(PreferencesCommand::Change(
         PreferenceChange::Scale(scale),
     )));
+
     for _ in 0..4 {
         harness.frame();
     }
@@ -210,6 +211,7 @@ fn the_card_fits_in_the_view_clear_of_the_view_cube_at_every_interface_size() {
         let parts = card_parts(&mut harness);
 
         assert_eq!(parts.len(), 6, "at {scale}");
+
         for part in parts {
             assert!(
                 view.contains_rect(part),
@@ -226,6 +228,7 @@ fn the_card_moves_clear_of_the_view_cube_at_every_size_and_corner() {
         let mut harness = empty_model();
 
         set_scale(&mut harness, scale);
+
         for size in [CubeSize::Small, CubeSize::Standard, CubeSize::Large] {
             for corner in Corner::ALL {
                 let crowded = scale > 1.0 && size == CubeSize::Large && !corner.is_top();
@@ -233,12 +236,14 @@ fn the_card_moves_clear_of_the_view_cube_at_every_size_and_corner() {
                 if crowded {
                     continue;
                 }
+
                 for change in [
                     PreferenceChange::ViewCubeSize(size),
                     PreferenceChange::ViewCubeCorner(corner),
                 ] {
                     harness.perform(Action::Preferences(PreferencesCommand::Change(change)));
                 }
+
                 harness.frame();
                 harness.frame();
 
@@ -247,6 +252,7 @@ fn the_card_moves_clear_of_the_view_cube_at_every_size_and_corner() {
                 let parts = card_parts(&mut harness);
 
                 assert!(parts.len() >= 5, "{size:?} {corner:?} at {scale}");
+
                 for part in parts {
                     assert!(view.contains_rect(part), "{part:?} {corner:?} at {scale}");
                     assert!(

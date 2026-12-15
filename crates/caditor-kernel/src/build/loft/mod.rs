@@ -163,20 +163,25 @@ fn check_ends(
     if !usable(ends.start) || !usable(ends.end) {
         return Err(LoftError::UnusableWeight);
     }
+
     if ends.closed {
         if apex.is_some() {
             return Err(LoftError::ClosedWithApex);
         }
+
         if profiles.len() < 3 {
             return Err(LoftError::TooFewToClose);
         }
+
         if ends.squared() {
             return Err(LoftError::SquareOnClosed);
         }
     }
+
     if ends.squared() && skin == LoftSkin::Ruled {
         return Err(LoftError::SquareOnRuled);
     }
+
     if ends.end.is_some() && apex.is_some() {
         return Err(LoftError::SquareAtApex);
     }
@@ -194,9 +199,11 @@ pub fn loft_through(
     if profiles.is_empty() || rows < 2 {
         return Err(LoftError::TooFewProfiles);
     }
+
     if profiles.len() > MAX_LOFT_PROFILES {
         return Err(LoftError::TooManyProfiles);
     }
+
     check_ends(profiles, apex, (skin, ends))?;
 
     let size = reach(profiles, apex)?;
@@ -267,6 +274,7 @@ impl Loft<'_> {
             (Some(ring), Some(weight)) => {
                 SkinEnd::Along(ring.oriented_normal() * (weight * travel))
             }
+
             _ => SkinEnd::Natural,
         }
     }
@@ -298,6 +306,7 @@ impl Loft<'_> {
             if let Some(apex) = self.apex {
                 curves.push(Beziers::point(apex, 1));
             }
+
             if self.ends.closed
                 && let Some(first) = curves.first().cloned()
             {
@@ -312,6 +321,7 @@ impl Loft<'_> {
             {
                 return Err(LoftError::TooIntricate);
             }
+
             columns.push(matched);
         }
         Ok(columns)
@@ -339,6 +349,7 @@ impl Loft<'_> {
                 stations.push(travelled);
             }
         }
+
         if !(travelled.is_finite() && travelled > 0.0) {
             return Err(degenerate());
         }
@@ -381,6 +392,7 @@ impl Loft<'_> {
                     surfaces,
                 }])
             }
+
             LoftSkin::Smooth | LoftSkin::Ruled => (0..rows - 1)
                 .map(|row| {
                     let surfaces = columns
@@ -443,6 +455,7 @@ impl Loft<'_> {
 
             vertices.push(row);
         }
+
         if let Some(apex) = self.apex {
             vertices.push(vec![plan.vertex(apex); count]);
         }
@@ -474,9 +487,11 @@ impl Loft<'_> {
                 let name = match (below, above) {
                     (None, Some(leg)) => EdgeName::between(self.side(leg, index)?, self.start_cap),
                     (Some(leg), None) => EdgeName::between(self.side(leg, index)?, self.end_cap),
+
                     (Some(lower), Some(upper)) => {
                         EdgeName::between(self.side(lower, index)?, self.side(upper, index)?)
                     }
+
                     (None, None) => return Err(degenerate()),
                 };
                 let (curve, range) = ring.span_edge(index)?;
@@ -487,6 +502,7 @@ impl Loft<'_> {
 
                 line.push(plan.edge(curve, range, ends, name));
             }
+
             sections.push(Some(line));
         }
 
@@ -548,6 +564,7 @@ impl Loft<'_> {
                     .ok_or_else(degenerate)
             };
             let ring = self.rings.get(leg.first).ok_or_else(degenerate)?;
+
             for index in 0..count {
                 let spline = leg.surfaces.get(index).ok_or_else(degenerate)?;
                 let surface = Surface::from(spline.clone());
@@ -567,6 +584,7 @@ impl Loft<'_> {
 
                     coedges.push(PlanCoedge::new(top, top_travel.reversed()));
                 }
+
                 coedges.push(PlanCoedge::new(along(index)?, Sense::Reversed));
                 plan.face(PlanFace {
                     surface,
@@ -577,6 +595,7 @@ impl Loft<'_> {
                 });
             }
         }
+
         if !self.ends.closed {
             self.caps(&mut plan, &section_edge)?;
         }
@@ -611,6 +630,7 @@ impl Loft<'_> {
             }),
             loops: vec![start_loop],
         });
+
         if self.apex.is_some() {
             return Ok(());
         }

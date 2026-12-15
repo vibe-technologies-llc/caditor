@@ -47,6 +47,7 @@ fn assert_pieces_keep_the_shape(whole: &BSpline, pieces: &[&BSpline]) {
             assert!(off < EXACT, "{point} lies {off} off the original spline");
         }
     }
+
     for point in samples(whole) {
         let nearest = pieces
             .iter()

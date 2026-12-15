@@ -115,6 +115,7 @@ fn centroids([a, b, c]: [Point2; 3], divisions: usize) -> Vec<Point2> {
             let (along_step, across_step) = (along as f64, across as f64);
 
             points.push(at(along_step + 1.0 / 3.0, across_step + 1.0 / 3.0));
+
             if along + across + 1 < divisions {
                 points.push(at(along_step + 2.0 / 3.0, across_step + 2.0 / 3.0));
             }
@@ -228,6 +229,7 @@ fn reach_next(
     if origins.is_empty() {
         return Err(ReachError::NoRegions);
     }
+
     origins.extend(vertex_origins(solid, plane, regions, travel));
 
     let classifier = solid.classifier();
@@ -239,24 +241,31 @@ fn reach_next(
         match classifier.first_crossing(plane.to_world(origin), direction, RAY_START) {
             RayCrossing::Crossing { face, entering, .. } => {
                 decided += 1;
+
                 if met.iter().all(|(known, _)| *known != face) {
                     met.push((face, entering));
                 }
             }
+
             RayCrossing::Nothing => {
                 decided += 1;
                 missed += 1;
             }
+
             RayCrossing::Undecided => {}
         }
     }
+
     interrupt::check()?;
+
     if decided == 0 {
         return Err(ReachError::Undecided);
     }
+
     if missed == decided {
         return Err(ReachError::Nothing);
     }
+
     if missed > 0 {
         return Err(ReachError::Partly);
     }
@@ -269,6 +278,7 @@ fn reach_next(
             (Some(known), Some(plane)) => same_plane(known, plane),
             _ => false,
         });
+
         if !joins {
             groups.push((face, plane, entering));
         }
@@ -488,6 +498,7 @@ fn kept_from_start(
     {
         return Err(StopError::PassesBeside);
     }
+
     if kept.is_empty() {
         return Err(StopError::Nothing);
     }
@@ -692,10 +703,12 @@ pub fn move_end(
         } else {
             origin + onward * RAY_START
         };
+
         if classifier.classify(probe) != PointClass::Inside {
             return Err(EndMoveError::Detached);
         }
     }
+
     if combined.shells().count() != 1 {
         return Err(EndMoveError::Detached);
     }

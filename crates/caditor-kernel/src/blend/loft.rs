@@ -125,6 +125,7 @@ fn named_face(
     let face = builder.face(shell, surface, sense)?;
 
     builder.set_face_name(face, name.name)?;
+
     if let Some(origin) = name.origin {
         builder.set_face_origin(face, origin)?;
     }
@@ -228,6 +229,7 @@ pub(super) fn loft(loft: &Loft<'_>) -> Result<Solid, LoftError> {
 
         joints.push(joint(&mut builder, outline)?);
     }
+
     if !loft.closed {
         joints.push(joint(&mut builder, &end_outline)?);
     }
@@ -272,6 +274,7 @@ pub(super) fn loft(loft: &Loft<'_>) -> Result<Solid, LoftError> {
             (&b_row, &p_row, b_edge, p_edge, 1, loft.sides[1]),
             (&p_row, &a_row, p_edge, a_edge, 2, loft.sides[0]),
         ];
+
         for (bottom, top, bottom_edge, top_edge, joint_index, name) in faces {
             let (Some(start_joint), Some(end_joint)) = (
                 start.edges.get(joint_index).copied(),
@@ -299,6 +302,7 @@ pub(super) fn loft(loft: &Loft<'_>) -> Result<Solid, LoftError> {
             builder.add_loop(face, &coedges)?;
         }
     }
+
     if !loft.closed {
         let (Some(start), Some(end)) = (joints.first(), joints.last()) else {
             return Err(LoftError::TooFewSections);

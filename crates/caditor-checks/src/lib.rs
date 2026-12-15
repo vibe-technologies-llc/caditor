@@ -76,6 +76,7 @@ pub fn plane(input: &mut Unstructured) -> Result<Plane> {
         0 => Plane::XY,
         1 => Plane::XZ,
         2 => Plane::YZ,
+
         _ => {
             let origin = Point3::new(coordinate(input)?, coordinate(input)?, coordinate(input)?);
             let (normal, x_axis) = (direction(input)?, direction(input)?);
@@ -90,6 +91,7 @@ pub fn check_solid(solid: &Solid) {
     if let Err(error) = interruptible(never, || solid.validate()) {
         panic!("an operation returned an invalid solid: {error}");
     }
+
     if let Ok(mesh) = solid.display_mesh(&MeshQuality::COARSE) {
         let _ = mesh.mass_properties();
     }

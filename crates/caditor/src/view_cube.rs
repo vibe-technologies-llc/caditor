@@ -489,6 +489,7 @@ pub fn show(
             Stroke::new(DIVIDER_WIDTH, chrome.cube_divider),
         ));
     }
+
     for face in &FACES {
         let facing = projector.facing(face.normal);
 
@@ -503,6 +504,7 @@ pub fn show(
             outline.to_vec(),
             Stroke::new(EDGE_WIDTH, chrome.cube_edge),
         ));
+
         if facing > canvas::CUBE_DIMMEST_LABELLED_FACING {
             let color = if lit(face.normal).is_some() {
                 chrome.cube_label_on_hover
@@ -519,6 +521,7 @@ pub fn show(
             );
         }
     }
+
     if focused {
         widgets::paint_focus_ring_in(
             ui.painter(),
@@ -527,6 +530,7 @@ pub fn show(
             chrome.focus,
         );
     }
+
     if orbiting {
         ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
     } else if hovered.is_some() {
@@ -590,13 +594,16 @@ fn arrows(
         placement
             .roll_arrow(viewport, sideways, sense)
             .paint(ui, colour);
+
         if response.clicked() {
             turned = Some(turn);
         }
     }
+
     if !square_on {
         return turned;
     }
+
     for (turn, toward) in TURNS {
         let rect = placement.turn_rect(viewport, toward);
         let response = arrow_target(ui, rect, turn, texts);
@@ -610,6 +617,7 @@ fn arrows(
             colour,
             Stroke::new(ARROW_HALO, canvas::chrome(ui.ctx()).panel),
         ));
+
         if response.clicked() {
             turned = Some(turn);
         }
@@ -626,9 +634,11 @@ fn arrow_target(ui: &Ui, rect: Rect, turn: ViewTurn, texts: &CubeTexts<'_>) -> R
     let name = Command::Turn(turn).title();
 
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), &name));
+
     if response.hovered() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
+
     if response.has_focus() {
         widgets::paint_focus_ring_in(
             ui.painter(),
@@ -778,6 +788,7 @@ pub fn show_axis_triad(ui: &Ui, bottom_left: Pos2, orientation: Rotation3, palet
             Stroke::new(TRIAD_STROKE, axis.colour32(palette)),
         );
     }
+
     for (_, axis) in axes {
         let color = axis.colour32(palette);
         let label = projector.project(axis.direction() * f64::from(TRIAD_LABEL_REACH));
@@ -802,6 +813,7 @@ fn visible_cells(projector: &Projector) -> Vec<Cell> {
         if facing <= MIN_VISIBLE_FACING {
             continue;
         }
+
         for (i, u_start, u_end) in CELL_SPANS {
             for (j, v_start, v_end) in CELL_SPANS {
                 let corner =
@@ -944,6 +956,7 @@ mod tests {
         let mut reversed = square;
 
         reversed.reverse();
+
         for corners in [square, reversed] {
             assert!(contains(&corners, pos2(0.5, 0.5)));
             assert!(!contains(&corners, pos2(1.5, 0.5)));
@@ -965,6 +978,7 @@ mod tests {
         let names: Vec<String> = targets().map(view_name).collect();
 
         assert_eq!(names.len(), 26);
+
         for (index, name) in names.iter().enumerate() {
             assert!(!names[..index].contains(name), "{name} is named twice");
         }
@@ -1064,6 +1078,7 @@ mod tests {
                         "{placement:?} {arrow:?}"
                     );
                     assert!(!overlap(*arrow, fit) && !overlap(*arrow, home));
+
                     for other in &arrows[index + 1..] {
                         assert!(
                             !overlap(*arrow, *other),
@@ -1085,6 +1100,7 @@ mod tests {
                     assert!(!overlap(target.shrink(0.01), square_face), "{placement:?}");
                     assert!(cube.expand(0.01).contains_rect(target), "{placement:?}");
                 }
+
                 for (_, sideways, sense) in ROLLS {
                     let target = placement.roll_rect(viewport, sideways);
                     let arrow = placement.roll_arrow(viewport, sideways, sense);

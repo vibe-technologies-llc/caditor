@@ -121,6 +121,7 @@ fn drawn_tile(ui: &mut Ui, width: f32, tile: &Tile<'_>, trailing: f32) -> Respon
         let radius = CornerRadius::same(CARD_RADIUS);
 
         ui.painter().rect_filled(rect, radius, tokens.raised);
+
         if appearance::is_high_contrast(ui) {
             ui.painter().rect_stroke(
                 rect,
@@ -129,6 +130,7 @@ fn drawn_tile(ui: &mut Ui, width: f32, tile: &Tile<'_>, trailing: f32) -> Respon
                 StrokeKind::Inside,
             );
         }
+
         if tile.enabled && response.hovered() {
             ui.painter().rect_stroke(
                 rect,
@@ -148,6 +150,7 @@ fn drawn_tile(ui: &mut Ui, width: f32, tile: &Tile<'_>, trailing: f32) -> Respon
         );
 
         child.style_mut().wrap_mode = Some(TextWrapMode::Truncate);
+
         match tile.picture {
             Some(texture) => {
                 let natural = texture.resolution_vec2();
@@ -163,6 +166,7 @@ fn drawn_tile(ui: &mut Ui, width: f32, tile: &Tile<'_>, trailing: f32) -> Respon
 
                 widgets::decorative(&child, &picture);
             }
+
             None => {
                 let glyph_colour = if tile.enabled {
                     tokens.accent_text
@@ -222,6 +226,7 @@ pub fn tiles(
     while first < count {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = TILE_GAP;
+
             for at in first..(first + columns).min(count) {
                 if draw(ui, at, width) {
                     chosen = Some(at);
@@ -311,6 +316,7 @@ pub fn import_status(ui: &mut Ui, service: Service, linked: &Linked) -> Option<C
                     if ui.add(widgets::button(TRY_AGAIN)).clicked() {
                         command = Some(import.item.command(service));
                     }
+
                     if ui.add(widgets::button(DISMISS)).clicked() {
                         command = Some(CloudCommand::DismissImport(service));
                     }
@@ -318,13 +324,17 @@ pub fn import_status(ui: &mut Ui, service: Service, linked: &Linked) -> Option<C
             });
             return command;
         }
+
         Stage::Starting if import.item.is_converted() => {
             format!("Asking {service} to convert “{name}”…")
         }
+
         Stage::Starting => format!("Asking {service} for “{name}”…"),
+
         Stage::Converting(Some(percent)) => {
             format!("{service} is converting “{name}” to STEP… {percent}%")
         }
+
         Stage::Converting(None) => format!("{service} is converting “{name}” to STEP…"),
         Stage::Downloading {
             received,
@@ -375,6 +385,7 @@ pub fn unopened_status(ui: &mut Ui, service: Service, linked: &Linked) -> Option
             if ui.add(copy).clicked() {
                 ui.ctx().copy_text(unopened.link.clone());
             }
+
             if ui.add(widgets::button(DISMISS)).clicked() {
                 dismissed = Some(CloudCommand::DismissUnopened(service));
             }
@@ -397,6 +408,7 @@ pub fn send_status(ui: &mut Ui, service: Service, linked: &Linked) -> Option<Sen
                     if ui.add(widgets::button(TRY_AGAIN)).clicked() {
                         choice = Some(SendChoice::Again(send.shipment.destination.clone()));
                     }
+
                     if ui.add(widgets::button(DISMISS)).clicked() {
                         choice = Some(SendChoice::Cloud(CloudCommand::DismissSend(service)));
                     }
@@ -404,6 +416,7 @@ pub fn send_status(ui: &mut Ui, service: Service, linked: &Linked) -> Option<Sen
             });
             return choice;
         }
+
         SendStage::Starting => format!("Asking {service} for a place to put “{name}”…"),
         SendStage::Uploading {
             sent,
@@ -417,9 +430,11 @@ pub fn send_status(ui: &mut Ui, service: Service, linked: &Linked) -> Option<Sen
             size_text(*sent),
             size_text(*total)
         ),
+
         SendStage::Translating => {
             format!("{service} is turning “{name}” into a Part Studio…")
         }
+
         SendStage::Uploading { sent, total: None } => {
             format!("Sending “{name}” to {service}… {}", size_text(*sent))
         }

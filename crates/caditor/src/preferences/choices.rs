@@ -54,6 +54,7 @@ impl Choice for ZoomToward {
     fn description(self) -> &'static str {
         match self {
             Self::Pointer => "Zooming keeps the point under the pointer where it is",
+
             Self::Centre => {
                 "Zooming keeps the middle of the view where it is, wherever the pointer is"
             }
@@ -91,6 +92,7 @@ impl Choice for OrbitAround {
                 "Orbiting turns about the model where the drag starts, or the view's centre over \
                  empty space"
             }
+
             Self::Centre => "Orbiting always turns about the middle of the view",
         }
     }
@@ -154,10 +156,12 @@ impl Choice for Transitions {
                 "View changes glide at the usual speed, or jump straight to the new view when the \
                  desktop's settings turn animations off, changing when it changes"
             }
+
             Self::Off => {
                 "Standard views, fitting and looking at a sketch jump straight to the new view, \
                  with no movement on screen"
             }
+
             Self::Quick => "View changes glide in half the usual time",
             Self::Standard => "View changes glide over about a third of a second",
             Self::Slow => "View changes glide over twice the usual time, easier to follow",
@@ -209,7 +213,9 @@ impl Choice for ContrastSetting {
                  or the contrast setting of GNOME and KDE), standard otherwise, changing when it \
                  changes"
             }
+
             Self::Off => "Standard contrast, whatever the desktop asks for",
+
             Self::On => {
                 "Stronger text, outlined buttons and a bright focus outline, whatever the desktop \
                  asks for"
@@ -327,6 +333,7 @@ impl Choice for NoticeTime {
             Self::Timed => {
                 "A note in the 3D view saying why an action was refused fades after a few seconds"
             }
+
             Self::UntilDismissed => {
                 "A note in the 3D view saying why an action was refused stays until you press a \
                  key, click or move on to another action"
@@ -408,6 +415,7 @@ impl Choice for Startup {
     fn description(self) -> &'static str {
         match self {
             Self::EmptyModel => "caditor starts with a new, empty model",
+
             Self::LastModel => {
                 "caditor opens the model at the top of Open recent, unless a file was named on \
                  the command line or unsaved work is offered for recovery"
@@ -491,6 +499,7 @@ impl Choice for DoubleClick {
             Self::Edit => {
                 "Double-clicking a feature opens it for editing, as Enter does; F2 renames"
             }
+
             Self::Rename => {
                 "Double-clicking a feature's name starts renaming it; Enter still opens it for \
                  editing"
@@ -529,6 +538,7 @@ impl Choice for ExportMemory {
                 "Export dialogs open with the format, options and folder last used, even after \
                  caditor was closed"
             }
+
             Self::SessionOnly => {
                 "Export dialogs remember their choices only while caditor runs, and nothing is \
                  kept in the preferences file"
@@ -562,10 +572,12 @@ impl Choice for Retention {
                 "The last 25 saves, then one every quarter of an hour for two days, every four \
                  hours for three months, daily for two years and weekly after that"
             }
+
             Self::Standard => {
                 "The last 10 saves, then one an hour for a day, a day for a month, a week for a \
                  year and a month after that"
             }
+
             Self::Fewer => {
                 "The last 5 saves, then one every six hours for a day, a week for a month, a \
                  month for a year and a year after that, for smaller files"
@@ -626,13 +638,16 @@ impl Choice for Corner {
     fn description(self) -> &'static str {
         match self {
             Self::TopLeft => "The view cube, Fit all and the Isometric view in the top left corner",
+
             Self::TopRight => {
                 "The view cube, Fit all and the Isometric view in the top right corner"
             }
+
             Self::BottomLeft => {
                 "The view cube, Fit all and the Isometric view in the bottom left corner; the \
                  axes move beside them"
             }
+
             Self::BottomRight => {
                 "The view cube, Fit all and the Isometric view in the bottom right corner; the \
                  mouse hints move beside them"
@@ -685,6 +700,7 @@ impl Choice for Decimals {
                 "Each readout shows the places it needs: a micrometre in measurements, a \
                  hundredth of a millimetre by the pointer, up to six places for computed values"
             }
+
             Self::Fixed(0) => "Every readout rounds to a whole number",
             Self::Fixed(1) => "Every readout shows one decimal place",
             Self::Fixed(2) => "Every readout shows two decimal places",
@@ -759,6 +775,7 @@ impl Choice for NewBodies {
             Self::OneBody => {
                 "A new extrusion, revolve or sweep of separate shapes makes one body of them all"
             }
+
             Self::BodyEach => {
                 "A new extrusion, revolve or sweep of separate shapes makes a body of each \
                  separate piece"

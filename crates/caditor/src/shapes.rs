@@ -524,6 +524,7 @@ mod tests {
             ]
         ));
         assert!(near(hexagon[0].midpoint(hexagon[1]), Point2::new(4.0, 6.0)));
+
         for (index, corner) in hexagon.iter().enumerate() {
             let next = hexagon[(index + 1) % hexagon.len()];
             let middle = corner.midpoint(next);

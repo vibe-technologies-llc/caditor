@@ -39,6 +39,7 @@ impl Sketch {
                 tolerance,
             ));
         }
+
         candidates.extend(self.sizes());
 
         let mut points: Vec<(f64, EntityId, Point2)> = self
@@ -47,11 +48,13 @@ impl Sketch {
                 Entity::Point(at) if id != datum && !self.is_fixed(id) => {
                     Some((at.distance(origin), id, at))
                 }
+
                 _ => None,
             })
             .collect();
 
         points.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+
         for (_, point, at) in points {
             candidates.extend(offsets(datum, origin, point, at, tolerance));
         }

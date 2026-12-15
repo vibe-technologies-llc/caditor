@@ -130,6 +130,7 @@ impl Mirror {
     pub fn image_key(source: FeatureId) -> PieceKey {
         match u32::try_from(source.raw()) {
             Ok(raw) if raw < PIECE_SOURCE_KEYS => PieceKey::from_raw(raw),
+
             _ => {
                 let digest = blake3::hash(&source.raw().to_le_bytes());
                 let [a, b, c, d, ..] = *digest.as_bytes();
@@ -154,6 +155,7 @@ impl Mirror {
         let mut seen = BTreeSet::from([self.body]);
 
         self.more_bodies.retain(|more| seen.insert(*more));
+
         if !self.mirrors_whole_body() {
             self.more_bodies.clear();
         }
@@ -302,6 +304,7 @@ impl<'a> Context<'a> {
                 error: BooleanError::Ambiguous(_),
                 ..
             } => self.error(MirrorCause::Touching { body }),
+
             PatternError::Union { error, .. } => {
                 log::warn!("{} could not be built: {error}", self.resolver.feature.name);
                 self.error(MirrorCause::Unjoined { body })
@@ -338,12 +341,14 @@ impl<'a> Context<'a> {
         for (feature, repeated) in seeds.repeated {
             let seed = match repeated {
                 Repeated::Tools(seed) => seed,
+
                 Repeated::Blend { name, recipe } => {
                     body = names
                         .blend(body, recipe, &[MIRROR_IMAGE], cancel)
                         .map_err(|error| repeat_blend::failure(&error, recipe, &base, &name))?;
                     continue;
                 }
+
                 Repeated::Shell(_) => continue,
             };
 
@@ -351,12 +356,15 @@ impl<'a> Context<'a> {
                 let landed = landing.land(inputs, body, &copies, &base, cancel)?;
 
                 body = landed.body;
+
                 if seed.operation == BooleanOperation::Difference {
                     cuts.extend(landed.tools);
                 }
+
                 names.copying_tools_of(feature);
                 continue;
             }
+
             for tool in &seed.tools {
                 if cancel.is_cancelled() {
                     return Err(Failure::Cancelled);
@@ -371,12 +379,15 @@ impl<'a> Context<'a> {
                 body = boolean(&body, &placed, seed.operation).map_err(|error| {
                     self.combine_failure(inputs, [&body, &placed], &seed, &error)
                 })?;
+
                 if seed.operation == BooleanOperation::Difference {
                     cuts.push(placed);
                 }
             }
+
             names.copying_tools_of(feature);
         }
+
         if let Some(shell) = &seeds.shell {
             body = names
                 .shell(&body, shell.recipe, &[MIRROR_IMAGE], cancel)
@@ -435,14 +446,17 @@ impl<'a> Context<'a> {
     fn enclosure_failure(&self, error: &EnclosureError) -> Failure {
         let problem = match error {
             EnclosureError::Cancelled(_) => return Failure::Cancelled,
+
             EnclosureError::NoFaces | EnclosureError::UnknownFace(_) => {
                 return self.error(MirrorCause::NoFaces);
             }
+
             EnclosureError::NotFlat { .. } => Opening::NotFlat,
             EnclosureError::NotElementary { .. } => Opening::NotElementary,
             EnclosureError::AroundSurface { .. } => Opening::AroundSurface,
             EnclosureError::OpenBoundary { .. } => Opening::OpenBoundary,
             EnclosureError::Openings { .. } => Opening::Openings,
+
             EnclosureError::Build(build) => {
                 log::warn!("{} could not be built: {build}", self.resolver.feature.name);
                 Opening::Build
@@ -515,6 +529,7 @@ impl<'a> Context<'a> {
             } => self.error(MirrorCause::TooFar {
                 of: seed.name.clone(),
             }),
+
             error => {
                 log::warn!("{} could not be built: {error}", self.resolver.feature.name);
                 self.error(MirrorCause::Unbuilt {
@@ -536,9 +551,11 @@ impl<'a> Context<'a> {
 
         let cutting = match (error, seed.operation) {
             (BooleanError::Cancelled(_), _) => return Failure::Cancelled,
+
             (BooleanError::Empty, _) => {
                 return self.error(MirrorCause::ImageVanishes { name, body });
             }
+
             (_, BooleanOperation::Difference) => true,
             (_, _) => false,
         };
@@ -636,9 +653,11 @@ impl MirrorCause {
                 "The body of {body} and its mirror image touch where it cannot be told which \
                  side is inside."
             ),
+
             Self::Unjoined { body } => {
                 format!("The body of {body} could not be joined with its mirror image.")
             }
+
             Self::NoFaces => "No face is chosen to mirror.".to_owned(),
             Self::Enclosure { problem, body } => match problem {
                 Opening::NotFlat => format!(
@@ -689,9 +708,11 @@ impl MirrorCause {
                      to the body of {body}."
                 )
             }),
+
             Self::ImageVanishes { name, body } => {
                 format!("The mirror image of {name} would leave nothing of the body of {body}.")
             }
+
             Self::ImageUncombined {
                 name,
                 body,
@@ -702,9 +723,11 @@ impl MirrorCause {
             } else {
                 format!("The mirror image of {name} could not be joined to the body of {body}.")
             }),
+
             Self::ImagesTooMany { mirror } => {
                 format!("The images of {mirror} cannot each become a body in a model this large.")
             }
+
             Self::ImagesAlike { mirror } => format!(
                 "Two of the bodies {mirror} mirrors cannot be told apart, so their images cannot \
                  each become a body."
@@ -716,27 +739,36 @@ impl MirrorCause {
         match self {
             Self::Unbuilt { .. } => "Choose another plane, or move the plane slightly.".to_owned(),
             Self::TooFar { .. } => "Choose a plane nearer the body.".to_owned(),
+
             Self::Edgewise { .. } => {
                 "Move the plane so the two overlap, share a face or stand apart.".to_owned()
             }
+
             Self::Touching { .. } => "Move the plane slightly.".to_owned(),
+
             Self::Unjoined { .. } => {
                 "Move the plane slightly, or clear Keep the original.".to_owned()
             }
+
             Self::NoFaces => "Choose the faces to mirror.".to_owned(),
+
             Self::Enclosure { .. } => {
                 "Choose every face around the pocket or boss, such as a pocket's walls and floor \
                  or a boss's sides and top, so each opening lies in one plane or on one face \
                  beside it."
                     .to_owned()
             }
+
             Self::FacesVanish { .. } => "Choose another plane, or other faces.".to_owned(),
+
             Self::ImageVanishes { .. } => {
                 "Choose another plane, or leave the feature out of the mirror.".to_owned()
             }
+
             Self::FacesUncombined { trouble, .. } | Self::ImageUncombined { trouble, .. } => {
                 trouble.remedy()
             }
+
             Self::ImagesTooMany { .. } | Self::ImagesAlike { .. } => {
                 "Mirror these bodies in separate mirrors, or join each image to its body."
                     .to_owned()

@@ -31,6 +31,7 @@ impl Preview {
         if !bytes.starts_with(&PNG_SIGNATURE) {
             return Err(PreviewError::NotPng);
         }
+
         if bytes.len() > MAX_PREVIEW_BYTES {
             return Err(PreviewError::TooLarge { size: bytes.len() });
         }
@@ -114,6 +115,7 @@ impl PreviewDrawing {
 
     fn settle(&self, outcome: Drawn) {
         let mut state = self.0.state.lock();
+
         if matches!(*state, Drawn::Waiting) {
             *state = outcome;
             self.0.changed.notify_all();

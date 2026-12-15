@@ -128,6 +128,7 @@ fn chosen_way<W: Copy + PartialEq>(
                     second: way.field,
                 });
             }
+
             Some(_) => {}
             None => chosen = Some(way),
         }
@@ -290,6 +291,7 @@ fn through_plane(
         Some(PlaneThrough::AxisAndPoint(axis, point) | PlaneThrough::NormalTo(axis, point)) => {
             Some((axis.clone(), point.clone()))
         }
+
         _ => None,
     };
     let kept_tangent = match kept {
@@ -309,6 +311,7 @@ fn through_plane(
                 |[first, second, third]| Ok([point(first)?, point(second)?, point(third)?]),
             )?)
         }
+
         PlaneWay::Midway => {
             let kept = match kept {
                 Some(PlaneThrough::Midway(first, second)) => Some((first.clone(), second.clone())),
@@ -320,6 +323,7 @@ fn through_plane(
                 })?;
             PlaneThrough::Midway(first, second)
         }
+
         PlaneWay::Lines => {
             let kept = match kept {
                 Some(PlaneThrough::Lines(first, second)) => Some((first.clone(), second.clone())),
@@ -330,6 +334,7 @@ fn through_plane(
             })?;
             PlaneThrough::Lines(first, second)
         }
+
         PlaneWay::ThroughAxis | PlaneWay::SquareToAxis => {
             let (asked_axis, field) = if way == PlaneWay::ThroughAxis {
                 (asked.through_axis.as_ref(), "through_axis")
@@ -355,6 +360,7 @@ fn through_plane(
                 PlaneThrough::NormalTo(held, at)
             }
         }
+
         PlaneWay::Tangent => {
             let toward = part(
                 asked.point.as_ref(),
@@ -374,6 +380,7 @@ fn through_plane(
                 _ => PlaneThrough::TangentAt(Box::new(tangent)),
             }
         }
+
         PlaneWay::SquareToEdge => {
             let kept = match kept {
                 Some(PlaneThrough::SquareToCurve(station)) => Some(station.as_ref()),
@@ -392,6 +399,7 @@ fn through_plane(
             };
             PlaneThrough::SquareToCurve(Box::new(station))
         }
+
         PlaneWay::Offset => return Err(FeatureError::Missing { field: "base" }.into()),
     })
 }
@@ -489,6 +497,7 @@ pub fn datum_plane_built(
             };
             Datum::Plane(offset_plane(session, &asked, values, kept)?)
         }
+
         _ => {
             let kept = match kept {
                 Some(Datum::PlaneThrough(through)) => Some(through),
@@ -592,11 +601,13 @@ pub fn datum_axis_built(
                 places::axis(document, evaluation, choice)
             })?)
         }
+
         AxisWay::Planes => {
             let kept = match kept {
                 Some(DatumAxis::Intersection(first, second)) => {
                     Some((first.clone(), second.clone()))
                 }
+
                 _ => None,
             };
             let (first, second) =
@@ -605,6 +616,7 @@ pub fn datum_axis_built(
                 })?;
             DatumAxis::Intersection(first, second)
         }
+
         AxisWay::Points => {
             let kept = match kept {
                 Some(DatumAxis::Points(first, second)) => Some((first.clone(), second.clone())),
@@ -618,6 +630,7 @@ pub fn datum_axis_built(
             )?;
             DatumAxis::Points(first, second)
         }
+
         AxisWay::SquareToPlane => {
             let kept = match kept {
                 Some(DatumAxis::NormalTo(plane, point)) => Some((plane.clone(), point.clone())),
@@ -637,6 +650,7 @@ pub fn datum_axis_built(
             )?;
             DatumAxis::NormalTo(held, at)
         }
+
         AxisWay::SquareToFace => {
             let kept = match kept {
                 Some(DatumAxis::SquareToFace(tangent)) => Some(tangent.as_ref()),
@@ -695,6 +709,7 @@ fn point_way(datum: &Datum) -> Option<PointWay> {
             PointBy::FaceCentre { .. } => PointWay::Centre,
             PointBy::Midway(..) => PointWay::Midway,
         },
+
         Datum::Plane(_) | Datum::PlaneThrough(_) | Datum::Axis(_) | Datum::Frame(_) => {
             return None;
         }
@@ -742,6 +757,7 @@ fn point_by(
             })?;
             PointBy::LinesCross(first, second)
         }
+
         PointWay::AxisAndPlane => {
             let kept = match kept {
                 Some(PointBy::AxisAndPlane(axis, plane)) => Some((axis.clone(), plane.clone())),
@@ -761,6 +777,7 @@ fn point_by(
             )?;
             PointBy::AxisAndPlane(held, crossed)
         }
+
         PointWay::Planes => {
             let kept = match kept {
                 Some(PointBy::ThreePlanes(planes)) => Some(planes.clone()),
@@ -773,6 +790,7 @@ fn point_by(
                 |[first, second, third]| Ok([plane(first)?, plane(second)?, plane(third)?]),
             )?)
         }
+
         PointWay::Along => {
             let kept = match kept {
                 Some(PointBy::Along(station)) => Some(station.as_ref()),
@@ -791,6 +809,7 @@ fn point_by(
             };
             PointBy::Along(Box::new(station))
         }
+
         PointWay::Middle => {
             let kept = match kept {
                 Some(by @ PointBy::EdgeMiddle { .. }) => Some(by.clone()),
@@ -812,6 +831,7 @@ fn point_by(
                 })
             })?
         }
+
         PointWay::Centre => {
             let kept = match kept {
                 Some(by @ PointBy::FaceCentre { .. }) => Some(by.clone()),
@@ -825,6 +845,7 @@ fn point_by(
                 })
             })?
         }
+
         PointWay::Midway => {
             let kept = match kept {
                 Some(PointBy::Midway(first, second)) => Some((first.clone(), second.clone())),
@@ -842,6 +863,7 @@ fn point_by(
             }
             PointBy::Midway(first, second)
         }
+
         PointWay::At => return Err(FeatureError::Missing { field: "at" }.into()),
     })
 }
@@ -919,6 +941,7 @@ pub fn datum_point_built(
             };
             Datum::Point(placed_point(session, &asked, offset, kept)?)
         }
+
         (_, kept) => {
             let kept = match kept {
                 Some(Datum::PointBy(by)) => Some(by),

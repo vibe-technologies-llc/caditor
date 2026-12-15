@@ -219,6 +219,7 @@ impl Pcurve {
         if let Some(first) = samples.first_mut() {
             first.uv = start;
         }
+
         if let Some(last) = samples.last_mut() {
             last.uv = end;
         }
@@ -297,6 +298,7 @@ pub(crate) fn fit(
             uv: surface.project(curve.point(parameter), hint),
         });
     }
+
     for parameter in parameters {
         let Some(from) = samples.last().copied() else {
             break;
@@ -304,6 +306,7 @@ pub(crate) fn fit(
 
         follow(surface, curve, from, parameter, &mut samples)?;
     }
+
     settle_pole_ends(surface, &mut samples);
 
     let tolerance = shape_tolerance(curve, interval);
@@ -458,6 +461,7 @@ fn follow(
 
     while let Some((parameter, depth)) = pending.pop() {
         interrupt::check()?;
+
         if samples.len() + pending.len() >= MAX_PCURVE_SAMPLES {
             return Err(PcurveError::TooComplex(MAX_PCURVE_SAMPLES));
         }
@@ -475,6 +479,7 @@ fn follow(
             pending.push((middle, depth + 1));
             continue;
         }
+
         last = PcurveSample { parameter, uv };
         samples.push(last);
     }
@@ -522,10 +527,12 @@ fn turns_too_far(surface: &Surface, from: Point2, to: Point2) -> bool {
 
 pub(crate) fn settle_pole_ends(surface: &Surface, samples: &mut [PcurveSample]) {
     let count = samples.len();
+
     for (end, neighbour) in [(0, 1), (count.saturating_sub(1), count.saturating_sub(2))] {
         let Some(next_u) = samples.get(neighbour).map(|sample| sample.uv.x) else {
             continue;
         };
+
         if let Some(sample) = samples.get_mut(end)
             && let Some(pole) = surface.pole_at(sample.uv)
         {
@@ -551,8 +558,10 @@ fn refine(
         };
 
         let mut pending = vec![(*start, *end, 0)];
+
         while let Some((low, high, depth)) = pending.pop() {
             interrupt::check()?;
+
             if refined.len() + pending.len() >= MAX_PCURVE_SAMPLES {
                 return Err(PcurveError::TooComplex(MAX_PCURVE_SAMPLES));
             }

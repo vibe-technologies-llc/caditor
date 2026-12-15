@@ -271,6 +271,7 @@ impl TextSettings {
             {
                 *height = model.units().show(Quantity::length(5.0));
             }
+
             self.unit_seeded = true;
         }
 
@@ -311,6 +312,7 @@ impl TextSettings {
                 .map(|_| lettering)
                 .map_err(LetteringProblem::Unusable)
             }
+
             (Some((field, _)), ..) => Err(LetteringProblem::MendFirst { field: *field }),
             (None, None, _) => Err(LetteringProblem::MendFirst {
                 field: TextField::Height,
@@ -386,6 +388,7 @@ pub fn write_into(
                 .map_err(|source| TextingError::Refused { source })?;
             point
         }
+
         TextAnchor::Point(point) => point,
         TextAnchor::Free(at) => sketch
             .try_add_point(at)
@@ -464,6 +467,7 @@ impl Texting {
 
     pub fn leave(&mut self) {
         self.hover = None;
+
         if self.highlight.is_none() && self.editing.is_none() {
             self.shown = None;
         }
@@ -492,6 +496,7 @@ impl Texting {
 
         let fresh =
             matches!(&self.shown, Some((shown, drawn, _)) if *shown == aim && drawn == lettering);
+
         if !fresh {
             let placed = lettering.placed(aim.at());
 
@@ -541,6 +546,7 @@ impl Texting {
         if let Some(text) = self.editing {
             return Some(format!("Editing {}", sketch.entity_label(text)));
         }
+
         if let Some(Err(problem)) = lettering {
             return Some(problem.to_string());
         }

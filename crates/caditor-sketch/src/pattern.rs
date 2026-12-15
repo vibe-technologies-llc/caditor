@@ -178,6 +178,7 @@ impl fmt::Display for PatternCopy {
         match self {
             Self::Steps(steps) => match steps.as_slice() {
                 [step] => write!(formatter, "copy {step}"),
+
                 _ => {
                     let listed: Vec<String> = steps.iter().map(i64::to_string).collect();
                     write!(formatter, "copy ({})", listed.join(", "))
@@ -312,6 +313,7 @@ impl Motion {
     fn apply(self, point: Point2) -> Point2 {
         match self {
             Self::Shift(offset) => point + offset,
+
             Self::Turn { centre, radians } => {
                 centre + Vector2::from_angle(radians).rotate(point - centre)
             }
@@ -607,6 +609,7 @@ impl Sketch {
         if !spacing.value.is_finite() {
             return Err(PatternError::NotFinite);
         }
+
         if spacing.value.abs() <= AXIS_TOLERANCE {
             return Err(match distribution {
                 Distribution::Spacing => PatternError::ZeroSpacing,
@@ -630,8 +633,10 @@ impl Sketch {
                 if !angle.value.is_finite() {
                     return Err(PatternError::NotFinite);
                 }
+
                 return Ok(Vector2::from_angle(angle.value.to_radians()));
             }
+
             Heading::Along { line, square } => (*line, *square),
         };
         let not_a_line = || PatternError::NotALine {
@@ -664,6 +669,7 @@ impl Sketch {
                     }
                     run.normalize()
                 }
+
                 _ => return Err(not_a_line()),
             },
         };
@@ -797,15 +803,19 @@ impl Sketch {
                 let copy = EntityId::from_raw(self.next_id());
 
                 self.insert_entity(copy, image)?;
+
                 if self.is_construction(*curve) {
                     self.set_construction(copy, true)?;
                 }
+
                 if round {
                     equal.push((*curve, copy));
                 }
+
                 curve_images.insert(*curve, copy);
                 copies.push(copy);
             }
+
             curve_maps.push(curve_images);
 
             let lone = plan
@@ -824,9 +834,11 @@ impl Sketch {
             None => self.tie_shifts(plan, &maps, &implied)?,
             Some(centre) => self.tie_turns(plan, &maps, &implied, centre)?,
         }
+
         for (original, copy) in equal {
             self.add_constraint(Constraint::Equal(original, copy))?;
         }
+
         for curve_images in &curve_maps {
             self.copy_handles(curve_images)?;
         }
@@ -843,6 +855,7 @@ impl Sketch {
                         implied.entry(end).or_default().push(at - center);
                     }
                 }
+
                 Some(&Entity::EllipticalArc { start, end, .. }) => {
                     let Some(ellipse) = self.ellipse(*curve) else {
                         continue;
@@ -861,6 +874,7 @@ impl Sketch {
                     let axis = ellipse.axis();
                     let major = ellipse.major_radius();
                     let minor = ellipse.minor_radius;
+
                     for point in ends
                         .into_iter()
                         .filter(|point| Some(*point) != minor_setter)
@@ -875,6 +889,7 @@ impl Sketch {
                         implied.entry(point).or_default().push(gradient);
                     }
                 }
+
                 _ => {}
             }
         }
@@ -889,6 +904,7 @@ impl Sketch {
     ) -> Result<(), SketchError> {
         for (instance, map) in plan.instances.iter().zip(maps) {
             let previous = instance.from.and_then(|index| maps.get(index));
+
             for point in &plan.points {
                 let (Some(&earlier), Some(&later)) = (
                     previous.map_or(Some(point), |map| map.get(point)),
@@ -909,6 +925,7 @@ impl Sketch {
                     Step::Turn(_) => continue,
                 };
                 let kept = kept_rows(implied.get(point), directions);
+
                 for (index, constraint) in ties.into_iter().enumerate() {
                     if kept.contains(&index) {
                         self.add_constraint(constraint)?;
@@ -960,6 +977,7 @@ impl Sketch {
                 continue;
             };
             let previous = instance.from.and_then(|index| maps.get(index));
+
             for point in &plan.points {
                 let (Some(&earlier), Some(&later)) = (
                     previous.map_or(Some(point), |map| map.get(point)),
@@ -983,6 +1001,7 @@ impl Sketch {
                 if kept.contains(&0) {
                     self.add_constraint(Constraint::Equal(from, to))?;
                 }
+
                 if kept.contains(&1) {
                     self.add_constraint(Constraint::Angle {
                         from,
@@ -1011,6 +1030,7 @@ impl Sketch {
 fn kept_rows(implied: Option<&Vec<Vector2>>, directions: [Vector2; 2]) -> Vec<usize> {
     match implied.map(Vec::as_slice) {
         None | Some([]) => vec![0, 1],
+
         Some([gradient]) => {
             let independence = |direction: Vector2| gradient.perp_dot(direction).abs();
             let best = if independence(directions[0]) >= independence(directions[1]) {
@@ -1020,6 +1040,7 @@ fn kept_rows(implied: Option<&Vec<Vector2>>, directions: [Vector2; 2]) -> Vec<us
             };
             vec![best]
         }
+
         Some(_) => Vec::new(),
     }
 }
@@ -1081,6 +1102,7 @@ fn rectangular_instances(
 
     for (at, offset) in offsets.iter().enumerate() {
         let lands_on = |other: &Vector2| offset.distance(*other) <= TOLERANCE * reach;
+
         if lands_on(&Vector2::ZERO) || offsets.iter().skip(at + 1).any(lands_on) {
             return Err(PatternError::OverlappingCopies);
         }
@@ -1092,6 +1114,7 @@ fn rectangular_instances(
         if copy.is_original() {
             return Err(PatternError::OriginalStays);
         }
+
         if !pattern.has_copy(steps) {
             return Err(PatternError::NoSuchCopy { copy });
         }
@@ -1177,6 +1200,7 @@ impl<'a> Tree<'a> {
             let before = waiting.len();
 
             waiting.retain(|slot| !tree.tie_along_one(slot));
+
             if waiting.len() < before {
                 continue;
             }
@@ -1316,19 +1340,23 @@ fn circular_instances(centre: Point2, pattern: &CircularPattern) -> Result<Laid,
                 Expression::Number(pattern.count as f64),
             ),
         ),
+
         Spread::Total(total) => {
             if !total.value.is_finite() {
                 return Err(PatternError::NotFinite);
             }
+
             if total.value == 0.0 || total.value.abs() >= FULL_TURN_DEGREES {
                 return Err(PatternError::SpreadOutsideTurn);
             }
             spread_step(pattern.count, total)
         }
+
         Spread::Symmetric(each) => {
             if !each.value.is_finite() {
                 return Err(PatternError::NotFinite);
             }
+
             if each.value == 0.0 || each.value.abs() >= HALF_TURN_DEGREES {
                 return Err(PatternError::SymmetricSpreadOutsideHalfTurn);
             }
@@ -1341,6 +1369,7 @@ fn circular_instances(centre: Point2, pattern: &CircularPattern) -> Result<Laid,
         if *turn == 0 {
             return Err(PatternError::OriginalStays);
         }
+
         if !pattern.has_turn(*turn) {
             return Err(PatternError::NoSuchCopy {
                 copy: PatternCopy::Turn(*turn),
@@ -1418,6 +1447,7 @@ fn spread_step(count: usize, spread: &Dimensioned) -> (f64, Expression) {
 fn tie_directions(course: &Course) -> [Vector2; 2] {
     match course.heading {
         Heading::Angle(_) => [Vector2::X, Vector2::Y],
+
         Heading::Along { .. } => {
             let unit = course.vector.normalize_or_zero();
             [unit, unit.perp()]
@@ -1428,6 +1458,7 @@ fn tie_directions(course: &Course) -> [Vector2; 2] {
 fn shift_constraints(course: &Course, earlier: EntityId, later: EntityId) -> Vec<Constraint> {
     let angle = match &course.heading {
         Heading::Angle(angle) => angle,
+
         Heading::Along { line, square } => {
             return vec![
                 Constraint::Distance {

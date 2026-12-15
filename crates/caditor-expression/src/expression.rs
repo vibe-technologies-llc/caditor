@@ -350,6 +350,7 @@ fn mismatch_message(operation: Operation, left: Dimension, right: Dimension) -> 
         Operation::Add => format!("{right} cannot be added to {left}"),
         Operation::Subtract => format!("{right} cannot be subtracted from {left}"),
         Operation::Compare => format!("{left} cannot be compared with {right}"),
+
         Operation::Pair(function) => {
             format!("{function} needs values of the same kind, not {left} and {right}")
         }
@@ -404,6 +405,7 @@ impl Expression {
             Self::Number(_) | Self::Measure(..) | Self::Constant(_) | Self::Parameter(_) => 0,
             Self::Negate(inner) | Self::WithUnit(inner, ..) => node + inner.heap_size(),
             Self::Binary(_, left, right) => 2 * node + left.heap_size() + right.heap_size(),
+
             Self::Call(_, arguments) => {
                 arguments.len() * node + arguments.iter().map(Self::heap_size).sum::<usize>()
             }
@@ -448,18 +450,22 @@ impl Expression {
                     *self = replacement;
                 }
             }
+
             Self::Negate(inner) | Self::WithUnit(inner, ..) => {
                 inner.replace_parameters(replacement_of);
             }
+
             Self::Binary(_, left, right) => {
                 left.replace_parameters(replacement_of);
                 right.replace_parameters(replacement_of);
             }
+
             Self::Call(_, arguments) => {
                 for argument in arguments {
                     argument.replace_parameters(replacement_of);
                 }
             }
+
             Self::Number(_) | Self::Measure(..) | Self::Constant(_) => {}
         }
     }
@@ -469,16 +475,20 @@ impl Expression {
             Self::Parameter(id) => {
                 found.insert(*id);
             }
+
             Self::Negate(inner) | Self::WithUnit(inner, ..) => inner.collect_parameters(found),
+
             Self::Binary(_, left, right) => {
                 left.collect_parameters(found);
                 right.collect_parameters(found);
             }
+
             Self::Call(_, arguments) => {
                 for argument in arguments {
                     argument.collect_parameters(found);
                 }
             }
+
             Self::Number(_) | Self::Measure(..) | Self::Constant(_) => {}
         }
     }
@@ -543,6 +553,7 @@ impl Expression {
                         first_operand: operands.len(),
                     };
                 }
+
                 Step::Done(result) => {
                     let value = finite(result?)?;
 
@@ -595,6 +606,7 @@ impl Expression {
                 [_] => Step::Descend(right),
                 [left, right, ..] => Step::Done(binary(*operator, *left, *right)),
             },
+
             Self::Call(Function::If, arguments) => {
                 let [condition, chosen, otherwise] = arguments.as_slice() else {
                     return Step::Done(Err(EvalError::WrongArgumentCount {
@@ -611,6 +623,7 @@ impl Expression {
                     [_, value, ..] => Step::Done(Ok(*value)),
                 }
             }
+
             Self::Call(function @ (Function::And | Function::Or), arguments) => {
                 let deciding = *function == Function::Or;
 
@@ -619,6 +632,7 @@ impl Expression {
                         Ok(value) if (value != 0.0) == deciding => {
                             return Step::Done(Ok(truth(deciding)));
                         }
+
                         Ok(_) => {}
                         Err(error) => return Step::Done(Err(error)),
                     }
@@ -628,6 +642,7 @@ impl Expression {
                     None => Step::Done(Ok(truth(!deciding))),
                 }
             }
+
             Self::Call(function, arguments) => match arguments.get(gathered.len()) {
                 Some(next) => Step::Descend(next),
                 None => Step::Done(call(*function, gathered)),
@@ -677,13 +692,16 @@ impl Expression {
             deepest = deepest.max(depth);
             match expression {
                 Self::Negate(inner) | Self::WithUnit(inner, ..) => pending.push((inner, depth + 1)),
+
                 Self::Binary(_, left, right) => {
                     pending.push((left, depth + 1));
                     pending.push((right, depth + 1));
                 }
+
                 Self::Call(_, arguments) => {
                     pending.extend(arguments.iter().map(|argument| (argument, depth + 1)));
                 }
+
                 Self::Number(_) | Self::Measure(..) | Self::Constant(_) | Self::Parameter(_) => {}
             }
         }
@@ -695,6 +713,7 @@ impl Expression {
             Self::Number(value) | Self::Measure(value, _) if value.is_sign_negative() => {
                 Precedence::Negation
             }
+
             Self::Number(_)
             | Self::Measure(..)
             | Self::Constant(_)
@@ -713,13 +732,16 @@ impl Expression {
     fn write(&self, text: &mut String, style: &Style<'_>) {
         match self {
             Self::Number(value) => text.push_str(&(style.number)(*value)),
+
             Self::Measure(value, unit) => {
                 text.push_str(&(style.number)(*value));
                 text.push(' ');
                 text.push_str(unit.symbol());
             }
+
             Self::Constant(constant) => text.push_str(constant.name()),
             Self::Parameter(id) => (style.reference)(*id, text),
+
             Self::WithUnit(inner, unit, exponent) => {
                 let bare = matches!(
                     **inner,
@@ -733,16 +755,19 @@ impl Expression {
                     1 => {}
                     2 => text.push('²'),
                     3 => text.push('³'),
+
                     other => {
                         text.push('^');
                         text.push_str(&other.to_string());
                     }
                 }
             }
+
             Self::Negate(inner) => {
                 text.push('-');
                 inner.write_wrapped(text, style, inner.precedence() < Precedence::Negation);
             }
+
             Self::Binary(operator, left, right) => {
                 let own = operator.precedence();
                 let (left_parens, right_parens) = match operator {
@@ -750,12 +775,14 @@ impl Expression {
                         left.precedence() <= Precedence::Power || left.ends_in_unit(),
                         right.precedence() < Precedence::Negation,
                     ),
+
                     BinaryOperator::Add
                     | BinaryOperator::Subtract
                     | BinaryOperator::Multiply
                     | BinaryOperator::Divide => {
                         (left.precedence() < own, right.precedence() <= own)
                     }
+
                     BinaryOperator::Less
                     | BinaryOperator::LessOrEqual
                     | BinaryOperator::Greater
@@ -770,15 +797,19 @@ impl Expression {
                 text.push_str(operator.symbol());
                 right.write_wrapped(text, style, right_parens);
             }
+
             Self::Call(function, arguments) => {
                 text.push_str(function.name());
                 text.push('(');
+
                 for (index, argument) in arguments.iter().enumerate() {
                     if index > 0 {
                         text.push_str(", ");
                     }
+
                     argument.write(text, style);
                 }
+
                 text.push(')');
             }
         }
@@ -867,6 +898,7 @@ fn binary(
                 .times(right.dimension)
                 .ok_or(EvalError::TooComplex)?,
         )),
+
         BinaryOperator::Divide => {
             if right.value == 0.0 {
                 return Err(EvalError::DivisionByZero);
@@ -878,7 +910,9 @@ fn binary(
                     .ok_or(EvalError::TooComplex)?,
             ))
         }
+
         BinaryOperator::Power => power(left, right),
+
         BinaryOperator::Less
         | BinaryOperator::LessOrEqual
         | BinaryOperator::Greater
@@ -909,13 +943,16 @@ fn power(base: Quantity, exponent: Quantity) -> Result<Quantity, EvalError> {
             found: exponent.dimension,
         });
     }
+
     if base.value == 0.0 && exponent.value < 0.0 {
         return Err(EvalError::DivisionByZero);
     }
+
     if base.dimension.is_plain() {
         if base.value < 0.0 && exponent.value.fract() != 0.0 {
             return Err(EvalError::NegativeBase);
         }
+
         return Ok(Quantity::plain(base.value.powf(exponent.value)));
     }
 
@@ -926,6 +963,7 @@ fn power(base: Quantity, exponent: Quantity) -> Result<Quantity, EvalError> {
     if exponent.value.fract() == 0.0 && !whole {
         return Err(EvalError::TooComplex);
     }
+
     if !whole {
         return Err(EvalError::FractionalPower {
             base: base.dimension,
@@ -965,6 +1003,7 @@ fn call(function: Function, arguments: &[Quantity]) -> Result<Quantity, EvalErro
             }
             Ok(Quantity::new(first.value.sqrt(), dimension))
         }
+
         Function::Cbrt => {
             let dimension = first.dimension.cube_root().ok_or(EvalError::UnitlessRoot {
                 function,
@@ -972,7 +1011,9 @@ fn call(function: Function, arguments: &[Quantity]) -> Result<Quantity, EvalErro
             })?;
             Ok(Quantity::new(first.value.cbrt(), dimension))
         }
+
         Function::Abs => keep_dimension(first.value.abs()),
+
         Function::Floor | Function::Ceil | Function::Round | Function::Trunc => {
             let round = |value: f64| match function {
                 Function::Floor => value.floor(),
@@ -992,9 +1033,11 @@ fn call(function: Function, arguments: &[Quantity]) -> Result<Quantity, EvalErro
                         dimension,
                     ))
                 }
+
                 None => keep_dimension(round(snapped(first.value))),
             }
         }
+
         Function::Mod => {
             let divisor = *arguments
                 .get(1)
@@ -1015,6 +1058,7 @@ fn call(function: Function, arguments: &[Quantity]) -> Result<Quantity, EvalErro
             };
             Ok(Quantity::new(remainder, dimension))
         }
+
         Function::Hypot => {
             let other = *arguments
                 .get(1)
@@ -1022,7 +1066,9 @@ fn call(function: Function, arguments: &[Quantity]) -> Result<Quantity, EvalErro
             let dimension = unify(Operation::Pair(function), first, other)?;
             Ok(Quantity::new(first.value.hypot(other.value), dimension))
         }
+
         Function::Exp => Ok(Quantity::plain(plain_number(function, first)?.exp())),
+
         Function::Ln | Function::Log10 | Function::Log2 => {
             let value = plain_number(function, first)?;
 
@@ -1035,6 +1081,7 @@ fn call(function: Function, arguments: &[Quantity]) -> Result<Quantity, EvalErro
                 _ => value.ln(),
             }))
         }
+
         Function::Not => Ok(truth(plain_number(function, first)? == 0.0)),
         Function::Sign => Ok(Quantity::plain(if first.value > 0.0 {
             1.0
@@ -1043,6 +1090,7 @@ fn call(function: Function, arguments: &[Quantity]) -> Result<Quantity, EvalErro
         } else {
             0.0
         })),
+
         Function::Clamp => {
             let (Some(low), Some(high)) = (arguments.get(1), arguments.get(2)) else {
                 return Err(EvalError::WrongArgumentCount { function });
@@ -1063,12 +1111,15 @@ fn call(function: Function, arguments: &[Quantity]) -> Result<Quantity, EvalErro
                 dimension,
             ))
         }
+
         Function::If | Function::And | Function::Or => {
             Err(EvalError::WrongArgumentCount { function })
         }
+
         Function::Min | Function::Max => extreme(function, first, arguments),
         Function::Sin => Ok(Quantity::plain(radians(function, first)?.sin())),
         Function::Cos => Ok(Quantity::plain(radians(function, first)?.cos())),
+
         Function::Tan => {
             let angle = radians(function, first)?;
 
@@ -1077,6 +1128,7 @@ fn call(function: Function, arguments: &[Quantity]) -> Result<Quantity, EvalErro
             }
             Ok(Quantity::plain(angle.tan()))
         }
+
         Function::Asin | Function::Acos => {
             let value = plain_number(function, first)?;
 
@@ -1091,15 +1143,18 @@ fn call(function: Function, arguments: &[Quantity]) -> Result<Quantity, EvalErro
             };
             Ok(Quantity::angle(angle.to_degrees()))
         }
+
         Function::Atan => Ok(Quantity::angle(
             plain_number(function, first)?.atan().to_degrees(),
         )),
+
         Function::Atan2 => {
             let x = *arguments
                 .get(1)
                 .ok_or(EvalError::WrongArgumentCount { function })?;
 
             unify(Operation::Pair(function), first, x)?;
+
             if first.value == 0.0 && x.value == 0.0 {
                 return Err(EvalError::OutOfDomain { function });
             }

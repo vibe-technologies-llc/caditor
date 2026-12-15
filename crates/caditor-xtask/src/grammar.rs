@@ -106,6 +106,7 @@ pub fn parsed(words: impl IntoIterator<Item = String>) -> Result<Asked, Error> {
                 flags.passed_on.extend(words.by_ref());
                 break;
             }
+
             "--check" => flags.check = true,
             "--windows" => flags.windows = true,
             "--changed" => flags.changed = true,

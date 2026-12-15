@@ -38,6 +38,7 @@ fn side_words(side: ThreadSide) -> &'static str {
 pub fn form_hover(form: ThreadForm) -> &'static str {
     match form {
         ThreadForm::Modelled => "Cut the helical groove into the body, for printing or machining",
+
         ThreadForm::Cosmetic => {
             "Only draw the thread and name it in the exports; faster to recompute"
         }
@@ -89,6 +90,7 @@ impl Panel<'_> {
                 Resolution::One(face) => {
                     bodies::describe_face_id(self.model.document(), body, face)
                 }
+
                 Resolution::Pieces(pieces) => match pieces.first() {
                     Some(face) => format!(
                         "{}, split into {} pieces",
@@ -122,10 +124,12 @@ impl Panel<'_> {
             } else {
                 ui.label(text);
             }
+
             feature_fields::reference_picker(ui, model, picker, &mut picked);
         });
         self.actions.extend(picked);
         ui.end_row();
+
         if let Some(side) = self.side() {
             widgets::caption(ui, "Side");
             ui.label(widgets::muted(side_words(side), ui));
@@ -157,6 +161,7 @@ impl Panel<'_> {
         let chosen = feature_fields::segmented_row(ui, FORM, &self.feature.name, segments);
 
         self.actions.extend(chosen);
+
         if self.thread.form == ThreadForm::Modelled && self.model.threads_shown_cosmetic() {
             feature_fields::description_row(ui, SHOWN_COSMETIC);
         }
@@ -249,6 +254,7 @@ impl Panel<'_> {
         if offered.len() < 2 && offered.contains(&self.thread.class) {
             return;
         }
+
         widgets::caption(ui, "Class");
 
         let current = self.thread.class;
@@ -358,6 +364,7 @@ impl Panel<'_> {
             });
 
         self.actions.extend(drafting.into_actions(self.id()));
+
         if let Some(reversed) =
             feature_fields::reverse_row(ui, START_FROM_OTHER_END, self.thread.reversed)
         {

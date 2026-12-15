@@ -135,18 +135,22 @@ pub fn show(
 
                 wrapped(ui, widgets::muted(about, ui));
                 ui.add_space(SPACE_S);
+
                 if let Some(note) = editing.and_then(|gear| followers(context.sketch, gear)) {
                     wrapped(ui, widgets::muted(note, ui));
                     ui.add_space(SPACE_S);
                 }
+
                 if editing.is_none() {
                     kinds(ui, settings);
                     ui.add_space(SPACE_S);
                 }
+
                 fields(ui, context.model, settings, &evaluation.problems);
                 ui.add_space(SPACE_M);
                 match &evaluation.part {
                     Ok(part) => circles(ui, part, context.model.units()),
+
                     Err(problem) => {
                         widgets::callout(ui, Tone::Error, |ui| wrapped(ui, problem.to_string()));
                     }
@@ -159,8 +163,10 @@ pub fn show(
     if panel.closed {
         actions.push(Action::Editing(EditingCommand::SetTool(Tool::Select)));
     }
+
     match (panel.inner, &evaluation.part, editing) {
         (Some(Pressed::NewGear), ..) => settings.stop_editing(),
+
         (Some(Pressed::Primary), Ok(Part::Gear(spur)), Some(gear)) => {
             actions.push(applied(gearing::update(
                 context.model,
@@ -169,6 +175,7 @@ pub fn show(
                 spur,
             )));
         }
+
         (Some(Pressed::Primary), Ok(Part::Sprocket(sprocket)), Some(gear)) => {
             actions.push(applied(gearing::update_sprocket(
                 context.model,
@@ -177,6 +184,7 @@ pub fn show(
                 sprocket,
             )));
         }
+
         (Some(Pressed::Primary), Ok(Part::Pair(pair)), Some(gear)) => {
             actions.push(applied(gearing::update_meshing(
                 context.model,
@@ -185,6 +193,7 @@ pub fn show(
                 pair,
             )));
         }
+
         (Some(Pressed::Primary), Ok(part), None) => {
             let centre = GearCentre::Point(centre.unwrap_or(EntityId::ORIGIN));
 
@@ -195,6 +204,7 @@ pub fn show(
                 centre,
             )));
         }
+
         (Some(Pressed::Primary), ..) | (None, ..) => {}
     }
     actions
@@ -231,6 +241,7 @@ fn kinds(ui: &mut Ui, settings: &mut GearSettings) {
         .iter()
         .position(|kind| *kind == settings.kind())
         .unwrap_or_default();
+
     if let Some(kind) =
         widgets::segmented(ui, &choices, chosen).and_then(|index| GearKind::ALL.get(index).copied())
     {
@@ -251,6 +262,7 @@ fn fields(
         if kind == GearKind::Sprocket {
             widgets::property(ui, CHAIN, |ui| chain(ui, settings, unit));
         }
+
         for field in kind.fields() {
             let field = *field;
             let value = LiveValue {
@@ -282,11 +294,13 @@ fn chain(ui: &mut Ui, settings: &mut GearSettings, unit: Units) {
         .show(ui, |ui| {
             for size in ChainSize::ALL {
                 let label = gearing::chain_label(size, unit);
+
                 if widgets::menu_option(ui, size == current, &label).clicked() {
                     chosen = Some(size);
                 }
             }
         });
+
     if let Some(size) = chosen {
         settings.set_chain(size);
     }
@@ -306,6 +320,7 @@ fn circles(ui: &mut Ui, part: &Part, unit: Units) {
                 ("Base diameter", 2.0 * circles.base),
             ]
         }
+
         Part::Pair(pair) => {
             let first = pair.placing.driver.circles();
             let second = pair.placing.partner().circles();
@@ -317,6 +332,7 @@ fn circles(ui: &mut Ui, part: &Part, unit: Units) {
                 ("Meshing tip diameter", 2.0 * second.tip),
             ]
         }
+
         Part::Sprocket(sprocket) => {
             let circles = sprocket.values.circles();
             vec![

@@ -61,9 +61,11 @@ impl FramePart {
             Self::Origin => {
                 "Stand its origin at the selected corner, centre, sketch point or datum point"
             }
+
             Self::XAxis => {
                 "Run its X axis along the selected axis, straight edge, round face or sketch line"
             }
+
             Self::Plane => "Lay its XY plane along the selected plane or flat face",
         }
     }
@@ -73,9 +75,11 @@ impl FramePart {
             Self::Origin => {
                 "Select a corner, round edge, sketch point or datum point made before it"
             }
+
             Self::XAxis => {
                 "Select an axis, straight edge, round face or sketch line made before it"
             }
+
             Self::Plane => "Select a plane or flat face made before it",
         }
     }
@@ -200,9 +204,11 @@ impl Chooser<'_> {
                 })),
                 None => Err(DatumError::NoBasePlane),
             },
+
             Datum::PlaneThrough(_) if self.selection.is_empty() => {
                 Err(DatumError::NoPlaneThroughSelection)
             }
+
             Datum::PlaneThrough(held) => {
                 let chosen =
                     datum_tools::plane_from_selection(self.model, self.selection, self.index)?;
@@ -211,6 +217,7 @@ impl Chooser<'_> {
                     chosen => Ok(chosen),
                 }
             }
+
             Datum::Axis(axis) => {
                 match datum_tools::axis_from_selection(self.model, self.selection, self.index) {
                     Ok(chosen) if &chosen == axis => Err(DatumError::AlreadyFollowsSelection),
@@ -218,14 +225,17 @@ impl Chooser<'_> {
                     Err(reason) => Err(reason.into()),
                 }
             }
+
             Datum::Point(_) | Datum::PointBy(_) if self.selection.is_empty() => {
                 Err(DatumError::NoPointSelected)
             }
+
             Datum::Point(point) => {
                 match datum_tools::point_from_selection(self.model, self.selection, self.index)? {
                     Datum::Point(chosen) if chosen.base == point.base => {
                         Err(DatumError::AlreadySitsAtSelection)
                     }
+
                     Datum::Point(chosen) => Ok(Datum::Point(DatumPoint {
                         base: chosen.base,
                         offset: point.offset.clone(),
@@ -233,6 +243,7 @@ impl Chooser<'_> {
                     chosen => Ok(chosen),
                 }
             }
+
             Datum::PointBy(held) => {
                 let chosen =
                     datum_tools::point_from_selection(self.model, self.selection, self.index)?;
@@ -241,6 +252,7 @@ impl Chooser<'_> {
                     chosen => Ok(chosen),
                 }
             }
+
             Datum::Frame(held) => {
                 match datum_tools::frame_from_selection(self.model, self.selection, self.index)? {
                     Datum::Frame(chosen) => Ok(Datum::Frame(Box::new(DatumFrame {
@@ -266,12 +278,14 @@ impl Chooser<'_> {
                     .ok_or(DatumError::FramePartMissing { part })?;
                 std::mem::replace(&mut changed.origin, origin) == changed.origin
             }
+
             FramePart::XAxis => {
                 let axis = self
                     .only_axis()?
                     .ok_or(DatumError::FramePartMissing { part })?;
                 std::mem::replace(&mut changed.x_axis, axis) == changed.x_axis
             }
+
             FramePart::Plane => {
                 let plane = self
                     .only_plane()?
@@ -294,6 +308,7 @@ impl Chooser<'_> {
             Some(axis) if plane.rotation.as_ref().map(|rotation| &rotation.axis) == Some(&axis) => {
                 Err(DatumError::AlreadyTurnsAboutSelection)
             }
+
             Some(axis) => Ok(Datum::Plane(DatumPlane {
                 rotation: Some(PlaneRotation {
                     axis,
@@ -337,6 +352,7 @@ fn keeping_plane_mode(held: &PlaneThrough, chosen: Datum) -> Datum {
             face,
             toward,
         }))),
+
         (
             PlaneThrough::SquareToCurve(held),
             Datum::PlaneThrough(PlaneThrough::SquareToCurve(mut chosen)),
@@ -344,6 +360,7 @@ fn keeping_plane_mode(held: &PlaneThrough, chosen: Datum) -> Datum {
             chosen.distance = held.distance.clone();
             Datum::PlaneThrough(PlaneThrough::SquareToCurve(chosen))
         }
+
         (_, chosen) => chosen,
     }
 }
@@ -354,6 +371,7 @@ fn keeping_point_mode(held: &PointBy, chosen: Datum) -> Datum {
             chosen.distance = held.distance.clone();
             Datum::PointBy(PointBy::Along(chosen))
         }
+
         (_, chosen) => chosen,
     }
 }
@@ -521,6 +539,7 @@ impl Panel<'_> {
             remove,
             self.actions,
         );
+
         if removed {
             let change = self.change(Datum::Plane(DatumPlane {
                 rotation: None,
@@ -535,6 +554,7 @@ impl Panel<'_> {
         feature_fields::description_row(ui, PLANE_DESCRIPTION);
         self.base_row(ui, plane);
         self.rotation_row(ui, plane);
+
         if let Some(rotation) = &plane.rotation {
             self.expression(
                 ui,
@@ -553,6 +573,7 @@ impl Panel<'_> {
                 },
             );
         }
+
         self.expression(
             ui,
             "Offset",
@@ -681,6 +702,7 @@ impl Panel<'_> {
                 2,
             ),
             PlaneThrough::TangentAt(_) => return,
+
             PlaneThrough::SquareToCurve(station) => {
                 self.station_row(ui, station, |distance| {
                     Datum::PlaneThrough(PlaneThrough::SquareToCurve(Box::new(CurveStation {
@@ -690,6 +712,7 @@ impl Panel<'_> {
                 });
                 return;
             }
+
             PlaneThrough::Points(_) | PlaneThrough::Midway(..) | PlaneThrough::Lines(..) => {
                 return;
             }
@@ -720,6 +743,7 @@ impl Panel<'_> {
         let switched = match (chosen, &axis) {
             (Some(0), _) => PlaneThrough::AxisAndPoint(axis, point),
             (Some(1), _) => PlaneThrough::NormalTo(axis, point),
+
             (Some(_), AxisReference::Face { body, face }) => {
                 let tangent = Box::new(FaceTangent {
                     body: *body,
@@ -731,6 +755,7 @@ impl Panel<'_> {
                     false => PlaneThrough::TangentAt(tangent),
                 }
             }
+
             _ => return,
         };
         let change = self.change(Datum::PlaneThrough(switched));
@@ -847,6 +872,7 @@ impl Panel<'_> {
                     })))
                 });
             }
+
             PointBy::EdgeMiddle { body, edge } => self.edge_mode_row(ui, *body, edge, 2),
             PointBy::LinesCross(..)
             | PointBy::AxisAndPlane(..)
@@ -882,6 +908,7 @@ impl Panel<'_> {
                 self.frame_plane_row(ui, frame, picker);
                 continue;
             }
+
             feature_fields::reference_row(
                 ui,
                 self.model,
@@ -892,6 +919,7 @@ impl Panel<'_> {
                 self.actions,
             );
         }
+
         if let Some(reverse_x) = feature_fields::reverse_row(ui, REVERSE_X, frame.reverse_x) {
             let change = self.change(Datum::Frame(Box::new(DatumFrame {
                 reverse_x,
@@ -900,6 +928,7 @@ impl Panel<'_> {
 
             self.apply(change);
         }
+
         if let Some(reverse_z) = feature_fields::reverse_row(ui, REVERSE_Z, frame.reverse_z) {
             let change = self.change(Datum::Frame(Box::new(DatumFrame {
                 reverse_z,
@@ -947,9 +976,11 @@ impl Panel<'_> {
             &Datum::Point(point.clone()),
             "Sit at the selected corner, round edge's centre, sketch point or datum point",
         );
+
         if let PointReference::Centre { body, edge } = &point.base {
             self.edge_mode_row(ui, *body, edge, 0);
         }
+
         for (index, (caption, salt)) in OFFSET_AXES.into_iter().enumerate() {
             let Some(offset) = point.offset.get(index) else {
                 continue;
@@ -1001,9 +1032,11 @@ fn describe_through(document: &Document, through: &PlaneThrough) -> String {
             describe_origin(document, tangent.face.origin()),
             describe_point(document, &tangent.toward)
         ),
+
         PlaneThrough::SquareToCurve(station) => {
             format!("Square to {}", describe_curve(document, station))
         }
+
         PlaneThrough::Lines(first, second) => format!(
             "Through {} and {}",
             describe_axis(document, first),
@@ -1042,9 +1075,11 @@ fn describe_point_by(document: &Document, by: &PointBy) -> String {
             "The middle of an edge of {}",
             feature_name_of(document, *body)
         ),
+
         PointBy::FaceCentre { face, .. } => {
             format!("The centre of {}", describe_origin(document, face.origin()))
         }
+
         PointBy::Midway(first, second) => {
             format!(
                 "Midway between {}",

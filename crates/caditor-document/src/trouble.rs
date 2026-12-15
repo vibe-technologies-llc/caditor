@@ -32,9 +32,11 @@ impl Adjust {
             Self::MoveThePointOrChangeTheSizes => "Move the point or change the sizes".to_owned(),
             Self::MoveOrResizeABody => "Move or resize a body".to_owned(),
             Self::MoveOrResize { shape } => format!("Move or resize the {shape}"),
+
             Self::ChangeTheSpacingOrTheAngleSlightly => {
                 "Change the spacing or the angle slightly".to_owned()
             }
+
             Self::MoveItsCurves => "Move its curves".to_owned(),
             Self::Move { what } => format!("Move {what}"),
             Self::MoveTheCurveOf { sketch } => format!("Move the curve of {sketch}"),
@@ -93,6 +95,7 @@ impl Trouble {
                 "{adjust} so the faces there line up exactly or stay clearly apart; faces a few \
                  micrometres apart count as neither."
             ),
+
             _ => {
                 format!(
                     "{adjust} slightly; faces or edges that touch or nearly touch can cause this."
@@ -114,9 +117,11 @@ impl Trouble {
                     listed(&self.theirs).unwrap_or_default()
                 ))
             }
+
             (TroubleKind::Intersection, Some(faces)) => {
                 Some(format!("The faces at {faces} could not be intersected."))
             }
+
             (TroubleKind::Split, Some(faces)) => Some(format!(
                 "{} could not be divided where the bodies meet.",
                 capitalized(&faces)
@@ -124,9 +129,11 @@ impl Trouble {
             (TroubleKind::Ambiguous, Some(faces)) => Some(format!(
                 "Where the bodies touch at {faces}, it cannot be told which side is inside."
             )),
+
             (TroubleKind::Ambiguous, None) => {
                 Some("Where the bodies touch, it cannot be told which side is inside.".to_owned())
             }
+
             (TroubleKind::Open, Some(faces)) => Some(format!(
                 "The faces of the result would not close up at {faces}."
             )),
@@ -166,6 +173,7 @@ pub(crate) fn boolean_trouble(
                 document,
                 solid.face(*face).and_then(|face| face.origin()),
             ));
+
             if !names.contains(&name) {
                 names.push(name);
             }
@@ -191,6 +199,7 @@ fn listed(names: &[String]) -> Option<String> {
         [] => None,
         [only] => Some(only.clone()),
         [first, second] => Some(format!("{first} and {second}")),
+
         _ => {
             let shown = names.get(..MAX_NAMED_FACES).unwrap_or(names);
             let rest = names.len() - shown.len();

@@ -257,18 +257,21 @@ pub fn resized_length(length: &CoilLength, sizing: CoilSizing, span: CoilSpan) -
                 pitch: kept(length.pitch()).unwrap_or_else(|| pitch.clone()),
             }
         }
+
         (CoilSizing::HeightAndTurns, CoilLength::HeightAndTurns { height, turns }) => {
             CoilLength::HeightAndTurns {
                 height: kept(length.height()).unwrap_or_else(|| height.clone()),
                 turns: kept(length.turns()).unwrap_or_else(|| turns.clone()),
             }
         }
+
         (CoilSizing::HeightAndPitch, CoilLength::HeightAndPitch { height, pitch }) => {
             CoilLength::HeightAndPitch {
                 height: kept(length.height()).unwrap_or_else(|| height.clone()),
                 pitch: kept(length.pitch()).unwrap_or_else(|| pitch.clone()),
             }
         }
+
         _ => fresh,
     }
 }

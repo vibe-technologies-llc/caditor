@@ -131,6 +131,7 @@ impl CoilLength {
             Self::HeightAndTurns { height, .. } | Self::HeightAndPitch { height, .. } => {
                 Some(height)
             }
+
             Self::TurnsAndPitch { .. } => None,
         }
     }
@@ -338,6 +339,7 @@ pub(crate) fn span(context: &Context<'_>, length: &CoilLength) -> Result<CoilSpa
                 turns,
             })
         }
+
         CoilLength::HeightAndTurns { height, turns } => {
             let height = context.size(height, "height")?;
             let turns = number(context, turns, "turns")?;
@@ -347,6 +349,7 @@ pub(crate) fn span(context: &Context<'_>, length: &CoilLength) -> Result<CoilSpa
                 turns,
             })
         }
+
         CoilLength::HeightAndPitch { height, pitch } => {
             let height = context.size(height, "height")?;
             let pitch = context.size(pitch, "pitch")?;
@@ -399,15 +402,20 @@ fn failure(
             pitch: *pitch,
             least: *least,
         }),
+
         CoilError::ReachesAxis if spec.taper < 0.0 => {
             context.error(CoilCause::TaperDrawsIn { name })
         }
+
         CoilError::ReachesAxis => context.error(CoilCause::SectionReachesAxis { name }),
+
         CoilError::TooFewTurns { .. } | CoilError::TooManyTurns { .. } => {
             context.error(CoilCause::TurnsRangeOf { name })
         }
+
         CoilError::TaperTooSteep => context.error(CoilCause::TaperSteep { subject: name }),
         CoilError::TooLarge => context.error(CoilCause::TooFar { name }),
+
         CoilError::NonFinite
         | CoilError::NoRadius
         | CoilError::NoSection
@@ -545,6 +553,7 @@ impl CoilCause {
             Self::TurnsRange { shape, .. } => {
                 format!("The {shape} must make from {LEAST_COIL_TURNS} to {MAX_COIL_TURNS} turns.")
             }
+
             Self::HeightPitchTurns {
                 shape,
                 height,
@@ -554,32 +563,42 @@ impl CoilCause {
                 "A height of {height} mm at a pitch of {pitch} mm makes {turns:.2} turns; a \
                  {shape} makes from {LEAST_COIL_TURNS} to {MAX_COIL_TURNS}."
             ),
+
             Self::TaperSteep { subject } => {
                 format!("The taper of {subject} is {MAX_COIL_TAPER_DEGREES}° or steeper.")
             }
+
             Self::TurnsOverlap { name, pitch, least } => format!(
                 "The turns of {name} would touch: at a pitch of {pitch:.3} mm its section needs \
                  more than {least:.3} mm between turns."
             ),
+
             Self::TaperDrawsIn { name } => {
                 format!("The taper draws {name} in until its section reaches the axis.")
             }
+
             Self::HelixTaperDrawsIn { name } => {
                 format!("The taper draws {name} in until it reaches its axis.")
             }
+
             Self::SectionReachesAxis { name } => format!("The section of {name} reaches its axis."),
+
             Self::TurnsRangeOf { name } => {
                 format!("{name} must make from {LEAST_COIL_TURNS} to {MAX_COIL_TURNS} turns.")
             }
+
             Self::TooFar { name } => format!("{name} reaches too far from the origin."),
             Self::Unbuildable { name, .. } => format!("{name} cannot be built with these sizes."),
             Self::NoDirection { name } => format!("The axis of {name} has no direction."),
+
             Self::StartOnAxis { name } => {
                 format!("The start point of {name} lies on its axis, so it has no angle round it.")
             }
+
             Self::OuterWithinInner { name } => {
                 format!("The outer diameter of {name} is not larger than its inner diameter.")
             }
+
             Self::OuterPitchTurns {
                 name,
                 width,
@@ -664,92 +683,120 @@ impl CoilCause {
             Self::TurnsRange { what, .. } => {
                 format!("Enter a number of {what} from {LEAST_COIL_TURNS} to {MAX_COIL_TURNS}.")
             }
+
             Self::HeightPitchTurns { .. } => "Change the height or the pitch.".to_owned(),
             Self::TaperSteep { .. } => format!(
                 "Enter a taper angle between -{MAX_COIL_TAPER_DEGREES}° and \
                  {MAX_COIL_TAPER_DEGREES}°."
             ),
+
             Self::TurnsOverlap { .. } => {
                 "Make the pitch larger (a greater height or fewer turns), or the section smaller."
                     .to_owned()
             }
+
             Self::TaperDrawsIn { .. } => {
                 "Make the taper smaller, the coil shorter or its diameter larger.".to_owned()
             }
+
             Self::HelixTaperDrawsIn { .. } => {
                 "Make the taper smaller, the helix shorter or its diameter larger.".to_owned()
             }
+
             Self::SectionReachesAxis { .. } => {
                 "Make the diameter larger or the section smaller, or place the section outside \
                  the diameter."
                     .to_owned()
             }
+
             Self::TurnsRangeOf { .. } => "Change its turns, height or pitch.".to_owned(),
+
             Self::TooFar { .. } => {
                 "Make it smaller or place its axis nearer the origin.".to_owned()
             }
+
             Self::Unbuildable { helix: true, .. } => {
                 "Change its diameter, pitch or taper.".to_owned()
             }
+
             Self::Unbuildable { helix: false, .. } => {
                 "Change its diameter, section, pitch or taper.".to_owned()
             }
+
             Self::NoDirection { .. } => "Choose another axis.".to_owned(),
+
             Self::StartOnAxis { .. } => {
                 "Pick a point off the axis, or type a start angle instead.".to_owned()
             }
+
             Self::OuterWithinInner { .. } => {
                 "Make the outer diameter larger than the inner diameter.".to_owned()
             }
+
             Self::OuterPitchTurns { .. } => "Change the outer diameter or the pitch.".to_owned(),
+
             Self::SpiralUnbuildable { .. } => {
                 "Change its inner diameter, turns or pitch.".to_owned()
             }
+
             Self::EndTurnsRange { .. } => {
                 format!("Enter 0 end turns, or {LEAST_COIL_TURNS} or more.")
             }
+
             Self::EndsTooLong { .. } => {
                 "Make more turns or fewer end turns, or leave the ends open.".to_owned()
             }
+
             Self::EndsFillHeight { .. } => {
                 "Make the height larger, or the end turns or end pitch smaller.".to_owned()
             }
+
             Self::EndChangeRange { .. } => {
                 format!("Enter {LEAST_COIL_TURNS} or more turns for the change.")
             }
+
             Self::ProgressionNeedsTurns { .. } => {
                 "Make more turns, fewer or shorter end turns, or give the final pitch the \
                  pitch's value."
                     .to_owned()
             }
+
             Self::FinalPitchFillsHeight { .. } => {
                 "Make the height larger or the final pitch smaller.".to_owned()
             }
+
             Self::PitchTableAlone { .. } => {
                 "Leave out the final pitch, or clear the table.".to_owned()
             }
+
             Self::PitchTableOrder { .. } => {
                 "Put the rows in order of turn, each after the one before, the first after the \
                  start."
                     .to_owned()
             }
+
             Self::PitchTableBeyond { .. } => {
                 "Move the row inside the turns it makes, or make more turns.".to_owned()
             }
+
             Self::PitchTableBeyondEnds { .. } => {
                 "Move the row inside the turns between the closed ends, make more turns or \
                  shorten the ends."
                     .to_owned()
             }
+
             Self::SpiralFinalPitchFillsWidth { .. } => {
                 "Make the outer diameter larger or the final pitch smaller.".to_owned()
             }
+
             Self::SpiralTableFillsWidth { .. } => {
                 "Make the outer diameter larger or the pitches in the table smaller.".to_owned()
             }
+
             Self::PitchTableLong { .. } => {
                 format!("Remove rows from the table, leaving {MAX_PITCH_ROWS} or fewer.")
             }
+
             Self::PitchTableFillsHeight { .. } => {
                 "Make the height larger or the pitches in the table smaller.".to_owned()
             }

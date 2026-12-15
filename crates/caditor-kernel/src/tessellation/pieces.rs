@@ -230,10 +230,12 @@ fn cut(ranked: &Ranked, pieces: usize, reach: f64, band: f64) -> Vec<Strip> {
         let Some(cut) = ranked.between(piece * count / pieces) else {
             return Vec::new();
         };
+
         if cuts.last().is_some_and(|last| *last < cut) {
             cuts.push(cut);
         }
     }
+
     cuts.push(f64::INFINITY);
     cuts.windows(2)
         .filter_map(|pair| match pair {
@@ -324,9 +326,11 @@ fn piece(
         }
 
         let (a, b) = (point(mapped, *from, face)?, point(mapped, *to, face)?);
+
         if taken.get(step).copied().unwrap_or(false) || strip.reach.overlaps(a.x, b.x) {
             crossing.push((*from, *to));
             crossing_segments.push(step);
+
             for end in [*from, *to] {
                 if let Some(slot) = member.get_mut(end) {
                     *slot = true;
@@ -369,8 +373,10 @@ fn piece(
             if here {
                 return Err(TessellationError::Triangulation(face));
             }
+
             continue;
         };
+
         if let Some(slot) = kept.get_mut(fixed.index()) {
             *slot = here && keeps(&built, mapped, strips, index, fixed, corners);
         }
@@ -384,14 +390,17 @@ fn piece(
         if step.is_multiple_of(POLL_EVERY) {
             interrupt::check()?;
         }
+
         if !is_kept(face_handle.fix()) {
             continue;
         }
+
         made.triangles.push(
             built
                 .corners(face_handle.fix())
                 .ok_or(TessellationError::Triangulation(face))?,
         );
+
         for edge in face_handle.adjacent_edges() {
             let (Some(from), Some(to)) = (
                 built.member(edge.from().fix()),
@@ -399,6 +408,7 @@ fn piece(
             ) else {
                 return Err(TessellationError::Triangulation(face));
             };
+
             if !built.cdt.is_constraint_edge(edge.fix().as_undirected())
                 && !edge
                     .rev()
@@ -410,6 +420,7 @@ fn piece(
             }
         }
     }
+
     for (segment, (from, to)) in crossing_segments.iter().zip(&crossing) {
         let edge = built
             .handle(*from)
@@ -420,6 +431,7 @@ fn piece(
                 .iter()
                 .any(|side| side.as_inner().is_some_and(|inner| is_kept(inner.fix())))
         });
+
         if covers {
             made.covered.push(*segment);
         }
@@ -517,6 +529,7 @@ fn inside_within(
         if step.is_multiple_of(POLL_EVERY) {
             interrupt::check()?;
         }
+
         if parity.get(fixed.index()).copied().flatten().is_some() || !within(fixed) {
             continue;
         }
@@ -531,6 +544,7 @@ fn inside_within(
         if let Some(slot) = parity.get_mut(fixed.index()) {
             *slot = Some(seed);
         }
+
         constrained::spread_parity(cdt, &mut parity, VecDeque::from([fixed]), within);
     }
     Ok(parity
@@ -555,6 +569,7 @@ fn encloses(
         }
 
         let y = a.y + (at.x - a.x) * (b.y - a.y) / (b.x - a.x);
+
         if y > at.y {
             inside = !inside;
         }
@@ -693,6 +708,7 @@ mod tests {
                         centre.y + HOLE_RADIUS * angle.sin_libm(),
                     ));
                 }
+
                 area -= 0.5
                     * HOLE_POINTS as f64
                     * HOLE_RADIUS
@@ -702,6 +718,7 @@ mod tests {
                 centres.push(centre);
             }
         }
+
         if lattice {
             for x in 1..SIDE as usize {
                 for y in 1..SIDE as usize {
@@ -709,6 +726,7 @@ mod tests {
                     let clear = centres.iter().all(|centre| {
                         (at.x - centre.x).hypot_libm(at.y - centre.y) > HOLE_RADIUS + 0.5
                     });
+
                     if clear {
                         mapped.push(at);
                     }
@@ -750,6 +768,7 @@ mod tests {
             .iter()
             .map(|(from, to)| (*from.min(to), *from.max(to)))
             .collect();
+
         for (edge, count) in uses {
             let wanted = if boundary.contains(&edge) { 1 } else { 2 };
 
@@ -760,6 +779,7 @@ mod tests {
     #[test]
     fn a_large_face_triangulated_in_pieces_is_covered_once_without_gaps() {
         let face = FaceId::from_index(0).unwrap();
+
         for (lattice, stagger) in [(false, 0.3), (true, 0.3), (false, 0.0), (true, 0.0)] {
             let plate = plate(lattice, stagger);
 
@@ -825,6 +845,7 @@ mod tests {
     #[test]
     fn a_reach_sized_by_the_widest_gap_keeps_the_triangles_of_narrow_strips() {
         let face = FaceId::from_index(0).unwrap();
+
         for stagger in [0.3, 0.0] {
             let plate = plate(false, stagger);
             let ranked = Ranked::new(&plate.mapped, &plate.outline);

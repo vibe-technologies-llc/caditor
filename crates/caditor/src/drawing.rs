@@ -265,50 +265,68 @@ impl Refusal {
             Self::RectangleWidth => "A rectangle needs a width: click away from its first side",
             Self::Circle => "A circle needs its rim away from its centre",
             Self::CircleDiameter => "A circle needs the two ends of its diameter apart",
+
             Self::CircleInLine => {
                 "A circle through three points needs them apart and not all on one line"
             }
+
             Self::ArcRadius => "An arc needs its start away from its centre",
             Self::ArcSweep => "An arc needs its end away from its start",
+
             Self::ArcInLine => {
                 "An arc through three points needs the third point off the line through the \
                  other two"
             }
+
             Self::TangentStart => "A tangent arc starts at the end of a line, arc or spline",
+
             Self::TangentStraight => {
                 "A tangent arc needs its end off the line it continues along; draw a line there \
                  instead"
             }
+
             Self::SlotLength => "A slot needs the centres of its two ends apart",
+
             Self::SlotWidth => {
                 "A slot needs a width: click away from the line through the centres of its ends"
             }
+
             Self::ArcSlotRadius => {
                 "An arc slot needs the centre of its first end away from the centre of its arc"
             }
+
             Self::ArcSlotSweep => "An arc slot needs the centres of its two ends apart",
+
             Self::ArcSlotWidth => {
                 "An arc slot needs a width: click off its arc, nearer to it than the arc's \
                  centre, and keep its round ends from meeting"
             }
+
             Self::PolygonSize => "A polygon needs its corner away from its centre",
+
             Self::PolygonSideMiddle => {
                 "A polygon needs the middle of its side away from its centre"
             }
+
             Self::PolygonSide => "A polygon needs the two ends of its side apart",
             Self::EllipseAxis => "An ellipse needs the end of its major axis away from its centre",
+
             Self::EllipseWidth => {
                 "An ellipse needs a minor radius: click away from the line of its major axis"
             }
+
             Self::EllipticalArcSweep => "An elliptical arc needs its end away from its start",
             Self::ConicEnds => "A conic needs its end away from its start",
+
             Self::ConicApex => {
                 "A conic needs its apex off the line between its ends, where the tangents at its \
                  ends meet"
             }
+
             Self::SplinePoints => {
                 "A spline needs at least two points: place another before finishing it"
             }
+
             Self::ClosedSplinePoints => {
                 "A closed spline needs at least three points: place more before finishing it"
             }
@@ -551,7 +569,9 @@ fn carries_points(from: Shape, to: Shape, placed: usize) -> bool {
             from.passes_its_points() == to.passes_its_points()
                 || (placed == 1 && !from.closes() && !to.closes())
         }
+
         (Shape::ThreePointArc | Shape::Conic, Shape::ThreePointArc | Shape::Conic) => placed <= 2,
+
         _ => {
             placed == 1
                 && FirstPoint::of(from).is_some_and(|first| FirstPoint::of(to) == Some(first))
@@ -687,11 +707,13 @@ fn aligned_direction(prior: Placement, last: Point2, at: Point2) -> Option<Direc
         {
             Some(Direction::Horizontal)
         }
+
         Target::Curve(id)
             if id == EntityId::VERTICAL_AXIS && (at.x - last.x).abs() <= TYPED_TOLERANCE =>
         {
             Some(Direction::Vertical)
         }
+
         _ => None,
     }
 }
@@ -1003,6 +1025,7 @@ impl Heading {
     fn reach(&self, toward: Point2) -> Point2 {
         match self.held {
             Lock::Direction(along) => self.from + along * (toward - self.from).dot(along).max(0.0),
+
             Lock::Length(length) => {
                 let away = (toward - self.from).try_normalize().unwrap_or(Vector2::X);
                 self.from + away * length
@@ -1102,6 +1125,7 @@ impl Drawing {
 
     pub fn toggle_chain_arc(&mut self, sketch: Option<&Sketch>) -> Result<(), ChainArcError> {
         self.chain_arc()?;
+
         if self.arcing.is_some() {
             self.line_next();
             return Ok(());
@@ -1155,8 +1179,10 @@ impl Drawing {
         if let Some(target) = hover.snap.target() {
             self.outlines.show(target, &mut shown);
         }
+
         shown.extend(hover.snap.direction().and_then(Direction::reference));
         shown.extend(hover.equal_to);
+
         for anchor in hover.tracks.anchors() {
             self.outlines.show(anchor, &mut shown);
         }
@@ -1197,6 +1223,7 @@ impl Drawing {
                 bodies: Arc::clone(&self.bodies),
                 ..Self::default()
             };
+
             if let Some(carried) = carried {
                 self.placed = carried.placed;
                 self.tangent = carried.tangent;
@@ -1204,6 +1231,7 @@ impl Drawing {
                 self.chain_start = carried.chain_start;
                 self.typed = carried.typed;
             }
+
             self.resting = resting.filter(|_| self.placed.is_empty());
         }
 
@@ -1218,7 +1246,9 @@ impl Drawing {
         if stale || self.in_progress() {
             self.resting = None;
         }
+
         self.construction = active.is_some_and(|active| active.construction);
+
         if let Some(sketch) = sketch {
             self.acquired.retain(sketch);
         }
@@ -1236,6 +1266,7 @@ impl Drawing {
                     .is_some_and(|tangent| !sketch.contains(tangent.curve));
             lost_point || lost_curve
         });
+
         if lost_anchor {
             self.step_back_or_cancel(sketch);
         }
@@ -1298,14 +1329,17 @@ impl Drawing {
         if feature != next_feature {
             return None;
         }
+
         if let [start] = self.placed.as_slice() {
             let tangent = match (from, to) {
                 (Shape::Line(LineMode::End), Shape::TangentArc) => {
                     Some(Some(continuing(sketch?, point_target(start.snap)?)?))
                 }
+
                 (Shape::TangentArc, Shape::Line(LineMode::End)) => Some(None),
                 _ => None,
             };
+
             if let Some(tangent) = tangent {
                 return Some(Carried {
                     placed: vec![*start],
@@ -1357,17 +1391,21 @@ impl Drawing {
             let alive = step.start.snap.involved().all(present)
                 && tangent.is_none_or(|tangent| present(tangent.curve))
                 && (tangent.is_some() || !arcing);
+
             if alive {
                 self.placed = vec![step.start];
                 self.tangent = tangent;
                 self.arcing = None;
                 self.sweep = None;
+
                 if self.chain.is_empty() {
                     self.chain_start.clear();
                 }
+
                 return;
             }
         }
+
         self.cancel();
     }
 
@@ -1436,6 +1474,7 @@ impl Drawing {
             Some(Held::Target(snapped)) if snapped.target.is_point_like() => {
                 Some(Held::Target(snapped))
             }
+
             other => {
                 let grid_offset = hold
                     .grid
@@ -1453,6 +1492,7 @@ impl Drawing {
         };
         match held {
             Some(Held::Target(snapped)) => Placement::snapped(snapped),
+
             other => {
                 if let (Shape::Circle(CircleMode::Center), &[center]) =
                     (shape, self.placed.as_slice())
@@ -1485,6 +1525,7 @@ impl Drawing {
                             })
                             .flatten()
                     });
+
                     if let Some(snapped) = tangent {
                         return Placement::snapped(snapped);
                     }
@@ -1493,6 +1534,7 @@ impl Drawing {
                     Some(Held::Grid(crossing)) => {
                         Placement::at(crossing, Snap::Grid(self.level_on_grid(shape, crossing)))
                     }
+
                     Some(Held::Target(snapped)) => Placement::snapped(snapped),
                     None => Placement::free(pointer.sketch),
                 }
@@ -1517,6 +1559,7 @@ impl Drawing {
             Target::BodyMidway(first, second) => {
                 Some([self.bodies.position(first)?, self.bodies.position(second)?])
             }
+
             _ => None,
         }
     }
@@ -1561,6 +1604,7 @@ impl Drawing {
         if self.scrub.is_some() {
             return;
         }
+
         self.hover = pointer.map(|pointer| self.place(shape, (sketch, index), screen, pointer));
 
         let headed = self
@@ -1575,10 +1619,12 @@ impl Drawing {
         if headed.is_some() {
             self.typed_hover = headed;
         }
+
         self.extension_guide = self.hover.and_then(|hover| match hover.snap.target()? {
             Target::Extension(line) => snap::extension_guide(sketch, line, hover.position),
             _ => None,
         });
+
         match self
             .hover
             .and_then(|hover| Some((hover.snap.target()?, hover.position)))
@@ -1587,6 +1633,7 @@ impl Drawing {
             Some((target, at)) => self.acquired.note((sketch, index), target, at),
             None => {}
         }
+
         self.outlines.keep(
             sketch,
             self.hover.into_iter().flat_map(|hover| {
@@ -1597,11 +1644,13 @@ impl Drawing {
                     .chain(hover.tracks.anchors())
             }),
         );
+
         if self.choosing_arc_end()
             && let (Some(sweep), Some(hover)) = (&mut self.sweep, self.hover)
         {
             sweep.follow(hover.position);
         }
+
         self.find_tangent(shape, sketch);
     }
 
@@ -1623,6 +1672,7 @@ impl Drawing {
             Some(heading) if heading.holds_length() => {
                 format!("{drawn}   {} locked", self.held_noun())
             }
+
             _ => drawn,
         })
     }
@@ -1662,6 +1712,7 @@ impl Drawing {
                     length(start.position.distance(end.position)),
                     self.rho.value
                 )),
+
                 (Shape::Slot(SlotMode::Arc), [center, start, end]) => {
                     let (first, last) = arc_ends(self.counter_clockwise(), *start, *end);
 
@@ -1674,6 +1725,7 @@ impl Drawing {
                         length(2.0 * (center.position.distance(hover) - arc.radius).abs())
                     ))
                 }
+
                 (Shape::Arc | Shape::Slot(SlotMode::Arc), [center, start]) => {
                     let sweep = self.sweep?;
                     Some(format!(
@@ -1682,6 +1734,7 @@ impl Drawing {
                         unit.angle_readout(sweep.degrees())
                     ))
                 }
+
                 (Shape::Ellipse | Shape::EllipticalArc, [center, axis]) => {
                     let ellipse = shapes::ellipse_through(center.position, axis.position, hover)?;
                     Some(format!(
@@ -1690,6 +1743,7 @@ impl Drawing {
                         length(ellipse.minor_radius)
                     ))
                 }
+
                 (Shape::EllipticalArc, [center, axis, start]) => {
                     let ellipse =
                         shapes::ellipse_through(center.position, axis.position, start.position)?;
@@ -1701,10 +1755,12 @@ impl Drawing {
                         unit.angle_readout(sweep.degrees())
                     ))
                 }
+
                 (Shape::ThreePointArc | Shape::Circle(CircleMode::ThreePoints), [a, b]) => {
                     let circle = shapes::circle_through_three(a.position, b.position, hover)?;
                     Some(format!("R {}", length(circle.radius)))
                 }
+
                 (Shape::Rectangle(RectangleMode::ThreePoints), [a, b]) => {
                     let side = b.position - a.position;
                     let across = side.try_normalize()?.perp();
@@ -1714,6 +1770,7 @@ impl Drawing {
                         length(across.dot(hover - b.position).abs())
                     ))
                 }
+
                 (Shape::Slot(SlotMode::Ends), [a, b]) => {
                     let along = (b.position - a.position).try_normalize()?;
                     Some(format!(
@@ -1722,6 +1779,7 @@ impl Drawing {
                         length(2.0 * along.perp_dot(hover - a.position).abs())
                     ))
                 }
+
                 (Shape::Slot(SlotMode::Center), [center, end]) => {
                     let along = (end.position - center.position).try_normalize()?;
                     Some(format!(
@@ -1730,6 +1788,7 @@ impl Drawing {
                         length(2.0 * along.perp_dot(hover - center.position).abs())
                     ))
                 }
+
                 _ => None,
             };
         };
@@ -1738,6 +1797,7 @@ impl Drawing {
             Shape::Arc | Shape::Slot(SlotMode::Arc) => {
                 Some(format!("R {}", length(delta.length())))
             }
+
             Shape::TangentArc => {
                 let tangent = self.tangent?;
                 let circular = shapes::tangent_from(first.position, tangent.direction, hover)?;
@@ -1748,20 +1808,26 @@ impl Drawing {
                     unit.angle_readout(arc.sweep.to_degrees())
                 ))
             }
+
             Shape::Circle(CircleMode::ThreePoints) | Shape::ThreePointArc => {
                 Some(length(delta.length()))
             }
+
             Shape::Slot(SlotMode::Ends) => Some(length(delta.length())),
             Shape::Slot(SlotMode::Center) => Some(length(2.0 * delta.length())),
+
             Shape::Polygon(PolygonMode::Corner) => {
                 Some(format!("R {}   {sides} sides", length(delta.length())))
             }
+
             Shape::Polygon(PolygonMode::SideMiddle) => {
                 Some(format!("r {}   {sides} sides", length(delta.length())))
             }
+
             Shape::Polygon(PolygonMode::Side) => {
                 Some(format!("{}   {sides} sides", length(delta.length())))
             }
+
             Shape::Rectangle(RectangleMode::ThreePoints) => Some(length(delta.length())),
             Shape::Line(LineMode::End) => Some(leg(first.position)),
             Shape::Line(LineMode::Middle) => Some(format!(
@@ -1827,6 +1893,7 @@ impl Drawing {
                     scale: 1.0,
                 })
             }
+
             (Shape::Slot(SlotMode::Ends), [first, second]) => {
                 let across = (second.position - first.position).try_normalize()?.perp();
                 Some(WidthTarget::Perpendicular {
@@ -1835,6 +1902,7 @@ impl Drawing {
                     scale: 0.5,
                 })
             }
+
             (Shape::Slot(SlotMode::Center), [center, end]) => {
                 let across = (end.position - center.position).try_normalize()?.perp();
                 Some(WidthTarget::Perpendicular {
@@ -1843,11 +1911,13 @@ impl Drawing {
                     scale: 0.5,
                 })
             }
+
             (Shape::Slot(SlotMode::Arc), [center, start, _]) => Some(WidthTarget::Radial {
                 center: center.position,
                 radius: center.position.distance(start.position),
                 scale: 0.5,
             }),
+
             (Shape::Ellipse | Shape::EllipticalArc, [center, axis]) => {
                 let across = (axis.position - center.position).try_normalize()?.perp();
                 Some(WidthTarget::Perpendicular {
@@ -1856,6 +1926,7 @@ impl Drawing {
                     scale: 1.0,
                 })
             }
+
             _ => None,
         }
     }
@@ -1891,6 +1962,7 @@ impl Drawing {
 
         self.keep_pointed();
         self.heading = self.heading_from(held, Vec::new());
+
         if let Some(reached) = self.heading.as_ref().map(|heading| heading.reach(toward)) {
             self.type_point(sketch, reached);
         }
@@ -1912,6 +1984,7 @@ impl Drawing {
         if !self.can_hold_length() {
             return Err(LengthLockError::NotHoldable);
         }
+
         self.end_typed_preview();
         self.heading = self.heading_from(Lock::Length(length), dimensions);
         Ok(())
@@ -2002,11 +2075,13 @@ impl Drawing {
 
         self.hover = Some(placement);
         self.extension_guide = None;
+
         if self.choosing_arc_end()
             && let Some(sweep) = &mut self.sweep
         {
             sweep.aim(placement.position);
         }
+
         self.find_tangent(shape, sketch);
     }
 
@@ -2044,6 +2119,7 @@ impl Drawing {
                 hover.snap = Snap::Aligned(direction);
             }
         }
+
         self.typed_hover = self
             .hover
             .filter(|hover| {
@@ -2075,6 +2151,7 @@ impl Drawing {
                     .ok_or(TypeOnCurveError::OnlyAtPoints)?;
                 (start.midpoint(end), Target::Midpoint(curve))
             }
+
             Some(Entity::Arc { .. }) => {
                 let arc = sketch.arc(curve).ok_or(TypeOnCurveError::OnlyAtPoints)?;
                 (
@@ -2082,15 +2159,18 @@ impl Drawing {
                     Target::Midpoint(curve),
                 )
             }
+
             Some(Entity::Circle { .. }) => {
                 let (center, radius) =
                     sketch.circle(curve).ok_or(TypeOnCurveError::OnlyAtPoints)?;
                 (center + Vector2::X * radius, Target::Curve(curve))
             }
+
             Some(Entity::Spline { .. }) => {
                 let spline = sketch.spline(curve).ok_or(TypeOnCurveError::OnlyAtPoints)?;
                 (spline.point_at(0.5), Target::Curve(curve))
             }
+
             Some(Entity::Ellipse { .. } | Entity::EllipticalArc { .. }) => {
                 let ellipse = sketch
                     .ellipse(curve)
@@ -2100,6 +2180,7 @@ impl Drawing {
                     Target::Curve(curve),
                 )
             }
+
             Some(Entity::Point(_)) | None => return Err(TypeOnCurveError::OnlyAtPoints),
         };
 
@@ -2107,11 +2188,13 @@ impl Drawing {
 
         self.hover = Some(placement);
         self.extension_guide = None;
+
         if self.choosing_arc_end()
             && let Some(sweep) = &mut self.sweep
         {
             sweep.aim(placement.position);
         }
+
         self.find_tangent(shape, sketch);
         Ok(())
     }
@@ -2128,6 +2211,7 @@ impl Drawing {
 
     pub fn more_sides(&self) -> Result<(), SidesError> {
         self.polygon_sides()?;
+
         if self.sides.0 >= MAX_SIDES {
             return Err(SidesError::TooMany);
         }
@@ -2136,6 +2220,7 @@ impl Drawing {
 
     pub fn fewer_sides(&self) -> Result<(), SidesError> {
         self.polygon_sides()?;
+
         if self.sides.0 <= MIN_SIDES {
             return Err(SidesError::TooFew);
         }
@@ -2144,18 +2229,22 @@ impl Drawing {
 
     pub fn set_sides(&mut self, count: usize) -> Result<(), SidesError> {
         self.polygon_sides()?;
+
         if count < MIN_SIDES {
             return Err(SidesError::TooFew);
         }
+
         if count > MAX_SIDES {
             return Err(SidesError::TooMany);
         }
+
         self.sides = Sides(count);
         Ok(())
     }
 
     pub fn more_degree(&self) -> Result<(), DrawnDegreeError> {
         self.control_spline()?;
+
         if self.degree.0 >= MAX_DEGREE {
             return Err(DrawnDegreeError::TooHigh);
         }
@@ -2164,6 +2253,7 @@ impl Drawing {
 
     pub fn fewer_degree(&self) -> Result<(), DrawnDegreeError> {
         self.control_spline()?;
+
         if self.degree.0 <= MIN_DEGREE {
             return Err(DrawnDegreeError::TooLow);
         }
@@ -2172,12 +2262,15 @@ impl Drawing {
 
     pub fn set_degree(&mut self, degree: usize) -> Result<(), DrawnDegreeError> {
         self.control_spline()?;
+
         if degree < MIN_DEGREE {
             return Err(DrawnDegreeError::TooLow);
         }
+
         if degree > MAX_DEGREE {
             return Err(DrawnDegreeError::TooHigh);
         }
+
         self.degree = DrawnDegree(degree);
         Ok(())
     }
@@ -2208,7 +2301,9 @@ impl Drawing {
             SplineMode::Control if degree != CUBIC_DEGREE && self.placed.len() <= degree => {
                 format!(" (degree {degree}, which needs {} points)", degree + 1)
             }
+
             SplineMode::Control if degree != CUBIC_DEGREE => format!(" (degree {degree})"),
+
             SplineMode::ClosedControl
                 if degree != CUBIC_DEGREE
                     && self.placed.len() < SplineKind::fewest_looped_points(degree) =>
@@ -2218,6 +2313,7 @@ impl Drawing {
                     SplineKind::fewest_looped_points(degree)
                 )
             }
+
             SplineMode::ClosedControl if degree != CUBIC_DEGREE => format!(" (degree {degree})"),
             SplineMode::Control
             | SplineMode::Fit
@@ -2229,9 +2325,11 @@ impl Drawing {
     fn spline_kind(&self, mode: SplineMode, closing: bool, points: usize) -> SplineKind {
         match mode {
             SplineMode::Control if !closing => SplineKind::drawn(self.degree.0, points),
+
             SplineMode::Control | SplineMode::ClosedControl => {
                 SplineKind::drawn_loop(self.degree.0, points)
             }
+
             SplineMode::Fit | SplineMode::ClosedFit => mode.kind(closing),
         }
     }
@@ -2244,9 +2342,11 @@ impl Drawing {
         if !self.can_type_rho() {
             return Err(RhoError::NotAConic);
         }
+
         if !SplineKind::rho_is_valid(value) {
             return Err(RhoError::OutOfRange);
         }
+
         self.rho = Rho {
             value,
             driven_by: (!typed.parameters().is_empty()).then_some(typed),
@@ -2332,6 +2432,7 @@ impl Drawing {
         if undoes_segment {
             return true;
         }
+
         self.pointed = None;
         self.heading = None;
         self.placed.pop();
@@ -2341,6 +2442,7 @@ impl Drawing {
         if sweeps_from.is_none_or(|from| self.placed.len() < from) {
             self.sweep = None;
         }
+
         if self.placed.is_empty() {
             self.tangent = None;
             self.arcing = None;
@@ -2402,9 +2504,11 @@ impl Drawing {
             self.line_next();
             return Ok(None);
         }
+
         if let Snap::Target(Target::Pending(index)) = placement.snap {
             return Ok(match shape {
                 Shape::Spline(_) => self.finish_spline(model, self.closes_at(index))?,
+
                 Shape::Point
                 | Shape::Line(_)
                 | Shape::Rectangle(_)
@@ -2463,6 +2567,7 @@ impl Drawing {
                 self.placed.push(placement);
                 return Ok(None);
             }
+
             (Shape::Conic, &[start, end]) => {
                 let chord = end.position - start.position;
                 let off = chord.perp_dot(placement.position - start.position);
@@ -2477,10 +2582,12 @@ impl Drawing {
                     draft
                 })
             }
+
             (Shape::Point, _) => draft(shape.name()).map(|mut draft| {
                 draft.point(placement);
                 draft
             }),
+
             (Shape::Line(LineMode::End), &[start]) => {
                 apart(start, Refusal::Line)?;
 
@@ -2512,8 +2619,10 @@ impl Drawing {
                         Snap::Target(Target::Point(end)),
                     )];
                 }
+
                 return Ok(Some(draft.finish(&std::mem::take(&mut self.typed))));
             }
+
             (Shape::Line(LineMode::Middle), &[middle]) => {
                 apart(middle, Refusal::LineMiddle)?;
                 draft(shape.name()).map(|mut draft| {
@@ -2521,6 +2630,7 @@ impl Drawing {
                     draft
                 })
             }
+
             (Shape::Rectangle(RectangleMode::Corners), &[corner]) => {
                 if (placement.position - corner.position).abs().min_element() < DEGENERATE_LENGTH {
                     return Err(Refusal::Rectangle);
@@ -2530,6 +2640,7 @@ impl Drawing {
                     draft
                 })
             }
+
             (Shape::Rectangle(RectangleMode::Center), &[center]) => {
                 if (placement.position - center.position).abs().min_element() < DEGENERATE_LENGTH {
                     return Err(Refusal::Rectangle);
@@ -2539,11 +2650,13 @@ impl Drawing {
                     draft
                 })
             }
+
             (Shape::Rectangle(RectangleMode::ThreePoints), &[first]) => {
                 apart(first, Refusal::RectangleSide)?;
                 self.placed.push(placement);
                 return Ok(None);
             }
+
             (Shape::Rectangle(RectangleMode::ThreePoints), &[first, second]) => {
                 let corners =
                     shapes::rectangle_on_side(first.position, second.position, placement.position)
@@ -2553,6 +2666,7 @@ impl Drawing {
                     draft
                 })
             }
+
             (Shape::Circle(CircleMode::Center), &[center]) => {
                 apart(center, Refusal::Circle)?;
                 draft(shape.name()).map(|mut draft| {
@@ -2560,6 +2674,7 @@ impl Drawing {
                     draft
                 })
             }
+
             (Shape::Circle(CircleMode::TwoPoints), &[first]) => {
                 let circle = shapes::circle_on_diameter(first.position, placement.position)
                     .ok_or(Refusal::CircleDiameter)?;
@@ -2568,11 +2683,13 @@ impl Drawing {
                     draft
                 })
             }
+
             (Shape::Circle(CircleMode::ThreePoints), &[first]) => {
                 apart(first, Refusal::CircleInLine)?;
                 self.placed.push(placement);
                 return Ok(None);
             }
+
             (Shape::Circle(CircleMode::ThreePoints), &[first, second]) => {
                 let circle = shapes::circle_through_three(
                     first.position,
@@ -2585,12 +2702,14 @@ impl Drawing {
                     draft
                 })
             }
+
             (Shape::Arc, &[center]) => {
                 apart(center, Refusal::ArcRadius)?;
                 self.sweep = Some(Sweep::new(center.position, placement.position));
                 self.placed.push(placement);
                 return Ok(None);
             }
+
             (Shape::Arc, &[center, start]) => {
                 let end = landing_on_arc(center, start, placement).ok_or(Refusal::ArcSweep)?;
                 let counter_clockwise = self.counter_clockwise();
@@ -2599,11 +2718,13 @@ impl Drawing {
                     draft
                 })
             }
+
             (Shape::ThreePointArc, &[start]) => {
                 apart(start, Refusal::ArcSweep)?;
                 self.placed.push(placement);
                 return Ok(None);
             }
+
             (Shape::ThreePointArc, &[start, end]) => {
                 let circular =
                     shapes::through_three(start.position, end.position, placement.position)
@@ -2613,13 +2734,16 @@ impl Drawing {
                     draft
                 })
             }
+
             (Shape::TangentArc, &[]) => {
                 if self.tangent.is_none() {
                     return Err(Refusal::TangentStart);
                 }
+
                 self.placed.push(placement);
                 return Ok(None);
             }
+
             (Shape::TangentArc, &[start]) => {
                 apart(start, Refusal::ArcSweep)?;
 
@@ -2657,15 +2781,19 @@ impl Drawing {
                             direction,
                         });
                     }
+
                     Some(_) | None => self.cancel(),
                 }
+
                 return Ok(Some(draft.finish(&std::mem::take(&mut self.typed))));
             }
+
             (Shape::Slot(SlotMode::Ends), &[first]) => {
                 apart(first, Refusal::SlotLength)?;
                 self.placed.push(placement);
                 return Ok(None);
             }
+
             (Shape::Slot(SlotMode::Ends), &[first, second]) => {
                 let slot = Slot::new(first.position, second.position, placement.position)
                     .ok_or(Refusal::SlotWidth)?;
@@ -2674,11 +2802,13 @@ impl Drawing {
                     draft
                 })
             }
+
             (Shape::Slot(SlotMode::Center), &[center]) => {
                 apart(center, Refusal::SlotLength)?;
                 self.placed.push(placement);
                 return Ok(None);
             }
+
             (Shape::Slot(SlotMode::Center), &[center, end]) => {
                 let mirrored = shapes::mirrored(end.position, center.position);
                 let slot = Slot::new(mirrored, end.position, placement.position)
@@ -2688,18 +2818,21 @@ impl Drawing {
                     draft
                 })
             }
+
             (Shape::Slot(SlotMode::Arc), &[center]) => {
                 apart(center, Refusal::ArcSlotRadius)?;
                 self.sweep = Some(Sweep::new(center.position, placement.position));
                 self.placed.push(placement);
                 return Ok(None);
             }
+
             (Shape::Slot(SlotMode::Arc), &[center, start]) => {
                 let end = landing_on_arc(center, start, placement).ok_or(Refusal::ArcSlotSweep)?;
 
                 self.placed.push(end);
                 return Ok(None);
             }
+
             (Shape::Slot(SlotMode::Arc), &[center, start, end]) => {
                 let (first, last) = arc_ends(self.counter_clockwise(), start, end);
 
@@ -2714,11 +2847,13 @@ impl Drawing {
                     draft
                 })
             }
+
             (Shape::Ellipse | Shape::EllipticalArc, &[center]) => {
                 apart(center, Refusal::EllipseAxis)?;
                 self.placed.push(placement);
                 return Ok(None);
             }
+
             (Shape::Ellipse, &[center, axis]) => {
                 let ellipse =
                     shapes::ellipse_through(center.position, axis.position, placement.position)
@@ -2728,6 +2863,7 @@ impl Drawing {
                     draft
                 })
             }
+
             (Shape::EllipticalArc, &[center, axis]) => {
                 let ellipse =
                     shapes::ellipse_through(center.position, axis.position, placement.position)
@@ -2739,6 +2875,7 @@ impl Drawing {
                 self.placed.push(placement);
                 return Ok(None);
             }
+
             (Shape::EllipticalArc, &[center, axis, width]) => {
                 let ellipse =
                     shapes::ellipse_through(center.position, axis.position, width.position)
@@ -2763,6 +2900,7 @@ impl Drawing {
                     draft
                 })
             }
+
             (Shape::Polygon(PolygonMode::Corner), &[center]) => {
                 apart(center, Refusal::PolygonSize)?;
 
@@ -2773,6 +2911,7 @@ impl Drawing {
                     draft
                 })
             }
+
             (Shape::Polygon(PolygonMode::SideMiddle), &[center]) => {
                 apart(center, Refusal::PolygonSideMiddle)?;
 
@@ -2786,6 +2925,7 @@ impl Drawing {
                     draft
                 })
             }
+
             (Shape::Polygon(PolygonMode::Side), &[first]) => {
                 let (center, corners) =
                     shapes::polygon_on_side(first.position, placement.position, self.sides.0)
@@ -2795,6 +2935,7 @@ impl Drawing {
                     draft
                 })
             }
+
             (
                 Shape::Line(_)
                 | Shape::Rectangle(_)
@@ -2864,6 +3005,7 @@ impl Drawing {
                 self.cancel();
                 Some(Ended::Stopped)
             }
+
             Shape::Spline(_) => match self.finish_spline(model, false) {
                 Ok(drawn) => drawn.map(|drawn| Ended::Drawn(self.symmetric(model, feature, drawn))),
                 Err(refusal) => Some(Ended::Refused(refusal)),
@@ -2960,17 +3102,20 @@ impl Drawing {
 
         match (shape, placed.as_slice()) {
             (Shape::Line(LineMode::End), &[start]) => preview.curves.push(vec![start, cursor]),
+
             (Shape::Line(LineMode::Middle), &[middle]) => {
                 let mirrored = shapes::mirrored(cursor, middle);
 
                 preview.curves.push(vec![mirrored, cursor]);
                 preview.points = vec![mirrored, middle, cursor];
             }
+
             (Shape::Rectangle(RectangleMode::Corners), &[corner]) => {
                 preview
                     .curves
                     .push(closed(rectangle_corners(corner, cursor).to_vec()));
             }
+
             (Shape::Rectangle(RectangleMode::Center), &[center]) => {
                 let opposite = shapes::mirrored(cursor, center);
 
@@ -2978,6 +3123,7 @@ impl Drawing {
                     .curves
                     .push(closed(rectangle_corners(cursor, opposite).to_vec()));
             }
+
             (Shape::Rectangle(RectangleMode::ThreePoints), &[first, second]) => {
                 preview
                     .curves
@@ -2986,9 +3132,11 @@ impl Drawing {
                         None => vec![first, second],
                     });
             }
+
             (Shape::Circle(CircleMode::Center), &[center]) => preview
                 .curves
                 .push(ArcGeometry::full_circle(center, center.distance(cursor)).faceted(faceting)),
+
             (Shape::Circle(CircleMode::TwoPoints), &[first]) => {
                 preview
                     .curves
@@ -2997,6 +3145,7 @@ impl Drawing {
                         None => vec![first, cursor],
                     });
             }
+
             (Shape::Circle(CircleMode::ThreePoints), &[first, second]) => {
                 preview
                     .curves
@@ -3005,9 +3154,11 @@ impl Drawing {
                         None => vec![first, second],
                     });
             }
+
             (Shape::Arc | Shape::Slot(SlotMode::Arc), &[center]) => {
                 preview.curves.push(vec![center, cursor]);
             }
+
             (Shape::Arc | Shape::Slot(SlotMode::Arc), &[center, start]) => {
                 if let Some(end) = arc_end(center, start, cursor) {
                     preview
@@ -3016,6 +3167,7 @@ impl Drawing {
                     preview.points = vec![center, start, end];
                 }
             }
+
             (Shape::Slot(SlotMode::Arc), &[center, start, end]) => {
                 let (first, last) = arc_ends(self.counter_clockwise(), start, end);
 
@@ -3027,6 +3179,7 @@ impl Drawing {
                     });
                 preview.points = vec![center, start, end];
             }
+
             (
                 Shape::ThreePointArc
                 | Shape::Slot(SlotMode::Ends)
@@ -3036,11 +3189,13 @@ impl Drawing {
             ) => {
                 preview.curves.push(vec![start, cursor]);
             }
+
             (Shape::Slot(SlotMode::Center), &[center]) => {
                 preview
                     .curves
                     .push(vec![shapes::mirrored(cursor, center), cursor]);
             }
+
             (Shape::ThreePointArc, &[start, end]) => {
                 preview
                     .curves
@@ -3049,6 +3204,7 @@ impl Drawing {
                         None => vec![start, end],
                     });
             }
+
             (Shape::TangentArc, &[start]) => {
                 let circular = self
                     .tangent
@@ -3059,6 +3215,7 @@ impl Drawing {
                     None => vec![start, cursor],
                 });
             }
+
             (Shape::Slot(SlotMode::Ends), &[first, second]) => {
                 preview.curves.push(match Slot::new(first, second, cursor) {
                     Some(slot) => slot.outline(faceting),
@@ -3066,6 +3223,7 @@ impl Drawing {
                 });
                 preview.points = vec![first, second];
             }
+
             (Shape::Slot(SlotMode::Center), &[center, end]) => {
                 let mirrored = shapes::mirrored(end, center);
 
@@ -3075,6 +3233,7 @@ impl Drawing {
                 });
                 preview.points = vec![mirrored, center, end];
             }
+
             (Shape::Polygon(PolygonMode::Corner), &[center]) => {
                 preview.curves.push(closed(shapes::polygon_corners(
                     center,
@@ -3082,6 +3241,7 @@ impl Drawing {
                     self.sides.0,
                 )));
             }
+
             (Shape::Polygon(PolygonMode::SideMiddle), &[center]) => {
                 preview
                     .curves
@@ -3091,6 +3251,7 @@ impl Drawing {
                         self.sides.0,
                     )));
             }
+
             (Shape::Polygon(PolygonMode::Side), &[first]) => {
                 preview
                     .curves
@@ -3099,22 +3260,27 @@ impl Drawing {
                         None => vec![first, cursor],
                     });
             }
+
             (Shape::Conic, &[start]) => {
                 preview.curves.push(vec![start, cursor]);
             }
+
             (Shape::Conic, &[start, end]) => {
                 match BSpline::conic(start, cursor, end, self.rho.value) {
                     Some(conic) => preview.curves.push(conic.faceted(faceting)),
                     None => preview.curves.push(vec![start, end]),
                 }
             }
+
             (Shape::Ellipse | Shape::EllipticalArc, &[center]) => {
                 preview.curves.push(vec![center, cursor]);
             }
+
             (Shape::Ellipse | Shape::EllipticalArc, &[center, axis]) => {
                 if let Some(ellipse) = shapes::ellipse_through(center, axis, cursor) {
                     preview.curves.push(ellipse.faceted(faceting));
                     preview.points = vec![center, axis];
+
                     if shape == Shape::EllipticalArc {
                         preview
                             .points
@@ -3124,12 +3290,14 @@ impl Drawing {
                     preview.curves.push(vec![center, axis]);
                 }
             }
+
             (Shape::EllipticalArc, &[center, axis, width]) => {
                 let ends = shapes::ellipse_through(center, axis, width).and_then(|ellipse| {
                     let start = shapes::toward_on_ellipse(&ellipse, width)?;
                     let end = shapes::toward_on_ellipse(&ellipse, cursor)?;
                     Some((ellipse, start, end))
                 });
+
                 if let Some((ellipse, start, end)) = ends {
                     let (first, last) = arc_ends(self.counter_clockwise(), start, end);
 
@@ -3145,6 +3313,7 @@ impl Drawing {
                     preview.points = vec![center, axis, start, end];
                 }
             }
+
             (Shape::Spline(mode), _) if !placed.is_empty() => {
                 let closing = matches!(
                     self.hover.map(|hover| hover.snap),
@@ -3161,10 +3330,12 @@ impl Drawing {
                     let kind = self.spline_kind(mode, false, preview.points.len());
                     (preview.points.clone(), kind.opened())
                 };
+
                 if let Some(spline) = kind.curve(&points) {
                     preview.curves.push(spline.faceted(faceting));
                 }
             }
+
             _ => {}
         }
         preview
@@ -3226,10 +3397,13 @@ impl Drawing {
             {
                 "Close the spline".to_owned()
             }
+
             Target::Pending(_) if matches!(shape, Shape::Spline(_)) => {
                 "Finish the spline".to_owned()
             }
+
             Target::Pending(_) => "Stop here".to_owned(),
+
             Target::Body(body)
                 if shape == Shape::Circle(CircleMode::Center) && body.part == BodyPart::Edge =>
             {
@@ -3237,6 +3411,7 @@ impl Drawing {
                     .tangent_label(body)
                     .unwrap_or_else(|| target.label(sketch))
             }
+
             Target::Body(body) => self
                 .bodies
                 .label(body)
@@ -3245,6 +3420,7 @@ impl Drawing {
                 .bodies
                 .midway_label((first, second))
                 .unwrap_or_else(|| target.label(sketch)),
+
             Target::Point(_)
                 if shape == Shape::TangentArc
                     && self.placed.is_empty()
@@ -3252,6 +3428,7 @@ impl Drawing {
             {
                 format!("Continue {}", sketch.entity_label(tangent.curve))
             }
+
             target => target.label(sketch),
         }
     }
@@ -3287,57 +3464,76 @@ impl Drawing {
         let polygon_prompt = |text: String, keys| Some(Prompt { text, keys });
         match (shape, self.placed.len()) {
             (Shape::Point, _) => prompt("Click to place a point", BACK_TO_SELECT),
+
             (Shape::Line(LineMode::End), 0) => {
                 prompt("Click the start of the line", BACK_TO_SELECT)
             }
+
             (Shape::Line(LineMode::End), _) => prompt(LINE_CHAIN_PROMPT, LINE_CHAIN_KEYS),
+
             (Shape::Line(LineMode::Middle), 0) => {
                 prompt("Click the middle of the line", BACK_TO_SELECT)
             }
+
             (Shape::Line(LineMode::Middle), _) => prompt("Click one end of the line", CANCEL_LINE),
+
             (Shape::Rectangle(RectangleMode::Corners), 0) => {
                 prompt("Click the rectangle's first corner", BACK_TO_SELECT)
             }
+
             (Shape::Rectangle(RectangleMode::Corners), _) => {
                 prompt("Click the opposite corner", CANCEL_RECTANGLE)
             }
+
             (Shape::Rectangle(RectangleMode::Center), 0) => {
                 prompt("Click the rectangle's centre", BACK_TO_SELECT)
             }
+
             (Shape::Rectangle(RectangleMode::Center), _) => {
                 prompt("Click a corner of the rectangle", CANCEL_RECTANGLE)
             }
+
             (Shape::Rectangle(RectangleMode::ThreePoints), 0) => prompt(
                 "Click where the rectangle's first side starts",
                 BACK_TO_SELECT,
             ),
+
             (Shape::Rectangle(RectangleMode::ThreePoints), 1) => {
                 prompt("Click where its first side ends", CANCEL_RECTANGLE)
             }
+
             (Shape::Rectangle(RectangleMode::ThreePoints), _) => {
                 prompt("Click to set the rectangle's width", CANCEL_RECTANGLE)
             }
+
             (Shape::Circle(CircleMode::Center), 0) => {
                 prompt("Click the circle's centre", BACK_TO_SELECT)
             }
+
             (Shape::Circle(CircleMode::Center), _) => {
                 prompt("Click a point on the circle", CANCEL_CIRCLE)
             }
+
             (Shape::Circle(CircleMode::TwoPoints), 0) => {
                 prompt("Click one end of the circle's diameter", BACK_TO_SELECT)
             }
+
             (Shape::Circle(CircleMode::TwoPoints), _) => {
                 prompt("Click the other end of the diameter", CANCEL_CIRCLE)
             }
+
             (Shape::Circle(CircleMode::ThreePoints), 0) => {
                 prompt("Click a first point on the circle", BACK_TO_SELECT)
             }
+
             (Shape::Circle(CircleMode::ThreePoints), 1) => {
                 prompt("Click a second point on the circle", CANCEL_CIRCLE)
             }
+
             (Shape::Circle(CircleMode::ThreePoints), _) => {
                 prompt("Click a third point on the circle", CANCEL_CIRCLE)
             }
+
             (Shape::Arc, 0) => prompt("Click the arc's centre", BACK_TO_SELECT),
             (Shape::Arc, 1) => prompt("Click where the arc starts", ARC_KEYS),
             (Shape::Arc, _) => prompt("Click where the arc ends", SWEPT_ARC_KEYS),
@@ -3353,33 +3549,44 @@ impl Drawing {
                 Some(Arcing::Toggled) => prompt(CHAIN_ARC_PROMPT, CHAIN_KEYS),
                 None => prompt(TANGENT_ARC_CHAIN_PROMPT, CHAIN_KEYS),
             },
+
             (Shape::Slot(SlotMode::Ends), 0) => {
                 prompt("Click the centre of the slot's first end", BACK_TO_SELECT)
             }
+
             (Shape::Slot(SlotMode::Ends), 1) => {
                 prompt("Click the centre of the slot's other end", CANCEL_SLOT)
             }
+
             (Shape::Slot(SlotMode::Center), 0) => prompt("Click the slot's centre", BACK_TO_SELECT),
+
             (Shape::Slot(SlotMode::Center), 1) => {
                 prompt("Click the centre of one of the slot's ends", CANCEL_SLOT)
             }
+
             (Shape::Slot(SlotMode::Arc), 0) => prompt(
                 "Click the centre of the arc the slot follows",
                 BACK_TO_SELECT,
             ),
+
             (Shape::Slot(SlotMode::Arc), 1) => {
                 prompt("Click the centre of the slot's first end", CANCEL_SLOT)
             }
+
             (Shape::Slot(SlotMode::Arc), 2) => {
                 prompt("Click the centre of the slot's other end", SWEPT_SLOT_KEYS)
             }
+
             (Shape::Slot(_), _) => prompt("Click to set the slot's width", CANCEL_SLOT),
+
             (Shape::Polygon(PolygonMode::Corner | PolygonMode::SideMiddle), 0) => {
                 polygon_prompt(format!("Click the {polygon}'s centre"), BACK_TO_SELECT)
             }
+
             (Shape::Polygon(PolygonMode::Corner), _) => {
                 polygon_prompt(format!("Click a corner of the {polygon}"), CANCEL_POLYGON)
             }
+
             (Shape::Polygon(PolygonMode::SideMiddle), _) => polygon_prompt(
                 format!("Click the middle of a side of the {polygon}"),
                 CANCEL_POLYGON,
@@ -3395,19 +3602,24 @@ impl Drawing {
             (Shape::Ellipse, 0) => prompt("Click the ellipse's centre", BACK_TO_SELECT),
             (Shape::Ellipse, 1) => prompt("Click the end of its major axis", CANCEL_ELLIPSE),
             (Shape::Ellipse, _) => prompt("Click to set its minor radius", CANCEL_ELLIPSE),
+
             (Shape::EllipticalArc, 0) => {
                 prompt("Click the centre of the arc's ellipse", BACK_TO_SELECT)
             }
+
             (Shape::EllipticalArc, 1) => {
                 prompt("Click the end of its major axis", CANCEL_ELLIPTICAL_ARC)
             }
+
             (Shape::EllipticalArc, 2) => prompt(
                 "Click where the arc starts, which also sets the minor radius",
                 CANCEL_ELLIPTICAL_ARC,
             ),
+
             (Shape::EllipticalArc, _) => {
                 prompt("Click where the arc ends", SWEPT_ELLIPTICAL_ARC_KEYS)
             }
+
             (Shape::Conic, 0) => prompt("Click where the conic starts", BACK_TO_SELECT),
             (Shape::Conic, 1) => prompt("Click where the conic ends", CANCEL_CONIC),
             (Shape::Conic, _) => polygon_prompt(
@@ -3417,9 +3629,11 @@ impl Drawing {
                 ),
                 CONIC_KEYS,
             ),
+
             (Shape::Spline(mode), 0) if mode.passes_its_points() => {
                 prompt("Click the first point the spline passes", BACK_TO_SELECT)
             }
+
             (Shape::Spline(mode), 0) => polygon_prompt(
                 format!(
                     "Click the spline's first control point{}",
@@ -3452,12 +3666,15 @@ impl Drawing {
         if let Some(heading) = self.active_heading() {
             return Placement::free(heading.reach(pointer.sketch));
         }
+
         if self.free {
             return Placement::free(pointer.sketch);
         }
+
         if shape.sizes_by_width(self.placed.len()) {
             return self.in_round_steps(shape, Placement::free(pointer.sketch), screen);
         }
+
         if let Some(hold) = self.hold {
             return self.place_held(shape, (sketch, index), screen, pointer, hold);
         }
@@ -3522,6 +3739,7 @@ impl Drawing {
                         ),
                 )
             }
+
             (shape, Snap::Free | Snap::Aligned(_)) if !tracked && placement.equal_to.is_none() => {
                 let Some(whole) = shape.sized_from_first() else {
                     return placement;
@@ -3533,6 +3751,7 @@ impl Drawing {
                 }
                 moved(first.position + reach * (steps.rounded(length * whole) / whole / length))
             }
+
             _ => placement,
         }
     }
@@ -3572,6 +3791,7 @@ impl Drawing {
             (Shape::Line(_), &[start]) if self.inferred.allows(Inference::Tangent) => {
                 snap::tangents_from((sketch, index), screen, pointer, start.position)
             }
+
             (Shape::Circle(CircleMode::Center), &[center])
                 if self.inferred.allows(Inference::Tangent) =>
             {
@@ -3595,6 +3815,7 @@ impl Drawing {
                         .flatten()
                 })
             }
+
             _ => None,
         };
         let snapped = match (resolved, touching) {
@@ -3619,6 +3840,7 @@ impl Drawing {
                     &own,
                 )
             }
+
             Accept::Anything | Accept::Points | Accept::OnCircle { .. } => Tracks::default(),
         };
         let tracked_on = |snapped: Snapped| {
@@ -3769,6 +3991,7 @@ impl Drawing {
                 .map(|start| (0, start.position))
                 .into_iter()
                 .collect(),
+
             Shape::Spline(_) => {
                 let last = self
                     .placed
@@ -3781,6 +4004,7 @@ impl Drawing {
                     .map(|first| (0, first.position));
                 last.into_iter().chain(first).collect()
             }
+
             Shape::Point
             | Shape::Line(LineMode::Middle)
             | Shape::Rectangle(_)
@@ -3869,6 +4093,7 @@ fn nearest_lines(
                 .clone()
                 .map(|at| at.distance(at.clamp(low, high)))
                 .fold(f64::INFINITY, f64::min);
+
             if closest_possible > farthest * (1.0 + BOX_BOUND_SLACK) + BOX_BOUND_SLACK {
                 continue;
             }
@@ -4043,6 +4268,7 @@ fn aligned_on(
     };
     match snapped.target {
         Target::Pending(_) => None,
+
         Target::Body(body) if !body.part.is_point_like() => {
             alignments(start, screen, pointer, guides)
                 .into_iter()
@@ -4053,6 +4279,7 @@ fn aligned_on(
                         .then(|| on(crossing, aligned.guide.direction))
                 })
         }
+
         Target::Body(_)
         | Target::BodyMidway(..)
         | Target::Point(_)
@@ -4065,6 +4292,7 @@ fn aligned_on(
         | Target::Centroid(_) => {
             held(start, snapped.position, guides).map(|direction| on(snapped.position, direction))
         }
+
         Target::Curve(_) | Target::Extension(_) => alignments(start, screen, pointer, guides)
             .into_iter()
             .find_map(|aligned| {
@@ -4109,12 +4337,15 @@ pub(crate) fn continuing(sketch: &Sketch, point: EntityId) -> Option<Tangent> {
             let direction = match entity {
                 Entity::Line { start, end } if *end == point => at(*end)? - at(*start)?,
                 Entity::Line { start, end } if *start == point => at(*start)? - at(*end)?,
+
                 Entity::Arc { center, end, .. } if *end == point => {
                     (at(*end)? - at(*center)?).perp()
                 }
+
                 Entity::Arc { center, start, .. } if *start == point => {
                     -(at(*start)? - at(*center)?).perp()
                 }
+
                 spline @ Entity::Spline { .. } => {
                     let (first, last) = spline.spline_ends()?;
                     let curve = sketch.spline(curve)?;
@@ -4128,6 +4359,7 @@ pub(crate) fn continuing(sketch: &Sketch, point: EntityId) -> Option<Tangent> {
                         return None;
                     }
                 }
+
                 Entity::Point(_)
                 | Entity::Line { .. }
                 | Entity::Circle { .. }
@@ -4244,15 +4476,19 @@ impl SizedTarget {
             (Self::Radius { entity, .. }, Measured::Length) => {
                 Some(Constraint::Radius { entity, value })
             }
+
             (Self::Diameter { entity, .. }, Measured::Length) => {
                 Some(Constraint::Diameter { entity, value })
             }
+
             (Self::MinorRadius { ellipse, .. }, Measured::Length) => {
                 Some(Constraint::MinorRadius { ellipse, value })
             }
+
             (Self::Distance { from, to, .. }, Measured::Length) => {
                 Some(Constraint::Distance { from, to, value })
             }
+
             (Self::LineFromMiddle { middle, line, .. }, measured)
                 if dimension.from == Some(middle) =>
             {
@@ -4271,6 +4507,7 @@ impl SizedTarget {
                     Measured::Across | Measured::Up | Measured::Width | Measured::Height => None,
                 }
             }
+
             (Self::Rectangle { width, .. }, Measured::Width) => Some(Constraint::Distance {
                 from: width.start,
                 to: width.end,
@@ -4368,12 +4605,14 @@ impl<'a> Draft<'a> {
             for constraint in sized {
                 self.constrain(constraint);
             }
+
             return;
         }
 
         let Some(point) = self.newest_point_at(mark.position) else {
             return;
         };
+
         for dimension in &mark.dimensions {
             let from = match dimension.from {
                 None => EntityId::ORIGIN,
@@ -4405,6 +4644,7 @@ impl<'a> Draft<'a> {
                     value,
                 },
                 Measured::Width | Measured::Height => continue,
+
                 Measured::Angle => {
                     let Some(line) = self.newest_line(from, point) else {
                         continue;
@@ -4468,6 +4708,7 @@ impl<'a> Draft<'a> {
         let id = self
             .transaction
             .add_sketch_constraint(self.feature, constraint.clone());
+
         if let Err(error) = self.shadow.insert_constraint(id, constraint) {
             log::debug!("the drawing check does not see constraint {id}: {error}");
         }
@@ -4507,6 +4748,7 @@ impl<'a> Draft<'a> {
                 .shadow
                 .insert_entity(id, entity)
                 .and_then(|()| self.shadow.set_projected(id, true));
+
             if let Err(error) = shown {
                 log::debug!("the drawing check does not see projected entity {id}: {error}");
             }
@@ -4543,6 +4785,7 @@ impl<'a> Draft<'a> {
     fn body_point(&mut self, target: BodyTarget) -> Option<EntityId> {
         match target.part {
             BodyPart::Corner => self.projection(target),
+
             BodyPart::Centre => {
                 let curve = self.projection(target)?;
                 match self.shadow.entity(curve)? {
@@ -4553,6 +4796,7 @@ impl<'a> Draft<'a> {
                     Entity::Point(_) | Entity::Line { .. } | Entity::Spline { .. } => None,
                 }
             }
+
             BodyPart::Middle | BodyPart::Edge => None,
         }
     }
@@ -4648,9 +4892,11 @@ impl<'a> Draft<'a> {
         if let Some(direction) = end.snap.direction() {
             self.constrain(direction.constraint(line));
         }
+
         if let Some(Target::Tangent(curve)) = end.snap.target() {
             self.constrain(Constraint::Tangent(line, curve));
         }
+
         if let Some(reference) = end.equal_to {
             self.constrain(Constraint::Equal(line, reference));
         }
@@ -4692,6 +4938,7 @@ impl<'a> Draft<'a> {
 
             sides.push(DrawnCurve { curve, start, end });
         }
+
         for (index, side) in sides.iter().enumerate() {
             if let Some(next) = sides.get((index + 1) % sides.len()) {
                 self.constrain(Constraint::Coincident(side.end, next.start));
@@ -4750,6 +4997,7 @@ impl<'a> Draft<'a> {
         self.size_rectangle(&sides, corner.position);
 
         let center = self.point(center);
+
         if let (Some(first), Some(opposite)) = (sides.first(), sides.get(2)) {
             self.constrain(Constraint::Symmetric {
                 first: first.start,
@@ -4783,9 +5031,11 @@ impl<'a> Draft<'a> {
         self.constrain(Constraint::Perpendicular(base.curve, next.curve));
         self.constrain(Constraint::Parallel(opposite.curve, base.curve));
         self.constrain(Constraint::Parallel(last.curve, next.curve));
+
         if let Some(direction) = second.snap.direction() {
             self.constrain(direction.constraint(base.curve));
         }
+
         self.sized.push(SizedTarget::Distance {
             at: width_at,
             from: next.start,
@@ -4803,17 +5053,20 @@ impl<'a> Draft<'a> {
             Some(Target::Tangent(curve)) => {
                 self.constrain(Constraint::Tangent(circle, curve));
             }
+
             Some(Target::Body(body)) if body.part == BodyPart::Edge => {
                 if let Some(curve) = self.projection(body) {
                     self.constrain(Constraint::Tangent(circle, curve));
                 }
             }
+
             _ => {
                 if let Some(point) = self.point_of(rim.snap) {
                     self.constrain(Constraint::Coincident(point, circle));
                 }
             }
         }
+
         self.sized.push(SizedTarget::Radius {
             at: rim.position,
             entity: circle,
@@ -4849,6 +5102,7 @@ impl<'a> Draft<'a> {
                 });
                 id
             }
+
             _ => self.circle_through(circle, &[first, second]).1,
         };
 
@@ -4886,6 +5140,7 @@ impl<'a> Draft<'a> {
             points,
             kind: SplineKind::Conic { rho: rho.value },
         });
+
         if let Some(value) = rho.driven_by {
             self.constrain(Constraint::Rho { conic, value });
         }
@@ -4969,6 +5224,7 @@ impl<'a> Draft<'a> {
         let (start, end) = arc_ends(circular.counter_clockwise, start, end);
 
         let arc = self.entity(Entity::Arc { center, start, end });
+
         if let Some(point) = self.point_of(through.snap) {
             self.constrain(Constraint::Coincident(point, arc));
         }
@@ -5005,6 +5261,7 @@ impl<'a> Draft<'a> {
         for (point, other) in joints {
             self.constrain(Constraint::Coincident(point, other));
         }
+
         for (first, second) in tangents {
             self.constrain(Constraint::Tangent(first, second));
         }
@@ -5041,9 +5298,11 @@ impl<'a> Draft<'a> {
             ],
         );
         self.constrain(Constraint::Equal(first_end.curve, second_end.curve));
+
         if let Some(direction) = second.snap.direction() {
             self.constrain(direction.constraint(top.curve));
         }
+
         self.sized.push(SizedTarget::Diameter {
             at: width_at,
             entity: first_end.curve,
@@ -5123,6 +5382,7 @@ impl<'a> Draft<'a> {
 
         for side in &sides {
             self.constrain(Constraint::Coincident(side.start, circle));
+
             if side.curve != first.curve {
                 self.constrain(Constraint::Equal(first.curve, side.curve));
             }
@@ -5134,6 +5394,7 @@ impl<'a> Draft<'a> {
         let Some(polygon) = self.regular_polygon(center, corners) else {
             return;
         };
+
         if let Some(corner) = corners.first() {
             self.level(polygon.center, polygon.first.start, *corner);
         }
@@ -5157,12 +5418,14 @@ impl<'a> Draft<'a> {
         );
 
         self.constrain(Constraint::Tangent(polygon.first.curve, inscribed));
+
         if let Some(point) = self.point_of(middle.snap) {
             self.constrain(Constraint::Midpoint {
                 point,
                 curve: polygon.first.curve,
             });
         }
+
         self.sized.push(SizedTarget::Radius {
             at: middle.position,
             entity: inscribed,
@@ -5180,6 +5443,7 @@ impl<'a> Draft<'a> {
         let Some(polygon) = self.regular_polygon(Placement::free(center), &corners) else {
             return;
         };
+
         if let Some(direction) = second.snap.direction() {
             self.constrain(direction.constraint(polygon.first.curve));
         }
@@ -5198,6 +5462,7 @@ impl<'a> Draft<'a> {
         {
             self.level(*from, *to, *placement);
         }
+
         self.entity(Entity::Spline {
             points: control_points,
             kind,
@@ -5445,6 +5710,7 @@ mod tests {
 
                 indexed.hold_snap(hold);
                 walked.hold_snap(hold);
+
                 for pointer in pointers(&screen, &sketch, &mut random) {
                     indexed.hover((&sketch, Some(&index)), &screen, Some(pointer));
                     walked.hover((&sketch, None), &screen, Some(pointer));
@@ -5477,6 +5743,7 @@ mod tests {
         for _ in 0..REPEATS {
             nearest_lines((&sketch, None), &screen, pointer, None, None);
         }
+
         eprintln!("nearest_lines: {:?} per call", started.elapsed() / REPEATS);
     }
 
@@ -5582,6 +5849,7 @@ mod tests {
         for point in [Point2::new(0.5, 1.0), Point2::new(-1.0, 0.2)] {
             sweep.follow(point);
         }
+
         sweep.aim(Point2::new(0.0, -1.0));
 
         assert!(!sweep.counter_clockwise());

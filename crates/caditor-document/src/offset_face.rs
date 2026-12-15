@@ -98,6 +98,7 @@ impl Context<'_> {
 
         for face in faces {
             let name = self.describe_face(solid, *face);
+
             if !names.contains(&name) {
                 names.push(name);
             }
@@ -141,9 +142,11 @@ impl Context<'_> {
             OffsetError::UnsupportedFace(of) => self
                 .error(OffsetFaceCause::UnsupportedFace { face: face(of) })
                 .picking(self.pick(solid, *of)),
+
             OffsetError::UnsupportedEdge(of) => {
                 self.error(OffsetFaceCause::UnsupportedEdge { edge: edge(of) })
             }
+
             OffsetError::Vanishes(of) => self
                 .error(OffsetFaceCause::Vanishes { face: face(of) })
                 .picking(self.pick(solid, *of)),
@@ -154,9 +157,11 @@ impl Context<'_> {
                 body,
                 corner: self.describe_corner(solid, *vertex),
             }),
+
             OffsetError::EdgeCollapses(of) => {
                 self.error(OffsetFaceCause::EdgeCollapses { edge: edge(of) })
             }
+
             OffsetError::Invalid { faces, edge: near } => self.error(OffsetFaceCause::Invalid {
                 body,
                 near: Near {
@@ -190,34 +195,43 @@ impl OffsetFaceCause {
     pub(crate) fn reason(&self) -> String {
         match self {
             Self::DistanceTooSmall => "The distance must be more than 0.000001 mm.".to_owned(),
+
             Self::FaceGone { body } => {
                 format!("A face to move is no longer part of the body of {body}.")
             }
+
             Self::UnsupportedFace { face } => format!(
                 "{} cannot be moved yet: faces swept from splines or shaped freely cannot be \
                  offset.",
                 capitalized(face)
             ),
+
             Self::UnsupportedEdge { edge } => {
                 format!("The faces beside the moved ones cannot follow {edge}.")
             }
+
             Self::Vanishes { face } => {
                 format!("{} would vanish at this distance.", capitalized(face))
             }
+
             Self::TooCurved { face } => format!(
                 "{} curves more tightly than the distance, so it would vanish.",
                 capitalized(face)
             ),
+
             Self::Corner { body, corner } => {
                 format!("The faces of the body of {body} cannot meet at {corner}.")
             }
+
             Self::EdgeCollapses { edge } => {
                 format!("The face along {edge} would shrink to nothing at this distance.")
             }
+
             Self::Invalid { body, near } => format!(
                 "The body of {body} would not stay valid{near} at this distance, as a moved face \
                  would pass through another part of it."
             ),
+
             Self::Crosses { first, second } => {
                 format!("{first} and {second} would cross each other at this distance.")
             }
@@ -230,20 +244,26 @@ impl OffsetFaceCause {
                 "Enter a larger distance, positive to grow the body and negative to shrink it."
                     .to_owned()
             }
+
             Self::FaceGone { .. } => {
                 "Choose the faces again, or undo the change that removed it.".to_owned()
             }
+
             Self::UnsupportedFace { .. } => "Leave this face out.".to_owned(),
+
             Self::UnsupportedEdge { .. } => {
                 "Move the faces tangent to the moved ones too, or try a different distance."
                     .to_owned()
             }
+
             Self::TooCurved { .. } => {
                 "Enter a distance below the smallest radius of that face.".to_owned()
             }
+
             Self::Corner { .. } => {
                 "Change the distance, or move the faces at that corner too.".to_owned()
             }
+
             Self::Vanishes { .. }
             | Self::EdgeCollapses { .. }
             | Self::Invalid { .. }

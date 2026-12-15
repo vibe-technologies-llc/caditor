@@ -98,6 +98,7 @@ pub fn enclose_faces(
     if chosen.is_empty() {
         return Err(EnclosureError::NoFaces);
     }
+
     if let Some(unknown) = chosen.iter().find(|face| solid.face(**face).is_none()) {
         return Err(EnclosureError::UnknownFace(*unknown));
     }
@@ -213,6 +214,7 @@ fn chained(solid: &Solid, open: &[CoedgeId]) -> Result<Vec<Vec<CoedgeId>>, Enclo
             chain.push(next);
             at = solid.coedge_vertices(next).map_or(start, |(_, end)| end);
         }
+
         chains.push(chain);
     }
     Ok(chains)
@@ -272,6 +274,7 @@ fn opening(
                     points,
                 })
             }
+
             _ => Err(EnclosureError::NotElementary { edges }),
         };
     }
@@ -306,6 +309,7 @@ fn loop_points(solid: &Solid, coedges: &[(EdgeId, Sense)]) -> Vec<Point3> {
             Sense::Same => (interval.start(), interval.end()),
             Sense::Reversed => (interval.end(), interval.start()),
         };
+
         for step in 0..SAMPLES_PER_EDGE {
             let fraction = step as f64 / SAMPLES_PER_EDGE as f64;
 
@@ -502,9 +506,11 @@ fn nest(outlines: &[Outline]) -> Result<Vec<(f64, Vec<usize>)>, EnclosureError> 
                         edges: outline.edges(),
                     });
                 }
+
                 members.push(index);
                 placed.push((index, None));
             }
+
             None => {
                 placed.push((index, Some(faces.len())));
                 faces.push((outline.area.signum(), vec![index]));
@@ -556,6 +562,7 @@ fn group_caps(
                     .map_err(|error| EnclosureError::built(BuildError::Geometry(error)))?;
                 (Surface::Plane(surface), Sense::Same)
             }
+
             Support::Curved { surface, sense } => {
                 let closing = sense.reversed();
 
@@ -648,10 +655,12 @@ fn assemble(
             .map_err(EnclosureError::built)?;
         edges.insert(edge_id, made);
     }
+
     for face_id in chosen {
         interrupt::check()?;
         copy_face(solid, *face_id, (shell, sense), &edges, &mut builder)?;
     }
+
     for cap in caps {
         interrupt::check()?;
         add_cap(cap, (shell, sense), &edges, &mut builder)?;
@@ -676,11 +685,13 @@ fn copy_face(
     builder
         .set_face_name(made, face.name())
         .map_err(EnclosureError::built)?;
+
     if let Some(origin) = face.origin() {
         builder
             .set_face_origin(made, origin)
             .map_err(EnclosureError::built)?;
     }
+
     for loop_id in face.loops() {
         let Some(face_loop) = solid.face_loop(*loop_id) else {
             continue;
@@ -703,6 +714,7 @@ fn copy_face(
                 Sense::Reversed => (edge, coedge.sense().reversed(), coedge.pcurve().reversed()),
             });
         }
+
         if sense == Sense::Reversed {
             coedges.reverse();
         }
@@ -711,6 +723,7 @@ fn copy_face(
         let made_loop = builder
             .add_loop_with_pcurves(made, coedges)
             .map_err(EnclosureError::built)?;
+
         if sense == Sense::Same {
             builder.settle(made_loop, &vec![true; count]);
         }
@@ -731,11 +744,13 @@ fn add_cap(
     builder
         .set_face_name(made, cap.name)
         .map_err(EnclosureError::built)?;
+
     if let Some(origin) = cap.origin {
         builder
             .set_face_origin(made, origin)
             .map_err(EnclosureError::built)?;
     }
+
     for cap_loop in &cap.loops {
         let mut coedges = cap_loop
             .iter()
@@ -754,6 +769,7 @@ fn add_cap(
         if sense == Sense::Reversed {
             coedges.reverse();
         }
+
         builder
             .add_loop(made, &coedges)
             .map_err(EnclosureError::built)?;

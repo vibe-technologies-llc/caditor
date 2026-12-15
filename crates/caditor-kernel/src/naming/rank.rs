@@ -56,6 +56,7 @@ fn class_order(
     if class.len() < 2 {
         return vec![class.to_vec()];
     }
+
     if let Some(walked) = chain_order(solid, class, group.between, vertex_name) {
         return walked.into_iter().map(|member| vec![member]).collect();
     }
@@ -119,6 +120,7 @@ fn chain_order(
             2 => {}
             _ => return None,
         }
+
         for id in touching {
             let edge = solid.edge(*id)?;
 
@@ -199,6 +201,7 @@ fn surface_frame(surface: &Surface) -> Option<Plane> {
         Surface::Cone(cone) => Some(*cone.frame()),
         Surface::Sphere(sphere) => Some(*sphere.frame()),
         Surface::Torus(torus) => Some(*torus.frame()),
+
         Surface::Extrusion(_) | Surface::Revolution(_) | Surface::BSpline(_) => {
             let derivatives =
                 surface.evaluate(surface.u_domain().clamp(0.0), surface.v_domain().clamp(0.0));
@@ -238,6 +241,7 @@ fn tie_classes(mut placed: Vec<(EdgeId, Coordinates)>, axis: usize) -> Vec<Vec<E
             Some(cluster) if !apart => cluster.push((id, coordinates)),
             _ => clusters.push(vec![(id, coordinates)]),
         }
+
         last = Some(value);
     }
     clusters

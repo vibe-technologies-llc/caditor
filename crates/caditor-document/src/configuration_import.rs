@@ -290,6 +290,7 @@ impl Document {
                         error,
                     })
             }
+
             ConfiguredValue::Suppressed(_) => {
                 if YES_SPELLINGS.contains(&lowered.as_str()) {
                     Ok(Setting::Suppressed(true))
@@ -301,6 +302,7 @@ impl Document {
                     })
                 }
             }
+
             ConfiguredValue::Colour(_) => {
                 if DEFAULT_COLOUR_SPELLINGS.contains(&lowered.as_str()) {
                     return Ok(Setting::Colour(None));
@@ -330,12 +332,15 @@ impl Document {
                 if resolved.contains(&value) {
                     return Err(ColumnRefusal::Repeated);
                 }
+
                 if !table.configures(value) {
                     if table.values.len() + added >= MAX_CONFIGURED_VALUES {
                         return Err(ColumnRefusal::TooManyValues);
                     }
+
                     added += 1;
                 }
+
                 resolved.push(value);
                 Ok(value)
             })
@@ -359,6 +364,7 @@ impl Document {
                 .find(|feature| feature.name == name)
                 .map(|feature| ConfiguredValue::Suppressed(feature.id()))
                 .ok_or_else(|| ColumnRefusal::MissingFeature { name: owned() }),
+
             ColumnKind::Colour => {
                 let bodies: Vec<FeatureId> = self
                     .colourable_bodies(evaluation)
@@ -367,9 +373,11 @@ impl Document {
                     .collect();
                 match bodies.as_slice() {
                     [body] => Ok(ConfiguredValue::Colour(*body)),
+
                     [] if self.features().any(|feature| feature.name == name) => {
                         Err(ColumnRefusal::NotABody { name: owned() })
                     }
+
                     [] => Err(ColumnRefusal::MissingBody { name: owned() }),
                     _ => Err(ColumnRefusal::AmbiguousBody { name: owned() }),
                 }
@@ -453,6 +461,7 @@ impl Document {
                     after: self.setting_text(&setting),
                 });
             }
+
             cells.push(Cell {
                 value: *value,
                 setting,
@@ -523,6 +532,7 @@ impl Document {
             };
 
             table.values.push(*value);
+
             for row in &mut table.rows {
                 row.settings.insert(*value, live.clone());
             }
@@ -533,6 +543,7 @@ impl Document {
         for prepared in written {
             let id = match prepared.existing {
                 Some(id) => id,
+
                 None => {
                     let id = table.fresh_id();
 
@@ -544,10 +555,12 @@ impl Document {
                     id
                 }
             };
+
             if let Some(row) = table.rows.iter_mut().find(|row| row.id == id) {
                 for cell in &prepared.cells {
                     row.settings.insert(cell.value, cell.setting.clone());
                 }
+
                 if table.active == Some(id) {
                     active_wanted = Some(Configuration {
                         id,
@@ -604,6 +617,7 @@ impl Document {
                 let switched = trial
                     .activating(id)
                     .and_then(|switch| probe.apply(switch).map(|_| ()));
+
                 if switched.is_err() {
                     continue;
                 }
@@ -620,6 +634,7 @@ impl Document {
                         }),
                         Ok(_) => None,
                     });
+
             if let Some(refusal) = failed {
                 refused.push((row.index, refusal));
             }
@@ -683,12 +698,14 @@ impl Document {
                 set_outcome(&mut outcomes, index, RowOutcome::Refused(refusal));
                 continue;
             }
+
             seen.push(name.clone());
             match self.prepare_import_row(index, name, row, &file.columns, &resolved) {
                 Ok(ready) => {
                     new_rows += usize::from(ready.existing.is_none());
                     prepared.push(ready);
                 }
+
                 Err(refusal) => set_outcome(&mut outcomes, index, RowOutcome::Refused(refusal)),
             }
         }
@@ -708,6 +725,7 @@ impl Document {
 
         for ready in &prepared {
             let settings = self.final_import_settings(ready, &all_values);
+
             if let Some(path) = self.import_cycle(&settings) {
                 set_outcome(
                     &mut outcomes,
@@ -716,6 +734,7 @@ impl Document {
                 );
             }
         }
+
         prepared.retain(|ready| !is_refused(&outcomes, ready.index));
 
         let (transaction, changes_the_model) = loop {
@@ -741,9 +760,11 @@ impl Document {
 
                 break (transaction, changes);
             }
+
             for (index, refusal) in refused {
                 set_outcome(&mut outcomes, index, RowOutcome::Refused(refusal));
             }
+
             prepared.retain(|ready| !is_refused(&outcomes, ready.index));
         };
 

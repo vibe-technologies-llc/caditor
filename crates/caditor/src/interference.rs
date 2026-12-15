@@ -157,6 +157,7 @@ fn check(first: &FeatureResult, second: &FeatureResult, quality: &MeshQuality) -
     match interference(&first.solid, &second.solid) {
         Ok(Contact::Apart) => Finding::Apart,
         Ok(Contact::Touching(place)) => Finding::Touching(place),
+
         Ok(Contact::Overlapping(solid)) => {
             let mesh = solid.display_mesh(quality).ok();
             let mass = mesh
@@ -186,6 +187,7 @@ fn check(first: &FeatureResult, second: &FeatureResult, quality: &MeshQuality) -
                 outline: Arc::new(outline),
             })
         }
+
         Err(error) => {
             log::warn!("checking interference failed: {error}");
             Finding::Unchecked(error.site().and_then(|site| site.point))
@@ -243,6 +245,7 @@ struct Worker {
 
 fn run_job(job: &Job, current: &AtomicU64, send: &mut dyn FnMut(Message) -> bool) {
     let ticket = job.ticket;
+
     for task in &job.tasks {
         if current.load(Ordering::SeqCst) != ticket {
             return;
@@ -263,6 +266,7 @@ fn run_job(job: &Job, current: &AtomicU64, send: &mut dyn FnMut(Message) -> bool
                 pair: task.pair,
             }
         };
+
         if !send(message) {
             return;
         }
@@ -295,6 +299,7 @@ impl Worker {
                             alive
                         });
                     });
+
                     if !alive {
                         break;
                     }
@@ -302,6 +307,7 @@ impl Worker {
             });
         match spawned {
             Ok(_) => Some(Self { jobs, done }),
+
             Err(error) => {
                 log::error!("could not start the interference worker: {error}");
                 None
@@ -413,15 +419,18 @@ impl Interference {
             };
 
             self.inputs = Some(inputs);
+
             if self.basis.as_ref() != Some(&basis) {
                 if !same_quality {
                     self.checked.clear();
                 }
+
                 self.start(model, &basis);
                 self.basis = Some(basis);
                 self.changed = true;
             }
         }
+
         self.poll();
         std::mem::take(&mut self.changed).then(|| self.report(model))
     }
@@ -473,6 +482,7 @@ impl Interference {
                 [Arc::clone(&task.first), Arc::clone(&task.second)],
             );
         }
+
         if !tasks.is_empty() {
             self.submit(
                 model,
@@ -496,6 +506,7 @@ impl Interference {
             Some(worker) => worker.jobs.send(job).err().map(|refused| refused.0),
             None => Some(job),
         };
+
         if let Some(job) = refused {
             log::error!("no interference worker, so bodies are checked on the UI thread");
             self.worker = None;
@@ -506,6 +517,7 @@ impl Interference {
                 arrived.push(message);
                 true
             });
+
             for message in arrived {
                 self.arrive(message);
             }
@@ -524,9 +536,11 @@ impl Interference {
                     self.changed = true;
                 }
             }
+
             Message::Stopped { ticket, pair } if ticket == self.ticket => {
                 self.changed |= self.submitted.remove(&pair).is_some();
             }
+
             Message::Found { .. } | Message::Stopped { .. } => {}
         }
     }
@@ -536,6 +550,7 @@ impl Interference {
             return;
         };
         let arrived: Vec<Message> = worker.done.try_iter().collect();
+
         for message in arrived {
             self.arrive(message);
         }
@@ -598,6 +613,7 @@ pub struct InterferenceTool {
 impl InterferenceTool {
     pub fn toggle(&mut self) {
         self.open = !self.open;
+
         if !self.open {
             self.forget();
         }

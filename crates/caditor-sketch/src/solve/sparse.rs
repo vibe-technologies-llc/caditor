@@ -74,6 +74,7 @@ pub(crate) fn minimal_norm_step(rows: &[Row], residuals: &[f64], width: usize) -
             held_residuals_finite &= residual.is_finite();
             continue;
         }
+
         scaled.push(
             row.iter()
                 .map(|(column, value)| (*column, value / length))
@@ -104,6 +105,7 @@ pub(crate) fn minimal_norm_step(rows: &[Row], residuals: &[f64], width: usize) -
             tally::add(nonzeros);
             transposed_times(&scaled, &multipliers, width)
         }
+
         Err(Unfactored { .. }) => conjugate_gradients(&scaled, target, width, iteration),
     };
     step.iter().all(|value| value.is_finite()).then_some(step)
@@ -155,6 +157,7 @@ fn conjugate_gradients(
         if gamma.sqrt() <= stop || gamma == 0.0 {
             break;
         }
+
         tally::add(iteration);
 
         let image = times(scaled, &direction);
@@ -236,11 +239,13 @@ impl Gram {
                 let Some(slot) = gram.get_mut(*index) else {
                     continue;
                 };
+
                 for (other, other_entry) in column {
                     *slot.entry(*other).or_default() += entry * other_entry;
                 }
             }
         }
+
         tally::add(built);
 
         let gram: Vec<Row> = gram
@@ -259,7 +264,9 @@ impl Gram {
                     work += factored.work();
                     return Ok(Self { factored, work });
                 }
+
                 Err(Refused::NotDefinite { work: refused }) => work += refused,
+
                 Err(Refused::Costly { work: refused }) => {
                     return Err(Unfactored {
                         work: work + refused,
@@ -325,11 +332,13 @@ impl Triangular {
             };
             match slot {
                 Some(pivot_row) => remainder = rotate(pivot_row, &remainder),
+
                 None if value.abs() > tolerance => {
                     *slot = Some(remainder);
                     self.rank += 1;
                     return true;
                 }
+
                 None => {
                     remainder.remove(0);
                 }
@@ -368,6 +377,7 @@ impl Triangular {
             };
 
             tally::add(row.len());
+
             for (later, value) in row.iter().skip(1) {
                 if let Some(slot) = forward.get_mut(*later) {
                     *slot -= value * entry;
@@ -393,6 +403,7 @@ impl Triangular {
                 .map(|(later, entry)| entry * solution.get(*later).copied().unwrap_or(0.0))
                 .sum();
             let load = forward.get(position).copied().unwrap_or(0.0);
+
             if let Some(slot) = solution.get_mut(position) {
                 *slot = (load - sum) / diagonal;
             }
@@ -423,6 +434,7 @@ impl Triangular {
                     reaches_free.get(*later).copied().unwrap_or(false)
                         || matches!(self.rows.get(*later), Some(None))
                 }),
+
                 _ => {
                     if let Some(slot) = fixed.get_mut(position) {
                         *slot = false;
@@ -430,6 +442,7 @@ impl Triangular {
                     false
                 }
             };
+
             if let Some(slot) = reaches_free.get_mut(position) {
                 *slot = reaches;
             }
@@ -443,8 +456,10 @@ impl Triangular {
             .collect();
 
         tally::add(width);
+
         if free.len() <= reaching.len() {
             let largest = self.null_space_extent(&free, &reaches_free, cancelled)?;
+
             for position in &reaching {
                 if let (Some(slot), Some(extent)) =
                     (fixed.get_mut(*position), largest.get(*position))
@@ -457,6 +472,7 @@ impl Triangular {
                 if cancelled() {
                     return Err(Cancelled);
                 }
+
                 if let Some(slot) = fixed.get_mut(*position) {
                     *slot = self.spans_unit(*position, tolerance);
                 }
@@ -487,10 +503,13 @@ impl Triangular {
             if cancelled() {
                 return Err(Cancelled);
             }
+
             vector.iter_mut().for_each(|entry| *entry = 0.0);
+
             if let Some(slot) = vector.get_mut(start) {
                 *slot = 1.0;
             }
+
             for position in (0..start).rev() {
                 if !reaches_free.get(position).copied().unwrap_or(false) {
                     continue;
@@ -515,6 +534,7 @@ impl Triangular {
                 if let Some(slot) = vector.get_mut(position) {
                     *slot = entry;
                 }
+
                 if let Some(slot) = largest.get_mut(position) {
                     *slot = slot.max(entry.abs());
                 }
@@ -538,10 +558,12 @@ impl Triangular {
                     let factor = value / diagonal;
 
                     tally::add(row.len());
+
                     for (later, entry) in row.iter().skip(1) {
                         *remainder.entry(*later).or_insert(0.0) -= factor * entry;
                     }
                 }
+
                 _ if value.abs() > tolerance => return false,
                 _ => {}
             }
@@ -619,10 +641,12 @@ impl Cholesky {
             };
 
             row.insert(position, shift);
+
             for (other, value) in entries {
                 let Some(&other_position) = positions.get(*other) else {
                     continue;
                 };
+
                 if other_position >= position {
                     *row.entry(other_position).or_default() += value;
                 }
@@ -652,17 +676,21 @@ impl Cholesky {
 
             tally::add(row_work);
             work += row_work;
+
             if work > most {
                 return Err(Refused::Costly { work });
             }
+
             for (index, (first, first_value)) in factor_row.iter().enumerate().skip(1) {
                 let Some(target) = pending.get_mut(*first) else {
                     continue;
                 };
+
                 for (second, second_value) in factor_row.iter().skip(index) {
                     *target.entry(*second).or_default() -= first_value * second_value;
                 }
             }
+
             rows.push(factor_row);
         }
         Ok(Self {
@@ -699,7 +727,9 @@ impl Cholesky {
             if let Some(slot) = forward.get_mut(position) {
                 *slot = entry;
             }
+
             tally::add(row.len());
+
             for (later, value) in row.iter().skip(1) {
                 if let Some(slot) = forward.get_mut(*later) {
                     *slot -= value * entry;
@@ -722,6 +752,7 @@ impl Cholesky {
                 .map(|(later, entry)| entry * solution.get(*later).copied().unwrap_or(0.0))
                 .sum();
             let load = forward.get(position).copied().unwrap_or(0.0);
+
             if let Some(slot) = solution.get_mut(position) {
                 *slot = (load - sum) / diagonal;
             }
@@ -754,29 +785,35 @@ fn rotate(pivot_row: &mut Row, incoming: &[(usize, f64)]) -> Row {
     let mut incoming_entries = incoming.iter().skip(1).peekable();
 
     rotated.extend(pivot_row.first().map(|(position, _)| (*position, radius)));
+
     loop {
         let (position, kept, arriving) = match (pivot_entries.peek(), incoming_entries.peek()) {
             (Some(&&(a, kept)), Some(&&(b, _))) if a < b => {
                 pivot_entries.next();
                 (a, kept, 0.0)
             }
+
             (Some(&&(a, _)), Some(&&(b, arriving))) if b < a => {
                 incoming_entries.next();
                 (b, 0.0, arriving)
             }
+
             (Some(&&(a, kept)), Some(&&(_, arriving))) => {
                 pivot_entries.next();
                 incoming_entries.next();
                 (a, kept, arriving)
             }
+
             (Some(&&(a, kept)), None) => {
                 pivot_entries.next();
                 (a, kept, 0.0)
             }
+
             (None, Some(&&(b, arriving))) => {
                 incoming_entries.next();
                 (b, 0.0, arriving)
             }
+
             (None, None) => break,
         };
 
@@ -786,10 +823,12 @@ fn rotate(pivot_row: &mut Row, incoming: &[(usize, f64)]) -> Row {
         if stays.abs() > NEGLIGIBLE {
             rotated.push((position, stays));
         }
+
         if leaves.abs() > NEGLIGIBLE {
             remainder.push((position, leaves));
         }
     }
+
     *pivot_row = rotated;
     remainder
 }
@@ -806,6 +845,7 @@ fn fill_reducing_order<'a>(
 
         tally::add(pairs);
         work += pairs;
+
         for (column, _) in row {
             if let Some(adjacent) = neighbours.get_mut(*column) {
                 adjacent.extend(
@@ -835,6 +875,7 @@ fn fill_reducing_order<'a>(
 
         tally::add(eliminated);
         work += eliminated;
+
         for other in &adjacent {
             let Some(theirs) = neighbours.get_mut(*other) else {
                 continue;
@@ -842,9 +883,11 @@ fn fill_reducing_order<'a>(
             let before = theirs.len();
 
             theirs.remove(&column);
+
             if degree <= CLIQUE_LIMIT {
                 theirs.extend(adjacent.iter().copied().filter(|next| next != other));
             }
+
             if queue.remove(&(before, *other)) {
                 queue.insert((theirs.len(), *other));
             }
@@ -867,6 +910,7 @@ pub(crate) fn duplicates(
                 chosen.insert(index);
             }
         }
+
         for index in &chosen {
             if let Some((_, row)) = earlier.get(*index) {
                 columns.extend(row.iter().map(|(column, _)| *column));

@@ -86,6 +86,7 @@ fn place_cube(harness: &mut Harness, placement: CubePlacement) {
     ] {
         harness.perform(Action::Preferences(PreferencesCommand::Change(change)));
     }
+
     harness.frame();
     harness.frame();
 }
@@ -132,6 +133,7 @@ fn the_view_cube_takes_any_size_and_corner_with_the_overlays_clear_of_it_and_is_
             }
 
             assert!(harness.shows("Scroll"), "the mouse hints at {placement:?}");
+
             for axis in ["X", "Y", "Z"] {
                 assert!(harness.shows(axis), "the {axis} axis at {placement:?}");
             }
@@ -178,6 +180,7 @@ fn versions_after_saves(retention: Retention) -> (usize, Retention) {
     harness.wait_until("the model is saved", |harness| {
         harness.model.path().is_some() && !harness.model.is_saving()
     });
+
     for step in 1..=SAVES {
         harness.edit_width(&format!("{} mm", 40 + step));
         harness.key(Key::S, Modifiers::COMMAND);
@@ -306,9 +309,11 @@ fn export_plate(harness: &mut Harness, to: PathBuf, format: Option<&str>) {
     harness.key(Key::E, Modifiers::COMMAND);
     harness.frame();
     harness.show_new_windows();
+
     if let Some(format) = format {
         harness.click(format);
     }
+
     harness.answer_dialog(Some(to));
     harness.click("Export…");
     harness.wait_until("the export is written", |harness| {

@@ -80,6 +80,7 @@ impl Survey {
         match probe {
             Probe::Clear => None,
             Probe::Crossing(point) => Some(point),
+
             Probe::Inconclusive => {
                 self.doubt = true;
                 None
@@ -154,6 +155,7 @@ impl Solid {
                 .iter()
                 .filter_map(|coedge| self.coedge_face(*coedge))
                 .collect();
+
             for first in &faces {
                 for second in &faces {
                     neighbours.insert((*first, *second));
@@ -171,12 +173,14 @@ impl Solid {
             let id = *id;
             match self.boundary_crossing(boundary)? {
                 Probe::Clear => {}
+
                 Probe::Crossing(point) => {
                     return Ok(CrossingCheck::Crossing(Crossing {
                         faces: [id, id],
                         point,
                     }));
                 }
+
                 Probe::Inconclusive => {
                     inconclusive.get_or_insert([id, id]);
                 }
@@ -198,6 +202,7 @@ impl Solid {
             .collect();
         let probe = |&(first, second): &(&Extent, &Extent)| {
             interrupt::check()?;
+
             if !neighbours.contains(&(first.id, second.id)) {
                 return Ok(self.crossing_between(&classifier, first, second));
             }
@@ -216,17 +221,20 @@ impl Solid {
         for ((first, second), found) in pairs.iter().zip(probed(&pairs, probe)?) {
             match found {
                 Probe::Clear => {}
+
                 Probe::Crossing(point) => {
                     return Ok(CrossingCheck::Crossing(Crossing {
                         faces: [first.id, second.id],
                         point,
                     }));
                 }
+
                 Probe::Inconclusive => {
                     inconclusive.get_or_insert([first.id, second.id]);
                 }
             }
         }
+
         interrupt::check()?;
         Ok(match inconclusive {
             Some(faces) => CrossingCheck::Inconclusive { faces },
@@ -302,6 +310,7 @@ impl Solid {
                 let point = edge.curve().point(overlap.range.middle());
                 inside(surface.project(point, Some(overlap.start_uv))).then_some(point)
             });
+
             if let Some(point) = piercing.chain(lying).next() {
                 return Ok(Probe::Crossing(point));
             }
@@ -321,8 +330,10 @@ impl Solid {
             let later = boundary
                 .near(&first.bounds)
                 .filter(|(other, second)| *other > index && second.uses == 1);
+
             for (_, second) in later {
                 interrupt::check()?;
+
                 if let Some(point) = survey.record(self.edges_cross(first.edge, second.edge)) {
                     return Ok(Probe::Crossing(point));
                 }
@@ -419,6 +430,7 @@ impl Solid {
                     .map(|uv| first_face.surface().point_at(uv))
                     .find(|point| inside(second, *point, None).is_some())
             }
+
             SurfaceIntersection::Branches { branches, .. } => branches.iter().find_map(|branch| {
                 (0..BRANCH_SAMPLES).find_map(|sample| {
                     let fraction = (sample as f64 + 0.5) / BRANCH_SAMPLES as f64;
@@ -449,10 +461,12 @@ fn probed<T: Sync>(
             let probe = probe(item)?;
 
             found.push(probe);
+
             if matches!(probe, Probe::Crossing(_)) {
                 break;
             }
         }
+
         return Ok(found);
     }
 
@@ -485,6 +499,7 @@ fn probed<T: Sync>(
                             if matches!(found, Probe::Crossing(_)) {
                                 crossed.fetch_min(at, Ordering::Relaxed);
                             }
+
                             done.push((at, found));
                         }
                     };
@@ -495,6 +510,7 @@ fn probed<T: Sync>(
                 })
             })
             .collect();
+
         for worker in workers {
             match worker.join() {
                 Ok(Ok(done)) => {
@@ -504,11 +520,13 @@ fn probed<T: Sync>(
                         }
                     }
                 }
+
                 Ok(Err(Interrupted)) => interrupted = true,
                 Err(panic) => panic::resume_unwind(panic),
             }
         }
     });
+
     if interrupted {
         return Err(Interrupted);
     }

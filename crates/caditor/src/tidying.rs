@@ -67,10 +67,12 @@ impl Task {
                  that are level or parallel and curves that touch, and adds the ones the sketch \
                  does not hold yet as one change you can undo."
             }
+
             Self::Dimensions => {
                 "Adds dimensions from a datum point to everything still free, at the sizes as \
                  drawn, so the sketch becomes fully constrained in one change you can undo."
             }
+
             Self::Check => {
                 "Names what is hard to see: ends a hair apart that are not joined, curves lying \
                  on others and curves of no length, each with a fix."
@@ -189,9 +191,11 @@ impl Tidying {
             self.datum = EntityId::ORIGIN;
             self.datum_fallback = false;
         }
+
         if self.task != task || self.feature != Some(feature) {
             self.excluded.clear();
         }
+
         self.open = true;
         self.task = task;
         self.feature = Some(feature);
@@ -208,6 +212,7 @@ impl Tidying {
 
     fn cancel(&mut self) {
         self.stopped = None;
+
         if let Some(running) = self.running.take() {
             running.cancelled.store(true, Ordering::Relaxed);
         }
@@ -228,6 +233,7 @@ impl Tidying {
         if !self.open {
             return;
         }
+
         if edited.is_none() || edited != self.feature {
             self.close();
             return;
@@ -263,15 +269,18 @@ impl Tidying {
         {
             return;
         }
+
         if self.stopped.as_ref() == Some(&basis) {
             return;
         }
+
         if let Some(running) = &self.running
             && running.basis == basis
         {
             self.poll();
             return;
         }
+
         self.cancel();
         self.answered = None;
         self.excluded.clear();
@@ -314,6 +323,7 @@ impl Tidying {
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => Err(TidyError::Failed),
         };
+
         if let Some(running) = self.running.take() {
             self.answered = Some((running.basis, answer));
         }
@@ -340,6 +350,7 @@ impl Tidying {
                         log::error!("looking through a sketch panicked");
                         Some(Err(TidyError::Failed))
                     });
+
                 if let Some(answer) = answer
                     && sender.send(answer).is_ok()
                 {
@@ -354,6 +365,7 @@ impl Tidying {
                     answer,
                 });
             }
+
             Err(error) => {
                 log::warn!("could not start looking through the sketch: {error}");
                 self.answered = Some((basis, Err(TidyError::Failed)));
@@ -405,6 +417,7 @@ impl Job {
             })),
             Err(InferenceError::Cancelled) => None,
             Err(InferenceError::Unsolved(_)) => Some(Err(TidyError::Unsolved)),
+
             Err(error @ InferenceError::NotAPoint { .. }) => {
                 Some(Err(TidyError::DatumNotUsable(error)))
             }
@@ -473,6 +486,7 @@ pub fn fixes_transaction(
             .entities()
             .iter()
             .any(|entity| removed.contains(entity));
+
         if !touches_removed && !added.contains(constraint) {
             added.push(constraint.clone());
         }
@@ -481,6 +495,7 @@ pub fn fixes_transaction(
     let mut transaction = sketch_tools::settled_transaction(model, feature, label);
 
     transaction.remove_sketch_items(feature, removed, []);
+
     for constraint in added {
         transaction.add_sketch_constraint(feature, constraint);
     }

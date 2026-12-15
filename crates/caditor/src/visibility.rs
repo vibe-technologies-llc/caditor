@@ -45,9 +45,11 @@ impl Kind {
     fn holds(self, feature: &Feature) -> bool {
         match &feature.kind {
             FeatureKind::Sketch(_) => self == Self::Sketches,
+
             FeatureKind::Datum(_) | FeatureKind::Helix(_) | FeatureKind::ReferenceImage(_) => {
                 self == Self::Datums
             }
+
             _ => self == Self::Bodies && can_hide(feature),
         }
     }
@@ -235,6 +237,7 @@ impl PrincipalFade {
                 }
             }
         }
+
         self.shown = Some(shown);
     }
 
@@ -244,6 +247,7 @@ impl PrincipalFade {
         } else {
             1.0
         };
+
         for left in &mut self.left {
             *left = (*left - taken).max(0.0);
         }
@@ -581,7 +585,9 @@ pub fn toggle_bodies(
         if document.body_hidden(*body) == hiding {
             continue;
         }
+
         edits.push(set_hidden(*body, hiding));
+
         if !hiding && body.is_piece() && maker.hidden && makers_shown.insert(maker.id()) {
             edits.push(set_hidden(maker.id(), false));
         }
@@ -758,9 +764,11 @@ pub fn hide_selection(
     let label = match (hiding.as_slice(), principal.len() + pieces.len()) {
         ([], 0) => return Err(VisibilityError::NothingToHide),
         ([only], 0) => format!("Hide {}", only.name),
+
         ([], 1) if let [piece] = pieces.as_slice() => {
             format!("Hide {}", document.body_name(*piece).unwrap_or_default())
         }
+
         ([], 1) => format!(
             "Hide {}",
             principal.first().map_or("", |geometry| geometry.name())
@@ -865,6 +873,7 @@ pub fn hide_others(
             (Some(piece), 1) if !kept_whole.contains(&piece.maker()) => {
                 document.body_name(*piece).map(Cow::into_owned)
             }
+
             _ => kept_features
                 .iter()
                 .filter_map(|id| document.feature(*id))

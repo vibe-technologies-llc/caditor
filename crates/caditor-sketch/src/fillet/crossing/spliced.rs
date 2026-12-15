@@ -58,6 +58,7 @@ impl Joined {
                     end: *start + direction * reach,
                 })
             }
+
             Self::Plain(Course::Arc { arc, .. }) => Some(Shape::Circle {
                 center: arc.center,
                 radius: arc.radius,
@@ -158,6 +159,7 @@ impl Sketch {
             (Joined::Spline(drawn), joined) | (joined, Joined::Spline(drawn)) => {
                 (&drawn.carrier, joined.shape(reach))
             }
+
             _ => return Vec::new(),
         };
         shape
@@ -196,6 +198,7 @@ impl Sketch {
                     let change = course.change(corner, pick.near, &others, tolerance);
                     Part::Plain(*course, self.settled(pick.curve, change)?)
                 }
+
                 Joined::Spline(drawn) => {
                     Part::Spline(self.spline_change(pick, drawn, corner, tolerance)?)
                 }
@@ -228,6 +231,7 @@ impl Sketch {
         if at_end(first) {
             return Ok(SplineChange::Kept(first));
         }
+
         if at_end(last) {
             return Ok(SplineChange::Kept(last));
         }
@@ -246,6 +250,7 @@ impl Sketch {
         if share <= 0.0 {
             return extend(first, false);
         }
+
         if share >= 1.0 {
             return extend(last, true);
         }
@@ -281,6 +286,7 @@ impl Sketch {
         let others = other_crossings(&crossings, corner, tolerance);
         let near = |joined: &Joined| match joined {
             Joined::Plain(course) => course.longer_side(corner, &others),
+
             Joined::Spline(drawn) => {
                 let (start, end) = (drawn.spline.point_at(0.0), drawn.spline.point_at(1.0));
                 if start.distance(corner) >= end.distance(corner) {
@@ -321,6 +327,7 @@ impl Sketch {
                 Part::Plain(_, Change::Kept(end)) | Part::Spline(SplineChange::Kept(end)) => {
                     Some(end)
                 }
+
                 _ => None,
             })
             .collect();
@@ -342,11 +349,14 @@ impl Sketch {
                 Part::Plain(course, change) => {
                     self.reshape_plain(curve, course, change, shared, &mut far_ends)?;
                 }
+
                 Part::Spline(SplineChange::Kept(_)) => {}
+
                 Part::Spline(SplineChange::Trim { replaced }) => {
                     self.cut_spline_end(curve, replaced, shared)?;
                     self.drop_if_unused(replaced)?;
                 }
+
                 Part::Spline(SplineChange::Extend {
                     replaced,
                     at_end,

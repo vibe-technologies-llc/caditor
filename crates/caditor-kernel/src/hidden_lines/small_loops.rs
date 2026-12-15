@@ -84,6 +84,7 @@ impl Budget {
                 tally::add_searched(1);
                 true
             }
+
             None => false,
         }
     }
@@ -134,6 +135,7 @@ fn pieces(low: f64, high: f64, domain: Interval, period: Option<f64>) -> Vec<(f6
                 ]
             }
         }
+
         _ => vec![(domain.clamp(low), domain.clamp(high), 0.0)],
     }
 }
@@ -159,6 +161,7 @@ fn spans_over(breaks: &[f64], low: f64, high: f64) -> Vec<(usize, f64, f64)> {
                     )
                 })
             }
+
             _ => None,
         })
         .collect()
@@ -465,11 +468,13 @@ impl<'a> SplineFacing<'a> {
             for (v_low, v_high, _) in &v_pieces {
                 let columns = spans_over(&self.u_breaks, u_low, u_high);
                 let rows = spans_over(&self.v_breaks, *v_low, *v_high);
+
                 for (row, row_low, row_high) in &rows {
                     for (column, column_low, column_high) in &columns {
                         let Some(quadrants) = self.quadrants(*column, *row, Some(positive)) else {
                             continue;
                         };
+
                         if quadrants.may_hold(
                             (*column_low, *column_high),
                             (*row_low, *row_high),
@@ -495,6 +500,7 @@ impl<'a> SplineFacing<'a> {
         for (u_low, u_high, _) in pieces(low.x, high.x, spline.u_domain(), spline.u_period()) {
             for (v_low, v_high, _) in pieces(low.y, high.y, spline.v_domain(), spline.v_period()) {
                 let columns = spans_over(&self.u_breaks, u_low, u_high);
+
                 for (row, _, _) in spans_over(&self.v_breaks, v_low, v_high) {
                     for (column, _, _) in &columns {
                         let span = self.bound(*column, row).reach;
@@ -518,6 +524,7 @@ impl<'a> SplineFacing<'a> {
             Some(SpanBound {
                 critical: Some(_), ..
             }) => None,
+
             _ => {
                 let polynomial = self
                     .quadrants(column, row, None)
@@ -652,6 +659,7 @@ impl Slopes {
             if !point.is_finite() {
                 return None;
             }
+
             if step.length() <= CRITICAL_REACH {
                 return Some(Critical {
                     point,
@@ -695,6 +703,7 @@ fn critical_points(
             && found
                 .iter()
                 .all(|known| known.point.distance(critical.point) > CRITICAL_APART);
+
         if kept {
             found.push(critical);
         }
@@ -725,6 +734,7 @@ fn critical_points(
             } else {
                 Point2::new(middle, edge)
             };
+
             if let Some(critical) = slopes.critical_point(start) {
                 keep(critical, &mut found);
             }
@@ -737,6 +747,7 @@ fn critical_points(
         if !budget.spend() {
             break;
         }
+
         interrupt::check()?;
         tally::add_searched(2 * RESTRICTION_WORK);
 
@@ -762,10 +773,12 @@ fn critical_points(
             ] {
                 pending.push((across, along, depth + 1));
             }
+
             continue;
         }
 
         let start = Point2::new(0.5 * (across.0 + across.1), 0.5 * (along.0 + along.1));
+
         if let Some(critical) = slopes.critical_point(start) {
             keep(critical, &mut found);
         }
@@ -796,6 +809,7 @@ fn spline_missed(
 
     for row in 0..lattice.vs.len().saturating_sub(1) {
         interrupt::check()?;
+
         for column in 0..lattice.us.len().saturating_sub(1) {
             if found.len() >= MAX_FOUND || budget.points == 0 {
                 return Ok(found);
@@ -817,6 +831,7 @@ fn spline_missed(
                             extrema
                         }
                     }
+
                     None => Vec::new(),
                 },
                 None if bound.reaches_both(low, high) => bound.extrema(low, high, None, budget)?,
@@ -830,6 +845,7 @@ fn spline_missed(
             }
         }
     }
+
     found.truncate(MAX_FOUND);
     Ok(found)
 }
@@ -848,9 +864,11 @@ fn cell_search(
         if !bound.may_hold(low, high, wanted) {
             continue;
         }
+
         if !budget.spend() {
             return Ok(None);
         }
+
         interrupt::check()?;
 
         let middle = low.lerp(high, 0.5);
@@ -858,6 +876,7 @@ fn cell_search(
         if is_positive(lattice.surface, middle, lattice.toward) == wanted {
             return Ok(Some(middle));
         }
+
         if depth < MAX_SEARCH_DEPTH {
             for (from, to) in [
                 (low, middle),
@@ -1062,6 +1081,7 @@ fn isolated(facing: &Bernstein, budget: &mut Budget) -> Result<Vec<Root>, Hidden
         if !budget.spend() {
             break;
         }
+
         interrupt::check()?;
         tally::add_searched(LINE_WORK);
 
@@ -1075,12 +1095,14 @@ fn isolated(facing: &Bernstein, budget: &mut Budget) -> Result<Vec<Root>, Hidden
                 high,
                 unclear: false,
             }),
+
             _ if depth < MAX_ISOLATION_DEPTH => {
                 let middle = 0.5 * (low + high);
 
                 pending.push((middle, high, depth + 1));
                 pending.push((low, middle, depth + 1));
             }
+
             _ => roots.push(Root {
                 low,
                 high,
@@ -1108,6 +1130,7 @@ impl ConicFacing {
                     frame.y_axis() * circle.radius(),
                 )
             }
+
             Curve::Ellipse(ellipse) => {
                 let frame = ellipse.frame();
                 (
@@ -1116,6 +1139,7 @@ impl ConicFacing {
                     frame.y_axis() * ellipse.minor_radius(),
                 )
             }
+
             _ => return None,
         };
         let axis = revolution.axis_direction();
@@ -1192,6 +1216,7 @@ fn separating(rows: &[f64], roots: &[Root]) -> Vec<f64> {
         [before, after] if !row_within(before.high, after.low) => {
             Some(0.5 * (before.high + after.low))
         }
+
         _ => None,
     });
     unclear.chain(between).collect()
@@ -1239,6 +1264,7 @@ fn revolution_missed(
     if !lattice.wraps_u || searched.is_empty() {
         searched.extend([*first, *last]);
     }
+
     searched.sort_by(f64::total_cmp);
     searched.dedup();
 
@@ -1263,6 +1289,7 @@ fn revolution_missed(
         let roots = match &mut facing {
             MeridianFacing::Spline(spline) => spline.roots(lattice.vs, along, up, budget)?,
             MeridianFacing::Conic(conic) => conic.roots((*v_low, *v_high), along, up),
+
             MeridianFacing::Sampled => {
                 found.extend(meridian_turns(lattice, column, budget));
                 continue;
@@ -1274,10 +1301,12 @@ fn revolution_missed(
                 .into_iter()
                 .map(|v| Point2::new(u, v)),
         );
+
         if found.len() >= MAX_FOUND {
             break;
         }
     }
+
     found.truncate(MAX_FOUND);
     Ok(found)
 }
@@ -1347,6 +1376,7 @@ mod tests {
 
         for spline in [weighted(&plain), plain] {
             let surface = Surface::from(spline.clone());
+
             for _ in 0..8 {
                 let toward = direction(&mut random);
                 let mut bound = SplineFacing::new(
@@ -1356,6 +1386,7 @@ mod tests {
                     Point2::new(1.0, 1.0),
                 )
                 .unwrap();
+
                 for _ in 0..200 {
                     let uv = Point2::new(random.between(0.01, 0.99), random.between(0.01, 0.99));
                     let seen = facing(&surface, uv, toward);
@@ -1392,6 +1423,7 @@ mod tests {
             let [(start, at_start), (end, at_end)] = pair else {
                 continue;
             };
+
             if at_start.abs() > CLEAR
                 && at_end.abs() > CLEAR
                 && (*at_start > 0.0) != (*at_end > 0.0)

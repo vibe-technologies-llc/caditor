@@ -108,6 +108,7 @@ fn continuation_length(
                 None => return Some(reached + step * (index - 1) as f64),
             }
         }
+
         reached = length;
     }
     Some(reached)

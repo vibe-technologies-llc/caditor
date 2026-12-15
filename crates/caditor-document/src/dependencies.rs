@@ -51,6 +51,7 @@ impl DependencyGraph {
         if first_steps.is_empty() {
             return None;
         }
+
         if first_steps.contains(&target) {
             return Some(vec![target, target]);
         }
@@ -65,10 +66,13 @@ impl DependencyGraph {
                 if user == target || toward_target.contains_key(&user) {
                     continue;
                 }
+
                 toward_target.insert(user, current);
+
                 if first_steps.contains(&user) {
                     return Some(path_through(target, user, &toward_target));
                 }
+
                 queue.push_back(user);
             }
         }
@@ -101,6 +105,7 @@ impl DependencyGraph {
                 users.remove(&id);
             }
         }
+
         self.users.remove(&id);
     }
 
@@ -112,9 +117,11 @@ impl DependencyGraph {
                 users.remove(&id);
             }
         }
+
         for new in &used {
             self.users.entry(*new).or_default().insert(id);
         }
+
         self.uses.insert(id, used);
     }
 }
@@ -135,6 +142,7 @@ impl Overlay {
             for parameter in &used {
                 overlay.users.entry(*parameter).or_default().insert(id);
             }
+
             overlay.uses.insert(id, used);
         }
         overlay
@@ -159,9 +167,11 @@ fn path_through(
 
     while let Some(next) = toward_target.get(&step).copied() {
         path.push(next);
+
         if next == target || path.len() > toward_target.len() + 2 {
             break;
         }
+
         step = next;
     }
     path

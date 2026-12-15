@@ -122,6 +122,7 @@ fn following_letters(mark: &str) -> Option<String> {
         match *letter {
             'z' => *letter = 'a',
             'Z' => *letter = 'A',
+
             other => {
                 *letter = char::from(u8::try_from(other).ok()?.saturating_add(1));
                 return Some(letters.into_iter().collect());
@@ -187,10 +188,12 @@ impl Drawing {
                 revisions: self.revisions.len(),
             });
         }
+
         for revision in &self.revisions {
             if revision.mark.is_empty() {
                 return Err(EditError::RevisionMarkEmpty);
             }
+
             if let Some((field, length)) = revision.too_long() {
                 return Err(EditError::RevisionTooLong { field, length });
             }

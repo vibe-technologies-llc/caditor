@@ -159,10 +159,12 @@ fn the_palette_drafts_selected_walls_from_their_floor_and_a_clicked_wall_takes_i
     ));
 
     close_feature(&mut harness);
+
     for _ in 0..4 {
         harness.key(Key::Z, Modifiers::COMMAND);
         harness.frame();
     }
+
     harness.settle();
 
     assert!(volume_about(&harness, plate, SIDE * SIDE * HEIGHT));
@@ -401,10 +403,12 @@ fn a_boss_drafted_from_the_palette_narrows_into_a_cone_from_the_plate() {
     );
 
     close_feature(&mut harness);
+
     for _ in 0..2 {
         harness.key(Key::Z, Modifiers::COMMAND);
         harness.frame();
     }
+
     harness.settle();
 
     assert!(volume_about(&harness, plate, with_drafted_boss(0.0)));

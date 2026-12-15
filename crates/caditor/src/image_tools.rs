@@ -95,6 +95,7 @@ pub fn target(
             let (plane, at) = primitive_tools::chosen_spot(model, &chosen, index)?;
             Ok(ImageTarget::Plane { plane, at })
         }
+
         None => Ok(ImageTarget::Plane {
             plane: PlaneReference::Principal(PrincipalPlane::Xy),
             at: Point2::ZERO,

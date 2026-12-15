@@ -168,6 +168,7 @@ impl CarriedParameters {
             let carried = self.carried.get(&id).ok_or(CarryError::Uncopied)?;
             let replacement = match target.parameter_named(&carried.name) {
                 Some(same_name) => Expression::Parameter(same_name.id()),
+
                 None => {
                     inlined += 1;
                     carried
@@ -181,6 +182,7 @@ impl CarriedParameters {
 
             replacements.insert(id, replacement);
         }
+
         if replacements.is_empty() {
             return Ok(Carried {
                 expression: expression.clone(),
@@ -230,6 +232,7 @@ pub fn feature_parameters(feature: &Feature) -> BTreeSet<ParameterId> {
                 .flat_map(Expression::parameters),
         );
     }
+
     used.extend(
         feature
             .appearance
@@ -368,6 +371,7 @@ impl Document {
                 followers,
             } = match self.pasted_kind(feature, features, &copied, &renamed, parameters, origin) {
                 Ok(found) => found,
+
                 Err(reason) => {
                     left_out.push(refused(reason));
                     continue;
@@ -383,10 +387,12 @@ impl Document {
                 };
                 match finder.find(self, &so_far, feature, &mut kind, &copying) {
                     Ok(()) => {}
+
                     Err(PickFailure::Refused(reason)) => {
                         left_out.push(refused(reason));
                         continue;
                     }
+
                     Err(PickFailure::Cancelled) => return Err(PasteError::Cancelled),
                 }
             }
@@ -411,6 +417,7 @@ impl Document {
             pasted.push(id);
             inlined += carried;
         }
+
         if pasted.is_empty() {
             return Err(PasteError::NothingPasted { left_out });
         }
@@ -489,6 +496,7 @@ impl Document {
         for dependency in outside {
             match origin {
                 PasteOrigin::Elsewhere => return Err(PasteRefusal::OutsideFeature),
+
                 PasteOrigin::ThisDocument => {
                     if self.feature(*dependency).is_none() || self.is_rolled_back(*dependency) {
                         return Err(PasteRefusal::MissingFeature);
@@ -496,6 +504,7 @@ impl Document {
                 }
             }
         }
+
         kind.rename_features(&|id| {
             let Some(copy) = placeholders
                 .index_of(id)
@@ -604,21 +613,25 @@ pub(crate) fn carry_values(
         inlined += carried.inlined;
         *expression = carried.expression;
     }
+
     if let FeatureKind::Sketch(sketch) = kind {
         let dimensions: Vec<_> = sketch
             .sketch
             .constraints()
             .filter_map(|(id, constraint)| Some((id, constraint.dimension()?.clone())))
             .collect();
+
         for (id, value) in dimensions {
             let carried = parameters.carry(&value, target, origin)?;
 
             inlined += carried.inlined;
+
             if carried.expression != value {
                 sketch.sketch.set_dimension(id, carried.expression).ok();
             }
         }
     }
+
     if let Some(density) = &mut appearance.density {
         let carried = parameters.carry(density, target, origin)?;
 
@@ -655,16 +668,19 @@ impl FeatureKind {
                     Some(SketchAttachment::Face(face)) => {
                         face.attachment.body = rename(face.attachment.body)
                     }
+
                     Some(SketchAttachment::Datum(datum)) => *datum = rename(*datum),
                     Some(SketchAttachment::Frame { frame, .. }) => *frame = rename(*frame),
                     None => {}
                 }
+
                 for source in sketch.projections.values_mut() {
                     match source {
                         ProjectionSource::Edge { body, .. }
                         | ProjectionSource::Vertex { body, .. }
                         | ProjectionSource::Section { body, .. }
                         | ProjectionSource::BodyOutline { body, .. } => *body = rename(*body),
+
                         ProjectionSource::Midway(ends) => {
                             for end in ends.iter_mut() {
                                 match end {
@@ -673,6 +689,7 @@ impl FeatureKind {
                                 }
                             }
                         }
+
                         ProjectionSource::SketchEntity { sketch, .. } => *sketch = rename(*sketch),
                         ProjectionSource::DatumPlane { datum, .. }
                         | ProjectionSource::FramePlane { frame: datum, .. }
@@ -685,10 +702,12 @@ impl FeatureKind {
                     }
                 }
             }
+
             Self::Solid(SolidFeature::Extrude(extrude)) => {
                 extrude.sketch = rename(extrude.sketch);
                 extrude.operation = renamed_operation(extrude.operation, rename);
                 each(&mut extrude.other_bodies);
+
                 for end in extrude.extent.ends_mut() {
                     match end {
                         ExtrudeEnd::UpToFace { target, .. } => rename_plane(target, rename),
@@ -699,18 +718,23 @@ impl FeatureKind {
                         | ExtrudeEnd::UpToNext { .. } => {}
                     }
                 }
+
                 rename_start(extrude.start.as_mut(), rename);
+
                 if let Some(direction) = extrude.direction.as_deref_mut() {
                     rename_axis(direction, rename);
                 }
             }
+
             Self::Solid(SolidFeature::Revolve(revolve)) => {
                 revolve.sketch = rename(revolve.sketch);
                 revolve.operation = renamed_operation(revolve.operation, rename);
                 each(&mut revolve.other_bodies);
+
                 if let RevolveAxis::Model(axis) = &mut revolve.axis {
                     rename_axis(axis, rename);
                 }
+
                 match &mut revolve.extent {
                     RevolveExtent::UpTo { target, .. } => rename_plane(target, rename),
                     RevolveExtent::UpToSurface { face, .. } => face.body = rename(face.body),
@@ -721,123 +745,155 @@ impl FeatureKind {
                     | RevolveExtent::TwoSides { .. }
                     | RevolveExtent::UpToNext { .. } => {}
                 }
+
                 rename_start(revolve.start.as_mut(), rename);
             }
+
             Self::Solid(SolidFeature::Sweep(sweep)) => {
                 sweep.sketch = rename(sweep.sketch);
                 sweep.operation = renamed_operation(sweep.operation, rename);
                 each(&mut sweep.other_bodies);
                 sweep.path = sweep.path.with_features_renamed(&rename);
             }
+
             Self::Blend(blend) => {
                 blend.body = rename(blend.body);
+
                 for group in &mut blend.groups {
                     if let EdgeGroup::Rule(EdgeRule::MadeBy(feature)) = group {
                         *feature = rename(*feature);
                     }
                 }
             }
+
             Self::Shell(shell) => shell.body = rename(shell.body),
             Self::OffsetFace(offset) => offset.body = rename(offset.body),
             Self::DeleteFace(delete) => delete.body = rename(delete.body),
+
             Self::Draft(draft) => {
                 draft.body = rename(draft.body);
                 rename_plane(&mut draft.neutral, rename);
             }
+
             Self::ReplaceFace(replace) => {
                 replace.body = rename(replace.body);
+
                 if let Some(target) = &mut replace.target {
                     rename_plane(target, rename);
                 }
             }
+
             Self::Emboss(emboss) => {
                 emboss.body = rename(emboss.body);
                 emboss.sketch = emboss.sketch.map(rename);
             }
+
             Self::MoveFace(moving) => {
                 moving.body = rename(moving.body);
+
                 for axis in moving.references_mut() {
                     rename_axis(axis, rename);
                 }
             }
+
             Self::Primitive(primitive) => {
                 primitive.operation = renamed_operation(primitive.operation, rename);
                 rename_plane(&mut primitive.plane, rename);
             }
+
             Self::ReferenceImage(image) => match &mut image.plane {
                 ImagePlane::Reference(plane) => rename_plane(plane, rename),
                 ImagePlane::Sketch(sketch) => *sketch = rename(*sketch),
             },
+
             Self::Pipe(pipe) => {
                 pipe.operation = renamed_operation(pipe.operation, rename);
                 pipe.path = pipe.path.with_features_renamed(&rename);
             }
+
             Self::Loft(loft) => {
                 *loft = loft.with_features_renamed(&rename);
                 loft.operation = renamed_operation(loft.operation, rename);
+
                 if let Some(end) = &mut loft.end {
                     rename_point(end, rename);
                 }
             }
+
             Self::Coil(coil) => {
                 coil.operation = renamed_operation(coil.operation, rename);
                 rename_axis(&mut coil.axis, rename);
             }
+
             Self::Helix(helix) => {
                 rename_axis(&mut helix.axis, rename);
+
                 if let Some(point) = &mut helix.start_point {
                     rename_point(point, rename);
                 }
             }
+
             Self::Rib(rib) => {
                 rib.sketch = rename(rib.sketch);
                 rib.body = rename(rib.body);
             }
+
             Self::Combine(combine) => {
                 combine.body = rename(combine.body);
                 combine.tool = rename(combine.tool);
                 each(&mut combine.more_tools);
             }
+
             Self::Move(movement) => {
                 movement.body = rename(movement.body);
                 each(&mut movement.more_bodies);
                 movement.frame = movement.frame.map(rename);
+
                 if let TurnCentre::Axis(turn) = &mut movement.about {
                     rename_axis(&mut turn.axis, rename);
                 }
             }
+
             Self::Mate(mate) => {
                 mate.body = rename(mate.body);
                 rename_mate(&mut mate.pair, rename);
             }
+
             Self::Mirror(mirror) => {
                 mirror.body = rename(mirror.body);
                 each(&mut mirror.more_bodies);
                 each(&mut mirror.mirrored);
                 rename_plane(&mut mirror.plane, rename);
             }
+
             Self::Split(split) => {
                 split.body = rename(split.body);
                 rename_along(&mut split.along, rename);
             }
+
             Self::SplitFace(split) => {
                 split.body = rename(split.body);
                 rename_along(&mut split.along, rename);
+
                 if let Some(direction) = split.carry.direction_mut() {
                     rename_axis(direction, rename);
                 }
             }
+
             Self::Scale(scale) => {
                 scale.body = rename(scale.body);
                 scale.frame = scale.frame.map(rename);
             }
+
             Self::Hole(hole) => {
                 hole.body = rename(hole.body);
                 hole.sketch = rename(hole.sketch);
+
                 if let HoleDepth::UpToFace { target, .. } = &mut hole.depth {
                     rename_plane(target, rename);
                 }
             }
+
             Self::Pattern(pattern) => {
                 pattern.body = rename(pattern.body);
                 each(&mut pattern.repeated);
@@ -845,16 +901,20 @@ impl FeatureKind {
                     PatternKind::Curve(curve) => {
                         curve.path = curve.path.with_features_renamed(rename)
                     }
+
                     PatternKind::Points(points) => {
                         points.sketch = rename(points.sketch);
                         rename_point(&mut points.base, rename);
                     }
+
                     PatternKind::Linear { first, second } => {
                         rename_axis(&mut first.axis, rename);
+
                         if let Some(second) = second {
                             rename_axis(&mut second.axis, rename);
                         }
                     }
+
                     PatternKind::Circular(circular) => {
                         if let Some(axis) = &mut circular.axis {
                             rename_axis(axis, rename);
@@ -862,15 +922,19 @@ impl FeatureKind {
                     }
                 }
             }
+
             Self::Remove(remove) => remove.body = rename(remove.body),
             Self::Thread(thread) => thread.body = rename(thread.body),
             Self::Import(import) => import.placement.frame = import.placement.frame.map(rename),
+
             Self::Measurement(measurement) => {
                 measurement.parameter = None;
+
                 for item in measurement.reading.items_mut() {
                     rename_measured(item, rename);
                 }
             }
+
             Self::Datum(datum) => rename_datum(datum, rename),
         }
     }
@@ -905,9 +969,11 @@ fn rename_axis(axis: &mut AxisReference, rename: Rename<'_>) {
     match axis {
         AxisReference::Principal(_) => {}
         AxisReference::Datum(datum) => *datum = rename(*datum),
+
         AxisReference::Edge { body, .. } | AxisReference::Face { body, .. } => {
             *body = rename(*body);
         }
+
         AxisReference::Sketch { sketch, .. } => *sketch = rename(*sketch),
         AxisReference::Frame { frame, .. } => *frame = rename(*frame),
     }
@@ -937,28 +1003,35 @@ fn rename_datum(datum: &mut Datum, rename: Rename<'_>) {
     match datum {
         Datum::Plane(plane) => {
             rename_plane(&mut plane.base, rename);
+
             if let Some(rotation) = &mut plane.rotation {
                 rename_axis(&mut rotation.axis, rename);
             }
         }
+
         Datum::PlaneThrough(through) => match through {
             PlaneThrough::Points(points) => {
                 for point in points {
                     rename_point(point, rename);
                 }
             }
+
             PlaneThrough::Midway(first, second) => {
                 rename_plane(first, rename);
                 rename_plane(second, rename);
             }
+
             PlaneThrough::AxisAndPoint(axis, point) | PlaneThrough::NormalTo(axis, point) => {
                 rename_axis(axis, rename);
                 rename_point(point, rename);
             }
+
             PlaneThrough::Tangent(tangent) | PlaneThrough::TangentAt(tangent) => {
                 rename_tangent(tangent, rename);
             }
+
             PlaneThrough::SquareToCurve(station) => rename_station(station, rename),
+
             PlaneThrough::Lines(first, second) => {
                 rename_axis(first, rename);
                 rename_axis(second, rename);
@@ -966,18 +1039,22 @@ fn rename_datum(datum: &mut Datum, rename: Rename<'_>) {
         },
         Datum::Axis(axis) => match axis {
             DatumAxis::Along(axis) => rename_axis(axis, rename),
+
             DatumAxis::Intersection(first, second) => {
                 rename_plane(first, rename);
                 rename_plane(second, rename);
             }
+
             DatumAxis::Points(first, second) => {
                 rename_point(first, rename);
                 rename_point(second, rename);
             }
+
             DatumAxis::NormalTo(plane, point) => {
                 rename_plane(plane, rename);
                 rename_point(point, rename);
             }
+
             DatumAxis::SquareToFace(tangent) => rename_tangent(tangent, rename),
         },
         Datum::Point(point) => rename_point(&mut point.base, rename),
@@ -986,24 +1063,30 @@ fn rename_datum(datum: &mut Datum, rename: Rename<'_>) {
                 rename_axis(first, rename);
                 rename_axis(second, rename);
             }
+
             PointBy::AxisAndPlane(axis, plane) => {
                 rename_axis(axis, rename);
                 rename_plane(plane, rename);
             }
+
             PointBy::ThreePlanes(planes) => {
                 for plane in planes {
                     rename_plane(plane, rename);
                 }
             }
+
             PointBy::Along(station) => rename_station(station, rename),
+
             PointBy::Midway(first, second) => {
                 rename_point(first, rename);
                 rename_point(second, rename);
             }
+
             PointBy::EdgeMiddle { body, .. } | PointBy::FaceCentre { body, .. } => {
                 *body = rename(*body);
             }
         },
+
         Datum::Frame(frame) => {
             rename_point(&mut frame.origin, rename);
             rename_axis(&mut frame.x_axis, rename);
@@ -1020,15 +1103,18 @@ fn rename_mate(pair: &mut MatePair, rename: Rename<'_>) {
     match pair {
         MatePair::Faces(faces) => rename_plane(&mut faces.target, rename),
         MatePair::Axes(both) => axes(both),
+
         MatePair::FaceAxis(both) => {
             rename_plane(&mut both.faces.target, rename);
             axes(&mut both.axes);
         }
+
         MatePair::Angle(angle) => match &mut angle.sides {
             AngleSides::Faces(faces) => rename_plane(&mut faces.target, rename),
             AngleSides::Axes(both) => axes(both),
         },
         MatePair::Tangent(tangent) => rename_plane(&mut tangent.target, rename),
+
         MatePair::Point(point) => {
             rename_point(&mut point.point, rename);
             match &mut point.target {
@@ -1036,6 +1122,7 @@ fn rename_mate(pair: &mut MatePair, rename: Rename<'_>) {
                 PointTarget::Plane(plane) => rename_plane(plane, rename),
             }
         }
+
         MatePair::FaceOnRound(resting) => resting.round.body = rename(resting.round.body),
     }
 }

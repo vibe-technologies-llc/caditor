@@ -40,6 +40,7 @@ impl PixelRows for WholeImage<'_> {
         if self.given {
             return None;
         }
+
         self.given = true;
         Some(Ok(self.image.pixels))
     }
@@ -68,6 +69,7 @@ pub fn png_bytes<R: PixelRows + ?Sized>(
 
     write_png(&mut encoded, rows, cancel).map_err(|halt| match halt {
         Halt::Stopped(error) => error,
+
         Halt::Io(error) => {
             PngExportError::Export(ImageExportError::Writing(WriteFailure::of(&error)))
         }
@@ -146,6 +148,7 @@ pub fn export_png<R: PixelRows + ?Sized>(
     let written = replace_atomically(path, |file| {
         write_png(BufWriter::new(file), rows, cancel).map_err(|halt| match halt {
             Halt::Io(error) => error,
+
             Halt::Stopped(error) => {
                 stopped = Some(error);
                 io::Error::other(Stopped)
@@ -195,17 +198,22 @@ fn write_png<R: PixelRows + ?Sized>(
         let pixels = next.map_err(|error| Halt::Stopped(PngExportError::Pixels(error)))?;
 
         found = found.saturating_add(pixels.len() as u64);
+
         if found > expected {
             return Err(miscounted(found));
         }
+
         stream.write_all(pixels).map_err(Halt::Io)?;
+
         if cancel.is_cancelled() {
             return Err(Halt::export(ImageExportError::Cancelled));
         }
     }
+
     if found != expected {
         return Err(miscounted(found));
     }
+
     stream.finish().map_err(Halt::encoding)?;
     writer.finish().map_err(Halt::encoding)
 }
@@ -270,6 +278,7 @@ mod tests {
                     self.current = band;
                     Some(Ok(&self.current))
                 }
+
                 Err(error) => Some(Err(error)),
             }
         }

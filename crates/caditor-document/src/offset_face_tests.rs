@@ -42,6 +42,7 @@ fn top_face(solid: &Solid) -> FaceReference {
                 plane.frame().normal() * face.sense().sign() == Vector3::Z
                     && plane.frame().origin().z > 0.0
             }
+
             _ => false,
         })
         .unwrap();
@@ -293,6 +294,7 @@ fn plane_facing(solid: &Solid, normal: Vector3, level: f64) -> FaceReference {
                 plane.frame().normal() * face.sense().sign() == normal
                     && plane.frame().origin().dot(normal) == level
             }
+
             _ => false,
         })
         .unwrap();

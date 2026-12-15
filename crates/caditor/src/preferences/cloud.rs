@@ -58,6 +58,7 @@ impl CloudPreferences {
     pub fn write(&self, settings: &mut Settings) {
         settings.set_flag(ENABLED_KEY, self.enabled);
         settings.set_flag(ON_HOME_KEY, self.on_home);
+
         for (service, key) in [
             (Service::Fusion, FUSION_CLIENT_KEY),
             (Service::Onshape, ONSHAPE_CLIENT_KEY),

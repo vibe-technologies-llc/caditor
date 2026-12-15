@@ -22,6 +22,7 @@ impl PairReading {
             self.measurements.forget();
             return None;
         }
+
         self.measurements.refresh(model, selection, Relative::WORLD);
 
         let (readout, _) = self.measurements.shown()?;

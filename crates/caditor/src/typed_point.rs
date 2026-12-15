@@ -90,6 +90,7 @@ impl WidthTarget {
 
                 position + across * (offset.signum() * (rounded - offset.abs()))
             }
+
             Self::Radial {
                 center,
                 radius,
@@ -129,6 +130,7 @@ impl WidthTarget {
                 };
                 Ok(origin + across * (side * length * scale))
             }
+
             Self::Radial {
                 center,
                 radius,
@@ -281,7 +283,9 @@ impl TypedValue {
             Measured::Angle if self.value > 0.0 && self.value < FULL_TURN_DEGREES => {
                 self.expression
             }
+
             Measured::Angle => return None,
+
             Measured::Across
             | Measured::Up
             | Measured::Length
@@ -291,6 +295,7 @@ impl TypedValue {
             {
                 return None;
             }
+
             Measured::Across
             | Measured::Up
             | Measured::Length
@@ -384,13 +389,16 @@ fn split_top_level(text: &str, separates: impl Fn(char, Option<char>) -> bool) -
         match character {
             '(' => depth += 1,
             ')' => depth = depth.saturating_sub(1),
+
             separator if depth == 0 && separates(separator, next) => {
                 parts.push(text.get(start..index).unwrap_or_default());
                 start = index + separator.len_utf8();
             }
+
             _ => {}
         }
     }
+
     parts.push(text.get(start..).unwrap_or_default());
     parts
 }
@@ -485,10 +493,12 @@ impl TypedPoint {
                     text.push_str(typed);
                     false
                 }
+
                 _ => true,
             });
             Some(text)
         });
+
         if let Some(typed) = typed {
             let kept = self.text.take().unwrap_or_default();
 
@@ -610,12 +620,15 @@ impl TypedPoint {
             field.request_focus();
             self.focus_pending = false;
         }
+
         if field.changed() || assisted {
             self.error = None;
         }
+
         if field.has_focus() || held {
             self.waiting = false;
         }
+
         if held || !field.lost_focus() {
             return None;
         }
@@ -631,12 +644,14 @@ impl TypedPoint {
             self.close();
             return None;
         }
+
         if entered {
             let typed = Typed::of(text);
 
             self.close();
             return Some(typed);
         }
+
         self.waiting = true;
         self.left_by_click = ctx.input(|input| input.pointer.any_click());
         None
@@ -658,9 +673,11 @@ fn live_preview(model: &Model, raw: &str) -> Option<String> {
     if body.is_empty() || !has_formula(body) {
         return None;
     }
+
     if coordinates(body).len() > 1 || polar(body).len() > 1 {
         return None;
     }
+
     if sides(body).is_some() || degree(body).is_some() || rho(model, body).is_some() {
         return None;
     }
@@ -809,6 +826,7 @@ fn offset(
             let y = typed_value(model, y, Y, Measured::Up)?;
             Ok((Vector2::new(x.value, y.value), vec![x, y]))
         }
+
         ([_], [length, angle]) => {
             let length = typed_value(model, length, DISTANCE, Measured::Length)?;
             let angle = typed_value(model, angle, DIRECTION, Measured::Angle)?;
@@ -821,6 +839,7 @@ fn offset(
             };
             Ok((offset, typed))
         }
+
         ([length], [_]) => {
             let length = typed_value(model, length, DISTANCE, Measured::Length)?;
             let Some(last) = from.last else {
@@ -832,6 +851,7 @@ fn offset(
                 .ok_or(TypedPointError::NoDirection)?;
             Ok((direction * length.value * share, vec![length]))
         }
+
         _ => Err(TypedPointError::Forms),
     }
 }
@@ -844,6 +864,7 @@ fn size_parts(text: &str) -> Vec<(&str, &str)> {
         match character {
             '(' => depth += 1,
             ')' => depth = depth.saturating_sub(1),
+
             mark if depth == 0 && SIZE_MARKS.contains(&mark) => {
                 let width = text.get(..index).unwrap_or_default().trim();
                 let height = text
@@ -855,6 +876,7 @@ fn size_parts(text: &str) -> Vec<(&str, &str)> {
                     parts.push((width, height));
                 }
             }
+
             _ => {}
         }
     }
@@ -878,6 +900,7 @@ fn sized(
     });
     let (width, height) = match sides {
         Some(sides) => sides,
+
         None => {
             let side = |part, measured| typed_value(model, text, part, measured);
             match (side(WIDTH, Measured::Width), side(HEIGHT, Measured::Height)) {
@@ -998,6 +1021,7 @@ pub fn length_lock(
                 if length.value <= 0.0 {
                     return Err(TypedPointError::LengthLockNotPositive);
                 }
+
                 if length.value > MAX_LENGTH {
                     return Err(TypedPointError::LengthTooLong { limit: MAX_LENGTH });
                 }
@@ -1088,6 +1112,7 @@ mod tests {
         for text in ["1", "-2", ".5", "@3, 4", "(1 + 2), 3"] {
             assert!(starts_a_point(text), "{text}");
         }
+
         for text in ["l", " ", "", "x"] {
             assert!(!starts_a_point(text), "{text}");
         }
@@ -1223,6 +1248,7 @@ mod tests {
         );
         assert_eq!(relative.map(|found| found.degrees), Some(30.0));
         assert_eq!(without_point, Some(Err(TypedPointError::HeadingNeedsPoint)));
+
         for text in ["10 < 30", "10, 20", "5", "1, 2 < 3"] {
             assert!(heading(&model, text, from).is_none(), "{text}");
         }
@@ -1257,6 +1283,7 @@ mod tests {
             Some(Err(TypedPointError::LengthLockNeedsPoint))
         );
         assert_eq!(zero, Some(Err(TypedPointError::LengthLockNotPositive)));
+
         for text in ["<30", "10 < 30", "10, 20", "5", "1, 2 <"] {
             assert!(length_lock(&model, text, from).is_none(), "{text}");
         }
@@ -1301,6 +1328,7 @@ mod tests {
         assert_eq!(degree("5 degree"), Some(5));
         assert_eq!(degree(" 12Degrees "), Some(12));
         assert_eq!(degree("99999999999999999999999 degrees"), Some(usize::MAX));
+
         for text in [
             "5",
             "degree",
@@ -1320,6 +1348,7 @@ mod tests {
         assert_eq!(sides(" 12Sides "), Some(12));
         assert_eq!(sides("1 side"), Some(1));
         assert_eq!(sides("99999999999999999999999 sides"), Some(usize::MAX));
+
         for text in ["6", "sides", "-6 sides", "6.5 sides", "2 + 4 sides", "6, 5"] {
             assert_eq!(sides(text), None, "{text}");
         }
@@ -1348,6 +1377,7 @@ mod tests {
         for text in ["0.3 rho", "(0.3)rho", " 0.3  RHO "] {
             assert!(rho(&model, text).is_some(), "{text}");
         }
+
         for text in ["Brho", "0.3rho", "rho", "b rhorho", "0.3 rhos"] {
             assert!(rho(&model, text).is_none(), "{text}");
         }

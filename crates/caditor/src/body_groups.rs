@@ -87,12 +87,14 @@ fn arranged(parent: &[String], bodies: Vec<(FeatureId, Vec<String>)>) -> Vec<Ent
         if members.is_empty() {
             slots.push(Slot::Group(name));
         }
+
         members.push((body, folder));
     }
     slots
         .into_iter()
         .filter_map(|slot| match slot {
             Slot::Body(body) => Some(Entry::Body(body)),
+
             Slot::Group(name) => {
                 let members = inside.remove(&name)?;
                 let folder: Vec<String> = parent.iter().cloned().chain([name]).collect();
@@ -312,6 +314,7 @@ pub fn group_chosen(
             actions.push(Action::Apply(grouped.transaction));
             start_renaming(state, grouped.folder);
         }
+
         Err(reason) => actions.push(Action::Inform(Notice::warning(format!(
             "{}: {reason}.",
             Command::GroupBodies.title()
@@ -351,6 +354,7 @@ pub fn commands(
             ungrouping(document, folder),
         );
     }
+
     if commands.invoke_detailed(Command::RenameBodyGroup, detail, &group)
         && let Ok(folder) = group
     {
@@ -366,6 +370,7 @@ pub fn commands(
     } else {
         Err(BodyGroupError::NotInAGroup)
     };
+
     if commands.invoke(Command::MoveOutOfBodyGroup, &out) {
         apply_or_tell(
             actions,
@@ -447,6 +452,7 @@ pub fn header(
                 Some(focus_pending) => {
                     Name::Renaming(rename_field(ui, document, &group.folder, focus_pending))
                 }
+
                 None => {
                     ui.add(Label::new(name).selectable(false).truncate());
                     ui.label(widgets::muted(group.members.len().to_string(), ui));
@@ -485,40 +491,48 @@ pub fn header(
     if toggled {
         collapsing.toggle(ui);
     }
+
     if row.trailing
         && let Ok(transaction) = toggle
     {
         actions.push(Action::Apply(transaction));
     }
+
     match named {
         Name::Shown(response) => {
             if response.has_focus() {
                 tree_row::focus_outline(ui, row.rect);
             }
+
             if response.clicked() || response.gained_focus() {
                 state.choose_all(&group.members);
                 state.body_group = Some(group.folder.clone());
             }
+
             if response.double_clicked() {
                 start_renaming(state, group.folder.clone());
             } else if response.has_focus() && ui.input(|input| input.key_pressed(Key::Enter)) {
                 collapsing.toggle(ui);
             }
+
             response.context_menu(|ui| {
                 widgets::fitted_menu(ui, |ui| {
                     group_menu(ui, document, state, actions, (group, listing));
                 });
             });
         }
+
         Name::Renaming(field) => {
             if let Some(error) = &field.error {
                 tree_row::indented(ui, |ui| {
                     widgets::error_text(ui, error);
                 });
             }
+
             if let Some(transaction) = field.committed {
                 actions.push(Action::Apply(transaction));
             }
+
             state.renaming_body_group = if field.response.lost_focus() && field.error.is_none() {
                 None
             } else {
@@ -564,6 +578,7 @@ fn group_menu(
         start_renaming(state, group.folder.clone());
         ui.close();
     }
+
     if widgets::menu_item(ui, icons::command(Command::UngroupBodies), "Ungroup", None).clicked() {
         apply_or_tell(actions, "Ungroup", ungrouping(document, &group.folder));
         ui.close();
@@ -578,6 +593,7 @@ fn group_menu(
         .iter()
         .filter(|folder| !is_within(folder, &group.folder) && folder.as_slice() != parent)
         .collect();
+
     if let Some(into) = move_menu(ui, &targets, !parent.is_empty()) {
         apply_or_tell(
             actions,
@@ -602,6 +618,7 @@ pub fn body_menu(
     };
 
     ui.separator();
+
     if widgets::menu_item(
         ui,
         icons::command(Command::GroupBodies),
@@ -628,6 +645,7 @@ pub fn body_menu(
             moving_bodies(document, &bodies, &into),
         );
     }
+
     if !own.is_empty()
         && widgets::menu_item(
             ui,
@@ -664,11 +682,13 @@ fn move_menu(ui: &mut Ui, targets: &[&Vec<String>], top_level: bool) -> Option<V
             widgets::fitted_menu(ui, |ui| {
                 for folder in targets {
                     let label = folder_label(folder);
+
                     if widgets::menu_item(ui, icons::FEATURE_GROUP, &label, None).clicked() {
                         chosen = Some((*folder).clone());
                         ui.close();
                     }
                 }
+
                 if top_level
                     && widgets::menu_item(ui, icons::TOP_LEVEL, TOP_LEVEL_LABEL, None).clicked()
                 {

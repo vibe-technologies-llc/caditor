@@ -101,6 +101,7 @@ impl UnitReading {
             UnitBasis::Assumed => format!(
                 "The file gives no units, so its sizes were read as millimetres; {SCALE_ADVICE}"
             ),
+
             UnitBasis::Guessed => {
                 let as_written = self
                     .size_in_millimetres(MeshUnit::Millimetres)
@@ -114,6 +115,7 @@ impl UnitReading {
                     rounded(as_read),
                 )
             }
+
             UnitBasis::Chosen => format!(
                 "The file gives no units, so its sizes were read as {unit}, as you chose; \
                  {SCALE_ADVICE}"

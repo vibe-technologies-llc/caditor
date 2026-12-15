@@ -60,6 +60,7 @@ pub fn commands(
 ) {
     let edited = editing.active().map(|active| active.feature);
     let availability = edited.map(|_| ()).ok_or(NOT_EDITING);
+
     for (command, task) in [
         (Command::FindRelations, Task::Relations),
         (Command::DimensionFromDatum, Task::Dimensions),
@@ -69,6 +70,7 @@ pub fn commands(
             && let Some(feature) = edited
         {
             tidying.open_at(task, feature);
+
             if task == Task::Dimensions {
                 let selected = sketch_tools::selected_entities(selection, feature);
                 let point = selected_point(model, selection, feature);
@@ -128,8 +130,10 @@ pub fn show(
                 if tidying.task != *task {
                     tidying.excluded.clear();
                 }
+
                 tidying.task = *task;
             }
+
             ui.add_space(SPACE_S);
 
             let primary = match tidying.progress() {
@@ -140,6 +144,7 @@ pub fn show(
             if let Some(label) = primary {
                 accepted = widgets::panel_footer(ui, PANEL.id, |ui| footer_button(ui, &label));
             }
+
             widgets::panel_scroll(ui, PANEL.id, |ui| {
                 wrapped(ui, widgets::muted(tidying.task.about(), ui));
                 ui.add_space(SPACE_S);
@@ -151,9 +156,11 @@ pub fn show(
 
                 match tidying.progress() {
                     Progress::Closed => {}
+
                     Progress::NotSettled => {
                         wrapped(ui, widgets::muted(tidying::NOT_SETTLED, ui));
                     }
+
                     Progress::Working => {
                         if widgets::progress(WORKING)
                             .wrapping()
@@ -163,16 +170,20 @@ pub fn show(
                             stopped = true;
                         }
                     }
+
                     Progress::Stopped => {
                         widgets::callout(ui, Tone::Info, |ui| wrapped(ui, STOPPED));
                     }
+
                     Progress::Failed(reason) => {
                         widgets::callout(ui, Tone::Error, |ui| wrapped(ui, reason));
                     }
+
                     Progress::Found(found) => {
                         found_proposal(ui, model, feature, task, found, &mut excluded, &mut shown);
                     }
                 }
+
                 tidying.excluded = excluded;
             });
         },
@@ -188,9 +199,11 @@ pub fn show(
             &tidying.excluded,
         ));
     }
+
     if stopped {
         tidying.stop();
     }
+
     if panel.closed {
         tidying.close();
     }
@@ -217,6 +230,7 @@ fn primary_label(found: &Found, task: Task, excluded: &BTreeSet<usize>) -> Optio
             );
             (chosen > 0).then(|| format!("Add {}", tidying::count(chosen, "relation", "relations")))
         }
+
         (Proposal::Dimensions(kept), Task::Dimensions) => {
             let chosen = kept.constraints.len().saturating_sub(
                 excluded
@@ -227,10 +241,12 @@ fn primary_label(found: &Found, task: Task, excluded: &BTreeSet<usize>) -> Optio
             (chosen > 0)
                 .then(|| format!("Add {}", tidying::count(chosen, "dimension", "dimensions")))
         }
+
         (Proposal::Flaws(flaws), Task::Check) => {
             let fixable = flaws.iter().filter(|(_, fix)| !fix.is_empty()).count();
             (fixable > 0).then(|| format!("Fix {}", tidying::count(fixable, "flaw", "flaws")))
         }
+
         _ => None,
     }
 }
@@ -252,6 +268,7 @@ fn accept(
             }
             tidying::relations_transaction(model, feature, &chosen)
         }
+
         (Proposal::Dimensions(kept), Task::Dimensions) => {
             let chosen = included_constraints(&kept.constraints, excluded);
 
@@ -266,6 +283,7 @@ fn accept(
                 model.units(),
             )
         }
+
         (Proposal::Flaws(flaws), Task::Check) => {
             let fixes: Vec<&Fix> = flaws
                 .iter()
@@ -275,6 +293,7 @@ fn accept(
             let label = primary_label(found, task, excluded)?;
             tidying::fixes_transaction(model, feature, label, &fixes)
         }
+
         _ => return None,
     };
     Some(Action::Apply(transaction))
@@ -319,12 +338,14 @@ fn settings(
                     tidying.datum_fallback = false;
                     tidying.excluded.clear();
                 }
+
                 if tidying.datum != EntityId::ORIGIN {
                     let origin = widgets::small_button(
                         ui,
                         icons::command(Command::DimensionFromDatum),
                         USE_ORIGIN,
                     );
+
                     if ui.add(origin).clicked() {
                         tidying.datum = EntityId::ORIGIN;
                         tidying.datum_fallback = false;
@@ -333,6 +354,7 @@ fn settings(
                 }
             });
             ui.end_row();
+
             if tidying.datum_fallback {
                 widgets::caption(ui, "");
                 wrapped(
@@ -344,8 +366,10 @@ fn settings(
                 );
                 ui.end_row();
             }
+
             return;
         }
+
         widgets::caption(ui, TOLERANCE);
 
         let choices: Vec<(&str, &str)> = Looseness::ALL
@@ -362,8 +386,10 @@ fn settings(
         {
             tidying.looseness = *looseness;
         }
+
         ui.end_row();
     });
+
     if let Some(sketch) = model.settled_sketch(feature)
         && tidying.task != Task::Dimensions
     {
@@ -381,10 +407,13 @@ fn settings(
             ),
         );
     }
+
     if tidying.task == Task::Relations {
         ui.add_space(SPACE_S);
+
         for kind in RelationKind::ALL {
             let mut chosen = tidying.kinds.contains(&kind);
+
             if widgets::checkbox(ui, &mut chosen, kind.label()).changed() {
                 if chosen {
                     tidying.kinds.insert(kind);
@@ -420,6 +449,7 @@ fn found_proposal(
                 widgets::callout(ui, Tone::Success, |ui| wrapped(ui, NO_RELATIONS));
                 return;
             }
+
             constraints_list(
                 ui,
                 (feature, &found.sketch, kept),
@@ -428,11 +458,13 @@ fn found_proposal(
                 shown,
             );
         }
+
         (Proposal::Dimensions(kept), Task::Dimensions) => {
             if kept.constraints.is_empty() {
                 widgets::callout(ui, Tone::Success, |ui| wrapped(ui, NO_DIMENSIONS));
                 return;
             }
+
             constraints_list(
                 ui,
                 (feature, &found.sketch, kept),
@@ -441,13 +473,16 @@ fn found_proposal(
                 shown,
             );
         }
+
         (Proposal::Flaws(flaws), Task::Check) => {
             if flaws.is_empty() {
                 widgets::callout(ui, Tone::Success, |ui| wrapped(ui, NO_FLAWS));
                 return;
             }
+
             flaws_list(ui, model, feature, &found.sketch, flaws, shown);
         }
+
         _ => {
             widgets::progress(WORKING).wrapping().show(ui);
         }
@@ -506,6 +541,7 @@ fn constraints_list(
             None => groups.push((title, vec![(index, constraint)])),
         }
     }
+
     for (title, members) in groups {
         ui.label(widgets::section_title(&format!(
             "{title} ({})",
@@ -533,10 +569,12 @@ fn constraints_list(
                         excluded.insert(*index);
                     }
                 }
+
                 if row.hovered() {
                     shown.previewed = pickables(feature, constraint.entities());
                 }
             }
+
             if members.len() > MAX_LISTED {
                 ui.label(widgets::muted(
                     format!("and {} more", members.len() - MAX_LISTED),
@@ -574,11 +612,13 @@ fn flaws_list(
             if row.hovered() {
                 shown.previewed = pickables(feature, subjects(flaw));
             }
+
             ui.horizontal_wrapped(|ui| {
                 if fix.is_empty() {
                     ui.label(widgets::muted(remedy, ui));
                 } else {
                     let button = widgets::small_button(ui, icons::FIX, &remedy);
+
                     if ui.add(button).clicked() {
                         fixed = Some((remedy.clone(), vec![fix]));
                     }
@@ -586,6 +626,7 @@ fn flaws_list(
             });
             ui.add_space(SPACE_S);
         }
+
         if flaws.len() > MAX_LISTED {
             ui.label(widgets::muted(
                 format!("and {} more", flaws.len() - MAX_LISTED),
@@ -593,6 +634,7 @@ fn flaws_list(
             ));
         }
     });
+
     if let Some((label, fixes)) = fixed {
         shown.actions.push(Action::Apply(tidying::fixes_transaction(
             model, feature, label, &fixes,

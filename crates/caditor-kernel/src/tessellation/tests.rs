@@ -168,6 +168,7 @@ fn mass_properties_match_closed_forms() {
             properties.area,
             expected.area
         );
+
         if let Some(centroid) = expected.centroid {
             assert!(
                 properties.centroid.distance(centroid) < 1e-2,
@@ -237,6 +238,7 @@ fn second_moments_give_the_inertia_of_a_box_and_a_cylinder() {
     let mut wanted = [across, across, along];
 
     wanted.sort_by(f64::total_cmp);
+
     for (moment, wanted) in moments.iter().zip(wanted) {
         assert!(
             (moment - wanted).abs() < 1e-3 * wanted,
@@ -281,10 +283,12 @@ fn normals_are_unit_and_face_outward() {
             .solid
             .tessellate(&SamplingTolerance::new(0.05, 0.3).unwrap())
             .unwrap();
+
         for triangle in mesh.triangles() {
             let [a, b, c] = mesh.corner_points(*triangle).unwrap();
 
             let geometric = (b - a).cross(c - a).normalize();
+
             for corner in triangle {
                 let normal = mesh.vertices()[*corner as usize].normal.vector();
 
@@ -323,6 +327,7 @@ fn faces_and_edges_are_reported_for_drawing_and_picking() {
 
         assert_eq!(next, mesh.triangles().len());
         assert_eq!(mesh.edges().len(), solid.edges().count());
+
         for polyline in mesh.edges() {
             let edge = solid.edge(polyline.edge).unwrap();
             let first = mesh.position(*polyline.positions.first().unwrap()).unwrap();
@@ -624,12 +629,14 @@ fn two_corners_whose_pcurves_end_at_one_uv_mesh_side_by_side() {
 fn a_cone_meshes_without_slivers_at_its_apex_at_any_tolerance() {
     for (radius, height) in [(3.0, 4.0), (1.0, 20.0), (20.0, 1.0)] {
         let cone = fixtures::cone(radius, height);
+
         for chord in [0.1, 0.01] {
             let mesh = cone
                 .tessellate(&SamplingTolerance::new(chord, 0.3).unwrap())
                 .unwrap();
 
             assert_watertight("cone", &mesh);
+
             for triangle in mesh.triangles() {
                 let [a, b, c] = mesh.corner_points(*triangle).unwrap();
 
@@ -785,6 +792,7 @@ fn assert_circle_edges_follow(solid: &Solid, mesh: &Mesh, center: Point3, radius
         .collect();
 
     assert!(!circles.is_empty());
+
     for polyline in circles {
         let points: Vec<Point3> = polyline
             .positions
@@ -820,6 +828,7 @@ fn assert_circle_edges_follow(solid: &Solid, mesh: &Mesh, center: Point3, radius
                 "the outline of {face:?} leaves its triangles"
             );
         }
+
         for pair in points.windows(2) {
             let (from, to) = ((pair[0] - center).truncate(), (pair[1] - center).truncate());
 
@@ -852,6 +861,7 @@ fn a_displayed_cylinder_keeps_its_steps_within_the_angle_and_chord_and_shades_sm
             solid.face(face.face).unwrap().surface(),
             crate::surface::Surface::Cylinder(_)
         );
+
         for triangle in &mesh.triangles()[face.triangles.clone()] {
             let corners = mesh.corner_points(*triangle).unwrap();
 
@@ -870,8 +880,10 @@ fn a_displayed_cylinder_keeps_its_steps_within_the_angle_and_chord_and_shades_sm
                     "{normal} at {point} should be {expected}"
                 );
             }
+
             if curved {
                 let [a, b, c] = corners;
+
                 for inside in [
                     (a + b + c) / 3.0,
                     (a + b) * 0.5,
@@ -933,8 +945,10 @@ fn surface_deviation(solid: &Solid, tolerance: &SamplingTolerance) -> f64 {
 
     for face in mesh.faces() {
         let surface = solid.face(face.face).unwrap().surface();
+
         for triangle in &mesh.triangles()[face.triangles.clone()] {
             let [a, b, c] = mesh.corner_points(*triangle).unwrap();
+
             for point in [
                 (a + b + c) / 3.0,
                 (a + b) * 0.5,
@@ -957,8 +971,10 @@ fn every_surface_kind_meshes_within_the_requested_chord() {
     solids.push(("fat torus", fixtures::torus(3.0, 2.5)));
     solids.push(("thin torus", fixtures::torus(20.0, 0.5)));
     solids.push(("very thin torus", fixtures::torus(60.0, 0.4)));
+
     for chord in [0.1, 0.02, 0.004] {
         let tolerance = SamplingTolerance::new(chord, 1.0).unwrap();
+
         for (name, solid) in &solids {
             let worst = surface_deviation(solid, &tolerance);
 
@@ -1011,6 +1027,7 @@ fn a_long_cylinder_and_a_small_bump_mesh_with_few_triangles_within_the_chord() {
 #[test]
 fn indexed_containment_agrees_with_testing_every_triangle() {
     let mut random = Random::new(17);
+
     for (name, solid) in fixtures::every_solid() {
         let mesh = solid.tessellate(&solid.default_tolerance()).unwrap();
         let triangles: Vec<[Point3; 3]> = mesh.face_triangles(|_| true).collect();
@@ -1126,6 +1143,7 @@ fn faces_meshed_on_many_threads_make_the_mesh_of_one_thread() {
 
     assert_eq!(plate.faces().count(), 31);
     assert_eq!(keyed.unwrap().mesh(), alone.mesh());
+
     for threads in [2, 3, 4, 16] {
         let shared = mesh_faces(&plate, &tolerance, MAX_POINTS, Keys::Skipped, threads);
 

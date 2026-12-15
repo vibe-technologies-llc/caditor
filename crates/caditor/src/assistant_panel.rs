@@ -125,12 +125,15 @@ pub fn show(
     if let Some(command) = panel.actions {
         pending.push(command);
     }
+
     if panel.closed {
         assistant.open = false;
     }
+
     for command in pending {
         actions.push(Action::Assistant(command));
     }
+
     if copied {
         actions.push(Action::Inform(Notice::success(COPIED)));
     }
@@ -154,6 +157,7 @@ fn toolbar(
                 .show(ui, |ui| {
                     for option in Backend::ALL {
                         let chosen = option == backend;
+
                         if widgets::menu_option(ui, chosen, option.label()).clicked() && !chosen {
                             picked = Some(option);
                         }
@@ -161,6 +165,7 @@ fn toolbar(
                 });
 
             widgets::spoken_as(shown.response, PROVIDER);
+
             if let Some(chosen) = picked {
                 pending.push(AssistantCommand::SelectBackend(chosen));
             }
@@ -177,6 +182,7 @@ fn toolbar(
                     .show(ui, |ui| {
                         for preset in provider.preset_models() {
                             let chosen = *preset == current_model;
+
                             if widgets::menu_option(ui, chosen, preset).clicked() && !chosen {
                                 picked_model = Some((*preset).to_owned());
                             }
@@ -184,6 +190,7 @@ fn toolbar(
                     });
 
                 widgets::spoken_as(shown.response, MODEL);
+
                 if let Some(model) = picked_model {
                     pending.push(AssistantCommand::SetModel(provider, model));
                 }
@@ -203,6 +210,7 @@ fn toolbar(
                 Backend::Api(_) => (Tone::Warning, "API key needed"),
                 Backend::Cli(tool) => match assistant.cli_state(tool) {
                     CliState::Checking => (Tone::Info, "Checking CLI…"),
+
                     CliState::Missing { .. } | CliState::Found(_) => {
                         (Tone::Warning, "CLI not found")
                     }
@@ -257,6 +265,7 @@ fn transcript(
                         if response.clicked() {
                             pending.push(AssistantCommand::SendPrompt(prompt.to_owned()));
                         }
+
                         ui.add_space(SPACE_XS);
                     }
                 });
@@ -314,8 +323,10 @@ fn setup_callout(
             if ui.add(settings).clicked() {
                 pending.push(AssistantCommand::OpenSettings);
             }
+
             if matches!(backend, Backend::Cli(_)) {
                 let refresh = widgets::small_button(ui, icons::RELOAD, "Check again");
+
                 if ui.add(refresh).clicked() {
                     pending.push(AssistantCommand::RefreshClis);
                 }
@@ -356,6 +367,7 @@ fn render_entry(
                 ui.add(Label::new(widgets::muted(&entry.text, ui)).wrap());
             });
         }
+
         EntryKind::User => {
             widgets::card(ui, |ui| {
                 speaker(ui, None, "You");
@@ -364,21 +376,26 @@ fn render_entry(
                 copied = copy_row(ui, &entry.text);
             });
         }
+
         EntryKind::Assistant => {
             widgets::card(ui, |ui| {
                 speaker(ui, Some(icons::ASSISTANT), "Assistant");
+
                 if !entry.tools.is_empty() {
                     ui.add_space(SPACE_S);
+
                     for tool in &entry.tools {
                         render_tool_activity(ui, entry.id, tool);
                         ui.add_space(SPACE_XS);
                     }
                 }
+
                 if !entry.text.trim().is_empty() {
                     ui.add_space(SPACE_S);
                     render_formatted_text(ui, &entry.text);
                     copied = copy_row(ui, &entry.text);
                 }
+
                 if let Some(failure) = &entry.failure {
                     ui.add_space(SPACE_S);
                     widgets::callout(ui, Tone::Error, |ui| {
@@ -387,12 +404,14 @@ fn render_entry(
                         ui.horizontal_wrapped(|ui| {
                             if can_retry {
                                 let retry = widgets::small_button(ui, icons::RELOAD, RETRY);
+
                                 if ui.add(retry).clicked() {
                                     pending.push(AssistantCommand::RetryLast);
                                 }
                             }
 
                             let settings = widgets::small_button(ui, icons::GENERAL, OPEN_SETTINGS);
+
                             if ui.add(settings).clicked() {
                                 pending.push(AssistantCommand::OpenSettings);
                             }
@@ -412,6 +431,7 @@ fn speaker(ui: &mut Ui, glyph: Option<&str>, name: &str) {
         if let Some(glyph) = glyph {
             widgets::icon_label(ui, glyph, tokens.accent);
         }
+
         ui.add(
             Label::new(
                 RichText::new(name)
@@ -438,10 +458,12 @@ fn render_tool_activity(ui: &mut Ui, entry_id: u64, tool: &ToolActivity) {
                 ToolStatus::Running => {
                     widgets::spinner(ui);
                 }
+
                 ToolStatus::Succeeded | ToolStatus::Failed => {
                     widgets::icon_label(ui, tone.icon(), tone.color(&tokens));
                 }
             }
+
             ui.add(Label::new(widgets::strong(&tool.title)).wrap())
                 .on_hover_text(format!("MCP tool: {}", tool.tool_name));
             if !tool.summary.is_empty() {
@@ -450,6 +472,7 @@ fn render_tool_activity(ui: &mut Ui, entry_id: u64, tool: &ToolActivity) {
                 ui.add(Label::new(widgets::muted(progress, ui)).wrap());
             }
         });
+
         if !tool.arguments_preview.is_empty() {
             ui.add_space(SPACE_XS);
             ui.add(
@@ -462,6 +485,7 @@ fn render_tool_activity(ui: &mut Ui, entry_id: u64, tool: &ToolActivity) {
                 .wrap(),
             );
         }
+
         if let Some(preview) = &tool.preview {
             ui.add_space(SPACE_S);
 
@@ -499,16 +523,20 @@ fn render_formatted_text(ui: &mut Ui, text: &str) {
             } else {
                 in_code = true;
             }
+
             continue;
         }
+
         if in_code {
             code_lines.push(line);
             continue;
         }
+
         if trimmed.is_empty() {
             ui.add_space(SPACE_XS);
             continue;
         }
+
         if let Some(heading) = trimmed
             .strip_prefix("### ")
             .or_else(|| trimmed.strip_prefix("## "))
@@ -518,6 +546,7 @@ fn render_formatted_text(ui: &mut Ui, text: &str) {
             ui.add(Label::new(widgets::section_title(heading)).wrap());
             continue;
         }
+
         if let Some(item) = trimmed
             .strip_prefix("- ")
             .or_else(|| trimmed.strip_prefix("* "))
@@ -536,6 +565,7 @@ fn render_formatted_text(ui: &mut Ui, text: &str) {
 
         ui.add(Label::new(job).wrap());
     }
+
     if in_code && !code_lines.is_empty() {
         render_code_block(ui, &code_lines.join("\n"));
     }
@@ -579,6 +609,7 @@ fn inline_spans(text: &str) -> Vec<(Span, &str)> {
         if at > 0 {
             spans.push((Span::Plain, rest.get(..at).unwrap_or_default()));
         }
+
         spans.push((span, opened.get(..close).unwrap_or_default()));
         rest = opened.get(close + marker.len()..).unwrap_or_default();
     }
@@ -675,12 +706,14 @@ fn composer(
                 .inner
                 .on_disabled_hover_text(refusal)
                 .clicked();
+
             if clicked || submitted_by_enter {
                 let text = std::mem::take(&mut assistant.composer);
 
                 pending.push(AssistantCommand::SendPrompt(text));
             }
         }
+
         ui.add(
             Label::new(widgets::muted(SEND_HINT, ui))
                 .wrap()

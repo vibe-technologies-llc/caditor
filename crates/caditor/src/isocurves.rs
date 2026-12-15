@@ -429,6 +429,7 @@ impl IsocurveTool {
         if self.followed == Some(selection.generation()) {
             return;
         }
+
         self.followed = Some(selection.generation());
 
         let chosen: Vec<Pickable> = selection
@@ -440,6 +441,7 @@ impl IsocurveTool {
         if chosen.is_empty() {
             return;
         }
+
         self.left_out = chosen.len().saturating_sub(MOST_FACES);
         self.faces = chosen.into_iter().take(MOST_FACES).collect();
     }
@@ -468,6 +470,7 @@ impl IsocurveTool {
 
             let started = self.job.as_ref().is_some_and(|job| job.basis == basis);
             let held = self.stopped.as_ref() == Some(&basis);
+
             if !self.shows(&basis) && !started && !held {
                 self.start(model, basis);
             }
@@ -484,12 +487,14 @@ impl IsocurveTool {
             return;
         };
         let mut finished = self.finished.lock();
+
         if finished
             .as_ref()
             .is_some_and(|(generation, _)| *generation == job.generation)
             && let Some((_, isocurves)) = finished.take()
         {
             drop(finished);
+
             if let Some(job) = self.job.take() {
                 self.shown = Some((job.basis.clone(), isocurves));
             }
@@ -524,6 +529,7 @@ impl IsocurveTool {
             ));
             return;
         }
+
         self.generation += 1;
 
         let generation = self.generation;
@@ -549,6 +555,7 @@ impl IsocurveTool {
                     cancelled,
                 });
             }
+
             Err(error) => {
                 log::error!("could not start the isocurve thread: {error}");
                 self.shown = Some((
@@ -621,6 +628,7 @@ fn spawn(work: Work) -> std::io::Result<()> {
             let isocurves = match outcome {
                 Ok(Some(isocurves)) => isocurves,
                 Ok(None) => return,
+
                 Err(_) => {
                     log::error!("working out the isocurves of the chosen faces panicked");
                     Isocurves {
@@ -633,6 +641,7 @@ fn spawn(work: Work) -> std::io::Result<()> {
             if cancelled.load(Ordering::Acquire) {
                 return;
             }
+
             *finished.lock() = Some((generation, Arc::new(isocurves)));
             wake();
         })

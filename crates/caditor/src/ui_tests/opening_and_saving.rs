@@ -510,9 +510,11 @@ fn a_newly_opened_model_starts_with_nothing_selected_or_left_out_of_export() {
         included: false,
     }));
     harness.command(FileCommand::OpenSample(crate::samples::Sample::Plate));
+
     if harness.shows("Continue without saving") {
         harness.click("Continue without saving");
     }
+
     harness.wait_until("the sample opens", |harness| {
         harness.model.session() != session
     });
@@ -542,9 +544,11 @@ fn a_newly_opened_model_forgets_the_coordinate_system_and_the_pull_the_last_one_
         entity: line,
     });
     harness.command(FileCommand::OpenSample(crate::samples::Sample::Plate));
+
     if harness.shows("Continue without saving") {
         harness.click("Continue without saving");
     }
+
     harness.wait_until("the sample opens", |harness| {
         harness.model.session() != session
     });

@@ -187,6 +187,7 @@ fn the_highlight_keys_reach_a_features_value_and_enter_edits_it() {
         if harness.workspace.viewport.keyboard_highlight() == Some(target) {
             break;
         }
+
         harness.key(Key::N, Modifiers::NONE);
         harness.frame();
     }
@@ -285,6 +286,7 @@ fn close_feature(harness: &mut Harness) {
 
 fn choose_row(harness: &mut Harness, row: &str) {
     click_with(harness, row, Modifiers::NONE);
+
     for _ in 0..PAST_DOUBLE_CLICK_FRAMES {
         harness.frame();
     }

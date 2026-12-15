@@ -279,14 +279,17 @@ impl<'a> Wrap<'a> {
             }
 
             let count = steps as usize;
+
             for step in 0..count {
                 let share = step as f64 / steps;
 
                 stations.push(from.parameter + (to.parameter - from.parameter) * share);
             }
         }
+
         stations.extend(seeds.last().map(|last| last.parameter));
         stations.dedup_by(|later, earlier| *later <= *earlier);
+
         if stations.len() < 2 {
             return Err(WrapError::Unassembled);
         }
@@ -490,6 +493,7 @@ pub fn wrap_regions_within(
             turns: (last - first) / TAU,
         });
     }
+
     if band.is_some_and(|band| least - band.inward() * wrap.cos <= LINEAR_RESOLUTION) {
         return Err(WrapError::ReachesAxis);
     }
@@ -528,6 +532,7 @@ pub(super) fn wrapped(
 ) -> Result<Solid, WrapError> {
     let (inner, outer) = match wrapping.band {
         Some(band) => (-band.inward(), band.outward()),
+
         None => {
             let band = wrap.band(wrapping.least_radius);
             (-band, band)
@@ -589,6 +594,7 @@ pub(super) fn wrapped(
             bottom_loops.push(bottom_loop);
             top_loops.push(top_loop);
         }
+
         plan.face(PlanFace {
             surface: caps.surfaces.0,
             sense: cap_sense(low),
@@ -755,6 +761,7 @@ fn wrap_loop(
         bottom_loop.push(PlanCoedge::new(bottom_edge, travel.reversed()));
         top_loop.push(PlanCoedge::new(top_edge, travel));
     }
+
     bottom_loop.reverse();
     Ok((bottom_loop, top_loop))
 }

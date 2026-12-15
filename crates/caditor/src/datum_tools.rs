@@ -94,35 +94,44 @@ impl UnusableSelection {
             Self::FaceNeitherFlatNorRound => {
                 "The selected face is neither flat nor round, so it gives no plane or axis".into()
             }
+
             Self::Face(error) => error.reason(),
             Self::EdgeState(state) => state.edge().into(),
+
             Self::EdgeNeitherStraightNorRound => {
                 "The selected edge is neither straight nor round, so it gives no axis or centre"
                     .into()
             }
+
             Self::EdgeAmbiguous { edges } => format!(
                 "The selected edge is one of {edges} edges between the same faces here, and \
                  nothing tells them apart; select another edge"
             )
             .into(),
             Self::CornerState(state) => state.corner().into(),
+
             Self::CornerNotFound => {
                 "The selected corner is not found where this datum sits in the tree".into()
             }
+
             Self::CornerAmbiguous { corners } => format!(
                 "The selected corner is one of {corners} corners between the same faces here, \
                  and nothing tells them apart; select another corner"
             )
             .into(),
+
             Self::SketchPointLater => {
                 "Only sketch points made before this datum can place it".into()
             }
+
             Self::SketchEntityUnsupported => {
                 "Only sketch points and straight lines can place a datum".into()
             }
+
             Self::CoordinateSystemOrigin => {
                 "Select one of the coordinate system's axes or planes rather than its origin".into()
             }
+
             Self::AfterThisPoint => {
                 "The selected plane, axis or point comes after this point in the tree".into()
             }
@@ -171,16 +180,20 @@ impl DatumFromSelectionError {
                  point to touch it nearest"
                     .into()
             }
+
             Self::SeveralStartPlanes => "Select only one plane or flat face to start from".into(),
+
             Self::SeveralTurnAxes => {
                 "Select only one axis, straight edge or round face to turn about".into()
             }
+
             Self::AxisChoices => {
                 "Select one axis, straight edge or round face, two planes or flat faces that \
                  cross, two points, a plane and a point to stand square on, or a curved face \
                  and a point to stand square to it nearest"
                     .into()
             }
+
             Self::PointChoices => {
                 "Select one corner, round edge, sphere or torus, sketch point or datum point to \
                  place it at, a face to sit at its centre, a straight or curved edge to measure \
@@ -188,11 +201,13 @@ impl DatumFromSelectionError {
                  plane, or three planes"
                     .into()
             }
+
             Self::FrameChoices => {
                 "Select at most one point for its origin, one axis or straight edge for its X \
                  axis and one plane or flat face for its XY plane"
                     .into()
             }
+
             Self::Unusable(unusable) => unusable.text(),
         }
     }
@@ -271,16 +286,21 @@ pub fn chosen_plane(
     for pickable in selection.iter() {
         match pickable {
             Pickable::Plane(plane) => planes.push(PlaneReference::Principal(plane)),
+
             Pickable::Datum(feature) if !is_datum(document, feature, DatumKind::Plane) => {
                 return Err(OneChoiceError::DatumNotAPlane);
             }
+
             Pickable::Datum(feature) if !comes_before(document, feature, index) => {
                 return Err(OneChoiceError::DatumMadeLater);
             }
+
             Pickable::Datum(feature) => planes.push(PlaneReference::Datum(feature)),
+
             Pickable::FramePlane { feature, .. } if !comes_before(document, feature, index) => {
                 return Err(OneChoiceError::DatumMadeLater);
             }
+
             Pickable::FramePlane { feature, plane } => planes.push(PlaneReference::Frame {
                 frame: feature,
                 plane,
@@ -288,6 +308,7 @@ pub fn chosen_plane(
             _ => {}
         }
     }
+
     match planes.as_slice() {
         [plane] => {
             return Ok(Some(ChosenPlane {
@@ -295,6 +316,7 @@ pub fn chosen_plane(
                 face: None,
             }));
         }
+
         [_, _, ..] => return Err(OneChoiceError::SeveralPlanes),
         [] => {}
     }
@@ -438,19 +460,23 @@ pub fn plane_reference(model: &Model, pickable: Pickable, index: usize) -> Optio
     let document = model.document();
     match pickable {
         Pickable::Plane(plane) => Some(PlaneReference::Principal(plane)),
+
         Pickable::Datum(feature)
             if is_datum(document, feature, DatumKind::Plane)
                 && comes_before(document, feature, index) =>
         {
             Some(PlaneReference::Datum(feature))
         }
+
         Pickable::FramePlane { feature, plane } if comes_before(document, feature, index) => {
             Some(PlaneReference::Frame {
                 frame: feature,
                 plane,
             })
         }
+
         Pickable::FramePlane { .. } => None,
+
         pickable => {
             let choice = FaceChoice::of(pickable)?;
             let (attachment, _) = sketch_placement::attachment_at(model, choice, index).ok()?;
@@ -464,30 +490,35 @@ pub fn axis_reference(model: &Model, pickable: Pickable, index: usize) -> Option
     let evaluation = model.evaluation();
     match pickable {
         Pickable::Axis(axis) => Some(AxisReference::Principal(axis.principal())),
+
         Pickable::Datum(feature)
             if is_datum(document, feature, DatumKind::Axis)
                 && comes_before(document, feature, index) =>
         {
             Some(AxisReference::Datum(feature))
         }
+
         Pickable::FrameAxis { feature, axis } if comes_before(document, feature, index) => {
             Some(AxisReference::Frame {
                 frame: feature,
                 axis,
             })
         }
+
         Pickable::Edge { body, edge } => {
             let shown = bodies::shown(evaluation, body)?;
             let reference = EdgeReference::capture(&shown.solid, bodies::find_edge(shown, edge)?)?;
             let state = sketch_placement::body_state_before(model, body, index).ok()?;
             AxisReference::capture_edge(body, state, reference.resolve(state).ok()?)
         }
+
         Pickable::Face { body, face } => {
             let shown = bodies::shown(evaluation, body)?;
             let reference = FaceReference::capture(&shown.solid, bodies::find_face(shown, face)?)?;
             let state = sketch_placement::body_state_before(model, body, index).ok()?;
             AxisReference::capture_face(body, state, reference.resolve(state).ok()?)
         }
+
         Pickable::SketchEntity { feature, entity } if comes_before(document, feature, index) => {
             let sketch = document.feature(feature)?.kind.sketch()?;
 
@@ -497,6 +528,7 @@ pub fn axis_reference(model: &Model, pickable: Pickable, index: usize) -> Option
                 entity,
             })
         }
+
         _ => None,
     }
 }
@@ -505,18 +537,21 @@ pub fn point_reference(model: &Model, pickable: Pickable, index: usize) -> Optio
     let document = model.document();
     match pickable {
         Pickable::Origin => Some(PointReference::Origin),
+
         Pickable::Datum(feature)
             if is_datum(document, feature, DatumKind::Point)
                 && comes_before(document, feature, index) =>
         {
             Some(PointReference::Datum(feature))
         }
+
         Pickable::Datum(feature)
             if is_datum(document, feature, DatumKind::Frame)
                 && comes_before(document, feature, index) =>
         {
             Some(PointReference::Frame(feature))
         }
+
         Pickable::Vertex { body, vertex } => {
             let state = sketch_placement::body_state_before(model, body, index).ok()?;
             let named = vertex_names(state)
@@ -528,18 +563,21 @@ pub fn point_reference(model: &Model, pickable: Pickable, index: usize) -> Optio
                 vertex: vertex.name,
             })
         }
+
         Pickable::Edge { body, edge } => {
             let shown = bodies::shown(model.evaluation(), body)?;
             let reference = EdgeReference::capture(&shown.solid, bodies::find_edge(shown, edge)?)?;
             let state = sketch_placement::body_state_before(model, body, index).ok()?;
             PointReference::capture_centre(body, state, reference.resolve(state).ok()?)
         }
+
         Pickable::Face { body, face } => {
             let shown = bodies::shown(model.evaluation(), body)?;
             let reference = FaceReference::capture(&shown.solid, bodies::find_face(shown, face)?)?;
             let state = sketch_placement::body_state_before(model, body, index).ok()?;
             PointReference::capture_surface_centre(body, state, reference.resolve(state).ok()?)
         }
+
         Pickable::SketchEntity { feature, entity } if comes_before(document, feature, index) => {
             let sketch = document.feature(feature)?.kind.sketch()?;
 
@@ -549,6 +587,7 @@ pub fn point_reference(model: &Model, pickable: Pickable, index: usize) -> Optio
                 entity,
             })
         }
+
         _ => None,
     }
 }
@@ -685,10 +724,12 @@ fn why_unusable(model: &Model, pickable: Pickable, index: usize) -> Option<Unusa
                 Err(sketch_placement::AttachmentError::NotFlat) => {
                     Some(UnusableSelection::FaceNeitherFlatNorRound)
                 }
+
                 Err(error) => Some(UnusableSelection::Face(error)),
                 Ok(_) => None,
             }
         }
+
         Pickable::Edge { body, edge } => Some(match state(body) {
             Some(error) => UnusableSelection::EdgeState(error),
             None => unusable_edge(model, body, edge, index),
@@ -697,6 +738,7 @@ fn why_unusable(model: &Model, pickable: Pickable, index: usize) -> Option<Unusa
             Some(error) => UnusableSelection::CornerState(error),
             None => unusable_corner(model, body, vertex.name, index),
         }),
+
         Pickable::SketchEntity { feature, .. } => {
             Some(if comes_before(model.document(), feature, index) {
                 UnusableSelection::SketchEntityUnsupported
@@ -704,12 +746,15 @@ fn why_unusable(model: &Model, pickable: Pickable, index: usize) -> Option<Unusa
                 UnusableSelection::SketchPointLater
             })
         }
+
         Pickable::Datum(feature) if is_datum(model.document(), feature, DatumKind::Frame) => {
             Some(UnusableSelection::CoordinateSystemOrigin)
         }
+
         Pickable::Datum(_) | Pickable::FrameAxis { .. } | Pickable::FramePlane { .. } => {
             Some(UnusableSelection::AfterThisPoint)
         }
+
         _ => None,
     }
 }
@@ -726,9 +771,11 @@ fn unusable_edge(
         .map(|(reference, state)| reference.resolve(state));
     match resolved {
         Some(Err(ReferenceError::Missing)) => UnusableSelection::EdgeState(StateError::MadeAfter),
+
         Some(Err(ReferenceError::Ambiguous(edges))) => {
             UnusableSelection::EdgeAmbiguous { edges: edges.len() }
         }
+
         Some(Ok(_)) | None => UnusableSelection::EdgeNeitherStraightNorRound,
     }
 }
@@ -791,6 +838,7 @@ fn plane_by_references(
     if let Some(unusable) = unusable {
         return Err(DatumFromSelectionError::Unusable(unusable));
     }
+
     match (planes.as_slice(), axes.as_slice(), points.as_slice()) {
         ([], [first, second], []) => {
             return Ok(Datum::PlaneThrough(PlaneThrough::Lines(
@@ -798,6 +846,7 @@ fn plane_by_references(
                 second.clone(),
             )));
         }
+
         ([], [], [first, second, third]) => {
             return Ok(Datum::PlaneThrough(PlaneThrough::Points([
                 first.clone(),
@@ -805,27 +854,33 @@ fn plane_by_references(
                 third.clone(),
             ])));
         }
+
         ([first, second], [], []) => {
             return Ok(Datum::PlaneThrough(PlaneThrough::Midway(
                 first.clone(),
                 second.clone(),
             )));
         }
+
         ([], [axis], [point]) => {
             return Ok(Datum::PlaneThrough(PlaneThrough::AxisAndPoint(
                 axis.clone(),
                 point.clone(),
             )));
         }
+
         (_, _, [_, ..]) => return Err(DatumFromSelectionError::PlaneChoices),
         _ => {}
     }
+
     if planes.len() > 1 {
         return Err(DatumFromSelectionError::SeveralStartPlanes);
     }
+
     if axes.len() > 1 {
         return Err(DatumFromSelectionError::SeveralTurnAxes);
     }
+
     if planes.is_empty() && axes.is_empty() && !selection.is_empty() {
         return Err(DatumFromSelectionError::PlaneChoices);
     }
@@ -907,9 +962,11 @@ pub fn point_from_selection(
         {
             return Ok(placed(centre));
         }
+
         if let Some(centre) = face_centre(model, pickable, index) {
             return Ok(Datum::PointBy(centre));
         }
+
         if matches!(pickable, Pickable::Edge { .. })
             && point_reference(model, pickable, index).is_none()
             && let Some(station) = curve_station(model, pickable, index)
@@ -1058,14 +1115,17 @@ pub fn edit(document: &Document, feature: FeatureId, datum: Datum) -> Option<Tra
     match &datum {
         Datum::Plane(plane) => {
             fields.push(("Offset", &plane.offset));
+
             if let Some(rotation) = &plane.rotation {
                 fields.push(("Angle", &rotation.angle));
             }
         }
+
         Datum::PlaneThrough(PlaneThrough::SquareToCurve(station))
         | Datum::PointBy(PointBy::Along(station)) => {
             fields.push(("Distance along", &station.distance));
         }
+
         Datum::Point(point) => {
             for (caption, offset) in ["Offset X", "Offset Y", "Offset Z"]
                 .into_iter()
@@ -1074,6 +1134,7 @@ pub fn edit(document: &Document, feature: FeatureId, datum: Datum) -> Option<Tra
                 fields.push((caption, offset));
             }
         }
+
         Datum::PlaneThrough(_) | Datum::Axis(_) | Datum::PointBy(_) | Datum::Frame(_) => {}
     }
 

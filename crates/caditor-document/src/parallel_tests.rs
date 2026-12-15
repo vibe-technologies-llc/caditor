@@ -234,11 +234,14 @@ impl Evaluator for SlowPockets {
         if !feature.name.starts_with("Pockets") {
             return ModelEvaluator.evaluate(feature, inputs, cancel);
         }
+
         self.started.fetch_add(1, Ordering::SeqCst);
         self.spinning.fetch_add(1, Ordering::SeqCst);
+
         while !cancel.is_cancelled() {
             thread::yield_now();
         }
+
         self.spinning.fetch_sub(1, Ordering::SeqCst);
         Err(Failure::Cancelled)
     }
@@ -290,6 +293,7 @@ fn independent_features_run_at_once_and_a_cancel_stops_them_all() {
     assert!(started_in_all <= plates.len());
     assert!(started_in_all <= started_at_cancel + WORKERS);
     assert!(!evaluation.is_complete());
+
     for plate in &plates {
         assert_eq!(
             evaluation.feature(plate.pockets).unwrap().state,
@@ -353,6 +357,7 @@ fn blocks(count: usize) -> Document {
             "1 mm",
         );
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -415,6 +420,7 @@ impl Evaluator for Recording {
         if !threads.contains(&current) {
             threads.push(current);
         }
+
         drop(threads);
         ModelEvaluator.evaluate(feature, inputs, cancel)
     }
@@ -478,6 +484,7 @@ fn recomputes_running_together_on_the_shared_pool_all_finish() {
                 finished.send(evaluation.is_complete()).unwrap();
             });
         }
+
         drop(finished);
 
         for _ in 0..4 {

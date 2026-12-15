@@ -422,6 +422,7 @@ impl<'s> Target<'s> {
         if named.is_empty() {
             return Err(SketchingError::Nothing.into());
         }
+
         if named.len() > MOST_ITEMS {
             return Err(SketchingError::TooMany.into());
         }
@@ -449,6 +450,7 @@ impl<'s> Target<'s> {
                 .definition
                 .entity(id)
                 .is_some_and(|defined| defined != entity && defined.same_structure(entity));
+
             if same {
                 let _ = working.replace_entity(id, entity.clone());
             }
@@ -532,6 +534,7 @@ pub(super) fn report_stored(data: &mut Map<String, Value>, before: &Sketch, afte
         ("gears", gear_ids(before), gear_ids(after)),
         ("texts", text_ids(before), text_ids(after)),
     ];
+
     for (kind, was, now) in changes {
         let added: Vec<u64> = now.difference(&was).copied().collect();
         let removed: Vec<u64> = was.difference(&now).copied().collect();
@@ -539,6 +542,7 @@ pub(super) fn report_stored(data: &mut Map<String, Value>, before: &Sketch, afte
         if !added.is_empty() {
             data.insert(format!("added_{kind}"), listed(added.into_iter()));
         }
+
         if !removed.is_empty() {
             data.insert(format!("removed_{kind}"), listed(removed.into_iter()));
         }
@@ -581,6 +585,7 @@ pub fn modify(
         );
         report_stored(&mut data, &before, after);
     }
+
     data.insert(
         "sketch_status".to_owned(),
         json!(SketchSummary::of(session.evaluation(), feature).status_text()),
@@ -644,14 +649,18 @@ fn plan(
         Modification::Split(asked) => sketch_cuts::split(target, asked),
         Modification::Break(asked) => sketch_cuts::break_curves(target, asked),
         Modification::Respace(asked) => sketch_cuts::respace(target, asked),
+
         Modification::InsertControlPoint(asked) => {
             sketch_cuts::insert_control_points(target, asked)
         }
+
         Modification::SplineDegree(asked) => sketch_cuts::spline_degree(target, asked),
         Modification::TangentHandle(asked) => sketch_cuts::tangent_handle(target, asked),
+
         Modification::TangentCircle(asked) => {
             sketch_additions::tangent_circle(session, target, asked)
         }
+
         Modification::Blend(asked) => sketch_additions::blend(target, asked),
         Modification::Gear(asked) => sketch_additions::gear(session, target, asked),
         Modification::EditGear(asked) => sketch_additions::edit_gear(session, target, asked),
@@ -665,6 +674,7 @@ fn trim(target: &Target<'_>, asked: &Trimming) -> Result<Planned, ToolError> {
     if asked.pieces.is_empty() {
         return Err(SketchingError::Nothing.into());
     }
+
     if asked.pieces.len() > MOST_ITEMS {
         return Err(SketchingError::TooMany.into());
     }
@@ -688,6 +698,7 @@ fn trim(target: &Target<'_>, asked: &Trimming) -> Result<Planned, ToolError> {
     let transaction = target.reshaped(label, |sketch| {
         for piece in &pieces {
             let middle = piece.middle();
+
             if let Some(curve) = trimming::carrier(sketch, piece.curve, middle) {
                 sketch.trim(curve, middle).map_err(SketchEditError::Trim)?;
             }
@@ -704,6 +715,7 @@ fn extend(target: &Target<'_>, asked: &Extending) -> Result<Planned, ToolError> 
             let end = target.point_of(end)?;
             target.shown.point(end).ok_or(SketchEditError::ExtendEnd)?
         }
+
         (None, Some(near)) => point(near)?,
         _ => return Err(SketchEditError::ExtendEnd.into()),
     };
@@ -958,6 +970,7 @@ fn corners(
     if named.is_empty() {
         return Err(SketchingError::Nothing.into());
     }
+
     if named.len() > MOST_ITEMS {
         return Err(SketchingError::TooMany.into());
     }
@@ -968,6 +981,7 @@ fn corners(
         .map(|corner| {
             let found = match corner {
                 CornerName::Point(point) => working.corner_at(target.entity(point)?),
+
                 CornerName::Between([first, second]) => {
                     working.corner_between(target.entity(first)?, target.entity(second)?)
                 }

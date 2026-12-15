@@ -58,6 +58,7 @@ impl Sketch {
         if measuring.is_empty() {
             return Ok(false);
         }
+
         for component in measuring {
             if solver.adds_rank_over_the_rest(component, &system.values, added)? {
                 return Ok(false);

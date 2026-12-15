@@ -170,9 +170,11 @@ pub fn primary(kind: &FeatureKind) -> Option<Measured> {
         FeatureKind::Shell(_) => &[Measured::ShellThickness],
         FeatureKind::OffsetFace(_) => &[Measured::OffsetDistance],
         FeatureKind::MoveFace(_) => &[Measured::MoveDistance],
+
         FeatureKind::Draft(draft) if draft.faces.is_empty() && !draft.own.is_empty() => {
             &[Measured::DraftFaceAngle(0), Measured::DraftAngle]
         }
+
         FeatureKind::Draft(_) => &[Measured::DraftAngle, Measured::DraftFaceAngle(0)],
         FeatureKind::Emboss(_) => &[Measured::EmbossDepth],
         FeatureKind::Primitive(_) => &[Measured::PrimitiveSize(0)],
@@ -431,6 +433,7 @@ impl Measured {
             Self::CircularCount | Self::CurveCount => Rule::Count,
             Self::PrismSides => Rule::Sides,
             Self::CircularAngle => Rule::Turn,
+
             Self::PrimitiveSize(index) => {
                 let rule = kind
                     .primitive()
@@ -467,9 +470,11 @@ impl Measured {
             Self::PlaneAngle => PLANE_ANGLE,
             Self::CurveDistance => CURVE_DISTANCE,
             Self::ShellThickness => SHELL_THICKNESS,
+
             Self::ShellFaceThickness(index) => {
                 return Some(shell_panel::own_thickness_caption(index));
             }
+
             Self::WallThickness => solid_panel::WALL_THICKNESS,
             Self::PipeSize => return Some(capitalized(pipe_size_name(kind.pipe()?.shape))),
             Self::PipeWall => pipe_panel::WALL_THICKNESS,
@@ -491,12 +496,15 @@ impl Measured {
             Self::BlendSize => blend_panel::size_caption(kind.blend()?),
             Self::BlendSecond => blend_panel::SECOND_DISTANCE,
             Self::BlendAngle => blend_panel::CHAMFER_ANGLE,
+
             Self::PrimitiveSize(index) => {
                 let (what, _) = kind.primitive()?.shape.sizes().into_iter().nth(index)?;
 
                 return Some(capitalized(what));
             }
+
             Self::PrismSides => return Self::PrimitiveSize(0).caption(kind),
+
             Self::PatternSpacing(index) => {
                 let mut probe = kind.clone();
 
@@ -519,12 +527,15 @@ impl Measured {
             Self::CounterboreDepth => "Drag to change the counterbore's depth",
             Self::CountersinkDiameter => "Drag to change the countersink's diameter",
             Self::CountersinkAngle => "Drag to change the countersink's angle",
+
             Self::StepDiameter(index) => {
                 return format!("Drag to change the diameter of step {}", index + 1);
             }
+
             Self::StepDepth(index) => {
                 return format!("Drag to change the depth of step {}", index + 1);
             }
+
             Self::SlotLength => "Drag to change the slot's length",
             Self::SlotAngle => "Drag to turn the slot",
             Self::ThreadDepth | Self::ThreadedDepth => "Drag to change how deep the thread goes",
@@ -533,22 +544,27 @@ impl Measured {
             Self::MoveDistance => "Drag to change how far the faces move",
             Self::MoveAngle => "Drag to tilt the faces about the axis",
             Self::DraftAngle => "Drag to change the draft angle",
+
             Self::DraftFaceAngle(index) => {
                 return format!("Drag to change the draft angle of face {}", index + 1);
             }
+
             Self::PlaneOffset => "Drag to change the plane's offset",
             Self::PlaneAngle => "Drag to turn the plane about its axis",
             Self::CurveDistance => "Drag to move along the edge",
             Self::ScaleFactor => "Drag to change the scale factor",
             Self::ShellThickness => "Drag to change the shell's thickness",
+
             Self::ShellFaceThickness(index) => {
                 return format!("Drag to change the thickness of face {}", index + 1);
             }
+
             Self::WallThickness => "Drag to change the wall's thickness",
             Self::PipeSize => match kind.pipe() {
                 Some(pipe) => {
                     return format!("Drag to change the pipe's {}", pipe_size_name(pipe.shape));
                 }
+
                 None => "Drag to change the pipe's size",
             },
             Self::PipeWall => "Drag to change the pipe's wall thickness",
@@ -562,29 +578,38 @@ impl Measured {
                 Some(caption) => {
                     return format!("Drag to change the pattern's {}", caption.to_lowercase());
                 }
+
                 None => "Drag to change the pattern's spacing",
             },
+
             Self::CoilDiameter if is_flat_spiral(kind) => {
                 "Drag to change the spiral's inner diameter"
             }
+
             Self::CoilDiameter => {
                 return format!("Drag to change the {}'s diameter", winding_noun(kind));
             }
+
             Self::CoilSection => match kind.coil() {
                 Some(coil) => {
                     return format!("Drag to change the coil's {}", coil_size_name(coil.shape));
                 }
+
                 None => "Drag to change the coil's section",
             },
+
             Self::CoilPitch => {
                 return format!("Drag to change the {}'s pitch", winding_noun(kind));
             }
+
             Self::CoilHeight if is_flat_spiral(kind) => {
                 "Drag to change the spiral's outer diameter"
             }
+
             Self::CoilHeight => {
                 return format!("Drag to change the {}'s height", winding_noun(kind));
             }
+
             Self::RibThickness => "Drag to change the rib's thickness",
             Self::EmbossDepth => "Drag to change how far the outlines stand out or sink in",
             Self::BlendSecond => "Drag to change the chamfer's second distance",
@@ -597,6 +622,7 @@ impl Measured {
                         blend.size_name()
                     );
                 }
+
                 None => "Drag to change the size",
             },
             Self::PrismSides => return Self::PrimitiveSize(0).words(kind),
@@ -739,6 +765,7 @@ impl Measured {
                 | FeatureKind::Datum(Datum::PlaneThrough(PlaneThrough::SquareToCurve(station))) => {
                     Some(&mut station.distance)
                 }
+
                 _ => None,
             },
             Self::ScaleFactor => match kind {
@@ -771,6 +798,7 @@ impl Measured {
                 FeatureKind::Shell(Shell { faces, .. }) => {
                     Some(&mut faces.get_mut(index)?.thickness)
                 }
+
                 _ => None,
             },
             Self::WallThickness => Some(&mut wall_mut(kind)?.thickness),
@@ -783,6 +811,7 @@ impl Measured {
                     .get_or_insert_with(|| Box::new(zero()))
                     .as_mut(),
             ),
+
             Self::EndOffset(reach) => {
                 let end = end_mut(&mut extrude_mut(kind)?.extent, reach)?;
                 Some(
@@ -791,10 +820,12 @@ impl Measured {
                         .as_mut(),
                 )
             }
+
             Self::PrimitiveSize(index) => match kind {
                 FeatureKind::Primitive(primitive) => {
                     primitive.shape.sizes_mut().into_iter().nth(index)
                 }
+
                 _ => None,
             },
             Self::PrismSides => Self::PrimitiveSize(0).slot(kind),
@@ -831,6 +862,7 @@ impl Measured {
                     extrude.taper = None;
                 }
             }
+
             Self::EndOffset(reach) => {
                 if let Some(offset) = extrude_mut(kind)
                     .and_then(|extrude| end_mut(&mut extrude.extent, reach))
@@ -840,6 +872,7 @@ impl Measured {
                     *offset = None;
                 }
             }
+
             Self::HoleDiameter
             | Self::CounterboreDiameter
             | Self::CounterboreDepth
@@ -851,6 +884,7 @@ impl Measured {
                     hole.standard = None;
                 }
             }
+
             Self::HoleEndOffset => {
                 if let FeatureKind::Hole(hole) = kind
                     && let Some(offset) = hole_offset_mut(&mut hole.depth)
@@ -859,6 +893,7 @@ impl Measured {
                     *offset = None;
                 }
             }
+
             Self::HoleDepth
             | Self::SlotLength
             | Self::SlotAngle
@@ -978,6 +1013,7 @@ impl Measured {
             | Self::ScaleFactor => value.max(step),
             Self::PipeBend => value.max(0.0),
             Self::BlendAngle => value.clamp(step, HALF_TURN_DEGREES - step),
+
             Self::PrimitiveSize(index) => {
                 let may_vanish = matches!(
                     (kind.primitive().map(|primitive| &primitive.shape), index),
@@ -986,11 +1022,14 @@ impl Measured {
                 );
                 value.max(if may_vanish { 0.0 } else { step })
             }
+
             Self::OffsetDistance if value == 0.0 => step,
+
             Self::DraftAngle | Self::DraftFaceAngle(_) => {
                 let steepest = STEEPEST_DRAFT.to_degrees() - step;
                 value.clamp(-steepest, steepest)
             }
+
             Self::OffsetDistance
             | Self::MoveDistance
             | Self::MoveAngle
@@ -1001,10 +1040,12 @@ impl Measured {
             | Self::SlotAngle
             | Self::HoleEndOffset => value,
             Self::CountersinkAngle => value.clamp(step, MAX_CONE_ANGLE),
+
             Self::Taper => {
                 let steepest = MAX_TAPER_DEGREES - step;
                 value.clamp(-steepest, steepest)
             }
+
             Self::CircularAngle => value.clamp(step, FULL_TURN_DEGREES),
             Self::CircularCount => value.round().clamp(1.0, most_copies),
             Self::CurveCount => value.round().clamp(2.0, most_copies),
@@ -1025,21 +1066,25 @@ impl Measured {
 
                 hole.reversed = !hole.reversed;
             }
+
             Self::PatternSpacing(index) => {
                 let direction = direction_mut(&mut reversed, index)?;
 
                 direction.reversed = !direction.reversed;
             }
+
             Self::CircularAngle => {
                 let circular = circular_mut(&mut reversed)?;
 
                 circular.reversed = !circular.reversed;
             }
+
             Self::CoilPitch | Self::CoilHeight => match &mut reversed {
                 FeatureKind::Coil(coil) => coil.reversed = !coil.reversed,
                 FeatureKind::Helix(helix) if !helix.is_flat() => helix.reversed = !helix.reversed,
                 _ => return None,
             },
+
             Self::PrimitiveSize(index) => {
                 let FeatureKind::Primitive(primitive) = &mut reversed else {
                     return None;
@@ -1049,6 +1094,7 @@ impl Measured {
                 (grows_one_way && height_index(&primitive.shape) == Some(index)).then_some(())?;
                 primitive.reversed = !primitive.reversed;
             }
+
             Self::RibThickness => {
                 let FeatureKind::Rib(rib) = &mut reversed else {
                     return None;
@@ -1060,6 +1106,7 @@ impl Measured {
                     RibSide::Symmetric => return None,
                 };
             }
+
             Self::ShellThickness => {
                 let FeatureKind::Shell(shell) = &mut reversed else {
                     return None;
@@ -1071,6 +1118,7 @@ impl Measured {
                     ShellSide::BothSides => return None,
                 };
             }
+
             Self::WallThickness => {
                 let wall = wall_mut(&mut reversed)?;
 
@@ -1080,6 +1128,7 @@ impl Measured {
                     WallSide::Centred => return None,
                 };
             }
+
             Self::HoleDiameter
             | Self::CounterboreDiameter
             | Self::CounterboreDepth
@@ -1126,6 +1175,7 @@ impl Measured {
             Self::RibThickness | Self::ShellThickness | Self::WallThickness => {
                 "switched to the other side"
             }
+
             _ => Flip::Reversed.words(),
         }
     }
@@ -1238,24 +1288,30 @@ impl Builder<'_> {
             FeatureKind::Emboss(emboss) => self.emboss(emboss).into_iter().collect(),
             FeatureKind::MoveFace(moving) => self.moving(moving),
             FeatureKind::Draft(draft) => self.draft_gauges(draft),
+
             FeatureKind::Datum(Datum::Plane(plane)) => {
                 [self.plane_offset(plane), self.plane_angle(plane)]
                     .into_iter()
                     .flatten()
                     .collect()
             }
+
             FeatureKind::Datum(Datum::PointBy(PointBy::Along(station)))
             | FeatureKind::Datum(Datum::PlaneThrough(PlaneThrough::SquareToCurve(station))) => {
                 self.curve_station(station).into_iter().collect()
             }
+
             FeatureKind::Blend(blend) => self.blend(blend),
+
             FeatureKind::Shell(shell) => {
                 let mut gauges: Vec<Gauge> = self.shell(shell).into_iter().collect();
 
                 gauges.extend(self.shell_faces(shell));
                 gauges
             }
+
             FeatureKind::Pipe(pipe) => self.pipe(pipe),
+
             FeatureKind::Solid(SolidFeature::Extrude(extrude)) => {
                 let wall = extrude
                     .wall
@@ -1267,6 +1323,7 @@ impl Builder<'_> {
                 gauges.extend(self.end_offsets(extrude));
                 gauges
             }
+
             FeatureKind::Solid(SolidFeature::Revolve(revolve)) => revolve
                 .wall
                 .as_deref()
@@ -1371,6 +1428,7 @@ impl Builder<'_> {
         let level = match &hole.style {
             HoleStyle::Plain => Some(0.0),
             HoleStyle::Counterbore { depth, .. } => self.length(depth).map(|depth| depth * heads),
+
             HoleStyle::Countersink { diameter, angle } => {
                 let wide = self.length(diameter).map(|wide| wide * heads);
                 let angle = self.angle(angle);
@@ -1378,6 +1436,7 @@ impl Builder<'_> {
                     ((wide - width) / 2.0 / (angle / 2.0).to_radians().tan()).max(0.0)
                 })
             }
+
             HoleStyle::Stepped(steps) => steps
                 .iter()
                 .map(|step| self.length(&step.depth))
@@ -1425,6 +1484,7 @@ impl Builder<'_> {
                     ),
                 ]
             }
+
             HoleStyle::Countersink { diameter, angle }
                 if matches!(hole.shape, HoleShape::Round) =>
             {
@@ -1450,6 +1510,7 @@ impl Builder<'_> {
                 });
                 std::iter::once(mouth).chain(flare).collect()
             }
+
             HoleStyle::Stepped(steps) => self.hole_steps(steps, hole, top),
             HoleStyle::Plain | HoleStyle::Countersink { .. } => Vec::new(),
         }
@@ -1616,6 +1677,7 @@ impl Builder<'_> {
             Some(reference) => {
                 displayed_axis(self.shown_evaluation(), self.feature, reference)?.direction()
             }
+
             None => faces.iter().find_map(|face| flat_normal(solid, *face))?,
         };
         Some(Gauge::line(
@@ -1707,6 +1769,7 @@ impl Builder<'_> {
             else {
                 continue;
             };
+
             if let Some(gauge) = self.draft_face_gauge(
                 solid,
                 (&neutral, draft.flipped),
@@ -1797,6 +1860,7 @@ impl Builder<'_> {
                 let frame = displayed_frame(self.model.evaluation(), frame)?;
                 frame.origin() + frame.x_axis() * x + frame.y_axis() * y + frame.normal() * z
             }
+
             None => Point3::new(x, y, z),
         };
         let bounds = handle_snap::before(self.model, self.feature)?.bounding_box()?;
@@ -1871,6 +1935,7 @@ impl Builder<'_> {
                     face.normal(),
                 )
             }
+
             None => {
                 let face = solid.face(*faces.first()?)?;
                 let outlines: Vec<Region> =
@@ -2006,9 +2071,11 @@ impl Builder<'_> {
                 };
                 vec![corner.bisected(size, per_size)]
             }
+
             (BlendKind::Chamfer, ChamferForm::Equal) => {
                 vec![corner.bisected(size, (corner.opening / 2.0).sin())]
             }
+
             (BlendKind::Chamfer, ChamferForm::TwoDistances { second }) => {
                 let (near, far) = measured()?;
                 let second = self.length(second)?;
@@ -2017,6 +2084,7 @@ impl Builder<'_> {
                     corner.on_face(solid, far, Measured::BlendSecond, second),
                 ]
             }
+
             (BlendKind::Chamfer, ChamferForm::DistanceAngle { angle }) => {
                 let (near, far) = measured()?;
                 let angle = self.angle(angle)?;
@@ -2128,10 +2196,12 @@ impl Builder<'_> {
     fn coil_span(&self, length: &CoilLength) -> Option<(f64, f64)> {
         let (pitch, turns) = match length {
             CoilLength::TurnsAndPitch { turns, pitch } => (self.length(pitch)?, self.count(turns)?),
+
             CoilLength::HeightAndTurns { height, turns } => {
                 let turns = self.count(turns)?;
                 (self.length(height)? / turns, turns)
             }
+
             CoilLength::HeightAndPitch { height, pitch } => {
                 let pitch = self.length(pitch)?;
                 (pitch, self.length(height)? / pitch)
@@ -2198,6 +2268,7 @@ impl Builder<'_> {
                 pitch,
             ));
         }
+
         if coil.length.height().is_some() {
             gauges.push(Gauge::line(
                 Measured::CoilHeight,
@@ -2248,10 +2319,12 @@ impl Builder<'_> {
         let width = |outer: &Expression| Some(0.5 * (self.length(outer)? - inner));
         let (pitch, turns) = match length {
             CoilLength::TurnsAndPitch { turns, pitch } => (self.length(pitch)?, self.count(turns)?),
+
             CoilLength::HeightAndTurns { height, turns } => {
                 let turns = self.count(turns)?;
                 (plan.pitch_for(width(height)?, turns), turns)
             }
+
             CoilLength::HeightAndPitch { height, pitch } => {
                 let pitch = self.length(pitch)?;
                 (pitch, plan.turns_for(width(height)?, pitch))
@@ -2304,6 +2377,7 @@ impl Builder<'_> {
                 pitch,
             ));
         }
+
         if helix.length.height().is_some()
             && let Some(end) = spec.point_at(spec.sweep())
             && let Some(outward) = (end - started.origin()).try_normalize()
@@ -2384,6 +2458,7 @@ impl Builder<'_> {
                 pitch,
             ));
         }
+
         if helix.length.height().is_some()
             && let Some(end) = spec.point_at(TAU * turns)
         {
@@ -2428,6 +2503,7 @@ impl Builder<'_> {
 
             gauges.push(Gauge::line(Measured::PipeWall, (rim, -across), share, wall));
         }
+
         gauges.extend(stand.corner.and_then(|corner| bend_gauge(&corner, bend)));
         gauges
     }
@@ -2452,10 +2528,12 @@ impl Builder<'_> {
                     let along = (end - start).try_normalize()?;
                     Some((start.lerp(end, 0.5), along.perp()))
                 }
+
                 Entity::Circle { .. } => {
                     let (middle, radius) = displayed.circle(id)?;
                     Some((middle + Vector2::X * radius, -Vector2::X))
                 }
+
                 _ => None,
             }
         })?;
@@ -2505,6 +2583,7 @@ impl Builder<'_> {
             ExtrudeExtent::OneSide { end, reversed } => {
                 (end.distance()?, if *reversed { -1.0 } else { 1.0 })
             }
+
             ExtrudeExtent::Symmetric { distance } => (distance, 1.0),
             ExtrudeExtent::TwoSides { forward, .. } => (forward.distance()?, 1.0),
         };
@@ -2664,6 +2743,7 @@ impl Builder<'_> {
                     .displayed_sketch(self.model.document().feature(*sketch)?)?;
                 PatternPath::of(&sketch)
             }
+
             CurvePatternPath::Edges { body, edges } => {
                 let seen = self
                     .model
@@ -2698,6 +2778,7 @@ impl Builder<'_> {
                     spacing * steps,
                 )
             }
+
             CurveSpacing::Spread => {
                 let less = if path.is_closed() { 0.0 } else { 1.0 };
                 let mapping = Mapping::Reciprocal { turn: length, less };
@@ -2979,6 +3060,7 @@ fn bend_gauge(corner: &PipeCorner, bend: f64) -> Option<Gauge> {
             (scale.is_finite() && scale > SMALLEST_OPENING)
                 .then(|| Gauge::line(Measured::PipeBend, (corner.point, bisector), scale, bend))
         }
+
         BendMiddles::Sampled(middles) => {
             let track = CurveTrack::new(middles.iter().map(|middle| TrackPoint {
                 position: middle.radius,
@@ -3055,6 +3137,7 @@ fn chord_foot(
         let flat = on - along * (on - at).dot(along);
 
         guess = at + (flat - at).try_normalize()? * distance;
+
         if on.distance(guess) <= fit {
             return Some((guess, found));
         }
@@ -3191,16 +3274,20 @@ fn footprint(shape: &PrimitiveShape, values: &[f64]) -> Option<[f64; 3]> {
         PrimitiveShape::Box { .. } | PrimitiveShape::Wedge { .. } => {
             [value(0)?, value(1)?, value(2)?]
         }
+
         PrimitiveShape::Cylinder { .. } => [value(0)?, value(0)?, value(1)?],
         PrimitiveShape::Sphere { .. } => [value(0)?; 3],
+
         PrimitiveShape::Torus { .. } => {
             let across = value(0)? + value(1)?;
             [across, across, value(1)?]
         }
+
         PrimitiveShape::Cone { .. } => {
             let widest = value(0)?.max(value(1)?);
             [widest, widest, value(2)?]
         }
+
         PrimitiveShape::Prism { .. } => [value(1)?, value(1)?, value(2)?],
     })
 }

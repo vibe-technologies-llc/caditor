@@ -54,6 +54,7 @@ impl Clusters {
             if parent == vertex {
                 break;
             }
+
             vertex = parent;
         }
         vertex
@@ -74,6 +75,7 @@ fn faces_at(solid: &Solid) -> BTreeMap<VertexId, BTreeSet<FaceId>> {
 
     for (id, edge) in solid.edges() {
         let faces = coedge_faces(solid, id);
+
         for vertex in [edge.start(), edge.end()] {
             around
                 .entry(vertex)
@@ -89,6 +91,7 @@ fn edges_at(solid: &Solid) -> BTreeMap<VertexId, Vec<EdgeId>> {
 
     for (id, edge) in solid.edges() {
         at.entry(edge.start()).or_default().push(id);
+
         if edge.end() != edge.start() {
             at.entry(edge.end()).or_default().push(id);
         }
@@ -112,6 +115,7 @@ fn independent(rows: &[(f64, Vector3)]) -> Vec<(f64, Vector3)> {
             [(_, first), (_, second)] => first.cross(*second).dot(*normal).abs() > INDEPENDENT_ROW,
             _ => false,
         };
+
         if spans_new {
             chosen.push((*residual, *normal));
         }
@@ -123,6 +127,7 @@ fn minimal_step(rows: &[(f64, Vector3)]) -> Option<Vector3> {
     match independent(rows).as_slice() {
         [] => Some(Vector3::ZERO),
         [(r, n)] => Some(-*n * (*r / n.length_squared())),
+
         [(ra, a), (rb, b)] => {
             let (aa, ab, bb) = (a.dot(*a), a.dot(*b), b.dot(*b));
 
@@ -136,6 +141,7 @@ fn minimal_step(rows: &[(f64, Vector3)]) -> Option<Vector3> {
             let y = (-rb * aa + ra * ab) / determinant;
             Some(*a * x + *b * y)
         }
+
         [(ra, a), (rb, b), (rc, c)] => {
             let determinant = a.dot(b.cross(*c));
 
@@ -144,6 +150,7 @@ fn minimal_step(rows: &[(f64, Vector3)]) -> Option<Vector3> {
             }
             Some((b.cross(*c) * -ra + c.cross(*a) * -rb + a.cross(*b) * -rc) / determinant)
         }
+
         _ => None,
     }
 }
@@ -159,6 +166,7 @@ fn rows_at(
     for (face, hint) in hints {
         rows.push(offsets.residual(*face, point, Some(*hint))?);
     }
+
     rows.extend(
         seams
             .iter()
@@ -199,6 +207,7 @@ pub(super) fn offset_vertex(
         {
             return Some(point);
         }
+
         point += minimal_step(&rows)?;
     }
 
@@ -379,6 +388,7 @@ fn place_corners(
         );
         let placed = match pole_face(solid, collapses, &members, &around, &live) {
             Some(face) => at_pole(offsets, face, &live, start)?,
+
             None => {
                 let seams: Vec<SeamPlane> = if underdetermined(offsets, &live, start) {
                     members
@@ -547,6 +557,7 @@ fn rims(
             forward: coedge.sense().is_same() == walks_forward,
         });
     }
+
     if !walks_forward {
         rims.reverse();
     }
@@ -616,6 +627,7 @@ fn ridge(solid: &Solid, [first, second]: &[Vec<Rim>; 2]) -> Option<(Vec<RidgeVer
             break;
         }
     }
+
     vertices.push(far_end(first.last()?)?);
     Some((vertices, spans))
 }
@@ -638,6 +650,7 @@ fn bands(
         if first.len() < 2 && second.len() < 2 {
             continue;
         }
+
         sided.insert(
             face,
             [
@@ -687,8 +700,10 @@ fn stacked(
     let mut ties = Vec::new();
 
     merged.insert(start);
+
     for outer in &mut rims {
         let mut current = start;
+
         while let Some(beyond) = outer
             .iter()
             .map(|rim| rim.beyond)
@@ -719,14 +734,18 @@ fn stacked(
 
             match agrees {
                 Some(true) => {}
+
                 Some(false) => {
                     far.reverse();
+
                     for rim in &mut far {
                         rim.forward = !rim.forward;
                     }
                 }
+
                 None => return Err(closes_beside),
             }
+
             ties.extend(boundary_ties(solid, collapses, outer, current, beyond));
             *outer = far;
             merged.insert(beyond);
@@ -787,8 +806,10 @@ fn joints(clusters: &Clusters, bands: &[Band]) -> BTreeMap<VertexId, BTreeSet<Fa
             .vertices
             .get(1..band.vertices.len().saturating_sub(1))
             .unwrap_or_default();
+
         for (index, joint) in inner.iter().enumerate() {
             let faces = joints.entry(clusters.find(joint.vertex)).or_default();
+
             for span in band.spans.get(index..index + 2).unwrap_or_default() {
                 if let Some(rims) = band.beyond(span) {
                     faces.extend(rims.map(|rim| rim.beyond));
@@ -981,6 +1002,7 @@ impl Layout {
                         let (from, to) = pulled_back(offsets, &faces, (from, to));
                         reverses(edge, from, to)
                     }
+
                     _ => false,
                 }
             })
@@ -1045,6 +1067,7 @@ impl Layout {
             if !kept(next) {
                 corners.push((end, pcurve.end()));
             }
+
             for (vertex, uv) in corners {
                 let point =
                     self.plan
@@ -1068,6 +1091,7 @@ impl Layout {
                 ([a], [b]) => {
                     edge(a) != edge(b) && self.outline_inverts(offsets, face) != Some(false)
                 }
+
                 _ => self.outline_inverts(offsets, face) == Some(true),
             },
             _ => false,
@@ -1105,12 +1129,14 @@ impl Layout {
                 if !pinched.is_empty() && self.outline_flattens(offsets, id) == Some(true) {
                     shrinking.insert(id, pinched);
                 }
+
                 continue;
             }
 
             let Some(sides) = sides(solid, id, &across, &self.vanishing) else {
                 continue;
             };
+
             if self.closes(offsets, id, &sides) {
                 shrinking.insert(id, across);
             }
@@ -1230,6 +1256,7 @@ fn place_band(
             flipped: !source.forward,
         });
     }
+
     for (side, rims) in band.rims.iter().enumerate() {
         for (index, rim) in rims.iter().enumerate() {
             let covered = band.spans.iter().zip(&pieces).filter(|(span, _)| {
@@ -1246,6 +1273,7 @@ fn place_band(
             if !rim.forward {
                 along.reverse();
             }
+
             placed.insert(rim.edge, along);
         }
     }
@@ -1264,12 +1292,14 @@ fn place_edges(
     for band in &bands {
         place_band(offsets, band, layout, &mut placed)?;
     }
+
     layout.bands = bands;
 
     let mut halves: BTreeMap<(usize, usize), Vec<Half>> = BTreeMap::new();
 
     for (id, edge) in solid.edges() {
         interrupt::check()?;
+
         if layout.vanishing.contains(&id) || placed.contains_key(&id) {
             continue;
         }
@@ -1324,6 +1354,7 @@ fn place_edges(
             ends,
         });
     }
+
     for group in halves.into_values() {
         let [
             Half {
@@ -1487,13 +1518,16 @@ fn loops(
                     .detours
                     .get(&(face, (coedge.edge(), end)))
             });
+
             if let Some(detour) = detour {
                 coedges.extend(detour.iter().cloned());
             }
         }
+
         if coedges.is_empty() {
             return Err(ShellError::walls_at([face]));
         }
+
         loops.push(coedges);
     }
     Ok(loops)
@@ -1585,11 +1619,13 @@ fn enclosed_faces(
                 };
                 stranded(offsets, &cluster)
             });
+
             if !faces.contains(&id) {
                 stranded_everywhere = false;
                 break;
             }
         }
+
         if !stranded_everywhere {
             continue;
         }
@@ -1626,10 +1662,12 @@ fn settled_layout(offsets: &Offsets<'_>, collapses: &mut Collapses) -> Result<La
                     *collapses = retry;
                     Ok(layout)
                 }
+
                 Err(cancelled @ ShellError::Cancelled(_)) => Err(cancelled),
                 Err(_) => Err(error),
             }
         }
+
         settled => settled,
     }
 }
@@ -1649,6 +1687,7 @@ fn settled_layout_with(
         let layout = match Layout::new(offsets, collapses) {
             Ok(layout) => layout,
             Err(error @ ShellError::Cancelled(_)) => return Err(error),
+
             Err(error) => {
                 let enclosed = enclosed_faces(offsets, collapses);
                 let failure = first_failure.unwrap_or(error);
@@ -1656,6 +1695,7 @@ fn settled_layout_with(
                 if enclosed.is_empty() {
                     return Err(failure);
                 }
+
                 first_failure = Some(failure);
                 unsettled = enclosed.keys().copied().collect();
                 collapses.add_shrinking(enclosed);
@@ -1685,6 +1725,7 @@ fn settled_layout_with(
             .collect();
 
         collapses.add_shrinking(shrinking);
+
         for (face, every, choices) in peaks {
             narrow_to_ridge(offsets, collapses, face, every, choices)?;
         }
@@ -1774,6 +1815,7 @@ fn larger_rivals_first(
     let mut trial = collapses.clone();
 
     trial.add_shrinking(shrinking.clone());
+
     match Layout::new(offsets, &trial) {
         Ok(_) => return Ok(shrinking),
         Err(error @ ShellError::Cancelled(_)) => return Err(error),
@@ -1843,13 +1885,16 @@ fn narrow_to_ridge(
                 let reversed = trial.reversed_edges(offsets);
                 ridge.iter().all(|edge| !reversed.contains(edge))
             }
+
             Err(error @ ShellError::Cancelled(_)) => return Err(error),
             Err(_) => false,
         };
+
         if holds {
             return Ok(());
         }
     }
+
     collapses.add_shrinking(BTreeMap::from([(face, every)]));
     Ok(())
 }

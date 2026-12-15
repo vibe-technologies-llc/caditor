@@ -263,6 +263,7 @@ pub fn exportable_sketches(
     if sketches.is_empty() {
         return Err(ExportSourceError::NotASketch);
     }
+
     if sketches
         .iter()
         .any(|feature| model.displayed_sketch(feature).is_none())
@@ -379,6 +380,7 @@ pub fn face_commands(
         .as_ref()
         .ok()
         .and_then(|source| source_detail(model, source));
+
     if commands.invoke_detailed(Command::ExportFace, detail, &exportable)
         && let Ok(source) = exportable
     {
@@ -452,6 +454,7 @@ pub fn finished(path: &Path, sketch: &str, result: Result<SketchExported, Export
                 )),
             }
         }
+
         Err(ExportError::Cancelled) => Notice::info("The export was cancelled."),
         Err(ExportError::NoCurves) => Notice::failure(format!(
             "There are no curves or points to export in {sketch}. Construction geometry is left \
@@ -502,6 +505,7 @@ pub fn face_finished(
                 )),
             }
         }
+
         Err(ExportError::Cancelled) => Notice::info("The export was cancelled."),
         Err(error) => Notice::failure(format!("Could not export “{name}”: {error}.")),
     }
@@ -561,6 +565,7 @@ pub fn both_finished(
             )
         ));
     }
+
     if faces.approximated > 0 {
         text.push_str(&format!(
             " {} with no exact form in a drawing {} fitted within a micrometre.",
@@ -624,13 +629,17 @@ pub fn dialog(
                 if let Some(layout) = preferences::choice(ui, &layouts, exporter.choices.layout) {
                     command = Some(FileCommand::DrawingExport(DrawingCommand::Layout(layout)));
                 }
+
                 if exporter.choices.layout == Layout::Nested {
                     ui.add_space(SPACE_S);
                     sheet_fields(ui, model, exporter, &mut command);
                 }
+
                 export::heading(ui, "Contents");
+
                 if offered_faces > 0 {
                     let mut included = exporter.faces;
+
                     if widgets::checkbox(
                     ui,
                     &mut included,
@@ -670,8 +679,10 @@ pub fn dialog(
                         annotations,
                     )));
                 }
+
                 if sketches_shown {
                     let mut keep = keeps_construction;
+
                     if widgets::checkbox(ui, &mut keep, "Construction geometry")
                 .on_hover_text(
                     "Write construction curves on a dashed Construction layer instead of leaving \
@@ -682,6 +693,7 @@ pub fn dialog(
                 command = Some(FileCommand::KeepDrawingConstruction(keep));
             }
                 }
+
                 ui.add_space(SPACE_M);
                 ui.label(widgets::muted(
                     summary(exporter.choices.layout, sketches, faces),
@@ -692,6 +704,7 @@ pub fn dialog(
                 if ui.add(widgets::primary_button(ui, "Export…")).clicked() {
                     command = Some(FileCommand::DrawingExport(DrawingCommand::Choose));
                 }
+
                 if ui.add(widgets::button("Cancel")).clicked() {
                     command = Some(FileCommand::DrawingExport(DrawingCommand::Hide));
                 }
@@ -717,9 +730,11 @@ fn summary(layout: Layout, sketches: usize, faces: usize) -> String {
     };
     match (layout, sketches + faces) {
         (Layout::SideBySide, 1) => format!("The drawing holds {noun}, in millimetres."),
+
         (Layout::SideBySide, _) => {
             format!("The drawing holds {noun} side by side, in millimetres.")
         }
+
         (Layout::Nested, _) => format!(
             "The drawing holds {noun} nested from the sheet's lower left corner, in millimetres."
         ),
@@ -764,17 +779,20 @@ fn sheet_fields(
                 if let Some(length) = field.committed {
                     *command = Some(FileCommand::DrawingExport(change(length)));
                 }
+
                 if let Some(error) = field.error {
                     errors.push(error);
                 }
             });
         }
+
         for error in &errors {
             widgets::error_row(ui, error);
         }
     });
 
     let mut turns = exporter.choices.turns;
+
     if widgets::checkbox(ui, &mut turns, "Turn parts where that packs them closer")
         .on_hover_text(
             "Try each part in quarter turns, and at the angle in 15° steps that boxes it smallest, \

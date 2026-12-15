@@ -202,6 +202,7 @@ impl<'a> Lump<'a> {
                         Sense::Reversed => void = Some(other.id),
                     }
                 }
+
                 Placement::Outside => {}
                 Placement::Touching => return Depth::Touching(other.id),
                 Placement::Undecided => return Depth::Unknown,
@@ -253,8 +254,10 @@ impl<'a> Lump<'a> {
                     if depth != self.expected_depth() {
                         return Err(self.misplaced(lump, void));
                     }
+
                     decided = true;
                 }
+
                 Depth::Touching(other) => {
                     contact = match contact {
                         Contact::Untested => Contact::Only(other),
@@ -262,6 +265,7 @@ impl<'a> Lump<'a> {
                         _ => Contact::Mixed,
                     };
                 }
+
                 Depth::Unknown => contact = Contact::Mixed,
             }
         }
@@ -271,9 +275,11 @@ impl<'a> Lump<'a> {
                 shell: self.id,
                 other,
             }),
+
             (false, _) if self.sense == Sense::Reversed => {
                 Err(ValidationError::VoidOutside(self.id))
             }
+
             (false, _) => Ok(()),
         }
     }
@@ -297,6 +303,7 @@ pub(super) fn check(solid: &Solid, lumps: &[Lump]) -> Result<(), ValidationError
         if others.is_empty() && lump.sense == Sense::Same {
             continue;
         }
+
         lump.check_against(solid, &others)?;
     }
     Ok(())
@@ -373,6 +380,7 @@ fn holder_of(void: &Solid, outers: &[Outer]) -> Result<Option<ShellId>, Interrup
         }
 
         let size = bounds.diagonal();
+
         if holder.is_none_or(|(_, least)| size < least) {
             holder = Some((outer.id, size));
         }
@@ -404,6 +412,7 @@ fn holds(classifier: &SolidClassifier, points: &[Point3]) -> Result<bool, Interr
             PointClass::OnBoundary(_) | PointClass::Undecided => {}
         }
     }
+
     interrupt::check()?;
     Ok(false)
 }

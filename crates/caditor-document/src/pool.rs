@@ -241,10 +241,12 @@ impl<'a> Work<'a> {
             if queue.closed {
                 return;
             }
+
             if let Some(task) = queue.take() {
                 MutexGuard::unlocked(&mut queue, || self.run(task));
                 continue;
             }
+
             queue.idle += 1;
             self.ready.wait(&mut queue);
             queue.idle -= 1;
@@ -281,9 +283,11 @@ impl<'a> Work<'a> {
 
         queue.running.remove(&index);
         queue.landed.push((index, landed));
+
         if let Some(computed) = computed {
             queue.finished.insert(index, (job.view, computed));
         }
+
         drop(queue);
         self.finished.notify_all();
     }
@@ -300,6 +304,7 @@ impl<'a> Work<'a> {
             at.map(|at| queue.meshes.remove(at).meshed)
                 .unwrap_or_default()
         };
+
         for callback in callbacks {
             callback(meshed);
         }
@@ -323,6 +328,7 @@ impl<'a> Work<'a> {
                 earlier.as_deref().and_then(FeatureResult::solid),
             );
         });
+
         if solid.mesh().is_some() {
             self.last_meshes.meshed(solid.body, &body.result);
         }
@@ -350,6 +356,7 @@ impl<'scope> Pool<'_, 'scope> {
         if queue.limit == 0 || queue.closed {
             return;
         }
+
         queue.queued.insert(index, job);
         self.wake(queue);
     }
@@ -360,6 +367,7 @@ impl<'scope> Pool<'_, 'scope> {
         if queue.closed {
             return;
         }
+
         if let Some(meshing) = queue
             .meshes
             .iter_mut()
@@ -368,6 +376,7 @@ impl<'scope> Pool<'_, 'scope> {
             meshing.meshed.push(meshed);
             return;
         }
+
         queue.meshes.push(Meshing {
             body,
             running: false,
@@ -391,9 +400,11 @@ impl<'scope> Pool<'_, 'scope> {
             if queue.has_idle_worker() {
                 return Claim::Pending;
             }
+
             queue.queued.remove(&index);
             return Claim::Absent;
         }
+
         if queue.running.contains(&index) {
             return Claim::Pending;
         }
@@ -405,6 +416,7 @@ impl<'scope> Pool<'_, 'scope> {
 
     pub(crate) fn wait(&self) {
         let mut queue = self.work.queue.lock();
+
         while queue.landed.is_empty() {
             self.work.finished.wait(&mut queue);
         }
@@ -435,11 +447,14 @@ impl<'scope> Pool<'_, 'scope> {
             queue.started += 1;
             queue.starting += 1;
         }
+
         drop(queue);
         self.work.ready.notify_one();
+
         if !spawn {
             return;
         }
+
         if let Some(scope) = self.scope.filter(|_| spawn) {
             let work = self.work;
 

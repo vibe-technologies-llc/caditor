@@ -119,6 +119,7 @@ impl<'a> Ring<'a> {
     fn turn_round(&mut self) {
         self.facing = -self.facing;
         self.spans.reverse();
+
         for span in &mut self.spans {
             span.reversed = !span.reversed;
         }
@@ -241,6 +242,7 @@ impl<'a> Ring<'a> {
                 }
                 0.5 * (low + high)
             }
+
             None => piece.range().start(),
         };
 
@@ -293,6 +295,7 @@ impl<'a> Ring<'a> {
             .iter()
             .map(|span| (span.piece, span.range.start()))
             .collect();
+
         for span in &mut self.spans {
             let earlier = starts
                 .iter()
@@ -423,6 +426,7 @@ pub(super) fn rings<'a>(
         if rise.abs() < LEAST_RISE {
             return Err(LoftError::AlongProfile { profile: index });
         }
+
         if rise < 0.0 {
             ring.turn_round();
         }
@@ -452,12 +456,15 @@ pub(super) fn rings<'a>(
 
         ring.started_at(start, count);
     }
+
     for index in reference + 1..rings.len() {
         align(&mut rings, index, index - 1, count);
     }
+
     for index in (0..reference).rev() {
         align(&mut rings, index, index + 1, count);
     }
+
     for ring in &mut rings {
         ring.number_parts();
     }
@@ -468,6 +475,7 @@ fn align(rings: &mut [Ring<'_>], index: usize, neighbour: usize, count: usize) {
     let Some(guide) = rings.get(neighbour).cloned() else {
         return;
     };
+
     if let Some(ring) = rings.get_mut(index) {
         ring.aligned_to(&guide, count);
     }

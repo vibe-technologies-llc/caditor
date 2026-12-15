@@ -152,6 +152,7 @@ fn thinned(points: Vec<Point2>, gap: f64) -> Vec<Point2> {
                     kept.push(point);
                 }
             }
+
             _ => kept.push(point),
         }
     }
@@ -168,6 +169,7 @@ fn outline(bend: &Bend, by: f64, from: &Cut, to: &Cut, spans: usize) -> Vec<Poin
         .map(|index| match index {
             0 => from.point,
             last if last == spans => to.point,
+
             _ => {
                 let share = index as f64 / spans as f64;
                 bend.offset_point(from.fraction + (to.fraction - from.fraction) * share, by)
@@ -269,6 +271,7 @@ fn bent_meeting(bend: &Bend, by: f64, at_end: bool, carrier: &Strand, aim: Point
             [(low, low_gap), (high, high_gap)] if low_gap * high_gap <= 0.0 => {
                 Some(bisected(bend, by, carrier, *low, *high))
             }
+
             _ => None,
         })
         .collect();
@@ -370,6 +373,7 @@ fn bent_crossing(before: (&Bend, f64), after: (&Bend, f64), aim: Point2) -> Opti
 
     for (index, pair) in first.windows(2).enumerate() {
         let &[a, b] = pair else { continue };
+
         for (other, pair) in second.windows(2).enumerate() {
             let &[c, d] = pair else { continue };
 
@@ -412,6 +416,7 @@ fn bent_crossing(before: (&Bend, f64), after: (&Bend, f64), aim: Point2) -> Opti
         let reach_before = gap.perp_dot(behind) / denominator;
         let reach_after = gap.perp_dot(ahead) / denominator;
         let scale = before.0.reach().max(after.0.reach());
+
         if reach_before >= -RAY_SLACK * scale && reach_after >= -RAY_SLACK * scale {
             let point = origin_before + ahead * reach_before;
 
@@ -485,6 +490,7 @@ impl Course {
         if fraction <= 0.0 {
             return self.start();
         }
+
         if fraction >= 1.0 {
             return self.end();
         }
@@ -547,6 +553,7 @@ impl Course {
     fn offset(&self, by: f64) -> Option<Self> {
         match self {
             Self::Plain(strand) => strand.offset(by).map(Self::Plain),
+
             Self::Bent { bend, by: before } => {
                 let total = before + by;
                 bend.keeps_going(total).then(|| Self::Bent {
@@ -554,6 +561,7 @@ impl Course {
                     by: total,
                 })
             }
+
             Self::Trimmed(_) => None,
         }
     }
@@ -580,6 +588,7 @@ impl Course {
             Self::Bent { bend, by } => (0..=OUTLINE_STEPS)
                 .map(|step| bend.offset_point(step as f64 / OUTLINE_STEPS as f64, *by))
                 .collect(),
+
             Self::Trimmed(trim) => {
                 outline(&trim.bend, trim.by, &trim.from, &trim.to, OUTLINE_STEPS)
             }
@@ -599,13 +608,16 @@ impl Course {
     pub fn curve(&self) -> Result<(Curve2, Interval, bool), GeometryError> {
         match self {
             Self::Plain(strand) => strand.curve(),
+
             Self::Bent { bend, by } if *by == 0.0 => {
                 Ok((bend.curve.clone(), bend.range, bend.reversed))
             }
+
             Self::Bent { bend, by } => {
                 let (from, to) = whole(bend, *by);
                 spline_curve(&fit(bend, *by, &from, &to, bend.is_full_turn()))
             }
+
             Self::Trimmed(trim) => {
                 spline_curve(&fit(&trim.bend, trim.by, &trim.from, &trim.to, trim.closed))
             }
@@ -630,6 +642,7 @@ impl Course {
         match self {
             Self::Plain(strand) => strand.middle(),
             Self::Bent { bend, by } => (bend.offset_point(0.5, *by), bend.tangent(0.5)),
+
             Self::Trimmed(trim) => {
                 let fraction = trim.middle_fraction();
                 (
@@ -659,8 +672,10 @@ pub(crate) fn outline_of(courses: &[Course]) -> Vec<Point2> {
         if !points.is_empty() && !sampled.is_empty() {
             sampled.remove(0);
         }
+
         points.extend(sampled);
     }
+
     if points.len() > 1 && points.first() == points.last() {
         points.pop();
     }
@@ -689,6 +704,7 @@ fn finished(
                 }
                 Course::Trimmed(Trim::between(&bend, by, from, to))
             }
+
             Course::Plain(strand) => {
                 let kept = match originals.get(index) {
                     Some(Course::Plain(original)) => strand.keeps_course_of(original, tolerance),
@@ -700,6 +716,7 @@ fn finished(
                 }
                 Course::Plain(strand)
             }
+
             other => other,
         };
 
@@ -724,14 +741,17 @@ fn join_sharp(
             None,
             None,
         ),
+
         (Course::Bent { bend, by }, Course::Plain(carrier)) => {
             let cut = bent_meeting(bend, *by, true, carrier, aim).ok_or(apart)?;
             (cut.point, Some(cut), None)
         }
+
         (Course::Plain(carrier), Course::Bent { bend, by }) => {
             let cut = bent_meeting(bend, *by, false, carrier, aim).ok_or(apart)?;
             (cut.point, None, Some(cut))
         }
+
         (
             Course::Bent { bend, by },
             Course::Bent {
@@ -743,13 +763,16 @@ fn join_sharp(
                 bent_crossing((bend, *by), (next, *next_by), aim).ok_or(apart)?;
             (leaving.point, Some(leaving), Some(entering))
         }
+
         _ => return Err(apart),
     };
 
     set_joint(before, joint, point, trimmed);
+
     if let Some(slot) = cuts.get_mut(before) {
         slot[1] = before_cut.or(slot[1]);
     }
+
     if let Some(slot) = cuts.get_mut(joint) {
         slot[0] = after_cut.or(slot[0]);
     }
@@ -760,6 +783,7 @@ fn set_joint(before: usize, joint: usize, point: Point2, trimmed: &mut [Course])
     if let Some(course) = trimmed.get_mut(before) {
         *course = course.clone().with_end(point);
     }
+
     if let Some(course) = trimmed.get_mut(joint) {
         *course = course.clone().with_start(point);
     }
@@ -811,6 +835,7 @@ pub(crate) fn offset_courses(
         ) {
             return Err(OffsetFailure::Shrinks(index));
         }
+
         return Ok(untrimmed
             .into_iter()
             .map(|course| match course {
@@ -845,6 +870,7 @@ pub(crate) fn offset_courses(
             if leaving.dot(entering) < 0.0 {
                 return Err(OffsetFailure::Folds(before, joint));
             }
+
             set_joint(before, joint, neutral, &mut trimmed);
         } else {
             join_sharp(

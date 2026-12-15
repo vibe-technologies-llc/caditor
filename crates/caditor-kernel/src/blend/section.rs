@@ -80,6 +80,7 @@ impl SectionSide {
                 origin: corner + side * distance,
                 direction: self.inward,
             }),
+
             SectionCurve::Circle { center, radius } => {
                 let radius = if side.dot(center - corner) > 0.0 {
                     radius - distance
@@ -94,6 +95,7 @@ impl SectionSide {
     fn foot(&self, corner: Point2, point: Point2) -> Option<Point2> {
         match self.curve {
             SectionCurve::Line => Some(corner + self.inward * (point - corner).dot(self.inward)),
+
             SectionCurve::Circle { center, radius } => {
                 Some(center + (point - center).try_normalize()? * radius)
             }
@@ -103,6 +105,7 @@ impl SectionSide {
     fn along(&self, corner: Point2, distance: f64) -> Option<Point2> {
         match self.curve {
             SectionCurve::Line => Some(corner + self.inward * distance),
+
             SectionCurve::Circle { center, radius } => {
                 let half = distance / (2.0 * radius);
 
@@ -126,6 +129,7 @@ impl SectionSide {
     fn toward_corner(&self, corner: Point2, foot: Point2) -> Option<Vector2> {
         match self.curve {
             SectionCurve::Line => Some(-self.inward),
+
             SectionCurve::Circle { center, .. } => {
                 let tangent = (foot - center).perp().try_normalize()?;
                 Some(if tangent.dot(corner - foot) >= 0.0 {
@@ -154,6 +158,7 @@ impl SectionSide {
     fn lifted(&self, corner: Point2, point: Point2, clearance: f64) -> Option<Point2> {
         match self.curve {
             SectionCurve::Line => Some(point + self.normal * clearance),
+
             SectionCurve::Circle { center, radius } => {
                 let outward = self.normal.dot(corner - center) > 0.0;
                 let lifted = if outward {
@@ -201,6 +206,7 @@ fn intersections(first: Offset, second: Offset) -> Vec<Point2> {
             }
             vec![a + da * ((b - a).perp_dot(db) / denominator)]
         }
+
         (Offset::Line { origin, direction }, Offset::Circle { center, radius })
         | (Offset::Circle { center, radius }, Offset::Line { origin, direction }) => {
             let offset = origin - center;
@@ -219,6 +225,7 @@ fn intersections(first: Offset, second: Offset) -> Vec<Point2> {
                 origin + direction * (-half_b + root),
             ]
         }
+
         (
             Offset::Circle {
                 center: a,

@@ -171,6 +171,7 @@ pub(super) fn cylinder_flank(
     if v < range.start() - margin || v > range.end() + margin {
         return Some(Raw::default());
     }
+
     if v < range.start() + margin || v > range.end() - margin {
         return None;
     }
@@ -223,6 +224,7 @@ mod tests {
                 major / 2.0,
                 pitch / 4.0,
             ),
+
             ThreadedFace::Bore => {
                 let minor = major / 2.0 - 5.0 / 8.0 * height;
                 (major / 2.0, minor, minor, pitch / 8.0)
@@ -350,6 +352,7 @@ mod tests {
 
                 for branch in rows {
                     assert!(matches!(branch.curve, Curve::BSpline(_)), "{branch:?}");
+
                     for point in samples(branch) {
                         assert!(distance_to(traced, point) <= TOLERANCE, "{point}");
                         assert!(
@@ -365,6 +368,7 @@ mod tests {
                         );
                     }
                 }
+
                 for point in traced.iter().flat_map(samples) {
                     assert!(distance_to(rows, point) <= TOLERANCE, "{point}");
                 }

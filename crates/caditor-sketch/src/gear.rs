@@ -225,6 +225,7 @@ impl GearPiece {
                     points
                 }
             }
+
             Self::Line { from, to } => vec![*from, *to],
             Self::Flank { points } => BSpline::clamped(points.clone())
                 .map(|spline| spline.faceted(faceting))
@@ -483,6 +484,7 @@ impl SpurGear {
         }
 
         involute.half -= self.thinning();
+
         if involute.foot_angle() >= involute.gap {
             return Err(GearError::NoGap);
         }
@@ -508,23 +510,29 @@ impl SpurGear {
         if !(self.module.is_finite() && self.module > 0.0) {
             return Err(GearError::ModuleNotPositive);
         }
+
         if !(MIN_TEETH..=MAX_TEETH).contains(&self.teeth) {
             return Err(GearError::TeethOutOfRange { teeth: self.teeth });
         }
+
         if !(self.pressure_angle.is_finite()
             && (MIN_PRESSURE_ANGLE..=MAX_PRESSURE_ANGLE).contains(&self.pressure_angle))
         {
             return Err(GearError::PressureAngleOutOfRange);
         }
+
         if !self.profile_shift.is_finite() {
             return Err(GearError::ShiftNotFinite);
         }
+
         if self.root_fillet.is_nan() || self.root_fillet < 0.0 {
             return Err(GearError::RootFilletNegative);
         }
+
         if self.bore.is_nan() || self.bore < 0.0 {
             return Err(GearError::BoreNegative);
         }
+
         if self.backlash.is_nan() || self.backlash < 0.0 {
             return Err(GearError::BacklashNegative);
         }
@@ -534,6 +542,7 @@ impl SpurGear {
         if circles.root <= 0.0 {
             return Err(GearError::RootThroughCentre);
         }
+
         if self.undercut() > UNDERCUT_SLACK {
             return Err(GearError::Undercut {
                 teeth: self.teeth,
@@ -583,6 +592,7 @@ impl SpurGear {
 
         if involute.has_line() {
             let along = (reach * reach - radius * radius).sqrt();
+
             if along <= involute.radius(involute.start_roll) {
                 let line = involute.foot_angle();
                 let centre = polar(reach, line + (radius / reach).asin());
@@ -703,6 +713,7 @@ impl SpurGear {
             });
             last = end;
         }
+
         if let Some(fillet) = fillet {
             let turn = (last - fillet.centre).perp_dot(fillet.root - fillet.centre);
 
@@ -743,6 +754,7 @@ impl SpurGear {
         let circles = self.circles();
 
         self.check_bore()?;
+
         if !(centre.is_finite() && centre.length() + circles.tip <= MAX_LENGTH) {
             return Err(GearError::OutOfReach);
         }
@@ -833,6 +845,7 @@ fn traced_flank(involute: &Involute, low_roll: f64, tolerance: f64) -> Option<(V
         if best.as_ref().is_none_or(|best| deviation < best.1) {
             best = Some((spline.control_points().to_vec(), deviation));
         }
+
         if deviation <= tolerance {
             break;
         }
@@ -888,6 +901,7 @@ impl Sketch {
     ) -> Result<EntityId, GearError> {
         match centre {
             GearCentre::Free(at) => self.try_add_point(at).map_err(GearError::Edit),
+
             GearCentre::Point(point) if point.is_reference() => {
                 let held = self.try_add_point(at).map_err(GearError::Edit)?;
 
@@ -895,6 +909,7 @@ impl Sketch {
                     .map_err(GearError::Edit)?;
                 Ok(held)
             }
+
             GearCentre::Point(point) => Ok(point),
         }
     }
@@ -955,7 +970,9 @@ impl Sketch {
                     };
                     Entity::Arc { center, start, end }
                 }
+
                 GearPiece::Line { .. } => Entity::Line { start: last, end },
+
                 GearPiece::Flank { points } => {
                     let inner = points
                         .get(1..points.len().saturating_sub(1))
@@ -963,9 +980,11 @@ impl Sketch {
                     let mut ids = Vec::with_capacity(points.len());
 
                     ids.push(last);
+
                     for point in inner {
                         ids.push(self.try_add_point(*point).map_err(GearError::Edit)?);
                     }
+
                     ids.push(end);
                     Entity::Spline {
                         points: ids,

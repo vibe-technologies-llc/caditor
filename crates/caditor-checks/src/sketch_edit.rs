@@ -57,6 +57,7 @@ impl Tally {
         for (kind, count) in &other.applied {
             *self.applied.entry(*kind).or_default() += count;
         }
+
         for (kind, count) in &other.refused {
             *self.refused.entry(*kind).or_default() += count;
         }
@@ -129,10 +130,12 @@ fn corner(input: &mut Unstructured, sketch: &Sketch) -> Result<Option<Corner>> {
     let corners = sketch.fillet_corners();
     Ok(match input.int_in_range(0u8..=2)? {
         0 if !corners.is_empty() => Some(*input.choose(&corners)?),
+
         1 => {
             let at = pick_from(input, &points(sketch), sketch)?;
             sketch.corner_at(at).ok()
         }
+
         _ => {
             let (first, second) = (curve(input, sketch)?, curve(input, sketch)?);
             sketch.corner_between(first, second).ok()
@@ -230,18 +233,22 @@ pub fn edit(input: &mut Unstructured, sketch: &mut Sketch) -> Result<(EditKind, 
                 .map(|position| sketch.add_point(position));
             (EditKind::PointOnCurve, placed.is_some())
         }
+
         1 => {
             let (cut, near) = (curve(input, sketch)?, point(input)?);
             (EditKind::Trim, sketch.trim(cut, near).is_ok())
         }
+
         2 => {
             let (extended, near) = (curve(input, sketch)?, point(input)?);
             (EditKind::Extend, sketch.extend(extended, near).is_ok())
         }
+
         3 => {
             let (split, at) = split_at(input, sketch)?;
             (EditKind::Split, sketch.split_at(split, at).is_ok())
         }
+
         4 => {
             let broken = if input.arbitrary()? {
                 let single = curve(input, sketch)?;
@@ -252,6 +259,7 @@ pub fn edit(input: &mut Unstructured, sketch: &mut Sketch) -> Result<(EditKind, 
             };
             (EditKind::Break, broken)
         }
+
         5 => {
             let chosen = if input.arbitrary()? {
                 let through = curve(input, sketch)?;
@@ -264,6 +272,7 @@ pub fn edit(input: &mut Unstructured, sketch: &mut Sketch) -> Result<(EditKind, 
             let offset = sketch.offset(&chosen, towards, by.value, by.expression);
             (EditKind::Offset, offset.is_ok())
         }
+
         6 => {
             let chosen = some_curves(input, sketch)?;
             let by = dimensioned_length(input)?;
@@ -276,6 +285,7 @@ pub fn edit(input: &mut Unstructured, sketch: &mut Sketch) -> Result<(EditKind, 
             let offset = sketch.offset_both_sides(&chosen, by.value, by.expression, caps);
             (EditKind::OffsetBothSides, offset.is_ok())
         }
+
         7 => {
             let (Some(rounded), radius) = (corner(input, sketch)?, dimensioned_length(input)?)
             else {
@@ -285,12 +295,14 @@ pub fn edit(input: &mut Unstructured, sketch: &mut Sketch) -> Result<(EditKind, 
             let filleted = sketch.fillet(&rounded, radius.value, radius.expression);
             (EditKind::Fillet, filleted.is_ok())
         }
+
         8 => {
             let (Some(cut), size) = (corner(input, sketch)?, chamfer_size(input)?) else {
                 return Ok((EditKind::Chamfer, false));
             };
             (EditKind::Chamfer, sketch.chamfer(&cut, &size).is_ok())
         }
+
         _ => {
             let Some(picked) = picks(input, sketch)? else {
                 return Ok((EditKind::Join, false));

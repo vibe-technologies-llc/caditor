@@ -128,6 +128,7 @@ fn by_body(picks: &[Pickable]) -> Vec<Picked> {
                 group.faces.push(face);
                 group.picks.push(*pickable);
             }
+
             None => groups.push(Picked {
                 body,
                 faces: vec![face],
@@ -135,6 +136,7 @@ fn by_body(picks: &[Pickable]) -> Vec<Picked> {
             }),
         }
     }
+
     if let [first, second] = groups.as_mut_slice()
         && first.faces.len() == 1
         && second.faces.len() > 1
@@ -190,6 +192,7 @@ pub fn selected_faces(
 
     let target = match targets.as_slice() {
         [] => None,
+
         [only] => {
             let index = model.document().bar_index();
             let found = target_reference(model, *only, index);
@@ -199,6 +202,7 @@ pub fn selected_faces(
             }
             found
         }
+
         [_, _, ..] => return Err(ReplaceSourceError::SeveralTargets),
     };
     Ok(ReplaceSource {
@@ -267,9 +271,11 @@ pub fn create_actions(
                     Slot::ReplaceTarget,
                 ))));
             }
+
             actions.extend(told);
             actions
         }
+
         Err(reason) => vec![queued::refused(Command::ReplaceFace, TITLE, &reason)],
     }
 }

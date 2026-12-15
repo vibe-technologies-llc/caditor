@@ -251,6 +251,7 @@ impl Open {
             .map_err(KeyringError::Refused)?;
 
         self.complete(&prompt).await?;
+
         if self.is_locked().await? {
             return Err(KeyringError::Locked);
         }
@@ -315,6 +316,7 @@ impl Deadline {
             .spawn(move || {
                 if waiting.recv_timeout(PROMPT_PATIENCE) == Err(RecvTimeoutError::Timeout) {
                     let dismissed = block_on(prompt.call::<_, _, ()>("Dismiss", &()));
+
                     if let Err(error) = dismissed {
                         log::debug!("the keyring prompt could not be dismissed: {error}");
                     }

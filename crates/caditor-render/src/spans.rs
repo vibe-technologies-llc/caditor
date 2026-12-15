@@ -41,6 +41,7 @@ impl Spans {
         let taken = span.start..span.start + length;
 
         span.start += length;
+
         if span.is_empty() {
             self.free.remove(at);
         }
@@ -71,18 +72,22 @@ impl Spans {
                 if let Some(free) = self.free.get_mut(before) {
                     free.end = end;
                 }
+
                 self.free.remove(after);
             }
+
             (Some(before), None) => {
                 if let Some(free) = self.free.get_mut(before) {
                     free.end = span.end;
                 }
             }
+
             (None, Some(after)) => {
                 if let Some(free) = self.free.get_mut(after) {
                     free.start = span.start;
                 }
             }
+
             (None, None) => self.free.insert(at, span),
         }
     }

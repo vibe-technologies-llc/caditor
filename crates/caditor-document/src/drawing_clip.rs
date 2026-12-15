@@ -101,6 +101,7 @@ impl Clip {
     pub fn clip_segment(&self, from: Point2, to: Point2) -> Option<(Point2, Point2)> {
         match self {
             Self::Disc(disc) => disc.clip_segment(from, to),
+
             Self::Rectangle(rectangle) => {
                 let along = to - from;
 
@@ -166,6 +167,7 @@ fn crossings(curve: &Curve2, range: Interval, clip: &Clip) -> Vec<f64> {
             (middle, clip.contains(curve.point(middle))),
             (after.parameter, clip.contains(after.point)),
         ];
+
         for (from, to) in heights.iter().zip(heights.iter().skip(1)) {
             if from.1 != to.1 {
                 let (inside, outside) = if from.1 {
@@ -178,6 +180,7 @@ fn crossings(curve: &Curve2, range: Interval, clip: &Clip) -> Vec<f64> {
             }
         }
     }
+
     found.sort_by(f64::total_cmp);
     found
 }
@@ -205,6 +208,7 @@ fn curve_ranges(curve: &Curve2, range: Interval, clip: &Clip) -> Vec<Interval> {
                     *last = joined;
                 }
             }
+
             _ => kept.push(span),
         }
     }

@@ -112,6 +112,7 @@ fn screen_halfway(points: &[Pos2]) -> Option<Pos2> {
         if length >= left && length > 0.0 {
             return Some(from.lerp(to, left / length));
         }
+
         left -= length;
     }
     points.first().copied()
@@ -329,8 +330,10 @@ impl ModelDimensions {
                     annotations.request_field(feature, constraint);
                     true
                 }
+
                 None => false,
             },
+
             Pickable::FeatureValue { feature, value } => {
                 self.field = Some(OpenValue {
                     feature,
@@ -340,6 +343,7 @@ impl ModelDimensions {
                 });
                 true
             }
+
             _ => false,
         }
     }
@@ -366,6 +370,7 @@ impl ModelDimensions {
             units: model.units(),
             subjects: subjects.to_vec(),
         };
+
         if self.values_key.as_ref() != Some(&values_key) {
             let document = model.document();
 
@@ -403,6 +408,7 @@ impl ModelDimensions {
                 subjects.push(*subject);
             }
         }
+
         subjects.truncate(MAX_SUBJECTS);
         self.refresh(model, &subjects);
         self.hovered = None;
@@ -453,6 +459,7 @@ impl ModelDimensions {
                     }),
             );
         }
+
         shown.extend(
             placed
                 .iter()
@@ -531,6 +538,7 @@ impl ModelDimensions {
             if Some(feature) != first && annotation_layout::mostly_covered(&labels, &taken) {
                 continue;
             }
+
             labels.add(taken);
             placed.push(PlacedValue {
                 index,
@@ -551,6 +559,7 @@ impl ModelDimensions {
     ) {
         let painter = ui.painter_at(outside.rect);
         let chrome = canvas::chrome(ui.ctx());
+
         for target in placed {
             let Some(shown) = self.values.get(target.index) else {
                 continue;
@@ -563,9 +572,11 @@ impl ModelDimensions {
                 let spoken = format!("{} {}: {}", shown.name, shown.value.caption, shown.text);
 
                 response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &spoken));
+
                 if response.hovered() {
                     self.hovered = Some(pickable);
                 }
+
                 if response.double_clicked() {
                     self.field = Some(OpenValue {
                         feature: shown.value.feature,
@@ -574,6 +585,7 @@ impl ModelDimensions {
                         select_all_pending: true,
                     });
                 }
+
                 response.on_hover_text(format!(
                     "{} of {}. {VALUE_HINT}",
                     shown.value.caption, shown.name
@@ -592,14 +604,17 @@ impl ModelDimensions {
 
             if target.path.len() >= 2 {
                 painter.line(target.path.clone(), stroke);
+
                 for (end, across) in end_ticks(&target.path) {
                     painter.line_segment([end - across, end + across], stroke);
                 }
             }
+
             if let Some(at) = target.leader {
                 painter.line_segment([at, target.rect.clamp(at)], stroke);
                 painter.circle_filled(at, LEADER_DOT, color);
             }
+
             if !open {
                 labels.add(
                     ui.ctx(),
@@ -672,8 +687,10 @@ impl ModelDimensions {
             actions.push(Action::Apply(transaction));
             actions.extend(announced.map(Action::Inform));
         }
+
         if field.response.has_focus() {
             open.focus_pending = false;
+
             if open.select_all_pending {
                 field::select_all(ui.ctx(), id, &stored);
                 open.select_all_pending = false;
@@ -686,6 +703,7 @@ impl ModelDimensions {
         if lost_focus && field.error.is_some() && entered {
             open.focus_pending = true;
         }
+
         self.field = (!lost_focus || field.error.is_some()).then_some(open);
     }
 }

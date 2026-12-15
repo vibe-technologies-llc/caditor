@@ -98,6 +98,7 @@ impl Aim {
     pub fn on_words(self, sketch: &Sketch) -> Option<String> {
         match self {
             Self::Point(point, _) => Some(format!("on {}", sketch.entity_label(point))),
+
             Self::Snapped(snapped) => {
                 let label = snapped.target.label(sketch);
 
@@ -106,6 +107,7 @@ impl Aim {
                     None => format!("on the {}", lowercase_first(&label)),
                 })
             }
+
             Self::Free(_) => None,
         }
     }
@@ -114,6 +116,7 @@ impl Aim {
         match self {
             Self::Point(point, _) => Ok(Placed::Point(point)),
             Self::Free(at) => Ok(Placed::Free(at)),
+
             Self::Snapped(Snapped { position, target }) => {
                 let point = sketch.try_add_point(position)?;
 

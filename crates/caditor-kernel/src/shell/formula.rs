@@ -246,8 +246,10 @@ impl Formula {
                     .take(MOST_READINGS)
                     .collect();
             }
+
             found.extend(chosen.into_iter().map(each));
         }
+
         found.truncate(MOST_READINGS);
         found
     }
@@ -432,6 +434,7 @@ impl Arrangement {
 
             let class = match known {
                 Some(class) => class,
+
                 None => {
                     planes.push(*face);
                     flat.push(plane);

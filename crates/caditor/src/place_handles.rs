@@ -275,6 +275,7 @@ impl PlaceHandles {
             {
                 "Drag to move the hole on its face".to_owned()
             }
+
             Handle::Place(grip) => grip.words(self.subject.noun()),
             _ => handle.words(),
         }
@@ -286,6 +287,7 @@ impl PlaceHandles {
             (Subject::Curved, _) => None,
             (Subject::Hole | Subject::Primitive, PlaceGrip::AlongX) => Some((x.to_owned(), 1)),
             (Subject::Hole | Subject::Primitive, PlaceGrip::AlongY) => Some((y.to_owned(), 1)),
+
             (Subject::Hole | Subject::Primitive, PlaceGrip::OnPlane) => {
                 Some((format!("{x}, {y}"), 2))
             }
@@ -334,6 +336,7 @@ impl PlaceHandles {
         if let Some(corners) = self.square() {
             draw_square(batch, &corners, colour(PlaceGrip::OnPlane));
         }
+
         for grip in ARROWS {
             let Some((from, tip, direction)) = self.arrow(grip) else {
                 continue;
@@ -423,6 +426,7 @@ impl Slide {
                 let pulled = (wanted - self.from).dot(line.direction);
                 self.from + line.direction * handle_snap::stepped_from(0.0, pulled, self.step)
             }
+
             None => Point2::new(
                 handle_snap::stepped_from(self.from.x, wanted.x, self.step),
                 handle_snap::stepped_from(self.from.y, wanted.y, self.step),
@@ -439,6 +443,7 @@ impl Slide {
             }) if value + (placed - self.from).dot(direction) < least => {
                 self.from + direction * (least - value)
             }
+
             _ => placed,
         }
     }
@@ -500,10 +505,12 @@ impl PlaceDrag {
                 let from = hole_tools::lone_point(document, hole)?.at;
                 (Start::Hole(hole.clone()), from)
             }
+
             Subject::Curved => (
                 Start::Curved(committed_hole(document, handles.feature)?.clone()),
                 Point2::ZERO,
             ),
+
             Subject::Primitive => {
                 let primitive = committed_primitive(document, handles.feature)?;
                 let from = primitive_at(model, handles.feature, primitive)?;
@@ -541,9 +548,11 @@ impl PlaceDrag {
         let (from, at) = (self.slide.from(), self.slide.at());
         match &self.start {
             Start::Hole(hole) => hole_tools::moved(document, feature, hole, at).ok(),
+
             Start::Curved(hole) => {
                 hole_on_curve::moved_to(model, feature, hole, self.slide.plane().to_world(at)).ok()
             }
+
             Start::Primitive(primitive) => {
                 let unit = model.units().length;
                 let mut moved = primitive.clone();
@@ -556,6 +565,7 @@ impl PlaceDrag {
                     }
 
                     let keeper = held(document, feature, &primitive.at, index);
+
                     if let Some(slot) = moved.at.get_mut(index) {
                         keeper.set(slot, unit.measured(to), &mut named);
                     }
@@ -616,6 +626,7 @@ pub fn typed(
             continue;
         };
         let keeper = held(document, feature, &primitive.at, index);
+
         if let Some(slot) = moved.at.get_mut(index) {
             keeper.set(slot, value.clone(), &mut named);
         }

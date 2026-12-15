@@ -88,6 +88,7 @@ fn the_window_buttons_are_wide_targets_a_control_tall_and_close_turns_red() {
             "{name}"
         );
     }
+
     harness.hover_button(window_frame::CLOSE);
 
     let tokens = appearance::tokens_of(&harness.context);
@@ -151,6 +152,7 @@ fn the_window_menu_switches_to_the_system_title_bar_and_back() {
 
     harness.events.push(Event::PointerMoved(spot));
     harness.frame();
+
     for pressed in [true, false] {
         harness.events.push(Event::PointerButton {
             pos: spot,
@@ -160,6 +162,7 @@ fn the_window_menu_switches_to_the_system_title_bar_and_back() {
         });
         harness.frame();
     }
+
     harness.show_new_windows();
 
     assert!(harness.shows(window_frame::MINIMIZE));
@@ -444,6 +447,7 @@ fn a_maximized_or_full_screen_window_is_not_moved_and_a_system_that_places_windo
 
     harness.window.maximized = Some(true);
     harness.frame();
+
     for step in WindowStep::ALL {
         assert_eq!(
             refusal(&harness, Command::Window(step)).as_deref(),

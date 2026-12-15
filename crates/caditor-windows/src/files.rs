@@ -89,6 +89,7 @@ pub fn final_path(path: &Path) -> io::Result<PathBuf> {
         if written == 0 {
             return Err(io::Error::last_os_error());
         }
+
         if written >= buffer.len() {
             buffer.resize(written + 1, 0);
             continue;

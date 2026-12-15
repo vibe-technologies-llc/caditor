@@ -623,9 +623,11 @@ pub(super) fn regions_chosen(
     let points = match asked {
         None => return Ok(kept),
         Some(RegionsAsk::All(_)) => return Ok(RegionChoice::All),
+
         Some(RegionsAsk::Inside(points)) if points.is_empty() => {
             return Err(FeatureError::NoRegionPoints);
         }
+
         Some(RegionsAsk::Inside(points)) => points,
     };
     let regions = sketch_regions_of(evaluation, (sketch, name))?;
@@ -751,13 +753,17 @@ impl RevolveSides {
     fn of(extent: &RevolveExtent) -> Self {
         let (angle, second, symmetric, reversed) = match extent {
             RevolveExtent::Full => (None, None, false, false),
+
             RevolveExtent::OneSide { angle, reversed } => {
                 (Some(angle.clone()), None, false, *reversed)
             }
+
             RevolveExtent::Symmetric { angle } => (Some(angle.clone()), None, true, false),
+
             RevolveExtent::TwoSides { forward, backward } => {
                 (Some(forward.clone()), Some(backward.clone()), false, false)
             }
+
             RevolveExtent::UpTo { reversed, .. }
             | RevolveExtent::UpToNext { reversed, .. }
             | RevolveExtent::UpToSurface { reversed, .. }
@@ -788,6 +794,7 @@ impl RevolveSides {
                 angle,
                 reversed: self.reversed,
             }),
+
             (Some(forward), Some(backward), false) => {
                 Ok(RevolveExtent::TwoSides { forward, backward })
             }
@@ -830,9 +837,11 @@ pub fn revolve_built(
     let axis = match (&asked.axis, base) {
         (None, Some(base)) => base.axis.clone(),
         (None, None) => RevolveAxis::Sketch(EntityId::VERTICAL_AXIS),
+
         (Some(RevolveAxisChoice::Line(line)), _) => {
             RevolveAxis::Sketch(references::entity(sketch_name, definition, line)?)
         }
+
         (Some(RevolveAxisChoice::Model(choice)), _) => {
             RevolveAxis::Model(places::axis(document, evaluation, choice)?)
         }
@@ -846,6 +855,7 @@ pub fn revolve_built(
     if ends > 0 && turns {
         return Err(FeatureError::UpToWithAngle.into());
     }
+
     if ends > 1 {
         return Err(ModellingError::TwoEnds.into());
     }
@@ -859,14 +869,17 @@ pub fn revolve_built(
         (Some(UpTo::Next(NextFace::Next)), _, _) => {
             RevolveExtent::up_to_next(reversed).with_offset(kept_offset)
         }
+
         (Some(UpTo::Plane(choice)), _, _) => {
             RevolveExtent::up_to(places::plane(document, evaluation, choice)?, reversed)
                 .with_offset(kept_offset)
         }
+
         (None, None, _) if let Some(body) = &asked.up_to_body => {
             RevolveExtent::up_to_body(references::body(document, evaluation, body)?, reversed)
                 .with_offset(kept_offset)
         }
+
         (None, Some(on), _) => {
             let (at, face) = places::face_at_bar(document, evaluation, on)?;
             RevolveExtent::up_to_surface(
@@ -878,6 +891,7 @@ pub fn revolve_built(
             )
             .with_offset(kept_offset)
         }
+
         (None, None, Some(base)) if !turns && base.extent.turns_up_to() => {
             if reversed == base.extent.reversed_up_to() {
                 base.extent.clone()
@@ -887,7 +901,9 @@ pub fn revolve_built(
                     .unwrap_or_else(|| base.extent.clone())
             }
         }
+
         (None, None, Some(base)) if !turns && asked.reversed.is_none() => base.extent.clone(),
+
         _ => {
             let kept = base.map_or(
                 RevolveSides {
@@ -1012,9 +1028,11 @@ impl AskedRules<'_> {
         if self.convex == Some(true) {
             rules.push(EdgeRule::Convex);
         }
+
         if self.concave == Some(true) {
             rules.push(EdgeRule::Concave);
         }
+
         for named in self.made_by.unwrap_or_default() {
             let made = references::feature(session.document(), named)?;
 
@@ -1055,6 +1073,7 @@ fn captured_edges(
     if all_edges && !(edge_keys.is_empty() && face_keys.is_empty() && rules.is_empty()) {
         return Err(FeatureError::AllEdgesAndMore.into());
     }
+
     if !all_edges && edge_keys.is_empty() && face_keys.is_empty() && rules.is_empty() {
         return Err(FeatureError::NoEdges { verb }.into());
     }
@@ -1068,6 +1087,7 @@ fn captured_edges(
     if all_edges {
         groups.push(EdgeGroup::Body);
     }
+
     groups.extend(rules.into_iter().map(EdgeGroup::Rule));
     Ok((edges, groups))
 }
@@ -1106,6 +1126,7 @@ fn blend(
     if base.is_none() && !choice.is_given() {
         return Err(FeatureError::NoEdges { verb }.into());
     }
+
     session.evaluate(work)?;
 
     let body = body_of(session, choice.body, base.map(|base| base.body))?;
@@ -1436,6 +1457,7 @@ pub fn primitive_built(
         } else {
             length(session, size, given)?
         };
+
         if let Some(slot) = shape.sizes_mut().into_iter().nth(position) {
             *slot = value;
         }
@@ -1460,6 +1482,7 @@ pub fn primitive_built(
             PlaneReference::Principal(caditor_document::PrincipalPlane::Xy),
             Some(Point2::ZERO),
         ),
+
         (Some(PlaneChoice::Face(on)), _) => {
             let placed = places::on_face(document, evaluation, on)?;
             (
@@ -1467,6 +1490,7 @@ pub fn primitive_built(
                 Some(placed.middle.unwrap_or(Point2::ZERO)),
             )
         }
+
         (Some(choice), _) => (
             places::plane(document, evaluation, choice)?,
             Some(Point2::ZERO),
@@ -1557,6 +1581,7 @@ fn subject(
         (Some(_), [_, ..]) => Err(FeatureError::BodyAndFeatures.into()),
         (None, []) => Err(FeatureError::NoSubject { verb }.into()),
         (Some(body), []) => Ok((references::body(document, evaluation, body)?, Vec::new())),
+
         (None, features) => {
             let mut found = Vec::with_capacity(features.len());
 
@@ -1569,6 +1594,7 @@ fn subject(
                     }
                     .into());
                 }
+
                 found.push(feature.id());
             }
             pattern_tools::repeatable(document, &found).ok_or_else(|| {
@@ -1654,6 +1680,7 @@ pub fn mirror_built(
     };
 
     mirror.faces = faces;
+
     if let Some(keep) = asked.keep_original {
         mirror.outcome = if keep {
             MirrorOutcome::AddToBody
@@ -1661,6 +1688,7 @@ pub fn mirror_built(
             MirrorOutcome::Replace
         };
     }
+
     if let Some(result) = asked.result {
         mirror.outcome = result.outcome();
     }
@@ -1751,6 +1779,7 @@ pub(super) fn skipped_copies(
             CopyName::InRow(0) | CopyName::InGrid([0, 0]) => {
                 Err(FeatureError::SkippedOriginal.into())
             }
+
             CopyName::InRow(index) => Ok([index, 0]),
             CopyName::InGrid(instance) => Ok(instance),
         })
@@ -1912,17 +1941,21 @@ pub fn combine_built(
         (Some(named), _) => {
             for named in named {
                 let tool = references::body(document, evaluation, named)?;
+
                 if !tools.contains(&tool) {
                     tools.push(tool);
                 }
             }
         }
+
         (None, Some(base)) => {
             tools.push(base.tool);
             tools.extend(base.more_tools.iter().copied());
         }
+
         (None, None) => return Err(FeatureError::Missing { field: "tools" }.into()),
     }
+
     if tools.contains(&body) {
         return Err(FeatureError::CombinedWithItself {
             body: body_label(document, body),
@@ -1955,6 +1988,7 @@ pub fn combine_built(
     };
 
     combine.more_tools = more_tools.to_vec();
+
     if let Some(keep) = asked.keep_tools {
         combine.keep_tool = keep;
     }
@@ -2023,6 +2057,7 @@ pub fn move_built(
 
     let (turned, about) = match (turned, turns_about_axis, base) {
         (Some(turned), _, _) => (turned, TurnCentre::Body),
+
         (None, true, _) => {
             let axis = match &asked.turn_axis {
                 Some(choice) => Some(places::axis(document, session.evaluation(), choice)?),
@@ -2038,6 +2073,7 @@ pub fn move_built(
                 TurnCentre::Axis(Box::new(AxisTurn { axis, angle })),
             )
         }
+
         (None, false, Some(base)) => (base.turn.clone(), base.about.clone()),
         (None, false, None) => (zero_turns(), TurnCentre::Body),
     };

@@ -104,6 +104,7 @@ impl<'a> Archive<'a> {
         match entry.method {
             STORED if packed.len() > limit => Err(EntryError::TooLarge),
             STORED => Ok(packed.to_vec()),
+
             DEFLATED => {
                 miniz_oxide::inflate::decompress_to_vec_with_limit(packed, limit).map_err(|error| {
                     match error.status {
@@ -112,6 +113,7 @@ impl<'a> Archive<'a> {
                     }
                 })
             }
+
             _ => Err(EntryError::Damaged),
         }
     }

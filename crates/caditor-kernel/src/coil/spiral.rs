@@ -132,6 +132,7 @@ impl SpiralSpec {
         if self.turns <= 1.0 {
             return true;
         }
+
         if self.has_changing_pitch() {
             return self.narrowest_pitch() > self.least_pitch_for(across);
         }
@@ -222,9 +223,11 @@ fn checked(spec: &SpiralSpec) -> Result<(), SpiralError> {
     {
         return Err(SpiralError::NonFinite);
     }
+
     if spec.radius <= LINEAR_RESOLUTION {
         return Err(SpiralError::NoRadius);
     }
+
     if spec.pitch <= LINEAR_RESOLUTION
         || spec
             .final_pitch
@@ -232,13 +235,17 @@ fn checked(spec: &SpiralSpec) -> Result<(), SpiralError> {
     {
         return Err(SpiralError::NoPitch);
     }
+
     if spec.turns < LEAST_COIL_TURNS {
         return Err(SpiralError::TooFewTurns { turns: spec.turns });
     }
+
     if spec.turns > MAX_COIL_TURNS {
         return Err(SpiralError::TooManyTurns { turns: spec.turns });
     }
+
     checked_pitch_table(spec)?;
+
     if spec.outer_radius() + spec.frame.origin().abs().max_element() > MAX_SIZE {
         return Err(SpiralError::TooLarge);
     }
@@ -249,6 +256,7 @@ fn checked_pitch_table(spec: &SpiralSpec) -> Result<(), SpiralError> {
     if spec.table.is_empty() {
         return Ok(());
     }
+
     if spec.final_pitch.is_some() {
         return Err(SpiralError::TableWithFinalPitch);
     }
@@ -300,6 +308,7 @@ fn crossing(
     if low_side * side(high) >= 0.0 {
         return None;
     }
+
     for _ in 0..CROSSING_HALVINGS {
         let half = 0.5 * (low + high);
         if side(half) * low_side > 0.0 {
@@ -408,6 +417,7 @@ fn fitted(shape: &Shape<'_>) -> Result<Vec<Vec<Span>>, SpiralError> {
         if let Some(fits) = fits {
             return Ok(fits);
         }
+
         spans_per_turn *= 2;
     }
     Err(SpiralError::Unfitted)
@@ -427,6 +437,7 @@ fn evenly_paced(spans: &[Span]) -> Vec<f64> {
         arriving = Some(shoulder * span.end.distance(span.shoulder));
         joint = shoulder * shoulder / (span.weight * span.weight * joint);
     }
+
     weights.push(joint);
     weights
 }

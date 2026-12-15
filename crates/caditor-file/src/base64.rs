@@ -75,9 +75,11 @@ pub(crate) fn decode(text: &str) -> Option<Vec<u8>> {
         let [_, first, second, third] = joined.to_be_bytes();
 
         bytes.push(first);
+
         if padded < 2 {
             bytes.push(second);
         }
+
         if padded < 1 {
             bytes.push(third);
         }

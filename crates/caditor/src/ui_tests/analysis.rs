@@ -304,6 +304,7 @@ fn worked_out_isocurves(harness: &mut Harness) {
     let deadline = Instant::now() + RECOMPUTE_TIMEOUT;
 
     harness.frame();
+
     while harness.workspace.isocurves.is_working() {
         assert!(
             Instant::now() < deadline,
@@ -313,6 +314,7 @@ fn worked_out_isocurves(harness: &mut Harness) {
         std::thread::yield_now();
         harness.frame();
     }
+
     harness.frame();
 }
 

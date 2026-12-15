@@ -142,6 +142,7 @@ impl Read for Tracked<'_> {
         if count == 0 {
             return Ok(0);
         }
+
         into.copy_from_slice(from);
         self.position += count;
 
@@ -178,9 +179,11 @@ fn classify(error: ureq::Error) -> TransportError {
             | io::ErrorKind::NetworkUnreachable => TransportError::Unreachable,
             kind => TransportError::Io(kind),
         },
+
         ureq::Error::Tls(_) | ureq::Error::Rustls(_) | ureq::Error::Pem(_) => {
             TransportError::Insecure
         }
+
         ureq::Error::BodyExceedsLimit(_) => TransportError::TooLarge,
         _ => TransportError::Malformed,
     }
@@ -293,7 +296,9 @@ fn copy_limited(
         if read == 0 {
             return Ok(bytes);
         }
+
         bytes = bytes.saturating_add(u64::try_from(read).unwrap_or(u64::MAX));
+
         if bytes > limit {
             return Err(TransportError::TooLarge);
         }
@@ -302,6 +307,7 @@ fn copy_limited(
 
         sink.write_all(filled)
             .map_err(|error| TransportError::Io(error.kind()))?;
+
         if !progress(bytes, total) {
             return Err(TransportError::Stopped);
         }
@@ -321,6 +327,7 @@ mod tests {
             if read == 0 {
                 return Ok(all);
             }
+
             all.extend_from_slice(buffer.get(..read).unwrap_or_default());
         }
     }

@@ -1061,6 +1061,7 @@ fn a_chain_whose_line_must_fold_back_recomputes_to_the_shape_diagnosis_found() {
         .collect();
 
     transaction.add_sketch_constraint(feature, Constraint::Coincident(points[0], EntityId::ORIGIN));
+
     for pair in points.windows(2) {
         let line = transaction.add_sketch_entity(
             feature,

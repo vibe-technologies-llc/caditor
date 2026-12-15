@@ -59,6 +59,7 @@ impl Moments {
             moments.area += 0.5 * (b - a).cross(c - a).length();
 
             let sum = a + b + c;
+
             for corner in [a, b, c, sum] {
                 add_outer(&mut moments.second, corner, corner, signed / 20.0);
             }
@@ -70,6 +71,7 @@ impl Moments {
         self.area += other.area;
         self.volume += other.volume;
         self.first += other.first;
+
         for (row, other_row) in self.second.iter_mut().zip(other.second) {
             for (entry, other_entry) in row.iter_mut().zip(other_row) {
                 *entry += other_entry;
@@ -154,6 +156,7 @@ impl MassProperties {
 
 fn add_outer(sum: &mut SecondMoment, first: Vector3, second: Vector3, weight: f64) {
     let (first, second) = (first.to_array(), second.to_array());
+
     for (row, along) in sum.iter_mut().zip(first) {
         for (entry, across) in row.iter_mut().zip(second) {
             *entry += weight * along * across;

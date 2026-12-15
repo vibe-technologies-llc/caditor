@@ -149,6 +149,7 @@ impl Pastes {
                             log::error!("finding the picks of pasted features panicked");
                             Outcome::Crashed
                         });
+
                 if sender.send(outcome).is_ok() {
                     wake();
                 }
@@ -174,6 +175,7 @@ impl Pastes {
             log::warn!("could not start pasting: {error}");
             return Err(PasteStartError::Crashed);
         }
+
         self.running = Some(Running {
             request,
             revision: target.revision,
@@ -221,9 +223,11 @@ impl Pastes {
             _ if running.revision != revision => outdated(running),
             Outcome::Interrupted => outdated(running),
             Outcome::Planned(Err(PasteError::Cancelled)) => PasteFinished::Cancelled,
+
             Outcome::Planned(planned) => {
                 PasteFinished::Planned(self::planned(planned, &running.request.notes))
             }
+
             Outcome::Crashed => PasteFinished::Planned(Planned::Refused(Notice::warning(CRASHED))),
         })
     }
@@ -285,6 +289,7 @@ impl Job {
             Err(PasteError::Cancelled) if !self.cancelled.load(Ordering::Relaxed) => {
                 Outcome::Interrupted
             }
+
             planned => Outcome::Planned(planned),
         }
     }
@@ -300,6 +305,7 @@ pub fn planned(result: Result<FeaturePaste, PasteError>, notes: &[String]) -> Pl
                 notice,
             }
         }
+
         Err(PasteError::NothingPasted { left_out }) => {
             let mut parts = vec!["Nothing was pasted.".to_owned()];
 
@@ -307,6 +313,7 @@ pub fn planned(result: Result<FeaturePaste, PasteError>, notes: &[String]) -> Pl
             parts.extend(notes.iter().cloned());
             Planned::Refused(Notice::warning(parts.join(" ")))
         }
+
         Err(error) => Planned::Refused(Notice::warning(format!("Nothing was pasted: {error}."))),
     }
 }
@@ -353,7 +360,9 @@ fn paste_note(paste: &FeaturePaste, notes: &[String]) -> Option<String> {
             if one { "its" } else { "their" },
         ));
     }
+
     parts.extend(notes.iter().cloned());
+
     if parts.is_empty() {
         return None;
     }

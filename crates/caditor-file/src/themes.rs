@@ -81,6 +81,7 @@ pub fn read_themes(folder: &Path) -> Vec<ReadTheme> {
     let entries = match fs::read_dir(folder) {
         Ok(entries) => entries,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Vec::new(),
+
         Err(error) => {
             log::warn!("could not list the themes in {}: {error}", folder.display());
             return Vec::new();
@@ -214,6 +215,7 @@ mod tests {
         let folder = themes_folder(dir.path());
 
         fs::create_dir_all(&folder).unwrap();
+
         for number in 0..MAX_THEME_FILES + 3 {
             fs::write(folder.join(format!("theme{number:03}.json")), b"{}").unwrap();
         }

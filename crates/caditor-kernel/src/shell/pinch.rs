@@ -223,6 +223,7 @@ fn gathered(
         if collapses.contains(face) || (holed_only && definition.inner_loops().is_empty()) {
             continue;
         }
+
         for (edge, tip) in tips_across(offsets, collapses, placed, face).unwrap_or_default() {
             tips.entry(edge).or_default().insert((face, tip));
         }
@@ -396,6 +397,7 @@ pub(super) fn seamed(solid: &Solid, pinches: &[Pinch]) -> Option<Seamed> {
         let at = plan.vertex(cut_point(solid, pinch)?);
 
         cuts.insert(pinch.edge, at);
+
         for (face, tip) in &pinch.tips {
             seams
                 .entry(*face)
@@ -468,6 +470,7 @@ pub(super) fn seamed(solid: &Solid, pinches: &[Pinch]) -> Option<Seamed> {
                     }));
                 }
             }
+
             loops.push(chain);
         }
 
@@ -491,6 +494,7 @@ pub(super) fn seamed(solid: &Solid, pinches: &[Pinch]) -> Option<Seamed> {
                     )?),
                     _ => return None,
                 }
+
                 for [tip, at] in cut {
                     let seam = plan.line(tip, at, name).ok()?;
 
@@ -498,6 +502,7 @@ pub(super) fn seamed(solid: &Solid, pinches: &[Pinch]) -> Option<Seamed> {
                 }
                 loops.into_iter().map(|chain| vec![chain]).collect()
             }
+
             None => vec![loops],
         };
 
@@ -539,6 +544,7 @@ pub(super) fn seamed(solid: &Solid, pinches: &[Pinch]) -> Option<Seamed> {
                 let [from, to] = *bridge;
                 (near(start, from) && near(end, to)) || (near(start, to) && near(end, from))
             }
+
             _ => false,
         });
 

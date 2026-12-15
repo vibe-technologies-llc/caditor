@@ -51,6 +51,7 @@ fn assert_quad(bytes: &[u8], tolerance: u8, what: &str) {
     let pixels = decode_picture(bytes).unwrap_or_else(|error| panic!("{what}: {error}"));
 
     assert_eq!((pixels.width, pixels.height), (WIDTH, HEIGHT), "{what}");
+
     for (x, y) in [(1, 1), (6, 1), (1, 4), (6, 4)] {
         let at = ((y * WIDTH + x) * 4) as usize;
         let read = &pixels.rgba[at..at + 3];
@@ -124,6 +125,7 @@ fn a_gif_reads_its_first_frame_and_a_tiff_its_first_page() {
             ])
             .unwrap();
     }
+
     assert_quad(&gif, EXACT, "animated GIF");
 
     let mut tiff = Cursor::new(Vec::new());
@@ -138,6 +140,7 @@ fn a_gif_reads_its_first_frame_and_a_tiff_its_first_page() {
             .write_image::<tiff::encoder::colortype::RGBA8>(WIDTH, HEIGHT, blank.as_raw())
             .unwrap();
     }
+
     assert_quad(&tiff.into_inner(), EXACT, "two-page TIFF");
 }
 
@@ -348,6 +351,7 @@ fn the_recovery_journal_writes_a_picture_once_and_replays_every_change_to_it() {
 
     editor.apply(insert.clone()).unwrap();
     storage.record(JournalEntry::Apply(insert)).unwrap();
+
     for opacity in [20, 40, 80] {
         let change = set_opacity(editor.document(), feature, opacity);
 

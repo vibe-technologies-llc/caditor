@@ -80,6 +80,7 @@ impl RefusalNote {
         if !(0.0..NOTE_SECONDS).contains(&age) {
             return None;
         }
+
         if motion == Motion::Reduced {
             return Some(1.0);
         }
@@ -115,6 +116,7 @@ impl HoverDelay {
         };
         let since = match &self.shown {
             Some((shown, since)) if shown == text => *since,
+
             _ => {
                 self.shown = Some((text.to_owned(), now));
                 now
@@ -414,9 +416,11 @@ fn more_keys_chip(ui: &Ui, chip: Rect, more_keys: &mut bool) -> ChipLook {
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
     ui.ctx()
         .accesskit_node_builder(response.id, |node| node.set_expanded(expanded));
+
     if response.hovered() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
+
     if response.clicked() {
         *more_keys = !expanded;
     }

@@ -182,6 +182,7 @@ fn read_tree(
             ));
             Ok(drawing)
         }
+
         (Err(ImportError::Empty { .. }), Some(line)) => Err(ImportError::DamagedAt(line)),
         (reported, _) => reported,
     }
@@ -195,6 +196,7 @@ fn style_text(tree: &Tree<'_>, namespace: Option<&str>) -> String {
             .attribute("type")
             .map(str::trim)
             .is_none_or(|kind| kind.is_empty() || kind.eq_ignore_ascii_case("text/css"));
+
         if node.name() == "style" && node.namespace() == namespace && is_css {
             without_comments(node.text(), &mut text);
         }
@@ -417,6 +419,7 @@ impl<'a, 't> Walker<'a, 't> {
 
     fn charge_expansion(&mut self, count: usize) -> Result<(), ImportError> {
         self.expanded = self.expanded.saturating_add(count);
+
         if self.expanded > MAX_EXPANDED_OBJECTS {
             return Err(ImportError::TooManyCopies);
         }
@@ -486,6 +489,7 @@ impl<'a, 't> Walker<'a, 't> {
                     .collect();
                 Rc::from(name.as_str())
             }
+
             None => {
                 self.unnamed_groups += 1;
                 Rc::from(format!("Group {}", self.unnamed_groups).as_str())
@@ -503,25 +507,32 @@ impl<'a, 't> Walker<'a, 't> {
 
         match kind {
             Kind::NotDrawn => return Ok(()),
+
             Kind::LeftOut(singular, plural) => {
                 *self.tally.left_out.entry((singular, plural)).or_default() += 1;
                 return Ok(());
             }
+
             Kind::Unsupported => {
                 self.tally.unsupported += 1;
+
                 if self.tally.unsupported_names.len() < MAX_NAMED_ELEMENTS {
                     let name: String = node.name().chars().take(40).collect();
 
                     self.tally.unsupported_names.insert(name);
                 }
+
                 return Ok(());
             }
+
             Kind::Group | Kind::Viewport | Kind::Drawn | Kind::Use | Kind::Text => {}
         }
+
         if context.depth >= MAX_NESTING {
             self.tally.too_deep += 1;
             return Ok(());
         }
+
         self.charge(1)?;
 
         let properties = self.properties(node);
@@ -530,6 +541,7 @@ impl<'a, 't> Walker<'a, 't> {
             self.tally.hidden += 1;
             return Ok(());
         }
+
         if properties.clipped {
             self.tally.clipped += 1;
         }
@@ -549,6 +561,7 @@ impl<'a, 't> Walker<'a, 't> {
                 inner.viewport = viewport;
                 self.children(node, &inner)
             }
+
             Kind::Drawn => self.drawn(node, &inner),
             Kind::Text => self.text(node, &inner),
             Kind::Use => self.used(node, inner),
@@ -631,11 +644,13 @@ impl<'a, 't> Walker<'a, 't> {
         if outline.damaged {
             self.tally.damaged += 1;
         }
+
         if context.style.unpainted() {
             self.tally.unpainted += 1;
         } else {
             self.place(&outline.shapes, &context.matrix, context)?;
         }
+
         if MARKED.contains(&node.name()) && context.style.markers.any() {
             self.markers(&outline.vertices, context)?;
         }
@@ -669,6 +684,7 @@ impl<'a, 't> Walker<'a, 't> {
                 ),
                 (index == last, markers.end, MarkerPosition::End),
             ];
+
             for (applies, id, position) in placed {
                 if let (true, Some(id)) = (applies, id) {
                     self.marker(id, vertex, position, context)?;
@@ -766,6 +782,7 @@ impl<'a, 't> Walker<'a, 't> {
 
                 style = style.under(&properties);
             }
+
             style.markers = Default::default();
             Some(style)
         };
@@ -801,7 +818,9 @@ impl<'a, 't> Walker<'a, 't> {
             self.tally.unusable += 1;
             return Ok(());
         }
+
         self.points = self.points.saturating_add(shape.size());
+
         if self.points > MAX_DRAWING_POINTS {
             return Err(ImportError::TooDetailed);
         }
@@ -811,6 +830,7 @@ impl<'a, 't> Walker<'a, 't> {
         if context.style.dashed {
             self.construction.insert(self.shapes.len());
         }
+
         self.shapes.push(shape);
         self.shape_layers.push(layer);
         Ok(())
@@ -853,6 +873,7 @@ impl<'a, 't> Walker<'a, 't> {
                 were(total)
             ));
         }
+
         if tally.unsupported > 0 {
             let names: Vec<String> = tally.unsupported_names.into_iter().collect();
 
@@ -940,6 +961,7 @@ impl<'a, 't> Walker<'a, 't> {
             "texts in italic",
             "drawn upright, since caditor carries only Inter's upright letters.",
         );
+
         if !tally.substituted_families.is_empty() {
             let families: Vec<String> = tally.substituted_families.into_iter().collect();
 
@@ -960,6 +982,7 @@ impl<'a, 't> Walker<'a, 't> {
                 were(sheet.unread_selectors)
             ));
         }
+
         if sheet.beyond_the_limit > 0 {
             drawing.notes.push(format!(
                 "Only the first {MAX_STYLE_RULES} rules of the drawing's style sheet were read; {} \
@@ -968,6 +991,7 @@ impl<'a, 't> Walker<'a, 't> {
                 were(sheet.beyond_the_limit)
             ));
         }
+
         if sheet.exhausted() {
             drawing.notes.push(
                 "The drawing's style sheet is too large to match against every element, so later \
@@ -975,6 +999,7 @@ impl<'a, 't> Walker<'a, 't> {
                     .to_owned(),
             );
         }
+
         if self.beyond_the_limit > 0 {
             drawing.notes.push(format!(
                 "Only the first {MAX_READ_CURVES} curves were read, more than a sketch can hold; \
@@ -983,6 +1008,7 @@ impl<'a, 't> Walker<'a, 't> {
                 were(self.beyond_the_limit)
             ));
         }
+
         if drawing.curves.is_empty() {
             return Err(ImportError::Empty {
                 left_out: drawing.notes.split_off(earlier),
@@ -1009,6 +1035,7 @@ fn orientation(orient: Option<&str>, vertex: &Vertex, position: MarkerPosition) 
                 heading(incoming)
             }
         }
+
         (Some(direction), None) | (None, Some(direction)) => heading(direction),
         (None, None) => 0.0,
     };

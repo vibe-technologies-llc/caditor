@@ -26,6 +26,7 @@ fn a_hundred_thousand_distinct_namespaces_are_interned_without_scanning_them_all
     for sibling in 0..siblings {
         text.push_str(&format!("<p:a xmlns:p=\"urn:namespace:{sibling}\"/>"));
     }
+
     text.push_str("</root>");
 
     let (tree, comparisons) = tally::measure(|| parse(&text, NO_LIMIT).unwrap());

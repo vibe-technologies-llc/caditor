@@ -159,6 +159,7 @@ impl Text {
             &[low_left, low_right, high_left, high_right] => {
                 vec![low_left, low_right, high_right, high_left, low_left]
             }
+
             corners => corners.to_vec(),
         }
     }
@@ -375,6 +376,7 @@ impl Shape {
             }),
             Self::Polyline(line) => Self::Polyline(points(line)),
             Self::Text(text) => Self::Text(text.moved(motion)),
+
             Self::Dimension(dimension) => {
                 let Dimension {
                     measure,
@@ -499,6 +501,7 @@ impl Figure {
             let layer = match (sketch.is_construction(id), construction) {
                 (false, _) => Layer::Sketch,
                 (true, Construction::OnLayer) => Layer::Construction,
+
                 (true, Construction::LeftOut) => {
                     exported.construction_left_out += 1;
                     continue;
@@ -550,17 +553,21 @@ impl Figure {
                 (_, Shape::Point(_)) => exported.points += 1,
                 _ => exported.curves += 1,
             }
+
             figure.push(layer, shape);
         }
+
         for (id, _) in sketch.texts() {
             let letters = placed_text(sketch, id)
                 .map(|placed| placed.letters)
                 .unwrap_or_default();
+
             for segment in letters.into_iter().flat_map(|letter| letter.segments) {
                 exported.curves += 1;
                 figure.push(Layer::Sketch, letter_shape(segment));
             }
         }
+
         for (id, _) in sketch.gears() {
             let Some(outline) = sketch.toothed_outline(id) else {
                 continue;
@@ -570,6 +577,7 @@ impl Figure {
                 exported.curves += 1;
                 figure.push(Layer::Sketch, gear_shape(piece));
             }
+
             if let Some(radius) = outline.bore() {
                 exported.curves += 1;
                 figure.push(
@@ -593,6 +601,7 @@ impl Figure {
                         );
                     }
                 }
+
                 Construction::LeftOut => exported.construction_left_out += outline.radii().len(),
             }
         }
@@ -603,6 +612,7 @@ impl Figure {
 fn gear_shape(piece: &GearPiece) -> Shape {
     match piece {
         GearPiece::Line { from, to } => Shape::Line(*from, *to),
+
         GearPiece::Arc {
             center,
             from,
@@ -625,6 +635,7 @@ fn gear_shape(piece: &GearPiece) -> Shape {
                 end: start_angle + (angle_of(end) - start_angle).rem_euclid(TAU),
             }
         }
+
         GearPiece::Flank { .. } => match piece.spline() {
             Some(spline) => Shape::Spline(Spline {
                 degree: spline.degree(),
@@ -641,6 +652,7 @@ fn gear_shape(piece: &GearPiece) -> Shape {
 fn letter_shape(segment: Segment) -> Shape {
     match segment {
         Segment::Line(start, end) => Shape::Line(start, end),
+
         Segment::Bezier(points) => {
             let count = points.len();
             let curve = Segment::Bezier(points.clone());

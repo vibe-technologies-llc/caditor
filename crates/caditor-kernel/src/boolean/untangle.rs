@@ -127,10 +127,12 @@ fn crossed_coedges(
 
     for (index, track) in tracks.iter().enumerate() {
         interrupt::check()?;
+
         for other in tree.overlapping(&track.bounds, 0.0) {
             if other <= index {
                 continue;
             }
+
             if let Some(other) = tracks.get(other)
                 && tracks_cross(track, other)
             {
@@ -139,8 +141,10 @@ fn crossed_coedges(
             }
         }
     }
+
     for (loop_index, traced) in carried.iter().enumerate() {
         interrupt::check()?;
+
         for (coedge_index, coedge) in traced.coedges.iter().enumerate() {
             let near = tree.overlapping(&reach(coedge), 0.0);
 
@@ -184,6 +188,7 @@ fn halve(
             coedge.pcurve = pcurve;
             Ok(true)
         }
+
         Err(PcurveError::Cancelled(interrupted)) => Err(interrupted.into()),
         Err(_) => Ok(false),
     }
@@ -223,9 +228,11 @@ pub(super) fn untangle_beside_carried(
                 refined_any |= halve(arrangement, chart, coedge)?;
             }
         }
+
         if !refined_any {
             break;
         }
+
         update_areas(loops);
     }
     Ok(())
@@ -247,9 +254,11 @@ pub(super) fn settle_winding(
                 refined_any |= halve(arrangement, chart, coedge)?;
             }
         }
+
         if !refined_any {
             break;
         }
+
         traced.area = signed_area(&traced.polygon());
     }
     Ok(())
@@ -287,9 +296,11 @@ pub(super) fn sharpen(
                     refined_any |= halve(arrangement, chart, coedge)?;
                 }
             }
+
             if !refined_any {
                 break;
             }
+
             update_areas(&mut fragment.loops);
         }
     }

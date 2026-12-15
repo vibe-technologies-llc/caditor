@@ -61,6 +61,7 @@ fn outline_pieces(
         if name != face {
             continue;
         }
+
         match owner {
             None => owner = Some((solid, id)),
             Some(kept) if kept == (solid, id) => {}
@@ -76,6 +77,7 @@ fn outline_pieces(
             piece.curve.point(piece.range.end()),
         ));
     }
+
     if segments.is_empty() {
         return Err(AnnotationProblem::OutlineGone);
     }
@@ -146,6 +148,7 @@ pub fn centre_geometry(
                 .ok_or(AnnotationProblem::NotRound)?;
             Ok(CentreGeometry::Mark { centre, radius })
         }
+
         CentreTarget::Cylinder(face) => {
             let axis = cylinder_axis(lines, face)?;
             Ok(CentreGeometry::Line {
@@ -241,10 +244,12 @@ pub fn centre_target_at(lines: &ViewLines, source: ViewSource) -> Option<CentreT
             seen_edge(lines, name).ok()?.round()?;
             Some(CentreTarget::Circle(name))
         }
+
         ViewSource::Silhouette { name, .. } => {
             cylinder_axis(lines, name).ok()?;
             Some(CentreTarget::Cylinder(name))
         }
+
         ViewSource::Crossing { .. } => None,
     }
 }
@@ -277,6 +282,7 @@ fn centre_marks(geometry: CentreGeometry, placed: &PlacedView) -> Vec<SheetMark>
                 })
                 .collect()
         }
+
         CentreGeometry::Line { from, to } => {
             let (from, to) = (placed.on_sheet(from), placed.on_sheet(to));
 

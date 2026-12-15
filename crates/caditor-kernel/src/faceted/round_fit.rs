@@ -225,6 +225,7 @@ pub(super) fn fit_round(points: &[Point3], axis: Vector3, form: Form) -> Option<
 
             RoundFit::line(frame.to_world(center), frame.normal(), radius, 0.0)
         }
+
         Form::Cone => {
             let heights: Vec<f64> = points
                 .iter()
@@ -236,6 +237,7 @@ pub(super) fn fit_round(points: &[Point3], axis: Vector3, form: Form) -> Option<
 
             RoundFit::line(frame.to_world(center), frame.normal(), radius, slope)
         }
+
         Form::Torus | Form::Sphere => return None,
     };
 
@@ -336,6 +338,7 @@ pub(super) fn refined(points: &[Point3], start: RoundFit, form: Form) -> Option<
         );
 
         let scale = fit.radius.abs().max(1.0);
+
         if [dx, dy, dr]
             .iter()
             .all(|value| value.abs() <= SETTLED_STEP * scale)
@@ -416,6 +419,7 @@ pub(super) fn axis_of_lines(lines: &[FacetLine]) -> Option<Vector3> {
         if !length.is_finite() || length <= f64::MIN_POSITIVE {
             return None;
         }
+
         guess = solved.iter().map(|value| value / length).collect();
     }
 
@@ -479,6 +483,7 @@ pub(super) fn fit_sphere(points: &[Point3], lines: &[FacetLine]) -> Option<Round
                     *slot += value;
                 }
             }
+
             if let Some(slot) = gradient.get_mut(row) {
                 *slot -= projected.dot(line.at);
             }
@@ -544,6 +549,7 @@ pub(super) fn fit_torus(
                     *slot += value * weight;
                 }
             }
+
             if let Some(slot) = gradient.get_mut(row) {
                 *slot -= projected.dot(at) * weight;
             }
@@ -602,6 +608,7 @@ fn refined_arc(points: &[Point3], start: RoundFit, form: Form) -> Option<RoundFi
                 if length <= f64::MIN_POSITIVE {
                     continue;
                 }
+
                 accumulate(
                     &mut normal,
                     &mut gradient,
@@ -660,6 +667,7 @@ fn refined_arc(points: &[Point3], start: RoundFit, form: Form) -> Option<RoundFi
         };
 
         let scale = fit.radius.abs().max(fit.tube.abs()).max(1.0);
+
         if [dx, dy, dz, dr, dt]
             .iter()
             .all(|value| value.abs() <= SETTLED_STEP * scale)
@@ -751,14 +759,17 @@ impl Profile {
 
         match form {
             Form::Cylinder => self.radius += at(0),
+
             Form::Cone => {
                 self.radius += at(0);
                 self.slope += at(1);
             }
+
             Form::Sphere => {
                 self.height += at(0);
                 self.tube += at(1);
             }
+
             Form::Torus => {
                 self.radius += at(0);
                 self.height += at(1);
@@ -812,14 +823,17 @@ fn point_row(
             if length <= f64::MIN_POSITIVE {
                 return None;
             }
+
             set(0, -offset.x / length);
             set(1, -offset.y / length);
             set(column, -1.0);
+
             if form == Form::Cone {
                 set(column + 1, -height);
             }
             length - profile.radius - profile.slope * height
         }
+
         Form::Sphere => {
             let rise = height - profile.height;
             let distance = length.hypot_libm(rise);
@@ -827,12 +841,14 @@ fn point_row(
             if distance <= f64::MIN_POSITIVE {
                 return None;
             }
+
             set(0, -offset.x / distance);
             set(1, -offset.y / distance);
             set(column, -rise / distance);
             set(column + 1, -1.0);
             distance - profile.tube
         }
+
         Form::Torus => {
             let outward = length - profile.radius;
             let rise = height - profile.height;
@@ -881,6 +897,7 @@ fn tangency_row(
             set(arc_form, arc_column, Unknown::Height, 1.0);
             arc.height - height - tangency.side * arc.tube
         }
+
         Toward::Round(other) => {
             let line_form = rounds.get(other)?.form;
             let line_column = *columns.get(other)?;
@@ -1024,6 +1041,7 @@ pub(super) fn coaxial_within(
         let mut largest = moved.x.abs().max(moved.y.abs());
 
         center += moved;
+
         for ((round, column), profile) in rounds.iter().zip(&columns).zip(&mut profiles) {
             let taken = step.get(*column..*column + round.form.columns())?;
 
@@ -1085,13 +1103,16 @@ fn constrained_solve(
                 *slot = *value;
             }
         }
+
         if let Some(slot) = system.get_mut(row * total + row) {
             *slot += DAMPING * trace.max(f64::MIN_POSITIVE);
         }
+
         if let (Some(slot), Some(value)) = (right.get_mut(row), gradient.get(row)) {
             *slot = -*value;
         }
     }
+
     for (index, (coefficients, value)) in constraints.iter().enumerate() {
         let row = size + index;
 
@@ -1099,10 +1120,12 @@ fn constrained_solve(
             if let Some(slot) = system.get_mut(row * total + column) {
                 *slot = *coefficient;
             }
+
             if let Some(slot) = system.get_mut(column * total + row) {
                 *slot = *coefficient;
             }
         }
+
         if let Some(slot) = right.get_mut(row) {
             *slot = -value;
         }
@@ -1156,10 +1179,12 @@ pub(super) fn circle_within(
                     *slot = *value;
                 }
             }
+
             if let (Some(slot), Some(value)) = (right.get_mut(row), gradient.get(row)) {
                 *slot = -*value;
             }
         }
+
         for (index, tangent) in tangents.iter().enumerate() {
             let row = 3 + index;
             let coefficients = [tangent.normal.x, tangent.normal.y, tangent.side];
@@ -1169,23 +1194,28 @@ pub(super) fn circle_within(
                 if let Some(slot) = system.get_mut(row * size + column) {
                     *slot = value;
                 }
+
                 if let Some(slot) = system.get_mut(column * size + row) {
                     *slot = value;
                 }
             }
+
             if let Some(slot) = right.get_mut(row) {
                 *slot = missing;
             }
         }
+
         if let Some(value) = held {
             let row = 3 + tangents.len();
 
             if let Some(slot) = system.get_mut(row * size + 2) {
                 *slot = 1.0;
             }
+
             if let Some(slot) = system.get_mut(2 * size + row) {
                 *slot = 1.0;
             }
+
             if let Some(slot) = right.get_mut(row) {
                 *slot = value - radius;
             }
@@ -1200,6 +1230,7 @@ pub(super) fn circle_within(
 
         center += Point2::new(dx, dy);
         radius += dr;
+
         if dx.abs().max(dy.abs()).max(dr.abs()) <= SETTLED_STEP * radius.abs().max(1.0) {
             break;
         }
@@ -1246,6 +1277,7 @@ fn accumulate(normal: &mut [f64], gradient: &mut [f64], row: &[f64], residual: f
                 *slot += a * b;
             }
         }
+
         if let Some(slot) = gradient.get_mut(i) {
             *slot += a * residual;
         }

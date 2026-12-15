@@ -149,11 +149,13 @@ impl<'a, 't> Node<'a, 't> {
             while let Some(piece) = pieces.next_if(|piece| piece.before_child <= position) {
                 content.push(Content::Text(piece.text.as_ref()));
             }
+
             content.push(Content::Element(Node {
                 tree,
                 index: *index,
             }));
         }
+
         content.extend(pieces.map(|piece| Content::Text(piece.text.as_ref())));
         content
     }
@@ -246,6 +248,7 @@ pub(super) fn parse(text: &str, budget: Budget) -> Result<Tree<'_>, XmlError> {
             None => Ok(parser.tree),
         };
     }
+
     parser.tree.damaged_at = damaged_at;
     Ok(parser.tree)
 }
@@ -311,12 +314,15 @@ impl<'t> Parser<'t> {
             };
             match step {
                 Some(Step::Skip(length)) => self.at += length,
+
                 Some(Step::Closed(length)) => {
                     self.at += length;
+
                     if self.open.is_empty() {
                         return Ok(Ended::Whole);
                     }
                 }
+
                 None => return Ok(Ended::DamagedAt(start)),
             }
         }
@@ -332,21 +338,27 @@ impl<'t> Parser<'t> {
         if rest.starts_with("<!--") {
             return Ok(through("<!--", "-->"));
         }
+
         if let Some(body) = rest.strip_prefix("<![CDATA[") {
             if let Some(end) = body.find("]]>") {
                 self.keep_text(body.get(..end).unwrap_or_default(), false);
             }
+
             return Ok(through("<![CDATA[", "]]>"));
         }
+
         if rest.starts_with("<?") {
             return Ok(through("<?", "?>"));
         }
+
         if rest.starts_with("<!DOCTYPE") {
             return Ok(self.doctype(rest).map(Step::Skip));
         }
+
         if rest.starts_with("<!") {
             return Ok(None);
         }
+
         if let Some(body) = rest.strip_prefix("</") {
             return Ok(self.end_tag(body));
         }
@@ -368,6 +380,7 @@ impl<'t> Parser<'t> {
         if let Some(closed) = self.tree.elements.get_mut(element) {
             closed.last = last;
         }
+
         self.leave_scope(element);
         Some(Step::Closed(close + 3))
     }
@@ -382,6 +395,7 @@ impl<'t> Parser<'t> {
         if self.open.len() >= MAX_DEPTH {
             return Err(XmlError::TooDeep);
         }
+
         if self.open.is_empty() && !self.tree.elements.is_empty() {
             return Ok(None);
         }
@@ -400,7 +414,9 @@ impl<'t> Parser<'t> {
         if attribute_count > self.budget.attributes {
             return Err(XmlError::TooManyAttributesInAll);
         }
+
         self.tree.attribute_count = attribute_count;
+
         if index.is_multiple_of(ELEMENTS_BETWEEN_INTERRUPT_POLLS) && check_interrupt().is_err() {
             return Err(XmlError::Cancelled);
         }
@@ -420,10 +436,12 @@ impl<'t> Parser<'t> {
                 plain.push((name, value));
             }
         }
+
         if !prefixes.is_empty() {
             for (prefix, uri) in &prefixes {
                 self.bindings.entry(prefix).or_default().push(*uri);
             }
+
             self.scopes.push(Scope {
                 element: index,
                 prefixes,
@@ -452,6 +470,7 @@ impl<'t> Parser<'t> {
         if let Some(parent) = parent.and_then(|parent| self.tree.elements.get_mut(parent)) {
             parent.children.push(index);
         }
+
         self.tree.elements.push(Element {
             namespace,
             name,
@@ -462,8 +481,10 @@ impl<'t> Parser<'t> {
             text: Cow::Borrowed(""),
             pieces: Vec::new(),
         });
+
         if tag.empty {
             self.leave_scope(index);
+
             if self.open.is_empty() {
                 return Ok(Some(Step::Closed(tag.length)));
             }
@@ -499,6 +520,7 @@ impl<'t> Parser<'t> {
             } else {
                 element.text.to_mut().push_str(&text);
             }
+
             return;
         }
 
@@ -536,6 +558,7 @@ impl<'t> Parser<'t> {
         let Some(scope) = self.scopes.pop() else {
             return;
         };
+
         for (prefix, _) in scope.prefixes {
             if let Some(stack) = self.bindings.get_mut(prefix) {
                 stack.pop();
@@ -545,6 +568,7 @@ impl<'t> Parser<'t> {
 
     fn close_open(&mut self) {
         let last = self.tree.elements.len().saturating_sub(1);
+
         for (element, _) in &self.open {
             if let Some(open) = self.tree.elements.get_mut(*element) {
                 open.last = last;
@@ -584,6 +608,7 @@ impl<'t> Parser<'t> {
         if raw.contains('<') {
             return None;
         }
+
         if !raw.contains(['&', '\t', '\n', '\r']) {
             return Some(Cow::Borrowed(raw));
         }
@@ -606,12 +631,14 @@ impl<'t> Parser<'t> {
                 _ => at += 1,
             }
         }
+
         at += 1;
         loop {
             let subset = rest.get(at..)?;
             let trimmed = subset.trim_start();
 
             at += subset.len() - trimmed.len();
+
             if let Some(after) = trimmed.strip_prefix(']') {
                 let closing = after.find('>')?;
 
@@ -701,6 +728,7 @@ impl<'t> Tag<'t> {
             let spaced = trimmed.len() < after.len();
 
             at += after.len() - trimmed.len();
+
             if trimmed.starts_with("/>") {
                 return Ok(Self {
                     name,
@@ -709,6 +737,7 @@ impl<'t> Tag<'t> {
                     length: at + 2,
                 });
             }
+
             if trimmed.starts_with('>') {
                 return Ok(Self {
                     name,
@@ -717,9 +746,11 @@ impl<'t> Tag<'t> {
                     length: at + 1,
                 });
             }
+
             if !spaced {
                 return Err(TagFault::Damaged);
             }
+
             if attributes.len() >= MAX_ATTRIBUTES {
                 return Err(TagFault::TooManyAttributes);
             }
@@ -801,12 +832,14 @@ fn expand(
 
         rest = marker.get(end + 1..)?;
         *work = work.saturating_add(name.len() + 1);
+
         match name {
             "lt" => value.push('<'),
             "gt" => value.push('>'),
             "amp" => value.push('&'),
             "quot" => value.push('"'),
             "apos" => value.push('\''),
+
             _ => {
                 if let Some(code) = name.strip_prefix('#') {
                     let number = match code.strip_prefix('x') {
@@ -821,18 +854,23 @@ fn expand(
                     if depth >= MAX_ENTITY_DEPTH || replacement.contains('<') {
                         return None;
                     }
+
                     *work = work.saturating_add(replacement.len());
+
                     if *work > MAX_ENTITY_WORK {
                         return None;
                     }
+
                     expand(replacement, entities, work, depth + 1, value)?;
                 }
             }
         }
+
         if *work > MAX_ENTITY_WORK {
             return None;
         }
     }
+
     value.push_str(rest);
     Some(())
 }

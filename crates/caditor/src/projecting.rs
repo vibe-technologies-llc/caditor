@@ -235,9 +235,11 @@ pub fn projectable(model: &dyn Surroundings, active: ActiveSketch, pickable: Pic
             | Pickable::Origin,
         ) => true,
         (false, Pickable::Datum(datum)) => datum_tools::is_axis_or_point(model.document(), datum),
+
         (false, Pickable::SketchEntity { feature, entity }) => {
             feature != active.feature && !entity.is_reference()
         }
+
         (false, _) => false,
     }
 }
@@ -260,6 +262,7 @@ pub fn describe(
                     feature_name(document, body)
                 ))
             }
+
             Pickable::Datum(datum) => Some(format!("Intersect {}", feature_name(document, datum))),
             Pickable::FramePlane { feature, plane } => Some(format!(
                 "Intersect {} of {}",
@@ -292,10 +295,12 @@ fn projected_words(
             let result = seen(model, sketch, body)?;
             bodies::describe_edge(document, result, edge)
         }
+
         Pickable::Vertex { body, vertex } => {
             let result = seen(model, sketch, body)?;
             bodies::describe_vertex(document, result, vertex)
         }
+
         Pickable::Face { body, face } => {
             let result = seen(model, sketch, body)?;
             format!(
@@ -303,15 +308,19 @@ fn projected_words(
                 bodies::describe_face(document, result, face)
             )
         }
+
         Pickable::SketchEntity { feature, entity } => {
             let owner = document.feature(feature)?;
             let source = owner.kind.sketch()?;
             format!("{} of {}", source.entity_label(entity), owner.name)
         }
+
         Pickable::Datum(datum) => feature_name(document, datum),
+
         Pickable::FrameAxis { feature, axis } => {
             format!("{} of {}", axis.name(), feature_name(document, feature))
         }
+
         Pickable::Axis(axis) => format!("the {}", axis.name()),
         Pickable::Origin => "the origin".to_owned(),
         _ => return None,
@@ -347,16 +356,19 @@ pub fn preview(
         match outline {
             Outline::Point(point) => preview.points.push(point),
             Outline::Line { start, end } => preview.curves.push(vec![start, end]),
+
             Outline::Circle { center, radius } => {
                 preview
                     .curves
                     .push(ArcGeometry::full_circle(center, radius).faceted(faceting));
             }
+
             Outline::Arc { center, start, end } => {
                 preview
                     .curves
                     .push(ArcGeometry::from_points(center, start, end).faceted(faceting));
             }
+
             Outline::Ellipse {
                 center,
                 major,
@@ -366,6 +378,7 @@ pub fn preview(
                     .curves
                     .push(EllipseGeometry::full(center, major, minor_radius).faceted(faceting));
             }
+
             Outline::EllipticalArc {
                 center,
                 major,
@@ -378,6 +391,7 @@ pub fn preview(
                         .faceted(faceting),
                 );
             }
+
             Outline::Spline { points, kind } => {
                 if let Some(curve) = kind.curve(&points) {
                     preview.curves.push(curve.faceted(faceting));
@@ -412,6 +426,7 @@ pub fn project(
         return intersect_as(model, active.feature, pickable, whole, active.construction)
             .map(Projection::from);
     }
+
     if whole && let Pickable::SketchEntity { feature, .. } = pickable {
         return project_sketch_as(model, active.feature, feature, active.construction);
     }
@@ -445,6 +460,7 @@ pub fn sketch_to_project(
         {
             Ok(*row)
         }
+
         _ => Err(NoSketchToProject),
     }
 }
@@ -485,6 +501,7 @@ fn project_sketch_as(
 
     for (source, outline) in &fresh {
         let id = transaction.add_projection(sketch, source.clone(), outline);
+
         if construction && !matches!(outline, Outline::Point(_)) {
             transaction.edit(Edit::SetSketchConstruction {
                 feature: sketch,
@@ -761,6 +778,7 @@ fn project_one(
 
     for (source, outline) in &fresh {
         let id = transaction.add_projection(sketch, source.clone(), outline);
+
         if active.construction && !matches!(outline, Outline::Point(_)) {
             transaction.edit(Edit::SetSketchConstruction {
                 feature: sketch,
@@ -789,6 +807,7 @@ pub fn projections_of(
                     .ok_or(ProjectionError::EdgeNotProjectable)?,
             ]
         }
+
         Pickable::Vertex { body, vertex } => {
             let result = seen_or_refuse(model, sketch, body)?;
             let id = bodies::find_vertex(result, vertex)
@@ -808,14 +827,17 @@ pub fn projections_of(
                 outline,
             )]
         }
+
         Pickable::Face { body, face } => {
             let result = seen_or_refuse(model, sketch, body)?;
             let id =
                 bodies::find_face(result, face).ok_or_else(|| later_geometry(document, sketch))?;
             face_projections(result, body, &[id], plane)
         }
+
         Pickable::SketchEntity { feature, entity } => {
             refuse_later(document, feature, sketch)?;
+
             if entity.is_reference() {
                 return Err(ProjectionError::ReferenceNotProjected);
             }
@@ -838,6 +860,7 @@ pub fn projections_of(
                 outline,
             )]
         }
+
         Pickable::Datum(datum) => {
             refuse_later(document, datum, sketch)?;
 
@@ -854,6 +877,7 @@ pub fn projections_of(
                         axis_projection(&axis, plane, reach)?,
                     )]
                 }
+
                 (None, Some(point)) => vec![(
                     ProjectionSource::DatumPoint { datum },
                     point_outline(point, plane),
@@ -861,6 +885,7 @@ pub fn projections_of(
                 (None, None) => return Err(ProjectionError::DatumNotProjected),
             }
         }
+
         Pickable::FrameAxis { feature, axis } => {
             refuse_later(document, feature, sketch)?;
 
@@ -880,6 +905,7 @@ pub fn projections_of(
                 axis_projection(&ray, plane, reach)?,
             )]
         }
+
         Pickable::Axis(axis) => {
             let principal = axis.principal();
             let ray = principal
@@ -894,6 +920,7 @@ pub fn projections_of(
                 axis_projection(&ray, plane, reach)?,
             )]
         }
+
         Pickable::Origin => vec![(ProjectionSource::Origin, point_outline(Point3::ZERO, plane))],
         _ => return Err(ProjectionError::NotProjectable),
     })
@@ -1052,6 +1079,7 @@ fn intersect_outlines(
             };
             (cuts, false, label)
         }
+
         Pickable::Datum(datum) => {
             let position = |id: FeatureId| document.features().position(|other| other.id() == id);
 
@@ -1081,6 +1109,7 @@ fn intersect_outlines(
                 label,
             )
         }
+
         Pickable::FramePlane {
             feature,
             plane: which,
@@ -1125,6 +1154,7 @@ fn intersect_outlines(
                 label,
             )
         }
+
         Pickable::Plane(principal) => {
             let reach = datum_reach(model, &principal.plane(), plane);
             let outline = datum_outline(&principal.plane(), plane, reach).ok_or_else(|| {
@@ -1144,6 +1174,7 @@ fn intersect_outlines(
                 format!("Intersect the {}", principal.name()),
             )
         }
+
         _ => return Err(ProjectionError::NotIntersectable),
     })
 }
@@ -1174,6 +1205,7 @@ fn intersect_as(
 
     for (source, outline) in &fresh {
         let id = transaction.add_projection(sketch, source.clone(), outline);
+
         if construction && !matches!(outline, Outline::Point(_)) {
             transaction.edit(Edit::SetSketchConstruction {
                 feature: sketch,
@@ -1189,6 +1221,7 @@ fn section_refusal(document: &Document, body: FeatureId, error: &SectionError) -
     let name = feature_name(document, body);
     match error {
         SectionError::Misses => ProjectionError::SectionMisses { name },
+
         SectionError::HalfSpace(_) | SectionError::Boolean(_) => {
             log::warn!("{name} could not be cut along the sketch plane: {error}");
             ProjectionError::SectionFailed { name }
@@ -1225,6 +1258,7 @@ fn reach_about(model: &dyn Surroundings, foot: Option<Point3>) -> f64 {
         (Some(bounds), Some(foot)) => {
             (foot.distance(bounds.center()) + bounds.diagonal() / 2.0) * DATUM_REACH_MARGIN
         }
+
         _ => DEFAULT_DATUM_REACH,
     }
     .max(DEFAULT_DATUM_REACH / 10.0)

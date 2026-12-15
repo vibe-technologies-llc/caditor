@@ -32,6 +32,7 @@ fn extrusion(harness: &Harness, feature: FeatureId) -> &Extrude {
 fn reversed(extrude: &Extrude) -> bool {
     match extrude.extent {
         ExtrudeExtent::OneSide { reversed, .. } => reversed,
+
         ExtrudeExtent::Symmetric { .. } | ExtrudeExtent::TwoSides { .. } => {
             panic!("expected a one-sided extent")
         }

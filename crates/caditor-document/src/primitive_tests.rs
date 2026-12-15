@@ -142,6 +142,7 @@ fn round_primitives_have_their_volumes_and_named_faces() {
             1,
         ),
     ];
+
     for (shape, expected, faces) in cases {
         let (document, feature) = single(primitive(shape));
         let mut engine = Recompute::default();
@@ -487,6 +488,7 @@ fn cones_wedges_and_prisms_have_their_volumes_bounds_and_named_faces() {
             ],
         ),
     ];
+
     for (shape, expected, high, faces) in cases {
         let (document, feature) = single(primitive(shape.clone()));
         let mut engine = Recompute::default();
@@ -561,6 +563,7 @@ fn a_cone_a_wedge_or_a_prism_out_of_shape_fails_alone_in_words() {
             "whole number from 3 to 64",
         ),
     ];
+
     for (shape, reason) in cases {
         let (document, feature) = single(primitive(shape.clone()));
         let mut engine = Recompute::default();

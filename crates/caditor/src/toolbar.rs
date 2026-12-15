@@ -269,10 +269,12 @@ pub fn show(
         ui.data_mut(|data| data.insert_temp(Id::unique(COMPACT_KEY), compact));
 
         let captions = !compact && rows.len() == 1;
+
         for (index, row) in rows.into_iter().enumerate() {
             if index > 0 {
                 ui.add_space(ribbon::ROW_GAP);
             }
+
             ui.horizontal_top(|ui| {
                 ribbon::row(ui, ribbon_name, &row, |ui, group| {
                     let title = (!compact).then(|| ribbon::caption_galley(ui, group.caption()));
@@ -356,6 +358,7 @@ fn group_buttons(
     match group {
         Group::History => history_buttons(ui, model, commands, actions),
         Group::Sketch => sketch_buttons(ui, model, context, commands, actions),
+
         Group::Solid => {
             solid_buttons(ui, model, context, commands, actions);
             sweep_button(ui, model, context, commands, actions);
@@ -367,6 +370,7 @@ fn group_buttons(
             primitive_offers(model, context, commands, actions);
             thread_offer(model, context, commands, actions);
         }
+
         Group::Modify => {
             blend_buttons(ui, model, context, commands, actions);
             shell_button(ui, model, context, commands, actions);
@@ -382,13 +386,16 @@ fn group_buttons(
             mirror_button(ui, model, context, commands, actions);
             scale_button(ui, model, context, commands, actions);
         }
+
         Group::Pattern => pattern_buttons(ui, model, context, commands, actions),
+
         Group::Reference => {
             datum_buttons(ui, model, context, commands, actions);
             coordinate_system_offer(model, context, commands, actions);
             helix_offer(model, context, commands, actions);
             image_offer(context, commands, actions);
         }
+
         Group::Analyse => {
             measure_button(ui, context.measuring, commands);
             interference_button(ui, context.checking_interference, commands);
@@ -408,6 +415,7 @@ fn measure_button(ui: &mut Ui, measuring: bool, commands: &mut CommandFrame<'_>)
     let button =
         tool_button(ui, icons::command(Command::Measure), MEASURE_LABEL).selected(measuring);
     let help = Ok::<_, Infallible>(commands.with_keys(Command::Measure, MEASURE_HOVER));
+
     if ribbon::explained(ui.add(button), MEASURE_LABEL, &help).clicked() {
         commands.trigger(Command::Measure);
     }
@@ -421,6 +429,7 @@ fn interference_button(ui: &mut Ui, checking: bool, commands: &mut CommandFrame<
     )
     .selected(checking);
     let help = Ok::<_, Infallible>(commands.with_keys(Command::Interference, INTERFERENCE_HOVER));
+
     if ribbon::explained(ui.add(button), INTERFERENCE_LABEL, &help).clicked() {
         commands.trigger(Command::Interference);
     }
@@ -444,12 +453,14 @@ fn tool<R: Display>(
             }
             response
         }
+
         Err(blocked) => {
             let reason = blocked.to_string();
             let refused =
                 Err::<String, _>(commands.with_keys(command, reason.trim_end_matches('.')));
             ribbon::explained(ui.add_enabled(false, button), label, &refused)
         }
+
         Ok(_) => ribbon::explained(ui.add(button), label, help),
     }
 }
@@ -482,6 +493,7 @@ fn sketch_buttons(
         if commands.take(Command::NewSketch) || stopped {
             actions.push(Action::Editing(EditingCommand::CancelNewSketch));
         }
+
         return;
     }
 
@@ -523,12 +535,14 @@ fn sketch_buttons(
     };
     let invoked = commands.invoke(Command::NewSketch, &target);
     let response = tool(ui, commands, Command::NewSketch, NEW_SKETCH_LABEL, &help);
+
     if (response.clicked() || invoked) && target.is_ok() {
         if matches!(target, Ok(SketchTarget::CurvedFace)) {
             actions.push(Action::Inform(Notice::info(
                 "Sketches need a flat face or plane; click one to start the sketch.",
             )));
         }
+
         actions.push(Action::Editing(command));
     }
 }
@@ -557,6 +571,7 @@ fn solid_buttons(
 ) {
     let document = model.document();
     let lone_axis = context.selection.len() == 1 && !context.offers.model_axes.is_empty();
+
     for sweep in Sweep::ALL {
         let command = match sweep {
             Sweep::Extrude => Command::Extrude,
@@ -599,8 +614,10 @@ fn solid_buttons(
             (Some(Ok(profile)), _) => {
                 Ok(commands.with_keys(command, &face_sweep_help(document, sweep, profile)))
             }
+
             (Some(Err(reason)), _) => Err(Blocked::Refused(reason.to_string())),
             (None, Err(reason)) => Err(Blocked::Refused(reason.to_string())),
+
             (None, Ok(Some(source))) => {
                 let sketch = document
                     .feature(source.sketch)
@@ -614,10 +631,12 @@ fn solid_buttons(
                 };
                 let hover = match (sweep, &source.axis) {
                     (Sweep::Extrude, _) => format!("Extrude the {which} regions of {sketch}"),
+
                     (Sweep::Revolve, Some(axis)) => {
                         let axis = solid_tools::axis_name(document, source.sketch, axis);
                         format!("Revolve the {which} regions of {sketch} about {axis}")
                     }
+
                     (Sweep::Revolve, None) => format!(
                         "Revolve the {which} regions of {sketch} about its vertical axis, or \
                          about a line or axis you select first"
@@ -625,6 +644,7 @@ fn solid_buttons(
                 };
                 Ok(commands.with_keys(command, &hover))
             }
+
             (None, Ok(None)) => Err(Blocked::Refused(missing.to_owned())),
         };
         let response = tool(ui, commands, command, sweep.label(), &help);
@@ -655,6 +675,7 @@ fn solid_buttons(
                 solid_panel::field_id(solid_panel::DISTANCE_SALT, feature),
             );
         }
+
         actions.extend(created);
     }
 }
@@ -683,6 +704,7 @@ fn hole_button(
         }),
     };
     let response = tool(ui, commands, Command::Hole, hole_tools::TITLE, &help);
+
     if (response.clicked() || invoked)
         && let Ok(source) = source
     {
@@ -697,6 +719,7 @@ fn helix_offer(
     actions: &mut Vec<Action>,
 ) {
     let source = &context.offers.helix;
+
     for (command, kind) in [
         (Command::Helix, HelixKind::Helix),
         (Command::FlatSpiral, HelixKind::FlatSpiral),
@@ -716,6 +739,7 @@ fn coil_offer(
     actions: &mut Vec<Action>,
 ) {
     let source = &context.offers.coil;
+
     if commands.invoke(Command::Coil, source)
         && let Ok(source) = source
     {
@@ -730,6 +754,7 @@ fn pipe_offer(
     actions: &mut Vec<Action>,
 ) {
     let source = &context.offers.pipe;
+
     if commands.invoke(Command::Pipe, source)
         && let Ok(source) = source
     {
@@ -744,6 +769,7 @@ fn loft_offer(
     actions: &mut Vec<Action>,
 ) {
     let source = &context.offers.loft;
+
     if commands.invoke(Command::Loft, source)
         && let Ok(source) = source
     {
@@ -758,6 +784,7 @@ fn rib_offer(
     actions: &mut Vec<Action>,
 ) {
     let source = &context.offers.rib;
+
     if commands.invoke(Command::Rib, source) {
         actions.extend(rib_tools::create_actions(model, source));
     }
@@ -770,6 +797,7 @@ fn thread_offer(
     actions: &mut Vec<Action>,
 ) {
     let source = &context.offers.thread;
+
     if commands.invoke(Command::Thread, source)
         && let Ok(source) = source
     {
@@ -789,6 +817,7 @@ fn blend_buttons(
     actions: &mut Vec<Action>,
 ) {
     let source = &context.offers.blend;
+
     for kind in blend_tools::KINDS {
         let command = match kind {
             BlendKind::Fillet => Command::Fillet,
@@ -818,6 +847,7 @@ fn blend_buttons(
         };
 
         let response = tool(ui, commands, command, kind.title(), &help);
+
         if (response.clicked() || invoked)
             && let Ok(source) = source
         {
@@ -897,6 +927,7 @@ fn datum_buttons(
         }),
     };
     let response = tool(ui, commands, Command::DatumPoint, POINT_LABEL, &help);
+
     if (response.clicked() || invoked)
         && let Ok(point) = point
     {
@@ -911,6 +942,7 @@ fn coordinate_system_offer(
     actions: &mut Vec<Action>,
 ) {
     let frame = &context.offers.coordinate_system;
+
     if commands.invoke(Command::CoordinateSystem, frame)
         && let Ok(frame) = frame
     {
@@ -924,6 +956,7 @@ fn image_offer(
     actions: &mut Vec<Action>,
 ) {
     let target = &context.offers.reference_image;
+
     if commands.invoke(Command::InsertImage, target)
         && let Ok(target) = target
     {
@@ -962,6 +995,7 @@ fn shell_button(
         }),
     };
     let response = tool(ui, commands, Command::Shell, shell_tools::TITLE, &help);
+
     if (response.clicked() || invoked)
         && let Ok(source) = source
     {
@@ -991,6 +1025,7 @@ fn sweep_button(
         }),
     };
     let response = tool(ui, commands, Command::Sweep, sweep_tools::TITLE, &help);
+
     if (response.clicked() || invoked)
         && let Ok(source) = source
     {
@@ -1005,6 +1040,7 @@ fn offset_face_offer(
     actions: &mut Vec<Action>,
 ) {
     let source = &context.offers.offset_face;
+
     if commands.invoke(Command::OffsetFace, source)
         && let Ok(source) = source
     {
@@ -1024,6 +1060,7 @@ fn draft_offer(
     actions: &mut Vec<Action>,
 ) {
     let source = &context.offers.draft;
+
     if commands.invoke(Command::Draft, source)
         && let Ok(source) = source
     {
@@ -1043,6 +1080,7 @@ fn replace_face_offer(
     actions: &mut Vec<Action>,
 ) {
     let source = &context.offers.replace_face;
+
     if commands.invoke(Command::ReplaceFace, source)
         && let Ok(source) = source
     {
@@ -1061,6 +1099,7 @@ fn move_face_offer(
     actions: &mut Vec<Action>,
 ) {
     let source = &context.offers.move_face;
+
     if commands.invoke(Command::MoveFace, source)
         && let Ok(source) = source
     {
@@ -1080,6 +1119,7 @@ fn emboss_offer(
     actions: &mut Vec<Action>,
 ) {
     let source = &context.offers.emboss;
+
     if commands.invoke(Command::Emboss, source)
         && let Ok(source) = source
     {
@@ -1099,6 +1139,7 @@ fn delete_face_offer(
     actions: &mut Vec<Action>,
 ) {
     let source = &context.offers.delete_face;
+
     if commands.invoke(Command::DeleteFace, source)
         && let Ok(source) = source
     {
@@ -1117,6 +1158,7 @@ fn split_face_offer(
     actions: &mut Vec<Action>,
 ) {
     let source = &context.offers.split_face;
+
     if commands.invoke(Command::SplitFace, source)
         && let Ok(source) = source
     {
@@ -1135,6 +1177,7 @@ fn primitive_offers(
     actions: &mut Vec<Action>,
 ) {
     let source = &context.offers.primitive;
+
     for kind in PrimitiveKind::ALL {
         if commands.invoke(primitive_tools::command(kind), source)
             && let Ok(source) = source
@@ -1159,13 +1202,16 @@ fn move_button(
             let hover = move_tools::image_hover(model.document(), image);
             Ok(commands.with_keys(Command::Move, &hover))
         }
+
         Ok(move_tools::MoveStart::Bodies(chosen)) if !chosen.also.is_empty() => {
             let hover = move_tools::bodies_hover(chosen);
             Ok(commands.with_keys(Command::Move, &hover))
         }
+
         Ok(move_tools::MoveStart::Bodies(_)) => {
             Ok(commands.with_keys(Command::Move, move_tools::DESCRIPTION))
         }
+
         Err(reason) => Err(Blocked::ToFix {
             what: move_tools::DESCRIPTION.to_owned(),
             reason,
@@ -1200,16 +1246,20 @@ fn mirror_button(
             let hover = mirror_tools::features_hover(model.document(), chosen);
             Ok(commands.with_keys(Command::Mirror, &hover))
         }
+
         Ok(MirrorStart::Source(chosen)) if !chosen.also.is_empty() => {
             let hover = mirror_tools::bodies_hover(model.document(), chosen);
             Ok(commands.with_keys(Command::Mirror, &hover))
         }
+
         Ok(MirrorStart::Source(_)) => {
             Ok(commands.with_keys(Command::Mirror, mirror_tools::DESCRIPTION))
         }
+
         Ok(MirrorStart::ChooseBodies) => {
             Ok(commands.with_keys(Command::Mirror, mirror_tools::CHOOSE_BODIES_HOVER))
         }
+
         Err(reason) => Err(Blocked::ToFix {
             what: mirror_tools::DESCRIPTION.to_owned(),
             reason,
@@ -1248,6 +1298,7 @@ fn mirror_button(
     }
 
     let mate_angle = &context.offers.mate_angle;
+
     if commands.invoke(Command::MateAngle, mate_angle)
         && let Ok(mate) = mate_angle
     {
@@ -1272,6 +1323,7 @@ fn scale_button(
         }),
     };
     let response = tool(ui, commands, Command::Scale, scale_tools::TITLE, &help);
+
     if (response.clicked() || invoked)
         && let Ok(body) = body
     {
@@ -1280,6 +1332,7 @@ fn scale_button(
         if let Some(feature) = solid_tools::opened_solid(&created) {
             field::ask_focus(ui.ctx(), scale_panel::factor_field_id(feature));
         }
+
         actions.extend(created);
     }
 }
@@ -1300,6 +1353,7 @@ fn combine_button(
         if ribbon::explained(ui.add(button), combine_tools::TITLE, &help).clicked() || invoked {
             actions.push(Action::Editing(EditingCommand::CancelCombine));
         }
+
         return;
     }
 
@@ -1313,6 +1367,7 @@ fn combine_button(
         }),
     };
     let response = tool(ui, commands, Command::Combine, combine_tools::TITLE, &help);
+
     if (response.clicked() || invoked)
         && let Ok(start) = start
     {
@@ -1340,13 +1395,16 @@ fn pattern_buttons(
                     (Shape::Linear, Some(axis)) => {
                         format!("Repeat {subject} along {}", describe_axis(document, axis))
                     }
+
                     (Shape::Linear, None) => format!(
                         "Repeat {subject} along the X axis, or along an edge or axis you select \
                          first"
                     ),
+
                     (Shape::Circular, Some(axis)) => {
                         format!("Repeat {subject} around {}", describe_axis(document, axis))
                     }
+
                     (Shape::Circular, None) => format!(
                         "Repeat {subject} around an axis, straight edge or round face: select one \
                          first, or click it once the pattern opens"
@@ -1355,12 +1413,14 @@ fn pattern_buttons(
                         "Repeat {subject} around the Z axis, or around an axis or round face you \
                          select first"
                     ),
+
                     (Shape::Curve | Shape::Points, Some(axis)) => {
                         format!("Repeat {subject} about {}", describe_axis(document, axis))
                     }
                 };
                 Ok(commands.with_keys(command, &hover))
             }
+
             Err(reason) => Err(Blocked::ToFix {
                 what: shape.description().to_owned(),
                 reason,
@@ -1368,12 +1428,14 @@ fn pattern_buttons(
         };
 
         let response = tool(ui, commands, command, shape.title(), &help);
+
         if (response.clicked() || invoked)
             && let Ok(source) = source
         {
             actions.extend(pattern_tools::create_actions(model, shape, source));
         }
     }
+
     for (shape, source) in [
         (Shape::Curve, &context.offers.curve_pattern),
         (Shape::Points, &context.offers.point_pattern),
@@ -1406,6 +1468,7 @@ fn history_buttons(
             "Nothing to redo",
         ),
     ];
+
     for (label, command, action, idle) in buttons {
         let invoked = commands.invoke(command, &label.ok_or(idle));
         let verb = command.title();
@@ -1415,6 +1478,7 @@ fn history_buttons(
         };
 
         let response = tool(ui, commands, command, &verb, &help);
+
         if response.clicked() || invoked {
             actions.push(action);
         }

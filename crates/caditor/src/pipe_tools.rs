@@ -71,6 +71,7 @@ pub fn source(
             {
                 curves.push((feature, entity));
             }
+
             Pickable::Edge { body, edge } => edges.push((body, edge)),
             _ => {}
         }
@@ -84,6 +85,7 @@ pub fn source(
             None => path_from_rows(document, rows)?,
         },
         (Some(_), Some(_)) => return Err(SweepError::CurvesAndEdges.into()),
+
         (Some((sketch, _)), None) => {
             if curves.iter().any(|(other, _)| other != sketch) {
                 return Err(SweepError::SeveralSketches.into());
@@ -93,6 +95,7 @@ pub fn source(
                 curves: curves.iter().map(|(_, curve)| *curve).collect(),
             }
         }
+
         (None, Some((body, _))) => {
             if edges.iter().any(|(other, _)| other != body) {
                 return Err(SweepError::PathEdgesOfSeveralBodies.into());
@@ -190,6 +193,7 @@ pub fn create_actions(model: &Model, start: &PipeStart) -> Vec<Action> {
             }
             actions
         }
+
         Err(reason) => vec![queued::refused(Command::Pipe, TITLE, &reason)],
     }
 }

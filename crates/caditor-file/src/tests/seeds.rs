@@ -430,6 +430,7 @@ fn model_seeds_load_cleanly_with_every_version() {
         let history = binary::history(&bytes);
 
         assert!(history.versions.len() >= 3, "{}", path.display());
+
         for version in &history.versions {
             assert!(version.available, "{}", path.display());
 
@@ -441,6 +442,7 @@ fn model_seeds_load_cleanly_with_every_version() {
 #[test]
 fn model_and_journal_seeds_are_written_in_format_one() {
     let header = |magic: &[u8]| [magic, &1_u32.to_le_bytes()].concat();
+
     for (kind, magic) in [("model", MODEL_MAGIC), ("journal", JOURNAL_MAGIC)] {
         for (path, bytes) in seeds_in(kind) {
             assert_eq!(
@@ -490,12 +492,14 @@ fn step_dxf_and_svg_seeds_import() {
 
         assert!(!import.bodies.is_empty(), "{}", path.display());
     }
+
     for (path, bytes) in seeds_in("dxf") {
         let drawing =
             parse_dxf(&bytes).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
 
         assert!(!drawing.curves.is_empty(), "{}", path.display());
     }
+
     for (path, bytes) in imported_seeds_in("svg") {
         let drawing = parse_svg(
             &bytes,

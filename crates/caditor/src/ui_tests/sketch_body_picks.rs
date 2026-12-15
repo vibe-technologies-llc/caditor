@@ -33,6 +33,7 @@ fn plate_and_point(harness: &mut Harness) -> (FeatureId, EntityId) {
 
 fn rest_pointer(harness: &mut Harness) {
     let delay_frames = (HOVER_DELAY / FRAME_SECONDS).ceil() as usize + 1;
+
     for _ in 0..delay_frames {
         harness.frame();
     }
@@ -61,9 +62,11 @@ fn highlight_until(harness: &mut Harness, wanted: impl Fn(Pickable) -> bool) -> 
         {
             return highlight;
         }
+
         harness.key(Key::N, Modifiers::NONE);
         harness.frame();
     }
+
     panic!("the highlight keys never reached what was wanted");
 }
 
@@ -252,6 +255,7 @@ fn a_body_corner_selected_with_a_point_takes_the_coincident_tool_projecting_it_o
     harness
         .events
         .push(Event::ModifiersChanged(Modifiers::SHIFT));
+
     for pressed in [true, false] {
         harness.events.push(Event::PointerButton {
             pos: position,
@@ -261,6 +265,7 @@ fn a_body_corner_selected_with_a_point_takes_the_coincident_tool_projecting_it_o
         });
         harness.frame();
     }
+
     harness
         .events
         .push(Event::ModifiersChanged(Modifiers::NONE));

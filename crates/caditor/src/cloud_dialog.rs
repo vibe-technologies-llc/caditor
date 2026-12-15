@@ -152,7 +152,9 @@ pub fn dialog(ctx: &egui::Context, view: &DialogView<'_>, state: &mut CloudDialo
                     });
                     ui.add_space(SPACE_L);
                 }
+
                 accounts(ui, view, &mut outcomes);
+
                 for service in Service::ALL {
                     if let Some(linked) = view.cloud.linked(service) {
                         ui.add_space(SPACE_L);
@@ -169,6 +171,7 @@ pub fn dialog(ctx: &egui::Context, view: &DialogView<'_>, state: &mut CloudDialo
                         );
                     }
                 }
+
                 ui.add_space(SPACE_L);
                 downloads(ui, &view.cloud.downloads, &mut outcomes);
                 ui.add_space(SPACE_L);
@@ -206,12 +209,14 @@ pub fn dialog(ctx: &egui::Context, view: &DialogView<'_>, state: &mut CloudDialo
     let closing = response.should_close();
 
     outcomes.extend(response.inner);
+
     if outcomes
         .iter()
         .any(|outcome| matches!(outcome, Outcome::File(FileCommand::SendToCloud(_))))
     {
         state.choosing = Choosing::Nothing;
     }
+
     if closing {
         outcomes.push(Outcome::Close);
     }
@@ -221,6 +226,7 @@ pub fn dialog(ctx: &egui::Context, view: &DialogView<'_>, state: &mut CloudDialo
 fn accounts(ui: &mut Ui, view: &DialogView<'_>, outcomes: &mut Vec<Outcome>) {
     ui.label(widgets::section_title("Accounts"));
     ui.add_space(SPACE_S);
+
     for connection in view.cloud.connections() {
         let service = connection.service;
 
@@ -260,6 +266,7 @@ fn account_buttons(
                     service.company()
                 ));
             let reason = allowed.err().map(|refusal| refusal.to_string());
+
             if response
                 .on_disabled_hover_text(reason.unwrap_or_default())
                 .clicked()
@@ -267,21 +274,25 @@ fn account_buttons(
                 outcomes.push(Outcome::Cloud(CloudCommand::SignIn(service)));
             }
         }
+
         Link::SigningIn(_) => {
             if ui.add(widgets::button(CANCEL_SIGN_IN)).clicked() {
                 outcomes.push(Outcome::Cloud(CloudCommand::CancelSignIn(service)));
             }
         }
+
         Link::Linked(_) => {
             if ui.add(widgets::button(SIGN_OUT)).clicked() {
                 outcomes.push(Outcome::Cloud(CloudCommand::SignOut(service)));
             }
 
             let refresh = widgets::small_button(ui, icons::command(Command::CloudRefresh), REFRESH);
+
             if ui.add(refresh).clicked() {
                 outcomes.push(Outcome::Cloud(CloudCommand::Refresh(service)));
             }
         }
+
         Link::Off | Link::Starting => {}
     }
 }
@@ -299,13 +310,16 @@ fn account_details(
             Load::Ready(account) => {
                 ui.label(widgets::muted(format!("Signed in as {}", account.name), ui));
             }
+
             Load::Failed(failure) => {
                 ui.label(widgets::muted(failure.to_string(), ui));
             }
+
             Load::Idle | Load::Loading => {
                 widgets::progress("Reading your account…").show(ui);
             }
         },
+
         Link::SigningIn(signing) => {
             ui.add(Label::new(widgets::muted(
                 format!(
@@ -314,13 +328,16 @@ fn account_details(
                 ),
                 ui,
             )));
+
             if let Some(url) = &signing.url {
                 let copy = widgets::small_button(ui, icons::COPY, "Copy the sign-in link");
+
                 if ui.add(copy).clicked() {
                     ui.ctx().copy_text(url.clone());
                 }
             }
         }
+
         Link::SignedOut => {
             if let Some(failure) = &connection.last_failure {
                 ui.add(Label::new(widgets::muted(
@@ -337,20 +354,24 @@ fn account_details(
                     ui,
                 )));
             }
+
             if let Err(refusal @ Refusal::NoClientId(_)) = cloud.can_sign_in(service) {
                 widgets::callout(ui, Tone::Warning, |ui| {
                     ui.add(Label::new(refusal.to_string()).wrap());
 
                     let open = widgets::small_button(ui, icons::GENERAL, OPEN_PREFERENCES);
+
                     if ui.add(open).clicked() {
                         outcomes.push(Outcome::Preferences);
                     }
                 });
             }
         }
+
         Link::Starting => {
             widgets::progress("Checking the saved sign-in…").show(ui);
         }
+
         Link::Off => {}
     }
 }
@@ -369,10 +390,12 @@ fn projects(
         service.project_name()
     )));
     ui.add_space(SPACE_S);
+
     if let Some(command) = cloud_parts::import_status(ui, service, linked) {
         outcomes.push(Outcome::Cloud(command));
         ui.add_space(SPACE_S);
     }
+
     if let Some(destination) = view
         .sending
         .preparing
@@ -390,28 +413,36 @@ fn projects(
         if stop {
             outcomes.push(Outcome::File(FileCommand::Export(ExportCommand::Cancel)));
         }
+
         ui.add_space(SPACE_S);
     }
+
     match cloud_parts::send_status(ui, service, linked) {
         Some(SendChoice::Cloud(command)) => outcomes.push(Outcome::Cloud(command)),
+
         Some(SendChoice::Again(destination)) => {
             outcomes.push(Outcome::File(FileCommand::SendToCloud(destination)));
         }
+
         None => {}
     }
+
     if linked.sending.is_some() {
         ui.add_space(SPACE_S);
     }
+
     if let Some(command) = cloud_parts::unopened_status(ui, service, linked) {
         outcomes.push(Outcome::Cloud(command));
         ui.add_space(SPACE_S);
     }
+
     hub_row(ui, service, linked, outcomes);
     ui.add_space(SPACE_S);
     match &linked.projects {
         Load::Idle | Load::Loading => {
             widgets::progress("Loading your projects…").show(ui);
         }
+
         Load::Failed(failure) => {
             if cloud_parts::failure_callout(
                 ui,
@@ -422,12 +453,14 @@ fn projects(
                 outcomes.push(Outcome::Cloud(CloudCommand::Refresh(service)));
             }
         }
+
         Load::Ready(projects) if projects.is_empty() => {
             ui.label(widgets::muted(
                 format!("No {}s to list yet.", service.project_name()),
                 ui,
             ));
         }
+
         Load::Ready(projects) => {
             ui.horizontal_top(|ui| {
                 ui.vertical(|ui| {
@@ -474,6 +507,7 @@ fn hub_row(ui: &mut Ui, service: Service, linked: &Linked, outcomes: &mut Vec<Ou
             .show(ui, |ui| {
                 for workspace in workspaces {
                     let chosen = linked.workspace.as_ref() == Some(&workspace.id);
+
                     if widgets::menu_option(ui, chosen, &workspace.name).clicked() && !chosen {
                         outcomes.push(Outcome::Cloud(CloudCommand::ChooseWorkspace(
                             service,
@@ -501,10 +535,12 @@ fn project_list(ui: &mut Ui, projects: &[Project], state: &mut Browser) {
         .show(ui, |ui| {
             for project in projects {
                 let chosen = state.project.as_ref() == Some(&project.id);
+
                 if widgets::menu_option(ui, chosen, &project.name).clicked() {
                     state.choose(project.id.clone());
                 }
             }
+
             widgets::follow_keyboard_focus(ui);
         });
 }
@@ -549,6 +585,7 @@ fn contents(
         Load::Idle | Load::Loading => {
             widgets::progress("Loading designs…").show(ui);
         }
+
         Load::Failed(failure) => {
             if cloud_parts::failure_callout(
                 ui,
@@ -559,6 +596,7 @@ fn contents(
                 outcomes.push(Outcome::Cloud(reload));
             }
         }
+
         Load::Ready(folder) => {
             let folder_name = state
                 .trail
@@ -584,11 +622,13 @@ fn contents(
                     {
                         ui.label(widgets::muted("Nothing to import in this folder.", ui));
                     }
+
                     for entry in &folder.folders {
                         let tokens = appearance::tokens(ui);
 
                         ui.horizontal(|ui| {
                             widgets::icon_label(ui, icons::FEATURE_GROUP, tokens.text_muted);
+
                             if widgets::link(ui, &entry.name, None).clicked() {
                                 state.trail.push(Crumb {
                                     reference: entry.reference.clone(),
@@ -597,6 +637,7 @@ fn contents(
                             }
                         });
                     }
+
                     for design in &folder.designs {
                         design_row(
                             ui,
@@ -608,9 +649,11 @@ fn contents(
                             outcomes,
                         );
                     }
+
                     for upload in &folder.uploads {
                         upload_row(ui, view, service, linked, upload, outcomes);
                     }
+
                     widgets::follow_keyboard_focus(ui);
                 });
         }
@@ -635,9 +678,11 @@ fn send_row(
                                  workspace or one of its branches"
                 .to_owned(),
         }),
+
         (_, true, _) => {
             Some("Another model is being sent; wait for it or cancel it first".to_owned())
         }
+
         (_, _, Err(refusal)) => Some(format!("{refusal}.")),
         _ => None,
     };
@@ -665,12 +710,14 @@ fn send_row(
         {
             how = Some(SendAs::File);
         }
+
         if service == Service::Fusion {
             let response = if choosing == Choosing::ToOpen {
                 ui.add_enabled(enabled, widgets::primary_button(ui, SEND_AND_OPEN))
             } else {
                 ui.add_enabled(enabled, widgets::button(SEND_AND_OPEN))
             };
+
             if response
                 .on_hover_text(format!(
                     "Export the bodies chosen for export as STEP, add “{}” to this folder of \
@@ -685,6 +732,7 @@ fn send_row(
                 after = AfterSend::OpenOnTheWeb;
             }
         }
+
         if service.sends_part_studios()
             && ui
                 .add_enabled(enabled, widgets::button(SEND_AS_PART_STUDIO))
@@ -699,6 +747,7 @@ fn send_row(
             how = Some(SendAs::PartStudio);
         }
     });
+
     if let Some(how) = how
         && let Some(place) = &folder.place
     {
@@ -710,6 +759,7 @@ fn send_row(
             after,
         })));
     }
+
     if service == Service::Fusion
         && let Some(remembered) = linked.remembered_destination()
     {
@@ -721,6 +771,7 @@ fn send_row(
             ui,
         ));
     }
+
     ui.add_space(SPACE_S);
 }
 
@@ -745,6 +796,7 @@ fn breadcrumbs(ui: &mut Ui, project: &Project, state: &mut Browser) {
                 jump = Some(index + 1);
             }
         }
+
         if let Some(keep) = jump {
             state.trail.truncate(keep);
         }
@@ -789,6 +841,7 @@ fn upload_row(
                 .on_disabled_hover_text(
                     "Another import is running; wait for it or cancel it first",
                 );
+
             if response.clicked() {
                 outcomes.push(Outcome::Cloud(CloudCommand::ImportUpload(
                     service,
@@ -840,6 +893,7 @@ fn design_row(
                     design.clone(),
                 )));
             }
+
             if service.has_design_versions() {
                 let shown = expanded.versions.contains(&design.id);
                 let toggle = widgets::small_button(ui, icons::DESIGN_VERSIONS, VERSIONS);
@@ -847,6 +901,7 @@ fn design_row(
                     "Choose which saved version of “{}” to import",
                     design.name
                 ));
+
                 if toggle.clicked() {
                     if shown {
                         expanded.versions.remove(&design.id);
@@ -859,12 +914,14 @@ fn design_row(
                     }
                 }
             }
+
             if design.has_parts {
                 let shown = expanded.parts.contains(&design.id);
                 let toggle = widgets::small_button(ui, icons::DESIGN_PARTS, PARTS);
                 let toggle = ui
                     .add(toggle)
                     .on_hover_text(format!("Choose which part of “{}” to import", design.name));
+
                 if toggle.clicked() {
                     if shown {
                         expanded.parts.remove(&design.id);
@@ -879,11 +936,13 @@ fn design_row(
             }
         },
     );
+
     if expanded.versions.contains(&design.id) {
         ui.indent(("versions", design.id.as_str()), |ui| {
             version_rows(ui, view, service, linked, design, outcomes);
         });
     }
+
     if expanded.parts.contains(&design.id) {
         ui.indent(("parts", design.id.as_str()), |ui| {
             part_rows(ui, service, linked, design, outcomes);
@@ -902,6 +961,7 @@ fn part_rows(
         Load::Idle | Load::Loading => {
             widgets::progress("Loading parts…").show(ui);
         }
+
         Load::Failed(failure) => {
             if cloud_parts::failure_callout(ui, Tone::Warning, "Could not list the parts.", failure)
             {
@@ -911,9 +971,11 @@ fn part_rows(
                 )));
             }
         }
+
         Load::Ready(parts) if parts.is_empty() => {
             ui.label(widgets::muted("This design has no parts.", ui));
         }
+
         Load::Ready(parts) => {
             for part in parts {
                 Sides::new().shrink_left().show(
@@ -934,6 +996,7 @@ fn part_rows(
                             .on_disabled_hover_text(
                                 "Another design is being imported; wait for it or cancel it first",
                             );
+
                         if response.clicked() {
                             outcomes.push(Outcome::Cloud(CloudCommand::ImportPart(
                                 service,
@@ -960,6 +1023,7 @@ fn version_rows(
         Load::Idle | Load::Loading => {
             widgets::progress("Loading versions…").show(ui);
         }
+
         Load::Failed(failure) => {
             if cloud_parts::failure_callout(
                 ui,
@@ -973,18 +1037,22 @@ fn version_rows(
                 )));
             }
         }
+
         Load::Ready(versions) if versions.is_empty() => {
             ui.label(widgets::muted("This design has no saved versions.", ui));
         }
+
         Load::Ready(versions) => {
             for (index, version) in versions.iter().enumerate() {
                 Sides::new().shrink_left().show(
                     ui,
                     |ui| {
                         ui.add(Label::new(format!("Version {}", version.number)).truncate());
+
                         if index == 0 {
                             ui.label(widgets::muted(NEWEST_VERSION, ui));
                         }
+
                         ui.label(widgets::muted(
                             cloud_parts::modified_text(version.modified, view.now),
                             ui,
@@ -1003,6 +1071,7 @@ fn version_rows(
                             .on_disabled_hover_text(
                                 "Another design is being imported; wait for it or cancel it first",
                             );
+
                         if response.clicked() {
                             outcomes.push(Outcome::Cloud(CloudCommand::ImportVersion(
                                 service,
@@ -1035,6 +1104,7 @@ fn downloads(ui: &mut Ui, downloads: &Downloads, outcomes: &mut Vec<Outcome>) {
 
     let summary = match downloads.usage {
         Some(usage) if usage.designs == 0 => "No design is kept yet.".to_owned(),
+
         Some(usage) => {
             let plural = if usage.designs == 1 {
                 "design"
@@ -1047,6 +1117,7 @@ fn downloads(ui: &mut Ui, downloads: &Downloads, outcomes: &mut Vec<Outcome>) {
                 cloud_parts::size_text(usage.bytes)
             )
         }
+
         None => "Counting…".to_owned(),
     };
 
@@ -1069,6 +1140,7 @@ fn downloads(ui: &mut Ui, downloads: &Downloads, outcomes: &mut Vec<Outcome>) {
         .add_enabled(!empty && !downloads.measuring, clear)
         .on_hover_text("Delete the kept STEP files; models already imported keep their bodies")
         .on_disabled_hover_text("No design is kept");
+
     if response.clicked() {
         outcomes.push(Outcome::Cloud(CloudCommand::ClearDownloads));
     }
@@ -1079,6 +1151,7 @@ fn settings(ui: &mut Ui, preferences: &CloudPreferences, outcomes: &mut Vec<Outc
     ui.add_space(SPACE_M - SPACE_S);
 
     let mut on_home = preferences.on_home;
+
     if widgets::checkbox(ui, &mut on_home, SHOW_ON_HOME)
         .on_hover_text("Off keeps cloud projects to this window and the palette")
         .changed()

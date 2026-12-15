@@ -135,6 +135,7 @@ fn assert_clear_of_the_window_controls(harness: &Harness, title: &str, footer: &
         text_rect(harness, title).min.y >= controls,
         "{title} under the controls"
     );
+
     for label in footer {
         assert!(harness.fully_shown(label), "{label} is not fully shown");
         assert!(text_rect(harness, label).max.y <= screen.max.y);
@@ -294,6 +295,7 @@ fn the_export_dialog_keeps_its_buttons_on_screen_with_every_choice_at_the_larges
 
         harness.perform(Action::Apply(added));
     }
+
     harness.settle();
     harness.command(FileCommand::Export(ExportCommand::Show));
     harness.command(FileCommand::Export(ExportCommand::SetEveryConfiguration(
@@ -478,6 +480,7 @@ fn parameter_names_of_normal_length_show_whole_from_75_to_200_percent() {
         assert!(panel.width() < wide.width());
 
         harness.read_screen();
+
         for name in ["leg", "width", "thickness", "hole"] {
             let field = name_field(&harness, name);
             let text = text_rect(&harness, name);
@@ -503,10 +506,12 @@ fn a_parameter_name_longer_than_its_column_ends_in_an_ellipsis_and_shows_whole_o
 
     harness.events.push(Event::PointerMoved(panel.center()));
     harness.frame();
+
     for _ in 0..super::WHEEL_TRIES {
         if harness.fully_shown(ELLIPSIS) && harness.shows(LONG_NAME) {
             break;
         }
+
         harness.events.push(Event::MouseWheel {
             source: egui::MouseWheelSource::Unknown,
             unit: egui::MouseWheelUnit::Point,
@@ -526,6 +531,7 @@ fn a_parameter_name_longer_than_its_column_ends_in_an_ellipsis_and_shows_whole_o
         field.min.x + 4.0,
         field.center().y,
     )));
+
     for _ in 0..super::TOOLTIP_FRAMES {
         harness.frame();
     }

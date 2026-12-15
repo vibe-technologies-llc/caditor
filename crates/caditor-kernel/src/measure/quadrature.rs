@@ -180,6 +180,7 @@ fn estimate(
             add(&mut kronrod, &values, kronrod_weight);
             add(&mut gauss, &values, gauss_weight);
             add(&mut magnitude, &values.map(f64::abs), kronrod_weight);
+
             for ((low, high), value) in least.iter_mut().zip(most.iter_mut()).zip(values) {
                 *low = -larger(-*low, -value);
                 *high = larger(*high, value);
@@ -187,6 +188,7 @@ fn estimate(
         };
 
         take(integrand(middle + half * node));
+
         if *node != 0.0 {
             take(integrand(middle - half * node));
         }
@@ -255,6 +257,7 @@ pub(crate) fn integrate_by(
                 converged: false,
             };
         }
+
         for (peak, magnitude) in peak_density.iter_mut().zip(&found.magnitude) {
             *peak = peak.max(magnitude / piece.length());
         }
@@ -272,6 +275,7 @@ pub(crate) fn integrate_by(
                 pending.push((low, depth + 1));
                 pending.push((high, depth + 1));
             }
+
             _ => {
                 converged &= accepted;
                 add(&mut values, &found.kronrod, 1.0);
@@ -341,6 +345,7 @@ pub(crate) fn gauss_legendre(count: usize) -> Vec<(f64, f64)> {
                 let step = value / slope;
 
                 node -= step;
+
                 if step.abs() <= NODE_STEP {
                     break;
                 }

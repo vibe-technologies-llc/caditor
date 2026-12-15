@@ -85,6 +85,7 @@ impl TangentCircling {
         if let Some(pointer) = pointer {
             self.pointer = Some(pointer.sketch);
         }
+
         self.hover = pointer.and_then(|pointer| curve_under(sketch, screen, pointer));
         self.circle = self.candidate().map(|(curves, radius)| {
             let found = sketch.tangent_circle_near(&curves, radius, self.pointer);
@@ -94,6 +95,7 @@ impl TangentCircling {
 
     pub fn leave(&mut self) {
         self.hover = None;
+
         if self.picked.len() < 2 {
             self.circle = None;
         }
@@ -109,6 +111,7 @@ impl TangentCircling {
         if self.picked.len() != 2 {
             return None;
         }
+
         if let Some(Ok(radius)) = &self.radius {
             return Some((self.picked.clone(), Some(radius.value)));
         }
@@ -200,6 +203,7 @@ impl TangentCircling {
             self.circle = None;
             return Outcome::Nothing;
         }
+
         if self.picked.len() < 2 {
             self.picked.push(curve);
             return Outcome::Nothing;

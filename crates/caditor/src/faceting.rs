@@ -33,6 +33,7 @@ impl FacetLevel {
             {
                 kept
             }
+
             Some(_) | None => fitting,
         }
     }
@@ -115,6 +116,7 @@ mod tests {
             if level.is_some_and(|level| level != next) {
                 changes += 1;
             }
+
             level = Some(next);
         }
         changes

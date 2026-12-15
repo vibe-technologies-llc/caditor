@@ -140,9 +140,11 @@ impl<'b, 'a> Snapper<'b, 'a> {
                     .or_default()
                     .extend(samples.iter().copied());
             }
+
             if edge.faces.len() > MOST_FACES_AT_A_CORNER {
                 continue;
             }
+
             for pair in pairs(&edge.faces) {
                 let meeting = meetings.entry(pair).or_default();
 
@@ -150,6 +152,7 @@ impl<'b, 'a> Snapper<'b, 'a> {
                 meeting.along_edge = true;
             }
         }
+
         for (vertex, point) in &body.vertices {
             let Some(faces) = body.vertex_faces.get(vertex) else {
                 continue;
@@ -160,6 +163,7 @@ impl<'b, 'a> Snapper<'b, 'a> {
             }
 
             let faces: Vec<u64> = faces.iter().copied().collect();
+
             for pair in pairs(&faces) {
                 meetings.entry(pair).or_default().samples.push(*point);
             }
@@ -200,6 +204,7 @@ impl<'b, 'a> Snapper<'b, 'a> {
             if !meeting.along_edge {
                 continue;
             }
+
             for (face, partner) in [(*a, *b), (*b, *a)] {
                 let (Some(plane), Some(master)) = (
                     self.faces.get(&face).and_then(plane_of),
@@ -214,15 +219,18 @@ impl<'b, 'a> Snapper<'b, 'a> {
                     Some(Tangency::Met) => {
                         held.insert(face);
                     }
+
                     Some(Tangency::Apart(tangent)) if !snapped.contains_key(&face) => {
                         if let Some(moved) = self.move_of(face, &tangent) {
                             snapped.insert(face, (tangent, moved));
                         }
                     }
+
                     _ => {}
                 }
             }
         }
+
         snapped.retain(|face, _| !held.contains(face));
         snapped
     }
@@ -255,6 +263,7 @@ impl<'b, 'a> Snapper<'b, 'a> {
                 face.neighbours += 1;
                 face.tangent += usize::from(tangent);
             }
+
             if tangent && is_round(first_surface) && is_round(second_surface) {
                 pairs.push(RoundPair {
                     first: *first,
@@ -312,6 +321,7 @@ impl<'b, 'a> Snapper<'b, 'a> {
                         .fits_written_edges(second_move)
                         .then(rank(*first).cmp(&rank(*second)))
                 });
+
             if let Some((follower, snapped)) = chosen {
                 let master = if follower == pair.first {
                     pair.second
@@ -385,8 +395,10 @@ impl<'b, 'a> Snapper<'b, 'a> {
                 })
                 .fold(0.0, larger);
             let movable = self.move_of(*a, second).is_some() || self.move_of(*b, first).is_some();
+
             if gap > CLEAN && movable {
                 groups.join(*a, *b);
+
                 for (face, plane) in [(*a, first), (*b, second)] {
                     let misfit = misfits.entry(face).or_default();
 
@@ -408,6 +420,7 @@ impl<'b, 'a> Snapper<'b, 'a> {
             let Some(onto) = planes.get(&master) else {
                 continue;
             };
+
             for member in members
                 .iter()
                 .filter(|member| **member != master && !fixed.contains_key(member))
@@ -418,6 +431,7 @@ impl<'b, 'a> Snapper<'b, 'a> {
                 let Some(coplanar) = reframed(plane, onto.origin(), onto.normal()) else {
                     continue;
                 };
+
                 if let Some(moved) = self.move_of(*member, &coplanar) {
                     snapped.insert(*member, (coplanar, moved));
                 }
@@ -507,6 +521,7 @@ pub(crate) fn seam_through(
             }
             line.into()
         }
+
         Surface::Sphere(sphere) => {
             let middle = samples.get(samples.len() / 2)?;
             let frame = sphere.frame();
@@ -516,6 +531,7 @@ pub(crate) fn seam_through(
                 Plane::from_frame(sphere.center(), radial.cross(frame.normal()), radial)?;
             Circle::new(meridian, sphere.radius()).ok()?.into()
         }
+
         Surface::Torus(torus) => {
             let frame = torus.frame();
             let at = surface.project(from, None);
@@ -534,6 +550,7 @@ pub(crate) fn seam_through(
             };
             circle.ok()?.into()
         }
+
         _ => return None,
     };
     Some(seam)
@@ -632,12 +649,14 @@ fn candidates(written: &Surface, onto: &Surface, touch: Point3) -> Vec<Surface> 
         {
             found.push(grown);
         }
+
         if let Some(shifted) =
             RigidTransform::translation(gap).and_then(|shift| base.transformed(&shift).ok())
         {
             found.push(shifted);
         }
     }
+
     found.extend(aligned);
     found
 }
@@ -668,12 +687,15 @@ fn coaxial(written: &Surface, onto: &Surface) -> Option<Surface> {
             let foot = foot_on_axis(origin, onto_origin, onto_direction);
             RigidTransform::new(rotation, foot - rotation * origin)
         }
+
         (Centre::Axis(origin, direction), Centre::Point(centre)) => {
             RigidTransform::translation(centre - foot_on_axis(centre, origin, direction))
         }
+
         (Centre::Point(centre), Centre::Axis(onto_origin, onto_direction)) => {
             RigidTransform::translation(foot_on_axis(centre, onto_origin, onto_direction) - centre)
         }
+
         (Centre::Point(centre), Centre::Point(onto_centre)) => {
             RigidTransform::translation(onto_centre - centre)
         }
@@ -721,6 +743,7 @@ fn tangent_plane(plane: &Plane, master: &Surface, shared: &[Point3]) -> Option<T
         if tangent.signed_distance(on_master).abs() > CLEAN {
             return None;
         }
+
         gap = gap.max(plane.signed_distance(on_master).abs());
     }
     Some(if gap > CLEAN {

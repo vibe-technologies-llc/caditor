@@ -35,6 +35,7 @@ impl Evaluator for SlowPocket {
             if cancel.is_cancelled() {
                 return Err(Failure::Cancelled);
             }
+
             thread::yield_now();
         }
         ModelEvaluator.evaluate(feature, inputs, cancel)
@@ -129,6 +130,7 @@ fn shown_once(received: &Receiver<Evaluation>, wanted: impl Fn(&Evaluation) -> b
         let shown = received
             .recv_timeout(left)
             .expect("the evaluation wanted should be shown");
+
         if wanted(&shown) {
             return shown;
         }

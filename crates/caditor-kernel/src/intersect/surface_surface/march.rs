@@ -98,6 +98,7 @@ impl<'s, 'a> Arena<'s, 'a> {
         if self.apart.len() <= index {
             self.apart.resize(index + 1, None);
         }
+
         if let Some(slot) = self.apart.get_mut(index) {
             *slot = Some(apart);
         }
@@ -209,6 +210,7 @@ impl<'a> Tracer<'a> {
                     .seed_at(fallback)
                     .filter(|seed| seed.sine <= TOUCH_SINE || self.isolated_touch(seed).is_some()),
             };
+
             if seed.is_some() {
                 return seed;
             }
@@ -242,11 +244,13 @@ impl<'a> Tracer<'a> {
                 if column < GRID {
                     pairs.extend(node(row, column).zip(node(row, column + 1)));
                 }
+
                 if row < GRID {
                     pairs.extend(node(row, column).zip(node(row + 1, column)));
                 }
             }
         }
+
         for (&(start, low), &(end, high)) in pairs {
             if (low < 0.0) == (high < 0.0) {
                 continue;
@@ -267,6 +271,7 @@ impl<'a> Tracer<'a> {
             let point = a.surface().point_at(uv);
 
             let guess = [uv, other.project(point, Some(b.bounds().center()))];
+
             if let Some(seed) = refine_contact(self.surfaces(), guess, Constraint::Free)
                 .and_then(|contact| self.seed_at(contact))
             {
@@ -294,6 +299,7 @@ impl<'a> Tracer<'a> {
         while let Some((a, b, depth)) = pending.pop() {
             interrupt::check()?;
             visited += 1;
+
             if visited > MAX_SEED_PAIRS {
                 return Err(IntersectionError::TooComplex(MAX_SEED_PAIRS));
             }
@@ -342,6 +348,7 @@ impl<'a> Tracer<'a> {
                 {
                     seeds.push(seed);
                 }
+
                 continue;
             }
 
@@ -374,6 +381,7 @@ impl<'a> Tracer<'a> {
             if seed.sine > TOUCH_SEARCH_SINE || set_aside(&found, seed.contact.point) {
                 continue;
             }
+
             interrupt::check()?;
             found.extend(self.isolated_touch(seed));
         }
@@ -566,6 +574,7 @@ impl<'a> Tracer<'a> {
 
             let accepted = match on_plane {
                 Some(contact) => check(contact),
+
                 None if !boundary_tried && !self.inside(&ahead) => {
                     boundary_tried = true;
                     self.boundary_within(current, &ahead, direction, orientation)?
@@ -573,6 +582,7 @@ impl<'a> Tracer<'a> {
                             carried_on_plane(surfaces, guess, predicted, direction).and_then(check)
                         })
                 }
+
                 None => carried_on_plane(surfaces, guess, predicted, direction).and_then(check),
             };
 
@@ -582,6 +592,7 @@ impl<'a> Tracer<'a> {
                 *step = (h * growth).min(self.max_step);
                 return Ok(found);
             }
+
             *step *= 0.5;
         }
         Err(Stalled::Collapsed)
@@ -606,6 +617,7 @@ impl<'a> Tracer<'a> {
         if reach <= TOLERANCE {
             return Err(Stalled::Collapsed);
         }
+
         if moved.dot(direction) <= TOLERANCE {
             return Ok(None);
         }
@@ -822,6 +834,7 @@ impl<'a> Tracer<'a> {
             } else {
                 0.0
             };
+
             if best.is_none_or(|(known, _, _)| fraction < known) {
                 best = Some((fraction, coordinate, bound));
             }
@@ -913,6 +926,7 @@ impl<'a> Tracer<'a> {
             } else {
                 (bound - value) / velocity
             };
+
             if reach >= 0.0 && nearest.is_none_or(|(known, _, _)| reach < known) {
                 nearest = Some((reach, coordinate, bound));
             }
@@ -1074,6 +1088,7 @@ impl<'a> Tracer<'a> {
             };
             let next = match self.step(&current, tangent, &mut step, stop_sine) {
                 Ok(next) => next,
+
                 Err(Stalled::Tangent) => {
                     if let Some(touch) = self.touch_near(&current) {
                         end_at_touch(&mut contacts, touch);
@@ -1089,12 +1104,14 @@ impl<'a> Tracer<'a> {
                         stop_sine = FAR_STOP_SINE;
                         continue;
                     }
+
                     return Ok(Marched {
                         contacts,
                         closed: false,
                         tangent_end: true,
                     });
                 }
+
                 Err(Stalled::Collapsed) if self.at_pole(&current) => {
                     return Ok(Marched {
                         contacts,
@@ -1102,6 +1119,7 @@ impl<'a> Tracer<'a> {
                         tangent_end: false,
                     });
                 }
+
                 Err(Stalled::Collapsed) => {
                     if let Some(boundary) = self.boundary_ahead(&current, tangent) {
                         end_on_boundary(&mut contacts, boundary, tangent);
@@ -1134,6 +1152,7 @@ impl<'a> Tracer<'a> {
                     tangent_end: true,
                 });
             }
+
             if next.on_boundary {
                 end_on_boundary(&mut contacts, next.contact, tangent);
                 return Ok(Marched {
@@ -1142,6 +1161,7 @@ impl<'a> Tracer<'a> {
                     tangent_end: false,
                 });
             }
+
             if !self.inside(&next.contact) {
                 let boundary = self
                     .exit(&current, &next.contact)
@@ -1155,15 +1175,18 @@ impl<'a> Tracer<'a> {
                     step = 0.5 * jumped;
                     continue;
                 }
+
                 if let Some(boundary) = boundary {
                     end_on_boundary(&mut contacts, boundary, tangent);
                 }
+
                 return Ok(Marched {
                     contacts,
                     closed: false,
                     tangent_end: false,
                 });
             }
+
             if let Some(outside) = next.leaves_through {
                 if let Some(boundary) = self
                     .exit(&current, &outside)
@@ -1171,12 +1194,14 @@ impl<'a> Tracer<'a> {
                 {
                     end_on_boundary(&mut contacts, boundary, tangent);
                 }
+
                 return Ok(Marched {
                     contacts,
                     closed: false,
                     tangent_end: false,
                 });
             }
+
             if steps >= 3 && closes(seed, seed_tangent, &current, &next) {
                 contacts.push(*seed);
                 return Ok(Marched {
@@ -1196,8 +1221,10 @@ impl<'a> Tracer<'a> {
                     tangent_end: true,
                 });
             }
+
             contacts.push(next.contact);
             tangent = next.tangent;
+
             if merged {
                 return Ok(Marched {
                     contacts,
@@ -1230,9 +1257,11 @@ impl<'a> Tracer<'a> {
             point,
             tangent: true,
         }));
+
         if contacts.len() < 2 {
             return Ok(());
         }
+
         for half in halves_of_lobe(&contacts, closed) {
             self.add_curve(half, closed)?;
         }
@@ -1304,6 +1333,7 @@ fn joined(backward: Marched, forward: Marched) -> (Vec<Contact>, bool, Vec<Point
     {
         ends.push(first.point);
     }
+
     if forward.tangent_end
         && let Some(last) = forward.contacts.last()
     {
@@ -1326,6 +1356,7 @@ fn halves_of_lobe(contacts: &[Contact], closed: bool) -> Vec<&[Contact]> {
         (Some(before), Some(after)) if returns && !closed && contacts.len() >= 3 => {
             vec![before, after]
         }
+
         _ => vec![contacts],
     }
 }
@@ -1351,6 +1382,7 @@ fn end_on_boundary(contacts: &mut Vec<Contact>, boundary: Contact, tangent: Vect
     let ahead_of_last = contacts
         .last()
         .is_none_or(|last| !behind(last) && boundary.point.distance(last.point) > TOLERANCE);
+
     if ahead_of_last {
         contacts.push(boundary);
     }
@@ -1407,10 +1439,12 @@ pub(crate) fn intersect<'a>(
         if set_aside(&isolated, seed.contact.point) {
             continue;
         }
+
         if let Some(touch) = tracer.isolated_touch(&seed) {
             isolated.push(touch);
             continue;
         }
+
         if seed.sine > TOUCH_SINE
             && tracer.distance_to_branches(seed.contact.point) > ON_BRANCH
             && let Err(IntersectionError::Cancelled(interrupted)) = tracer.trace(&seed)
@@ -1425,13 +1459,16 @@ pub(crate) fn intersect<'a>(
         if set_aside(&isolated, seed.contact.point) {
             continue;
         }
+
         if seed.sine <= TOUCH_SINE {
             touches.push(*seed);
             continue;
         }
+
         if tracer.distance_to_branches(seed.contact.point) <= ON_BRANCH {
             continue;
         }
+
         tracer.trace(seed)?;
     }
 
@@ -1446,6 +1483,7 @@ pub(crate) fn intersect<'a>(
                 tangent: true,
             }),
     );
+
     for touch in touches {
         let point = touch.contact.point;
         let known = tracer
@@ -1457,12 +1495,15 @@ pub(crate) fn intersect<'a>(
         if known || tracer.distance_to_branches(point) <= ON_BRANCH {
             continue;
         }
+
         raw.points.push(RawPoint {
             point,
             tangent: true,
         });
     }
+
     raw.points.extend(tracer.points.iter().copied());
+
     for (curve, _) in tracer.curves {
         let Curve::Intersection(intersection) = &curve else {
             continue;
@@ -1576,6 +1617,7 @@ mod tests {
     fn crossed_cylinders_their_radii_apart_marched_touch_at_one_point() {
         let corner: Surface = Cylinder::new(Plane::XY, 12.0).unwrap().into();
         let corner_patch = around(&corner, (0.0, 3.0));
+
         for (height, gap) in [(1.5, 0.0), (1.5, 3e-7), (1.5, -3e-7), (2.2, 0.0)] {
             let axis = Plane::new(Point3::new(13.5 + gap, 0.0, height), -Vector3::Y).unwrap();
             let rolling: Surface = Cylinder::new(axis, 1.5).unwrap().into();

@@ -134,37 +134,47 @@ impl Target {
             Self::Pending(_) => "Stop here".to_owned(),
             Self::Point(EntityId::ORIGIN) => "Origin".to_owned(),
             Self::Midpoint(line) => format!("Midpoint of {}", sketch.entity_label(line)),
+
             Self::Quadrant { curve, side, .. } => {
                 format!("{} of {}", side.name(), sketch.entity_label(curve))
             }
+
             Self::AxisEnd { curve, end, .. } => {
                 let label = sketch.entity_label(curve);
                 match end {
                     EllipseEnd::Major => format!("End of the major axis of {label}"),
                     EllipseEnd::FarMajor => format!("Far end of the major axis of {label}"),
+
                     EllipseEnd::Minor | EllipseEnd::FarMinor => {
                         format!("End of the minor axis of {label}")
                     }
                 }
             }
+
             Self::Tangent(curve) => format!("Tangent to {}", sketch.entity_label(curve)),
+
             Self::Centre { outline, .. } => {
                 format!("Centre of the outline of {}", sketch.entity_label(outline))
             }
+
             Self::Centroid(outline) => {
                 format!("Centre of the outline of {}", sketch.entity_label(outline))
             }
+
             Self::Intersection(first, second) => format!(
                 "Crossing of {} and {}",
                 sketch.entity_label(first),
                 sketch.entity_label(second)
             ),
+
             Self::Point(entity) | Self::Curve(entity) => {
                 format!("On {}", sketch.entity_label(entity))
             }
+
             Self::Extension(line) => {
                 format!("On the extension of {}", sketch.entity_label(line))
             }
+
             Self::Body(_) => "On a body".to_owned(),
             Self::BodyMidway(..) => "Midway between two points of a body".to_owned(),
         }
@@ -466,6 +476,7 @@ pub fn resolve_inferring(
                     )
                 }),
             Accept::Points => None,
+
             Accept::OnCircle { center, radius } => {
                 nearest(crossings(sketch, &scope, center, radius), CURVE_TOLERANCE)
             }
@@ -540,11 +551,13 @@ pub fn held(
                     lookup.ignored,
                 ));
             }
+
             point_like.extend(quadrants(sketch, &scope));
             point_like.extend(axis_ends(sketch, &scope));
             curve_like.extend(extensions(sketch, lookup.extended, pointer.sketch));
             curve_like
         }
+
         Accept::Points => Vec::new(),
         Accept::OnCircle { center, radius } => crossings(sketch, &scope, center, radius),
     };
@@ -603,6 +616,7 @@ fn grid_crossing_on(
         Target::Curve(axis) if axis == EntityId::HORIZONTAL_AXIS => Point2::new(crossing.x, 0.0),
         Target::Curve(axis) if axis == EntityId::VERTICAL_AXIS => Point2::new(0.0, crossing.y),
         Target::Curve(curve) => closest_on(sketch, curve, sketch.entity(curve)?, crossing)?,
+
         Target::Extension(line) => {
             let (start, end) = sketch.line_endpoints(line)?;
 
@@ -614,6 +628,7 @@ fn grid_crossing_on(
             }
             start + along * ((crossing - start).dot(along) / length_squared)
         }
+
         Target::Pending(_)
         | Target::Point(_)
         | Target::Midpoint(_)
@@ -758,6 +773,7 @@ fn geometry(sketch: &Sketch, id: EntityId) -> Option<Geometry> {
     if id == EntityId::HORIZONTAL_AXIS {
         return Some(Geometry::Infinite(Point2::ZERO, Vector2::X));
     }
+
     if id == EntityId::VERTICAL_AXIS {
         return Some(Geometry::Infinite(Point2::ZERO, Vector2::Y));
     }
@@ -814,6 +830,7 @@ fn hits(first: Geometry, second: Geometry) -> Vec<Point2> {
                 .into_iter()
                 .collect()
         }
+
         (Some((through, along, bounded)), None, None, Some((center, radius, arc)))
         | (None, Some((through, along, bounded)), Some((center, radius, arc)), None) => {
             line_crossings(through, along, center, radius)
@@ -823,12 +840,14 @@ fn hits(first: Geometry, second: Geometry) -> Vec<Point2> {
                 .filter(|position| on_arc(arc, position))
                 .collect()
         }
+
         (None, None, Some((center, radius, arc)), Some((other, other_radius, other_arc))) => {
             circle_crossings(center, radius, other, other_radius)
                 .into_iter()
                 .filter(|position| on_arc(arc, position) && on_arc(other_arc, position))
                 .collect()
         }
+
         _ => Vec::new(),
     }
 }
@@ -902,14 +921,17 @@ fn middle(sketch: &Sketch, id: EntityId, entity: &Entity) -> Option<Point2> {
             let (start, end) = sketch.line_endpoints(id)?;
             Some(start.midpoint(end))
         }
+
         Entity::Arc { .. } => {
             let arc = sketch.arc(id)?;
             Some(arc.point_at(arc.start_angle + arc.sweep / 2.0))
         }
+
         Entity::EllipticalArc { .. } => {
             let ellipse = sketch.ellipse(id)?;
             Some(ellipse.point_at(ellipse.start + ellipse.sweep / 2.0))
         }
+
         Entity::Point(_)
         | Entity::Circle { .. }
         | Entity::Spline { .. }
@@ -1077,6 +1099,7 @@ pub fn position_of(
             corners: (first, second),
             ..
         } => Some(sketch.point(first)?.midpoint(sketch.point(second)?)),
+
         Target::Centroid(outline) => {
             let (lines, steps) = loop_through(sketch, outline)?;
 
@@ -1085,6 +1108,7 @@ pub fn position_of(
             }
             centroid(&lines, &steps)
         }
+
         Target::Pending(_)
         | Target::Curve(_)
         | Target::Extension(_)
@@ -1230,6 +1254,7 @@ fn circle_tangent_on(
 
         return (center.distance(foot) > MIN_TANGENT_RADIUS).then_some(foot);
     }
+
     if curve == EntityId::VERTICAL_AXIS {
         let foot = Point2::new(0.0, center.y);
 
@@ -1249,18 +1274,22 @@ fn circle_tangent_on(
             let foot = start + along * ((center - start).dot(along) / length_squared);
             (center.distance(foot) > MIN_TANGENT_RADIUS).then_some(foot)
         }
+
         Entity::Circle { .. } => {
             let (other, radius) = sketch.circle(curve)?;
             round_circle_tangent(other, radius, None, center, near)
         }
+
         Entity::Arc { .. } => {
             let arc = sketch.arc(curve)?;
             round_circle_tangent(arc.center, arc.radius, Some(arc), center, near)
         }
+
         Entity::Spline { .. } | Entity::Ellipse { .. } | Entity::EllipticalArc { .. } => {
             let foot = sketch.closest_on_curve(curve, center)?;
             (center.distance(foot) > MIN_TANGENT_RADIUS).then_some(foot)
         }
+
         Entity::Point(_) => None,
     }
 }
@@ -1318,6 +1347,7 @@ fn outline_pieces(sketch: &Sketch) -> Vec<OutlineLine> {
                     round: None,
                 })
             }
+
             Entity::Arc { start, end, .. } => {
                 let arc = sketch.arc(id)?;
                 Some(OutlineLine {
@@ -1328,6 +1358,7 @@ fn outline_pieces(sketch: &Sketch) -> Vec<OutlineLine> {
                     round: Some((arc.center, arc.radius)),
                 })
             }
+
             Entity::Point(_)
             | Entity::Circle { .. }
             | Entity::Spline { .. }
@@ -1524,9 +1555,11 @@ pub fn nearest_moved(
             })
             .filter_map(|key| cells.get(&key))
             .flatten();
+
         for (point, moved_at, within) in near {
             let offset = moved_at.distance(at);
             let nearer = nearest.is_none_or(|(least, _, _)| offset < least);
+
             if offset <= *within && nearer {
                 nearest = Some((offset, *point, target));
             }
@@ -1606,10 +1639,12 @@ fn corner_partners(lines: &[OutlineLine], tolerance: f64) -> Vec<Option<(usize, 
             if other.position.x - corner.position.x > tolerance {
                 break;
             }
+
             if other.position.distance(corner.position) <= tolerance {
                 if let Some(list) = meeting.get_mut(index) {
                     list.push(offset);
                 }
+
                 if let Some(list) = meeting.get_mut(offset) {
                     list.push(index);
                 }
@@ -1626,6 +1661,7 @@ fn corner_partners(lines: &[OutlineLine], tolerance: f64) -> Vec<Option<(usize, 
         let Some(other) = corners.get(*other) else {
             continue;
         };
+
         if other.line != corner.line
             && let Some(partner) = partners.get_mut(2 * corner.line + usize::from(corner.at_end))
         {
@@ -1658,6 +1694,7 @@ fn closed_outline(
             },
             piece: line,
         });
+
         if steps.len() > MAX_OUTLINE_LINES {
             return None;
         }
@@ -1667,9 +1704,11 @@ fn closed_outline(
         if next == first {
             return (!arriving_end).then_some(steps);
         }
+
         if visited.get(next).copied().unwrap_or(true) {
             return None;
         }
+
         (line, leaving_end) = (next, !arriving_end);
     }
 }
@@ -1703,9 +1742,11 @@ fn symmetric_centre(
             let rounds_match =
                 pieces.is_some_and(|(piece, other)| match (piece.round, other.round) {
                     (None, None) => true,
+
                     (Some((centre_a, radius_a)), Some((centre_b, radius_b))) => {
                         mirrored(centre_a, centre_b) && (radius_a - radius_b).abs() <= tolerance
                     }
+
                     (Some(_), None) | (None, Some(_)) => false,
                 });
             mirrored(step.corner.1, across.corner.1) && rounds_match
@@ -1790,18 +1831,22 @@ fn closest_on(sketch: &Sketch, id: EntityId, entity: &Entity, at: Point2) -> Opt
             let (start, end) = sketch.line_endpoints(id)?;
             Some(closest_on_segment(start, end, at))
         }
+
         Entity::Circle { .. } => {
             let (center, radius) = sketch.circle(id)?;
             closest_on_circle(center, radius, at)
         }
+
         Entity::Arc { .. } => {
             let arc = sketch.arc(id)?;
             let position = closest_on_circle(arc.center, arc.radius, at)?;
             within_sweep(&arc, position).then_some(position)
         }
+
         Entity::Spline { .. } | Entity::Ellipse { .. } | Entity::EllipticalArc { .. } => {
             sketch.closest_on_curve(id, at)
         }
+
         Entity::Point(_) => None,
     }
 }
@@ -1862,9 +1907,11 @@ fn crossings_with(
                     .collect()
             })
             .unwrap_or_default(),
+
         Entity::Spline { .. } | Entity::Ellipse { .. } | Entity::EllipticalArc { .. } => {
             sketch.circle_crossings(id, center, radius)
         }
+
         Entity::Point(_) => Vec::new(),
     }
 }
@@ -1961,6 +2008,7 @@ pub fn crossing_along(
                     .into_iter()
                     .collect()
             }
+
             Entity::Circle { .. } => {
                 let (center, radius) = sketch.circle(curve)?;
                 line_crossings(through, along, center, radius)
@@ -1968,6 +2016,7 @@ pub fn crossing_along(
                     .map(|(_, position)| position)
                     .collect()
             }
+
             Entity::Arc { .. } => {
                 let arc = sketch.arc(curve)?;
                 line_crossings(through, along, arc.center, arc.radius)
@@ -1976,6 +2025,7 @@ pub fn crossing_along(
                     .filter(|position| within_sweep(&arc, *position))
                     .collect()
             }
+
             Entity::Spline { .. } | Entity::Ellipse { .. } | Entity::EllipticalArc { .. } => {
                 let reach = match (sketch.spline(curve), sketch.ellipse(curve)) {
                     (Some(spline), _) => spline
@@ -1983,10 +2033,12 @@ pub fn crossing_along(
                         .iter()
                         .map(|point| point.distance(through))
                         .fold(0.0, larger),
+
                     (None, Some(ellipse)) => {
                         ellipse.center.distance(through)
                             + ellipse.major_radius().max(ellipse.minor_radius)
                     }
+
                     (None, None) => 0.0,
                 };
                 let along = along.try_normalize()?;
@@ -1996,6 +2048,7 @@ pub fn crossing_along(
                     through + along * 2.0 * reach,
                 )
             }
+
             Entity::Point(_) => Vec::new(),
         }
     };
@@ -2708,6 +2761,7 @@ pub mod tests {
 
             sketch.add_point(at);
         }
+
         for _ in 0..60 {
             let from = Point2::new(next(100.0), next(100.0));
 
@@ -3523,6 +3577,7 @@ pub mod tests {
                 .is_some(),
             );
         }
+
         eprintln!(
             "nearest_moved, {} moved points: {:?} per call ({found} found)",
             moved.len(),
@@ -3543,6 +3598,7 @@ pub mod tests {
                 Inferences::default(),
             );
         }
+
         eprintln!(
             "nearest_moved, 3 moved points: {:?} per call",
             started.elapsed() / REPEATS

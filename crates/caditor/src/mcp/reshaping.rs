@@ -221,10 +221,12 @@ fn along(
         AlongChoice::Plane(plane) => Ok(SplitAlong::Plane(places::plane(
             document, evaluation, plane,
         )?)),
+
         AlongChoice::Sketch(asked) => {
             let (feature, _) = references::sketch(document, &asked.sketch)?;
             Ok(SplitAlong::Sketch(feature.id()))
         }
+
         AlongChoice::Body(asked) => {
             let tool = references::body(document, evaluation, &asked.tool)?;
 
@@ -643,7 +645,9 @@ pub fn draft_built(
                 draft_tools::flipped_on_shown(session.evaluation(), body, &chosen, &neutral);
             (neutral, flipped)
         }
+
         (None, Some(base)) => (base.neutral.clone(), base.flipped),
+
         (None, None) => {
             let chosen: Vec<FaceReference> = faces
                 .iter()

@@ -122,24 +122,31 @@ pub(crate) fn face_words(document: &Document, rib: &Rib, origin: FaceOrigin) -> 
         (FaceOrigin::Side { entity, .. }, _) if is_flank(entity) => {
             format!("drafted face along {}", curve(entity))
         }
+
         (FaceOrigin::Side { entity, .. }, _) if is_run(entity) => {
             format!("side carried on from {}", curve(entity))
         }
+
         (FaceOrigin::Side { entity, .. }, RibDirection::Parallel) => {
             format!("edge face along {}", curve(entity))
         }
+
         (FaceOrigin::Side { entity, .. }, RibDirection::Square) => {
             format!("side from {}", curve(entity))
         }
+
         (FaceOrigin::StartCap { .. }, RibDirection::Parallel) => {
             "face behind the sketch".to_owned()
         }
+
         (FaceOrigin::EndCap { .. }, RibDirection::Parallel) => {
             "face in front of the sketch".to_owned()
         }
+
         (FaceOrigin::StartCap { .. } | FaceOrigin::EndCap { .. }, RibDirection::Square) => {
             "top face".to_owned()
         }
+
         _ => "face".to_owned(),
     }
 }
@@ -202,9 +209,11 @@ impl Words<'_> {
                     curves: self.curves(&entities),
                     sketch,
                 }),
+
             RibError::NoExtent => {
                 self.failed(RibCause::NoExtent { body, name }, self.definition.body)
             }
+
             RibError::Behind => self.own(RibCause::Behind { body, sketch, name }),
             RibError::Inside { entities } => self.own(RibCause::Inside {
                 curves: self.curves(&entities),
@@ -241,11 +250,13 @@ impl Words<'_> {
                 name,
                 curves: self.curves(&entities),
             }),
+
             RibError::Wall(WallError::CrossesItself)
                 if self.definition.ends == RibEnds::RoundArcs =>
             {
                 self.own(RibCause::ArcsCross { name })
             }
+
             RibError::Wall(WallError::CrossesItself) => self.own(RibCause::Crosses { name }),
             RibError::RunsPastFlank { entities } => self.own(RibCause::DraftCloses {
                 name,
@@ -264,6 +275,7 @@ impl Words<'_> {
                 ValidationError::Cancelled(_)
                 | ValidationError::Tessellation(TessellationError::Cancelled(_)),
             ) => Failure::Cancelled,
+
             other => {
                 log::warn!("{name} could not be built: {other}");
                 self.own(RibCause::Unbuilt { name, body })
@@ -285,11 +297,13 @@ fn draft(
             shape: shape.to_owned(),
         }));
     }
+
     if degrees >= MAX_RIB_DRAFT_DEGREES {
         return Err(context.error(RibCause::DraftSteep {
             shape: shape.to_owned(),
         }));
     }
+
     if direction == RibDirection::Parallel && degrees > 0.0 && degrees < MIN_FLANK_DEGREES {
         return Err(context.error(RibCause::DraftShallow {
             shape: shape.to_owned(),
@@ -540,6 +554,7 @@ impl RibCause {
             Self::NoCurves { sketch, name } => {
                 format!("{sketch} has no curve for {name} to follow.")
             }
+
             Self::Closed { curves, sketch } => format!(
                 "{} of {sketch} close on themselves, but a rib follows an open chain of curves.",
                 capital(curves)
@@ -600,34 +615,43 @@ impl RibCause {
                 "On the side it fills, {name} is not closed off by faces of {body}: from {curves} \
                  it would run on past the body."
             ),
+
             Self::ThickBend { name, curves } => {
                 format!("{name} is too thick for the bend of {curves}.")
             }
+
             Self::ArcsCross { name } => {
                 format!("Carried on round its arcs, {name} runs into itself.")
             }
+
             Self::Crosses { name } => format!("Thickened, {name} runs into itself."),
             Self::DraftCloses { name, curves, body } => format!(
                 "With its draft, {name} widens until the bend of {curves} closes up before it \
                  has run past {body}."
             ),
+
             Self::Unbuilt { name, body } => {
                 format!("{name} cannot be built where it meets {body}.")
             }
+
             Self::Uncombined {
                 name,
                 body,
                 trouble,
             } => trouble.reason(format!("{name} could not be joined to {body}.")),
+
             Self::DraftNegative { shape } => {
                 format!("The draft of the {shape} cannot be negative.")
             }
+
             Self::DraftSteep { shape } => {
                 format!("The draft of the {shape} is {MAX_RIB_DRAFT_DEGREES}° or steeper.")
             }
+
             Self::DraftShallow { shape } => {
                 format!("The draft of the {shape} is under {MIN_FLANK_DEGREES}°.")
             }
+
             Self::SketchFailed { feature, name } => {
                 format!("{feature} uses {name}, which has an error.")
             }
@@ -641,67 +665,84 @@ impl RibCause {
                  geometry."
                     .to_owned()
             }
+
             Self::Closed { .. } => {
                 "Leave a gap in the outline, or make the curves that close it construction \
                  geometry."
                     .to_owned()
             }
+
             Self::Branches { .. } => {
                 "Draw the curves so that a chain passes each point where curves meet only once."
                     .to_owned()
             }
+
             Self::CurvesCross { .. } => {
                 "Draw the curves so they do not turn back across themselves.".to_owned()
             }
+
             Self::NoExtent { body, .. } => format!("Fix {body} first."),
             Self::Behind { .. } => "Reverse its direction.".to_owned(),
+
             Self::Inside { .. } => {
                 "Draw the curves where the rib should stand, outside the body's material."
                     .to_owned()
             }
+
             Self::MeetsNothing { direction, .. } | Self::RunsPast { direction, .. } => {
                 Self::flip(*direction).to_owned()
             }
+
             Self::RunsPastEnd { ends, .. } => match ends {
                 RibEnds::Straight => {
                     "Draw the curve so that, carried on straight past its end, it runs into a \
                      wall of the body."
                         .to_owned()
                 }
+
                 RibEnds::RoundArcs => {
                     "Draw the curve so that, carried on past its end (an arc round its circle), \
                      it runs into a wall of the body, or carry its ends on straight."
                         .to_owned()
                 }
             },
+
             Self::RunsPastDepth { .. } => {
                 "Reverse its direction, or move the curves over the body.".to_owned()
             }
+
             Self::ThickBend { .. } => "Make the rib thinner or the bend gentler.".to_owned(),
+
             Self::ArcsCross { .. } => {
                 "Carry its ends on straight instead, or draw the arcs so that, carried on round \
                  their circles, they run into walls of the body."
                     .to_owned()
             }
+
             Self::Crosses { .. } => {
                 "Make the rib thinner, or move its curves farther apart.".to_owned()
             }
+
             Self::DraftCloses { .. } => {
                 "Make the draft smaller, or the bend of the curves gentler.".to_owned()
             }
+
             Self::Unbuilt { .. } => {
                 "Move its curves slightly, so the rib does not run exactly along a face or edge \
                  of the body."
                     .to_owned()
             }
+
             Self::Uncombined { trouble, .. } => trouble.remedy(),
             Self::DraftNegative { .. } => format!(
                 "Enter a draft angle from 0° up to below {MAX_RIB_DRAFT_DEGREES}°; the rib \
                  widens by it toward the body."
             ),
+
             Self::DraftSteep { .. } => {
                 format!("Enter a draft angle from 0° up to below {MAX_RIB_DRAFT_DEGREES}°.")
             }
+
             Self::DraftShallow { .. } => format!(
                 "Enter a draft angle of 0° for none, or from {MIN_FLANK_DEGREES}° up to below \
                  {MAX_RIB_DRAFT_DEGREES}°."
@@ -716,6 +757,7 @@ impl RibCause {
                 "Reverse the side it fills, or draw its curves so that, carried on straight at \
                  their ends, they run into the body."
             }
+
             RibDirection::Square => {
                 "Reverse its direction, or draw its curves so that, carried on straight at their \
                  ends, they run into walls of the body."

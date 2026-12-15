@@ -260,6 +260,7 @@ impl ThreadSize {
         match self.family {
             ThreadFamily::ParallelPipe => format!("G {}", self.name),
             ThreadFamily::TaperPipe => format!("R {}", self.name),
+
             ThreadFamily::MetricCoarse | ThreadFamily::MetricFine | ThreadFamily::Trapezoidal => {
                 self.id()
             }
@@ -271,6 +272,7 @@ impl ThreadSize {
             (ThreadFamily::Trapezoidal, ThreadSide::Internal) => {
                 self.major + 2.0 * trapezoidal_clearance(self.pitch)
             }
+
             _ => self.major,
         }
     }
@@ -281,13 +283,17 @@ impl ThreadSize {
             (ThreadFamily::MetricCoarse | ThreadFamily::MetricFine, ThreadSide::Internal) => {
                 self.major - METRIC_INTERNAL_MINOR * pitch
             }
+
             (ThreadFamily::MetricCoarse | ThreadFamily::MetricFine, ThreadSide::External) => {
                 self.major - METRIC_EXTERNAL_MINOR * pitch
             }
+
             (ThreadFamily::ParallelPipe | ThreadFamily::TaperPipe, _) => {
                 self.major - WHITWORTH_MINOR * pitch
             }
+
             (ThreadFamily::Trapezoidal, ThreadSide::Internal) => self.major - pitch,
+
             (ThreadFamily::Trapezoidal, ThreadSide::External) => {
                 self.major - pitch - 2.0 * trapezoidal_clearance(pitch)
             }
@@ -326,6 +332,7 @@ impl ThreadSize {
                 self.minor_diameter(side),
                 pitch / 6.0,
             ),
+
             (ThreadFamily::Trapezoidal, _) => {
                 let flank = TRAPEZOIDAL_FLANK_DEGREES.to_radians().tan();
                 (
@@ -334,6 +341,7 @@ impl ThreadSize {
                     pitch / 2.0 * (1.0 - flank),
                 )
             }
+
             (ThreadFamily::TaperPipe, _) => return None,
         };
         let major = self.major_diameter(side);
@@ -359,6 +367,7 @@ impl ThreadSize {
             ThreadSide::Internal => {
                 diameter > self.minor_diameter(side) - pitch && diameter < self.major_diameter(side)
             }
+
             ThreadSide::External => {
                 diameter > self.minor_diameter(side) && diameter < self.major_diameter(side) + pitch
             }
@@ -383,6 +392,7 @@ impl ThreadDesignation {
                 let hand = if left { "-LH" } else { "" };
                 format!("{}-{class}{hand}", size.id())
             }
+
             ThreadFamily::ParallelPipe => {
                 let hand = if left { "-LH" } else { "" };
                 match class {
@@ -390,10 +400,12 @@ impl ThreadDesignation {
                     class => format!("G {} {class}{hand}", size.name),
                 }
             }
+
             ThreadFamily::TaperPipe => {
                 let hand = if left { " LH" } else { "" };
                 format!("{class} {}{hand}", size.name)
             }
+
             ThreadFamily::Trapezoidal => {
                 let hand = if left { " LH" } else { "" };
                 format!("{}{hand}-{class}", size.name)

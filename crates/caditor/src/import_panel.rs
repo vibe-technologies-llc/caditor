@@ -122,6 +122,7 @@ pub fn placement(
         });
 
         panel.actions.extend(chosen);
+
         for axis in MoveAxis::ALL {
             panel.row(
                 ui,
@@ -131,6 +132,7 @@ pub fn placement(
                 |placement, value| *axis.of_mut(&mut placement.turn) = value,
             );
         }
+
         for axis in MoveAxis::ALL {
             panel.row(
                 ui,
@@ -144,6 +146,7 @@ pub fn placement(
                 |placement, value| *axis.of_mut(&mut placement.offset) = value,
             );
         }
+
         panel.row(
             ui,
             SCALE,

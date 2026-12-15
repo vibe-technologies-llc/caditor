@@ -29,6 +29,7 @@ pub fn distance(first: Element<'_>, second: Element<'_>) -> Result<Separation, M
             closest.offer(*from, *to);
             closest
         }
+
         (Shape::Point(point), Shape::Edge(edge)) => point_edge(*point, edge),
         (Shape::Edge(edge), Shape::Point(point)) => point_edge(*point, edge).swapped(),
         (Shape::Point(point), Shape::Face(face)) => point_face(*point, face),
@@ -36,9 +37,11 @@ pub fn distance(first: Element<'_>, second: Element<'_>) -> Result<Separation, M
         (Shape::Edge(first), Shape::Edge(second)) => edge_edge(first, second),
         (Shape::Edge(edge), Shape::Face(face)) => edge_face(edge, face),
         (Shape::Face(face), Shape::Edge(edge)) => edge_face(edge, face).swapped(),
+
         (Shape::Face(first), Shape::Face(second)) if first.is_unbounded() => {
             face_face(second, first).swapped()
         }
+
         (Shape::Face(first), Shape::Face(second)) => face_face(first, second),
     };
     closest.finish()
@@ -57,12 +60,15 @@ fn unbounded_pair(
             }
             axis_separation(first, second)
         }
+
         (Element::Axis(axis), Element::Plane { origin, normal }) => {
             axis_plane(axis, origin, normal)?
         }
+
         (Element::Plane { origin, normal }, Element::Axis(axis)) => {
             axis_plane(axis, origin, normal)?.swapped()
         }
+
         (
             Element::Plane { origin, normal },
             Element::Plane {
@@ -148,6 +154,7 @@ impl Closest {
         if !candidate.distance.is_finite() {
             return;
         }
+
         if self
             .best
             .is_none_or(|best| candidate.distance < best.distance)
@@ -162,6 +169,7 @@ impl Closest {
 
     fn merge(&mut self, other: Self) {
         self.accuracy = self.accuracy.and(other.accuracy);
+
         if let Some(candidate) = other.best {
             self.offer(candidate.from, candidate.to);
         }
@@ -207,6 +215,7 @@ fn point_face(point: Point3, face: &FaceShape<'_>) -> Closest {
 
     if face.contains(uv) {
         closest.offer(point, face.surface.point_at(uv));
+
         if face.projects_exactly() {
             return closest;
         }
@@ -236,9 +245,11 @@ fn edge_edge(first: &EdgeShape<'_>, second: &EdgeShape<'_>) -> Closest {
     for end in [first.start, first.end] {
         closest.merge(point_edge(end, second));
     }
+
     for end in [second.start, second.end] {
         closest.merge(point_edge(end, first).swapped());
     }
+
     closest.approximate();
 
     let first_seeds: Vec<(f64, Point3)> = curve_seeds(first);
@@ -254,6 +265,7 @@ fn edge_edge(first: &EdgeShape<'_>, second: &EdgeShape<'_>) -> Closest {
         .collect();
 
     pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
+
     for (_, s, t) in pairs.into_iter().take(REFINED_SEEDS) {
         let [from, to] = refine_curves(first, second, s, t);
 
@@ -290,6 +302,7 @@ fn refine_curves(
 
         from = next_from;
         to = next_to;
+
         if settled {
             break;
         }
@@ -355,18 +368,22 @@ fn edge_across_face(edge: &EdgeShape<'_>, face: &FaceShape<'_>) -> Closest {
     for end in [edge.start, edge.end] {
         closest.merge(point_face(end, face));
     }
+
     match (edge.segment(), &*face.surface) {
         (Some([start, end]), Surface::Plane(plane)) => {
             let frame = plane.frame();
             let above_start = (start - frame.origin()).dot(frame.normal());
             let above_end = (end - frame.origin()).dot(frame.normal());
+
             if above_start * above_end < 0.0 {
                 let crossing = start + (end - start) * (above_start / (above_start - above_end));
+
                 if face.contains(face.surface.project(crossing, None)) {
                     closest.offer(crossing, crossing);
                 }
             }
         }
+
         _ => {
             closest.approximate();
 
@@ -383,9 +400,11 @@ fn edge_across_face(edge: &EdgeShape<'_>, face: &FaceShape<'_>) -> Closest {
                 .collect();
 
             seeds.sort_by(|a, b| a.0.total_cmp(&b.0));
+
             for (_, parameter, uv) in seeds.into_iter().take(REFINED_SEEDS) {
                 let (parameter, uv) = refine_curve_surface(edge, face, parameter, uv);
                 let interior = parameter > edge.interval.start() && parameter < edge.interval.end();
+
                 if interior && face.contains(uv) {
                     closest.offer(edge.point(parameter), face.surface.point_at(uv));
                 }
@@ -416,6 +435,7 @@ fn refine_curve_surface(
 
         from = next_from;
         to = next_to;
+
         if settled {
             break;
         }
@@ -429,9 +449,11 @@ fn face_face(first: &FaceShape<'_>, second: &FaceShape<'_>) -> Closest {
     for edge in &first.edges {
         closest.merge(edge_across_face(edge, second));
     }
+
     for edge in &second.edges {
         closest.merge(edge_across_face(edge, first).swapped());
     }
+
     for edge in &first.edges {
         for other in &second.edges {
             if closest.reaches(box_gap(&edge.bounds, &other.bounds)) {
@@ -439,9 +461,11 @@ fn face_face(first: &FaceShape<'_>, second: &FaceShape<'_>) -> Closest {
             }
         }
     }
+
     if first.is_flat() && second.is_flat() {
         return closest;
     }
+
     closest.approximate();
 
     let mut seeds: Vec<(f64, Point2, Point2)> = surface_seeds(first)
@@ -458,8 +482,10 @@ fn face_face(first: &FaceShape<'_>, second: &FaceShape<'_>) -> Closest {
         .collect();
 
     seeds.sort_by(|a, b| a.0.total_cmp(&b.0));
+
     for (_, uv, other) in seeds.into_iter().take(REFINED_SEEDS) {
         let [uv, other] = refine_surfaces(first, second, uv, other);
+
         if first.contains(uv) && second.contains(other) {
             closest.offer(first.surface.point_at(uv), second.surface.point_at(other));
         }
@@ -506,6 +532,7 @@ fn refine_surfaces(
 
         from = next_from;
         to = next_to;
+
         if settled {
             break;
         }

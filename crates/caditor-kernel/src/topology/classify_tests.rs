@@ -59,6 +59,7 @@ fn polygon_contains(polygon: &[Point2], point: Point2) -> bool {
     for index in 0..polygon.len() {
         let a = polygon[index];
         let b = polygon[(index + 1) % polygon.len()];
+
         if (a.y > point.y) != (b.y > point.y)
             && point.x < a.x + (point.y - a.y) / (b.y - a.y) * (b.x - a.x)
         {
@@ -175,6 +176,7 @@ fn cases() -> Vec<(&'static str, Solid, Oracle)> {
 #[test]
 fn random_points_classify_like_analytic_tests_on_the_fixtures() {
     let mut random = Random::new(17);
+
     for (name, solid, oracle) in cases() {
         let classifier = solid.classifier();
         let bounds = solid.bounding_box().unwrap().expanded(1.0);
@@ -220,6 +222,7 @@ fn points_on_faces_edges_and_vertices_are_on_the_boundary() {
                 vertex.point()
             );
         }
+
         for (_, edge) in solid.edges() {
             let middle = edge.curve().point(edge.interval().middle());
 
@@ -228,6 +231,7 @@ fn points_on_faces_edges_and_vertices_are_on_the_boundary() {
                 "{name}: edge point {middle:?}"
             );
         }
+
         for (id, face) in solid.faces() {
             let polygon: Vec<Point2> = face
                 .loops()
@@ -289,6 +293,7 @@ fn rays_through_edges_and_vertices_retry_another_direction() {
             "{point:?}"
         );
     }
+
     for point in [
         Point3::new(2.0, 1.5, -3.0),
         Point3::new(-3.0, 1.5, 1.0),
@@ -447,6 +452,7 @@ fn point_in_face_handles_holes_seams_and_poles() {
 
     let ball = sphere(4.0);
     let (id, _) = ball.faces().next().unwrap();
+
     for uv in [
         Point2::new(0.3, FRAC_PI_2),
         Point2::new(2.0, -FRAC_PI_2),
@@ -596,6 +602,7 @@ fn built_solids_classify_like_their_shapes() {
             }),
         ),
     ];
+
     for (name, solid, oracle) in shapes {
         let classifier = solid.classifier();
         let bounds = solid.bounding_box().unwrap().expanded(1.0);
@@ -641,6 +648,7 @@ fn a_cancelled_ray_stops_at_its_first_poll_instead_of_trying_every_direction() {
             bounds.min().lerp(bounds.max(), 0.3),
             bounds.min() - Vector3::ONE,
         ];
+
         for point in probes {
             let (class, polls) = cancelled_after(0, || classifier.classify(point));
             let (crossing, ray_polls) = cancelled_after(0, || {
@@ -653,6 +661,7 @@ fn a_cancelled_ray_stops_at_its_first_poll_instead_of_trying_every_direction() {
             if polls == 1 {
                 assert_eq!(class, PointClass::Undecided, "{name}: {point:?}");
             }
+
             if ray_polls == 1 {
                 assert_eq!(crossing, RayCrossing::Undecided, "{name}: {point:?}");
             }
@@ -722,6 +731,7 @@ fn cap_containments(
             Surface::Plane(plane) if plane.frame().normal().z.abs() > 0.5 => {
                 Some((id, face.surface().clone(), plane.frame().origin().z))
             }
+
             _ => None,
         })
         .collect();

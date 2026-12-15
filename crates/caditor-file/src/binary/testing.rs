@@ -82,6 +82,7 @@ pub(crate) fn with_unknown_codec(bytes: &[u8], record: usize) -> Vec<u8> {
             rewritten.extend_from_slice(chunk.whole);
             continue;
         }
+
         if records == record {
             let content = chunk.unpack(None).unwrap();
 
@@ -95,6 +96,7 @@ pub(crate) fn with_unknown_codec(bytes: &[u8], record: usize) -> Vec<u8> {
         } else {
             rewritten.extend_from_slice(chunk.whole);
         }
+
         records += 1;
     }
     rewritten
@@ -245,6 +247,7 @@ pub(crate) fn refuses_reservation() -> bool {
     match RESERVATIONS_ALLOWED.get() {
         None => false,
         Some(0) => true,
+
         Some(allowed) => {
             RESERVATIONS_ALLOWED.set(Some(allowed - 1));
             false

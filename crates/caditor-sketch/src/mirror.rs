@@ -121,6 +121,7 @@ impl Sketch {
                 entity: about,
                 label: label(),
             }),
+
             None => {
                 let (start, end) =
                     self.line_endpoints(about)
@@ -218,19 +219,24 @@ impl Sketch {
                 (same(at(*start), at(*start)) && same(at(*end), at(*end)))
                     || same(at(*start), at(*end))
             }
+
             Some(Entity::Arc { center, start, end }) => {
                 same(at(*center), at(*center)) && same(at(*start), at(*end))
             }
+
             Some(Entity::Circle { center, .. }) => same(at(*center), at(*center)),
+
             Some(Entity::Spline { points, .. }) => {
                 let forward = points.iter().map(|point| at(*point));
                 let backward = points.iter().rev().map(|point| at(*point));
                 forward.zip(backward).all(|(a, b)| same(a, b))
             }
+
             Some(Entity::Ellipse { center, major, .. }) => {
                 same(at(*center), at(*center))
                     && self.keeps_axis(*center, *major, reflection, tolerance)
             }
+
             Some(Entity::EllipticalArc {
                 center,
                 major,
@@ -242,6 +248,7 @@ impl Sketch {
                     && self.keeps_axis(*center, *major, reflection, tolerance)
                     && same(at(*start), at(*end))
             }
+
             Some(Entity::Point(_)) | None => false,
         }
     }
@@ -263,9 +270,11 @@ impl Sketch {
     pub(crate) fn copy_needs_equal(&self, curve: EntityId) -> bool {
         match self.entity(curve) {
             Some(Entity::Circle { .. } | Entity::Ellipse { .. }) => true,
+
             Some(&Entity::EllipticalArc { start, end, .. }) => {
                 self.lies_on_major_axis(curve, start) && self.lies_on_major_axis(curve, end)
             }
+
             Some(
                 Entity::Point(_) | Entity::Line { .. } | Entity::Arc { .. } | Entity::Spline { .. },
             )
@@ -285,11 +294,14 @@ impl Sketch {
         for point in &plan.points {
             if plan.on_mirror.contains(point) {
                 images.insert(*point, *point);
+
                 if !self.held_on(*point, about) {
                     held.push(*point);
                 }
+
                 continue;
             }
+
             if let Some(partner) = self.symmetric_partner(*point, about) {
                 images.insert(*point, partner);
                 continue;
@@ -358,9 +370,11 @@ impl Sketch {
             let copy = EntityId::from_raw(self.next_id());
 
             self.insert_entity(copy, image)?;
+
             if self.is_construction(*curve) {
                 self.set_construction(copy, true)?;
             }
+
             if needs_equal {
                 equal.push((*curve, copy));
             }
@@ -368,6 +382,7 @@ impl Sketch {
             curve_images.insert(*curve, copy);
             copies.push(copy);
         }
+
         for (first, second) in symmetric {
             self.add_constraint(Constraint::Symmetric {
                 first,
@@ -375,12 +390,15 @@ impl Sketch {
                 about,
             })?;
         }
+
         for (original, copy) in equal {
             self.add_constraint(Constraint::Equal(original, copy))?;
         }
+
         for point in held {
             self.add_constraint(Constraint::Coincident(point, about))?;
         }
+
         self.copy_handles(&curve_images)?;
         Ok(copies)
     }
@@ -435,6 +453,7 @@ impl Sketch {
                     let other = if a == point { b } else { a };
                     other == about || ends.contains(&other) || (axis && other == EntityId::ORIGIN)
                 }
+
                 Constraint::Midpoint { curve, .. } => curve == about,
                 _ => false,
             })

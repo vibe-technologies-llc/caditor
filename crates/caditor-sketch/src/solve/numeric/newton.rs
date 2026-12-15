@@ -110,6 +110,7 @@ impl Model {
                     let mut merged: BTreeMap<usize, f64> = entries.iter().copied().collect();
 
                     tally::add(turning.len());
+
                     for (other, entry) in turning {
                         *merged.entry(*other).or_default() += damping * entry;
                     }
@@ -246,11 +247,13 @@ fn add_curvature_size(block: &[(usize, usize, f64)], turning: &mut [BTreeMap<usi
             if let Some(slot) = matrix.get_mut((row, across)) {
                 *slot += 0.5 * second;
             }
+
             if let Some(slot) = matrix.get_mut((across, row)) {
                 *slot += 0.5 * second;
             }
         }
     }
+
     tally::add(size * size * size);
 
     let Some(eigen) = SymmetricEigen::try_new(matrix, f64::EPSILON, SVD_ITERATIONS) else {
@@ -268,6 +271,7 @@ fn add_curvature_size(block: &[(usize, usize, f64)], turning: &mut [BTreeMap<usi
             let Some(slot) = turning.get_mut(*column) else {
                 continue;
             };
+
             for (across, other) in columns.iter().enumerate() {
                 let entry = value
                     * vector.get(row).copied().unwrap_or(0.0)
@@ -311,6 +315,7 @@ impl Solver<'_> {
                         *scale = 0.0;
                     }
                 }
+
                 model = self.model(part, values, scales.clone());
                 held_at_bounds = true;
                 continue;
@@ -335,12 +340,14 @@ impl Solver<'_> {
                 *damping = damping.lowered(current * (1.0 - remaining) / fall);
                 return Ok(Some(Fell { remaining, settled }));
             }
+
             if settled {
                 return Ok(Some(Fell {
                     remaining: 1.0,
                     settled,
                 }));
             }
+
             *damping = damping.raised();
         }
         Ok(None)
@@ -372,6 +379,7 @@ impl Solver<'_> {
                 if let Some(slot) = hessian.get_mut(column) {
                     *slot.entry(*other).or_default() += scaled;
                 }
+
                 if let Some(slot) = hessian.get_mut(*other) {
                     *slot.entry(column).or_default() += scaled;
                 }
@@ -383,11 +391,14 @@ impl Solver<'_> {
 
         for (row, residual) in rows.iter().zip(&residuals) {
             tally::add(row.len() * row.len());
+
             for (column, entry) in row {
                 if let Some(slot) = slope.get_mut(*column) {
                     *slot += entry * residual;
                 }
+
                 diagonal += entry * entry;
+
                 if let Some(slot) = hessian.get_mut(*column) {
                     for (other, other_entry) in row {
                         *slot.entry(*other).or_default() += entry * other_entry;
@@ -445,6 +456,7 @@ impl Solver<'_> {
             {
                 *bent.entry(other).or_default() += weight * change / probe;
             }
+
             if let Some(block) = blocks.get_mut(row) {
                 block.push((column, other, change / probe));
             }
@@ -511,6 +523,7 @@ impl Solver<'_> {
                 else {
                     continue;
                 };
+
                 for (other, after) in moved_row {
                     let before = row
                         .iter()
@@ -520,6 +533,7 @@ impl Solver<'_> {
                     bent(index, column, *other, after - before);
                 }
             }
+
             for column in &members {
                 if let Some(variable) = component.variables.get(*column)
                     && let Some(slot) = probed.get_mut(*variable)
@@ -542,6 +556,7 @@ impl Solver<'_> {
         let mut residuals = Vec::with_capacity(component.equations.len());
 
         tally::add(component.equations.len());
+
         for equation in self.equations(component) {
             let residual = equation.linearize(values, &part.context, &mut gradient);
             let mut merged: BTreeMap<usize, f64> = BTreeMap::new();
@@ -551,6 +566,7 @@ impl Solver<'_> {
                     *merged.entry(column).or_default() += partial;
                 }
             }
+
             rows.push(merged.into_iter().collect());
             residuals.push(residual);
         }

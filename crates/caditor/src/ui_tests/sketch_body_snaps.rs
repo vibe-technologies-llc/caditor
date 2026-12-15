@@ -711,6 +711,7 @@ fn grab_through(harness: &mut Harness, from: Pos2, stops: &[Point2]) {
         modifiers: Modifiers::NONE,
     });
     harness.frame();
+
     for stop in stops {
         let position = harness.on_screen(*stop);
 
@@ -861,6 +862,7 @@ fn a_point_placed_midway_between_a_body_corner_and_a_round_edge_passed_over_is_h
         caditor_document::FeatureKind::Sketch(definition) => {
             definition.projections.get(&midway).cloned()
         }
+
         _ => None,
     };
 

@@ -62,9 +62,11 @@ fn an_elliptical_arc_is_chosen_from_the_curve_button_and_follows_the_sweep() {
     let feature = harness.draw_on_new_sketch();
 
     harness.click_button(sketch_toolbar::CURVE_WAYS_LABEL);
+
     for tool in sketch_toolbar::CURVE_TOOLS {
         assert!(harness.shows(tool.label()), "{tool:?}");
     }
+
     harness.click("Elliptical arc");
     harness.frame();
 
@@ -81,6 +83,7 @@ fn an_elliptical_arc_is_chosen_from_the_curve_button_and_follows_the_sweep() {
     for step in [Point2::new(-24.0, 25.5), Point2::new(-29.0, 22.0)] {
         harness.point_at(step);
     }
+
     harness.click_at(Point2::new(-30.0, 20.0));
 
     let sketch = harness.sketch(feature);

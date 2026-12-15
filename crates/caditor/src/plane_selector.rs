@@ -96,10 +96,12 @@ pub fn row<E: Display, P>(
 
                     let choosing = reference_picking::current(ui.ctx())
                         .is_some_and(|picking| picking.is_for(feature, slot));
+
                     if choosing {
                         actions.push(Action::Editing(EditingCommand::StopPicking));
                     }
                 }
+
                 if let Some(hover) = row.remove {
                     removed = widgets::icon_button(ui, icons::REMOVE, hover).clicked();
                 }

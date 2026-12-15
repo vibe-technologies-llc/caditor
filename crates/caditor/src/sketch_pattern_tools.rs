@@ -187,6 +187,7 @@ pub fn selected_sketch(
             Pickable::SketchEntity { feature, .. } | Pickable::SketchRegion { feature, .. } => {
                 Some(feature)
             }
+
             _ => None,
         })
         .collect();
@@ -209,6 +210,7 @@ pub fn selected_sketch(
     {
         return Err(SketchPickError::MadeLater);
     }
+
     if !qualifies(model, shape, *sketch) {
         return Err(match shape {
             Shape::Points => SketchPickError::Pointless,
@@ -330,6 +332,7 @@ pub fn kind(shape: Shape, sketch: FeatureId, unit: LengthUnit) -> PatternKind {
             sketch,
             base: PointReference::Origin,
         }),
+
         Shape::Curve | Shape::Linear | Shape::Circular => {
             PatternKind::Curve(curve(CurvePatternPath::Sketch(sketch), unit))
         }
@@ -371,9 +374,11 @@ pub fn with_sketch(pattern: &Pattern, sketch: FeatureId) -> Result<Pattern, Resk
         PatternKind::Curve(curve) if curve.path.sketch() == Some(sketch) => {
             return Err(ResketchError::Already);
         }
+
         PatternKind::Points(points) if points.sketch == sketch => {
             return Err(ResketchError::Already);
         }
+
         PatternKind::Curve(curve) => PatternKind::Curve(CurvePattern {
             path: CurvePatternPath::Sketch(sketch),
             ..curve.clone()
@@ -382,6 +387,7 @@ pub fn with_sketch(pattern: &Pattern, sketch: FeatureId) -> Result<Pattern, Resk
             sketch,
             ..points.clone()
         }),
+
         PatternKind::Linear { .. } | PatternKind::Circular(_) => {
             return Err(ResketchError::NotFromASketch);
         }
@@ -427,6 +433,7 @@ pub fn toggled_edges(current: &CurvePatternPath, picked: CurvePatternPath) -> Cu
                     Some(index) => {
                         kept.remove(index);
                     }
+
                     None => kept.push(edge),
                 }
             }
@@ -435,6 +442,7 @@ pub fn toggled_edges(current: &CurvePatternPath, picked: CurvePatternPath) -> Cu
                 edges: kept,
             }
         }
+
         (_, picked) => picked,
     }
 }

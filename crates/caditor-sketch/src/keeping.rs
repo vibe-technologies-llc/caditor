@@ -57,6 +57,7 @@ impl Sketch {
             if self.holds_already(&on_curve) || self.check_constraint(&on_curve).is_err() {
                 continue;
             }
+
             self.attach_constraint(midpoint.id, midpoint.detached.with_constraint(on_curve))?;
         }
         Ok(unsettled)
@@ -77,6 +78,7 @@ impl Sketch {
                     Some(Constraint::Equal(a, b)) => {
                         (*a, *b) == (first, second) || (*a, *b) == (second, first)
                     }
+
                     _ => false,
                 })
                 .collect()
@@ -105,6 +107,7 @@ impl Sketch {
         if (first_length - second_length).abs() > SLACK * first_length.max(second_length).max(1.0) {
             return Ok(());
         }
+
         for (id, detached) in equal.ties {
             if self.check_constraint(&detached.constraint).is_ok() {
                 self.attach_constraint(id, detached)?;

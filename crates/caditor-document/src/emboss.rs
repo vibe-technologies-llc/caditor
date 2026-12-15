@@ -123,6 +123,7 @@ impl Emboss {
             + self.draft.heap_size()
             + match &self.regions {
                 RegionChoice::All => 0,
+
                 RegionChoice::Chosen(references) => {
                     size_of_val(references.as_slice())
                         + references
@@ -178,6 +179,7 @@ impl Context<'_> {
         if depth <= LINEAR_RESOLUTION {
             return Err(self.error(EmbossCause::DepthNotPositive));
         }
+
         if depth > MAX_SIZE {
             return Err(self.error(EmbossCause::DepthTooBig));
         }
@@ -201,6 +203,7 @@ impl Context<'_> {
         if degrees < 0.0 {
             return Err(self.error(EmbossCause::DraftNegative));
         }
+
         if degrees >= MAX_EMBOSS_DRAFT_DEGREES {
             return Err(self.error(EmbossCause::DraftSteep));
         }
@@ -235,9 +238,11 @@ impl Context<'_> {
             SweptError::NoCurves => {
                 self.error_at(EmbossCause::NoOutlines { name: name.clone() }, sketch)
             }
+
             SweptError::Profile(ProfileError::NoClosedProfile { .. }) | SweptError::NotOneChain => {
                 self.error_at(EmbossCause::NoOutlines { name: name.clone() }, sketch)
             }
+
             SweptError::Profile(ProfileError::Cancelled(_)) => Failure::Cancelled,
             other => self.unbuilt(&other),
         };
@@ -276,6 +281,7 @@ impl Context<'_> {
                     .profile()
                     .and_then(|profile| profile.select(&Selection::EvenDepth)));
             }
+
             RegionChoice::Chosen(references) => references,
         };
 
@@ -321,6 +327,7 @@ impl Context<'_> {
                     sketch: outlines.name.clone(),
                 }));
             }
+
             return Ok(Ground::Flat(first));
         }
 
@@ -455,6 +462,7 @@ impl Context<'_> {
             WrapError::DraftCloses { .. } => self.error(EmbossCause::DraftCloses {
                 sketch: outlines.name.clone(),
             }),
+
             other => {
                 let context = self.split_context(&outlines.name);
                 wrap_failure(&context, sketch, unrolled, other)
@@ -470,6 +478,7 @@ impl Context<'_> {
     ) -> Result<Solid, Failure> {
         match ground {
             Ground::Flat(face) => self.flat_tool(face, outlines, size),
+
             Ground::Round { unrolled, concave } => {
                 self.round_tool(*unrolled, *concave, outlines, size)
             }
@@ -482,6 +491,7 @@ impl Context<'_> {
             BooleanError::Empty => self.error(EmbossCause::LeavesNothing {
                 body: self.body_name.clone(),
             }),
+
             other => {
                 let trouble = trouble::boolean_trouble(
                     self.inputs.document,
@@ -521,11 +531,13 @@ impl Context<'_> {
             Ok(split) => split,
             Err(FaceSplitError::Cancelled(_)) => return Err(Failure::Cancelled),
             Err(FaceSplitError::NoFaces) => return Err(self.waiting_for_faces()),
+
             Err(FaceSplitError::Undivided) => {
                 return Err(self.error(EmbossCause::Misses {
                     sketch: outlines.name.clone(),
                 }));
             }
+
             Err(FaceSplitError::Boolean(error)) => {
                 return Err(self.combine_failure(solid, tool, &error));
             }
@@ -628,7 +640,9 @@ pub(crate) fn evaluate(
     if cancel.is_cancelled() {
         return Err(Failure::Cancelled);
     }
+
     context.within(solid, &faces, &tool, &outlines)?;
+
     if cancel.is_cancelled() {
         return Err(Failure::Cancelled);
     }
@@ -675,9 +689,11 @@ impl EmbossCause {
             Self::DepthNotPositive => "The depth must be more than zero.".to_owned(),
             Self::DepthTooBig => format!("The depth cannot be more than {} m.", MAX_SIZE / 1_000.0),
             Self::DraftNegative => "The draft cannot be negative.".to_owned(),
+
             Self::DraftSteep => {
                 format!("The draft is {MAX_EMBOSS_DRAFT_DEGREES}° or steeper.")
             }
+
             Self::DraftCloses { sketch } => format!(
                 "With its draft, an outline of {sketch} closes up before it reaches the depth."
             ),
@@ -689,9 +705,11 @@ impl EmbossCause {
                 "{name} has no closed outline or text to emboss: its curves do not enclose any \
                  region."
             ),
+
             Self::RegionGone { sketch } => {
                 format!("A chosen region of {sketch} no longer exists, because the sketch changed.")
             }
+
             Self::RegionEdgesGone { sketch } => format!(
                 "The chosen regions of {sketch} were bounded by edges of the face it lies on, \
                  and those edges are gone."
@@ -717,19 +735,24 @@ impl EmbossCause {
                 "The depth reaches the axis of the {}, so there is no room to emboss that deep.",
                 round.noun()
             ),
+
             Self::Misses { sketch } => {
                 format!("The outlines of {sketch} do not cross any of the chosen faces.")
             }
+
             Self::RunsOff { sketch, face } => format!(
                 "The outlines of {sketch} reach the edge of {face} or run past it, so they do \
                  not lie wholly on one face."
             ),
+
             Self::LeavesNothing { body } => {
                 format!("Nothing would be left of the body of {body}.")
             }
+
             Self::Unbuilt { body } => {
                 format!("The outlines could not be embossed onto the body of {body}.")
             }
+
             Self::Uncombined { body, trouble } => trouble.reason(format!(
                 "The outlines could not be embossed onto the body of {body}."
             )),
@@ -741,38 +764,48 @@ impl EmbossCause {
             Self::DepthNotPositive | Self::DepthTooBig => {
                 "Enter a depth above zero and below the size of the model.".to_owned()
             }
+
             Self::DraftNegative | Self::DraftSteep => format!(
                 "Enter a draft angle from 0° up to below {MAX_EMBOSS_DRAFT_DEGREES}°; the walls \
                  lean in by it away from the face."
             ),
             Self::DraftCloses { .. } => "Make the draft or the depth smaller.".to_owned(),
+
             Self::DraftUnsupported { .. } => {
                 "Split the curve into pieces in the sketch, or set the draft to 0°.".to_owned()
             }
+
             Self::NoOutlines { name } => {
                 format!("Close the outlines in {name}, or write some text in it.")
             }
+
             Self::RegionGone { .. }
             | Self::RegionEdgesGone { .. }
             | Self::RegionAmbiguous { .. } => "Choose the regions again.".to_owned(),
+
             Self::MixedFaces { .. } => {
                 "Choose faces of one plane, or of one cylinder or cone, only.".to_owned()
             }
+
             Self::NotParallel { .. } => {
                 "Place the sketch on the face, or on a plane parallel to it.".to_owned()
             }
+
             Self::NotAlongAxis { round, .. } => format!(
                 "Place the sketch on a plane parallel to the {}'s axis, such as one touching it.",
                 round.noun()
             ),
             Self::TooDeep { .. } => "Enter a smaller depth.".to_owned(),
+
             Self::Misses { .. } => {
                 "Draw the outlines on the face, or move the sketch so they lie on it.".to_owned()
             }
+
             Self::RunsOff { .. } => {
                 "Draw the outlines smaller or move them inside the face, away from its edges."
                     .to_owned()
             }
+
             Self::LeavesNothing { .. } => "Enter a smaller depth.".to_owned(),
             Self::Unbuilt { .. } => "Move the outlines slightly or change the depth.".to_owned(),
             Self::Uncombined { trouble, .. } => trouble.remedy(),

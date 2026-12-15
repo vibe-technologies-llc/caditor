@@ -75,6 +75,7 @@ pub(super) fn check_branch(branch: &IntersectionBranch, first: &Surface, second:
             branch.curve
         );
     }
+
     if let Curve::Intersection(intersection) = &branch.curve {
         assert!(
             intersection
@@ -88,6 +89,7 @@ pub(super) fn check_branch(branch: &IntersectionBranch, first: &Surface, second:
         branch.curve.point(branch.range.start()),
         branch.curve.point(branch.range.end()),
     );
+
     for (surface, uv, expected) in [
         (first, branch.start_uv[0], start),
         (second, branch.start_uv[1], start),
@@ -109,10 +111,12 @@ pub(super) fn check_all(result: &SurfaceIntersection, first: &Surface, second: &
     for branch in branches {
         check_branch(branch, first, second);
     }
+
     for point in result.points() {
         assert!(distance(first, point.point) <= LINEAR_RESOLUTION);
         assert!(distance(second, point.point) <= LINEAR_RESOLUTION);
     }
+
     for (index, branch) in branches.iter().enumerate() {
         for other in branches.iter().skip(index + 1) {
             let shared = branch

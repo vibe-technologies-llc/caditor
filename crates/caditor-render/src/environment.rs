@@ -76,6 +76,7 @@ impl Environment {
                 found: rgb.len(),
             });
         }
+
         if width < LEAST_ENVIRONMENT_WIDTH || height == 0 {
             return Err(EnvironmentError::TooSmall {
                 width,
@@ -83,6 +84,7 @@ impl Environment {
                 least: LEAST_ENVIRONMENT_WIDTH,
             });
         }
+
         if width.abs_diff(height.saturating_mul(2)) * 100 > width * SHAPE_TOLERANCE_PERCENT {
             return Err(EnvironmentError::NotEquirectangular { width, height });
         }
@@ -334,6 +336,7 @@ fn irradiance_of(base: &Raster) -> Vec<u8> {
                 gathered += patch.radiance * weight;
                 cosine_total += weight;
             }
+
             rgb.extend((gathered / cosine_total.max(f32::MIN_POSITIVE)).to_array());
         }
     }

@@ -122,6 +122,7 @@ fn intersect(block: &mut Block, plane: Plane) -> (FeatureId, Vec<SectionCurve>) 
     for curve in &curves {
         transaction.add_projection(sketch, curve.source.clone(), &curve.outline);
     }
+
     block.document.apply(transaction.finish()).unwrap();
     (sketch, curves)
 }

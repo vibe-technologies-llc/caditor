@@ -216,6 +216,7 @@ impl ImageExporter {
             ImageCommand::Height(height) => self.custom.height = height,
             ImageCommand::Scale(scale) => self.scale = scale,
             ImageCommand::Background(background) => self.background = background,
+
             ImageCommand::Include { body, included } => {
                 if included {
                     self.left_out.remove(&body);
@@ -223,13 +224,16 @@ impl ImageExporter {
                     self.left_out.insert(body);
                 }
             }
+
             ImageCommand::IncludeAll(true) => self.left_out.clear(),
+
             ImageCommand::IncludeAll(false) => {
                 self.left_out = export::shown_bodies(model)
                     .into_iter()
                     .map(|(id, _)| id)
                     .collect();
             }
+
             ImageCommand::Choose(size) => self.chosen = Some(size),
             ImageCommand::Cancel => match &mut self.stage {
                 Stage::Queued(queued) | Stage::Rendering(queued) => queued.cancelled = true,
@@ -273,6 +277,7 @@ impl ImageExporter {
                 self.stage = Stage::Rendering(queued);
                 Some(job)
             }
+
             other => {
                 self.stage = other;
                 None
@@ -457,15 +462,18 @@ fn outcome(name: &str, result: Result<SurfaceSize, ImageFailure>) -> Notice {
                 size.width, size.height
             ));
         }
+
         Err(ImageFailure::Cancelled | ImageFailure::Write(ImageExportError::Cancelled)) => {
             return Notice::info("The image export was cancelled.");
         }
+
         Err(failure) => failure,
     };
     let reason = match failure {
         ImageFailure::Render(ImageError::Busy) => {
             "another image was still being drawn. Try again in a moment".to_owned()
         }
+
         ImageFailure::Render(ImageError::OutOfRange {
             width,
             height,
@@ -474,34 +482,42 @@ fn outcome(name: &str, result: Result<SurfaceSize, ImageFailure>) -> Notice {
             "an image of {width} × {height} pixels is larger than the {largest} pixels a side \
              caditor draws. Choose a smaller size or scale"
         ),
+
         ImageFailure::Render(ImageError::DeviceLost) => {
             "the graphics device stopped working while drawing it. caditor has recovered the \
              view; export the image again"
                 .to_owned()
         }
+
         ImageFailure::Render(ImageError::OutOfMemory) => {
             "the graphics card does not have enough memory for an image this large. Choose a \
              smaller size or scale, or lower the anti-aliasing in Preferences › Graphics"
                 .to_owned()
         }
+
         ImageFailure::Render(ImageError::Refused) => {
             "the graphics device refused to draw it. Try a smaller size, or update the graphics \
              driver"
                 .to_owned()
         }
+
         ImageFailure::Render(ImageError::Readback) => {
             "the image could not be read back from the graphics card. Try again".to_owned()
         }
+
         ImageFailure::Render(ImageError::ReadbackTimedOut { seconds }) => format!(
             "the graphics card did not hand back part of it within {seconds} seconds. Try a \
              smaller size, or update the graphics driver"
         ),
+
         ImageFailure::Render(ImageError::Abandoned) => {
             "drawing it stopped before it was finished. Export the image again".to_owned()
         }
+
         ImageFailure::Write(error @ ImageExportError::Writing(_)) => {
             format!("{error}. Choose another folder or name")
         }
+
         ImageFailure::Write(
             ImageExportError::PixelCount { .. }
             | ImageExportError::Encoding(_)
@@ -510,9 +526,11 @@ fn outcome(name: &str, result: Result<SurfaceSize, ImageFailure>) -> Notice {
         | ImageFailure::Crashed => {
             "caditor ran into an internal error while writing it. Try again".to_owned()
         }
+
         ImageFailure::WorkerUnavailable => {
             "the background worker could not start. Try again".to_owned()
         }
+
         ImageFailure::Cancelled => "the export was cancelled".to_owned(),
     };
     Notice::failure(format!("Could not export “{name}”: {reason}."))
@@ -535,6 +553,7 @@ pub fn activity(
 
         cancel |= widgets::progress(description).cancel(hover).show(ui);
     }
+
     if cancel {
         actions.push(Action::File(FileCommand::ExportImage(ImageCommand::Cancel)));
     }
@@ -572,6 +591,7 @@ pub fn dialog(
                 body_choice(ui, model, exporter, &mut command);
                 ui.add_space(SPACE_M);
                 ui.label(widgets::muted(LEFT_OUT, ui));
+
                 if let Ok(size) = &blocker {
                     ui.add_space(SPACE_M);
                     ui.label(format!(
@@ -594,6 +614,7 @@ pub fn dialog(
                 {
                     command = Some(ImageCommand::Choose(size));
                 }
+
                 if ui.add(widgets::button("Cancel")).clicked() {
                     command = Some(ImageCommand::Hide);
                 }
@@ -625,9 +646,11 @@ fn body_choice(
         Some(export::BodyPick::All(included)) => {
             *command = Some(ImageCommand::IncludeAll(included))
         }
+
         Some(export::BodyPick::One { body, included }) => {
             *command = Some(ImageCommand::Include { body, included });
         }
+
         None => {}
     }
 }
@@ -660,6 +683,7 @@ fn size_choice(
     if let Some(choice) = preferences::choice(ui, &options, exporter.size) {
         *command = Some(ImageCommand::Size(choice));
     }
+
     if exporter.size == SizeChoice::Custom {
         ui.add_space(SPACE_S);
 
@@ -688,15 +712,18 @@ fn size_choice(
                         );
 
                         ui.label(widgets::muted("px", ui));
+
                         if let Some(side) = field.committed {
                             *command = Some(change(side));
                         }
+
                         if let Some(error) = field.error {
                             errors.push(error);
                         }
                     });
                 });
             }
+
             for error in &errors {
                 widgets::error_row(ui, error);
             }
@@ -725,6 +752,7 @@ fn scale_choice(ui: &mut Ui, exporter: &ImageExporter, command: &mut Option<Imag
         .zip(&hovers)
         .map(|(scale, hover)| (*scale, scale.name(), hover.as_str()))
         .collect();
+
     if let Some(scale) = preferences::choice(ui, &options, exporter.scale) {
         *command = Some(ImageCommand::Scale(scale));
     }
@@ -744,6 +772,7 @@ fn background_choice(ui: &mut Ui, exporter: &ImageExporter, command: &mut Option
     if let Some(background) = preferences::choice(ui, &options, exporter.background) {
         *command = Some(ImageCommand::Background(background));
     }
+
     ui.label(widgets::muted(background_hint(exporter.background), ui));
 }
 

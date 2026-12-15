@@ -131,6 +131,7 @@ impl CircleHandle {
         match self.radius {
             RadiusHandle::Variable(index) => value(values, index),
             RadiusHandle::Fixed(radius) => radius,
+
             RadiusHandle::ToArcStart { start, .. } => {
                 start.at(values).distance(self.center.at(values))
             }
@@ -141,6 +142,7 @@ impl CircleHandle {
         match self.radius {
             RadiusHandle::Variable(index) => gradient.push((index, factor)),
             RadiusHandle::Fixed(_) => {}
+
             RadiusHandle::ToArcStart { start, fallback } => {
                 let direction =
                     Direction::of(start.at(values) - self.center.at(values), fallback, context);
@@ -311,9 +313,11 @@ impl TargetHandle {
             Self::Sum(terms) => terms.iter().fold(Vector2::ZERO, |sum, (term, weight)| {
                 sum + term.at(values) * *weight
             }),
+
             Self::Rim { circle, toward } => {
                 circle.center.at(values) + *toward * circle.radius(values)
             }
+
             Self::Turned { ellipse, cos, sin } => ellipse.turned(values, context, *cos, *sin).point,
         }
     }
@@ -325,10 +329,12 @@ impl TargetHandle {
                     term.push(gradient, partial * *weight);
                 }
             }
+
             Self::Rim { circle, toward } => {
                 circle.center.push(gradient, partial);
                 circle.push_radius(values, context, gradient, partial.dot(*toward));
             }
+
             Self::Turned { ellipse, cos, sin } => {
                 let at = ellipse.turned(values, context, *cos, *sin);
 
@@ -422,6 +428,7 @@ impl LengthOf {
                 line.push_vector(gradient, direction.unit * factor);
                 direction.length
             }
+
             Self::Spline(spline) => spline.length(values, gradient, factor),
         }
     }
@@ -538,6 +545,7 @@ impl SplineHandle {
             let speed = tangent.length();
 
             total += speed * weight;
+
             if speed > 0.0 && speed.is_finite() {
                 self.push(gradient, first, &slopes, tangent / speed * weight * factor);
             }
@@ -590,6 +598,7 @@ impl CurveHandle {
     fn at(&self, values: &[f64], context: &Context, parameter: usize) -> CurveAt<'_> {
         match self {
             Self::Spline(spline) => CurveAt::Spline(spline, spline.at(values, parameter)),
+
             Self::Ellipse(ellipse) => {
                 CurveAt::Ellipse(ellipse, ellipse.at(values, context, parameter))
             }
@@ -635,6 +644,7 @@ impl CurveAt<'_> {
     ) {
         match self {
             Self::Spline(spline, at) => spline.push_point(at, gradient, partial),
+
             Self::Ellipse(ellipse, at) => {
                 ellipse.push_point(values, context, at, gradient, partial)
             }
@@ -650,6 +660,7 @@ impl CurveAt<'_> {
     ) {
         match self {
             Self::Spline(spline, at) => spline.push_tangent(at, gradient, partial),
+
             Self::Ellipse(ellipse, at) => {
                 ellipse.push_tangent(values, context, at, gradient, partial);
             }
@@ -1126,6 +1137,7 @@ impl Form {
                 target.push(values, context, gradient, -along);
                 along.dot(point.at(values) - target.at(values, context))
             }
+
             Self::OnDirection {
                 point,
                 ref target,
@@ -1146,6 +1158,7 @@ impl Form {
                 line.push_vector(gradient, direction.back_from_unit(turning));
                 normal.dot(offset)
             }
+
             Self::Through {
                 point,
                 ref terms,
@@ -1161,15 +1174,18 @@ impl Form {
                 }
                 along.dot(point.at(values) - combined)
             }
+
             Self::OnEllipse { point, ellipse } => {
                 on_ellipse(point, &ellipse, values, context, gradient)
             }
+
             Self::EllipseTangent {
                 line,
                 ellipse,
                 side,
                 value,
             } => ellipse_tangent(&line, &ellipse, (side, value), values, context, gradient),
+
             Self::OnMinorAxis { point, axis } => {
                 let direction = axis.direction(values, context);
                 let offset = point.at(values) - axis.start.at(values);
@@ -1179,6 +1195,7 @@ impl Form {
                 axis.push_vector(gradient, direction.back_from_unit(offset));
                 direction.unit.dot(offset)
             }
+
             Self::EllipseFoot {
                 point,
                 ellipse,
@@ -1197,6 +1214,7 @@ impl Form {
                 gradient.push((parameter, turning.dot(at.bend) - along.unit.dot(at.tangent)));
                 along.unit.dot(offset)
             }
+
             Self::EllipseDistance {
                 point,
                 ellipse,
@@ -1218,6 +1236,7 @@ impl Form {
                 gradient.push((parameter, turning.dot(at.bend) - normal.dot(at.tangent)));
                 normal.dot(offset) - value
             }
+
             Self::EllipseOnCircle {
                 ellipse,
                 parameter,
@@ -1237,6 +1256,7 @@ impl Form {
                 circle.push_radius(values, context, gradient, -side);
                 (direction.length - circle.radius(values)) * side - value
             }
+
             Self::EllipseAcrossRadius {
                 ellipse,
                 parameter,
@@ -1261,6 +1281,7 @@ impl Form {
                 gradient.push((parameter, across.dot(at.tangent) + turning.dot(at.bend)));
                 radial.unit.dot(tangent.unit) * scale
             }
+
             Self::EllipseTouch {
                 line,
                 point,
@@ -1271,6 +1292,7 @@ impl Form {
                 ends,
                 ellipse,
             } => ellipse_middle(point, ends, &ellipse, values, context, gradient),
+
             Self::EllipseTouchCircle {
                 circle,
                 point,
@@ -1297,6 +1319,7 @@ impl Form {
                 circle.center.push(gradient, -by_radius);
                 value
             }
+
             Self::SplineFoot {
                 point,
                 ref spline,
@@ -1315,6 +1338,7 @@ impl Form {
                 gradient.push((parameter, turning.dot(at.bend) - along.unit.dot(at.tangent)));
                 along.unit.dot(offset)
             }
+
             Self::SplineDistance {
                 point,
                 ref spline,
@@ -1336,6 +1360,7 @@ impl Form {
                 gradient.push((parameter, turning.dot(at.bend) - normal.dot(at.tangent)));
                 normal.dot(offset) - value
             }
+
             Self::EndCurvature { end, circle, side } => {
                 let bend = end.bend(values, context);
                 let radius = circle.radius(values);
@@ -1345,6 +1370,7 @@ impl Form {
                 circle.push_radius(values, context, gradient, bend.value * scale);
                 (bend.value * radius - side) * scale
             }
+
             Self::MatchedCurvature(first, second) => {
                 let squared = context.scale * context.scale;
                 let (one, other) = (first.bend(values, context), second.bend(values, context));
@@ -1353,6 +1379,7 @@ impl Form {
                 second.push(gradient, &other, squared);
                 (one.value + other.value) * squared
             }
+
             Self::OnSpline {
                 point,
                 ref spline,
@@ -1366,6 +1393,7 @@ impl Form {
                 gradient.push((parameter, -along.dot(at.tangent)));
                 along.dot(point.at(values) - at.point)
             }
+
             Self::SplineOnLine {
                 ref spline,
                 parameter,
@@ -1384,6 +1412,7 @@ impl Form {
                 line.push_vector(gradient, direction.back_from_unit(-offset.perp() * side));
                 direction.unit.perp_dot(offset) * side - value
             }
+
             Self::CurvesMeet {
                 ref first,
                 ref second,
@@ -1399,6 +1428,7 @@ impl Form {
                 gradient.push((other, -along.dot(there.tangent())));
                 along.dot(at.point() - there.point())
             }
+
             Self::CurvesAlong {
                 ref first,
                 ref second,
@@ -1420,6 +1450,7 @@ impl Form {
                 gradient.push((other, other_turning.dot(there.bend())));
                 one_way.unit.perp_dot(other_way.unit) * scale
             }
+
             Self::CurvesFoot {
                 ref first,
                 ref second,
@@ -1440,6 +1471,7 @@ impl Form {
                 gradient.push((one, turning.dot(at.bend()) - along.unit.dot(at.tangent())));
                 along.unit.dot(offset)
             }
+
             Self::CurvesGap {
                 ref first,
                 ref second,
@@ -1463,12 +1495,14 @@ impl Form {
                 gradient.push((one, turning.dot(at.bend()) - normal.dot(at.tangent())));
                 normal.dot(offset) - value
             }
+
             Self::EllipsesTouch {
                 point,
                 ref first,
                 ref second,
                 fallbacks,
             } => ellipses_touch(point, (first, second), fallbacks, values, context, gradient),
+
             Self::NormalAngle {
                 line,
                 point,
@@ -1511,10 +1545,12 @@ impl Form {
                 let turn = if reversed { PI } else { 0.0 };
                 wrap_angle(angle + turn - radians) * scale
             }
+
             Self::SameLength(ref first, ref second) => {
                 first.measure(values, context, gradient, 1.0)
                     - second.measure(values, context, gradient, -1.0)
             }
+
             Self::SplineAlongLine {
                 ref spline,
                 parameter,
@@ -1537,6 +1573,7 @@ impl Form {
                 parameter.push(gradient, turning.dot(at.bend));
                 first.unit.perp_dot(second.vector()) * scale
             }
+
             Self::SplineOnCircle {
                 ref spline,
                 parameter,
@@ -1556,6 +1593,7 @@ impl Form {
                 circle.push_radius(values, context, gradient, -side);
                 (direction.length - circle.radius(values)) * side - value
             }
+
             Self::SplineAcrossRadius {
                 ref spline,
                 parameter,
@@ -1580,6 +1618,7 @@ impl Form {
                 gradient.push((parameter, across.dot(at.tangent) + turning.dot(at.bend)));
                 radial.unit.dot(tangent.vector()) * scale
             }
+
             Self::OnBisector { point, chord, arc } => {
                 let turn = ArcChord::of(&chord, arc.center, values, context);
                 let middle = chord.start.at(values).midpoint(chord.end.at(values));
@@ -1591,6 +1630,7 @@ impl Form {
                 turn.push(&chord, arc.center, gradient, offset);
                 turn.direction.unit.dot(offset)
             }
+
             Self::ArcBulge { point, chord, arc } => {
                 let turn = ArcChord::of(&chord, arc.center, values, context);
                 let offset = point.at(values) - arc.center.at(values);
@@ -1602,19 +1642,23 @@ impl Form {
                 arc.push_radius(values, context, gradient, 1.0);
                 turn.direction.unit.perp_dot(offset) + arc.radius(values)
             }
+
             Self::SameX(a, b) => {
                 a.push(gradient, Vector2::X);
                 b.push(gradient, -Vector2::X);
                 a.at(values).x - b.at(values).x
             }
+
             Self::SameY(a, b) => {
                 a.push(gradient, Vector2::Y);
                 b.push(gradient, -Vector2::Y);
                 a.at(values).y - b.at(values).y
             }
+
             Self::OnLine { point, line } => {
                 signed_distance(point, &line, values, context, gradient, 1.0)
             }
+
             Self::OnCircle {
                 point,
                 circle,
@@ -1631,14 +1675,17 @@ impl Form {
                 circle.push_radius(values, context, gradient, -1.0);
                 direction.length - circle.radius(values)
             }
+
             Self::Horizontal(line) => {
                 line.push_vector(gradient, Vector2::Y);
                 line.end.at(values).y - line.start.at(values).y
             }
+
             Self::Vertical(line) => {
                 line.push_vector(gradient, Vector2::X);
                 line.end.at(values).x - line.start.at(values).x
             }
+
             Self::Parallel(a, b) => {
                 let (first, second) = (a.direction(values, context), b.direction(values, context));
                 let scale = context.scale;
@@ -1647,6 +1694,7 @@ impl Form {
                 b.push_vector(gradient, second.back_from_unit(first.unit.perp() * scale));
                 first.unit.perp_dot(second.unit) * scale
             }
+
             Self::Perpendicular(a, b) => {
                 let (first, second) = (a.direction(values, context), b.direction(values, context));
                 let scale = context.scale;
@@ -1655,6 +1703,7 @@ impl Form {
                 b.push_vector(gradient, second.back_from_unit(first.unit * scale));
                 first.unit.dot(second.unit) * scale
             }
+
             Self::LineTangent { line, circle, side } => {
                 let distance =
                     signed_distance(circle.center, &line, values, context, gradient, 1.0);
@@ -1662,6 +1711,7 @@ impl Form {
                 circle.push_radius(values, context, gradient, -side);
                 distance - side * circle.radius(values)
             }
+
             Self::CircleTangent {
                 first,
                 second,
@@ -1675,6 +1725,7 @@ impl Form {
                 context,
                 gradient,
             ),
+
             Self::CircleGap {
                 first,
                 second,
@@ -1695,6 +1746,7 @@ impl Form {
                     Contact::Internal { .. } => tangency + value,
                 }
             }
+
             Self::LineGap {
                 line,
                 circle,
@@ -1707,6 +1759,7 @@ impl Form {
                 circle.push_radius(values, context, gradient, -1.0);
                 distance - circle.radius(values) - value
             }
+
             Self::EqualLength(a, b) => {
                 let (first, second) = (a.direction(values, context), b.direction(values, context));
 
@@ -1714,11 +1767,13 @@ impl Form {
                 b.push_vector(gradient, -second.unit);
                 first.length - second.length
             }
+
             Self::EqualRadius(a, b) => {
                 a.push_radius(values, context, gradient, 1.0);
                 b.push_radius(values, context, gradient, -1.0);
                 a.radius(values) - b.radius(values)
             }
+
             Self::PointDistance {
                 from,
                 to,
@@ -1731,12 +1786,14 @@ impl Form {
                 from.push(gradient, -direction.unit);
                 direction.length - value
             }
+
             Self::LineDistance {
                 point,
                 line,
                 side,
                 value,
             } => signed_distance(point, &line, values, context, gradient, side) - value,
+
             Self::Angle {
                 from,
                 to,
@@ -1759,6 +1816,7 @@ impl Form {
                 } else {
                     from.push_vector(gradient, Vector2::ZERO);
                 }
+
                 if !second.degenerate {
                     to.push_vector(gradient, second.unit.perp() / second.length * scale);
                 } else {
@@ -1768,10 +1826,12 @@ impl Form {
                 let turn = if reversed { PI } else { 0.0 };
                 wrap_angle(angle + turn - radians) * scale
             }
+
             Self::Radius { circle, value } => {
                 circle.push_radius(values, context, gradient, 1.0);
                 circle.radius(values) - value
             }
+
             Self::ArcLength { from, to, value } => {
                 let (first, second) = (
                     from.direction(values, context),
@@ -1790,6 +1850,7 @@ impl Form {
                 } else {
                     from.push_vector(gradient, first.unit * sweep - first.unit.perp());
                 }
+
                 if second.degenerate {
                     to.push_vector(gradient, Vector2::ZERO);
                 } else {
@@ -1797,6 +1858,7 @@ impl Form {
                 }
                 first.length * sweep - value
             }
+
             Self::Middle {
                 point,
                 ends: (a, b),
@@ -1807,6 +1869,7 @@ impl Form {
                 b.push(gradient, -along / 2.0);
                 along.dot(point.at(values) - (a.at(values) + b.at(values)) / 2.0)
             }
+
             Self::MirrorMiddle {
                 first,
                 second,
@@ -1823,6 +1886,7 @@ impl Form {
                 line.push_vector(gradient, direction.back_from_unit(-offset.perp()));
                 direction.unit.perp_dot(offset)
             }
+
             Self::MirrorAcross {
                 first,
                 second,
@@ -1836,6 +1900,7 @@ impl Form {
                 line.push_vector(gradient, direction.back_from_unit(span));
                 direction.unit.dot(span)
             }
+
             Self::Offset {
                 from,
                 to,
@@ -1847,6 +1912,7 @@ impl Form {
                 from.push(gradient, -along * side);
                 side * along.dot(to.at(values) - from.at(values)) - value
             }
+
             Self::LineOffset {
                 point,
                 line,
@@ -1863,6 +1929,7 @@ impl Form {
                 line.push_vector(gradient, direction.back_from_unit(-offset.perp()));
                 direction.unit.perp_dot(offset)
             }
+
             Self::CircleDistance {
                 point,
                 circle,
@@ -1890,6 +1957,7 @@ fn fixed_coordinate(a: PointHandle, b: PointHandle, coordinate: fn(Point2) -> f6
         (PointHandle::Fixed(position), _) | (_, PointHandle::Fixed(position)) => {
             Some(coordinate(position))
         }
+
         (PointHandle::Variable(_), PointHandle::Variable(_)) => None,
     }
 }
@@ -1918,6 +1986,7 @@ fn circle_tangency(
             second.push_radius(values, context, gradient, -1.0);
             direction.length - (first_radius + second_radius)
         }
+
         Contact::Internal { larger_first } => {
             let larger_first = if (first_radius - second_radius).abs() > context.degenerate_length {
                 (first_radius - second_radius).signum()
@@ -2189,6 +2258,7 @@ fn ellipse_middle(
         partials.major += turn.partials.major * factor;
         partials.minor += turn.partials.minor * factor;
     }
+
     ellipse.push(values, context, &frame, gradient, &partials);
     a * off
 }
@@ -2838,6 +2908,7 @@ mod tests {
     #[test]
     fn every_gradient_matches_central_finite_differences() {
         let base = values();
+
         for form in forms() {
             let equation = Equation {
                 owner: None,
@@ -2852,6 +2923,7 @@ mod tests {
             for (index, partial) in gradient {
                 analytic[index] += partial;
             }
+
             for (index, expected) in analytic.iter().enumerate() {
                 let mut plus = base.clone();
 
@@ -2877,6 +2949,7 @@ mod tests {
     #[test]
     fn degenerate_geometry_gives_finite_residuals_and_gradients() {
         let collapsed = vec![1.0; 18];
+
         for form in forms() {
             let equation = Equation {
                 owner: None,

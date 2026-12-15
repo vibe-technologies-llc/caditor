@@ -121,11 +121,13 @@ impl Sketch {
                 texts.push(text.clone());
                 continue;
             }
+
             if let Some(gear) = self.gear(*item)
                 && gear.meshing.is_some()
             {
                 continue;
             }
+
             if let Some(gear) = self.gear(*item)
                 && let Some(centre) = self.entity(gear.centre)
             {
@@ -143,8 +145,10 @@ impl Sketch {
                     entities.insert(point, defined.clone());
                 }
             }
+
             entities.insert(*item, entity.clone());
         }
+
         if entities.is_empty() {
             return Err(ClipError::NothingSelected);
         }
@@ -215,6 +219,7 @@ impl Sketch {
                         .collect(),
                     kind: kind.clone(),
                 },
+
                 Entity::Ellipse { .. } | Entity::EllipticalArc { .. } => {
                     entity.with_points_mapped(|point| rename(&renamed, point))
                 }
@@ -222,12 +227,15 @@ impl Sketch {
             let id = EntityId::from_raw(working.next_id());
 
             working.insert_entity(id, moved)?;
+
             if clip.construction.contains(old) {
                 working.set_construction(id, true)?;
             }
+
             renamed.insert(*old, id);
             curves.push(id);
         }
+
         for (constraint, active) in &clip.constraints {
             let mut moved = constraint.with_entities_mapped(|entity| rename(&renamed, entity));
 
@@ -238,10 +246,12 @@ impl Sketch {
             let id = ConstraintId::from_raw(working.next_id());
 
             working.insert_constraint(id, moved)?;
+
             if !active {
                 working.set_active(id, false)?;
             }
         }
+
         for text in &clip.texts {
             let id = working.add_text(Text {
                 anchor: rename(&renamed, text.anchor),
@@ -250,6 +260,7 @@ impl Sketch {
 
             curves.push(id);
         }
+
         for gear in &clip.gears {
             let id = working.add_parametric_gear(Gear {
                 centre: rename(&renamed, gear.centre),
@@ -258,6 +269,7 @@ impl Sketch {
 
             curves.push(id);
         }
+
         *self = working;
 
         let lone = clip.lone_points().map(|point| rename(&renamed, point));

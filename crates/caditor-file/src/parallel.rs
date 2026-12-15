@@ -40,6 +40,7 @@ pub(crate) fn in_parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R 
                             if check_interrupt().is_err() {
                                 break;
                             }
+
                             done.push((at, work(item)));
                         }
                         done
@@ -51,10 +52,12 @@ pub(crate) fn in_parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R 
                 })
             })
             .collect();
+
         for worker in workers {
             let done = worker
                 .join()
                 .unwrap_or_else(|panic| panic::resume_unwind(panic));
+
             for (at, result) in done {
                 if let Some(slot) = results.get_mut(at) {
                     *slot = Some(result);

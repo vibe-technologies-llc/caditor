@@ -37,6 +37,7 @@ fn line_at(sketch: &Sketch, line: EntityId) -> (Point2, Point2) {
 
 fn assert_corners(found: &[Point2], expected: &[(f64, f64)]) {
     assert_eq!(found.len(), expected.len());
+
     for (x, y) in expected {
         let expected = Point2::new(*x, *y);
 
@@ -186,6 +187,7 @@ fn a_rectangle_offset_outwards_stays_a_rectangle_its_distance_away_when_it_widen
         assert!((distance_to_line(&wider, start, side) - 5.0).abs() < EXACT);
         assert!((distance_to_line(&wider, end, side) - 5.0).abs() < EXACT);
     }
+
     assert_corners(
         &corner_positions(&wider, &copies),
         &[(-5.0, -5.0), (65.0, -5.0), (65.0, 25.0), (-5.0, 25.0)],
@@ -304,6 +306,7 @@ fn a_rounded_top_over_split_sides_offsets_without_freedom_or_redundancy() {
     for (a, b) in joins {
         sketch.add_constraint(Constraint::Coincident(a, b)).unwrap();
     }
+
     for constraint in held {
         sketch.add_constraint(constraint).unwrap();
     }
@@ -369,11 +372,13 @@ fn slot(sketch: &mut Sketch) -> (Vec<EntityId>, ConstraintId) {
     for (a, b) in joins {
         sketch.add_constraint(Constraint::Coincident(a, b)).unwrap();
     }
+
     for (line, arc) in [(top, right), (bottom, right), (bottom, left), (top, left)] {
         sketch
             .add_constraint(Constraint::Tangent(line, arc))
             .unwrap();
     }
+
     sketch
         .add_constraint(Constraint::Equal(left, right))
         .unwrap();
@@ -453,6 +458,7 @@ fn a_slot_offset_inside_keeps_round_ends_tangent_to_its_sides_as_its_radius_chan
     for arc in &arcs {
         assert!((wider.circle(*arc).unwrap().1 - 12.0).abs() < EXACT);
     }
+
     for copy in copies
         .iter()
         .filter(|copy| matches!(wider.entity(**copy), Some(Entity::Line { .. })))
@@ -560,6 +566,7 @@ fn convex_corners_at_an_arc_are_rounded_about_the_corner_and_follow_it() {
         .fold(0.0, f64::max);
 
     assert!((grown - 22.0).abs() < EXACT, "{grown}");
+
     for corner in &corners {
         let (centre, radius) = wider.circle(*corner).unwrap();
 
@@ -982,6 +989,7 @@ fn corners_an_inward_offset_shrinks_to_nothing_are_left_sharp() {
         .filter_map(|copy| solved.geometry.line_endpoints(*copy))
         .map(|(start, _)| start)
         .collect();
+
     for expected in [(6.0, 6.0), (34.0, 6.0), (34.0, 14.0), (6.0, 14.0)] {
         let expected = Point2::new(expected.0, expected.1);
 
@@ -1044,6 +1052,7 @@ fn gap_to(sketch: &Sketch, ellipse: EntityId, point: Point2) -> f64 {
 
 fn assert_spline_at_distance(sketch: &Sketch, spline: EntityId, ellipse: EntityId, distance: f64) {
     let curve = sketch.spline(spline).unwrap();
+
     for index in 0..=200 {
         let point = curve.point_at(f64::from(index) / 200.0);
         let gap = gap_to(sketch, ellipse, point);
@@ -1269,6 +1278,7 @@ fn bent_path(sketch: &mut Sketch) -> Vec<EntityId> {
     for (a, b) in joins {
         sketch.add_constraint(Constraint::Coincident(a, b)).unwrap();
     }
+
     for (line, arc) in [(first, bend), (second, bend)] {
         sketch
             .add_constraint(Constraint::Tangent(line, arc))
@@ -2050,6 +2060,7 @@ fn distance_to_spline(sketch: &Sketch, spline: EntityId, point: Point2) -> f64 {
 
 fn assert_spline_beside_spline(sketch: &Sketch, copy: EntityId, original: EntityId, distance: f64) {
     let curve = sketch.spline(copy).unwrap();
+
     for index in 0..=100 {
         let point = curve.point_at(f64::from(index) / 100.0);
         let gap = distance_to_spline(sketch, original, point);

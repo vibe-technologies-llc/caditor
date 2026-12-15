@@ -110,6 +110,7 @@ pub(super) fn widest(
         if step.is_multiple_of(POLL_EVERY) {
             interrupt::check()?;
         }
+
         grid.mark(&mut distance, *at);
         below.push(grid.centres_below(at.y));
     }
@@ -156,6 +157,7 @@ fn boundary(
 
         if across.max(along) * MARKS_PER_CELL > grid.side {
             let marks = ((across + along) * MARKS_PER_CELL * grid.per_side).ceil() as usize;
+
             for mark in 1..marks {
                 let share = mark as f64 / marks as f64;
 
@@ -165,6 +167,7 @@ fn boundary(
                 );
             }
         }
+
         for row in *under_a.min(under_b)..*under_a.max(under_b) {
             let y = grid.centre_y(row);
 
@@ -183,6 +186,7 @@ fn inside(grid: &Grid, mut crossings: Vec<(usize, f64)>) -> Vec<bool> {
         for [(row, from), (_, to)] in row.as_chunks::<2>().0 {
             for column in grid.column(*from)..=grid.column(*to) {
                 let x = grid.centre_x(column);
+
                 if *from < x
                     && x < *to
                     && let Some(slot) = inside.get_mut(grid.cell(column, *row))
@@ -202,6 +206,7 @@ fn chamfer(grid: &Grid, distance: &mut [f64]) -> Result<(), Interrupted> {
         interrupt::check()?;
 
         let (before, after) = distance.split_at_mut(row * width);
+
         if let (Some(previous), Some(current)) = (
             before.get(before.len().saturating_sub(width)..),
             after.get_mut(1..width.saturating_sub(1)),
@@ -210,10 +215,12 @@ fn chamfer(grid: &Grid, distance: &mut [f64]) -> Result<(), Interrupted> {
             relax_along(current.iter_mut());
         }
     }
+
     for row in (1..=grid.rows).rev() {
         interrupt::check()?;
 
         let (current, next) = distance.split_at_mut((row + 1) * width);
+
         if let (Some(next), Some(current)) = (
             next.get(..width),
             current.get_mut(row * width + 1..(row + 1) * width - 1),
@@ -240,6 +247,7 @@ fn relax_across<'a>(
 
 fn relax_along<'a>(cells: impl Iterator<Item = &'a mut f64>) {
     let mut previous = f64::INFINITY;
+
     for cell in cells {
         *cell = cell.min(previous + 1.0);
         previous = *cell;

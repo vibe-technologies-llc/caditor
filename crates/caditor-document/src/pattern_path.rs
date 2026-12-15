@@ -153,9 +153,11 @@ pub(crate) fn curve_path(sketch: &Sketch) -> Result<CurvePath, PathError> {
             closed,
         ));
     }
+
     if segments.is_empty() {
         return Err(PathError::NoCurves);
     }
+
     if segments.iter().any(is_closed) {
         return Err(PathError::NotOneChain);
     }
@@ -188,6 +190,7 @@ pub(crate) fn curve_path(sketch: &Sketch) -> Result<CurvePath, PathError> {
             _ => return Err(PathError::NotOneChain),
         }
     }
+
     if pieces.len() != segments.len() {
         return Err(PathError::NotOneChain);
     }
@@ -259,6 +262,7 @@ impl CurvePath {
             if left <= piece.length || index == last {
                 return piece.station(left);
             }
+
             left -= piece.length;
         }
         None
@@ -397,6 +401,7 @@ impl PatternPath {
                     tangent: plane.x_axis() * tangent.x + plane.y_axis() * tangent.y,
                 })
             }
+
             Walk::Spatial(walk) => walk.copy_at(distance, reversed, orientation),
         }
     }
@@ -550,6 +555,7 @@ impl Spatial {
                 carried = Some(frame);
                 samples.push(Sample { parameter, frame });
             }
+
             built.push(Leg {
                 curve,
                 range,
@@ -573,6 +579,7 @@ impl Spatial {
             if left <= leg.length || index == last {
                 return leg.frame_at(left);
             }
+
             left -= leg.length;
         }
         None
@@ -618,6 +625,7 @@ impl EdgeWalk {
 
         let placement = match orientation {
             CopyOrientation::Kept => RigidTransform::translation(station.point - start.point)?,
+
             CopyOrientation::Following => {
                 let rotation = station.rotation()? * start.rotation()?.conjugate();
                 RigidTransform::new(rotation, station.point - rotation * start.point)?

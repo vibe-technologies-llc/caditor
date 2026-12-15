@@ -38,6 +38,7 @@ fn with_many_sketches(mut document: Document) -> Document {
         );
         transaction.add_feature(format!("Sketch {index}"), FeatureKind::from(sketch));
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -54,6 +55,7 @@ fn time(harness: &mut Harness, name: &str, frames: u32, mut change: impl FnMut(&
         change(harness, frame);
         harness.pass();
     }
+
     eprintln!("{name}: {:?} per frame", started.elapsed() / frames);
 }
 

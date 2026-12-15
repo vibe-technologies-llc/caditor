@@ -171,6 +171,7 @@ fn encode_journal_written_by(
             &value::to_bytes(&rebased)?,
         )?;
     }
+
     for entry in entries {
         bytes.extend_from_slice(&encode_entry_sharing(entry, pictures)?);
     }
@@ -214,10 +215,12 @@ pub(crate) fn encode_entry_sharing(
         Logged::Entry(JournalEntry::Apply(transaction)) => (ChunkKind::Apply, transaction),
         Logged::Entry(JournalEntry::Undo(transaction)) => (ChunkKind::Undo, transaction),
         Logged::Entry(JournalEntry::Redo(transaction)) => (ChunkKind::Redo, transaction),
+
         Logged::UndoLast => {
             push_packed_for_recovery(&mut bytes, ChunkKind::UndoLast, &[])?;
             return Ok(bytes);
         }
+
         Logged::RedoNext => {
             push_packed_for_recovery(&mut bytes, ChunkKind::RedoNext, &[])?;
             return Ok(bytes);
@@ -368,6 +371,7 @@ pub(crate) fn decode_journal_with(
             folded = usize::try_from(rebased.folded).unwrap_or(usize::MAX);
             assemble(snapshot_parts(rebased.snapshot, &mut issues), &mut issues)
         }
+
         Some(Piece::Damaged) if header.folded == 0 => {
             let saved = file
                 .as_deref()
@@ -383,6 +387,7 @@ pub(crate) fn decode_journal_with(
             );
             saved.document
         }
+
         piece => {
             let snapshot = content_of(piece, ChunkKind::Snapshot, &mut budget)?;
             assemble(snapshot_parts(snapshot, &mut issues), &mut issues)
@@ -400,6 +405,7 @@ pub(crate) fn decode_journal_with(
         }
         match decode_entry(piece, &mut texts, &mut budget) {
             Ok(entry) => entries.push(entry),
+
             Err(unread) => {
                 stopped_at = Some(unread);
                 unreadable_entries += 1;
@@ -462,6 +468,7 @@ pub(crate) fn rewrite_journal_writer(
         &value::to_bytes(&header).ok()?,
     )
     .ok()?;
+
     for piece in pieces {
         if let Piece::Chunk(chunk) = piece {
             rewritten.extend_from_slice(chunk.whole);
@@ -545,14 +552,17 @@ fn snapshot_parts(snapshot: SnapshotRecord, issues: &mut Vec<String>) -> Parts {
     for parameter in snapshot.parameters {
         match parameter {
             Lenient::Read(parameter) => parts.add(Record::Parameter(parameter)),
+
             Lenient::Unreadable(_) => {
                 issues.push("A parameter in the recovered model was damaged.".to_owned());
             }
         }
     }
+
     for feature in snapshot.features {
         match feature {
             Lenient::Read(feature) => parts.add(Record::Feature(Box::new(feature))),
+
             Lenient::Unreadable(_) => {
                 issues.push("A feature in the recovered model was damaged.".to_owned());
             }
@@ -599,6 +609,7 @@ fn replay_one(editor: &mut Editor, logged: Logged) -> Option<JournalEntry> {
                 .is_ok_and(|undone| undone.is_some())
                 .then_some(entry);
         }
+
         Logged::RedoNext => {
             let redone = editor.next_redo().cloned()?;
             let entry = JournalEntry::Redo(redone);
@@ -608,19 +619,23 @@ fn replay_one(editor: &mut Editor, logged: Logged) -> Option<JournalEntry> {
                 .is_ok_and(|redone| redone.is_some())
                 .then_some(entry);
         }
+
         Logged::Entry(JournalEntry::Apply(transaction)) => {
             editor.apply(transaction.clone()).is_ok()
         }
+
         Logged::Entry(JournalEntry::Undo(transaction))
             if editor.next_undo() == Some(transaction) =>
         {
             editor.undo().is_ok_and(|undone| undone.is_some())
         }
+
         Logged::Entry(JournalEntry::Redo(transaction))
             if editor.next_redo() == Some(transaction) =>
         {
             editor.redo().is_ok_and(|redone| redone.is_some())
         }
+
         Logged::Entry(JournalEntry::Undo(transaction) | JournalEntry::Redo(transaction)) => {
             editor.apply(transaction.clone()).is_ok()
         }

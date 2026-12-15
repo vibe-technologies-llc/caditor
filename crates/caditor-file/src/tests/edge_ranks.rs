@@ -114,6 +114,7 @@ fn without_ranks(line: &str) -> String {
         kept.push_str(&rest[..at]);
         rest = rest[at + ",\"rank\":".len()..].trim_start_matches(|c: char| c.is_ascii_digit());
     }
+
     kept.push_str(rest);
     kept
 }

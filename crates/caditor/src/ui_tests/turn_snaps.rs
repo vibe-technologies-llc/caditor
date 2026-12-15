@@ -68,12 +68,14 @@ fn hold_at(harness: &mut Harness, from: Pos2, to: Pos2) {
         modifiers: Modifiers::NONE,
     });
     harness.frame();
+
     for step in 1..=4 {
         let position = from + (to - from) * (step as f32 / 4.0);
 
         harness.events.push(Event::PointerMoved(position));
         harness.frame();
     }
+
     harness.frame();
 }
 

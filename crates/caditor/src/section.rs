@@ -99,6 +99,7 @@ impl Reason for Refusal {
             Self::NothingGivesAPlane => Cow::Borrowed(NOTHING_GIVES_A_PLANE),
             Self::Closed => Cow::Borrowed(CLOSED),
             Self::NoPlane => Cow::Borrowed(NO_PLANE),
+
             Self::SeveralGiveAPlane(_) | Self::TooManySelected(_) | Self::TooManyPlanes => {
                 Cow::Owned(self.to_string())
             }
@@ -152,6 +153,7 @@ impl Cut {
     pub fn flip(&mut self) {
         self.flipped = !self.flipped;
         self.offset = reversing::negated(self.offset.clone());
+
         if let Some((CutValue::Offset, drafted)) = self.draft.take() {
             self.draft = Some((CutValue::Offset, reversing::negated(drafted)));
         }
@@ -235,16 +237,20 @@ pub fn base_plane(model: &Model, pickable: Pickable) -> Option<Plane> {
             DatumResult::Plane(plane) => Some(plane),
             DatumResult::Axis(_) | DatumResult::Point(_) | DatumResult::Frame(_) => None,
         },
+
         Pickable::FramePlane { feature, plane } => {
             plane.in_frame(&displayed_frame(evaluation, feature)?)
         }
+
         Pickable::Face { body, face } => {
             let shown = bodies::shown(evaluation, body)?;
             face_plane(&shown.solid, bodies::find_face(shown, face)?)
         }
+
         Pickable::SketchEntity { feature, .. } | Pickable::SketchRegion { feature, .. } => {
             scene::sketch_plane(document, evaluation, feature)
         }
+
         Pickable::Origin
         | Pickable::Axis(_)
         | Pickable::SketchConstraint { .. }
@@ -272,12 +278,15 @@ pub fn base_from(model: &Model, selection: &Selection) -> Result<Pickable, Refus
         if base_plane(model, pickable).is_none() {
             continue;
         }
+
         if let Some(sketch) = sketch_of(pickable) {
             if sketches.contains(&sketch) {
                 continue;
             }
+
             sketches.push(sketch);
         }
+
         giving.push(pickable);
     }
     match giving.len() {
@@ -308,6 +317,7 @@ pub struct SectionTool {
 impl SectionTool {
     pub fn toggle(&mut self, model: &Model, centre: Option<Point3>) {
         self.open = !self.open;
+
         if self.open && self.cuts.is_empty() {
             self.add(model, centre);
         }
@@ -347,6 +357,7 @@ impl SectionTool {
         if !self.open {
             return Err(Refusal::Closed);
         }
+
         if self.cuts.is_empty() {
             return Err(Refusal::NoPlane);
         }
@@ -361,10 +372,12 @@ impl SectionTool {
     pub fn remove(&mut self, index: usize) {
         if index < self.cuts.len() {
             self.cuts.remove(index);
+
             if index < self.current {
                 self.current -= 1;
             }
         }
+
         self.current = self.current.min(self.cuts.len().saturating_sub(1));
     }
 

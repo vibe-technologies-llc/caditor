@@ -93,6 +93,7 @@ pub fn only_body(
             bodies::shown(model.evaluation(), body).ok_or(FaceToolError::NoShape)?;
             Ok(body)
         }
+
         Standing::Several => Err(FaceToolError::NoFacesOfSeveral { purpose }),
         Standing::None => Err(FaceToolError::NoBodyShown),
     }
@@ -115,6 +116,7 @@ pub fn faces_of_one_body(
                 Some(known) if known != owner => return Err(FaceToolError::SeveralBodies),
                 _ => body = Some(owner),
             }
+
             faces.push(face);
         } else {
             left_out.push(pickable);
@@ -126,6 +128,7 @@ pub fn faces_of_one_body(
             bodies::shown(model.evaluation(), body).ok_or(FaceToolError::NoShape)?;
             body
         }
+
         None => only_body(model, drawn, tree, purpose)?,
     };
     Ok(FaceSource {
@@ -188,6 +191,7 @@ pub fn create_actions(
             .chain(told)
             .collect()
         }
+
         Err(reason) => vec![queued::refused(Command::OffsetFace, TITLE, &reason)],
     }
 }

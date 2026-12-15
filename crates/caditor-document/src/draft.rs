@@ -303,6 +303,7 @@ impl Context<'_> {
             let chained = !picked.contains(&face);
             match check_draftable(solid, face, neutral) {
                 Ok(()) => {}
+
                 Err(DraftError::NotDraftable(_)) => {
                     return Err(self
                         .error(DraftCause::NotDraftable {
@@ -311,6 +312,7 @@ impl Context<'_> {
                         })
                         .picking(self.pick(solid, face)));
                 }
+
                 Err(DraftError::OffPull(_)) => {
                     return Err(self
                         .error(DraftCause::OffPull {
@@ -319,6 +321,7 @@ impl Context<'_> {
                         })
                         .picking(self.pick(solid, face)));
                 }
+
                 Err(error) => return Err(self.failure(solid, &error)),
             }
         }
@@ -401,9 +404,11 @@ impl Context<'_> {
             DraftError::AlongNeutral(of) => self
                 .error(DraftCause::AlongNeutral { face: face(of) })
                 .picking(self.pick(solid, *of)),
+
             DraftError::AlreadyDrafted | DraftError::Move(MoveError::Unmoved) => {
                 self.error(DraftCause::AlreadyDrafted)
             }
+
             DraftError::Move(error) => self.move_failure(solid, error),
         }
     }
@@ -426,9 +431,11 @@ impl Context<'_> {
                     chained: false,
                 })
                 .picking(self.pick(solid, *of)),
+
             MoveError::UnsupportedEdge(of) => {
                 self.error(DraftCause::UnsupportedEdge { edge: edge(of) })
             }
+
             MoveError::Vanishes(of) => self
                 .error(DraftCause::Vanishes { face: face(of) })
                 .picking(self.pick(solid, *of)),
@@ -436,9 +443,11 @@ impl Context<'_> {
                 body,
                 corner: describe_corner(document, solid, *vertex),
             }),
+
             MoveError::EdgeCollapses(of) => {
                 self.error(DraftCause::EdgeCollapses { edge: edge(of) })
             }
+
             MoveError::Invalid { faces, edge: near } => self.error(DraftCause::Invalid {
                 body,
                 near: Near {
@@ -456,6 +465,7 @@ impl Context<'_> {
     fn split_failure(&self, error: &FaceSplitError) -> Failure {
         match error {
             FaceSplitError::Cancelled(_) => Failure::Cancelled,
+
             FaceSplitError::NoFaces | FaceSplitError::Undivided | FaceSplitError::Boolean(_) => {
                 self.error(DraftCause::Unsplit)
             }
@@ -539,9 +549,11 @@ impl DraftCause {
             Self::Steep {
                 angled: Angled::Own,
             } => "The own draft angle of a face is steeper than 89 deg.".to_owned(),
+
             Self::FaceGone { body } => {
                 format!("A face to draft is no longer part of the body of {body}.")
             }
+
             Self::NotDraftable { face, chained } => format!(
                 "{} is curved in a way that cannot be drafted{}; only flat faces and round faces \
                  about the pull direction can be.",
@@ -562,26 +574,34 @@ impl DraftCause {
                 "{} is parallel to the neutral plane, so it has no line to tilt about.",
                 capitalized(face)
             ),
+
             Self::AlreadyDrafted => {
                 "Every face already makes the draft angle with the pull direction.".to_owned()
             }
+
             Self::Unsplit => "The faces could not be split at the neutral plane.".to_owned(),
+
             Self::UnsupportedEdge { edge } => {
                 format!("The faces beside the drafted ones cannot follow {edge}.")
             }
+
             Self::Vanishes { face } => {
                 format!("{} would vanish with this draft.", capitalized(face))
             }
+
             Self::Corner { body, corner } => {
                 format!("The faces of the body of {body} cannot meet at {corner}.")
             }
+
             Self::EdgeCollapses { edge } => {
                 format!("The face along {edge} would shrink to nothing with this draft.")
             }
+
             Self::Invalid { body, near } => format!(
                 "The body of {body} would not stay valid{near} with this draft, as a drafted face \
                  would pass through another part of it."
             ),
+
             Self::Crosses { first, second } => {
                 format!("{first} and {second} would cross each other with this draft.")
             }
@@ -591,30 +611,39 @@ impl DraftCause {
     pub(crate) fn remedy(&self) -> String {
         match self {
             Self::Steep { .. } => "Enter an angle between -89 deg and 89 deg.".to_owned(),
+
             Self::FaceGone { .. } => {
                 "Choose the faces again, or undo the change that removed it.".to_owned()
             }
+
             Self::NotDraftable { chained: true, .. } | Self::OffPull { chained: true, .. } => {
                 "Turn off Follow tangent faces, or draft before rounding the edges between these \
                  faces."
                     .to_owned()
             }
+
             Self::NotDraftable { chained: false, .. } => "Leave this face out.".to_owned(),
+
             Self::OffPull { chained: false, .. } => {
                 "Leave this face out, or choose a neutral plane square to its axis.".to_owned()
             }
+
             Self::AlongNeutral { .. } => {
                 "Leave this face out, or choose a neutral plane that crosses it.".to_owned()
             }
+
             Self::AlreadyDrafted => "Enter another angle, or choose other faces.".to_owned(),
+
             Self::Unsplit => {
                 "Draft on one side only, or choose a neutral plane through the faces.".to_owned()
             }
+
             Self::UnsupportedEdge { .. } | Self::Corner { .. } => {
                 "Draft before rounding the edges beside these faces, or draft the faces beside \
                  them too."
                     .to_owned()
             }
+
             Self::Vanishes { .. }
             | Self::NarrowsToPoint { .. }
             | Self::EdgeCollapses { .. }
@@ -720,6 +749,7 @@ pub(crate) fn evaluate(
 
     picked.extend(owned.iter().map(|own| own.face));
     context.check_draftable(solid, &faces, &picked, &neutral)?;
+
     if cancel.is_cancelled() {
         return Err(Failure::Cancelled);
     }
@@ -816,6 +846,7 @@ pub fn default_neutral(body: FeatureId, solid: &Solid, faces: &[FaceId]) -> (Pla
 
     let (reference, plane) = match on_floor {
         Some((attachment, plane)) => (PlaneReference::Face(attachment), plane),
+
         None => {
             let principal = [PrincipalPlane::Xy, PrincipalPlane::Xz, PrincipalPlane::Yz]
                 .into_iter()

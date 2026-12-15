@@ -96,11 +96,13 @@ impl Leg {
                     vec![self.start_point(), self.end_point()],
                 )?)
             }
+
             Curve::Circle(circle) => {
                 let unit = Circle2::new(Point2::ZERO, circle.radius())?;
                 let frame = *circle.frame();
                 Ok(arc_spline(&unit, self.range)?.map_points(|point| frame.to_world(point))?)
             }
+
             Curve::Ellipse(ellipse) => {
                 let unit = Circle2::new(Point2::ZERO, 1.0)?;
                 let frame = *ellipse.frame();
@@ -111,7 +113,9 @@ impl Leg {
                         + frame.y_axis() * (minor * point.y)
                 })?)
             }
+
             Curve::BSpline(spline) => spline.restricted(self.range).ok_or_else(unsupported),
+
             Curve::Intersection(_) => {
                 let tolerance = SamplingTolerance::new(INTERSECTION_CHORD, INTERSECTION_ANGLE)
                     .ok_or_else(unsupported)?;
@@ -151,6 +155,7 @@ impl Ends {
             .position(|node| node.distance(point) <= tolerance)
         {
             Some(found) => found,
+
             None => {
                 nodes.push(point);
                 nodes.len() - 1
@@ -208,6 +213,7 @@ pub(super) fn ordered(segments: &[PathSegment], tolerance: f64) -> Result<Chain,
     if segments.is_empty() {
         return Err(PathSweepError::NoPath);
     }
+
     for (index, segment) in segments.iter().enumerate() {
         let bounds = segment.curve.bounding_box(segment.range);
         let reach = bounds.min().abs().max(bounds.max().abs()).max_element();
@@ -215,9 +221,11 @@ pub(super) fn ordered(segments: &[PathSegment], tolerance: f64) -> Result<Chain,
         if !reach.is_finite() {
             return Err(PathSweepError::Sweep(super::SweepError::NonFinite));
         }
+
         if reach > MAX_SIZE {
             return Err(PathSweepError::TooLong);
         }
+
         if !segment.curve.is_longer_than(segment.range, tolerance) {
             return Err(PathSweepError::SegmentTooShort { segment: index });
         }
@@ -227,6 +235,7 @@ pub(super) fn ordered(segments: &[PathSegment], tolerance: f64) -> Result<Chain,
 
     for node in 0..ends.nodes.len() {
         let users = ends.users(node);
+
         if users.len() > 2 {
             let mut branching: Vec<usize> = users;
 
@@ -348,6 +357,7 @@ fn crossings(legs: &[Leg], plane: &Plane, size: f64) -> Result<Vec<Crossing>, Pa
 
         let height = |parameter: f64| plane.signed_distance(leg.curve.point(parameter));
         let samples = leg.curve.sample(leg.range, &sampling);
+
         for pair in samples.windows(2) {
             let [from, to] = pair else {
                 continue;
@@ -363,6 +373,7 @@ fn crossings(legs: &[Leg], plane: &Plane, size: f64) -> Result<Vec<Crossing>, Pa
                 });
                 continue;
             }
+
             if low.signum() == high.signum() || high == 0.0 {
                 continue;
             }

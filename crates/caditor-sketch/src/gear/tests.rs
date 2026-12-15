@@ -50,6 +50,7 @@ fn worst_flank_error(gear: &SpurGear, outline: &GearOutline) -> f64 {
         } else {
             -1.0
         };
+
         for index in 0..=CHECKS_PER_FLANK {
             let point = spline.point_at(index as f64 / CHECKS_PER_FLANK as f64) - outline.centre;
             let radius = point.length();
@@ -156,6 +157,7 @@ fn a_drawn_gear_solves_where_it_was_drawn() {
     let solved = sketch.solve(&no_parameters, &|| false).unwrap();
 
     assert_eq!(drawn.centre, centre);
+
     for (id, entity) in sketch.entities() {
         if let Entity::Point(at) = entity {
             let moved = solved.geometry.point(id).unwrap();
@@ -210,6 +212,7 @@ fn pointed_teeth_a_root_through_the_centre_and_bad_numbers_are_refused() {
         through.outline(Point2::ZERO),
         Err(GearError::RootThroughCentre)
     );
+
     for (changed, error) in [
         (
             SpurGear {
@@ -378,6 +381,7 @@ fn backlash_that_would_point_the_teeth_or_is_negative_is_refused() {
         named <= largest && largest - named < 1e-3,
         "{named} {largest}"
     );
+
     for wrong in [-0.1, f64::NAN] {
         let refused = SpurGear {
             backlash: wrong,

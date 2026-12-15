@@ -147,6 +147,7 @@ pub fn driver(document: &Document, expression: &Expression) -> Option<Driver> {
                 negated = !negated;
                 current = inner;
             }
+
             Expression::Parameter(id) => {
                 if !seen.insert(*id) {
                     return None;
@@ -160,8 +161,10 @@ pub fn driver(document: &Document, expression: &Expression) -> Option<Driver> {
                         negated,
                     });
                 }
+
                 current = &parameter.expression;
             }
+
             _ => return None,
         }
     }
@@ -176,6 +179,7 @@ pub fn drivers(document: &Document, placed: &PlacedHole) -> Option<Vec<Parameter
         if found.contains(&driven) {
             return None;
         }
+
         found.push(driven);
     }
     Some(found)
@@ -298,10 +302,12 @@ pub fn of_sketch(definition: &SketchFeature) -> Option<Placement> {
             Entity::Point(_) => {
                 pinned.insert(*id, source);
             }
+
             entity @ (Entity::Line { .. } | Entity::Circle { .. } | Entity::Arc { .. }) => {
                 curve_points.extend(entity.points());
                 curves.insert(*id, source);
             }
+
             _ => return None,
         }
     }
@@ -311,18 +317,22 @@ pub fn of_sketch(definition: &SketchFeature) -> Option<Placement> {
     for (id, entity) in sketch.entities() {
         match entity {
             Entity::Point(_) if curve_points.contains(&id) => {}
+
             Entity::Point(at) => {
                 let projected = sketch.is_projected(id) && !pinned.contains_key(&id);
 
                 if sketch.is_construction(id) || projected {
                     return None;
                 }
+
                 points.insert(id, *at);
             }
+
             _ if curves.contains_key(&id) => {}
             _ => return None,
         }
     }
+
     if points.is_empty() {
         return None;
     }
@@ -355,11 +365,13 @@ pub fn of_sketch(definition: &SketchFeature) -> Option<Placement> {
                 if !points.contains_key(&point) || !straight || !used.insert(line) {
                     return None;
                 }
+
                 edges.entry(point).or_default().push(EdgeDistance {
                     held: held(constraint, line)?,
                     value: value.clone(),
                 });
             }
+
             Constraint::HorizontalDistance { from, to, value }
             | Constraint::VerticalDistance { from, to, value } => {
                 let axis = usize::from(matches!(kind, Constraint::VerticalDistance { .. }));
@@ -377,11 +389,13 @@ pub fn of_sketch(definition: &SketchFeature) -> Option<Placement> {
                 if slot.is_some() {
                     return None;
                 }
+
                 *slot = Some(Along {
                     constraint,
                     value: value.clone(),
                 });
             }
+
             Constraint::Coincident(first, second) => {
                 let (point, centre) = if points.contains_key(first) {
                     (*first, *second)
@@ -399,11 +413,14 @@ pub fn of_sketch(definition: &SketchFeature) -> Option<Placement> {
                 {
                     return None;
                 }
+
                 concentric.insert(point, held(constraint, curve)?);
             }
+
             _ => return None,
         }
     }
+
     if used.len() != curves.len() {
         return None;
     }
@@ -487,9 +504,11 @@ pub fn source_words(model: &Model, sketch: FeatureId, source: &ProjectionSource)
                 let found = edge.resolve(&result.solid).ok()?;
                 Some(capitalized(&describe_edge(document, &result.solid, found)))
             }),
+
         ProjectionSource::Vertex { body, .. } => {
             named(*body).map(|name| format!("A corner of {name}"))
         }
+
         ProjectionSource::SketchEntity {
             sketch: source,
             entity,
@@ -499,12 +518,15 @@ pub fn source_words(model: &Model, sketch: FeatureId, source: &ProjectionSource)
                 .entity(*entity)
                 .map(|_| format!("{} of {}", drawn.entity_label(*entity), found.name))
         }),
+
         ProjectionSource::DatumAxis { datum, .. } | ProjectionSource::DatumPoint { datum } => {
             named(*datum)
         }
+
         ProjectionSource::FrameAxis { frame, axis, .. } => {
             named(*frame).map(|name| format!("{} of {name}", axis.name()))
         }
+
         ProjectionSource::PrincipalAxis { axis, .. } => Some(format!("The {}", axis.name())),
         ProjectionSource::Origin => Some("The origin".to_owned()),
         ProjectionSource::Midway(ends) => Some(capitalized(&midway_words(ends, document))),
@@ -629,6 +651,7 @@ fn body_point(
                 at,
             ))
         }
+
         Pickable::Edge { body, edge } => {
             let result = seen(body)?;
             let id = bodies::find_edge(result, edge).ok_or(HolePlacementError::MadeAfter)?;
@@ -644,6 +667,7 @@ fn body_point(
             };
             Ok((BodyPoint::Centre { body, edge: *edge }, at))
         }
+
         _ => Err(HolePlacementError::NotMidway),
     }
 }
@@ -808,6 +832,7 @@ pub fn concentric_change(
         Outline::Circle { center, .. } | Outline::Arc { center, .. } | Outline::Point(center) => {
             center
         }
+
         _ => return Err(HolePlacementError::NotRound),
     };
     let on_point = matches!(outline, Outline::Point(_));
@@ -826,6 +851,7 @@ pub fn concentric_change(
             .map(|held| held.constraint)
             .chain(placed.along_constraints()),
     );
+
     if matches!(placed.anchor, Anchor::At(_)) {
         transaction.edit(Edit::SetSketchProjection {
             feature: hole.sketch,
@@ -833,11 +859,13 @@ pub fn concentric_change(
             source: None,
         });
     }
+
     transaction.edit(Edit::SetSketchEntity {
         feature: hole.sketch,
         id: point,
         entity: Entity::Point(centre),
     });
+
     if on_point {
         transaction.edit(Edit::SetSketchProjection {
             feature: hole.sketch,
@@ -981,6 +1009,7 @@ pub fn dragged(
     if placed.anchor != Anchor::Free {
         return Err(HolePlacementError::NotFree);
     }
+
     drivers(document, &placed).ok_or(HolePlacementError::Driven)?;
 
     let mut at = solved_point(model, hole.sketch, &placed);
@@ -996,11 +1025,13 @@ pub fn dragged(
         if was == now {
             continue;
         }
+
         if axis == 0 {
             at.x = now;
         } else {
             at.y = now;
         }
+
         if let Some(held) = held {
             let driver = driver(document, &held.value).ok_or(HolePlacementError::Driven)?;
             let magnitude = now.abs();
@@ -1015,6 +1046,7 @@ pub fn dragged(
             });
         }
     }
+
     transaction.edit(Edit::SetSketchEntity {
         feature: hole.sketch,
         id: point,
@@ -1068,6 +1100,7 @@ pub fn positioned(
             (true, None) => {}
             (true, Some(held)) => freed.push(held.constraint),
             (false, Some(held)) => dimensions.push(Dimensioned::Kept(held.constraint, magnitude)),
+
             (false, None) => {
                 dimensions.push(Dimensioned::Added(along_axis(axis, point, magnitude)));
             }
@@ -1082,6 +1115,7 @@ pub fn positioned(
         id: point,
         entity: Entity::Point(at),
     });
+
     for dimension in dimensions {
         match dimension {
             Dimensioned::Kept(constraint, value) => {
@@ -1091,6 +1125,7 @@ pub fn positioned(
                     value,
                 });
             }
+
             Dimensioned::Added(constraint) => {
                 transaction.add_sketch_constraint(hole.sketch, constraint);
             }

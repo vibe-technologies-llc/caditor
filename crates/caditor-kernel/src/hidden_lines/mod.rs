@@ -252,6 +252,7 @@ fn samples_of(
                 .map(|parameter| (parameter, view.to_local(curve.point(parameter))))
                 .collect()
         }
+
         _ => curve
             .sample(range, tolerance)
             .iter()
@@ -356,6 +357,7 @@ impl Build<'_> {
             let found = found?;
 
             tracks.extend(found.tracks);
+
             for (face, points) in found.boundary {
                 boundary.entry(face).or_default().extend(points);
             }
@@ -394,6 +396,7 @@ impl Build<'_> {
             if done.contains(&face_id) || !is_curved(face.surface()) {
                 continue;
             }
+
             done.push(face_id);
 
             let surface = face.surface();
@@ -453,6 +456,7 @@ impl Build<'_> {
                         let points: &[Point3] = boundary.get(id).map_or(&[], Vec::as_slice);
                         self.face_contour_tracks(view, index, *id, face, points)
                     }
+
                     None => Ok(Vec::new()),
                 },
             );
@@ -585,6 +589,7 @@ fn piercings_of(track: &Track, scene: &Scene<'_>) -> Result<Piercings, HiddenLin
         let Some(view) = scene.views.get(index).filter(|_| !own) else {
             continue;
         };
+
         for (face, uv_box) in view.classifier.faces_overlapping(&box_of_track) {
             let Some(definition) = view.solid.face(face) else {
                 continue;
@@ -599,16 +604,20 @@ fn piercings_of(track: &Track, scene: &Scene<'_>) -> Result<Piercings, HiddenLin
                 Some(uv_box),
             ) {
                 Ok(found) => found,
+
                 Err(IntersectionError::Cancelled(interrupted)) => {
                     return Err(interrupted.into());
                 }
+
                 Err(_) => {
                     piercings.failed += 1;
                     continue;
                 }
             };
+
             for hit in found.points {
                 let contained = view.classifier.point_in_face(face, hit.uv);
+
                 if contained.is_some_and(|class| class != FaceContainment::Outside) {
                     piercings.splits.push(hit.parameter);
                 }
@@ -635,14 +644,17 @@ fn piece_ends(track: &Track, view: &Plane) -> Vec<f64> {
 
     for split in inner {
         let at = flat_point(split);
+
         if at.distance(last) > SAME_SPLIT {
             ends.push(split);
             last = at;
         }
     }
+
     if ends.len() > 1 && flat_point(range.end()).distance(last) <= SAME_SPLIT {
         ends.pop();
     }
+
     ends.push(range.end());
     ends
 }
@@ -695,6 +707,7 @@ fn classified_pieces(
                     last.range = joined;
                 }
             }
+
             _ => pieces.push(Classified { range, visibility }),
         }
     }
@@ -771,6 +784,7 @@ fn hidden_lines_on(
         let (classes, skipped) = found?;
 
         undecided += skipped;
+
         for piece in classes {
             pieces.extend(view_piece(track, &piece, plane));
         }

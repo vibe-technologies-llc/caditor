@@ -91,6 +91,7 @@ pub(crate) fn tangent_plane(
     let pieces: Vec<FaceId> = match tangent.face.resolve(solid) {
         Ok(found) => vec![found],
         Err(ReferenceError::Ambiguous(pieces)) => pieces,
+
         Err(ReferenceError::Missing) => {
             return Err(resolver.error(DatumCause::FaceGone {
                 described,
@@ -261,6 +262,7 @@ fn face_foot(resolver: &Resolver<'_>, tangent: &FaceTangent) -> Result<Foot, Fai
         Surface::Sphere(sphere) if toward.distance(sphere.center()) <= LINEAR_RESOLUTION => {
             return Err(even("at the centre"));
         }
+
         Surface::Cylinder(_) | Surface::Cone(_) | Surface::Torus(_) => {
             if let Some(axis) = faces.first().and_then(|face| face_axis(solid, *face))
                 && axis_gap(axis.origin(), axis.direction()) <= LINEAR_RESOLUTION
@@ -268,6 +270,7 @@ fn face_foot(resolver: &Resolver<'_>, tangent: &FaceTangent) -> Result<Foot, Fai
                 return Err(even("on the axis"));
             }
         }
+
         _ => {}
     }
 

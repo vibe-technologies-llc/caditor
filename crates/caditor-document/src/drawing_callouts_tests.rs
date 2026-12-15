@@ -77,6 +77,7 @@ pub(crate) fn round_edge_at(lines: &ViewLines, centre: Point2) -> EdgeName {
             {
                 Some(name)
             }
+
             _ => None,
         })
         .expect("a round edge there")
@@ -198,6 +199,7 @@ fn a_callout_and_a_note_leader_on_an_edge_the_crop_removes_are_lost_until_it_is_
                 cropped.crops.insert(top, crop);
                 cropped_view(&whole, crop).unwrap()
             }
+
             None => whole.clone(),
         };
         let plan = laid_out_over(document, &cropped, StandardView::Top, &lines);

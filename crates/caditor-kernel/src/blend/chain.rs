@@ -105,6 +105,7 @@ fn walk(
         if !seen.insert(before) {
             break;
         }
+
         entered = far_end(solid, before, entered)?;
         first = before;
     }
@@ -126,10 +127,12 @@ fn walk(
                     ends: [None, None],
                 });
             }
+
             Some(next) if !visited.contains(&next) => {
                 entered = leaving;
                 edge = next;
             }
+
             _ => {
                 return Some(Chain {
                     runs,
@@ -154,6 +157,7 @@ pub(super) fn chains(solid: &Solid, topology: &Topology, chosen: &BTreeSet<EdgeI
         for edge in chain.edges() {
             left.remove(&edge);
         }
+
         left.remove(&seed);
         found.push(chain);
     }

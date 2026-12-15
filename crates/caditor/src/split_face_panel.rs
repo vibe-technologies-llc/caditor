@@ -97,6 +97,7 @@ fn faces_row(ui: &mut Ui, row: &FacesRow<'_>, cache: &mut RowCache, actions: &mu
         } else {
             ui.label(&listed.summary);
         }
+
         for (index, text) in listed.rows.iter().enumerate() {
             let text = widgets::muted(text, ui);
             let row = widgets::removable_row_hovered(ui, text, "Leave this face out");
@@ -112,6 +113,7 @@ fn faces_row(ui: &mut Ui, row: &FacesRow<'_>, cache: &mut RowCache, actions: &mu
                     })
                     .unwrap_or_default();
             }
+
             if row.removed {
                 let mut changed = split.clone();
 
@@ -136,15 +138,19 @@ fn faces_row(ui: &mut Ui, row: &FacesRow<'_>, cache: &mut RowCache, actions: &mu
                 {
                     actions.push(Action::Apply(transaction));
                 }
+
                 actions.push(Action::Editing(EditingCommand::OpenSolid(id)));
             }
+
             Some(ListChoosing::Stop) => actions.push(Action::Editing(EditingCommand::CloseSolid)),
             None => {}
         }
     });
+
     if !previewed.is_empty() {
         cache.preview(previewed);
     }
+
     ui.end_row();
 }
 
@@ -181,10 +187,12 @@ fn along_rows(ui: &mut Ui, row: &FacesRow<'_>, actions: &mut Vec<Action>) {
     );
 
     ui.end_row();
+
     if let Some(action) = chosen {
         actions.push(action);
         feature_fields::stop_picking_if_for(ui.ctx(), (id, Slot::SplitPlane), actions);
     }
+
     ui.label("");
 
     let picker = Picker {
@@ -262,10 +270,12 @@ fn direction_rows(ui: &mut Ui, row: &FacesRow<'_>, actions: &mut Vec<Action>) {
     });
 
     ui.end_row();
+
     if let Some(action) = chosen {
         let applied = matches!(action, Action::Apply(_));
 
         actions.push(action);
+
         if applied {
             feature_fields::stop_picking_if_for(ui.ctx(), (id, Slot::SplitDirection), actions);
         }
@@ -300,6 +310,7 @@ fn direction_rows(ui: &mut Ui, row: &FacesRow<'_>, actions: &mut Vec<Action>) {
         along.map(|_| "Carry the curves square to the sketch again"),
         actions,
     );
+
     if removed {
         actions.push(feature_fields::applied(
             &feature.name,

@@ -1010,10 +1010,12 @@ fn chain(count: usize) -> (Sketch, Vec<EntityId>) {
             Some(previous) => {
                 add(&mut sketch, Constraint::Coincident(previous, start));
             }
+
             None => {
                 add(&mut sketch, Constraint::Coincident(start, EntityId::ORIGIN));
             }
         }
+
         add(&mut sketch, Constraint::Horizontal(line));
         add(
             &mut sketch,
@@ -1123,6 +1125,7 @@ fn rectangles_of_width(count: usize, width: &Expression) -> Sketch {
         add(&mut sketch, Constraint::Vertical(right));
         add(&mut sketch, Constraint::Horizontal(top));
         add(&mut sketch, Constraint::Vertical(left));
+
         for (line, length) in [(0, width.clone()), (1, mm(20.0))] {
             add(
                 &mut sketch,
@@ -1133,6 +1136,7 @@ fn rectangles_of_width(count: usize, width: &Expression) -> Sketch {
                 },
             );
         }
+
         add(
             &mut sketch,
             Constraint::Fix {
@@ -1175,6 +1179,7 @@ fn thousands_of_independent_rectangles_solve_in_a_fraction_of_a_second() {
 fn thousands_of_rectangles_resized_by_one_parameter_solve_in_a_fraction_of_a_second() {
     let width = ParameterId::from_raw(1);
     let resized = |_: ParameterId| Ok(Quantity::length(55.0));
+
     for count in [1_600, 6_400] {
         let sketch = rectangles_of_width(count, &Expression::Parameter(width));
         let started = std::time::Instant::now();
@@ -1400,6 +1405,7 @@ fn dragging_a_corner_of_a_free_rectangle_moves_the_rest_with_it() {
 
         add(&mut sketch, Constraint::Coincident(end, next_start));
     }
+
     add(&mut sketch, Constraint::Horizontal(lines[0]));
     add(&mut sketch, Constraint::Vertical(lines[1]));
     add(&mut sketch, Constraint::Horizontal(lines[2]));
@@ -1907,6 +1913,7 @@ fn dense_and_sparse_analyses_agree_on_both_sides_of_the_dense_limit() {
             retrying: true,
         };
         let every: Vec<usize> = (0..system.equations.len()).collect();
+
         for component in components(&system, &every, &system.values) {
             let dense = solver
                 .analyze_by(Elimination::Dense, &component, &system.values)
@@ -2180,12 +2187,14 @@ fn closed_polygon(count: usize, order: [Dimensioning; 3]) -> (Sketch, Vec<Entity
 
                     add(&mut sketch, Constraint::Coincident(*end, next));
                 }
+
                 add(
                     &mut sketch,
                     Constraint::Coincident(corners[0].0, EntityId::ORIGIN),
                 );
                 add(&mut sketch, Constraint::Horizontal(lines[0]));
             }
+
             Dimensioning::Lengths => {
                 for (start, end) in &corners {
                     add(
@@ -2198,6 +2207,7 @@ fn closed_polygon(count: usize, order: [Dimensioning; 3]) -> (Sketch, Vec<Entity
                     );
                 }
             }
+
             Dimensioning::Angles => {
                 for pair in lines.windows(2).take(count - 3) {
                     add(
@@ -2357,6 +2367,7 @@ fn closed_chains_report_freedoms_and_redundancies_alike_by_dense_and_sparse_elim
             retrying: true,
         };
         let every: Vec<usize> = (0..system.equations.len()).collect();
+
         for component in components(&system, &every, &system.values) {
             let dense = solver
                 .analyze_by(Elimination::Dense, &component, &system.values)
@@ -2389,6 +2400,7 @@ fn an_arm_dragged_past_its_reach_straightens_toward_the_pointer() {
         Constraint::Coincident(shoulder, EntityId::ORIGIN),
     );
     add(&mut sketch, Constraint::Coincident(elbow, joint));
+
     for (from, to) in [(shoulder, elbow), (joint, hand)] {
         add(
             &mut sketch,
@@ -2436,7 +2448,9 @@ fn tridiagonal(diagonal: f64, beside: f64, width: usize) -> Vec<Row> {
             if column > 0 {
                 row.push((column - 1, beside));
             }
+
             row.push((column, diagonal));
+
             if column + 1 < width {
                 row.push((column + 1, beside));
             }
@@ -2471,6 +2485,7 @@ fn a_sparse_cholesky_factorisation_solves_a_positive_definite_system_and_refuses
             "{product} is not {wanted}"
         );
     }
+
     for (by_shift, direct) in shifted.iter().zip(&solution) {
         assert!((by_shift - direct).abs() < EXACT);
     }

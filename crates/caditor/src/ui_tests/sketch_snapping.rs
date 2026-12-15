@@ -107,9 +107,11 @@ fn grid_snapping_ignores_the_sub_grid_until_it_becomes_the_current_level() {
         .events
         .push(Event::PointerMoved(viewport_centre(&harness)));
     harness.frame();
+
     while !harness.shows("Grid 1 mm") {
         scroll_in_view(&mut harness, egui::vec2(0.0, 60.0));
     }
+
     harness.click_at(Point2::new(2.3, 1.2));
     harness.click_at(Point2::new(5.2, 3.3));
     harness.key(Key::Escape, Modifiers::NONE);
@@ -823,6 +825,7 @@ fn a_point_placed_at_the_centre_of_a_drawn_triangle_is_held_at_the_centre_of_its
     run_from_palette(&mut harness, "Draw in round sizes");
 
     harness.use_tool(Key::L);
+
     for corner in [
         Point2::new(10.0, 10.0),
         Point2::new(40.0, 10.0),
@@ -831,6 +834,7 @@ fn a_point_placed_at_the_centre_of_a_drawn_triangle_is_held_at_the_centre_of_its
     ] {
         harness.click_at(corner);
     }
+
     harness.key(Key::Escape, Modifiers::NONE);
     harness.frame();
     harness.settle();

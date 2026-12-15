@@ -81,16 +81,20 @@ impl CopiedNames {
             if missed_the_body {
                 continue;
             }
+
             if openings.iter().any(|found| found.is_empty()) {
                 return Err(CopyShellError::Missing { copy });
             }
+
             open.extend(openings.into_iter().flatten());
+
             for (face, thickness) in &recipe.faces {
                 let found = self.copied_faces(&names, copy, face).unwrap_or_default();
 
                 faces.extend(found.iter().map(|found| (*found, *thickness)));
             }
         }
+
         open.sort_unstable();
         open.dedup();
         Ok(Hollowing { open, faces })
@@ -137,10 +141,12 @@ pub(crate) fn failure(error: &CopyShellError, repeat: &Repeat<'_>, shell: &str) 
             shell: named,
             copy: copy(*at),
         },
+
         CopyShellError::Shell(error) => {
             let why = match error {
                 ShellError::TooThick => ShellWhy::TooThick,
                 ShellError::Overhang { .. } => ShellWhy::Overhang,
+
                 error => {
                     log::warn!("{shell} could not hollow {}: {error}", repeater.copies());
                     ShellWhy::Unbuilt

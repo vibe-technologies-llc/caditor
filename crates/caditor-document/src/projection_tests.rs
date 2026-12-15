@@ -374,6 +374,7 @@ fn a_circle_seen_at_an_angle_is_projected_as_a_spline_through_its_outline() {
 
     let spline = caditor_sketch::BSpline::clamped(control).unwrap();
     let minor = 4.0 * std::f64::consts::FRAC_1_SQRT_2;
+
     for step in 0..=20 {
         let point = spline.point_at(f64::from(step) / 20.0);
         let on_ellipse = (point.x / 4.0).powi(2) + (point.y / minor).powi(2);
@@ -1059,6 +1060,7 @@ fn the_outline_of_a_cylinder_keeps_its_silhouette_lines_apart() {
             {
                 Some((part.occurrence, part.of))
             }
+
             _ => None,
         })
         .collect();

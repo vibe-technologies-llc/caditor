@@ -647,6 +647,7 @@ fn assert_fillet_smooth_across_its_joints(name: &str, solid: &Solid) {
                 "{name}: the fillet turns by {turned} rad across a joint at {at}"
             );
         }
+
         joints += 1;
     }
 

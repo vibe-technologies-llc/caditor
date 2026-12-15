@@ -46,6 +46,7 @@ pub fn prepare(
     let folder = folder.ok_or(PrepareError::NoFolder)?;
 
     slicer::make_folder(folder).map_err(PrepareError::Folder)?;
+
     if !opens_links() {
         return Err(PrepareError::NoHandler);
     }

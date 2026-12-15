@@ -94,6 +94,7 @@ pub fn addition(input: &mut Unstructured, scene: &Scene) -> Result<Option<Transa
     if input.ratio(1u8, 12)? {
         return derived_chain(input, scene);
     }
+
     if input.ratio(1u8, 5)? {
         let name = *input.choose(&NAMES)?;
         let Some(expression) = scene.expression(input)? else {
@@ -107,6 +108,7 @@ pub fn addition(input: &mut Unstructured, scene: &Scene) -> Result<Option<Transa
         } else {
             transaction.add_parameter(name, expression);
         }
+
         return Ok(Some(transaction.finish()));
     }
 
@@ -324,6 +326,7 @@ pub fn tree_edit(input: &mut Unstructured, scene: &Scene) -> Result<Option<Trans
             id: scene.feature(input)?,
             group: optional_text(input)?,
         }),
+
         8 => {
             let members = features(input, scene)?;
             let built = if input.arbitrary::<bool>()? {
@@ -333,6 +336,7 @@ pub fn tree_edit(input: &mut Unstructured, scene: &Scene) -> Result<Option<Trans
             };
             built.ok()
         }
+
         9 => {
             let body = scene.body(input)?;
             single(Edit::SetBodyAppearance {
@@ -340,10 +344,12 @@ pub fn tree_edit(input: &mut Unstructured, scene: &Scene) -> Result<Option<Trans
                 appearance: appearance(input, scene, body)?,
             })
         }
+
         10 => single(Edit::SetFeaturePieces {
             id: scene.feature(input)?,
             pieces: *input.choose(&Pieces::ALL)?,
         }),
+
         11 => {
             let id = scene.feature(input)?;
             let mut stand_ins = PieceStandIns::default();
@@ -356,6 +362,7 @@ pub fn tree_edit(input: &mut Unstructured, scene: &Scene) -> Result<Option<Trans
             }
             single(Edit::SetPieceStandIns { id, stand_ins })
         }
+
         _ => {
             let Some(feature) = chosen(input, &scene.feature_ids())? else {
                 return Ok(None);
@@ -397,6 +404,7 @@ fn projection_source(input: &mut Unstructured, scene: &Scene) -> Result<Projecti
                 edge: scene.edge(input, body)?,
             }
         }
+
         1 => {
             let body = scene.body(input)?;
             ProjectionSource::Vertex {
@@ -404,6 +412,7 @@ fn projection_source(input: &mut Unstructured, scene: &Scene) -> Result<Projecti
                 vertex: scene.vertex(input, body)?,
             }
         }
+
         2 => {
             let sketch = scene.sketch(input)?;
             ProjectionSource::SketchEntity {
@@ -411,6 +420,7 @@ fn projection_source(input: &mut Unstructured, scene: &Scene) -> Result<Projecti
                 entity: scene.sketch_entity(input, sketch)?,
             }
         }
+
         3 => {
             let body = scene.body(input)?;
             ProjectionSource::Section {
@@ -418,6 +428,7 @@ fn projection_source(input: &mut Unstructured, scene: &Scene) -> Result<Projecti
                 edge: scene.edge(input, body)?,
             }
         }
+
         4 => ProjectionSource::DatumPlane {
             datum: scene.datum(input)?,
             reach,
@@ -528,6 +539,7 @@ pub fn sketch_edit(input: &mut Unstructured, scene: &Scene) -> Result<Option<Tra
                 scene.turn(input)?,
             ));
         }
+
         if input.ratio(1u8, 4)? {
             return Ok(Gear::sprocket(
                 some_entity(input)?,
@@ -623,6 +635,7 @@ pub fn sketch_edit(input: &mut Unstructured, scene: &Scene) -> Result<Option<Tra
                 Some(projection_source(input, scene)?)
             },
         }),
+
         10 => {
             let mut transaction = scene.document.transaction(LABEL);
             let source = projection_source(input, scene)?;
@@ -630,6 +643,7 @@ pub fn sketch_edit(input: &mut Unstructured, scene: &Scene) -> Result<Option<Tra
             transaction.add_projection(feature, source, &outline(input)?);
             Some(transaction.finish())
         }
+
         11 => {
             let mut transaction = scene.document.transaction(LABEL);
             let removed = [some_entity(input)?];
@@ -638,6 +652,7 @@ pub fn sketch_edit(input: &mut Unstructured, scene: &Scene) -> Result<Option<Tra
             transaction.remove_sketch_items(feature, removed, constraints);
             Some(transaction.finish())
         }
+
         12 => single(Edit::AddSketchText {
             feature,
             id: EntityId::from_raw(sketch.next_id()),
@@ -707,11 +722,13 @@ fn views(input: &mut Unstructured, scene: &Scene) -> Result<SavedViews> {
             name: text(input)?,
             view: saved_view(input)?,
         }),
+
         1 if !views.named.is_empty() => {
             let index = input.choose_index(views.named.len())?;
 
             views.named.remove(index);
         }
+
         2 => {
             views.home = if input.arbitrary::<bool>()? {
                 Some(saved_view(input)?)
@@ -719,6 +736,7 @@ fn views(input: &mut Unstructured, scene: &Scene) -> Result<SavedViews> {
                 None
             }
         }
+
         _ => {
             if let Some(named) = views.named.first_mut() {
                 named.name = text(input)?;
@@ -753,16 +771,19 @@ fn selection_sets(input: &mut Unstructured, scene: &Scene) -> Result<SelectionSe
             for _ in 0..input.int_in_range(0..=MOST_MEMBERS)? {
                 members.push(member(input, scene)?);
             }
+
             sets.sets.push(SelectionSet {
                 name: text(input)?,
                 members,
             });
         }
+
         1 if !sets.sets.is_empty() => {
             let index = input.choose_index(sets.sets.len())?;
 
             sets.sets.remove(index);
         }
+
         _ => {
             if let Some(set) = sets.sets.first_mut() {
                 set.name = text(input)?;
@@ -830,6 +851,7 @@ fn configurations(input: &mut Unstructured, scene: &Scene) -> Result<Configurati
                 settings.insert(*value, setting(input, scene, *value)?);
             }
         }
+
         rows.push(Configuration {
             id: ConfigurationId::from_raw(input.int_in_range(0u64..=4)?),
             name: text(input)?,
@@ -871,10 +893,13 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
         .into_iter()
         .filter(|_| input.arbitrary::<bool>().unwrap_or(false))
         .collect();
+
     for _ in 0..input.int_in_range(0u8..=2)? {
         drawing.bodies.push(scene.body(input)?);
     }
+
     drawing.hidden_lines = input.arbitrary()?;
+
     for _ in 0..input.int_in_range(0u8..=2)? {
         drawing.sections.push(SectionView {
             letter: *input.choose(&VIEW_LETTERS)?,
@@ -889,6 +914,7 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
             extent: SectionExtent::Full,
         });
     }
+
     for _ in 0..input.int_in_range(0u8..=2)? {
         let parent = match drawing.sections.last() {
             Some(section) if input.arbitrary::<bool>()? => DetailParent::Section(section.letter),
@@ -913,6 +939,7 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
             },
         });
     }
+
     for _ in 0..input.int_in_range(0u8..=2)? {
         let view = match input.int_in_range(0u8..=2)? {
             0 => DrawnView::Standard(*input.choose(&StandardView::ALL)?),
@@ -926,6 +953,7 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
 
         drawing.positions.insert(view, at);
     }
+
     for _ in 0..input.int_in_range(0u8..=3)? {
         let view = drawn_view(input)?;
         let measure = dimension_measure(input)?;
@@ -944,6 +972,7 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
             tolerance: tolerance(input)?,
         });
     }
+
     for _ in 0..input.int_in_range(0u8..=2)? {
         let leader = if input.arbitrary::<bool>()? {
             Some(NoteLeader {
@@ -964,6 +993,7 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
             leader,
         });
     }
+
     for _ in 0..input.int_in_range(0u8..=2)? {
         let target = if input.arbitrary::<bool>()? {
             CentreTarget::Circle(edge_name(input)?)
@@ -977,6 +1007,7 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
             target,
         });
     }
+
     for _ in 0..input.int_in_range(0u8..=2)? {
         drawing.callouts.push(DrawingCallout {
             id: AnnotationId::from_raw(input.int_in_range(0u64..=8)?),
@@ -989,7 +1020,9 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
             ),
         });
     }
+
     drawing.next_annotation = input.int_in_range(0u64..=10)?;
+
     for _ in 0..input.int_in_range(0u8..=2)? {
         let view = drawn_view(input)?;
         let corner = |input: &mut Unstructured<'_>| -> Result<Vector2> {
@@ -1002,6 +1035,7 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
 
         drawing.crops.insert(view, crop);
     }
+
     for _ in 0..input.int_in_range(0u8..=2)? {
         drawing.revisions.push(DrawingRevision {
             mark: text(input)?,
@@ -1010,6 +1044,7 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
             approved: text(input)?,
         });
     }
+
     for _ in 0..input.int_in_range(0u8..=2)? {
         let letter = *input.choose(&VIEW_LETTERS)?;
         let view = DrawnView::Auxiliary(letter);
@@ -1023,6 +1058,7 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
             },
             partial: false,
         });
+
         if input.arbitrary::<bool>()? {
             drawing.positions.insert(
                 view,
@@ -1032,6 +1068,7 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
                 ),
             );
         }
+
         if input.arbitrary::<bool>()? {
             let corner = Vector2::new(
                 f64::from(input.int_in_range(-80i32..=80)?) / 2.0,
@@ -1044,6 +1081,7 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
             );
         }
     }
+
     for _ in 0..input.int_in_range(0u8..=2)? {
         let origin = edge_point(input)?;
         let mut members = Vec::new();
@@ -1051,6 +1089,7 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
         for _ in 0..input.int_in_range(1u8..=3)? {
             members.push(edge_point(input)?);
         }
+
         drawing.dimension_sets.push(DimensionSet {
             id: AnnotationId::from_raw(input.int_in_range(8u64..=12)?),
             view: drawn_view(input)?,
@@ -1065,6 +1104,7 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
             decimals: input.int_in_range(0u8..=5)?,
         });
     }
+
     for section in &mut drawing.sections {
         if input.arbitrary::<bool>()? {
             section.extent = SectionExtent::Half(HalfSection {
@@ -1078,9 +1118,11 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
             });
         }
     }
+
     for auxiliary in &mut drawing.auxiliaries {
         auxiliary.partial = input.arbitrary()?;
     }
+
     for section in &mut drawing.sections {
         if input.arbitrary::<bool>()? {
             section.plane = SectionPlane::Face(FaceAttachment {
@@ -1089,6 +1131,7 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
             });
         }
     }
+
     for section in &mut drawing.sections {
         if section.extent.half().is_none() && input.arbitrary::<bool>()? {
             let mut at = f64::from(input.int_in_range(-60i32..=20)?);
@@ -1101,9 +1144,11 @@ fn drawing(input: &mut Unstructured, scene: &Scene) -> Result<Drawing> {
                 ));
                 at += f64::from(input.int_in_range(1i32..=40)?);
             }
+
             section.extent = SectionExtent::Stepped(steps);
         }
     }
+
     for section in &mut drawing.sections {
         if section.extent == SectionExtent::Full && input.arbitrary::<bool>()? {
             section.extent = SectionExtent::Aligned(AlignedSection {
@@ -1146,6 +1191,7 @@ fn tolerance(input: &mut Unstructured) -> Result<Option<DimensionTolerance>> {
             upper: deviation(input)?,
             lower: deviation(input)?,
         }),
+
         _ => {
             let letter = *input.choose(&FitLetter::ALL)?;
             let grade = input.int_in_range(4u8..=12)?;
@@ -1202,11 +1248,13 @@ fn drawings(input: &mut Unstructured, scene: &Scene) -> Result<Drawings> {
 
     match input.int_in_range(0u8..=2)? {
         0 => drawings.drawings.push(drawing(input, scene)?),
+
         1 if !drawings.drawings.is_empty() => {
             let index = input.choose_index(drawings.drawings.len())?;
 
             drawings.drawings.remove(index);
         }
+
         _ => {
             if let Some(first) = drawings.drawings.first_mut() {
                 let id = first.id;
@@ -1218,6 +1266,7 @@ fn drawings(input: &mut Unstructured, scene: &Scene) -> Result<Drawings> {
             }
         }
     }
+
     drawings.next_id = input.int_in_range(0u64..=8)?;
     Ok(drawings)
 }
@@ -1253,10 +1302,12 @@ pub fn model_edit(input: &mut Unstructured, scene: &Scene) -> Result<Option<Tran
                 Some(configuration_id(input, scene)?)
             },
         }),
+
         5 => {
             let name = optional_text(input)?;
             Some(document.adding_configuration(name.as_deref()).0)
         }
+
         6 => document
             .duplicating_configuration(configuration_id(input, scene)?)
             .ok()
@@ -1264,6 +1315,7 @@ pub fn model_edit(input: &mut Unstructured, scene: &Scene) -> Result<Option<Tran
         7 => document
             .renaming_configuration(configuration_id(input, scene)?, &text(input)?)
             .ok(),
+
         8 => {
             let rows = document.configurations().rows.len();
             document
@@ -1273,11 +1325,13 @@ pub fn model_edit(input: &mut Unstructured, scene: &Scene) -> Result<Option<Tran
                 )
                 .ok()
         }
+
         9 => document
             .deleting_configuration(configuration_id(input, scene)?)
             .ok(),
         10 => document.configuring(configured_value(input, scene)?).ok(),
         11 => document.unconfiguring(configured_value(input, scene)?).ok(),
+
         12 => {
             let value = configured_value(input, scene)?;
             let setting = setting(input, scene, value)?;
@@ -1285,9 +1339,11 @@ pub fn model_edit(input: &mut Unstructured, scene: &Scene) -> Result<Option<Tran
                 .setting_configuration(configuration_id(input, scene)?, value, setting)
                 .ok()
         }
+
         13 => single(Edit::SetDrawings {
             drawings: Box::new(drawings(input, scene)?),
         }),
+
         14 => {
             let mut bodies = Vec::new();
 
@@ -1299,7 +1355,9 @@ pub fn model_edit(input: &mut Unstructured, scene: &Scene) -> Result<Option<Tran
                 .ok()
                 .map(|(transaction, _)| transaction)
         }
+
         15 => document.deleting_drawing(drawing_id(input, scene)?).ok(),
+
         16 => {
             let replacement = drawing(input, scene)?;
             document
@@ -1311,6 +1369,7 @@ pub fn model_edit(input: &mut Unstructured, scene: &Scene) -> Result<Option<Tran
                 })
                 .ok()
         }
+
         _ => document.activating(configuration_id(input, scene)?).ok(),
     })
 }

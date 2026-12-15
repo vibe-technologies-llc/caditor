@@ -222,6 +222,7 @@ fn body(
     let mut outcome = None;
 
     widgets::caption(ui, "Views");
+
     if views.named.is_empty() {
         ui.label(widgets::muted(EMPTY, ui));
     } else {
@@ -235,17 +236,23 @@ fn body(
                         outcome = Some(chosen);
                     }
                 }
+
                 widgets::follow_keyboard_focus(ui);
             });
     }
+
     ui.add_space(SPACE_M);
+
     if let Some(saved) = saving(ui, document, draft) {
         outcome = Some(saved);
     }
+
     ui.add_space(SPACE_M);
+
     if let Some(changed) = isometric(ui, document, keymap, draft) {
         outcome = Some(changed);
     }
+
     if let Some(problem) = &draft.problem {
         ui.add_space(SPACE_S);
         widgets::callout(ui, Tone::Error, |ui| ui.label(problem.to_string()));
@@ -259,6 +266,7 @@ fn applying(draft: &mut ViewsDraft, built: Result<Transaction, SavedViewError>) 
             draft.problem = None;
             Some(Outcome::Apply(transaction))
         }
+
         Err(problem) => {
             draft.problem = Some(problem);
             None
@@ -330,16 +338,19 @@ fn row(
         draft.current = named.view;
         outcome = Some(Outcome::Show(index));
     }
+
     if update {
         let built = self::update(document, &named.name, draft.current);
 
         outcome = applying(draft, built);
     }
+
     if delete {
         let built = self::delete(document, &named.name);
 
         outcome = applying(draft, built);
     }
+
     if rename {
         draft.renaming = Some(Renaming {
             from: named.name.clone(),
@@ -377,10 +388,12 @@ fn renaming_row(ui: &mut Ui, document: &Document, draft: &mut ViewsDraft) -> Opt
         cancelled =
             widgets::icon_button(ui, icons::CLOSE, "Keep the name (Esc)").clicked() || escape;
     });
+
     if cancelled {
         draft.renaming = None;
         return None;
     }
+
     if !done {
         return None;
     }
@@ -409,6 +422,7 @@ fn saving(ui: &mut Ui, document: &Document, draft: &mut ViewsDraft) -> Option<Ou
                     });
 
                     widgets::tie_to_caption(ui, &field);
+
                     if focus {
                         field.request_focus();
                     }
@@ -420,6 +434,7 @@ fn saving(ui: &mut Ui, document: &Document, draft: &mut ViewsDraft) -> Option<Ou
             save_now = clicked || enter;
         });
     });
+
     if !save_now {
         return None;
     }
@@ -474,6 +489,7 @@ fn isometric(
         let reset = ui
             .add_enabled(redefined, widgets::button(Command::ResetHomeView.title()))
             .on_disabled_hover_text(RESET_DISABLED);
+
         if reset.clicked() {
             let built = reset_home(document);
 

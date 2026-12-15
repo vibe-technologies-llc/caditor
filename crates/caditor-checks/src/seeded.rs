@@ -35,6 +35,7 @@ impl Stream {
         while bytes.len() < length {
             bytes.extend_from_slice(&self.next_word().to_le_bytes());
         }
+
         bytes.truncate(length);
         bytes
     }
@@ -57,6 +58,7 @@ pub fn replay_case(seed: u64, mut check: impl FnMut(u64, &mut Unstructured)) {
 pub fn for_each_case(name: &str, default: u64, mut check: impl FnMut(u64, &mut Unstructured)) {
     for seed in 0..cases(default) {
         let outcome = panic::catch_unwind(AssertUnwindSafe(|| replay_case(seed, &mut check)));
+
         if let Err(failure) = outcome {
             eprintln!(
                 "{name} failed on seed {seed}; rerun it with {CASES_VARIABLE}={}",

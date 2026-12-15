@@ -83,22 +83,28 @@ fn listed_edges(
             "description".to_owned(),
             json!(bodies::describe_edge_id(document, shown, id)),
         );
+
         if bodies::is_seam(&shown.solid, id) {
             entry.insert("seam".to_owned(), json!(true));
         }
+
         match interruptible(work.interrupt(), || edge_measure(&shown.solid, id)) {
             Ok(measured) => {
                 describe_form(measured.form, &mut entry);
                 entry.insert("length".to_owned(), rounded(measured.length));
+
                 if measured.length_accuracy == Accuracy::Approximate {
                     entry.insert("length_exact".to_owned(), json!(false));
                 }
             }
+
             Err(MeasureError::Cancelled(_)) => return Err(Cancelled.into()),
+
             Err(_) => {
                 entry.insert("kind".to_owned(), json!("curve"));
             }
         }
+
         listed.push(Value::Object(entry));
     }
 
@@ -106,6 +112,7 @@ fn listed_edges(
 
     answer.insert("body".to_owned(), json!(body_label(document, body)));
     answer.insert("edges".to_owned(), Value::Array(listed));
+
     if total > MOST_EDGES {
         answer.insert(
             "left_out".to_owned(),
@@ -125,6 +132,7 @@ fn describe_form(form: EdgeForm, entry: &mut Map<String, Value>) {
             entry.insert("start".to_owned(), point3(start));
             entry.insert("end".to_owned(), point3(end));
         }
+
         EdgeForm::Circle {
             center,
             radius,
@@ -140,10 +148,12 @@ fn describe_form(form: EdgeForm, entry: &mut Map<String, Value>) {
             entry.insert("center".to_owned(), point3(center));
             entry.insert("radius".to_owned(), rounded(radius));
             entry.insert("normal".to_owned(), vector3(normal));
+
             if !whole {
                 entry.insert("sweep".to_owned(), rounded(sweep.to_degrees()));
             }
         }
+
         EdgeForm::Ellipse {
             center,
             major_radius,
@@ -154,6 +164,7 @@ fn describe_form(form: EdgeForm, entry: &mut Map<String, Value>) {
             entry.insert("major_radius".to_owned(), rounded(major_radius));
             entry.insert("minor_radius".to_owned(), rounded(minor_radius));
         }
+
         EdgeForm::Curve => {
             entry.insert("kind".to_owned(), json!("curve"));
         }
@@ -183,6 +194,7 @@ pub fn measure(
                     format!("the point ({x}, {y}, {z})"),
                 ))
             }
+
             Spot::Face(on) => {
                 let body = references::body(document, evaluation, &on.body)?;
                 let (_, face, shown) = references::face(document, evaluation, body, &on.face)?;
@@ -194,6 +206,7 @@ pub fn measure(
                     bodies::describe_face_id(document, shown, face),
                 ))
             }
+
             Spot::Edge(on) => {
                 let body = references::body(document, evaluation, &on.body)?;
                 let (_, edge, shown) = places::edge(document, evaluation, body, &on.edge)?;
@@ -227,11 +240,13 @@ pub fn measure(
         "exact".to_owned(),
         json!(separation.accuracy == Accuracy::Exact),
     );
+
     match interruptible(work.interrupt(), || angle(from, to)) {
         Ok(Some(found)) => {
             answer.insert("angle".to_owned(), rounded(found.radians.to_degrees()));
             answer.insert("angle_between".to_owned(), json!(angle_words(found.kind)));
         }
+
         Ok(None) => {}
         Err(MeasureError::Cancelled(_)) => return Err(Cancelled.into()),
         Err(_) => {}

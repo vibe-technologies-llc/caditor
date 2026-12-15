@@ -80,6 +80,7 @@ fn assert_watertight(solid: &Solid) {
     }
 
     assert!(!directed.is_empty());
+
     for ((from, to), count) in &directed {
         assert_eq!(*count, 1, "edge {from}->{to} used {count} times");
         assert_eq!(

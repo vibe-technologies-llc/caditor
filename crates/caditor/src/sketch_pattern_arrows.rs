@@ -86,6 +86,7 @@ impl Track {
     fn at(self, value: f64) -> Point2 {
         match self {
             Self::Line { base, along, scale } => base + along * value * scale,
+
             Self::Turn { centre, reach } => {
                 centre + Vector2::from_angle(value.to_radians()).rotate(reach)
             }
@@ -96,6 +97,7 @@ impl Track {
         match self {
             Self::Line { along, .. } if value < 0.0 => -along,
             Self::Line { along, .. } => along,
+
             Self::Turn { reach, .. } => {
                 let tangent = Vector2::from_angle(value.to_radians())
                     .rotate(reach)
@@ -229,6 +231,7 @@ impl PatternArrows {
                     })
                 })
                 .collect(),
+
             Spec::Circular(pattern) => {
                 let centre_at = centre.and_then(|point| centre_of(sketch, point));
                 let (angle, limit) = match &pattern.spread {
@@ -317,6 +320,7 @@ impl PatternArrows {
 
         let moved = match shown.track {
             Track::Line { .. } => held + shown.direction() * along,
+
             Track::Turn { centre, .. } => {
                 let turned = if shown.value < 0.0 { -along } else { along };
                 centre + Vector2::from_angle(turned.to_radians()).rotate(held - centre)
@@ -503,6 +507,7 @@ impl PatternArrowDrag {
                 let moved = (pointed - Point2::ZERO).dot(along) - *grabbed;
                 self.from + moved / scale
             }
+
             (Follow::Turn { last, swept }, Track::Turn { centre, .. }) => {
                 let Some(now) = degrees_of(pointed - centre) else {
                     return false;
@@ -512,6 +517,7 @@ impl PatternArrowDrag {
                 *last = now;
                 self.from + *swept
             }
+
             (Follow::Line { .. }, Track::Turn { .. })
             | (Follow::Turn { .. }, Track::Line { .. }) => {
                 return false;
@@ -528,6 +534,7 @@ impl PatternArrowDrag {
         let least = self.step;
         match self.limit {
             Limit::Least => value.max(least),
+
             Limit::Flips | Limit::Total => {
                 let most = match self.limit {
                     Limit::Total => FULL_TURN_DEGREES - least,
@@ -537,6 +544,7 @@ impl PatternArrowDrag {
                 let leaning = if value == 0.0 { self.from } else { value };
                 if leaning < 0.0 { -size } else { size }
             }
+
             Limit::EachWay => {
                 let size = value.abs().clamp(least, HALF_TURN_DEGREES - least);
                 if self.from < 0.0 { -size } else { size }
@@ -561,6 +569,7 @@ impl PatternArrowDrag {
         if let Some(held) = settings.text_mut(self.grip.field()) {
             *held = text;
         }
+
         if let Some(direction) = self.grip.field().direction() {
             settings.set_reversed(direction, self.kept.reversed != self.flipped());
         }
@@ -570,6 +579,7 @@ impl PatternArrowDrag {
         if let Some(held) = settings.text_mut(self.grip.field()) {
             held.clone_from(&self.kept.text);
         }
+
         if let Some(direction) = self.grip.field().direction() {
             settings.set_reversed(direction, self.kept.reversed);
         }
@@ -650,6 +660,7 @@ fn field_row(
 
     response.on_hover_text(wording.about(field));
     ui.end_row();
+
     if let Some((_, problem)) = problems.iter().find(|(wrong, _)| *wrong == field) {
         widgets::error_row(ui, &problem.to_string());
     }

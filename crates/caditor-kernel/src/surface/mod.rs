@@ -152,6 +152,7 @@ impl Surface {
             Self::Extrusion(_) | Self::Revolution(_) | Self::BSpline(_) => {
                 derivatives.normal().or_else(|| self.nudged_normal(u, v))
             }
+
             _ => self.normal(u, v),
         }
     }
@@ -220,6 +221,7 @@ impl Surface {
     pub fn v_domain(&self) -> Domain {
         match self {
             Self::Plane(_) | Self::Cylinder(_) | Self::Extrusion(_) => Domain::UNBOUNDED,
+
             Self::Cone(cone) => {
                 let apex = cone.apex_parameter();
                 if cone.half_angle() > 0.0 {
@@ -229,6 +231,7 @@ impl Surface {
                 }
                 .unwrap_or(Domain::UNBOUNDED)
             }
+
             Self::Sphere(_) => Domain::from(LATITUDE),
             Self::Torus(_) => Domain::from(Interval::FULL_TURN),
             Self::Revolution(revolution) => revolution.profile().domain(),
@@ -259,6 +262,7 @@ impl Surface {
                 }),
                 None,
             ],
+
             Self::Revolution(revolution) if revolution.profile().period().is_none() => {
                 let Some(range) = revolution.profile().domain().bounded() else {
                     return [None; 2];
@@ -271,6 +275,7 @@ impl Surface {
                     })
                 })
             }
+
             Self::BSpline(spline) => spline.pole_slots(),
             Self::Plane(_)
             | Self::Cylinder(_)
@@ -302,9 +307,11 @@ impl Surface {
             Self::Sphere(sphere) => self.at_pole(sphere.project(point, hint), hint),
             Self::Torus(torus) => torus.project(point, hint),
             Self::Extrusion(extrusion) => extrusion.project(point, hint),
+
             Self::Revolution(_) if let Some(on_surface) = self.project_on_surface(point, hint) => {
                 on_surface
             }
+
             Self::Revolution(revolution) => {
                 let seed = revolution.project_seed(point, hint);
                 let refined = projection::refine(self, point, seed);
@@ -315,6 +322,7 @@ impl Surface {
                 };
                 self.at_pole(Point2::new(u, v), hint)
             }
+
             Self::BSpline(spline) => self.project_on_spline(spline, point, hint),
         }
     }
@@ -363,14 +371,17 @@ impl Surface {
             let (distance, refined) = foot(seed, &known);
 
             known.push(refined);
+
             if best.is_none_or(|(closest, _)| distance < closest) {
                 best = Some((distance, refined));
             }
         }
+
         if let Some(reach) = best.map_or(Some(f64::INFINITY), |(closest, _)| {
             (closest > LINEAR_RESOLUTION).then_some(closest)
         }) {
             let mut outside = 0;
+
             for (hull, span) in spline.spans_near(point, SPAN_SEARCH_SHARE * reach) {
                 let beyond =
                     |closest: f64| hull > LINEAR_RESOLUTION.max(SPAN_SEARCH_SHARE * closest);
@@ -378,10 +389,12 @@ impl Surface {
                 if best.is_some_and(|(closest, _)| beyond(closest)) {
                     break;
                 }
+
                 if hull > LINEAR_RESOLUTION {
                     if outside == MAX_OUTSIDE_SPANS {
                         break;
                     }
+
                     outside += 1;
                 }
 
@@ -391,9 +404,11 @@ impl Surface {
                 let (distance, refined) = foot(seed, &known);
 
                 known.push(refined);
+
                 if best.is_none_or(|(closest, _)| distance < closest) {
                     best = Some((distance, refined));
                 }
+
                 if distance <= LINEAR_RESOLUTION {
                     break;
                 }
@@ -510,6 +525,7 @@ impl Surface {
                 )?),
                 turned(Affine::IDENTITY),
             ),
+
             Self::Extrusion(extrusion) => {
                 let (profile, along) = extrusion.profile().mapped(similarity)?;
                 (
@@ -523,6 +539,7 @@ impl Surface {
                     },
                 )
             }
+
             Self::Revolution(revolution) => {
                 let (profile, along) = revolution.profile().mapped(similarity)?;
                 (
@@ -534,6 +551,7 @@ impl Surface {
                     turned(along),
                 )
             }
+
             Self::BSpline(spline) => (
                 Self::from(spline.mapped(|point| similarity.apply_point(point))?),
                 UvMap::IDENTITY,

@@ -42,12 +42,14 @@ impl Cache {
         if bytes > budget || self.entries.iter().any(|entry| entry.digest == digest) {
             return;
         }
+
         self.bytes += bytes;
         self.entries.push_back(Entry {
             digest,
             solid: Arc::clone(solid),
             bytes,
         });
+
         while self.bytes > budget {
             let Some(oldest) = self.entries.pop_front() else {
                 break;
@@ -91,6 +93,7 @@ fn first_solid_within(
     if !checked {
         mark_checked(digest);
     }
+
     if model.solids.is_empty() {
         return Ok(None);
     }

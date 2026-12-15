@@ -110,6 +110,7 @@ fn selected_sketch(
             Pickable::SketchEntity { feature, .. } | Pickable::SketchRegion { feature, .. } => {
                 Some(feature)
             }
+
             _ => None,
         })
         .chain(rows.iter().copied().filter(|row| {
@@ -136,6 +137,7 @@ fn selected_sketch(
     {
         return Err(RibError::MadeLater);
     }
+
     if !qualifies(model.evaluation(), *sketch) {
         return Err(RibError::NotOpen);
     }
@@ -257,6 +259,7 @@ pub fn create_actions(model: &Model, start: &Result<RibStart, RibError>) -> Vec<
                 Action::Editing(EditingCommand::OpenSolid(feature)),
             ]
         }
+
         Err(reason) => vec![queued::refused(Command::Rib, TITLE, &reason.to_string())],
     }
 }

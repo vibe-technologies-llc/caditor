@@ -1613,18 +1613,23 @@ impl Command {
             Self::BreakCurves => "Break the selected curves at every crossing",
             Self::UnlinkProjection => "Keep the selected projections as ordinary curves",
             Self::RespaceFitSplines => "Respace the selected fit-point splines by their points",
+
             Self::InsertSplinePoint => {
                 "Add a control point to the selected spline, keeping its shape exactly"
             }
+
             Self::RaiseSplineDegree => {
                 "Raise the degree of the selected control-point splines by one, keeping their points"
             }
+
             Self::LowerSplineDegree => {
                 "Lower the degree of the selected control-point splines by one, keeping their points"
             }
+
             Self::AddTangentHandle => {
                 "Add a tangent handle to the selected fit point, setting the spline's direction and pull there"
             }
+
             Self::RotateGeometry => "Rotate selected sketch geometry",
             Self::ScaleGeometry => "Scale selected sketch geometry",
             Self::MoveGeometry => "Move selected sketch geometry",
@@ -1654,9 +1659,11 @@ impl Command {
             Self::SketchTool(Tool::Fillet) => "Fillet a sketch corner",
             Self::SketchTool(Tool::Chamfer) => "Chamfer a sketch corner",
             Self::SketchTool(Tool::Project) => "Project model geometry into the sketch",
+
             Self::SketchTool(Tool::Intersect) => {
                 "Draw where a body, a face or a datum plane cuts the sketch plane"
             }
+
             Self::SketchTool(Tool::Dimension) => "Smart dimension",
             Self::SketchTool(tool) => return format!("Draw {}", tool.label().to_lowercase()),
             Self::ShapeMode(mode) => return mode.title(),
@@ -1775,9 +1782,11 @@ impl Command {
             Self::ToggleVisibility => "Hide or show feature",
             Self::ShowAll => "Show everything",
             Self::TogglePrincipal => "Hide or show principal planes, axes and origin",
+
             Self::PrincipalOnlyWhenNeeded => {
                 "Let principal planes, axes and origin show only when needed"
             }
+
             Self::ShowPrincipalWhenNeeded => "Show principal planes only when needed",
             Self::Lighting => "Light the rendered view",
             Self::ResetLighting => "Reset the rendered view's lighting",
@@ -1877,9 +1886,11 @@ impl Command {
             Self::FlipChamfer => "Flip the chamfer's faces",
             Self::AddConvexEdges => "Add every convex edge to the fillet or chamfer",
             Self::AddConcaveEdges => "Add every concave edge to the fillet or chamfer",
+
             Self::AddEdgesOfSelectedFeature => {
                 "Add every edge made by the selected face's feature to the fillet or chamfer"
             }
+
             Self::WrapSplitCurves => "Wrap the split face's curves round its faces",
             Self::ReverseDirection => "Reverse the direction",
             Self::FilterFeatures => "Filter the feature tree",
@@ -1970,9 +1981,11 @@ impl Command {
             Self::SelectLoop => &["edge loop", "ring", "boundary loop"],
             Self::SelectSimilar => &["same size", "same radius", "holes", "matching", "equal"],
             Self::UndoHistory => &["history", "steps"],
+
             Self::HideSelection | Self::HideOthers | Self::ToggleVisibility => {
                 &["visibility", "show", "hide"]
             }
+
             Self::IsolateBody | Self::ExitIsolate => &["isolate", "solo", "focus", "visibility"],
             Self::ShowAll => &["visibility", "unhide", "reveal"],
             Self::GroupBodies
@@ -2095,9 +2108,11 @@ impl Command {
             Self::CloudOpenInFusion => &[
                 "send", "upload", "autodesk", "step", "browser", "web", "cloud",
             ],
+
             Self::ToggleProjection | Self::AutomaticProjection => {
                 &["perspective", "orthographic", "parallel"]
             }
+
             Self::ToggleSnapping => &["magnet", "snap"],
             Self::ToggleGridSnapping => &["snap to grid"],
             Self::ToggleSizeRounding => &["round sizes", "size steps", "increments"],
@@ -2125,9 +2140,11 @@ impl Command {
                 "title block",
                 "2d",
             ],
+
             Self::ExportDrawingSheet => {
                 &["pdf", "svg", "dxf", "print", "technical drawing", "sheet"]
             }
+
             Self::DrawingDimension => &[
                 "technical drawing",
                 "sheet",
@@ -2645,9 +2662,11 @@ impl Command {
             | Self::SketchTool(_)
             | Self::ShapeMode(_)
             | Self::Constraint(_) => Scope::Sketch,
+
             Self::TogglePrincipal | Self::CopyFeatures | Self::PasteFeatures => {
                 Scope::OutsideSketch
             }
+
             command if command.sketch_twin().is_some() => Scope::OutsideSketch,
             _ => Scope::Anywhere,
         }
@@ -3155,6 +3174,7 @@ pub fn display(shortcut: &KeyboardShortcut) -> String {
             text.push('+');
         }
     }
+
     text.push_str(key_text);
     text
 }
@@ -3247,8 +3267,10 @@ impl Keymap {
             if shortcuts.is_empty() && !texts.is_empty() {
                 continue;
             }
+
             keymap.set(command, shortcuts);
         }
+
         keymap.prefer_overrides();
         keymap
     }
@@ -3337,6 +3359,7 @@ impl Keymap {
         if !shortcuts.iter().any(|bound| same(bound, &shortcut)) {
             shortcuts.push(shortcut);
         }
+
         self.set(command, shortcuts);
     }
 
@@ -3359,6 +3382,7 @@ impl Keymap {
     pub fn reset(&mut self, command: Command) {
         self.overrides.remove(&command);
         self.hints = OnceLock::new();
+
         for shortcut in command.default_shortcuts() {
             for other in self.conflicts(command, &shortcut) {
                 self.unbind(other, shortcut);
@@ -3406,9 +3430,11 @@ impl Keymap {
             .collect();
 
         exact.sort_by_key(specific_first);
+
         if let Some(found) = exact.first() {
             return Some(*found);
         }
+
         if !is_symbol(pressed.logical_key) {
             return None;
         }
@@ -3548,11 +3574,13 @@ pub fn dispatch(ctx: &egui::Context, keymap: &Keymap, situation: &Situation) -> 
                     if !repeated || command.repeats() {
                         triggered.push(command);
                     }
+
                     if !pressed.modifiers.command {
                         taken_keys.push(pressed.logical_key);
                     }
                     false
                 }
+
                 None => true,
             }
         });
@@ -3754,6 +3782,7 @@ impl<'a> CommandFrame<'a> {
         if triggered && let Some(declined) = &declined {
             self.refused.push((command, declined.clone()));
         }
+
         if !self.offered.insert(command) {
             self.offers.retain(|offer| offer.command != command);
         }
@@ -3763,6 +3792,7 @@ impl<'a> CommandFrame<'a> {
         if triggered && ready {
             self.ran.push(command);
         }
+
         self.offers.push(Offer {
             command,
             availability: declined
@@ -3907,6 +3937,7 @@ mod tests {
         }
 
         let keymap = Keymap::default();
+
         for command in commands {
             for shortcut in keymap.shortcuts(command) {
                 assert!(
@@ -3927,9 +3958,11 @@ mod tests {
         for query in ["Ctrl+Shift+Z", "shift ctrl z", "z", "ctrl+", " SHIFT "] {
             assert!(is_named_by(&redo, query), "{query}");
         }
+
         for query in ["", "+", "alt+z", "s", "ctrl+y"] {
             assert!(!is_named_by(&redo, query), "{query}");
         }
+
         for query in ["Ctrl++", "ctrl plus", "+"] {
             assert!(is_named_by(&zoom_in, query), "{query}");
         }
@@ -4158,6 +4191,7 @@ mod tests {
             for shortcut in command.default_shortcuts() {
                 assert_eq!(found(&shortcut, &model), Some(command), "{}", command.id());
             }
+
             for shortcut in shared {
                 assert_eq!(found(&shortcut, &sketch), Some(twin), "{}", twin.id());
             }

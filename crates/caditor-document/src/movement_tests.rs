@@ -396,6 +396,7 @@ fn a_move_about_an_axis_follows_the_angle_and_shifts_after_turning() {
     if let FeatureKind::Move(moved) = &mut changed {
         moved.offset[2] = pair.document.parse("5 mm").unwrap();
     }
+
     pair.document
         .apply(Transaction::single(
             "Shift",

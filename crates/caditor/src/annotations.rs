@@ -215,6 +215,7 @@ pub fn label_to_move(
         {
             Ok(*only)
         }
+
         _ => Err(NoLabelToMove),
     }
 }
@@ -263,6 +264,7 @@ impl Hover {
                     .unwrap_or_default();
                 format!("{described}. {OUTSIDE_HINT}")
             }
+
             Self::Dimension(constraint) => {
                 let described = sketch
                     .constraint(*constraint)
@@ -270,6 +272,7 @@ impl Hover {
                     .unwrap_or_default();
                 format!("{described}. {EDIT_HINT}")
             }
+
             Self::Collapsed(constraint) => {
                 let described = sketch
                     .constraint(*constraint)
@@ -277,8 +280,10 @@ impl Hover {
                     .unwrap_or_default();
                 format!("{described}. {COLLAPSED_HINT}")
             }
+
             Self::Glyph(constraint) => sketch.describe_constraint(*constraint),
             Self::Beyond(hidden) => beyond_description(sketch, hidden),
+
             Self::OpenEnds(ends) => {
                 format!(
                     "{} {CLUSTERED_ENDS_HELP}",
@@ -337,6 +342,7 @@ impl LabelTexts {
         }
 
         let sizes_key = SizesKey::of(painter);
+
         if self.sizes_key != Some(sizes_key) || self.sizes.len() >= MAX_MEASURED_TEXTS {
             self.sizes_key = Some(sizes_key);
             self.sizes.clear();
@@ -358,6 +364,7 @@ impl LabelTexts {
             .or_insert_with(|| label_text(model, shown, id, constraint, expression));
         let size = match self.sizes.get(text.as_str()) {
             Some(size) => *size,
+
             None => {
                 let size = painter
                     .layout_no_wrap(text.clone(), canvas::body(), Color32::PLACEHOLDER)
@@ -420,12 +427,15 @@ impl AutoHidden {
         if self.dimensions {
             parts.push("dimensions");
         }
+
         if self.glyphs {
             parts.push("glyphs");
         }
+
         if self.open_ends {
             parts.push("open ends");
         }
+
         if self.beyond {
             parts.push("points beyond");
         }
@@ -484,9 +494,11 @@ impl Measures {
                 ));
                 continue;
             }
+
             if key.outside {
                 continue;
             }
+
             for (entity, kind) in annotation_layout::glyphs_of(shown, constraint) {
                 groups.entry(entity).or_default().push(GlyphItem {
                     constraint: id,
@@ -639,17 +651,20 @@ fn excessive_dimensions(
             .frame
             .zip(dimension.offset)
             .map(|(frame, offset)| (frame, frame.place(offset)));
+
         if dimension
             .reach
             .and_then(|reach| reach.on_screen(placed, screen))
             .is_some_and(|on_screen| on_screen.intersects_view(view))
         {
             in_view += 1;
+
             if in_view > limit {
                 break;
             }
         }
     }
+
     if in_view <= limit {
         return (false, true);
     }
@@ -665,12 +680,14 @@ fn excessive_dimensions(
             .frame
             .zip(dimension.offset)
             .map(|(frame, offset)| (frame, frame.place(offset)));
+
         if dimension
             .reach
             .and_then(|reach| reach.on_screen(placed, screen))
             .is_some_and(|on_screen| on_screen.intersects_view(view))
         {
             redundant_in_view += 1;
+
             if redundant_in_view > AUTO_HIDE_DIMENSIONS {
                 return (true, false);
             }
@@ -702,17 +719,20 @@ fn excessive_glyphs(
         {
             continue;
         }
+
         if group
             .site
             .and_then(|site| site.on_screen(screen))
             .is_some_and(|anchor| annotation_layout::within_view(anchor, view).is_some())
         {
             in_view += group.items.len().min(MAX_STACKED);
+
             if in_view > limit {
                 break;
             }
         }
     }
+
     if in_view <= limit {
         return (false, true);
     }
@@ -727,12 +747,14 @@ fn excessive_glyphs(
         {
             continue;
         }
+
         if group
             .site
             .and_then(|site| site.on_screen(screen))
             .is_some_and(|anchor| annotation_layout::within_view(anchor, view).is_some())
         {
             redundant_in_view += group.items.len().min(MAX_STACKED);
+
             if redundant_in_view > AUTO_HIDE_GLYPHS {
                 return (true, false);
             }
@@ -784,13 +806,16 @@ fn clear_leaders(
         if turns.next_if_eq(&index).is_some() {
             continue;
         }
+
         for footprint in mark.layout.drawn_footprints() {
             taken.add(footprint);
         }
+
         if let Some(rect) = mark.label {
             taken.add(footprint(key.rect, rect));
         }
     }
+
     for (label, turned) in turning {
         let Some(mark) = dimensions.get_mut(label.mark) else {
             continue;
@@ -826,9 +851,11 @@ fn clear_leaders(
                 mark.label = Some(rect);
             }
         }
+
         for footprint in mark.layout.drawn_footprints() {
             taken.add(footprint);
         }
+
         if let Some(rect) = mark.label {
             taken.add(footprint(key.rect, rect));
         }
@@ -911,6 +938,7 @@ impl Marks {
                 if !on_screen.near_view(dimension.lane, view) {
                     continue;
                 }
+
                 if on_screen.collapses()
                     && dimension.standing.collapsible()
                     && !(hide_dimensions && selected_entity)
@@ -963,8 +991,10 @@ impl Marks {
                 if crowding && annotation_layout::mostly_covered(&labels, &taken) {
                     continue;
                 }
+
                 labels.add(taken);
             }
+
             if placed.is_none() && label.is_some() {
                 led.push(LedLabel {
                     mark: dimensions.len(),
@@ -973,6 +1003,7 @@ impl Marks {
                     size,
                 });
             }
+
             dimensions.push(DimensionMark {
                 constraint: id,
                 layout,
@@ -982,6 +1013,7 @@ impl Marks {
                 label,
             });
         }
+
         clear_leaders(&mut dimensions, &led, screen, &key);
         dimensions.sort_by_key(|mark| mark.constraint);
 
@@ -1172,6 +1204,7 @@ fn open_end_marks(ends: impl Iterator<Item = Vector2>, view: Vector2) -> OpenEnd
 
         tally.ends += 1;
         tally.sum += at;
+
         if fine.take(at) {
             tally.rings += 1;
             rings.push((at, cell));
@@ -1226,6 +1259,7 @@ fn place_glyphs(
                 item.standing == Standing::Conflicting
                     || (item.standing == Standing::Redundant && keep_redundant)
             });
+
             if !problem {
                 continue;
             }
@@ -1279,6 +1313,7 @@ fn place_glyphs(
                     hover: Hover::Glyph(item.constraint),
                 }),
         );
+
         if let (Some(center), Some(first)) = (beyond_at, hidden.first()) {
             glyphs.push(GlyphMark {
                 constraint: first.constraint,
@@ -1383,9 +1418,11 @@ fn preview_label_text(model: &Model, constraint: &Constraint, expression: &Expre
         | Constraint::MajorRadius { .. }
         | Constraint::MinorRadius { .. } => format!("{RADIUS_PREFIX}{text}"),
         Constraint::Rho { .. } => format!("{RHO_PREFIX}{text}"),
+
         Constraint::Diameter { .. } | Constraint::AxisDiameter { .. } => {
             format!("{DIAMETER_PREFIX}{text}")
         }
+
         _ => text,
     }
 }
@@ -1410,6 +1447,7 @@ fn label_text(
         });
     let text = match measured {
         Some(value) => format!("({value})"),
+
         None => {
             let text = model.document().expression_text(expression);
             match field::value_preview(
@@ -1428,9 +1466,11 @@ fn label_text(
         | Constraint::MajorRadius { .. }
         | Constraint::MinorRadius { .. } => format!("{RADIUS_PREFIX}{text}"),
         Constraint::Rho { .. } => format!("{RHO_PREFIX}{text}"),
+
         Constraint::Diameter { .. } | Constraint::AxisDiameter { .. } => {
             format!("{DIAMETER_PREFIX}{text}")
         }
+
         _ => text,
     }
 }
@@ -1745,15 +1785,20 @@ impl Annotations {
             if owner != feature {
                 continue;
             }
+
             chosen += 1;
+
             if chosen > MAX_KEPT_ENTITIES {
                 return Vec::new();
             }
+
             kept.push(entity);
+
             if let Some(item) = definition.entity(entity) {
                 kept.extend(item.points());
             }
         }
+
         kept.sort_unstable();
         kept.dedup();
         kept
@@ -1801,6 +1846,7 @@ impl Annotations {
 
         let marks = match self.marks.take() {
             Some(marks) if marks.key == key => marks,
+
             prior => {
                 let previous = prior
                     .filter(|marks| {
@@ -1939,10 +1985,12 @@ impl Annotations {
                 .and_then(|owner| owner.kind.sketch())
         {
             let reach = PointerReach::of(ui, self.dragging);
+
             for target in placed.filter(|target| reach.reaches(surface.feature, target)) {
                 self.interact(ui, surface, target, selection, model.document(), definition);
             }
         }
+
         if let Some(drop) = self.dropped.take()
             && let Some(offset) = drop.offset
         {
@@ -1985,6 +2033,7 @@ impl Annotations {
                 color(mark.constraint, mark.standing),
             );
         }
+
         for mark in &marks.dimensions {
             paint_measure(
                 &painter,
@@ -1993,6 +2042,7 @@ impl Annotations {
                 color(mark.constraint, mark.standing),
             );
         }
+
         for [end, at] in &marks.beyond {
             let (end, at) = (to_pos(surface.rect, *end), to_pos(surface.rect, *at));
 
@@ -2010,22 +2060,26 @@ impl Annotations {
         for end in &marks.open_ends.rings {
             painter.circle_stroke(to_pos(surface.rect, *end), OPEN_END_RADIUS, ring);
         }
+
         for cluster in &marks.open_ends.clusters {
             let center = to_pos(surface.rect, cluster.center);
 
             painter.circle_stroke(center, OPEN_END_RADIUS, ring);
             painter.circle_stroke(center, CLUSTER_RADIUS, ring);
         }
+
         for mark in &marks.glyphs {
             let center = to_pos(surface.rect, mark.center);
             let tint = color(mark.constraint, mark.standing);
             match &mark.hover {
                 Hover::Beyond(hidden) => paint_beyond(&painter, center, hidden.len(), tint),
+
                 Hover::Dimension(_)
                 | Hover::Collapsed(_)
                 | Hover::Glyph(_)
                 | Hover::OpenEnds(_) => {
                     paint_glyph(&painter, center, mark.kind, tint);
+
                     if let Some(frame) = framed(mark.standing) {
                         let glyph = Rect::from_center_size(center, egui::Vec2::splat(GLYPH_SIZE));
 
@@ -2051,10 +2105,12 @@ impl Annotations {
             let tint = color(mark.constraint, mark.standing);
 
             labels.add(ui.ctx(), rect, galley, tint);
+
             if let Some(frame) = framed(mark.standing) {
                 labels.extend(frame_shapes(rect, frame, tint));
             }
         }
+
         self.show_beyond_menu(ui, model, surface, selection, actions);
         self.show_field(ui, model, surface, &marks, actions);
         self.marks = Some(marks);
@@ -2103,6 +2159,7 @@ impl Annotations {
             .show(ui.ctx(), |ui| {
                 egui::Frame::menu(ui.style()).show(ui, |ui| {
                     ui.label(widgets::muted("More constraints", ui));
+
                     for id in existing {
                         let pickable = Pickable::SketchConstraint {
                             feature: menu.feature,
@@ -2123,6 +2180,7 @@ impl Annotations {
                             if chosen.hovered() {
                                 self.hovered = Some(pickable);
                             }
+
                             if chosen.clicked() {
                                 let toggle = ui.input(|input| {
                                     input.modifiers.shift || input.modifiers.command
@@ -2133,6 +2191,7 @@ impl Annotations {
                                 } else {
                                     selection.replace_with(pickable);
                                 }
+
                                 close = true;
                             }
 
@@ -2150,6 +2209,7 @@ impl Annotations {
                             if toggled.hovered() {
                                 self.hovered = Some(pickable);
                             }
+
                             if toggled.clicked()
                                 && let Some(change) =
                                     sketch_tools::ActivityChange::of(sketch, &[id])
@@ -2171,6 +2231,7 @@ impl Annotations {
                             if deleted.hovered() {
                                 self.hovered = Some(pickable);
                             }
+
                             if deleted.clicked() {
                                 actions.push(Action::Apply(sketch_tools::remove_items(
                                     model,
@@ -2263,6 +2324,7 @@ impl Annotations {
             self.pick(ui, surface, &target, pickable, &response, selection);
             Self::offer(document, surface.feature, &target, &response);
         }
+
         response.on_hover_ui(|ui| {
             ui.label(target.hover.describe(definition, surface.outside));
         });
@@ -2280,12 +2342,14 @@ impl Annotations {
         if response.hovered() {
             self.hovered = Some(pickable);
         }
+
         if let (Some((label, frame)), Pickable::SketchConstraint { constraint, .. }) =
             (target.label, pickable)
             && !surface.outside
         {
             self.drag_label(surface, response, constraint, label, frame);
         }
+
         if response.clicked() && !surface.outside && !completion::take_click(ui.ctx()) {
             if let Hover::Beyond(hidden) = &target.hover {
                 self.beyond_menu = Some(BeyondMenu {
@@ -2302,6 +2366,7 @@ impl Annotations {
                 selection.replace_with(pickable);
             }
         }
+
         if response.secondary_clicked() && !surface.outside {
             if !selection.contains(pickable) {
                 selection.replace_with(pickable);
@@ -2313,6 +2378,7 @@ impl Annotations {
 
             self.secondary_clicked = Some((pos, pickable));
         }
+
         if matches!(target.hover, Hover::Dimension(_) | Hover::Collapsed(_))
             && response.double_clicked()
             && let Pickable::SketchConstraint {
@@ -2338,6 +2404,7 @@ impl Annotations {
             .and_then(|owner| owner.kind.sketch())
             .and_then(|sketch| sketch.constraint(constraint))
             .and_then(Constraint::dimension);
+
         if let Some(expression) = expression {
             completion::offer_insertion(
                 &response.ctx,
@@ -2386,6 +2453,7 @@ impl Annotations {
             drag.offset = Some(frame.offset_of(at));
             self.dragging = Some(drag);
         }
+
         if response.drag_stopped() {
             self.dragging = None;
             self.dropped = Some(drag);
@@ -2491,6 +2559,7 @@ impl Annotations {
 
         if focused {
             open.focus_pending = false;
+
             if open.select_all_pending {
                 field::select_all(ui.ctx(), id, &stored);
                 open.select_all_pending = false;
@@ -2503,6 +2572,7 @@ impl Annotations {
         if lost_focus && field.error.is_some() && entered {
             open.focus_pending = true;
         }
+
         self.field = (!lost_focus || field.error.is_some()).then_some(open);
     }
 }
@@ -2548,6 +2618,7 @@ fn paint_measure(painter: &egui::Painter, rect: Rect, layout: &DimensionLayout, 
 
         painter.add(Shape::line(points, stroke));
     }
+
     for arrow in &layout.arrows {
         let tip = to_pos(rect, arrow.tip);
         let direction = to_vec(arrow.direction);
@@ -2573,6 +2644,7 @@ fn frame_shapes(rect: Rect, frame: Frame, color: Color32) -> Vec<Shape> {
             stroke,
             StrokeKind::Outside,
         )],
+
         Frame::Dashed => {
             let corners = [
                 outline.left_top(),
@@ -2650,10 +2722,12 @@ fn paint_glyph(painter: &egui::Painter, center: Pos2, kind: GlyphKind, color: Co
             painter.circle_filled(center, DOT_RADIUS, color);
             return;
         }
+
         GlyphKind::OnCurve => {
             painter.circle_stroke(center, DOT_RADIUS, Stroke::new(RING_WIDTH, color));
             return;
         }
+
         GlyphKind::Horizontal
         | GlyphKind::Vertical
         | GlyphKind::Equal
@@ -2669,10 +2743,12 @@ fn paint_glyph(painter: &egui::Painter, center: Pos2, kind: GlyphKind, color: Co
         | GlyphKind::Through
         | GlyphKind::Centre => {}
     }
+
     canvas::paint_backdrop(
         painter,
         Rect::from_center_size(center, egui::Vec2::splat(GLYPH_SIZE)),
     );
+
     if let Some(letter) = glyph_letter(kind) {
         let galley =
             painter.layout_no_wrap(letter.to_owned(), canvas::emphasis(), Color32::PLACEHOLDER);
@@ -2692,6 +2768,7 @@ fn paint_glyph(painter: &egui::Painter, center: Pos2, kind: GlyphKind, color: Co
                 );
             }
         }
+
         GlyphKind::Perpendicular => {
             painter.line_segment([at(0.0, -SYMBOL_HALF), at(0.0, SYMBOL_HALF)], stroke);
             painter.line_segment(
@@ -2699,6 +2776,7 @@ fn paint_glyph(painter: &egui::Painter, center: Pos2, kind: GlyphKind, color: Co
                 stroke,
             );
         }
+
         GlyphKind::Tangent => {
             let touching = TANGENT_RADIUS - TANGENT_LIFT;
 
@@ -2708,14 +2786,17 @@ fn paint_glyph(painter: &egui::Painter, center: Pos2, kind: GlyphKind, color: Co
                 stroke,
             );
         }
+
         GlyphKind::Midpoint => {
             painter.line_segment([at(-SYMBOL_HALF, 0.0), at(SYMBOL_HALF, 0.0)], stroke);
             painter.circle_filled(center, MIDPOINT_DOT, color);
         }
+
         GlyphKind::Concentric => {
             painter.circle_stroke(center, SYMBOL_HALF, stroke);
             painter.circle_stroke(center, INNER_RING, stroke);
         }
+
         GlyphKind::Collinear => {
             for side in [-1.0, 1.0] {
                 painter.line_segment(
@@ -2727,8 +2808,10 @@ fn paint_glyph(painter: &egui::Painter, center: Pos2, kind: GlyphKind, color: Co
                 );
             }
         }
+
         GlyphKind::Symmetric => {
             painter.line_segment([at(0.0, -SYMBOL_HALF), at(0.0, SYMBOL_HALF)], stroke);
+
             for side in [-1.0, 1.0] {
                 painter.add(Shape::convex_polygon(
                     vec![
@@ -2741,6 +2824,7 @@ fn paint_glyph(painter: &egui::Painter, center: Pos2, kind: GlyphKind, color: Co
                 ));
             }
         }
+
         GlyphKind::Fix => {
             painter.rect_filled(
                 Rect::from_min_max(
@@ -2763,6 +2847,7 @@ fn paint_glyph(painter: &egui::Painter, center: Pos2, kind: GlyphKind, color: Co
 
             painter.add(Shape::line(shackle, stroke));
         }
+
         GlyphKind::Through => {
             painter.line_segment(
                 [at(-SYMBOL_HALF, SYMBOL_HALF), at(SYMBOL_HALF, -SYMBOL_HALF)],
@@ -2770,6 +2855,7 @@ fn paint_glyph(painter: &egui::Painter, center: Pos2, kind: GlyphKind, color: Co
             );
             painter.circle_stroke(center, THROUGH_RING, stroke);
         }
+
         GlyphKind::Centre => {
             painter.add(Shape::closed_line(
                 vec![
@@ -2781,6 +2867,7 @@ fn paint_glyph(painter: &egui::Painter, center: Pos2, kind: GlyphKind, color: Co
             ));
             painter.circle_filled(at(0.0, SYMBOL_HALF / 3.0), MIDPOINT_DOT, color);
         }
+
         GlyphKind::Horizontal
         | GlyphKind::Vertical
         | GlyphKind::Equal
@@ -2827,6 +2914,7 @@ mod tests {
             DIAMETER_PREFIX,
             "0123456789.,+-*/()= mm deg °",
         ]);
+
         for text in texts {
             let renders = context.fonts_mut(|fonts| fonts.has_glyphs(&canvas::body(), text.trim()));
 

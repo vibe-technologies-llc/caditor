@@ -355,6 +355,7 @@ fn the_first_pick_tools_refuse_in_words_with_no_body_or_several_shown() {
     for reason in &without_bodies {
         assert_eq!(reason, body_selection::NO_BODY_SHOWN);
     }
+
     for reason in &with_two {
         assert!(
             reason.contains("with one body shown"),

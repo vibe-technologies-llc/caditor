@@ -187,12 +187,15 @@ pub fn repeatable_on(kind: &FeatureKind) -> Option<FeatureId> {
     if let Some(hole) = kind.hole() {
         return Some(hole.body);
     }
+
     if let Some(blend) = kind.blend() {
         return Some(blend.body);
     }
+
     if let Some(shell) = kind.shell() {
         return Some(shell.body);
     }
+
     if let Some(emboss) = kind.emboss() {
         return Some(emboss.body);
     }
@@ -220,14 +223,17 @@ impl PatternKind {
             Self::Linear { first, second } => {
                 first.heap_size() + second.as_ref().map_or(0, LinearDirection::heap_size)
             }
+
             Self::Circular(circular) => {
                 circular.axis.as_ref().map_or(0, AxisReference::heap_size)
                     + circular.count.heap_size()
                     + circular.angle.heap_size()
             }
+
             Self::Curve(curve) => {
                 curve.path.heap_size() + curve.count.heap_size() + curve.spacing.heap_size()
             }
+
             Self::Points(points) => points.base.heap_size(),
         }
     }
@@ -389,6 +395,7 @@ impl Pattern {
                 };
                 Some([count(&first.count)?, across])
             }
+
             PatternKind::Circular(circular) => Some([count(&circular.count)?, 1]),
             PatternKind::Curve(curve) => Some([count(&curve.count)?, 1]),
             PatternKind::Points(_) => None,
@@ -401,6 +408,7 @@ impl Pattern {
                 first.reversed,
                 second.as_ref().is_some_and(|second| second.reversed),
             ),
+
             PatternKind::Circular(_) | PatternKind::Curve(_) | PatternKind::Points(_) => {
                 (false, false)
             }
@@ -410,6 +418,7 @@ impl Pattern {
     pub fn instance_words(&self, instance: Instance) -> String {
         match self.kind {
             PatternKind::Points(_) => point_copy_name(instance),
+
             PatternKind::Linear { .. } | PatternKind::Circular(_) | PatternKind::Curve(_) => {
                 instance_name(instance)
             }
@@ -609,11 +618,13 @@ impl Context<'_> {
                 value,
             }));
         }
+
         if whole < 1.0 {
             return Err(self.error(PatternCause::CountBelowOne {
                 what: what.to_owned(),
             }));
         }
+
         if whole > f64::from(MAX_PATTERN_INSTANCES) {
             return Err(self.too_many(whole));
         }
@@ -676,6 +687,7 @@ impl Context<'_> {
                 }
                 across
             }
+
             None => Steps {
                 count: 1,
                 offset: Vector3::ZERO,
@@ -774,6 +786,7 @@ impl Context<'_> {
                     .map_err(|error| self.path_failure(&placed, *sketch, &error))?;
                 Ok(PatternPath::flat(walked, placed.sketch.plane()))
             }
+
             CurvePatternPath::Edges { body, edges } => self.edge_walk(*body, edges),
         }
     }
@@ -802,6 +815,7 @@ impl Context<'_> {
                     edge: labels.get(segment).cloned().unwrap_or_default(),
                 })
             }
+
             other => self.edges_failure(&name, other),
         })
     }
@@ -818,13 +832,16 @@ impl Context<'_> {
                 ..
             } => PatternCause::PathEdgeTied { body },
             EdgePathError::Chain(PathSweepError::Cancelled(_)) => return Failure::Cancelled,
+
             EdgePathError::Chain(PathSweepError::NoPath) => {
                 return Failure::Waiting(MissingInput::Path);
             }
+
             EdgePathError::Chain(
                 PathSweepError::Branches { .. } | PathSweepError::Apart { .. },
             ) => PatternCause::PathEdgesBroken { body },
             EdgePathError::Chain(PathSweepError::TooLong) => PatternCause::ReachTooFar,
+
             EdgePathError::Chain(_) | EdgePathError::Unfollowable => {
                 PatternCause::PathEdgesUnfollowable { body }
             }
@@ -859,6 +876,7 @@ impl Context<'_> {
             CurveSpacing::Spread if path.is_closed() => length / f64::from(count),
             CurveSpacing::Spread if count > 1 => length / steps,
             CurveSpacing::Spread => 0.0,
+
             CurveSpacing::Distance => {
                 let spacing = self
                     .resolver
@@ -915,8 +933,10 @@ impl Context<'_> {
             if target.distance(base) <= LINEAR_RESOLUTION {
                 continue;
             }
+
             copies.push(self.copy(index, RigidTransform::translation(target - base))?);
         }
+
         if copies.len() >= MAX_PATTERN_INSTANCES as usize {
             return Err(self.too_many((copies.len() + 1) as f64));
         }
@@ -963,6 +983,7 @@ impl Context<'_> {
                 copies: self.describe(copies),
                 subject,
             }),
+
             PatternError::Union { copies, .. } => {
                 log::warn!("{} could not be built: {error}", self.resolver.feature.name);
                 self.error(PatternCause::Unjoined {
@@ -1071,9 +1092,11 @@ pub(crate) fn seed<'a>(
             RepeatCause::SeedOtherBody { repeater, name },
         ));
     }
+
     if let Some(recipe) = result.blended() {
         return Ok(Repeated::Blend { name, recipe });
     }
+
     if let Some(recipe) = result.shelled() {
         let last = inputs.bodies.get(&body).map(|(state, _)| *state);
         let before = recipe.before().filter(|_| last == Some(seed));
@@ -1106,6 +1129,7 @@ pub(crate) fn seed<'a>(
                 RepeatCause::SeedNeither { repeater, name },
             ));
         }
+
         ([], joins) => (BooleanOperation::Union, joins),
         (cuts, _) => (BooleanOperation::Difference, cuts),
     };
@@ -1156,12 +1180,14 @@ impl Context<'_> {
         for (feature, repeated) in seeds.repeated {
             let seed = match repeated {
                 Repeated::Tools(seed) => seed,
+
                 Repeated::Blend { name, recipe } => {
                     body = names
                         .blend(body, recipe, &instances, cancel)
                         .map_err(|error| repeat_blend::failure(&error, recipe, &base, &name))?;
                     continue;
                 }
+
                 Repeated::Shell(_) => continue,
             };
 
@@ -1169,9 +1195,11 @@ impl Context<'_> {
                 let landed = landing.land(inputs, body, copies, &base, cancel)?;
 
                 body = landed.body;
+
                 if seed.operation == BooleanOperation::Difference {
                     cuts.extend(landed.tools);
                 }
+
                 names.copying_tools_of(feature);
                 continue;
             }
@@ -1200,12 +1228,15 @@ impl Context<'_> {
                 body = boolean(&body, &placed, seed.operation).map_err(|error| {
                     self.combine_failure(inputs, [&body, &placed], &seed, &error)
                 })?;
+
                 if seed.operation == BooleanOperation::Difference {
                     cuts.push(placed);
                 }
             }
+
             names.copying_tools_of(feature);
         }
+
         if let Some(shell) = &seeds.shell {
             body = names
                 .shell(&body, shell.recipe, &instances, cancel)
@@ -1226,12 +1257,14 @@ impl Context<'_> {
 
         let cutting = match (error, seed.operation) {
             (BooleanError::Cancelled(_), _) => return Failure::Cancelled,
+
             (BooleanError::Empty, _) => {
                 return self.error(PatternCause::CopiesVanish {
                     name: name.clone(),
                     subject: body.clone(),
                 });
             }
+
             (_, BooleanOperation::Difference) => true,
             (_, _) => false,
         };
@@ -1273,6 +1306,7 @@ pub(crate) fn along_curve(
     let shift = RigidTransform::translation(plane.to_world(station.point) - from)?;
     match orientation {
         CopyOrientation::Kept => Some(shift),
+
         CopyOrientation::Following => {
             let turn = turn_between(plane, start.tangent, station.tangent);
             let turned = RigidTransform::rotation_about(from, plane.normal(), turn)?;
@@ -1340,11 +1374,13 @@ pub(crate) fn evaluate(
     if cancel.is_cancelled() {
         return Err(Failure::Cancelled);
     }
+
     if definition.repeats_features() {
         return context
             .repeat(definition, solid, &copies, cancel)
             .map(FeatureResult::Solid);
     }
+
     if definition.makes_bodies() {
         return context.copy_bodies(&copies, solid, cancel);
     }
@@ -1386,7 +1422,9 @@ impl Context<'_> {
 
             bodies.push(SolidResult::new(body, placed));
         }
+
         bodies.sort_by_key(|result| result.body);
+
         if bodies
             .windows(2)
             .any(|pair| matches!(pair, [first, second] if first.body == second.body))
@@ -1517,29 +1555,37 @@ impl PatternCause {
                 format_number(*instances)
             ),
             Self::SpacingNotPositive { what } => format!("The {what} must be more than zero."),
+
             Self::ReachTooFar => {
                 "The copies would reach farther than a kilometre, the largest size caditor models."
                     .to_owned()
             }
+
             Self::Parallel => {
                 "The two directions are parallel, so the copies would fall on one line.".to_owned()
             }
+
             Self::AngleRange => "The angle must be more than 0° and at most 360°.".to_owned(),
+
             Self::SketchUnavailable { name } => {
                 format!("It follows {name}, which has an error or is not a sketch.")
             }
+
             Self::PathEmpty { name } => format!("{name} has no curve for the copies to follow."),
             Self::PathBroken { name } => format!(
                 "The curves of {name} do not join end to end into one chain, so it is unclear \
                  which way the copies run."
             ),
             Self::PathNoLength { name, curve } => format!("{curve} in {name} has no length."),
+
             Self::PathUnfollowable { name } => {
                 format!("A curve of {name} could not be followed.")
             }
+
             Self::PathEdgeGone { body } => {
                 format!("An edge of its path is no longer on the body of {body}.")
             }
+
             Self::PathEdgeTied { body } => format!(
                 "An edge of its path now matches several edges of the body of {body}, so it is \
                  unclear which to follow."
@@ -1548,15 +1594,18 @@ impl PatternCause {
                 "The edges of its path on the body of {body} do not join end to end into one \
                  chain, so it is unclear which way the copies run."
             ),
+
             Self::PathEdgeNoLength { body, edge } => {
                 format!(
                     "{} of the body of {body} is too short to follow.",
                     capital(edge)
                 )
             }
+
             Self::PathEdgesUnfollowable { body } => {
                 format!("An edge of its path on the body of {body} could not be followed.")
             }
+
             Self::PastEnd {
                 closed: true,
                 length,
@@ -1575,22 +1624,28 @@ impl PatternCause {
             Self::Unplaceable => "A copy could not be placed on the curve.".to_owned(),
             Self::NoPoints { name } => format!("{name} has no lone points to place copies at."),
             Self::CopyUnplaced => "A copy could not be placed.".to_owned(),
+
             Self::FarAway { subject } => {
                 format!("A copy of {subject} could not be placed that far away.")
             }
+
             Self::Edgewise { copies, subject } => format!(
                 "{copies} of {subject} meet only along an edge or at a corner, and could not be \
                  kept as separate shells."
             ),
+
             Self::Touching { copies, subject } => {
                 format!("{copies} of {subject} touch where it cannot be told which side is inside.")
             }
+
             Self::Unjoined { copies, subject } => {
                 format!("{copies} of {subject} could not be joined together.")
             }
+
             Self::CopiesVanish { name, subject } => {
                 format!("The copies of {name} would leave nothing of {subject}.")
             }
+
             Self::CopiesUncombined {
                 name,
                 subject,
@@ -1605,9 +1660,11 @@ impl PatternCause {
                 "{pattern} makes a body of each copy, but every copy is left out, so it makes no \
                  body."
             ),
+
             Self::CopiesTooMany { pattern } => {
                 format!("The copies of {pattern} cannot each become a body in a model this large.")
             }
+
             Self::CopiesAlike { pattern } => format!(
                 "Two copies of {pattern} cannot be told apart, so they cannot each become a body."
             ),
@@ -1617,69 +1674,92 @@ impl PatternCause {
     pub(crate) fn remedy(&self) -> String {
         match self {
             Self::NotWhole { .. } => "Enter a whole number, such as 4.".to_owned(),
+
             Self::CountBelowOne { .. } => {
                 "Enter a count of 1 or more; 1 leaves the body as it is.".to_owned()
             }
+
             Self::TooMany { .. } => "Lower the count.".to_owned(),
+
             Self::SpacingNotPositive { .. } => {
                 "Enter a length above zero, and tick Reversed to go the other way.".to_owned()
             }
+
             Self::ReachTooFar | Self::FarAway { .. } => {
                 "Lower the count or the spacing.".to_owned()
             }
+
             Self::Parallel => {
                 "Choose a second direction across the first, or remove it.".to_owned()
             }
+
             Self::AngleRange => {
                 "Enter an angle up to 360 deg; a full turn spaces the copies evenly around the \
                  axis."
                     .to_owned()
             }
+
             Self::SketchUnavailable { name } => {
                 format!("Fix {name} first, or choose another sketch.")
             }
+
             Self::PathEmpty { name } => {
                 format!("Draw a line, arc or spline in {name}, or choose another sketch.")
             }
+
             Self::PathBroken { name } => format!(
                 "Join the curves of {name} end to end without branches, or make the others \
                  construction geometry."
             ),
+
             Self::PathNoLength { name, .. } => {
                 format!("Give it a length or delete it from {name}.")
             }
+
             Self::PathUnfollowable { name } => format!("Redraw the curves of {name}."),
+
             Self::PathEdgeGone { .. } | Self::PathEdgeTied { .. } => {
                 "Choose the edges of the path again.".to_owned()
             }
+
             Self::PathEdgesBroken { .. } => {
                 "Choose edges that join end to end without branches.".to_owned()
             }
+
             Self::PathEdgeNoLength { .. } => "Leave that edge out of the path.".to_owned(),
+
             Self::PathEdgesUnfollowable { .. } => {
                 "Choose other edges for the path, or follow a sketch instead.".to_owned()
             }
+
             Self::PastEnd { .. } => {
                 "Lower the count or the spacing, or spread the copies over the whole curve."
                     .to_owned()
             }
+
             Self::Unplaceable => "Redraw the curve so it has a direction everywhere.".to_owned(),
             Self::NoPoints { name } => format!(
                 "Add points to {name} with the Point tool; the ends of curves do not count."
             ),
             Self::CopyUnplaced => "Change the spacing, the angle or the axis.".to_owned(),
+
             Self::Edgewise { .. } => {
                 "Change the spacing or the angle so the copies overlap or stand apart.".to_owned()
             }
+
             Self::Touching { .. } => "Change the spacing or the angle slightly.".to_owned(),
+
             Self::Unjoined { .. } => {
                 "Change the spacing or the angle slightly, or lower the count.".to_owned()
             }
+
             Self::CopiesVanish { .. } => "Lower the count or change the spacing.".to_owned(),
             Self::CopiesUncombined { trouble, .. } => trouble.remedy(),
+
             Self::NoCopies { .. } => {
                 "Raise the count or bring a copy back in Instances.".to_owned()
             }
+
             Self::CopiesTooMany { .. } | Self::CopiesAlike { .. } => {
                 "Set Result to Add to body.".to_owned()
             }

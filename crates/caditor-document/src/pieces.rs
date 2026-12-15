@@ -63,12 +63,15 @@ pub(crate) fn tally<T: Ord>(resolutions: Vec<Resolution<T>>) -> Result<Vec<T>, U
             Resolution::Missing => missing += 1,
         }
     }
+
     if missing > 0 {
         return Err(Unresolved::Missing(missing));
     }
+
     if unrelated > 0 {
         return Err(Unresolved::Unrelated(unrelated));
     }
+
     found.sort_unstable();
     found.dedup();
     Ok(found)
@@ -97,11 +100,13 @@ fn one_curve(first: &Curve, other: &Curve) -> bool {
                 _ => false,
             }
         }
+
         (Curve::Circle(first), Curve::Circle(other)) => {
             first.center().distance(other.center()) <= tolerance::POSITION_TOLERANCE
                 && (first.radius() - other.radius()).abs() <= tolerance::POSITION_TOLERANCE
                 && tolerance::parallel(first.frame().normal(), other.frame().normal())
         }
+
         _ => first == other,
     }
 }

@@ -254,6 +254,7 @@ impl Session {
         {
             allowed.push(canonical);
         }
+
         for folder in folders {
             if let Ok(canonical) = dunce::canonicalize(&folder)
                 && canonical.is_dir()
@@ -321,6 +322,7 @@ impl Session {
         match caditor_file::journal_for(&model, storage.recovery_dir.as_deref()) {
             FileJournal::Recoverable(_) => return Err(OpenError::Unrecovered { file }),
             FileJournal::InUse => return Err(OpenError::InUseElsewhere { file }),
+
             FileJournal::SetAside(kept) => {
                 for journal in kept {
                     log::warn!(
@@ -330,6 +332,7 @@ impl Session {
                     );
                 }
             }
+
             FileJournal::None => {}
         }
 
@@ -442,6 +445,7 @@ impl Session {
     pub fn undo_label(&self) -> Option<&str> {
         match &self.backing {
             Backing::Headless(_) => self.editor.undo_label(),
+
             Backing::Attached(attached) => {
                 self.editor.undo_label().or(attached.undo_label.as_deref())
             }
@@ -451,6 +455,7 @@ impl Session {
     pub fn redo_label(&self) -> Option<&str> {
         match &self.backing {
             Backing::Headless(_) => self.editor.redo_label(),
+
             Backing::Attached(attached) => {
                 self.editor.redo_label().or(attached.redo_label.as_deref())
             }
@@ -504,9 +509,11 @@ impl Session {
         self.evaluation =
             self.recompute
                 .run(self.editor.document(), &ModelEvaluator, &cancel, &progress);
+
         if work.is_cancelled() {
             return Err(Cancelled);
         }
+
         self.editor.follow_readings(&self.evaluation);
         self.evaluated = Some(self.editor.revision());
         Ok(&self.evaluation)
@@ -514,6 +521,7 @@ impl Session {
 
     pub fn perform(&mut self, change: Change) -> Result<Performed, ChangeError> {
         self.poll_storage();
+
         if let Backing::Attached(attached) = &mut self.backing {
             return match change {
                 Change::Apply(transaction) => {
@@ -531,6 +539,7 @@ impl Session {
                     }
                     Ok(Performed { label, changed })
                 }
+
                 Change::Undo => {
                     let label = match self.editor.undo() {
                         Ok(Some(label)) => label,
@@ -548,6 +557,7 @@ impl Session {
                         changed: true,
                     })
                 }
+
                 Change::Redo => {
                     let label = match self.editor.redo() {
                         Ok(Some(label)) => label,
@@ -585,6 +595,7 @@ impl Session {
                 }
                 Performed { label, changed }
             }
+
             Change::Undo => {
                 let entry = self.editor.next_undo().cloned().map(JournalEntry::Undo);
                 let label = self
@@ -601,6 +612,7 @@ impl Session {
                     changed: true,
                 }
             }
+
             Change::Redo => {
                 let entry = self.editor.next_redo().cloned().map(JournalEntry::Redo);
                 let label = self
@@ -650,6 +662,7 @@ impl Session {
             attached.unsaved = false;
             return Ok(stored);
         }
+
         self.poll_storage();
 
         let needs_start =
@@ -692,6 +705,7 @@ impl Session {
             self.restart_storage();
             return Err(SaveFailure::WriterStopped);
         }
+
         if let Backing::Headless(journal) = &mut self.backing {
             journal.pending = Some(PendingSave {
                 ticket,
@@ -709,10 +723,12 @@ impl Session {
             };
             let reports = match reports {
                 Some(Ok(reports)) => reports,
+
                 Some(Err(_)) | None => {
                     if let Backing::Headless(journal) = &mut self.backing {
                         journal.pending = None;
                     }
+
                     self.restart_storage();
                     return Err(SaveFailure::WriterStopped);
                 }
@@ -741,6 +757,7 @@ impl Session {
                 *journal.panic_flush.lock() = None;
                 journal.storage.take().map(|storage| storage.close(discard))
             }
+
             Backing::Attached(_) => None,
         }
     }
@@ -754,8 +771,10 @@ impl Session {
                     .as_ref()
                     .is_some_and(|storage| storage.record(entry).is_ok())
             }
+
             Backing::Attached(_) => return,
         };
+
         if !recorded {
             self.restart_storage();
         }
@@ -784,6 +803,7 @@ impl Session {
                 *journal.panic_flush.lock() = Some(storage.flusher());
                 journal.storage = Some(storage);
             }
+
             Err(error) => {
                 log::error!("could not start the storage worker: {error}");
                 *journal.panic_flush.lock() = None;
@@ -794,10 +814,12 @@ impl Session {
 
     fn restart_storage(&mut self) {
         log::error!("the storage worker stopped; starting a new one");
+
         if let Backing::Headless(journal) = &mut self.backing {
             journal.storage = None;
             journal.unprotected = None;
         }
+
         self.start_storage();
     }
 
@@ -815,6 +837,7 @@ impl Session {
                     self.handle_report(report, u64::MAX);
                 }
             }
+
             Err(_) => self.restart_storage(),
         }
     }
@@ -850,6 +873,7 @@ impl Session {
                     dropped_for_size,
                 }))
             }
+
             Report::ChangedOnDisk { ticket, path } => {
                 journal.pending.take_if(|pending| pending.ticket == ticket);
                 (ticket == waited).then(|| {
@@ -858,6 +882,7 @@ impl Session {
                     })
                 })
             }
+
             Report::SaveFailed {
                 ticket,
                 path,
@@ -871,6 +896,7 @@ impl Session {
                     })
                 })
             }
+
             Report::JournalFailed { failure } => {
                 let file = display_name(Some(&self.model));
 
@@ -880,19 +906,23 @@ impl Session {
                 journal.unprotected = Some(failure);
                 None
             }
+
             Report::JournalRestored => {
                 journal.unprotected = None;
                 None
             }
+
             Report::Rebased { entries, base } => {
                 journal.base = base;
                 journal.folded = journal.folded.saturating_add(entries);
                 journal.entries.drain(..entries.min(journal.entries.len()));
+
                 if let Some(pending) = &mut journal.pending {
                     pending.entries = pending.entries.saturating_sub(entries);
                 }
                 None
             }
+
             Report::VersionKept { .. } | Report::KeepFailed { .. } => None,
         }
     }
@@ -922,6 +952,7 @@ fn allowed_folders(model: &Path, asked: &[PathBuf]) -> Result<Vec<PathBuf>, Open
         if !found.is_dir() {
             return Err(OpenError::NotAFolder { folder: shown });
         }
+
         if !folders.contains(&found) {
             folders.push(found);
         }

@@ -16,6 +16,7 @@ fn drag_between(harness: &mut Harness, from: Pos2, to: Pos2, modifiers: Modifier
         modifiers,
     });
     harness.frame();
+
     for step in 1..=6 {
         let fraction = step as f32 / 6.0;
         let at = Pos2::new(
@@ -26,6 +27,7 @@ fn drag_between(harness: &mut Harness, from: Pos2, to: Pos2, modifiers: Modifier
         harness.events.push(Event::PointerMoved(at));
         harness.frame();
     }
+
     harness.events.push(Event::PointerButton {
         pos: to,
         button: PointerButton::Primary,

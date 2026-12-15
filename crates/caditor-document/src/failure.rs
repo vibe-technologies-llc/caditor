@@ -88,10 +88,13 @@ impl Cause {
             Self::Panicked => {
                 "caditor ran into an internal error while recomputing this feature.".to_owned()
             }
+
             Self::Unevaluable(unevaluable) => unevaluable.reason(),
+
             Self::TooBig { what } => {
                 format!("The {what} cannot be more than {} m.", MAX_SIZE / 1_000.0)
             }
+
             Self::Upstream(upstream) => upstream.reason(),
             Self::Sketch(sketch) => sketch.reason(),
             Self::Unmatched(unmatched) => unmatched.reason(),
@@ -136,10 +139,13 @@ impl Cause {
                 "Your model is unchanged. Undo the last change, and please report this problem."
                     .to_owned()
             }
+
             Self::Unevaluable(unevaluable) => unevaluable.remedy(),
+
             Self::TooBig { what } => {
                 format!("Enter a {what} of at most {} m.", MAX_SIZE / 1_000.0)
             }
+
             Self::Upstream(upstream) => upstream.remedy(),
             Self::Sketch(sketch) => sketch.remedy(),
             Self::Unmatched(unmatched) => unmatched.remedy(),
@@ -214,9 +220,11 @@ impl Unevaluable {
             EvalError::ParameterFailed { name, .. } => {
                 format!("Fix {name} under Parameters, or edit the {what}.")
             }
+
             EvalError::WrongKind { .. } => {
                 format!("Edit the {what} so it gives {}.", self.expected.example())
             }
+
             _ => format!("Edit the {what} or the parameters it uses."),
         }
     }
@@ -313,9 +321,11 @@ impl Upstream {
             Self::Deleted { .. } => "It uses a feature that no longer exists.".to_owned(),
             Self::Suppressed { name } => format!("It uses {name}, which is suppressed."),
             Self::Failed { name } => format!("It uses {name}, which has an error."),
+
             Self::BodyRemoved { consumer, body } => {
                 format!("{consumer} removed the body made by {body}, so it no longer stands.")
             }
+
             Self::BodyCombined {
                 consumer,
                 body,
@@ -325,9 +335,11 @@ impl Upstream {
                  longer stands on its own."
             ),
             Self::BodyShapeless { body } => format!("The body made by {body} has no shape."),
+
             Self::NoShape { name } => {
                 format!("It needs the shape of {name}, which is not available.")
             }
+
             Self::PiecesJoined { maker, curve } => format!(
                 "{maker} no longer makes a body of each separate piece, so the piece drawn by \
                  {curve} is not a body of its own."
@@ -373,16 +385,21 @@ impl Upstream {
             Self::Deleted {
                 sketch_detachable: false,
             } => "Undo the deletion, or delete this feature too.".to_owned(),
+
             Self::Suppressed { name } => {
                 format!("Unsuppress {name}, or suppress this feature too.")
             }
+
             Self::Failed { name } => format!("Fix {name} first."),
+
             Self::BodyRemoved { consumer, .. } => {
                 format!("Move this feature above {consumer}, or suppress or delete {consumer}.")
             }
+
             Self::BodyCombined { consumer, kept, .. } => {
                 format!("Use the body of {kept} instead, or move this feature above {consumer}.")
             }
+
             Self::BodyShapeless { body } => format!("Fix {body} first."),
             Self::NoShape { name } => format!("Fix {name} first."),
             Self::PiecesJoined { maker, .. } => format!(
@@ -397,19 +414,24 @@ impl Upstream {
                 "Set Result of {maker} back to New body with several bodies, or choose another \
                  body."
             ),
+
             Self::ImageGone { maker, .. } => {
                 format!("Mirror that body again in {maker}, or choose another body.")
             }
+
             Self::MovedCopiesJoined { maker, .. } => format!(
                 "Set Result of {maker} back to New body with several bodies, or choose another \
                  body."
             ),
+
             Self::MovedCopyGone { maker, .. } => {
                 format!("Copy that body again in {maker}, or choose another body.")
             }
+
             Self::CopiesJoined { maker, .. } => {
                 format!("Set Result of {maker} back to New bodies, or choose another body.")
             }
+
             Self::CopyGone { maker, .. } => format!(
                 "Raise the count of {maker} or bring the copy back, or choose another body."
             ),
@@ -474,22 +496,28 @@ impl SketchCause {
             Self::NoLength { label } => {
                 format!("{label} has no length, so the sketch cannot be solved.")
             }
+
             Self::Unevaluable { error } => {
                 format!("The sketch could not be evaluated: {error}.")
             }
+
             Self::Unsolvable { named, unnamed, .. } => {
                 let (subject, possessive, _) = Self::pronouns(named, *unnamed);
                 format!("{subject} could not be solved from {possessive} current shape.")
             }
+
             Self::Conflict { newest, older } if older.is_empty() => {
                 format!("{newest} cannot be satisfied.")
             }
+
             Self::Conflict { newest, older } => {
                 format!("{newest} conflicts with {}.", list_names(older))
             }
+
             Self::Dimension { label, error, .. } => {
                 format!("{label} cannot be evaluated: {error}.")
             }
+
             Self::Text { label, error } => format!("{label} cannot be drawn: {error}."),
             Self::Gear { label, error } => format!("{label} cannot be drawn: {error}."),
             Self::Several(causes) => format!(
@@ -507,6 +535,7 @@ impl SketchCause {
                  them together."
             ),
             Self::Unevaluable { .. } => "Undo the last change.".to_owned(),
+
             Self::Unsolvable {
                 named,
                 unnamed,
@@ -522,12 +551,15 @@ impl SketchCause {
                     None => format!("Delete and redraw {them}, or undo the last change."),
                 }
             }
+
             Self::Conflict { older, .. } if older.is_empty() => {
                 "Delete or change this constraint, or undo the last change.".to_owned()
             }
+
             Self::Conflict { .. } => {
                 "Delete or change one of these constraints, or undo the last change.".to_owned()
             }
+
             Self::Dimension {
                 error, expected, ..
             } => Self::dimension_remedy(error, *expected),
@@ -569,6 +601,7 @@ impl SketchCause {
                     "Fix {name} under Parameters, or select {label} and edit it with Spur gear."
                 )
             }
+
             None => format!("Select {label} and change its values with Spur gear."),
         }
     }
@@ -579,12 +612,15 @@ impl SketchCause {
             | TextError::Angle(EvalError::ParameterFailed { name, .. }) => {
                 format!("Fix {name} under Parameters, or select {label} and edit it with Text.")
             }
+
             TextError::Height(_) | TextError::HeightNotPositive | TextError::HeightTooLarge => {
                 format!("Select {label} and give it a height such as 5 mm with Text.")
             }
+
             TextError::Angle(_) | TextError::AngleNotFinite => {
                 format!("Select {label} and give it an angle such as 0 deg with Text.")
             }
+
             TextError::Blank | TextError::TooLong { .. } | TextError::ControlCharacter => {
                 format!("Select {label} and change its letters with Text.")
             }
@@ -596,24 +632,31 @@ impl SketchCause {
             DimensionError::Evaluation(EvalError::ParameterFailed { name, .. }) => {
                 format!("Fix {name} under Parameters, or edit this dimension.")
             }
+
             DimensionError::Evaluation(EvalError::WrongKind { .. }) => {
                 format!("Edit the dimension so it gives {}.", expected.example())
             }
+
             DimensionError::Negative => "Edit the dimension so it gives zero or more.".to_owned(),
+
             DimensionError::NotPositive
             | DimensionError::DiameterNotPositive
             | DimensionError::ArcLengthNotPositive => {
                 "Edit the dimension so it gives more than zero.".to_owned()
             }
+
             DimensionError::SweepOutsideTurn => {
                 "Edit the dimension so it gives an angle between 0 and 360 deg.".to_owned()
             }
+
             DimensionError::RhoOutOfRange => {
                 "Edit the dimension so it gives a rho between 0.01 and 0.99.".to_owned()
             }
+
             DimensionError::TooLong => {
                 "Edit the dimension so it gives a length the model can hold.".to_owned()
             }
+
             DimensionError::Evaluation(_) | DimensionError::NotFinite => {
                 "Edit the dimension or the parameters it uses.".to_owned()
             }

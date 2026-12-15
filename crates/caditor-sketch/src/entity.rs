@@ -157,6 +157,7 @@ impl Entity {
             Self::Spline { points, kind } if !kind.is_closed() => {
                 Some((*points.first()?, *points.last()?))
             }
+
             Self::Point(_)
             | Self::Line { .. }
             | Self::Circle { .. }
@@ -345,9 +346,11 @@ impl SplineKind {
             Self::Control { closed: false } | Self::Fit { closed: false, .. } => {
                 Some(points.saturating_sub(1).min(CUBIC_DEGREE))
             }
+
             Self::Piece { .. } | Self::Knotted { .. } | Self::Control { closed: true } => {
                 Some(CUBIC_DEGREE)
             }
+
             Self::Conic { .. } => Some(CONIC_DEGREE),
             Self::Graded { degree, .. } => Some(*degree),
             Self::Fit { closed: true, .. } => None,
@@ -360,6 +363,7 @@ impl SplineKind {
         if !Self::degree_is_valid(degree) {
             return None;
         }
+
         if degree == points.saturating_sub(1).min(CUBIC_DEGREE) {
             return Some(Self::OPEN);
         }
@@ -374,6 +378,7 @@ impl SplineKind {
         if !Self::degree_is_valid(degree) || points < Self::fewest_looped_points(degree) {
             return None;
         }
+
         if degree == CUBIC_DEGREE {
             return Some(Self::Control { closed: true });
         }
@@ -472,9 +477,11 @@ impl SplineKind {
                 spans,
                 closed: true,
             } => looped_knots(*degree, spans).is_some(),
+
             Self::Piece { lead, trail } => {
                 points < MIN_PIECE_POINTS || piece_knots(points, *lead, *trail).is_some()
             }
+
             Self::Control { .. } | Self::Fit { .. } | Self::Conic { .. } => true,
         }
     }
@@ -535,6 +542,7 @@ impl SplineKind {
                 spans,
                 closed: *closed,
             },
+
             Self::Control { .. } | Self::Fit { .. } | Self::Piece { .. } | Self::Conic { .. } => {
                 self.clone()
             }

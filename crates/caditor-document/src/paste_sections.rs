@@ -79,6 +79,7 @@ impl Sections<'_> {
             let ProjectionSource::Section { body, edge } = source else {
                 continue;
             };
+
             if cut_by_copies(*body, edge, self.copying) {
                 *edge = self.follow_edge(*body, edge)?;
             }

@@ -200,6 +200,7 @@ fn a_spline_with_an_added_point_splits_and_trims_into_exact_pieces() {
 
     for part in [spline, piece] {
         let part = sketch.spline(part).unwrap();
+
         for step in 0..=SAMPLES {
             let at = part.point_at(step as f64 / SAMPLES as f64);
             let off = whole
@@ -255,6 +256,7 @@ fn a_spline_with_a_held_point_takes_its_point_in_a_stretch_that_leaves_it_alone(
     let kept = points_of(&sketch, spline);
 
     assert!(held.iter().all(|point| kept.contains(point)));
+
     for point in &held {
         assert!(
             sketch
@@ -342,6 +344,7 @@ fn closed_loop() -> Vec<Point2> {
 fn a_point_added_to_a_closed_spline_keeps_its_curve_exactly_wherever_it_is_added() {
     for points in [closed_loop(), closed_loop()[..3].to_vec()] {
         let spans = points.len();
+
         for at in (0..spans)
             .flat_map(|span| [0.1, 0.5, 0.9].map(|share| (span as f64 + share) / spans as f64))
         {
@@ -381,6 +384,7 @@ fn points_added_again_and_again_to_a_closed_spline_keep_its_curve() {
 
         sketch.insert_control_point(spline, Some(near)).unwrap();
     }
+
     sketch.insert_control_point(spline, None).unwrap();
 
     assert_eq!(points_of(&sketch, spline).len(), 13);
@@ -424,6 +428,7 @@ fn a_closed_spline_with_added_points_trims_along_its_own_curve() {
             .insert_control_point(spline, Some(whole.point_at(at)))
             .unwrap();
     }
+
     sketch.add_line(Point2::new(20.0, -40.0), Point2::new(20.0, 60.0));
     sketch.add_line(Point2::new(45.0, -40.0), Point2::new(45.0, 60.0));
 
@@ -536,6 +541,7 @@ fn a_spline_with_added_points_trims_and_extends_along_its_own_curve() {
             .insert_control_point(spline, Some(whole.point_at(parameter)))
             .unwrap();
     }
+
     sketch.add_line(Point2::new(13.0, -40.0), Point2::new(13.0, 40.0));
     sketch.add_line(Point2::new(47.0, -40.0), Point2::new(47.0, 40.0));
 

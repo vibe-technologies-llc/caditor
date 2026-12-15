@@ -207,6 +207,7 @@ impl Recomputer {
         if self.is_wedged() {
             self.replace_worker()?;
         }
+
         self.handle.shared.ask_to_stop();
         self.waiting_draft = None;
         self.newest = Some(Submitted {
@@ -223,6 +224,7 @@ impl Recomputer {
             self.waiting_draft = Some((document, serial));
             return Ok(());
         }
+
         self.handle.shared.ask_to_stop();
         self.send_job(document, serial, false, true)
     }
@@ -249,9 +251,11 @@ impl Recomputer {
         let sequence = self.next_sequence;
 
         self.next_sequence += 1;
+
         if !draft {
             self.handle.shared.models.fetch_add(1, Ordering::SeqCst);
         }
+
         self.handle.shared.latest.store(sequence, Ordering::SeqCst);
         self.handle
             .jobs
@@ -324,6 +328,7 @@ impl Recomputer {
     pub fn cancel(&mut self) {
         self.handle.shared.cancels.fetch_add(1, Ordering::SeqCst);
         self.handle.shared.ask_to_stop();
+
         if let Some(newest) = &mut self.newest {
             newest.cancelled = true;
         }
@@ -365,6 +370,7 @@ impl Recomputer {
         stuck.shared.cancels.fetch_add(1, Ordering::SeqCst);
         stuck.shared.models.fetch_add(1, Ordering::SeqCst);
         stuck.shared.latest.store(NO_JOB, Ordering::SeqCst);
+
         if let Some(quality) = self.quality {
             self.handle
                 .jobs
@@ -383,6 +389,7 @@ impl Recomputer {
                 evaluation: self.reported.clone().outdating_pending(),
             }));
         }
+
         self.send_job(
             newest.document,
             newest.revision,
@@ -412,13 +419,16 @@ impl Recomputer {
                     update,
                 }) => latest = Some(update),
                 Err(TryRecvError::Empty) => break,
+
                 Err(TryRecvError::Disconnected) => {
                     return latest.map(Some).ok_or(WorkerStopped);
                 }
             }
         }
+
         if let Some(update) = &latest {
             self.reported = update.evaluation.clone();
+
             if update.outcome != Outcome::FeaturesDone
                 && self
                     .newest
@@ -428,6 +438,7 @@ impl Recomputer {
                 self.newest = None;
             }
         }
+
         if self.newest.is_none()
             && let Some((document, serial)) = self.waiting_draft.take()
         {
@@ -445,6 +456,7 @@ impl Recomputer {
                 .updates
                 .recv()
                 .expect("the worker should report before it stops");
+
             if !draft && update.outcome != Outcome::FeaturesDone {
                 return update;
             }
@@ -509,6 +521,7 @@ fn work(
                     job.retry_failures |= latest.as_ref().is_some_and(|job| job.retry_failures);
                     latest = Some(job);
                 }
+
                 Message::Mesh {
                     result,
                     within,
@@ -521,19 +534,24 @@ fn work(
                         name,
                     });
                 }
+
                 Message::MeshQuality(quality) => recompute.set_mesh_quality(quality),
+
                 Message::Forget => {
                     recompute.clear_cache();
                     reported = Evaluation::default();
                     meshes.clear();
                 }
+
                 Message::Task(task) => tasks.push(task),
             }
         }
+
         if let Some(job) = latest.take_if(|job| job.draft) {
             let mut draft = recompute.draft_copy();
 
             let ran = run_contained(&mut draft, &job, evaluator, shared, &|_| {});
+
             if let Some(Ok(evaluation)) =
                 ran.filter(|_| !shared.is_cancelled(job.sequence, job.cancels))
                 && evaluation.is_complete()
@@ -550,9 +568,11 @@ fn work(
                 if updates.send(report).is_err() {
                     break;
                 }
+
                 wake();
             }
         }
+
         if let Some(job) = latest {
             if job.retry_failures {
                 recompute.retry_failures();
@@ -564,6 +584,7 @@ fn work(
                     outcome: Outcome::FeaturesDone,
                     evaluation,
                 };
+
                 if updates
                     .send(Report {
                         draft: false,
@@ -590,6 +611,7 @@ fn work(
                     };
                     (outcome, evaluation)
                 }
+
                 Err(Panicked) => (Outcome::Failed, reported.clone()),
             };
 
@@ -608,11 +630,14 @@ fn work(
             {
                 break;
             }
+
             wake();
         }
+
         for queued in tasks.drain(..) {
             run_task(&recompute, queued, evaluator, shared);
         }
+
         mesh_pending(&mut meshes, &recompute.mesh_quality(), shared, wake);
     }
 }
@@ -628,6 +653,7 @@ fn run_task(
 
     let cancel = CancelToken::new(move || watched.models.load(Ordering::SeqCst) != models);
     let mut copy = recompute.draft_copy();
+
     if panic::catch_unwind(AssertUnwindSafe(|| task(&mut copy, evaluator, &cancel))).is_err() {
         log::error!("a task on a copy of the recompute cache panicked");
     }
@@ -698,10 +724,12 @@ fn mesh_pending(
     let watched = Arc::clone(shared);
 
     let cancel = CancelToken::new(move || watched.is_cancelled(sequence, cancels));
+
     while let Some(pending) = meshes.last() {
         if cancel.is_cancelled() {
             return;
         }
+
         if let Some(solid) = pending.result.solid() {
             let shown = match pending.within.as_deref().and_then(FeatureResult::solid) {
                 Some(body) => {
@@ -712,6 +740,7 @@ fn mesh_pending(
                         Some(Clipped::Whole) => Some(solid),
                     }
                 }
+
                 None => Some(solid),
             };
 
@@ -719,18 +748,23 @@ fn mesh_pending(
                 interruptible(cancel.interrupt(), || {
                     shown.tessellate(&pending.name, quality, None)
                 });
+
                 if !shown.is_meshed() {
                     return;
                 }
             }
+
             wake();
         } else if let Some(sketch) = pending.result.sketch() {
             interruptible(cancel.interrupt(), || sketch.find_regions());
+
             if sketch.regions().is_none() {
                 return;
             }
+
             wake();
         }
+
         meshes.pop();
     }
 }
@@ -783,10 +817,12 @@ mod tests {
             cancel: &CancelToken,
         ) -> Result<FeatureResult, Failure> {
             self.started.fetch_add(1, Ordering::SeqCst);
+
             while !self.release.load(Ordering::SeqCst) {
                 if cancel.is_cancelled() {
                     return Err(Failure::Cancelled);
                 }
+
                 thread::yield_now();
             }
             ModelEvaluator.evaluate(feature, inputs, cancel)
@@ -806,6 +842,7 @@ mod tests {
             cancel: &CancelToken,
         ) -> Result<FeatureResult, Failure> {
             self.started.fetch_add(1, Ordering::SeqCst);
+
             while !self.release.load(Ordering::SeqCst) {
                 thread::yield_now();
             }
@@ -846,9 +883,11 @@ mod tests {
         let (document, _) = sample();
 
         worker.submit(document.clone(), 3).unwrap();
+
         while started.load(Ordering::SeqCst) == 0 {
             thread::yield_now();
         }
+
         worker.cancel();
 
         let update = poll_until_update(&mut worker);
@@ -872,9 +911,11 @@ mod tests {
         let (document, _) = sample();
 
         worker.submit(document.clone(), 1).unwrap();
+
         while started.load(Ordering::SeqCst) == 0 {
             thread::yield_now();
         }
+
         worker.submit(document, 2).unwrap();
         thread::sleep(Duration::from_millis(120));
 
@@ -927,9 +968,11 @@ mod tests {
 
         worker.forget().unwrap();
         worker.submit(document, 2).unwrap();
+
         while started.load(Ordering::SeqCst) == evaluated {
             thread::yield_now();
         }
+
         worker.cancel();
 
         let cancelled = poll_until_update(&mut worker);
@@ -952,6 +995,7 @@ mod tests {
     fn poll_until_finished(worker: &mut Recomputer) -> Update {
         loop {
             let update = poll_until_update(worker);
+
             if update.outcome != Outcome::FeaturesDone {
                 return update;
             }
@@ -1055,6 +1099,7 @@ mod tests {
         let (document, ids) = sample();
 
         worker.submit(document, 1).unwrap();
+
         while started.load(Ordering::SeqCst) == 0 {
             thread::yield_now();
         }
@@ -1082,9 +1127,11 @@ mod tests {
         let (document, _) = sample();
 
         worker.submit(document.clone(), 1).unwrap();
+
         while started.load(Ordering::SeqCst) == 0 {
             thread::yield_now();
         }
+
         worker.submit(document, 2).unwrap();
         release.store(true, Ordering::SeqCst);
 
@@ -1340,6 +1387,7 @@ mod tests {
                 while !cancel.is_cancelled() && Instant::now() < deadline {
                     thread::yield_now();
                 }
+
                 sender.send(cancel.is_cancelled()).unwrap();
             }))
             .unwrap();
@@ -1360,6 +1408,7 @@ mod tests {
         let deadline = Instant::now() + Duration::from_secs(10);
         loop {
             worker.poll().unwrap();
+
             if let Some(update) = worker.take_draft() {
                 return update;
             }
@@ -1406,6 +1455,7 @@ mod tests {
         while finished.revision != 2 || finished.outcome != Outcome::Finished {
             finished = poll_until_update(&mut worker);
         }
+
         thread::sleep(Duration::from_millis(50));
         worker.poll().unwrap();
 

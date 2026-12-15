@@ -213,6 +213,7 @@ impl Context<'_> {
         match error {
             BooleanError::Cancelled(_) => Failure::Cancelled,
             BooleanError::Empty => self.misses(),
+
             other => {
                 let document = self.resolver.inputs.document;
                 let trouble =
@@ -321,9 +322,11 @@ impl SplitCause {
                 "The curves of {name} close on themselves, so they do not run across the body \
                  from one side to the other."
             ),
+
             Self::SweptBroken { name } => {
                 format!("The curves of {name} do not form one chain joined end to end.")
             }
+
             Self::SweptCrossing { name } => format!(
                 "The curve of {name}, carried on straight past its ends, crosses itself, so it \
                  does not divide the body into two sides."
@@ -336,12 +339,15 @@ impl SplitCause {
         match self {
             Self::Misses { tool, body } => match tool {
                 SplitTool::Plane => "Choose a plane that crosses the body.".to_owned(),
+
                 SplitTool::Body { .. } => {
                     format!("Choose a body that passes partly through {body}.")
                 }
+
                 SplitTool::Sketch { sketch } => {
                     format!("Draw the curve of {sketch} across the body.")
                 }
+
                 SplitTool::Surface { .. } => {
                     "Choose a face whose surface crosses the body.".to_owned()
                 }
@@ -352,9 +358,11 @@ impl SplitCause {
             ),
             Self::Uncombined { trouble, .. } => trouble.remedy(),
             Self::Surface(cause) => cause.remedy(),
+
             Self::SweptEmpty { name } => {
                 format!("Draw an open line, arc or spline across the body in {name}.")
             }
+
             Self::SweptClosed { name } => format!(
                 "Leave {name} one open chain of curves, or split along a body made from it \
                  instead."
@@ -438,11 +446,13 @@ pub(crate) fn evaluate(
             definition.flipped,
             feature,
         )?),
+
         (SplitAlong::Body(tool), _) if *tool == definition.body => {
             return Err(context.error(SplitCause::OwnBody {
                 body: context.body_name.clone(),
             }));
         }
+
         (SplitAlong::Body(tool), _) => Tool::Outside(context.resolver.body(*tool)?),
         (SplitAlong::Sketch(sketch), _) => Tool::Inside(swept(
             &context,
@@ -451,6 +461,7 @@ pub(crate) fn evaluate(
             definition.flipped,
             feature,
         )?),
+
         (SplitAlong::Surface(face), _) => {
             let holder = context.resolver.body(face.body)?;
             Tool::Surface(
@@ -464,6 +475,7 @@ pub(crate) fn evaluate(
                 .map_err(|error| context.surface_failure(face, error))?,
             )
         }
+
         (SplitAlong::Plane(_) | SplitAlong::Unchosen, None) => return Err(context.misses()),
     };
     let (tool, keep_inside) = match &tool {
@@ -922,6 +934,7 @@ pub(crate) fn mixed_curves(sketch: &Sketch) -> Option<MixedCurves> {
     for [first, second] in links.iter().flatten() {
         let root = component_of(&mut parents, *first);
         let other = component_of(&mut parents, *second);
+
         if let Some(parent) = parents.get_mut(other) {
             *parent = root;
         }
@@ -973,9 +986,11 @@ pub(crate) fn curve_links(curves: &[ProfileCurve]) -> Vec<Option<[usize; 2]>> {
             .skip(at + 1)
             .take_while(|(_, near)| near.x - point.x <= LINEAR_RESOLUTION)
             .filter(|(_, near)| near.distance(*point) <= LINEAR_RESOLUTION);
+
         for (partner, _) in partners {
             let root = component_of(&mut nodes, *slot);
             let other = component_of(&mut nodes, *partner);
+
             if let Some(parent) = nodes.get_mut(other) {
                 *parent = root;
             }
@@ -1010,6 +1025,7 @@ fn bridges(links: &[Option<[usize; 2]>], considered: &[bool]) -> Vec<bool> {
             if node == to {
                 return true;
             }
+
             for (index, [first, second]) in &edges {
                 if *index == skipped {
                     continue;
@@ -1022,6 +1038,7 @@ fn bridges(links: &[Option<[usize; 2]>], considered: &[bool]) -> Vec<bool> {
                 } else {
                     continue;
                 };
+
                 if seen.insert(next) {
                     pending.push(next);
                 }

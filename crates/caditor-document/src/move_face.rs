@@ -197,6 +197,7 @@ impl Context<'_> {
 
         let along = match &self.definition.direction {
             Some(reference) => self.resolver().axis(reference)?.direction(),
+
             None => {
                 let chosen: Vec<FaceId> = self
                     .definition
@@ -274,9 +275,11 @@ impl Context<'_> {
             MoveError::UnsupportedFace(of) => self
                 .error(MoveFaceCause::UnsupportedFace { face: face(of) })
                 .picking(self.pick(solid, *of)),
+
             MoveError::UnsupportedEdge(of) => {
                 self.error(MoveFaceCause::UnsupportedEdge { edge: edge(of) })
             }
+
             MoveError::Vanishes(of) => self
                 .error(MoveFaceCause::Vanishes { face: face(of) })
                 .picking(self.pick(solid, *of)),
@@ -284,9 +287,11 @@ impl Context<'_> {
                 body,
                 corner: self.describe_corner(solid, *vertex),
             }),
+
             MoveError::EdgeCollapses(of) => {
                 self.error(MoveFaceCause::EdgeCollapses { edge: edge(of) })
             }
+
             MoveError::Invalid { faces, edge: near } => self.error(MoveFaceCause::Invalid {
                 body,
                 near: Near {
@@ -328,31 +333,40 @@ impl MoveFaceCause {
                  along.",
                 capitalized(face)
             ),
+
             Self::NoAxis => {
                 "The faces are to tilt, but no axis to tilt them about is chosen.".to_owned()
             }
+
             Self::FaceGone { body } => {
                 format!("A face to move is no longer part of the body of {body}.")
             }
+
             Self::UnsupportedFace { face } => {
                 format!("{} cannot be moved.", capitalized(face))
             }
+
             Self::UnsupportedEdge { edge } => {
                 format!("The faces beside the moved ones cannot follow {edge}.")
             }
+
             Self::Vanishes { face } => {
                 format!("{} would vanish with this move.", capitalized(face))
             }
+
             Self::Corner { body, corner } => {
                 format!("The faces of the body of {body} cannot meet at {corner}.")
             }
+
             Self::EdgeCollapses { edge } => {
                 format!("The face along {edge} would shrink to nothing with this move.")
             }
+
             Self::Invalid { body, near } => format!(
                 "The body of {body} would not stay valid{near} with this move, as a moved face \
                  would pass through another part of it."
             ),
+
             Self::Crosses { first, second } => {
                 format!("{first} and {second} would cross each other with this move.")
             }
@@ -364,21 +378,27 @@ impl MoveFaceCause {
             Self::Unmoved => {
                 "Enter a distance, or an angle and an axis to tilt the faces about.".to_owned()
             }
+
             Self::NoNormal { .. } => {
                 "Choose a direction: an axis, a straight edge or a round face's axis.".to_owned()
             }
+
             Self::NoAxis => {
                 "Choose an axis or a straight edge to tilt about, or set the angle to 0 deg."
                     .to_owned()
             }
+
             Self::FaceGone { .. } => {
                 "Choose the faces again, or undo the change that removed it.".to_owned()
             }
+
             Self::UnsupportedFace { .. } => "Leave this face out.".to_owned(),
+
             Self::UnsupportedEdge { .. } | Self::Corner { .. } => {
                 "Move the faces beside it too, such as a fillet or chamfer along it, or move less."
                     .to_owned()
             }
+
             Self::Vanishes { .. }
             | Self::EdgeCollapses { .. }
             | Self::Invalid { .. }

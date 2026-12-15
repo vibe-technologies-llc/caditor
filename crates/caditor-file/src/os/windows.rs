@@ -104,6 +104,7 @@ fn clone_whole_clusters(
         if target.metadata()?.len() < end {
             target.set_len(end)?;
         }
+
         caditor_windows::duplicate_extents(source, target, from + *copied, start, request)?;
         *copied += request;
     }
@@ -155,6 +156,7 @@ pub(crate) fn replace(temporary: &Path, target: &Path) -> io::Result<()> {
     settle_backup(&backup, target);
     match replaced {
         Ok(()) => Ok(()),
+
         Err(error) if fs::symlink_metadata(temporary).is_ok() => {
             log::debug!(
                 "could not replace {} keeping its attributes, so it is renamed over: {error}",
@@ -162,6 +164,7 @@ pub(crate) fn replace(temporary: &Path, target: &Path) -> io::Result<()> {
             );
             fs::rename(temporary, target)
         }
+
         Err(error) => Err(error),
     }
 }
@@ -170,10 +173,12 @@ fn settle_backup(backup: &Path, target: &Path) {
     if fs::symlink_metadata(backup).is_err() {
         return;
     }
+
     if fs::symlink_metadata(target).is_ok() {
         if let Err(error) = fs::remove_file(backup) {
             log::debug!("could not remove {}: {error}", backup.display());
         }
+
         return;
     }
     match caditor_windows::move_file_durably(backup, target) {
@@ -280,6 +285,7 @@ fn wide_from_wtf8(bytes: &[u8]) -> Vec<u16> {
             0xc2..=0xdf => (1, u32::from(lead & 0x1f)),
             0xe0..=0xef => (2, u32::from(lead & 0x0f)),
             0xf0..=0xf4 => (3, u32::from(lead & 0x07)),
+
             _ => {
                 units.push(REPLACEMENT_CHARACTER);
                 rest = tail;
@@ -310,6 +316,7 @@ fn wide_from_wtf8(bytes: &[u8]) -> Vec<u16> {
         } else {
             units.push(REPLACEMENT_CHARACTER);
         }
+
         rest = tail.get(length..).unwrap_or_default();
     }
     units
@@ -318,6 +325,7 @@ fn wide_from_wtf8(bytes: &[u8]) -> Vec<u16> {
 fn push_point(units: &mut Vec<u16>, point: u32) {
     match u16::try_from(point) {
         Ok(unit) => units.push(unit),
+
         Err(_) => {
             let offset = point - 0x1_0000;
 

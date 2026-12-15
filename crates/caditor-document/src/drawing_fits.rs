@@ -145,6 +145,7 @@ impl IsoFit {
             FitLetter::ShaftH => lowered(0),
             FitLetter::ShaftF => lowered(at(&F_UPPER)?),
             FitLetter::ShaftG => lowered(at(&G_UPPER)?),
+
             FitLetter::ShaftJs => {
                 let even = if EVEN_JS_GRADES.contains(&self.grade) {
                     grade - grade % 2
@@ -155,6 +156,7 @@ impl IsoFit {
 
                 return Some((half, -half));
             }
+
             FitLetter::ShaftK if K_RAISED_GRADES.contains(&self.grade) => raised(at(&K_LOWER)?),
             FitLetter::ShaftK => raised(0),
             FitLetter::ShaftN => raised(at(&N_LOWER)?),

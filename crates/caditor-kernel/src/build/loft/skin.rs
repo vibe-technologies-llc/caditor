@@ -186,6 +186,7 @@ impl Beziers {
                 rest = after;
                 from = *target;
             }
+
             segments.push(rest);
             kept.push(*end);
         }
@@ -246,9 +247,11 @@ fn split(points: &[Homogeneous], at: f64) -> (Vec<Homogeneous>, Vec<Homogeneous>
 
     while let Some(first) = level.first() {
         before.push(*first);
+
         if let Some(last) = level.last() {
             after.push(*last);
         }
+
         level = level
             .windows(2)
             .filter_map(|pair| match pair {
@@ -257,6 +260,7 @@ fn split(points: &[Homogeneous], at: f64) -> (Vec<Homogeneous>, Vec<Homogeneous>
             })
             .collect();
     }
+
     after.reverse();
     (before, after)
 }
@@ -370,6 +374,7 @@ fn net(
         if line.len() != columns {
             return Err(GeometryError::DegenerateSurface);
         }
+
         for point in line {
             let (cartesian, weight) = projected(*point)?;
 
@@ -478,9 +483,11 @@ fn end_slopes(
     };
     let end = match ends.end {
         SkinEnd::Along(direction) => along(direction, at(last)?.1),
+
         SkinEnd::Natural if last >= 2 => {
             quadratic_slopes(at(last - 2)?, at(last - 1)?, at(last)?)[2]
         }
+
         SkinEnd::Natural => slope(at(last.saturating_sub(1))?, at(last)?),
     };
     Ok([start, end])
@@ -553,9 +560,11 @@ fn hermite(
         if row == 0 {
             side = minus(side, scaled(lead, below));
         }
+
         if row + 1 == interior.len() {
             side = minus(side, scaled(trail, above));
         }
+
         lower.push(below);
         diagonal.push(at);
         upper.push(above);
@@ -580,6 +589,7 @@ fn hermite(
         if !(pivot.is_finite() && pivot.abs() > f64::EPSILON) {
             return Err(GeometryError::NonFinite);
         }
+
         factors.push(above / pivot);
         carried.push(scaled(
             minus(*side, scaled(previous_side, *below)),
@@ -594,6 +604,7 @@ fn hermite(
 
         solved.push(minus(*side, scaled(next, *factor)));
     }
+
     solved.reverse();
 
     let mut points = Vec::with_capacity(count + 2);

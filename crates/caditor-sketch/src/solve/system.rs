@@ -73,10 +73,12 @@ impl System {
                 Entity::Point(position) if sketch.is_projected(id) => {
                     fixed_points.insert(id, position);
                 }
+
                 Entity::Point(position) => {
                     points.insert(id, values.len());
                     values.extend([position.x, position.y]);
                 }
+
                 Entity::Circle { radius, .. }
                 | Entity::Ellipse {
                     minor_radius: radius,
@@ -88,6 +90,7 @@ impl System {
                 } if sketch.is_projected(id) => {
                     fixed_radii.insert(id, radius);
                 }
+
                 Entity::Circle { radius, .. }
                 | Entity::Ellipse {
                     minor_radius: radius,
@@ -100,6 +103,7 @@ impl System {
                     radii.insert(id, values.len());
                     values.push(radius);
                 }
+
                 Entity::Line { .. } | Entity::Arc { .. } | Entity::Spline { .. } => {}
             }
         }
@@ -151,6 +155,7 @@ impl System {
                 | Entity::EllipticalArc { center, major, .. } => Some((center, major)),
                 Entity::Point(_) | Entity::Circle { .. } | Entity::Spline { .. } => None,
             };
+
             if let Some((from, to)) = span {
                 let (from, to) = (system.point(from)?, system.point(to)?);
                 let index = system.spans.len();
@@ -166,12 +171,15 @@ impl System {
                         }
                     }
                 }
+
                 system.spans.push((id, from, to));
             }
         }
+
         for (id, entity) in sketch.entities() {
             if let Entity::EllipticalArc { start, end, .. } = *entity {
                 let ellipse = system.ellipse(sketch, id)?;
+
                 for point in [start, end] {
                     let form = Form::OnEllipse {
                         point: system.point(point)?,
@@ -181,6 +189,7 @@ impl System {
                     system.equations.push(Equation { owner: None, form });
                 }
             }
+
             if let Entity::Arc { end, .. } = *entity {
                 let circle = system.circle(sketch, id)?;
                 let point = system.point(end)?;
@@ -202,6 +211,7 @@ impl System {
                 system.corners.insert(id, held);
                 continue;
             }
+
             if let Some(held) = system.held_side(sketch, &joints, constraint)? {
                 system.sides.insert(id, held);
                 continue;
@@ -212,12 +222,15 @@ impl System {
             if starts.is_empty() {
                 starts.extend(system.ellipse_parameter_start(sketch, &joints, constraint)?);
             }
+
             if starts.is_empty() {
                 starts = system.parameter_start(sketch, &joints, constraint)?;
             }
+
             if starts.is_empty() {
                 starts = system.target_parameter_start(sketch, constraint)?;
             }
+
             if !starts.is_empty() {
                 let indices = starts
                     .into_iter()
@@ -243,8 +256,10 @@ impl System {
                 system.parameters.insert(id, indices);
             }
         }
+
         for (id, constraint) in sketch.active_constraints() {
             let starts = system.hidden_target_starts(sketch, constraint);
+
             if !starts.is_empty() {
                 let indices = starts
                     .into_iter()
@@ -259,6 +274,7 @@ impl System {
                 system.targets.insert(id, indices);
             }
         }
+
         for (id, constraint) in sketch.active_constraints() {
             let forms = system.forms(sketch, &joints, id, constraint, dimensions)?;
 
@@ -269,6 +285,7 @@ impl System {
                     form,
                 }));
         }
+
         system.add_meshes(sketch)?;
         Ok(system)
     }
@@ -302,6 +319,7 @@ impl System {
                     },
                 });
             }
+
             self.meshes.push(Mesh {
                 driver_centre: driver.centre,
                 partner_centre: gear.centre,
@@ -367,6 +385,7 @@ impl System {
                         .flat_map(|x| [*x, x + 1]),
                 )
                 .collect(),
+
             Entity::Line { .. } | Entity::Arc { .. } => {
                 entity.points().iter().flat_map(point_variables).collect()
             }
@@ -377,6 +396,7 @@ impl System {
         if id == EntityId::ORIGIN {
             return Ok(PointHandle::Fixed(Point2::ZERO));
         }
+
         if let Some(position) = self.fixed_points.get(&id) {
             return Ok(PointHandle::Fixed(*position));
         }
@@ -439,6 +459,7 @@ impl System {
                     ),
                 },
             }),
+
             Some(&Entity::Arc { center, start, .. }) => {
                 let (center, start) = (self.point(center)?, self.point(start)?);
                 Ok(CircleHandle {
@@ -449,6 +470,7 @@ impl System {
                     },
                 })
             }
+
             _ => Err(SketchError::MissingEntity(id)),
         }
     }
@@ -467,6 +489,7 @@ impl System {
         };
         let minor = match self.fixed_radii.get(&id) {
             Some(radius) => RadiusHandle::Fixed(*radius),
+
             None => {
                 RadiusHandle::Variable(*self.radii.get(&id).ok_or(SketchError::MissingEntity(id))?)
             }
@@ -618,16 +641,20 @@ impl System {
                     let (a, b) = (self.point(a)?, self.point(b)?);
                     vec![Form::SameX(a, b), Form::SameY(a, b)]
                 }
+
                 (Role::Point, Role::Line) => vec![self.on_line(sketch, a, b)?],
                 (Role::Line, Role::Point) => vec![self.on_line(sketch, b, a)?],
                 (Role::Point, Role::Circular) => vec![self.on_circle(sketch, a, b)?],
                 (Role::Circular, Role::Point) => vec![self.on_circle(sketch, b, a)?],
+
                 (Role::Point, Role::Spline) => {
                     self.on_spline(sketch, a, b, self.parameter_of(id)?)?
                 }
+
                 (Role::Spline, Role::Point) => {
                     self.on_spline(sketch, b, a, self.parameter_of(id)?)?
                 }
+
                 (Role::Point, Role::Elliptic) => vec![Form::OnEllipse {
                     point: self.point(a)?,
                     ellipse: self.ellipse(sketch, b)?,
@@ -648,13 +675,16 @@ impl System {
                 point: self.point(point)?,
                 axis: self.line(sketch, ellipse)?,
             }],
+
             Constraint::Midpoint { point, curve } => {
                 self.middle_forms(sketch, self.point(point)?, curve)?
             }
+
             Constraint::Concentric(a, b) => {
                 let centre = |entity: EntityId| match role(entity)? {
                     Role::Point => self.point(entity),
                     Role::Elliptic => Ok(self.ellipse(sketch, entity)?.center),
+
                     Role::Line | Role::Circular | Role::Spline => {
                         Ok(self.circle(sketch, entity)?.center)
                     }
@@ -662,6 +692,7 @@ impl System {
                 let (a, b) = (centre(a)?, centre(b)?);
                 vec![Form::SameX(a, b), Form::SameY(a, b)]
             }
+
             Constraint::Collinear(a, b) => {
                 let (anchor, other) = if b.is_reference() { (b, a) } else { (a, b) };
 
@@ -677,6 +708,7 @@ impl System {
                     },
                 ]
             }
+
             Constraint::Symmetric {
                 first,
                 second,
@@ -696,6 +728,7 @@ impl System {
                             })
                             .collect()
                     }
+
                     Role::Line => {
                         let line = self.line(sketch, about)?;
                         vec![
@@ -711,16 +744,20 @@ impl System {
                             },
                         ]
                     }
+
                     Role::Circular | Role::Spline | Role::Elliptic => return Err(refused),
                 }
             }
+
             Constraint::Fix { point, at } => {
                 let (point, target) = (self.point(point)?, PointHandle::Fixed(at));
                 vec![Form::SameX(point, target), Form::SameY(point, target)]
             }
+
             Constraint::Parallel(a, b) => {
                 vec![Form::Parallel(self.line(sketch, a)?, self.line(sketch, b)?)]
             }
+
             Constraint::Perpendicular(a, b) => match (role(a)?, role(b)?) {
                 (Role::Line, Role::Circular) => vec![Form::OnLine {
                     point: self.circle(sketch, b)?.center,
@@ -740,69 +777,86 @@ impl System {
                     let joints = joints.get_or_init(|| Joints::of(sketch));
                     vec![self.line_tangent(sketch, joints, a, b)?]
                 }
+
                 (Role::Circular, Role::Line) => {
                     let joints = joints.get_or_init(|| Joints::of(sketch));
                     vec![self.line_tangent(sketch, joints, b, a)?]
                 }
+
                 (Role::Circular, Role::Circular) => {
                     let joints = joints.get_or_init(|| Joints::of(sketch));
                     vec![self.circle_tangent(sketch, joints, a, b)?]
                 }
+
                 (Role::Spline, Role::Line | Role::Circular) => {
                     let joints = joints.get_or_init(|| Joints::of(sketch));
                     let parameter = self.first_parameter(id);
                     self.spline_tangent(sketch, joints, (a, b), parameter)?
                 }
+
                 (Role::Line | Role::Circular, Role::Spline) => {
                     let joints = joints.get_or_init(|| Joints::of(sketch));
                     let parameter = self.first_parameter(id);
                     self.spline_tangent(sketch, joints, (b, a), parameter)?
                 }
+
                 (Role::Spline, Role::Spline) => {
                     let joints = joints.get_or_init(|| Joints::of(sketch));
                     self.spline_pair_tangent(sketch, joints, id, (a, b))?
                 }
+
                 (Role::Elliptic, Role::Elliptic | Role::Spline)
                 | (Role::Spline, Role::Elliptic) => {
                     let joints = joints.get_or_init(|| Joints::of(sketch));
                     self.curve_pair_tangent(sketch, joints, id, (a, b))?
                 }
+
                 (Role::Line, Role::Elliptic) => {
                     let joints = joints.get_or_init(|| Joints::of(sketch));
                     vec![self.ellipse_tangent(sketch, joints, a, b)?]
                 }
+
                 (Role::Elliptic, Role::Line) => {
                     let joints = joints.get_or_init(|| Joints::of(sketch));
                     vec![self.ellipse_tangent(sketch, joints, b, a)?]
                 }
+
                 (Role::Circular, Role::Elliptic) => {
                     let joints = joints.get_or_init(|| Joints::of(sketch));
                     self.ellipse_circle_tangent(sketch, joints, id, a, b)?
                 }
+
                 (Role::Elliptic, Role::Circular) => {
                     let joints = joints.get_or_init(|| Joints::of(sketch));
                     self.ellipse_circle_tangent(sketch, joints, id, b, a)?
                 }
+
                 _ => return Err(not_applicable(a, b)),
             },
+
             Constraint::SplineHandle { .. } => {
                 self.handle_forms.get(&id).cloned().unwrap_or_default()
             }
+
             Constraint::Curvature(a, b) => {
                 let joints = joints.get_or_init(|| Joints::of(sketch));
                 match (role(a)?, role(b)?) {
                     (Role::Spline, Role::Spline) => {
                         self.spline_pair_curvature(sketch, joints, constraint, (a, b))?
                     }
+
                     (Role::Spline, Role::Line | Role::Circular) => {
                         self.spline_curvature(sketch, joints, constraint, (a, b))?
                     }
+
                     (Role::Line | Role::Circular, Role::Spline) => {
                         self.spline_curvature(sketch, joints, constraint, (b, a))?
                     }
+
                     _ => return Err(not_applicable(a, b)),
                 }
             }
+
             Constraint::Equal(a, b) => match (role(a)?, role(b)?) {
                 (Role::Line, Role::Line) => vec![Form::EqualLength(
                     self.line(sketch, a)?,
@@ -813,14 +867,17 @@ impl System {
                     self.circle(sketch, b)?,
                 )],
                 (Role::Elliptic, Role::Elliptic) => self.equal_ellipses(sketch, a, b)?,
+
                 (Role::Spline, Role::Spline | Role::Line) | (Role::Line, Role::Spline) => {
                     vec![Form::SameLength(
                         self.spline_length(sketch, a)?,
                         self.spline_length(sketch, b)?,
                     )]
                 }
+
                 _ => return Err(not_applicable(a, b)),
             },
+
             Constraint::Distance { from, to, .. } => {
                 let value = dimension()?;
 
@@ -841,24 +898,31 @@ impl System {
                             value,
                         }]
                     }
+
                     (Role::Point, Role::Spline) => {
                         self.spline_distance(sketch, (from, to), self.parameter_of(id)?, value)?
                     }
+
                     (Role::Spline, Role::Point) => {
                         self.spline_distance(sketch, (to, from), self.parameter_of(id)?, value)?
                     }
+
                     (Role::Spline, Role::Line | Role::Circular) => {
                         self.spline_gap(sketch, (from, to), self.parameter_of(id)?, value)?
                     }
+
                     (Role::Line | Role::Circular, Role::Spline) => {
                         self.spline_gap(sketch, (to, from), self.parameter_of(id)?, value)?
                     }
+
                     (Role::Point, Role::Elliptic) => {
                         self.ellipse_distance(sketch, (from, to), self.parameter_of(id)?, value)?
                     }
+
                     (Role::Elliptic, Role::Point) => {
                         self.ellipse_distance(sketch, (to, from), self.parameter_of(id)?, value)?
                     }
+
                     (Role::Circular, Role::Elliptic) => self.ellipse_circle_contact(
                         sketch,
                         (to, from),
@@ -871,27 +935,35 @@ impl System {
                         self.parameter_of(id)?,
                         value,
                     )?,
+
                     (Role::Line, Role::Elliptic) => {
                         vec![self.ellipse_line_gap(sketch, (to, from), value)?]
                     }
+
                     (Role::Elliptic, Role::Elliptic | Role::Spline)
                     | (Role::Spline, Role::Elliptic) => {
                         self.curves_gap(sketch, (from, to), self.parameter_pair(id)?, value)?
                     }
+
                     (Role::Elliptic, Role::Line) => {
                         vec![self.ellipse_line_gap(sketch, (from, to), value)?]
                     }
+
                     (Role::Point, Role::Line) => vec![self.line_distance(sketch, from, to, value)?],
                     (Role::Line, Role::Point) => vec![self.line_distance(sketch, to, from, value)?],
+
                     (Role::Point, Role::Circular) => {
                         vec![self.circle_distance(sketch, from, to, value)?]
                     }
+
                     (Role::Circular, Role::Point) => {
                         vec![self.circle_distance(sketch, to, from, value)?]
                     }
+
                     (Role::Line, Role::Line) => self.line_spacing(sketch, from, to, value)?,
                     (Role::Line, Role::Circular) => vec![self.line_gap(sketch, from, to, value)?],
                     (Role::Circular, Role::Line) => vec![self.line_gap(sketch, to, from, value)?],
+
                     (Role::Circular, Role::Circular) => {
                         let (first, second) =
                             (self.circle(sketch, from)?, self.circle(sketch, to)?);
@@ -903,12 +975,15 @@ impl System {
                             value,
                         }]
                     }
+
                     _ => return Err(not_applicable(from, to)),
                 }
             }
+
             Constraint::AxisDiameter { point, axis, .. } => {
                 vec![self.line_distance(sketch, point, axis, dimension()? / 2.0)?]
             }
+
             Constraint::HorizontalDistance { from, to, .. }
             | Constraint::VerticalDistance { from, to, .. } => {
                 let along = constraint
@@ -916,12 +991,15 @@ impl System {
                     .ok_or_else(|| not_applicable(from, to))?;
                 match (role(from)?, role(to)?) {
                     (Role::Line, Role::Line) => return Err(not_applicable(from, to)),
+
                     (Role::Line, _) => {
                         vec![self.line_offset(sketch, to, from, along, dimension()?)?]
                     }
+
                     (_, Role::Line) => {
                         vec![self.line_offset(sketch, from, to, along, dimension()?)?]
                     }
+
                     _ => self.offset(
                         self.offset_anchor(sketch, from)?,
                         self.offset_anchor(sketch, to)?,
@@ -930,6 +1008,7 @@ impl System {
                     ),
                 }
             }
+
             Constraint::Angle {
                 from, to, reversed, ..
             } => {
@@ -946,6 +1025,7 @@ impl System {
                         reversed,
                         radians,
                     }],
+
                     (AngleRay::Normal(point, ellipse, fallback), AngleRay::Line(line))
                     | (AngleRay::Line(line), AngleRay::Normal(point, ellipse, fallback)) => {
                         vec![Form::NormalAngle {
@@ -958,11 +1038,13 @@ impl System {
                             radians,
                         }]
                     }
+
                     (AngleRay::Normal(..), AngleRay::Normal(..)) => {
                         return Err(not_applicable(from, to));
                     }
                 }
             }
+
             Constraint::Radius { entity, .. } => vec![Form::Radius {
                 circle: self.circle(sketch, entity)?,
                 value: dimension()?,
@@ -971,6 +1053,7 @@ impl System {
                 circle: self.circle(sketch, entity)?,
                 value: dimension()? / 2.0,
             }],
+
             Constraint::ArcLength { arc, .. } => {
                 let (from, to) = self.arc_radii(sketch, arc)?;
                 vec![Form::ArcLength {
@@ -979,6 +1062,7 @@ impl System {
                     value: dimension()?,
                 }]
             }
+
             Constraint::Sweep { arc, .. } => {
                 let (from, to) = self.arc_radii(sketch, arc)?;
                 vec![Form::Angle {
@@ -988,6 +1072,7 @@ impl System {
                     radians: dimension()?.to_radians(),
                 }]
             }
+
             Constraint::MajorRadius { ellipse, .. } => {
                 let ellipse = self.ellipse(sketch, ellipse)?;
                 vec![Form::PointDistance {
@@ -997,7 +1082,9 @@ impl System {
                     value: dimension()?,
                 }]
             }
+
             Constraint::Rho { .. } => Vec::new(),
+
             Constraint::MinorRadius { ellipse, .. } => {
                 let ellipse = self.ellipse(sketch, ellipse)?;
                 vec![Form::Radius {
@@ -1242,6 +1329,7 @@ impl System {
     ) -> Result<(AngleRay, f64), SketchError> {
         let center = match sketch.entity(entity) {
             Some(&Entity::Arc { center, .. }) => center,
+
             Some(Entity::EllipticalArc { .. }) => {
                 let joint = joints
                     .arc_joint(sketch, entity, other)
@@ -1255,6 +1343,7 @@ impl System {
 
                 return Ok((ray, joint.turn()));
             }
+
             Some(Entity::Spline { .. }) => {
                 let end = joints
                     .spline_end_on(sketch, entity, other)
@@ -1262,6 +1351,7 @@ impl System {
 
                 return Ok((AngleRay::Line(self.leg(sketch, entity, end)?), 0.0));
             }
+
             _ => return Ok((AngleRay::Line(self.line(sketch, entity)?), 0.0)),
         };
         let joint = joints
@@ -1359,10 +1449,12 @@ impl Joints {
             match (sketch.role(a), sketch.role(b)) {
                 (Some(Role::Point), Some(Role::Point)) => {
                     let (a, b) = (joints.class(a), joints.class(b));
+
                     if a != b {
                         joints.parents.insert(a.max(b), a.min(b));
                     }
                 }
+
                 (Some(Role::Point), Some(_)) => joints.hold(b, a, id),
                 (Some(_), Some(Role::Point)) => joints.hold(a, b, id),
                 _ => {}
@@ -1443,6 +1535,7 @@ impl Joints {
             Some(&(Entity::Arc { start, end, .. } | Entity::EllipticalArc { start, end, .. })) => {
                 (start, end)
             }
+
             _ => return None,
         };
         let on_other: BTreeSet<EntityId> = self

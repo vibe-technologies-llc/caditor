@@ -108,6 +108,7 @@ pub(super) fn arranged(
 
     let (motions, too_wide) = match sheet.layout {
         SheetLayout::SideBySide => (side_by_side(&parts), 0),
+
         SheetLayout::Nested(nesting) => {
             let band = if labelled {
                 LABEL_BAND * text_height
@@ -145,6 +146,7 @@ pub(super) fn arranged(
             .unwrap_or_else(|| moved_bounds(bounds, motion));
 
         figure.shapes.append(&mut moved.shapes);
+
         if labelled && !part.label.is_empty() {
             let baseline = Point2::new(
                 placed.min().x,

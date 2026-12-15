@@ -77,6 +77,7 @@ fn damaged_or_oversized_frames_are_errors() {
         let mut damaged = frame.clone();
 
         damaged[position] ^= 0x5a;
+
         if let Ok(content) = decompress(&damaged, data.len()) {
             assert_eq!(content.len(), data.len(), "damage at {position}");
         }
@@ -108,6 +109,7 @@ fn a_frame_recording_the_wrong_size_is_refused() {
     let recorded = 5;
 
     assert_eq!(frame[recorded], 100);
+
     for claimed in [99_u8, 101] {
         let mut lying = frame.clone();
 
@@ -177,6 +179,7 @@ fn the_library_names_each_failure_with_its_own_error() {
         decompress(&ends_wrong, data.len()),
         Err(ZstdError::Corrupted)
     );
+
     for (code, error) in [
         (code::MEMORY_ALLOCATION, ZstdError::OutOfMemory),
         (code::WORKSPACE_TOO_SMALL, ZstdError::OutOfMemory),

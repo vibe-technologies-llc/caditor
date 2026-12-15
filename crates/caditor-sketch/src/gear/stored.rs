@@ -347,6 +347,7 @@ impl Gear {
         if self.meshing.is_some() {
             return Err(GearValueError::DriverUnknown);
         }
+
         if let Some(chain) = self.chain {
             return self.sprocket_values(chain, value_of);
         }

@@ -49,10 +49,12 @@ pub fn watch() {
     if cfg!(any(test, feature = "test-support")) {
         return;
     }
+
     WATCHING.call_once(|| {
         let started = thread::Builder::new()
             .name("system settings".to_owned())
             .spawn(follow);
+
         if let Err(error) = started {
             log::warn!("could not watch the system's accessibility settings ({error})");
         }
@@ -74,10 +76,12 @@ fn store(settings: DesktopSettings) {
 fn follow() {
     match portal::watch_desktop(store) {
         Ok(()) => log::debug!("the desktop stopped announcing accessibility setting changes"),
+
         Err(error) => {
             log::debug!("the system's accessibility settings cannot be watched ({error})");
         }
     }
+
     poll();
 }
 
@@ -89,14 +93,18 @@ fn poll() {
                 store(settings);
                 failing = false;
             }
+
             Err(error) => {
                 store(DesktopSettings::default());
+
                 if !failing {
                     log::debug!("the system's accessibility settings are unknown ({error})");
                 }
+
                 failing = true;
             }
         }
+
         thread::sleep(POLL);
     }
 }

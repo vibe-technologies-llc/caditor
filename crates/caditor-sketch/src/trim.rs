@@ -196,6 +196,7 @@ impl Course {
         match self {
             Self::Ellipse(ellipse) => ellipse.major_radius() > 0.0 && ellipse.minor_radius > 0.0,
             Self::Spline(spline) => spline.length > 0.0,
+
             Self::Line { .. } | Self::Circle { .. } | Self::Arc(_) => {
                 self.slack(1.0) > 0.0 && self.carrier().is_some()
             }
@@ -249,11 +250,13 @@ impl Course {
                     0.0
                 }
             }
+
             Self::Circle { center, .. } => direction_angle(point - center).rem_euclid(TAU),
             Self::Arc(arc) => within_span(
                 (direction_angle(point - arc.center) - arc.start_angle).rem_euclid(TAU),
                 arc.sweep,
             ),
+
             Self::Ellipse(ellipse) => {
                 let offset = (ellipse.parameter_of(point) - ellipse.start).rem_euclid(TAU);
                 if ellipse.is_full() {
@@ -262,6 +265,7 @@ impl Course {
                     within_span(offset, ellipse.sweep)
                 }
             }
+
             Self::Spline(ref spline) => spline.parameter(point),
         }
     }
@@ -345,6 +349,7 @@ impl Cutter {
     fn crossings(&self, carrier: Carrier, tolerance: f64) -> Vec<Point2> {
         match self {
             Self::Shape(shape) => intersect::crossings(carrier, shape, tolerance),
+
             Self::Axis(direction) => {
                 intersect::line_crossings(carrier, Point2::ZERO, *direction, tolerance)
             }
@@ -354,9 +359,11 @@ impl Cutter {
     fn cut_positions(&self, course: &Course, tolerance: f64) -> Vec<Point2> {
         match course {
             Course::Ellipse(ellipse) => return self.ellipse_cut_positions(ellipse, tolerance),
+
             Course::Spline(spline) => {
                 return self.spline_cut_positions(&spline.spline, tolerance);
             }
+
             Course::Line { .. } | Course::Circle { .. } | Course::Arc(_) => {}
         }
 
@@ -379,6 +386,7 @@ impl Cutter {
         };
         match self {
             Self::Axis(direction) => along(Point2::ZERO, *direction).points,
+
             Self::Shape(Shape::Segment { start, end }) => {
                 let Some(direction) = (*end - *start).try_normalize() else {
                     return Vec::new();
@@ -391,6 +399,7 @@ impl Cutter {
                 };
                 along(*start, direction).bounded_by(own, [*start, *end], within, tolerance)
             }
+
             Self::Shape(Shape::Circle { center, radius }) => around(*center, *radius).points,
             Self::Shape(Shape::Arc(arc)) => around(arc.center, arc.radius).bounded_by(
                 own,
@@ -432,6 +441,7 @@ impl Cutter {
         };
         match self {
             Self::Axis(direction) => along(Point2::ZERO, *direction),
+
             Self::Shape(Shape::Segment { start, end }) => {
                 let Some(direction) = (*end - *start).try_normalize() else {
                     return Vec::new();
@@ -445,6 +455,7 @@ impl Cutter {
                     })
                     .collect()
             }
+
             Self::Shape(Shape::Circle { center, radius }) => around(*center, *radius),
             Self::Shape(Shape::Arc(arc)) => around(arc.center, arc.radius)
                 .into_iter()
@@ -455,12 +466,14 @@ impl Cutter {
                 |point| intersect::ellipse_level(&full, point),
                 tolerance,
             ),
+
             Self::Shape(Shape::Ellipse(other)) if same_ellipse(&full, other, tolerance) => {
                 Shape::Ellipse(*other)
                     .ends()
                     .map(|(start, end)| vec![start, end])
                     .unwrap_or_default()
             }
+
             Self::Shape(Shape::Ellipse(other)) => {
                 intersect::ellipse_ellipse(other, &full, tolerance)
             }
@@ -489,9 +502,11 @@ impl Sketch {
     pub fn curve_crossings(&self, spline: EntityId, other: EntityId) -> Vec<Point2> {
         let own = match self.shape_of(spline) {
             Some(Shape::Spline(own)) => own,
+
             Some(Shape::Ellipse(ellipse)) => {
                 return self.ellipse_crossings(spline, &ellipse, other);
             }
+
             _ => return Vec::new(),
         };
         let tolerance = TOLERANCE * SplineCourse::reach_of(&own).max(1.0);
@@ -556,12 +571,14 @@ impl Sketch {
             .into_iter()
             .filter(|point| intersect::on_ellipse_sweep(ellipse, *point, tolerance))
             .collect(),
+
             Some(Shape::Ellipse(other)) if !same_ellipse(ellipse, &other, tolerance) => {
                 intersect::ellipse_ellipse(&other, ellipse, tolerance)
                     .into_iter()
                     .filter(|point| intersect::on_ellipse_sweep(ellipse, *point, tolerance))
                     .collect()
             }
+
             Some(Shape::Ellipse(_)) | None => Vec::new(),
         }
     }
@@ -646,6 +663,7 @@ impl Sketch {
         let course = self.trim_course(curve)?;
         let parameter = match course {
             Course::Line { .. } => course.parameter(near).clamp(0.0, 1.0),
+
             Course::Circle { .. } | Course::Arc(_) | Course::Ellipse(_) | Course::Spline(_) => {
                 course.parameter(near)
             }
@@ -711,18 +729,21 @@ impl Sketch {
                     label: label(),
                 });
             }
+
             Entity::Circle { .. } | Entity::Ellipse { .. } => {
                 return Err(ExtendError::Closed {
                     entity: curve,
                     label: label(),
                 });
             }
+
             Entity::Spline { ref kind, .. } if kind.is_closed() => {
                 return Err(ExtendError::Closed {
                     entity: curve,
                     label: label(),
                 });
             }
+
             ref spline @ Entity::Spline { .. } => {
                 let (start, end) = spline.spline_ends().ok_or_else(no_length)?;
                 let own = self.spline(curve).ok_or_else(no_length)?;
@@ -739,6 +760,7 @@ impl Sketch {
                 };
                 (moving, from, Vector2::ZERO, Some(Around::Spline(at_end)))
             }
+
             Entity::Line { start, end } => {
                 let (start_at, end_at) = self.line_endpoints(curve).ok_or_else(no_length)?;
 
@@ -755,6 +777,7 @@ impl Sketch {
                 let direction = direction.try_normalize().ok_or_else(no_length)?;
                 (moving, from, direction, None)
             }
+
             Entity::Arc { start, end, .. } => {
                 let arc = self.arc(curve).ok_or_else(no_length)?;
 
@@ -775,6 +798,7 @@ impl Sketch {
                     Some(Around::Circle(arc, at_end)),
                 )
             }
+
             Entity::EllipticalArc { start, end, .. } => {
                 let ellipse = self.ellipse(curve).ok_or_else(no_length)?;
 
@@ -802,9 +826,11 @@ impl Sketch {
         let reached = match reach {
             None => self.reach_straight(curve, from, direction),
             Some(Around::Circle(arc, at_end)) => self.reach_around(curve, arc, at_end),
+
             Some(Around::Ellipse(ellipse, at_end)) => {
                 self.reach_around_ellipse(curve, ellipse, at_end)
             }
+
             Some(Around::Spline(at_end)) => self.reach_along_spline(curve, end, at_end),
         };
         let (to, target, reach) = reached.ok_or_else(|| ExtendError::NothingToReach {
@@ -838,16 +864,20 @@ impl Sketch {
     pub(crate) fn shape_of(&self, curve: EntityId) -> Option<Shape> {
         match self.entity(curve)? {
             Entity::Point(_) => None,
+
             Entity::Line { .. } => {
                 let (start, end) = self.line_endpoints(curve)?;
                 Some(Shape::Segment { start, end })
             }
+
             Entity::Circle { .. } => {
                 let (center, radius) = self.circle(curve)?;
                 Some(Shape::Circle { center, radius })
             }
+
             Entity::Arc { .. } => self.arc(curve).map(Shape::Arc),
             Entity::Spline { .. } => self.spline(curve).map(Shape::Spline),
+
             Entity::Ellipse { .. } | Entity::EllipticalArc { .. } => {
                 self.ellipse(curve).map(Shape::Ellipse)
             }
@@ -903,19 +933,24 @@ impl Sketch {
                     label: label(),
                 });
             }
+
             Entity::Spline { kind, .. } => Course::Spline(SplineCourse::new(
                 self.spline(curve).ok_or_else(no_length)?,
                 kind.is_closed(),
             )),
+
             Entity::Line { .. } => {
                 let (start, end) = self.line_endpoints(curve).ok_or_else(no_length)?;
                 Course::Line { start, end }
             }
+
             Entity::Circle { .. } => {
                 let (center, radius) = self.circle(curve).ok_or_else(no_length)?;
                 Course::Circle { center, radius }
             }
+
             Entity::Arc { .. } => Course::Arc(self.arc(curve).ok_or_else(no_length)?),
+
             Entity::Ellipse { .. } | Entity::EllipticalArc { .. } => {
                 Course::Ellipse(self.ellipse(curve).ok_or_else(no_length)?)
             }
@@ -938,10 +973,12 @@ impl Sketch {
         for (cutter, shape) in cutters {
             let tolerance = TOLERANCE * course.extent().max(shape.extent());
             let slack = course.slack(tolerance);
+
             for position in shape.cut_positions(course, tolerance) {
                 let parameter = course.parameter(position);
                 let interior =
                     course.is_closed() || (parameter > slack && parameter < span - slack);
+
                 if interior {
                     cuts.push(Cut {
                         position: course.at(parameter),
@@ -961,6 +998,7 @@ impl Sketch {
         if cuts.is_empty() {
             cuts = self.collect_cuts(course, Self::axis_cutters().into_iter());
         }
+
         cuts.sort_by(|a, b| a.parameter.total_cmp(&b.parameter));
 
         let slack = course.slack(TOLERANCE * course.extent());
@@ -973,6 +1011,7 @@ impl Sketch {
                         *last = cut;
                     }
                 }
+
                 _ => merged.push(cut),
             }
         }
@@ -1007,6 +1046,7 @@ impl Sketch {
                 self.drop_if_unused(start)?;
                 Trimmed::Shortened
             }
+
             (Entity::Line { start, end }, Some(cut), None) => {
                 let kept = self.try_add_point(cut.position)?;
 
@@ -1016,6 +1056,7 @@ impl Sketch {
                 self.drop_if_unused(end)?;
                 Trimmed::Shortened
             }
+
             (Entity::Line { start, end }, Some(first), Some(second)) => {
                 let near_end = self.try_add_point(first.position)?;
                 let far_start = self.try_add_point(second.position)?;
@@ -1050,18 +1091,22 @@ impl Sketch {
 
                 self.move_constraints(moved, curve, split)?;
                 self.settle_midpoints(&[split], far_midpoints)?;
+
                 if directions.is_empty() {
                     self.add_constraint(Constraint::Collinear(curve, split))?;
                 } else {
                     for direction in directions {
                         self.add_constraint(direction.with_entity_replaced(curve, split))?;
                     }
+
                     self.add_constraint(Constraint::Coincident(far_start, curve))?;
                 }
+
                 self.join(near_end, &first, curve)?;
                 self.join(far_start, &second, curve)?;
                 Trimmed::Split { piece: split }
             }
+
             (Entity::Circle { center, .. }, Some(first), Some(second)) => {
                 let start = self.try_add_point(second.position)?;
                 let end = self.try_add_point(first.position)?;
@@ -1071,6 +1116,7 @@ impl Sketch {
                 self.join(end, &first, curve)?;
                 Trimmed::Opened
             }
+
             (Entity::Arc { center, start, end }, None, Some(cut)) => {
                 let kept = self.try_add_point(cut.position)?;
                 let arc = Entity::Arc {
@@ -1084,6 +1130,7 @@ impl Sketch {
                 self.drop_if_unused(start)?;
                 Trimmed::Shortened
             }
+
             (Entity::Arc { center, start, end }, Some(cut), None) => {
                 let kept = self.try_add_point(cut.position)?;
                 let arc = Entity::Arc {
@@ -1097,6 +1144,7 @@ impl Sketch {
                 self.drop_if_unused(end)?;
                 Trimmed::Shortened
             }
+
             (Entity::Arc { center, start, end }, Some(first), Some(second)) => {
                 let near_end = self.try_add_point(first.position)?;
                 let far_start = self.try_add_point(second.position)?;
@@ -1129,6 +1177,7 @@ impl Sketch {
                 self.join(far_start, &second, curve)?;
                 Trimmed::Split { piece: split }
             }
+
             (
                 Entity::Ellipse {
                     center,
@@ -1154,6 +1203,7 @@ impl Sketch {
                 self.join(end, &first, curve)?;
                 Trimmed::Opened
             }
+
             (
                 Entity::EllipticalArc {
                     center,
@@ -1179,6 +1229,7 @@ impl Sketch {
                 self.drop_if_unused(start)?;
                 Trimmed::Shortened
             }
+
             (
                 Entity::EllipticalArc {
                     center,
@@ -1204,6 +1255,7 @@ impl Sketch {
                 self.drop_if_unused(end)?;
                 Trimmed::Shortened
             }
+
             (
                 Entity::EllipticalArc {
                     center,
@@ -1246,6 +1298,7 @@ impl Sketch {
                 self.join(far_start, &second, curve)?;
                 Trimmed::Split { piece: split }
             }
+
             (
                 Entity::Line { .. }
                 | Entity::Circle { .. }
@@ -1259,6 +1312,7 @@ impl Sketch {
                 self.delete_curve(curve)?;
                 Trimmed::Deleted
             }
+
             (Entity::Point(_) | Entity::Spline { .. }, _, _) => {
                 return Err(SketchError::WrongKind {
                     entity: curve,
@@ -1304,12 +1358,16 @@ impl Sketch {
                 midpoints.push(midpoint);
             }
         }
+
         self.remove_unused_entity(curve)?;
         self.insert_entity(curve, entity)?;
+
         if construction {
             self.set_construction(curve, true)?;
         }
+
         self.set_split_from(curve, split_from)?;
+
         for (id, detached) in kept {
             self.attach_constraint(id, detached)?;
         }
@@ -1336,6 +1394,7 @@ impl Sketch {
                     (at_a.contains(from) && at_b.contains(to))
                         || (at_b.contains(from) && at_a.contains(to))
                 }
+
                 _ => false,
             })
             .collect();
@@ -1355,8 +1414,10 @@ impl Sketch {
                 let Some(Constraint::Coincident(first, second)) = self.constraint(id) else {
                     continue;
                 };
+
                 for other in [*first, *second] {
                     let is_point = matches!(self.entity(other), Some(Entity::Point(_)));
+
                     if is_point && joined.insert(other) {
                         pending.push(other);
                     }
@@ -1374,6 +1435,7 @@ impl Sketch {
         let piece = EntityId::from_raw(self.next_id());
 
         self.insert_entity(piece, entity)?;
+
         if self.is_construction(curve) {
             self.set_construction(piece, true)?;
         }
@@ -1418,6 +1480,7 @@ impl Sketch {
                             *a
                         }
                     }
+
                     _ => return false,
                 };
                 self.joined(far, other) && !self.joined(near, other)
@@ -1439,6 +1502,7 @@ impl Sketch {
                 Some(Constraint::Coincident(a, b)) => {
                     (*a == point && touches(*b)) || (*b == point && touches(*a))
                 }
+
                 _ => false,
             })
     }
@@ -1469,8 +1533,10 @@ impl Sketch {
                 for id in implied {
                     self.remove_constraint(id)?;
                 }
+
                 self.add_constraint(Constraint::Coincident(end, point))?;
             }
+
             Joint::Curve(cutter) => {
                 self.add_constraint(Constraint::Coincident(end, cutter))?;
             }
@@ -1482,9 +1548,11 @@ impl Sketch {
         if self.entity(point).is_none() || !self.entities_using(point).is_empty() {
             return Ok(());
         }
+
         for id in self.constraints_using(point) {
             self.remove_constraint(id)?;
         }
+
         self.remove_unused_entity(point)?;
         Ok(())
     }
@@ -1498,6 +1566,7 @@ impl Sketch {
         let mut points = removed.points();
 
         points.dedup();
+
         for point in points {
             self.drop_if_unused(point)?;
         }
@@ -1518,6 +1587,7 @@ impl Sketch {
                 other: self.entity_label(other),
             });
         }
+
         for id in self.active_constraints_using(end) {
             match self.constraint(id) {
                 Some(Constraint::Fix { .. }) => {
@@ -1526,10 +1596,12 @@ impl Sketch {
                         label: label(),
                     });
                 }
+
                 Some(Constraint::Coincident(a, b)) => {
                     let other = if *a == end { *b } else { *a };
                     let other_is_point = other == EntityId::ORIGIN
                         || matches!(self.entity(other), Some(Entity::Point(_)));
+
                     if other_is_point {
                         let owner = self
                             .entities()
@@ -1543,6 +1615,7 @@ impl Sketch {
                         });
                     }
                 }
+
                 Some(_) => return Err(self.held_end(curve, id)),
                 None => {}
             }
@@ -1703,11 +1776,14 @@ impl Sketch {
 
         for id in changed {
             let detached = self.detach_constraint(id)?;
+
             if let Some(midpoint) = MidpointOn::of(id, &detached, curve) {
                 midpoints.push(midpoint);
             }
         }
+
         self.replace_entity(extension.end, Entity::Point(extension.to))?;
+
         if let Reach::Spline { shape, .. } = &extension.reach {
             self.extend_spline(curve, shape)?;
         }
@@ -1757,6 +1833,7 @@ fn overlap_ends(course: &Course, cutter: &Shape, tolerance: f64) -> Option<Vec<P
             let on_line = |point: &Point2| direction.perp_dot(*point - *start).abs() <= tolerance;
             (on_line(from) && on_line(to)).then(|| vec![*from, *to])
         }
+
         (
             Course::Circle { center, radius },
             Shape::Circle {
@@ -1764,16 +1841,20 @@ fn overlap_ends(course: &Course, cutter: &Shape, tolerance: f64) -> Option<Vec<P
                 radius: size,
             },
         ) => same_circle(*center, *radius, *other, *size, tolerance).then(Vec::new),
+
         (Course::Arc(arc), Shape::Circle { center, radius }) => {
             same_circle(arc.center, arc.radius, *center, *radius, tolerance).then(Vec::new)
         }
+
         (Course::Circle { center, radius }, Shape::Arc(arc)) => {
             same_circle(*center, *radius, arc.center, arc.radius, tolerance).then(|| arc_ends(arc))
         }
+
         (Course::Arc(own), Shape::Arc(arc)) => {
             same_circle(own.center, own.radius, arc.center, arc.radius, tolerance)
                 .then(|| arc_ends(arc))
         }
+
         _ => None,
     }
 }

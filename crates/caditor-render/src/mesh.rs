@@ -105,6 +105,7 @@ impl Storage {
     fn vertex(&self, index: u32, origin: Point3) -> Option<GpuVertex> {
         match self {
             Self::Owned { vertices, .. } => vertices.get(index as usize).copied(),
+
             Self::Shared { source, face_ends } => {
                 let face = face_ends.partition_point(|end| *end <= index);
                 let face = u32::try_from(face).ok()?;
@@ -166,6 +167,7 @@ impl ShadedMesh {
                     .iter()
                     .map(|point| GpuVertex::of(point, origin, face_index)),
             );
+
             for triangle in &face.triangles {
                 if triangle.iter().all(|corner| (*corner as usize) < count) {
                     indices.extend(triangle.map(|corner| first + corner));
@@ -349,6 +351,7 @@ impl ShadedMesh {
 
             let piece = match piece_of.get(&(source, class)) {
                 Some(piece) => *piece,
+
                 None => {
                     let Ok(next) = u32::try_from(pieces.len()) else {
                         break;
@@ -367,9 +370,11 @@ impl ShadedMesh {
             if let Some(entry) = pieces.get_mut(piece as usize) {
                 entry.area += triangle_area(a.position, b.position, c.position);
             }
+
             for (index, original) in triangle.iter().zip([a, b, c]) {
                 let placed = match vertex_of.get(&(*index, piece)) {
                     Some(placed) => *placed,
+
                     None => {
                         let Ok(next) = u32::try_from(vertices.len()) else {
                             break;
@@ -417,8 +422,10 @@ fn face_vertex_ends(
             if *corner < first_vertex {
                 return None;
             }
+
             next = next.max(corner.checked_add(1)?);
         }
+
         face_ends.push(next);
         first_triangle = end;
         first_vertex = next;
@@ -525,6 +532,7 @@ fn split_into_parts(mesh: &ShadedMesh, limit: u64) -> Option<Vec<MeshPart>> {
     if !part.has_room(max_vertices, max_indices) {
         return Some(parts);
     }
+
     for triangle in mesh.indices().as_chunks::<3>().0 {
         if triangle
             .iter()
@@ -532,14 +540,17 @@ fn split_into_parts(mesh: &ShadedMesh, limit: u64) -> Option<Vec<MeshPart>> {
         {
             continue;
         }
+
         if !part.has_room(max_vertices, max_indices) {
             for vertex in &part.vertices {
                 if let Some(slot) = local.get_mut(*vertex as usize) {
                     *slot = u32::MAX;
                 }
             }
+
             parts.push(std::mem::take(&mut part));
         }
+
         for vertex in triangle {
             let Some(slot) = local.get_mut(*vertex as usize) else {
                 break;
@@ -549,9 +560,11 @@ fn split_into_parts(mesh: &ShadedMesh, limit: u64) -> Option<Vec<MeshPart>> {
                 *slot = u32::try_from(part.vertices.len()).unwrap_or(u32::MAX);
                 part.vertices.push(*vertex);
             }
+
             part.indices.push(*slot);
         }
     }
+
     if !part.indices.is_empty() {
         parts.push(part);
     }
@@ -729,6 +742,7 @@ impl PartUpload {
             PartSource::Whole if slabs.sizes().packs(lengths, PACKED_SHARE) => {
                 slabs.place(lengths, |capacities| MeshBuffers::new(device, capacities))
             }
+
             PartSource::Whole | PartSource::Split(_) => None,
         };
         let place = match packed {
@@ -807,6 +821,7 @@ impl MeshUpload {
         let buffer_limit = gpu::buffer_limit(device);
         let sources = match split_into_parts(&mesh, buffer_limit) {
             None => vec![PartSource::Whole],
+
             Some(parts) => {
                 log::warn!(
                     "a mesh of {} vertices is drawn in {} parts, since the graphics device holds at most {buffer_limit} bytes in a buffer",
@@ -923,6 +938,7 @@ impl MeshPool {
                 state: Pooled::Ready(Arc::clone(parts)),
                 asked: 0,
             });
+
         if entry.asked != self.frame {
             entry.asked = self.frame;
             self.asked += 1;
@@ -949,12 +965,15 @@ impl MeshPool {
             entry.asked = self.frame;
             self.asked += 1;
         }
+
         match &entry.state {
             Pooled::Ready(parts) => return Parts::Ready(Arc::clone(parts)),
             Pooled::Refused => return Parts::Refused,
+
             Pooled::Unstarted | Pooled::Uploading(_) if budget.is_stopped() => {
                 return Parts::Stopped;
             }
+
             Pooled::Unstarted | Pooled::Uploading(_) => {}
         }
 
@@ -985,6 +1004,7 @@ impl MeshPool {
 
         let parts = match &state {
             Pooled::Ready(parts) => Parts::Ready(Arc::clone(parts)),
+
             _ => {
                 self.uploading_now = true;
                 Parts::Uploading
@@ -1001,6 +1021,7 @@ impl MeshPool {
         if self.asked < self.entries.len() {
             self.entries.retain(|_, entry| entry.asked == frame);
         }
+
         self.slabs.release_unused();
         self.left_out = match stopped {
             true => self
@@ -1145,6 +1166,7 @@ impl GpuMesh {
         anchor: Point3,
     ) {
         self.write_placement(writing, bytes, instance.placement, anchor);
+
         if !self.has_written(&instance.faces) {
             self.write_face_styles(writing, bytes, &instance.faces);
         }
@@ -1168,6 +1190,7 @@ impl GpuMesh {
                     })
                     .collect()
             });
+
         if let Some(unpicked) = unpicked {
             self.write_face_styles(writing, bytes, &unpicked);
         }
@@ -1185,6 +1208,7 @@ impl GpuMesh {
         if self.placed == Some(placed) {
             return;
         }
+
         self.placed = Some(placed);
         self.corners = self
             .mesh
@@ -1232,6 +1256,7 @@ impl GpuMesh {
 
     fn rewrite(&self, writing: Writing<'_>, bytes: &mut Bytes) {
         self.put_placement(writing, bytes);
+
         if let Some(written) = &self.written {
             writing
                 .table
@@ -1355,21 +1380,26 @@ impl MeshCache {
                     self.meshes.push(ready);
                     continue;
                 }
+
                 Some(ready) => Source::Reused(Box::new(ready)),
                 None => match pool.parts(device, queue, &instance.mesh, budget) {
                     Parts::Ready(parts) => match self.hold(device, &instance.mesh) {
                         Some(holding) => Source::Uploaded(parts, holding),
+
                         None => {
                             self.rejected.push(Arc::clone(&instance.mesh));
                             newly_rejected += 1;
                             continue;
                         }
                     },
+
                     Parts::Uploading | Parts::Stopped => {
                         self.uploading = true;
                         continue;
                     }
+
                     Parts::Refused => continue,
+
                     Parts::NewlyRefused => {
                         newly_rejected += 1;
                         continue;
@@ -1385,6 +1415,7 @@ impl MeshCache {
             let (ready, error) = gpu::scoped(device, || {
                 let mut ready = match source {
                     Source::Reused(ready) => *ready,
+
                     Source::Uploaded(parts, holding) => {
                         GpuMesh::with_parts(Arc::clone(&instance.mesh), parts, holding)
                     }
@@ -1397,6 +1428,7 @@ impl MeshCache {
             rewritten = true;
             match error {
                 None => self.meshes.push(ready),
+
                 Some(error) => {
                     log::warn!(
                         "the graphics device refused the styles of a mesh of {} vertices, so it is not drawn: {error}",
@@ -1407,14 +1439,19 @@ impl MeshCache {
                 }
             }
         }
+
         self.refused.clear();
+
         if self.uploading {
             rewritten |= self.keep_previous(device, queue, anchor);
         }
+
         self.previous.clear();
+
         if std::mem::take(&mut self.regrown) {
             rewritten |= self.rewrite_all(device, queue);
         }
+
         self.order.note(&self.meshes, rewritten);
         newly_rejected
     }
@@ -1437,12 +1474,14 @@ impl MeshCache {
                 self.regrown = true;
                 self.table.hold(faces)
             }
+
             (_, Some(error)) => {
                 log::warn!(
                     "the graphics device refused room for the styles of a mesh of {faces} faces, so it is not drawn: {error}"
                 );
                 None
             }
+
             (None, None) => {
                 log::warn!(
                     "the styles of a mesh of {faces} faces do not fit what the graphics device holds, so it is not drawn"
@@ -1546,6 +1585,7 @@ impl MeshCache {
         if meshes.peek().is_none() {
             return;
         }
+
         pass.set_pipeline(pipeline);
 
         let mut window = None;
@@ -1560,6 +1600,7 @@ impl MeshCache {
                 pass.set_bind_group(1, &self.table.bind_group, &[offset]);
                 window = Some(offset);
             }
+
             for part in mesh.parts.iter() {
                 let buffers = part.buffers();
 
@@ -1568,6 +1609,7 @@ impl MeshCache {
                     pass.set_index_buffer(buffers.indices.slice(..), wgpu::IndexFormat::Uint32);
                     bound = Some(buffers);
                 }
+
                 pass.draw_indexed(part.indices(), 0, instance..instance + 1);
             }
         }

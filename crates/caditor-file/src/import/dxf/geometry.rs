@@ -219,6 +219,7 @@ impl Nurbs {
                 let before_run = self.knots.partition_point(|knot| knot < high);
                 before_run.saturating_sub(1).max(degree)
             }
+
             _ => span,
         }
     }
@@ -313,9 +314,11 @@ impl FitPoints {
         let mut rows = Vec::with_capacity(spans + 1);
 
         rows.push(chords.start_row(first, slope(self.start_tangent)));
+
         for (index, point) in points.iter().enumerate().take(spans).skip(1) {
             rows.push(chords.interior_row(isize::try_from(index).ok()?, *point));
         }
+
         rows.push(chords.end_row(last, slope(self.end_tangent))?);
 
         let mut control_points = vec![first];
@@ -360,6 +363,7 @@ impl ChordParameters {
             travelled += chord;
             values.push(travelled / length);
         }
+
         values.push(1.0);
 
         let increasing = values
@@ -450,12 +454,14 @@ fn solve_tridiagonal(rows: &[Row]) -> Option<Vec<Point3>> {
                     row.value - *previous_value * factor,
                 )
             }
+
             None => (row.diagonal, row.value),
         };
 
         if diagonal == 0.0 || !diagonal.is_finite() {
             return None;
         }
+
         reduced.push((diagonal, row.above, value));
     }
 
@@ -466,6 +472,7 @@ fn solve_tridiagonal(rows: &[Row]) -> Option<Vec<Point3>> {
 
         solution.push((*value - next) / *diagonal);
     }
+
     solution.reverse();
     solution
         .iter()
@@ -700,6 +707,7 @@ mod tests {
                     "{knots:?} at {parameter}"
                 );
             }
+
             for knot in knots.iter().filter(|knot| (start..=end).contains(*knot)) {
                 assert_eq!(nurbs.span(*knot), scanned_span(&nurbs, *knot));
             }

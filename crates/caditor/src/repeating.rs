@@ -45,6 +45,7 @@ impl Repetition {
         if let Some(command) = ran.iter().rev().find(|command| command.is_repeatable()) {
             self.last = Some(*command);
         }
+
         offers.retain(|offer| offer.command != Command::RepeatLast);
 
         let outcome = asked.then(|| match before {

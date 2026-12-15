@@ -23,10 +23,13 @@ fn shape_hover(kind: PrimitiveKind) -> &'static str {
         PrimitiveKind::Cylinder => "A round post of a diameter and height",
         PrimitiveKind::Sphere => "A ball of a diameter",
         PrimitiveKind::Torus => "A ring of a diameter and a tube diameter",
+
         PrimitiveKind::Cone => {
             "A cone or frustum of two diameters, either of them zero, and a height"
         }
+
         PrimitiveKind::Wedge => "A block whose top is shorter, sloping down to the right",
+
         PrimitiveKind::Prism => {
             "A straight prism of a number of sides, a diameter across its corners and a height"
         }
@@ -210,6 +213,7 @@ impl Panel<'_> {
             .map(|(what, _)| capitalized(what))
             .collect();
         let rules = self.primitive.shape.rules();
+
         for (index, (caption, rule)) in captions.iter().zip(rules).enumerate() {
             let primitive = self.primitive.clone();
             let checked = match rule {
@@ -233,6 +237,7 @@ impl Panel<'_> {
         if self.primitive.anchor == PrimitiveAnchor::Centre {
             return;
         }
+
         if let Some(reversed) = feature_fields::reverse_row(
             ui,
             feature_fields::REVERSE_DIRECTION,

@@ -107,6 +107,7 @@ impl Outlines {
                         log::error!("working out an outline panicked");
                         Outcome::Crashed
                     });
+
                 if sender.send(outcome).is_ok() {
                     wake();
                 }
@@ -116,6 +117,7 @@ impl Outlines {
             log::warn!("could not start working out an outline: {error}");
             return Err(ProjectionError::OutlineCrashed { name: request.name });
         }
+
         self.running = Some(Running {
             request,
             revision,
@@ -145,12 +147,15 @@ impl Outlines {
         Some(match outcome {
             Outcome::Cancelled => OutlineFinished::Cancelled,
             Outcome::Crashed => OutlineFinished::Refused(ProjectionError::OutlineCrashed { name }),
+
             Outcome::Unclear(error) => {
                 OutlineFinished::Refused(projecting::outline_unclear(&name, &error))
             }
+
             Outcome::Worked(_) if running.revision != revision => {
                 OutlineFinished::Refused(ProjectionError::OutlineOutdated { name })
             }
+
             Outcome::Worked(pieces) => OutlineFinished::Worked {
                 request: running.request,
                 pieces,
@@ -217,6 +222,7 @@ pub fn activity(
             .show(ui);
         ui.ctx().request_repaint_after(PROGRESS_REFRESH);
     }
+
     if cancel {
         actions.push(Action::CancelOutline);
     }

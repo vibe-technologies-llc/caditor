@@ -112,7 +112,9 @@ impl ModelScaleError {
                  in inches."
                     .to_owned()
             }
+
             Self::CentreNotUsable => "Choose the origin or another point.".to_owned(),
+
             Self::TooLong { name } => {
                 format!("Shorten the expressions of {name}, or scale only plain values.")
             }
@@ -179,9 +181,11 @@ impl Document {
         if !factor.is_finite() || factor <= 0.0 {
             return Err(ModelScaleError::FactorNotPositive(factor));
         }
+
         if !(MIN_SCALE_FACTOR..=MAX_SCALE_FACTOR).contains(&factor) {
             return Err(ModelScaleError::FactorOutOfRange(factor));
         }
+
         if factor == 1.0 {
             return Err(ModelScaleError::FactorIsOne);
         }
@@ -209,6 +213,7 @@ impl Document {
         let mut edits = placed.edits;
 
         edits.extend(rescaler.parameters(self)?);
+
         for feature in self.features() {
             let changed = match &feature.kind {
                 FeatureKind::Sketch(sketch) => rescaler.sketch(feature, sketch)?,
@@ -220,8 +225,10 @@ impl Document {
                 (FeatureKind::Sketch(_), false) => rescaler.summary.sketches += 1,
                 (_, false) => rescaler.summary.features += 1,
             }
+
             edits.extend(changed);
         }
+
         edits.extend(rescaler.views(self));
         edits.extend(rescaler.drawings(self)?);
         edits.extend(rescaler.configurations(self)?);
@@ -298,6 +305,7 @@ impl Rescaler {
 
             let rewritten = match self.values {
                 ScaledValues::AndParameters => true,
+
                 ScaledValues::Plain => {
                     parameter.owner.is_some()
                         && power != 0
@@ -308,6 +316,7 @@ impl Rescaler {
             if !rewritten {
                 continue;
             }
+
             if power != 0 {
                 self.scaled.insert(id, power);
             }
@@ -317,6 +326,7 @@ impl Rescaler {
             if let Ok(value) = expression.evaluate(&|used| self.new_value(used)) {
                 self.new.insert(id, value);
             }
+
             if expression != parameter.expression {
                 self.summary.parameters += 1;
                 edits.push(Edit::SetParameterExpression { id, expression });
@@ -333,6 +343,7 @@ impl Rescaler {
             if table.active == Some(row.id) {
                 continue;
             }
+
             for (value, setting) in &mut row.settings {
                 let (ConfiguredValue::Parameter(id), Setting::Expression(expression)) =
                     (value, &mut *setting)
@@ -347,6 +358,7 @@ impl Rescaler {
 
                 let rewritten = match self.values {
                     ScaledValues::AndParameters => true,
+
                     ScaledValues::Plain => {
                         parameter.owner.is_some()
                             && power != 0
@@ -359,6 +371,7 @@ impl Rescaler {
                 }
 
                 let scaled = self.rewritten(expression, power, &parameter.name)?;
+
                 if scaled != *expression {
                     *expression = scaled;
                     changed = true;
@@ -399,6 +412,7 @@ impl Rescaler {
                 exact = exact.inlining(id, &unscaled).map_err(|_| too_long(name))?;
             }
         }
+
         if power != 0 {
             exact = exact.times_number(self.times(power));
         }
@@ -481,6 +495,7 @@ impl Rescaler {
                 attachment: definition.attachment.clone(),
             });
         }
+
         for (entity, held) in sketch.entities() {
             let scaled = match held {
                 Entity::Point(point) => Entity::Point(*point * self.factor),
@@ -512,6 +527,7 @@ impl Rescaler {
                 },
                 Entity::Line { .. } | Entity::Arc { .. } | Entity::Spline { .. } => continue,
             };
+
             if scaled != *held {
                 edits.push(Edit::SetSketchEntity {
                     feature: id,
@@ -520,10 +536,12 @@ impl Rescaler {
                 });
             }
         }
+
         for (text, held) in sketch.texts() {
             let mut scaled = held.clone();
 
             self.length(&mut scaled.height, &feature.name)?;
+
             if scaled != *held {
                 edits.push(Edit::SetSketchText {
                     feature: id,
@@ -532,6 +550,7 @@ impl Rescaler {
                 });
             }
         }
+
         for (gear, held) in sketch.gears() {
             let mut scaled = held.clone();
 
@@ -539,6 +558,7 @@ impl Rescaler {
             self.length(&mut scaled.root_fillet, &feature.name)?;
             self.length(&mut scaled.bore, &feature.name)?;
             self.length(&mut scaled.backlash, &feature.name)?;
+
             if scaled != *held {
                 edits.push(Edit::SetSketchGear {
                     feature: id,
@@ -547,6 +567,7 @@ impl Rescaler {
                 });
             }
         }
+
         for (constraint, held) in sketch.constraints() {
             let label = sketch
                 .label_offset(constraint)
@@ -569,12 +590,14 @@ impl Rescaler {
                 });
                 continue;
             }
+
             if let Some(value) = held.dimension()
                 && held.dimension_kind() == Some(Dimension::LENGTH)
             {
                 let mut scaled = value.clone();
 
                 self.length(&mut scaled, &feature.name)?;
+
                 if scaled != *value {
                     edits.push(Edit::SetDimension {
                         feature: id,
@@ -583,6 +606,7 @@ impl Rescaler {
                     });
                 }
             }
+
             if label.is_some() {
                 edits.push(Edit::SetSketchLabel {
                     feature: id,
@@ -591,6 +615,7 @@ impl Rescaler {
                 });
             }
         }
+
         for (entity, source) in &definition.projections {
             let scaled = match source {
                 ProjectionSource::DatumPlane { datum, reach } => ProjectionSource::DatumPlane {
@@ -606,6 +631,7 @@ impl Rescaler {
                     plane: *plane,
                     reach: reach * self.factor,
                 },
+
                 ProjectionSource::PrincipalPlane { plane, reach } => {
                     match self.datums.planes.get(plane) {
                         Some(datum) => ProjectionSource::DatumPlane {
@@ -618,6 +644,7 @@ impl Rescaler {
                         },
                     }
                 }
+
                 ProjectionSource::DatumAxis { datum, reach } => ProjectionSource::DatumAxis {
                     datum: *datum,
                     reach: reach * self.factor,
@@ -627,6 +654,7 @@ impl Rescaler {
                     axis: *axis,
                     reach: reach * self.factor,
                 },
+
                 ProjectionSource::PrincipalAxis { axis, reach } => {
                     match self.datums.axes.get(axis) {
                         Some(datum) => ProjectionSource::DatumAxis {
@@ -639,6 +667,7 @@ impl Rescaler {
                         },
                     }
                 }
+
                 ProjectionSource::Origin => match self.datums.origin {
                     Some(datum) => ProjectionSource::DatumPoint { datum },
                     None => continue,
@@ -670,64 +699,82 @@ impl Rescaler {
                 match &mut extrude.extent {
                     ExtrudeExtent::Symmetric { distance } => self.length(distance, name)?,
                     ExtrudeExtent::OneSide { end, .. } => self.end(end, name)?,
+
                     ExtrudeExtent::TwoSides { forward, backward } => {
                         self.end(forward, name)?;
                         self.end(backward, name)?;
                     }
                 }
+
                 self.start(&mut extrude.start, name)?;
+
                 if let Some(wall) = &mut extrude.wall {
                     self.length(&mut wall.thickness, name)?;
                 }
             }
+
             FeatureKind::Solid(SolidFeature::Revolve(revolve)) => {
                 self.start(&mut revolve.start, name)?;
+
                 if let Some(wall) = &mut revolve.wall {
                     self.length(&mut wall.thickness, name)?;
                 }
             }
+
             FeatureKind::Solid(SolidFeature::Sweep(_)) | FeatureKind::Loft(_) => {}
+
             FeatureKind::Pipe(pipe) => {
                 for length in pipe.expressions_mut() {
                     self.length(length, name)?;
                 }
             }
+
             FeatureKind::Coil(coil) => {
                 for length in coil.lengths_mut() {
                     self.length(length, name)?;
                 }
             }
+
             FeatureKind::Helix(helix) => {
                 for length in helix.lengths_mut() {
                     self.length(length, name)?;
                 }
             }
+
             FeatureKind::Rib(rib) => self.length(&mut rib.thickness, name)?,
+
             FeatureKind::Blend(blend) => {
                 self.length(&mut blend.size, name)?;
+
                 if let ChamferForm::TwoDistances { second } = &mut blend.form {
                     self.length(second, name)?;
                 }
             }
+
             FeatureKind::Shell(shell) => {
                 for thickness in shell.expressions_mut() {
                     self.length(thickness, name)?;
                 }
             }
+
             FeatureKind::OffsetFace(offset) => self.length(&mut offset.distance, name)?,
             FeatureKind::Emboss(emboss) => self.length(&mut emboss.depth, name)?,
             FeatureKind::MoveFace(moving) => self.length(&mut moving.distance, name)?,
+
             FeatureKind::Mate(mate) => {
                 for distance in mate.lengths_mut() {
                     self.length(distance, name)?;
                 }
             }
+
             FeatureKind::Thread(thread) => {
                 if let ThreadLength::Depth(depth) = &mut thread.length {
                     self.length(depth, name)?;
                 }
+
                 self.summary.threads.push(name.to_owned());
             }
+
             FeatureKind::Primitive(primitive) => {
                 let rules = primitive.shape.rules();
 
@@ -747,15 +794,18 @@ impl Rescaler {
                             self.shift.dot(plane.y_axis()),
                         ]
                     }
+
                     PlaneReference::Principal(_)
                     | PlaneReference::Datum(_)
                     | PlaneReference::Face(_)
                     | PlaneReference::Frame { .. } => [0.0; 2],
                 };
+
                 for (at, shift) in primitive.at.iter_mut().zip(shifts) {
                     self.placed(at, shift, name)?;
                 }
             }
+
             FeatureKind::ReferenceImage(image) => {
                 self.length(image.size.expression_mut(), name)?;
 
@@ -769,12 +819,15 @@ impl Rescaler {
                             self.shift.dot(plane.y_axis()),
                         ]
                     }
+
                     ImagePlane::Reference(_) | ImagePlane::Sketch(_) => [0.0; 2],
                 };
+
                 for (at, shift) in image.at.iter_mut().zip(shifts) {
                     self.placed(at, shift, name)?;
                 }
             }
+
             FeatureKind::Move(movement) => {
                 let turned_about_origin =
                     matches!(movement.about, TurnCentre::Origin) && movement.frame.is_none();
@@ -787,62 +840,77 @@ impl Rescaler {
                 } else {
                     Vector3::ZERO
                 };
+
                 for axis in MoveAxis::ALL {
                     let along = *axis.of(&shift.to_array());
 
                     self.placed(axis.of_mut(&mut movement.offset), along, name)?;
                 }
             }
+
             FeatureKind::Scale(scale) => {
                 let shift = match scale.frame {
                     Some(_) => Vector3::ZERO,
                     None => self.shift,
                 };
+
                 for axis in MoveAxis::ALL {
                     let along = *axis.of(&shift.to_array());
 
                     self.placed(axis.of_mut(&mut scale.center), along, name)?;
                 }
             }
+
             FeatureKind::Hole(hole) => {
                 let before = hole.clone();
 
                 self.length(&mut hole.diameter, name)?;
                 self.lengths(hole.depth.expressions_mut(), name)?;
+
                 match &mut hole.style {
                     HoleStyle::Plain => {}
+
                     HoleStyle::Counterbore { diameter, depth } => {
                         self.lengths([diameter, depth], name)?;
                     }
+
                     HoleStyle::Countersink { diameter, .. } => self.length(diameter, name)?,
+
                     HoleStyle::Stepped(steps) => {
                         for step in steps {
                             self.lengths([&mut step.diameter, &mut step.depth], name)?;
                         }
                     }
                 }
+
                 if let HoleShape::Slot { length, .. } = &mut hole.shape {
                     self.length(length, name)?;
                 }
+
                 if let Some(depth) = &mut hole.thread.depth {
                     self.length(depth, name)?;
                 }
+
                 if hole.standard.is_some() && hole.diameter != before.diameter {
                     hole.standard = None;
                     self.summary.cleared_standards.push(name.to_owned());
                 }
             }
+
             FeatureKind::Pattern(pattern) => match &mut pattern.kind {
                 PatternKind::Linear { first, second } => {
                     self.length(&mut first.spacing, name)?;
+
                     if let Some(second) = second {
                         self.length(&mut second.spacing, name)?;
                     }
                 }
+
                 PatternKind::Curve(curve) => self.length(&mut curve.spacing, name)?,
                 PatternKind::Circular(_) | PatternKind::Points(_) => {}
             },
             FeatureKind::Datum(datum) => self.datum(datum, name)?,
+
             FeatureKind::Import(import) => {
                 let shift = match import.placement.frame {
                     Some(_) => Vector3::ZERO,
@@ -867,6 +935,7 @@ impl Rescaler {
                     *scale = normalized(multiplied, name)?;
                 }
             }
+
             FeatureKind::Sketch(_)
             | FeatureKind::Combine(_)
             | FeatureKind::Mirror(_)
@@ -878,6 +947,7 @@ impl Rescaler {
             | FeatureKind::Remove(_)
             | FeatureKind::Measurement(_) => {}
         }
+
         self.retarget(&mut kind);
         Ok(if kind == feature.kind {
             Vec::new()
@@ -922,13 +992,16 @@ impl Rescaler {
                         };
                         0.0
                     }
+
                     (PlaneReference::Principal(principal), None, None) => {
                         self.shift.dot(principal.plane().normal())
                     }
+
                     _ => 0.0,
                 };
                 self.placed(&mut plane.offset, shift, name)
             }
+
             Datum::Point(point) => {
                 let shift = match point.base {
                     PointReference::Origin => self.shift,
@@ -942,6 +1015,7 @@ impl Rescaler {
                 }
                 Ok(())
             }
+
             Datum::PlaneThrough(PlaneThrough::SquareToCurve(station))
             | Datum::PointBy(PointBy::Along(station)) => self.length(&mut station.distance, name),
             Datum::PlaneThrough(_) | Datum::Axis(_) | Datum::PointBy(_) | Datum::Frame(_) => Ok(()),
@@ -980,20 +1054,24 @@ impl Rescaler {
 
                 match &mut section.extent {
                     SectionExtent::Full => {}
+
                     SectionExtent::Half(half) => {
                         if let AxisPlace::At(at) = &mut half.through {
                             *at = *at * self.factor + half.axis.across(shift);
                             changed = true;
                         }
                     }
+
                     SectionExtent::Stepped(steps) => {
                         let moved = step_axis.map_or(0.0, |axis| axis.across(shift));
 
                         for step in steps {
                             step.at = step.at * self.factor + moved;
                         }
+
                         changed = true;
                     }
+
                     SectionExtent::Aligned(aligned) => {
                         if let AxisPlace::At(at) = &mut aligned.through {
                             *at = *at * self.factor
@@ -1019,9 +1097,11 @@ impl Rescaler {
                     DrawnView::Standard(standard) => {
                         self.view_shift(id, DetailParent::Standard(*standard), sections)
                     }
+
                     DrawnView::Section(letter) => {
                         self.view_shift(id, DetailParent::Section(*letter), sections)
                     }
+
                     DrawnView::Detail(_) => Point2::ZERO,
                     DrawnView::Auxiliary(letter) => self.auxiliary_shift(id, *letter),
                 };
@@ -1055,6 +1135,7 @@ impl Rescaler {
                 dimension.place = dimension.place * self.factor + measured_shift(dimension.view);
                 changed = true;
             }
+
             for set in &mut drawing.dimension_sets {
                 set.place = set.place * self.factor + measured_shift(set.view);
                 changed = true;
@@ -1184,9 +1265,11 @@ fn literal_unit(expression: &Expression) -> Option<Option<Unit>> {
 fn holds(geometry: PrincipalGeometry, centre: Point3) -> bool {
     match geometry {
         PrincipalGeometry::Origin => centre.length() <= CENTRE_TOLERANCE,
+
         PrincipalGeometry::Axis(axis) => {
             centre.cross(axis.direction()).length() <= CENTRE_TOLERANCE
         }
+
         PrincipalGeometry::Plane(plane) => {
             centre.dot(plane.plane().normal()).abs() <= CENTRE_TOLERANCE
         }
@@ -1312,6 +1395,7 @@ fn placed_datums(
         );
 
         datums.origin = Some(origin);
+
         if framed {
             datums.frame = Some(placing.insert(
                 SCALED_FRAME,
@@ -1322,6 +1406,7 @@ fn placed_datums(
             ));
         }
     }
+
     for plane in projected_planes {
         let id = placing.insert(
             &format!("{}, scaled", plane.name()),
@@ -1334,6 +1419,7 @@ fn placed_datums(
 
         datums.planes.insert(plane, id);
     }
+
     if let Some(frame) = datums.frame {
         for axis in projected_axes {
             let id = placing.insert(
@@ -1374,16 +1460,19 @@ impl Anchored<'_> {
                     *reference = PlaneReference::Frame { frame, plane };
                 }
             }
+
             (Self::Axis(reference), Some(frame), _) => {
                 if let AxisReference::Principal(axis) = *reference {
                     *reference = AxisReference::Frame { frame, axis };
                 }
             }
+
             (Self::Point(reference), _, Some(origin)) => {
                 if matches!(reference, PointReference::Origin) {
                     *reference = PointReference::Datum(origin);
                 }
             }
+
             (Self::Plane(_) | Self::Axis(_), None, _) | (Self::Point(_), _, None) => {}
         }
     }
@@ -1415,18 +1504,21 @@ fn mate_anchored(mate: &mut Mate) -> Vec<Anchored<'_>> {
     match &mut mate.pair {
         MatePair::Faces(faces) => vec![Anchored::Plane(&mut faces.target)],
         MatePair::Axes(axes) => axis_pair(axes),
+
         MatePair::FaceAxis(both) => {
             let FaceAxisMate { faces, axes } = &mut **both;
             std::iter::once(Anchored::Plane(&mut faces.target))
                 .chain(axis_pair(axes))
                 .collect()
         }
+
         MatePair::Angle(angle) => match &mut angle.sides {
             AngleSides::Faces(faces) => vec![Anchored::Plane(&mut faces.target)],
             AngleSides::Axes(axes) => axis_pair(axes),
         },
         MatePair::Tangent(pair) => vec![Anchored::Plane(&mut pair.target)],
         MatePair::FaceOnRound(_) => Vec::new(),
+
         MatePair::Point(mated) => {
             let PointMate { point, target } = &mut **mated;
             let target = match target {
@@ -1451,44 +1543,57 @@ fn datum_anchored(datum: &mut Datum) -> Vec<Anchored<'_>> {
         Datum::Frame(frame) => vec![Anchored::Point(&mut frame.origin)],
         Datum::PlaneThrough(through) => match through {
             PlaneThrough::Points(points) => points.iter_mut().map(Anchored::Point).collect(),
+
             PlaneThrough::Midway(first, second) => {
                 vec![Anchored::Plane(first), Anchored::Plane(second)]
             }
+
             PlaneThrough::AxisAndPoint(axis, point) | PlaneThrough::NormalTo(axis, point) => {
                 vec![Anchored::Axis(axis), Anchored::Point(point)]
             }
+
             PlaneThrough::Tangent(tangent) | PlaneThrough::TangentAt(tangent) => {
                 vec![Anchored::Point(&mut tangent.toward)]
             }
+
             PlaneThrough::Lines(first, second) => {
                 vec![Anchored::Axis(first), Anchored::Axis(second)]
             }
+
             PlaneThrough::SquareToCurve(_) => Vec::new(),
         },
         Datum::Axis(axis) => match axis {
             DatumAxis::Along(along) => vec![Anchored::Axis(along)],
+
             DatumAxis::Intersection(first, second) => {
                 vec![Anchored::Plane(first), Anchored::Plane(second)]
             }
+
             DatumAxis::Points(first, second) => {
                 vec![Anchored::Point(first), Anchored::Point(second)]
             }
+
             DatumAxis::NormalTo(plane, point) => {
                 vec![Anchored::Plane(plane), Anchored::Point(point)]
             }
+
             DatumAxis::SquareToFace(tangent) => vec![Anchored::Point(&mut tangent.toward)],
         },
         Datum::PointBy(by) => match by {
             PointBy::LinesCross(first, second) => {
                 vec![Anchored::Axis(first), Anchored::Axis(second)]
             }
+
             PointBy::AxisAndPlane(axis, plane) => {
                 vec![Anchored::Axis(axis), Anchored::Plane(plane)]
             }
+
             PointBy::ThreePlanes(planes) => planes.iter_mut().map(Anchored::Plane).collect(),
+
             PointBy::Midway(first, second) => {
                 vec![Anchored::Point(first), Anchored::Point(second)]
             }
+
             PointBy::Along(_) | PointBy::EdgeMiddle { .. } | PointBy::FaceCentre { .. } => {
                 Vec::new()
             }
@@ -1555,12 +1660,14 @@ fn anchored(kind: &mut FeatureKind) -> Vec<Anchored<'_>> {
             ImagePlane::Sketch(_) => Vec::new(),
         },
         FeatureKind::Coil(coil) => vec![Anchored::Axis(&mut coil.axis)],
+
         FeatureKind::Helix(helix) => {
             let mut anchored = vec![Anchored::Axis(&mut helix.axis)];
 
             anchored.extend(helix.start_point.iter_mut().map(Anchored::Point));
             anchored
         }
+
         FeatureKind::MoveFace(moving) => moving.axis.iter_mut().map(Anchored::Axis).collect(),
         FeatureKind::Move(movement) => match &mut movement.about {
             TurnCentre::Axis(turn) => vec![Anchored::Axis(&mut turn.axis)],
@@ -1569,9 +1676,11 @@ fn anchored(kind: &mut FeatureKind) -> Vec<Anchored<'_>> {
         FeatureKind::Mate(mate) => mate_anchored(mate),
         FeatureKind::Mirror(mirror) => vec![Anchored::Plane(&mut mirror.plane)],
         FeatureKind::Draft(draft) => vec![Anchored::Plane(&mut draft.neutral)],
+
         FeatureKind::ReplaceFace(replace) => {
             replace.target.iter_mut().map(Anchored::Plane).collect()
         }
+
         FeatureKind::Split(split) => split
             .along
             .plane_mut()
@@ -1588,6 +1697,7 @@ fn anchored(kind: &mut FeatureKind) -> Vec<Anchored<'_>> {
             PatternKind::Circular(circular) => {
                 circular.axis.iter_mut().map(Anchored::Axis).collect()
             }
+
             PatternKind::Points(points) => vec![Anchored::Point(&mut points.base)],
             PatternKind::Linear { .. } | PatternKind::Curve(_) => Vec::new(),
         },
@@ -1641,6 +1751,7 @@ fn displaced_geometry(kind: &FeatureKind, centre: Point3, used: bool) -> Vec<Pri
             .values()
             .filter_map(projected_geometry)
             .collect(),
+
         _ => {
             let mut copy = kind.clone();
             anchored(&mut copy)
@@ -1656,11 +1767,13 @@ fn displaced_geometry(kind: &FeatureKind, centre: Point3, used: bool) -> Vec<Pri
             displaced.push(geometry);
         }
     }
+
     if let Some(plane) = offset_from_principal(kind)
         && used
         && !holds(PrincipalGeometry::Origin, centre)
     {
         let geometry = PrincipalGeometry::Plane(plane);
+
         if !displaced.contains(&geometry) {
             displaced.push(geometry);
         }

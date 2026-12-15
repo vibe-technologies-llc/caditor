@@ -662,6 +662,7 @@ fn an_ellipse_crossing_another_is_cut_where_they_cross() {
     let pieces = sketch.trim_pieces(ellipse).unwrap();
 
     assert_eq!(pieces.len(), 4);
+
     for piece in &pieces {
         for cut in [piece.start, piece.end].into_iter().flatten() {
             let local = cut.position - AWAY;

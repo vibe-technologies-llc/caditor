@@ -156,6 +156,7 @@ pub(crate) fn share_picture(record: &mut FeatureKindRecord, written: &mut BTreeS
     let FeatureKindRecord::ReferenceImage(image) = record else {
         return;
     };
+
     if !written.insert(image.picture.clone()) {
         image.data = None;
     }
@@ -172,9 +173,11 @@ pub(crate) fn restore_reference_image(
         Lenient::Read(ImagePlaneRecord::Sketch(sketch)) => {
             Some(ImagePlane::Sketch(FeatureId::from_raw(*sketch)))
         }
+
         Lenient::Read(ImagePlaneRecord::Plane(plane)) => {
             restore_plane_reference(plane).map(ImagePlane::Reference)
         }
+
         Lenient::Unreadable(_) => None,
     };
     let plane = plane.unwrap_or_else(|| {
@@ -188,6 +191,7 @@ pub(crate) fn restore_reference_image(
         Lenient::Read(ImageSizeRecord::Width(width)) => {
             ImageSize::Width(restore_value(width, "width", "100 mm", name, issues))
         }
+
         Lenient::Read(ImageSizeRecord::Calibrated { from, to, distance }) => {
             let spot = |[across, up]: [f64; 2]| ImageSpot::new(across, up).settled();
             ImageSize::Calibrated(Calibration {
@@ -202,6 +206,7 @@ pub(crate) fn restore_reference_image(
                 ),
             })
         }
+
         Lenient::Unreadable(_) => {
             issues.push(format!(
                 "The size of “{name}” could not be read, so it is 100 mm wide."
@@ -247,6 +252,7 @@ fn restore_picture(
     let recorded = PictureDigest::from_hex(&record.picture);
     let read = match &record.data {
         Some(PictureField::Kept(picture)) => Some(Arc::clone(picture)),
+
         Some(field @ PictureField::Read(_)) => {
             let [width, height] = record.pixels;
             field
@@ -254,11 +260,13 @@ fn restore_picture(
                 .and_then(|bytes| Picture::new(bytes, PixelSize { width, height }).ok())
                 .map(Arc::new)
         }
+
         None => recorded.and_then(|digest| pictures.by_digest.get(&digest).cloned()),
     };
     match read {
         Some(picture) => {
             pictures.keep(&picture);
+
             if let Some(digest) = recorded
                 && digest != picture.digest()
             {
@@ -266,6 +274,7 @@ fn restore_picture(
             }
             picture
         }
+
         None => {
             issues.push(match &record.data {
                 Some(_) => format!(

@@ -177,6 +177,7 @@ pub(crate) fn rib_tools(input: &RibInput<'_>) -> Result<Vec<Solid>, RibError> {
             .collect();
 
         let tools = chain_tools(input, &frame, chain, &obstacles)?;
+
         if let Some(slot) = built.get_mut(index) {
             *slot = Some(tools);
         }
@@ -336,6 +337,7 @@ fn paired(links: &[Option<[usize; 2]>], outward: &[Vector2]) -> Vec<Option<usize
                     *entry = Some(partner);
                 }
             }
+
             open.retain(|slot| *slot != one && *slot != other);
         }
     }
@@ -434,6 +436,7 @@ fn build_order(attached: &[BTreeSet<usize>]) -> Vec<usize> {
         if let Some(slot) = done.get_mut(next) {
             *slot = true;
         }
+
         order.push(next);
     }
     order
@@ -468,6 +471,7 @@ pub(crate) fn thickness_stand(
             let sample = samples(&chain.curves).into_iter().next()?;
             (plane.to_world(sample.point), plane.normal())
         }
+
         RibDirection::Square => (
             plane.to_world(chain.start.point),
             in_plane(plane, walk_left(&chain.start)),
@@ -587,6 +591,7 @@ fn chain_tools(
     if kept.is_empty() {
         return Err(RibError::Inside { entities });
     }
+
     for escape in &escapes {
         if let Escape::Flank { low, high } = escape {
             let outside = kept.iter().any(|lump| {
@@ -597,11 +602,13 @@ fn chain_tools(
                     })
                 })
             });
+
             if outside {
                 return Err(RibError::RunsPastFlank { entities });
             }
         }
     }
+
     for lump in &kept {
         let origins: Vec<(FaceName, Option<FaceOrigin>)> = lump
             .faces()
@@ -614,6 +621,7 @@ fn chain_tools(
         {
             return Err(RibError::MeetsNothing { entities });
         }
+
         for escape in &escapes {
             escaped(escape, &origins, &entities)?;
         }
@@ -636,6 +644,7 @@ fn escaped(
             }
             Ok(())
         }
+
         Escape::Depth { far } => {
             if origins.iter().any(|(_, origin)| *origin == Some(*far)) {
                 return Err(RibError::RunsPastDepth {
@@ -644,7 +653,9 @@ fn escaped(
             }
             Ok(())
         }
+
         Escape::Flank { .. } => Ok(()),
+
         Escape::Perimeter => {
             let past = origins.iter().any(|(_, origin)| {
                 matches!(origin, Some(FaceOrigin::Side { entity, .. }) if PERIMETER_ENTITIES.contains(entity))
@@ -673,6 +684,7 @@ fn carried_to(curves: &mut Vec<ProfileCurve>, end: &End, run: u64, to: Point2) -
         ProfileShape::Line { start, end } if curve.entity == entity => {
             Some(if at_end { end } else { start })
         }
+
         _ => None,
     });
 
@@ -713,6 +725,7 @@ fn arc_end_moved(curves: &mut [ProfileCurve], end: &End, point: Point2) -> Optio
         ProfileShape::Arc { start, end, .. } if curve.entity == entity => {
             Some(if at_end { end } else { start })
         }
+
         _ => None,
     })?;
 
@@ -825,6 +838,7 @@ fn web_slab(input: &RibInput<'_>, frame: &Frame, chain: &RibChain) -> Result<Sla
         RibSide::Symmetric => {
             wall_regions(&extended, thickness, WallSide::Centred).map_err(RibError::Wall)?
         }
+
         RibSide::OneSide | RibSide::OtherSide => {
             let left = walk_left(&chain.start);
             let aim = if input.side == RibSide::OneSide {
@@ -990,6 +1004,7 @@ fn flanked_slab(input: &RibInput<'_>, frame: &Frame, chain: &RibChain) -> Result
             rolled = rolled_chain(input, chain, slab_middle(input))?;
             &rolled
         }
+
         RibEnds::Straight => chain,
     };
     let bounds = frame.bounds.union(chain.bounds.expanded(frame.margin));
@@ -1060,6 +1075,7 @@ fn rib_slab(
             (input.side != RibSide::OtherSide).then_some((FRONT_FLANK, high, high + rise)),
             (input.side != RibSide::OneSide).then_some((BACK_FLANK, low, low - rise)),
         ];
+
         for (mark, from, to) in flanks.into_iter().flatten() {
             let flank_regions = rim_closed(&curves, &rim, mark, crosses)?;
             let flank = extrude_flared(
@@ -1118,6 +1134,7 @@ pub(crate) fn facing_body(
             let sample = samples(&chain.curves).into_iter().next()?;
             (plane.to_world(sample.point), plane.normal())
         }
+
         RibDirection::Parallel => {
             let chord = (chain.finish.point - chain.start.point).try_normalize()?;
             let left = Vector2::new(-chord.y, chord.x);

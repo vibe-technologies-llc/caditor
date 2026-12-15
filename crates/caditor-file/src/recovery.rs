@@ -76,6 +76,7 @@ fn inspect_as(journal: &Path, unreadable: Unreadable) -> io::Result<Inspection> 
 
     let contents = match decode_journal_with(&bytes, model_as_last_saved) {
         Ok(contents) => contents,
+
         Err(error) => {
             log::warn!("{} cannot be recovered: {error}", journal.display());
             return match unreadable {
@@ -101,6 +102,7 @@ fn inspect_as(journal: &Path, unreadable: Unreadable) -> io::Result<Inspection> 
     if writer.is_ended_here() && unapplied == 0 && (unchanged() || already_saved()) {
         return remove_locked(&file, journal);
     }
+
     if !writer.is_ended_here() {
         log::info!(
             "{} was written by {writer:?}, so it is left for the user to decide",
@@ -153,6 +155,7 @@ pub(crate) fn left_for_its_writer(journal: &Path) -> bool {
     match read {
         Ok(_) => !may_set_aside(&prefix),
         Err(error) if error.kind() == io::ErrorKind::NotFound => false,
+
         Err(error) => {
             log::warn!("could not read who wrote {}: {error}", journal.display());
             true
@@ -201,6 +204,7 @@ pub fn scan(recovery_dir: Option<&Path>, recent: &[PathBuf]) -> Vec<Recovered> {
     let marked = recovery_dir.map(marked_journals).unwrap_or_default();
 
     prune_set_aside(recovery_dir, recent);
+
     if let Some(dir) = recovery_dir {
         sweep_orphaned_temporaries(dir);
     }
@@ -217,13 +221,16 @@ pub fn scan(recovery_dir: Option<&Path>, recent: &[PathBuf]) -> Vec<Recovered> {
         .iter()
         .filter_map(|journal| match inspect(journal) {
             Ok(Inspection::Recoverable(recovered)) => Some(*recovered),
+
             Ok(Inspection::Removed) => {
                 if let Some(dir) = recovery_dir {
                     unmark_journal(journal, dir);
                 }
                 None
             }
+
             Ok(Inspection::InUse | Inspection::Damaged | Inspection::SetAside(_)) => None,
+
             Err(error) => {
                 log::warn!("could not inspect {}: {error}", journal.display());
                 None
@@ -283,6 +290,7 @@ fn set_aside_in(dir: &Path, prefix: Option<&[u8]>) -> Vec<SetAside> {
 
 fn prune_set_aside(recovery_dir: Option<&Path>, recent: &[PathBuf]) {
     let now = paths::now_seconds();
+
     for set_aside in set_aside_places(recovery_dir, recent) {
         if now.saturating_sub(set_aside.at) <= paths::SET_ASIDE_KEPT_SECONDS {
             continue;
@@ -311,6 +319,7 @@ pub(crate) fn mark_journal(journal: &Path, recovery_dir: &Path) -> io::Result<()
     if marker.exists() {
         return Ok(());
     }
+
     fs::create_dir_all(recovery_dir)?;
     write_atomically(&marker, &os::path_bytes(journal.as_os_str()))
 }
@@ -347,12 +356,14 @@ fn marked_journals(recovery_dir: &Path) -> Vec<PathBuf> {
                 && paths::journal_marker(&journal, recovery_dir) == marker;
             match fs::symlink_metadata(&journal) {
                 Ok(_) if usable => Some(journal),
+
                 Err(error) if error.kind() == io::ErrorKind::NotFound => {
                     if let Err(error) = fs::remove_file(&marker) {
                         log::warn!("could not remove {}: {error}", marker.display());
                     }
                     None
                 }
+
                 Ok(_) | Err(_) => None,
             }
         })
@@ -386,11 +397,14 @@ pub fn journal_for_keeping(
         match inspect_as(&journal, Unreadable::SetAside) {
             Ok(Inspection::Recoverable(mut recovered)) => {
                 recovered.file = Some(file.to_path_buf());
+
                 if recovered.writer.is_ended_here() {
                     return FileJournal::Recoverable(recovered);
                 }
+
                 from_elsewhere.get_or_insert(recovered);
             }
+
             Ok(Inspection::InUse) => return FileJournal::InUse,
             Ok(Inspection::SetAside(kept)) => set_aside.push(kept),
             Ok(Inspection::Damaged) => {}
@@ -398,9 +412,11 @@ pub fn journal_for_keeping(
             Err(error) => log::warn!("could not inspect {}: {error}", journal.display()),
         }
     }
+
     if let Some(recovered) = from_elsewhere {
         return FileJournal::Recoverable(recovered);
     }
+
     if !set_aside.is_empty() {
         return FileJournal::SetAside(set_aside);
     }
@@ -429,7 +445,9 @@ fn readable_set_aside(
                 recovered.file = Some(file.to_path_buf());
                 Some(recovered)
             }
+
             Ok(_) => None,
+
             Err(error) => {
                 log::warn!("could not inspect {}: {error}", set_aside.path.display());
                 None
@@ -458,10 +476,12 @@ fn set_aside_locked(file: &File, journal: &Path) -> io::Result<Inspection> {
     match location(file, journal)? {
         Location::Gone => Ok(Inspection::Removed),
         Location::Replaced => Ok(Inspection::InUse),
+
         Location::Here => {
             let kept = paths::unreadable_journal(journal);
 
             fs::rename(journal, &kept)?;
+
             if let Err(error) = sync_parent(&kept) {
                 log::warn!("could not sync the folder of {}: {error}", kept.display());
             }
@@ -504,6 +524,7 @@ fn remove_locked(file: &File, journal: &Path) -> io::Result<Inspection> {
     match location(file, journal)? {
         Location::Gone => Ok(Inspection::Removed),
         Location::Replaced => Ok(Inspection::InUse),
+
         Location::Here => {
             fs::remove_file(journal)?;
             Ok(Inspection::Removed)

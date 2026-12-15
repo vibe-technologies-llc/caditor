@@ -422,6 +422,7 @@ fn an_edge_middle_and_stations_run_on_across_an_edge_split_without_a_gap() {
             "{before:?} became {after:?}"
         );
     }
+
     leaves_its_references(&split, middle, &document);
 }
 
@@ -499,6 +500,7 @@ fn found_lengths(evaluation: &Evaluation, resolved: &SetResolution) -> Vec<f64> 
                 let edge = evaluation.body(*body).unwrap().edge(*edge).unwrap();
                 edge.curve().length(edge.interval())
             }
+
             SetItem::Face { .. } => panic!("an edge set finds edges"),
         })
         .collect();

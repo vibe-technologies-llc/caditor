@@ -117,9 +117,11 @@ pub fn edit(document: &Document, feature: FeatureId, helix: Helix) -> Option<Tra
 
         owned.push((caption.to_owned(), expression));
     }
+
     if !flat {
         owned.push((coil_panel::TAPER.to_owned(), &helix.taper));
     }
+
     if !helix.pitch_table.is_empty() {
         for (index, row) in helix.pitch_table.iter().enumerate() {
             owned.push((format!("Row {} at turn", index + 1), &row.turns));
@@ -128,11 +130,13 @@ pub fn edit(document: &Document, feature: FeatureId, helix: Helix) -> Option<Tra
     } else if let Some(last) = &helix.final_pitch {
         owned.push((helix_panel::FINAL_PITCH.to_owned(), last));
     }
+
     if !flat && let Some(ends) = &helix.ends {
         owned.push((helix_panel::END_TURNS.to_owned(), &ends.turns));
         owned.push((helix_panel::END_PITCH.to_owned(), &ends.pitch));
         owned.push((helix_panel::END_CHANGE.to_owned(), &ends.change));
     }
+
     if helix.start_point.is_none() {
         owned.push((helix_panel::START_ANGLE.to_owned(), &helix.start));
     }

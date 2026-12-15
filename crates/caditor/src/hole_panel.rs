@@ -128,6 +128,7 @@ fn sizing_label(sizing: HoleSizing) -> &'static str {
 fn sizing_hover(sizing: HoleSizing) -> &'static str {
     match sizing {
         HoleSizing::Typed => "Every hole takes the typed diameter, whatever the circle drawn",
+
         HoleSizing::Circles | HoleSizing::CirclesAndHeads => {
             "Each hole at a circle takes that circle's diameter"
         }
@@ -238,9 +239,11 @@ impl Panel<'_> {
 
         self.actions.extend(chosen);
         self.pitch_row(ui, standard);
+
         if let Some(note) = insert_note(standard, self.model.units()) {
             feature_fields::description_row(ui, &note);
         }
+
         if let Some(thread) = standard.thread() {
             let note = if self.hole.is_modelled_thread() {
                 format!(
@@ -256,6 +259,7 @@ impl Panel<'_> {
 
             feature_fields::description_row(ui, &note);
         }
+
         self.thread_rows(ui);
     }
 
@@ -279,6 +283,7 @@ impl Panel<'_> {
         let chosen = feature_fields::segmented_row(ui, THREAD_FORM, &self.feature.name, forms);
 
         self.actions.extend(chosen);
+
         if self.hole.is_modelled_thread() && self.model.threads_shown_cosmetic() {
             feature_fields::description_row(ui, thread_panel::SHOWN_COSMETIC);
         }
@@ -370,6 +375,7 @@ impl Panel<'_> {
         let chosen = feature_fields::segmented_row(ui, THREAD_LENGTH, &self.feature.name, segments);
 
         self.actions.extend(chosen);
+
         if let Some(depth) = &depth {
             self.length_row(
                 ui,
@@ -547,18 +553,22 @@ impl Panel<'_> {
         let chosen = feature_fields::segmented_row(ui, "Sized by", &self.feature.name, segments);
 
         self.actions.extend(chosen);
+
         match self.hole.sizing {
             HoleSizing::Typed => return,
             HoleSizing::Circles => feature_fields::description_row(ui, SIZED_BY_CIRCLES_NOTE),
+
             HoleSizing::CirclesAndHeads => {
                 feature_fields::description_row(ui, SCALED_BY_CIRCLES_NOTE);
             }
         }
+
         if self.hole.style == HoleStyle::Plain {
             return;
         }
 
         let scaled = self.hole.sizing == HoleSizing::CirclesAndHeads;
+
         if let Some(scale) = feature_fields::reverse_row(ui, SCALE_HEADS, scaled) {
             let sizing = if scale {
                 HoleSizing::CirclesAndHeads
@@ -646,6 +656,7 @@ impl Panel<'_> {
             let applied = matches!(action, Action::Apply(_));
 
             self.actions.push(action);
+
             if applied {
                 feature_fields::stop_picking_if_for(
                     ui.ctx(),
@@ -654,6 +665,7 @@ impl Panel<'_> {
                 );
             }
         }
+
         ui.end_row();
     }
 
@@ -702,6 +714,7 @@ impl Panel<'_> {
             );
             self.actions.extend(actions);
         }
+
         if !self.hole.depth.takes_offset() {
             return;
         }
@@ -756,6 +769,7 @@ impl Panel<'_> {
             self.actions
                 .push(feature_fields::applied(&self.feature.name, change));
         }
+
         if let HoleBottom::DrillPoint(angle) = &self.hole.bottom {
             self.length_row(
                 ui,
@@ -863,6 +877,7 @@ impl Panel<'_> {
 
         ui.vertical(|ui| {
             ui.add(Label::new(text).wrap());
+
             if lone.is_some() {
                 let picker = Picker {
                     feature: id,
@@ -879,6 +894,7 @@ impl Panel<'_> {
 
                 feature_fields::reference_picker(ui, self.model, picker, self.actions);
             }
+
             if placement.is_some() {
                 self.add_hole_button(ui);
             }
@@ -889,6 +905,7 @@ impl Panel<'_> {
             return;
         };
         let several = placement.holes.len() > 1;
+
         for (index, placed) in placement.holes.iter().enumerate() {
             self.hole_rows(ui, index + 1, several, placed);
         }
@@ -916,15 +933,19 @@ impl Panel<'_> {
                     hole_placement::removed(document, id, self.hole, placed.point),
                 ));
             }
+
             ui.end_row();
         }
+
         match &placed.anchor {
             Anchor::Free => self.position_rows(ui, placed),
+
             Anchor::Edges(edges) => {
                 for distance in edges {
                     self.edge_rows(ui, number, distance);
                 }
             }
+
             Anchor::At(source) => {
                 widgets::caption(ui, CONCENTRIC_WITH);
 
@@ -937,8 +958,10 @@ impl Panel<'_> {
                         hole_placement::unpinned(document, id, self.hole, placed.point),
                     ));
                 }
+
                 ui.end_row();
             }
+
             Anchor::Concentric(held) => {
                 widgets::caption(ui, CONCENTRIC_WITH);
 
@@ -949,6 +972,7 @@ impl Panel<'_> {
                 if widgets::removable_row(ui, RichText::new(words), &hover) {
                     self.release(held.constraint);
                 }
+
                 ui.end_row();
             }
         }
@@ -969,6 +993,7 @@ impl Panel<'_> {
                     MEASURE_HOVER,
                 );
             }
+
             self.anchor_button(
                 ui,
                 Slot::HoleConcentric(placed.point),
@@ -1012,14 +1037,17 @@ impl Panel<'_> {
         match offered {
             Ok(transaction) => {
                 let button = widgets::small_button(ui, icons::USE_SELECTED, selected);
+
                 if ui.add(button).on_hover_text(hover).clicked() {
                     self.actions.push(Action::Apply(transaction));
                 }
             }
+
             Err(_) => {
                 let picking = Picking::new(id, slot);
                 let button = widgets::small_button(ui, icons::CHOOSE_IN_VIEW, choose);
                 let prompt = reference_picking::prompt(self.model, picking);
+
                 if ui.add(button).on_hover_text(prompt).clicked() {
                     self.actions
                         .push(Action::Editing(EditingCommand::Pick(picking)));
@@ -1033,6 +1061,7 @@ impl Panel<'_> {
         let id = self.id();
         let unit = model.length_unit();
         let solved = hole_placement::solved_point(model, self.hole.sketch, placed);
+
         for (index, caption) in feature_fields::POSITION_CAPTIONS.into_iter().enumerate() {
             let along = if index == 0 { solved.x } else { solved.y };
             let expression = match placed.along.get(index).and_then(Option::as_ref) {
@@ -1076,6 +1105,7 @@ impl Panel<'_> {
         if widgets::removable_row(ui, RichText::new(words), &hover) {
             self.release(distance.held.constraint);
         }
+
         ui.end_row();
 
         let constraint = distance.held.constraint;
@@ -1101,8 +1131,10 @@ impl Panel<'_> {
     fn add_hole_button(&mut self, ui: &mut Ui) {
         let id = self.id();
         let adding = (id, Slot::HoleAdd);
+
         if !feature_fields::choosing_prompt(ui, self.model, adding, STOP_ADDING, self.actions) {
             let add = widgets::small_button(ui, icons::ADD, ADD_HOLE);
+
             if ui.add(add).on_hover_text(ADD_HOLE_HOVER).clicked() {
                 self.actions
                     .push(Action::Editing(EditingCommand::Pick(Picking::new(
@@ -1123,11 +1155,13 @@ impl Panel<'_> {
                 ui.label(name);
 
                 let button = widgets::small_button(ui, icons::EDIT, EDIT_SKETCH);
+
                 if ui.add(button).on_hover_text(EDIT_SKETCH_HOVER).clicked() {
                     self.actions
                         .push(Action::Editing(EditingCommand::Enter(sketch)));
                 }
             }
+
             None => feature_fields::missing(ui, feature_fields::MISSING_SKETCH),
         });
         ui.end_row();
@@ -1172,6 +1206,7 @@ impl Panel<'_> {
                 (true, step_diameter_caption(index), &step.diameter),
                 (false, step_depth_caption(index), &step.depth),
             ];
+
             for (diameter, caption, shown) in rows {
                 let quantity = Quantity {
                     feature: self.id(),
@@ -1202,6 +1237,7 @@ impl Panel<'_> {
                 self.actions.extend(drafting.into_actions(self.id()));
             }
         }
+
         ui.label("");
 
         let mut change = None;
@@ -1225,6 +1261,7 @@ impl Panel<'_> {
                 .split_last()
                 .map(|(_, above)| above.to_vec())
                 .filter(|above| !above.is_empty());
+
             if ui
                 .add_enabled(fewer.is_some(), remove)
                 .on_disabled_hover_text("A stepped hole keeps at least one step")
@@ -1235,6 +1272,7 @@ impl Panel<'_> {
             }
         });
         ui.end_row();
+
         if let Some(change) = change {
             self.actions
                 .push(feature_fields::applied(&self.feature.name, change));
@@ -1245,6 +1283,7 @@ impl Panel<'_> {
         match self.hole.style.clone() {
             HoleStyle::Plain => {}
             HoleStyle::Stepped(steps) => self.step_rows(ui, &steps),
+
             HoleStyle::Counterbore { diameter, depth } => {
                 self.length_row(
                     ui,
@@ -1286,6 +1325,7 @@ impl Panel<'_> {
                     },
                 );
             }
+
             HoleStyle::Countersink { diameter, angle } => {
                 self.length_row(
                     ui,
@@ -1378,9 +1418,11 @@ pub fn show(
         panel.sketch_row(ui);
         panel.placement_rows(ui);
         panel.size_row(ui);
+
         if let Some(standard) = hole.standard {
             panel.fit_row(ui, standard);
         }
+
         panel.sizing_row(ui);
         panel.style_row(ui);
         panel.length_row(
@@ -1401,6 +1443,7 @@ pub fn show(
         panel.style_rows(ui);
         panel.slot_rows(ui);
         panel.depth_row(ui);
+
         if let HoleDepth::Blind(depth) = &hole.depth {
             panel.length_row(
                 ui,
@@ -1417,8 +1460,10 @@ pub fn show(
                 },
             );
         }
+
         panel.end_rows(ui);
         panel.bottom_rows(ui);
+
         if let Some(reversed) = feature_fields::reverse_row(ui, REVERSE_DIRECTION, hole.reversed) {
             let flipped = Hole {
                 reversed,
@@ -1430,6 +1475,7 @@ pub fn show(
                 panel.change(flipped),
             ));
         }
+
         panel.body_row(ui);
     });
 }

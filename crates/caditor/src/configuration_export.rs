@@ -97,6 +97,7 @@ fn file_for(path: &Path, label: &str, finish: &impl Fn(PathBuf) -> PathBuf) -> P
     if !file.is_empty() {
         file.push(" ");
     }
+
     file.push(label);
     finish(path.with_file_name(file))
 }
@@ -172,6 +173,7 @@ fn planned(
                 copy += 1;
                 file = file_for(path, &format!("{label} ({copy})"), finish);
             }
+
             taken.insert(folded(&file));
             ConfigurationFile {
                 id,
@@ -242,6 +244,7 @@ impl ConfigurationJob {
             if matches!(exported, Err(ExportError::Cancelled)) {
                 return Err(ExportError::Cancelled);
             }
+
             outcomes.push(ConfigurationExported {
                 name,
                 path,
@@ -269,11 +272,13 @@ pub fn listed(items: &[String]) -> String {
 pub fn finished(result: Result<Vec<ConfigurationExported>, ExportError>) -> Notice {
     let outcomes = match result {
         Ok(outcomes) => outcomes,
+
         Err(ExportError::Cancelled) => {
             return Notice::info(
                 "The export was cancelled; the configurations already written were kept.",
             );
         }
+
         Err(error) => {
             return Notice::failure(format!("Could not export the configurations: {error}."));
         }
@@ -295,6 +300,7 @@ pub fn finished(result: Result<Vec<ConfigurationExported>, ExportError>) -> Noti
                         count(outcome.failed, "feature", "features")
                     ));
                 }
+
                 if !exported.left_out.is_empty() {
                     let reasons: Vec<String> =
                         exported.left_out.iter().map(ToString::to_string).collect();
@@ -307,6 +313,7 @@ pub fn finished(result: Result<Vec<ConfigurationExported>, ExportError>) -> Noti
                     ));
                 }
             }
+
             Err(error) => problems.push(format!("“{}” was not exported: {error}", outcome.name)),
         }
     }

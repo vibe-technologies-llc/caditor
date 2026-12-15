@@ -86,6 +86,7 @@ impl Overlay {
             log::warn!("screen readers are unavailable: the window was shown too early");
             return;
         }
+
         self.state.init_accesskit(event_loop, window, proxy);
     }
 
@@ -95,9 +96,11 @@ impl Overlay {
                 self.screen_reader = ScreenReader::Listening;
                 self.screen_reader.follow(&self.context);
             }
+
             accesskit_winit::WindowEvent::ActionRequested(request) => {
                 self.state.on_accesskit_action_request(request);
             }
+
             accesskit_winit::WindowEvent::AccessibilityDeactivated => {
                 self.screen_reader = ScreenReader::Absent;
                 self.screen_reader.follow(&self.context);
@@ -206,6 +209,7 @@ impl Overlay {
         if renderer.generation() != self.generation {
             self.follow_new_device(renderer);
         }
+
         for (id, deltas) in ui.textures.set.drain() {
             for delta in deltas {
                 self.textures.apply(id, &delta);
@@ -263,10 +267,12 @@ impl Overlay {
         self.renderer = egui_renderer(renderer);
         self.state
             .set_max_texture_side(largest_texture_side(renderer));
+
         for (id, delta) in self.textures.whole() {
             self.renderer
                 .update_texture(renderer.device(), renderer.queue(), id, &delta);
         }
+
         self.generation = renderer.generation();
     }
 }
@@ -295,6 +301,7 @@ impl TextureMirror {
             None => {
                 self.images.insert(id, (Arc::clone(patch), delta.options));
             }
+
             Some(position) => {
                 if let Some((image, options)) = self.images.get_mut(&id) {
                     paste(Arc::make_mut(image), patch, position);
@@ -327,6 +334,7 @@ fn paste(image: &mut ColorImage, patch: &ColorImage, [left, top]: [usize; 2]) {
     }
 
     let columns = patch_width.min(width.saturating_sub(left));
+
     for (row, source) in patch.pixels().chunks(patch_width).enumerate() {
         let start = (top + row) * width + left;
         let (Some(target), Some(source)) = (

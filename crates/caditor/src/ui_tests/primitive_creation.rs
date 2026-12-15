@@ -106,6 +106,7 @@ fn activating_the_new_cylinder_s_highlighted_face_selects_it_and_stops_choosing_
         if harness.workspace.viewport.keyboard_highlight() == Some(top) {
             break;
         }
+
         harness.key(Key::N, Modifiers::NONE);
         harness.frame();
     }

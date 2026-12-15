@@ -31,8 +31,10 @@ impl FaceKey {
         let mut digest = Digest::new(BOUNDARY_KEY);
 
         digest.count(loops.len());
+
         for points in loops {
             digest.count(points.len());
+
             for point in points {
                 digest.u64(point.uv.x.to_bits());
                 digest.u64(point.uv.y.to_bits());
@@ -58,6 +60,7 @@ fn relabelling(earlier: &[u32], later: &[u32]) -> Option<BTreeMap<u32, u32>> {
     for (earlier, later) in earlier.iter().zip(later) {
         let onto = *forward.entry(*earlier).or_insert(*later);
         let from = *backward.entry(*later).or_insert(*earlier);
+
         if onto != *later || from != *earlier {
             return None;
         }
@@ -224,6 +227,7 @@ impl DisplayMesh {
                 if (*slot as usize) < created {
                     continue;
                 }
+
                 if *slot as usize != created {
                     return None;
                 }
@@ -231,6 +235,7 @@ impl DisplayMesh {
                 let vertex = self.mesh.vertices.get(*corner as usize)?;
                 let position = match relabelling.get(&vertex.position) {
                     Some(position) => PatchPosition::Boundary(*position),
+
                     None => {
                         let first = *first_interior.get_or_insert(vertex.position);
                         let expected = u32::try_from(patch.interior.len()).ok()?;
@@ -251,6 +256,7 @@ impl DisplayMesh {
                     })
                     .ok()?;
             }
+
             patch.triangles.push(local);
         }
         Some(patch)

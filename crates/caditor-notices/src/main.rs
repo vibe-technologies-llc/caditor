@@ -66,6 +66,7 @@ fn run() -> Result<(), NoticesError> {
 fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
+
         Err(error) => {
             eprintln!("caditor-notices: {error}");
             ExitCode::FAILURE

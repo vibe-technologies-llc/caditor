@@ -73,6 +73,7 @@ impl Aim {
             Outcome::Trim(Ok(piece)) if piece.is_whole() => {
                 format!("Delete {curve}, which nothing crosses")
             }
+
             Outcome::Trim(Ok(piece)) => {
                 let cutters: Vec<String> = piece
                     .cutters()
@@ -81,6 +82,7 @@ impl Aim {
                     .collect();
                 format!("Trim {curve} back to {}", cutters.join(" and "))
             }
+
             Outcome::Extend(Ok(extension)) => format!(
                 "Extend {curve} to {}",
                 sketch.entity_label(extension.target)
@@ -148,6 +150,7 @@ impl Trimming {
         if let (Some(path), Some(pointer)) = (&mut self.path, pointer) {
             path.follow(sketch, pointer.sketch);
         }
+
         self.hover = pointer
             .and_then(|pointer| curve_under(sketch, screen, pointer))
             .map(|(curve, near)| Aim::of(sketch, tool, curve, near));
@@ -237,15 +240,18 @@ impl Trimming {
         let pieces = path.crossed;
         let label = match pieces.as_slice() {
             [] => return Ok(None),
+
             [piece] => {
                 let sketch = working(model, feature).ok_or(SketchGone)?;
                 format!("Trim {}", sketch.entity_label(piece.curve))
             }
+
             pieces => format!("Trim {}", count(pieces.len(), "piece", "pieces")),
         };
         reshape(model, feature, label, |sketch| {
             for piece in &pieces {
                 let middle = piece.middle();
+
                 if let Some(curve) = carrier(sketch, piece.curve, middle) {
                     sketch
                         .trim(curve, middle)
@@ -287,6 +293,7 @@ impl Trimming {
                 .collect();
             return preview;
         }
+
         match self.aim().map(|aim| &aim.outcome) {
             Some(Outcome::Trim(Ok(piece))) => {
                 preview.removed.push(piece.faceted(faceting));
@@ -296,10 +303,12 @@ impl Trimming {
                     .map(|cut| cut.position)
                     .collect();
             }
+
             Some(Outcome::Extend(Ok(extension))) => {
                 preview.curves.push(extension.faceted(faceting));
                 preview.snap = Some(extension.to);
             }
+
             _ => {}
         }
         preview
@@ -361,6 +370,7 @@ impl TrimPath {
         if from == to {
             return;
         }
+
         if self
             .trail
             .last()
@@ -385,6 +395,7 @@ impl TrimPath {
             .collect();
 
         crossings.sort_by(|a, b| a.0.total_cmp(&b.0));
+
         for (_, curve, point) in crossings {
             if let Ok(piece) = sketch.trim_piece(curve, point)
                 && !self.crossed.contains(&piece)
@@ -492,6 +503,7 @@ pub fn working(model: &Model, feature: FeatureId) -> Option<Sketch> {
         let same = definition
             .entity(id)
             .is_some_and(|defined| defined != entity && defined.same_structure(entity));
+
         if same {
             let _ = working.replace_entity(id, entity.clone());
         }

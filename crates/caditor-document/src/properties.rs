@@ -57,6 +57,7 @@ impl ModelProperty {
             Self::Title | Self::PartNumber | Self::Revision | Self::Author | Self::Organisation => {
                 MAX_PROPERTY_CHARS
             }
+
             Self::Description => MAX_DESCRIPTION_CHARS,
             Self::Notes => MAX_MODEL_NOTES_CHARS,
         }

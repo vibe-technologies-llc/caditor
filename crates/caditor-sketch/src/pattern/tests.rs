@@ -130,6 +130,7 @@ fn rectangle(sketch: &mut Sketch, corner: Point2, width: f64, height: f64) -> Ou
             .add_constraint(Constraint::Coincident(end, start))
             .unwrap();
     }
+
     sketch
         .add_constraint(Constraint::Horizontal(bottom))
         .unwrap();
@@ -317,6 +318,7 @@ fn a_spacing_naming_a_parameter_moves_every_copy_when_the_parameter_changes() {
 
     let wider = solve_with(&sketch, 12.5).geometry;
     let home = wider.point(point).unwrap();
+
     for (copy, steps) in copies.iter().zip([1.0, 2.0, 3.0]) {
         assert_near(
             wider.point(*copy).unwrap(),
@@ -1014,6 +1016,7 @@ fn a_row_along_a_line_runs_its_way_and_turns_with_it() {
     let home = solved.geometry.point(point).unwrap();
 
     assert_clean(&solved);
+
     for (copy, steps) in copies.iter().zip([1.0, 2.0]) {
         let offset = solved.geometry.point(*copy).unwrap() - home;
 
@@ -1110,6 +1113,7 @@ fn a_symmetric_row_repeats_on_both_sides_of_the_original() {
             "{expected}"
         );
     }
+
     assert_clean(&solved);
 
     assert_eq!(solved.solution.degrees_of_freedom(), free);
@@ -1183,6 +1187,7 @@ fn a_symmetric_circular_pattern_turns_both_ways_from_the_original() {
             "{expected}"
         );
     }
+
     assert_clean(&solved);
 
     assert_eq!(solved.solution.degrees_of_freedom(), free);
@@ -1277,6 +1282,7 @@ fn three_directions_repeat_every_combination_of_steps_tied_as_a_tree_from_the_or
     assert_clean(&solved);
 
     assert_eq!(solved.solution.degrees_of_freedom(), free);
+
     for (copy, (x, y)) in copies.iter().zip([
         (10.0, 0.0),
         (0.0, 7.0),

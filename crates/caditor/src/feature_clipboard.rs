@@ -48,9 +48,11 @@ pub fn commands(
                     described(targets)
                 ))));
             }
+
             Err(error) => actions.push(Action::Inform(Notice::warning(error.to_string()))),
         }
     }
+
     follow_finished_paste(model, state);
 
     let pastable = match editing.active() {
@@ -58,6 +60,7 @@ pub fn commands(
         None if model.is_pasting() => Err(STILL_PASTING),
         None => Ok(()),
     };
+
     if commands.invoke(Command::PasteFeatures, &pastable) {
         match commands.pasted() {
             Pasted::Unread => commands.ask_for_paste(Command::PasteFeatures),
@@ -91,6 +94,7 @@ fn copied_text(model: &Model, targets: &[&Feature]) -> Result<String, CopyError>
 fn paste(model: &Model, text: &str, state: &mut PanelState, actions: &mut Vec<Action>) {
     let copied = match caditor_file::read_features_clipboard(text, &clipboard::source(model)) {
         Ok(copied) => copied,
+
         Err(error) => {
             actions.push(Action::Inform(Notice::warning(format!(
                 "Nothing was pasted: {error}."
@@ -121,10 +125,12 @@ fn paste(model: &Model, text: &str, state: &mut PanelState, actions: &mut Vec<Ac
         } => {
             choose_pasted(&pasted, state);
             actions.push(Action::Apply(transaction));
+
             if let Some(notice) = notice {
                 actions.push(Action::Inform(notice));
             }
         }
+
         Planned::Refused(notice) => actions.push(Action::Inform(notice)),
     }
 }
@@ -133,6 +139,7 @@ fn choose_pasted(pasted: &[FeatureId], state: &mut PanelState) {
     if let Some(first) = pasted.first() {
         state.reveal(*first);
     }
+
     state.choose_all(pasted);
 }
 
@@ -144,6 +151,7 @@ fn follow_finished_paste(model: &Model, state: &mut PanelState) {
     if state.paste_shown >= finished.serial {
         return;
     }
+
     state.paste_shown = finished.serial;
     choose_pasted(&finished.features, state);
 }
@@ -169,6 +177,7 @@ pub fn activity(
             .show(ui);
         ui.ctx().request_repaint_after(PROGRESS_REFRESH);
     }
+
     if cancel {
         actions.push(Action::CancelPaste);
     }

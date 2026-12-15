@@ -84,6 +84,7 @@ pub fn read(target: Option<&str>) -> Result<Metadata, NoticesError> {
     let mut command = Command::new(cargo);
 
     command.args(["metadata", "--format-version", "1", "--locked"]);
+
     if let Some(target) = target {
         command.args(["--filter-platform", target]);
     }

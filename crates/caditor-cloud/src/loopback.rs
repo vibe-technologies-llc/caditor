@@ -41,6 +41,7 @@ impl Listener {
             if bound.is_ok() {
                 break;
             }
+
             bound = Self::bind_both(port);
         }
         bound
@@ -62,10 +63,12 @@ impl Listener {
         match TcpListener::bind(SocketAddr::from((Ipv6Addr::LOCALHOST, port))) {
             Ok(second) => sockets.push(second),
             Err(error) if is_held(&error) => return Err(unavailable(port)(error)),
+
             Err(error) => {
                 log::debug!("no IPv6 loopback to listen on ({error}); 127.0.0.1 alone answers");
             }
         }
+
         for socket in &sockets {
             socket.set_nonblocking(true).map_err(unavailable(port))?;
         }
@@ -109,14 +112,17 @@ impl Listener {
                 match connection.read() {
                     Reading::Waiting if now < connection.deadline => kept.push_back(connection),
                     Reading::Waiting | Reading::Closed => {}
+
                     Reading::Complete => {
                         busy = true;
+
                         if let Some(outcome) = connection.answer(state) {
                             return outcome;
                         }
                     }
                 }
             }
+
             open = kept;
 
             if !busy {
@@ -138,9 +144,11 @@ impl Listener {
                             );
                             continue;
                         }
+
                         if open.len() >= MAX_OPEN_CONNECTIONS {
                             open.pop_front();
                         }
+
                         open.push_back(Connection {
                             stream,
                             head: Vec::new(),
@@ -148,8 +156,10 @@ impl Listener {
                         });
                         accepted = true;
                     }
+
                     Err(error) if error.kind() == io::ErrorKind::WouldBlock => break,
                     Err(error) if is_passing(&error) => {}
+
                     Err(error) => {
                         return Err(Error::ListenerUnavailable {
                             port: self.port,
@@ -205,6 +215,7 @@ impl Connection {
             if self.head.windows(4).any(|window| window == b"\r\n\r\n") {
                 return Reading::Complete;
             }
+
             if self.head.len() > MAX_REQUEST_BYTES {
                 return Reading::Closed;
             }
@@ -214,9 +225,11 @@ impl Connection {
                     Some(bytes) => self.head.extend_from_slice(bytes),
                     None => return Reading::Closed,
                 },
+
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                     return Reading::Waiting;
                 }
+
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                 Err(_) => return Reading::Closed,
             }
@@ -229,14 +242,17 @@ impl Connection {
                 self.respond(404, NOT_FOUND);
                 None
             }
+
             Verdict::OtherSignIn => {
                 self.respond(404, OTHER_SIGN_IN);
                 None
             }
+
             Verdict::Declined => {
                 self.respond(200, DECLINED);
                 Some(Err(Error::SignInDeclined))
             }
+
             Verdict::Taken(callback) => {
                 self.respond(200, SIGNED_IN);
                 Some(Ok(callback))
@@ -260,6 +276,7 @@ impl Connection {
             .set_nonblocking(false)
             .and_then(|()| self.stream.set_write_timeout(Some(WRITE_PATIENCE)))
             .and_then(|()| self.stream.write_all(reply.as_bytes()));
+
         if let Err(error) = written {
             log::debug!("the browser went away before the sign-in page was sent: {error}");
         }

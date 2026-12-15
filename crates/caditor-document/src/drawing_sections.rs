@@ -110,6 +110,7 @@ fn resolved_steps(
                         step: number,
                         error,
                     },
+
                     OffsetTrouble::OutOfRange => {
                         DrawingViewError::StepOffsetOutOfRange { step: number }
                     }
@@ -268,9 +269,11 @@ impl SectionView {
             .map(|attached| attached.plane)
             .map_err(|trouble| match trouble {
                 FaceTrouble::BodyMissing => DrawingViewError::SectionBodyMissing,
+
                 FaceTrouble::BodyNotBuilt { name } => {
                     DrawingViewError::SectionBodyNotBuilt { name }
                 }
+
                 FaceTrouble::Attachment { name, error } => match error {
                     AttachmentError::Missing => DrawingViewError::SectionFaceLost { name },
                     AttachmentError::Ambiguous => DrawingViewError::SectionFaceAmbiguous { name },
@@ -334,6 +337,7 @@ pub fn cutting_plane(
         ResolvedPlace::Centre => {
             bodies_centre(solids).map_or(0.0, |centre| (centre - base).dot(axis))
         }
+
         ResolvedPlace::Offset(offset) => offset,
     };
     Plane::new(base + axis * position, look)
@@ -447,6 +451,7 @@ fn symmetry_of(
     };
     let at = match half.through {
         AxisPlace::At(at) => at,
+
         AxisPlace::Centre => {
             bodies_centre(solids).map_or(0.0, |centre| half.axis.across(frame.to_local(centre)))
         }
@@ -565,6 +570,7 @@ fn steps_of(
         low = step.at;
         current = beyond;
     }
+
     runs.push(Run {
         low,
         high: f64::INFINITY,
@@ -714,12 +720,14 @@ fn stair_solid(
                 at(from, run.drawn),
             ));
         }
+
         curves.push(ProfileCurve::line(
             plane_entity(index),
             at(from, run.drawn),
             at(to, run.drawn),
         ));
     }
+
     curves.push(ProfileCurve::line(
         STEP_ENDS[1],
         at(end, last.drawn),
@@ -776,6 +784,7 @@ fn arm_of(
     };
     let at = match aligned.through {
         AxisPlace::At(at) => at,
+
         AxisPlace::Centre => {
             bodies_centre(solids).map_or(0.0, |centre| across.across(frame.to_local(centre)))
         }
@@ -1041,6 +1050,7 @@ fn clipped_segment(
     if (to - from).abs() <= f64::EPSILON {
         return (from >= low && from <= high).then_some((start, end));
     }
+
     for bound in [low, high] {
         let at = share(bound);
         let entering = (bound == low) == (to > from);
@@ -1282,6 +1292,7 @@ fn sectioned(
                             .transformed(turn)
                             .map_err(DrawingViewError::ArmTurned)?,
                     ),
+
                     (Side::Cut, turn) => {
                         let tool = wedge_solid(solid, arm, wedge)?;
 
@@ -1297,6 +1308,7 @@ fn sectioned(
                     }
                 }
             }
+
             continue;
         }
 
@@ -1304,6 +1316,7 @@ fn sectioned(
             match stepped_side_of(solid, steps, cutting.normal()) {
                 StepSide::Removed => {}
                 StepSide::Whole => whole.push(*solid),
+
                 StepSide::Cut(reach, stair) => {
                     let tool = stair_solid(steps, &reach, &stair, cutting.normal())?;
 
@@ -1318,6 +1331,7 @@ fn sectioned(
                     }
                 }
             }
+
             continue;
         }
 
@@ -1327,10 +1341,12 @@ fn sectioned(
         };
         let kept = match (side, &symmetry) {
             (Side::Removed, _) => None,
+
             (Side::Whole, _) => {
                 whole.push(*solid);
                 None
             }
+
             (Side::Cut, Some(symmetry)) => cut_half(solid, &cutting, symmetry)?,
             (Side::Cut, None) => cut(solid, &cutting)?,
         };
@@ -1343,6 +1359,7 @@ fn sectioned(
             wedge: None,
         }));
     }
+
     if cut_solids.is_empty() {
         return Err(DrawingViewError::PlaneMisses);
     }
@@ -1359,11 +1376,13 @@ fn sectioned(
             .pieces
             .retain(|piece| !bounds_face(piece, &shown, is_symmetry_face));
     }
+
     if steps.is_some() {
         lines
             .pieces
             .retain(|piece| !bounds_face(piece, &shown, is_step_wall));
     }
+
     if arm.is_some() {
         lines
             .pieces
@@ -1392,8 +1411,10 @@ fn sectioned(
                     .unwrap_or(FRAC_PI_4),
             }),
         }
+
         previous = Some(body.body);
     }
+
     hatching.retain(|region| !region.edges.is_empty());
 
     lines.section = Some(SectionLines {
@@ -1471,6 +1492,7 @@ pub fn hatch_lines(region: &HatchRegion, placed: &PlacedView) -> Vec<(Point2, Po
         let height = step as f64 * spacing;
         let crossings = crossings_at(&edges, across, along, height);
         let (pairs, _) = crossings.as_chunks::<2>();
+
         for [from, to] in pairs {
             lines.push((
                 across * height + along * *from,

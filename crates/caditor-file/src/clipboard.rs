@@ -208,12 +208,14 @@ pub fn read_sketch_clipboard(
         match parameters.carry(&value, target, origin) {
             Ok(carried) => {
                 inlined += carried.inlined;
+
                 if carried.expression != value {
                     sketch
                         .set_dimension(id, carried.expression)
                         .map_err(ClipError::from)?;
                 }
             }
+
             Err(error) => {
                 sketch.remove_constraint(id).map_err(ClipError::from)?;
                 notes.push(format!("A dimension was left out because {error}."));
@@ -241,6 +243,7 @@ pub fn read_sketch_clipboard(
 
                 sketch.replace_text(id, carried).map_err(ClipError::from)?;
             }
+
             (Err(error), _) | (_, Err(error)) => {
                 sketch.remove_text(id).map_err(ClipError::from)?;
                 notes.push(format!("A text was left out because {error}."));
@@ -263,6 +266,7 @@ pub fn read_sketch_clipboard(
                     inlined += done.inlined;
                     *expression = done.expression;
                 }
+
                 Err(error) => {
                     failure = Some(error);
                     break;
@@ -273,6 +277,7 @@ pub fn read_sketch_clipboard(
             None => {
                 sketch.replace_gear(id, carried).map_err(ClipError::from)?;
             }
+
             Some(error) => {
                 sketch.remove_gear(id).map_err(ClipError::from)?;
                 notes.push(format!("A gear was left out because {error}."));
@@ -338,6 +343,7 @@ pub fn read_features_clipboard(
                 restored.suppressed = record.suppressed.contains(&read.id);
                 features.push(restored);
             }
+
             Lenient::Unreadable(value) => {
                 let unreadable = Unreadable(value);
 

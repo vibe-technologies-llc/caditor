@@ -196,9 +196,11 @@ impl LinearExtent {
         if !start.is_finite() || !end.is_finite() {
             return Err(SweepError::NonFinite);
         }
+
         if (end - start).abs() <= LINEAR_RESOLUTION {
             return Err(SweepError::ZeroLength);
         }
+
         if start.abs().max(end.abs()) > MAX_SIZE {
             return Err(SweepError::TooLong);
         }
@@ -223,20 +225,24 @@ impl LinearExtent {
     pub fn between(start: LinearBound, end: LinearBound) -> Result<Self, SweepError> {
         match (start, end) {
             (LinearBound::Offset(start), LinearBound::Offset(end)) => Self::new(start, end),
+
             _ => {
                 for bound in [start, end] {
                     match bound {
                         LinearBound::Offset(offset) if !offset.is_finite() => {
                             return Err(SweepError::NonFinite);
                         }
+
                         LinearBound::Offset(offset) if offset.abs() > MAX_SIZE => {
                             return Err(SweepError::TooLong);
                         }
+
                         LinearBound::Plane(plane)
                             if !plane.origin().is_finite() || !plane.normal().is_finite() =>
                         {
                             return Err(SweepError::NonFinite);
                         }
+
                         LinearBound::Offset(_) | LinearBound::Plane(_) => {}
                     }
                 }
@@ -271,6 +277,7 @@ impl AngularExtent {
         if sweep <= ANGULAR_RESOLUTION {
             return Err(SweepError::ZeroAngle);
         }
+
         if sweep > TAU + FULL_TURN_SLACK {
             return Err(SweepError::BeyondFullTurn);
         }

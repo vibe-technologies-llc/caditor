@@ -131,6 +131,7 @@ impl<'a> TextProperties<'a> {
             Some(declaration) if declaration.name.eq_ignore_ascii_case(SHORTHAND) => {
                 Longhand::Shorthand(shorthand(declaration.value))
             }
+
             Some(declaration) => Longhand::Value(Some(declaration.value)),
             None => Longhand::Value(property(name)),
         };
@@ -280,9 +281,11 @@ fn font_size(value: &str) -> Option<FontSize> {
     {
         return Some(FontSize::Pixels(*size));
     }
+
     if value.eq_ignore_ascii_case("larger") {
         return Some(FontSize::OfParent(SIZE_STEP));
     }
+
     if value.eq_ignore_ascii_case("smaller") {
         return Some(FontSize::OfParent(1.0 / SIZE_STEP));
     }
@@ -433,10 +436,12 @@ fn shorthand(value: &str) -> Option<Shorthand<'_>> {
             {
                 words.next();
                 after = at + next.len();
+
                 if next == "/" {
                     after = words.next().map_or(after, |(at, word)| at + word.len());
                 }
             }
+
             break (size, after);
         }
         if let Some(chosen) = italic(word) {
@@ -472,6 +477,7 @@ fn words(text: &str) -> Vec<(usize, &str)> {
                 words.push((from, text.get(from..at).unwrap_or_default()));
                 start = None;
             }
+
             (false, None) => start = Some(at),
             _ => {}
         }

@@ -1075,6 +1075,7 @@ fn a_hole_on_a_round_face_drills_square_into_it_where_it_is_clicked() {
             caditor_kernel::Surface::Cylinder(cylinder) if cylinder.radius() < 4.0 => {
                 Some(*cylinder.frame())
             }
+
             _ => None,
         })
         .expect("the hole has a bore");
@@ -1122,6 +1123,7 @@ fn a_hole_on_a_round_face_drills_square_into_it_where_it_is_clicked() {
             caditor_kernel::Surface::Cylinder(cylinder) if cylinder.radius() < 4.0 => {
                 Some(*cylinder.frame())
             }
+
             _ => None,
         })
         .expect("the dragged hole has a bore");
@@ -1332,6 +1334,7 @@ fn extruded(harness: &mut Harness, rectangles: &[(Point2, Point2)]) -> caditor_d
     for (min, max) in rectangles {
         super::rectangle(&mut sketch, *min, *max);
     }
+
     harness.add_sketch(sketch);
     harness.select([]);
     harness.click_tool("Extrude");
@@ -1364,6 +1367,7 @@ fn refusals_on_flat_faces(harness: &mut Harness) -> Vec<String> {
             .into_iter()
             .map(|(_, face)| Pickable::Face { body, face })
             .collect();
+
         for face in faces {
             harness.select([face]);
 
@@ -1379,6 +1383,7 @@ fn refusals_on_flat_faces(harness: &mut Harness) -> Vec<String> {
             if !matches!(start, crate::hole_tools::HoleStart::Face(_)) {
                 continue;
             }
+
             refusals.extend(
                 crate::hole_tools::create_actions(&harness.model, start)
                     .into_iter()
@@ -1419,6 +1424,7 @@ fn drill_end_face(harness: &mut Harness, body: caditor_document::FeatureId) -> b
     for action in crate::hole_tools::create_actions(&harness.model, start) {
         harness.perform(action);
     }
+
     harness.settle();
     harness.model.evaluation().failed_count() == 0 && harness.body_volume(body) < volume
 }
@@ -1640,6 +1646,7 @@ fn a_thin_flat_face_the_middle_search_misses_is_refused_as_too_thin_not_as_curve
     for (index, corner) in corners.iter().enumerate() {
         sketch.add_line(*corner, corners[(index + 1) % corners.len()]);
     }
+
     harness.add_sketch(sketch);
     harness.select([]);
     harness.click_tool("Extrude");

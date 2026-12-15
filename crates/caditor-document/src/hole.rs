@@ -99,9 +99,11 @@ impl HoleDepth {
     fn expressions(&self) -> Vec<&Expression> {
         match self {
             Self::Blind(depth) => vec![depth],
+
             Self::UpToNext { offset } | Self::UpToFace { offset, .. } => {
                 offset.as_deref().into_iter().collect()
             }
+
             Self::ThroughAll => Vec::new(),
         }
     }
@@ -109,9 +111,11 @@ impl HoleDepth {
     pub fn expressions_mut(&mut self) -> Vec<&mut Expression> {
         match self {
             Self::Blind(depth) => vec![depth],
+
             Self::UpToNext { offset } | Self::UpToFace { offset, .. } => {
                 offset.as_deref_mut().into_iter().collect()
             }
+
             Self::ThroughAll => Vec::new(),
         }
     }
@@ -233,12 +237,15 @@ impl Hole {
 
         expressions.extend(self.depth.expressions());
         expressions.extend(self.style.expressions());
+
         if let HoleShape::Slot { length, angle } = &self.shape {
             expressions.extend([length, angle]);
         }
+
         if let HoleBottom::DrillPoint(angle) = &self.bottom {
             expressions.push(angle);
         }
+
         expressions.extend(&self.thread.depth);
         expressions
     }
@@ -248,12 +255,15 @@ impl Hole {
 
         expressions.extend(self.depth.expressions_mut());
         expressions.extend(self.style.expressions_mut());
+
         if let HoleShape::Slot { length, angle } = &mut self.shape {
             expressions.extend([length, angle]);
         }
+
         if let HoleBottom::DrillPoint(angle) = &mut self.bottom {
             expressions.push(angle);
         }
+
         expressions.extend(&mut self.thread.depth);
         expressions
     }
@@ -402,9 +412,11 @@ impl HolePart {
         match self {
             Self::Wall => "wall",
             Self::Bottom => "bottom",
+
             Self::CounterboreWall | Self::CounterboreSide | Self::CounterboreOtherSide => {
                 "counterbore wall"
             }
+
             Self::CounterboreFloor => "counterbore floor",
             Self::Countersink => "countersink",
             Self::SlotSide | Self::SlotOtherSide => "slot side",
@@ -560,6 +572,7 @@ impl Context<'_> {
                 what: what.to_owned(),
             }));
         }
+
         if value > MAX_SIZE {
             return Err(Failure::from(FeatureError::too_big(
                 FixTarget::Feature(self.feature.id()),
@@ -671,6 +684,7 @@ impl Context<'_> {
             {
                 return Err(self.error(HoleCause::StepNotNarrower { number }));
             }
+
             if wide <= diameter {
                 return Err(self.error(HoleCause::StepNotWider {
                     number,
@@ -708,6 +722,7 @@ impl Context<'_> {
 
         let style = match &definition.style {
             HoleStyle::Plain => StyleValues::Plain,
+
             HoleStyle::Counterbore {
                 diameter: wide,
                 depth: shallow,
@@ -718,6 +733,7 @@ impl Context<'_> {
                 if wide <= diameter {
                     return Err(self.error(HoleCause::CounterboreNotWider { hole }));
                 }
+
                 if depth.is_some_and(|depth| shallow >= depth) {
                     return Err(self.error(HoleCause::CounterboreAsDeep));
                 }
@@ -726,7 +742,9 @@ impl Context<'_> {
                     floor: shallow,
                 }])
             }
+
             HoleStyle::Stepped(steps) => self.steps(steps, diameter, depth, head_scale, &hole)?,
+
             HoleStyle::Countersink {
                 diameter: wide,
                 angle,
@@ -737,6 +755,7 @@ impl Context<'_> {
                 if wide <= diameter {
                     return Err(self.error(HoleCause::CountersinkNotWider { hole }));
                 }
+
                 if angle <= 0.0 || angle > MAX_CONE_ANGLE {
                     return Err(self.error(HoleCause::CountersinkAngle));
                 }
@@ -755,6 +774,7 @@ impl Context<'_> {
         };
         let point_half_angle = match &definition.bottom {
             HoleBottom::Flat => None,
+
             HoleBottom::DrillPoint(angle) => {
                 let angle = self.value(angle, Dimension::ANGLE, "drill point angle")?;
 
@@ -767,10 +787,12 @@ impl Context<'_> {
 
         let slot = match &definition.shape {
             HoleShape::Round => None,
+
             HoleShape::Slot { length, angle } => {
                 if matches!(style, StyleValues::Countersink { .. }) {
                     return Err(self.error(HoleCause::SlotCountersunk));
                 }
+
                 if point_half_angle.is_some() {
                     return Err(self.error(HoleCause::SlotDrillPoint));
                 }
@@ -808,6 +830,7 @@ fn outline(values: &Values, depth: f64, base: u64) -> Vec<(Point2, u64)> {
 
     match &values.style {
         StyleValues::Plain => outline.push((Point2::new(radius, top), own(HolePart::Wall))),
+
         StyleValues::Stepped(steps) => {
             let mut above = top;
 
@@ -826,8 +849,10 @@ fn outline(values: &Values, depth: f64, base: u64) -> Vec<(Point2, u64)> {
                 ]);
                 above = -step.floor;
             }
+
             outline.push((Point2::new(radius, above), own(HolePart::Wall)));
         }
+
         StyleValues::Countersink {
             diameter: wide,
             half_angle,
@@ -846,6 +871,7 @@ fn outline(values: &Values, depth: f64, base: u64) -> Vec<(Point2, u64)> {
             ]);
         }
     }
+
     outline.extend(bore);
     outline
 }
@@ -1108,6 +1134,7 @@ impl Context<'_> {
                 at: at.to_owned(),
             }));
         }
+
         if depth > MAX_SIZE {
             return Err(self.error(HoleCause::EndTooFar {
                 end: name.to_owned(),
@@ -1138,6 +1165,7 @@ impl Context<'_> {
         };
         let found = match next_face(body, &plane, &footprint, false) {
             Ok(found) => found,
+
             Err(ReachError::Curved(_) | ReachError::SeveralFaces(_)) => {
                 return Ok(Next::Stops(Stop {
                     plane,
@@ -1145,6 +1173,7 @@ impl Context<'_> {
                     offset,
                 }));
             }
+
             Err(error) => {
                 return Err(match error {
                     ReachError::Cancelled(_) => Failure::Cancelled,
@@ -1208,6 +1237,7 @@ impl Context<'_> {
                 at: at.to_owned(),
                 body: body_name.to_owned(),
             }),
+
             StopError::Nothing | StopError::Tessellation(_) => {
                 log::warn!(
                     "{} could not stop at the next faces: {error}",
@@ -1215,6 +1245,7 @@ impl Context<'_> {
                 );
                 unbuilt()
             }
+
             StopError::Boolean(error) => {
                 let trouble = boolean_trouble(
                     self.inputs.document,
@@ -1238,6 +1269,7 @@ impl Context<'_> {
                 body: body_name.to_owned(),
             }));
         }
+
         if stop.offset == 0.0 {
             return Ok(stopped.solid);
         }
@@ -1304,6 +1336,7 @@ fn footprint(values: &Values, frame: &Plane) -> Option<(Vector3, Vec<Region>)> {
     let radius = values.diameter / 2.0;
     let along = match values.slot {
         None => frame.x_axis(),
+
         Some(slot) => {
             let (sin, cos) = slot.angle.sin_cos();
             frame.x_axis() * cos + frame.y_axis() * sin
@@ -1311,6 +1344,7 @@ fn footprint(values: &Values, frame: &Plane) -> Option<(Vector3, Vec<Region>)> {
     };
     let curves = match values.slot {
         None => vec![ProfileCurve::circle(0, Point2::ZERO, radius)],
+
         Some(slot) => {
             let half = slot.length / 2.0;
             let first = Point2::new(-half, -radius);
@@ -1424,6 +1458,7 @@ impl Context<'_> {
 
             let depth = match (&reach_kind, values.depth) {
                 (Reach::Blind, Some(depth)) => depth,
+
                 (Reach::Blind | Reach::ThroughAll, _) => {
                     reach(&body, centre, -up).ok_or_else(|| {
                         context.error(HoleCause::NothingBeyond {
@@ -1432,6 +1467,7 @@ impl Context<'_> {
                         })
                     })?
                 }
+
                 (Reach::UpToNext { offset }, _) => {
                     match context.up_to_next(original, &body_name, values, *offset, &drilled)? {
                         Next::Plane(depth, plane) => {
@@ -1442,6 +1478,7 @@ impl Context<'_> {
                             });
                             depth
                         }
+
                         Next::Stops(found) => {
                             stop = Some(found);
                             reach(original, centre, -up).ok_or_else(|| {
@@ -1453,6 +1490,7 @@ impl Context<'_> {
                         }
                     }
                 }
+
                 (
                     Reach::UpToFace {
                         plane,
@@ -1468,11 +1506,13 @@ impl Context<'_> {
                 }
             };
             let base = point.raw().wrapping_mul(PARTS);
+
             for drill in drills(context, values, &frame, centre, up, depth, base)? {
                 let drill = match &stop {
                     Some(stop) => {
                         context.stopped(&drill, original, &body_name, stop, depth, &at)?
                     }
+
                     None => drill,
                 };
                 let drill = match landing {
@@ -1488,6 +1528,7 @@ impl Context<'_> {
                                 at: sketch.entity_label(point),
                                 body: body_name.clone(),
                             }),
+
                             other => {
                                 log::warn!("{} could not drill: {other}", feature.name);
 
@@ -1515,6 +1556,7 @@ impl Context<'_> {
                         body: body_name.clone(),
                     }));
                 }
+
                 body = cut;
                 tools.push(drill);
             }
@@ -1555,6 +1597,7 @@ pub(crate) fn evaluate(
             definition.sketch,
         ));
     }
+
     if centres.len() > MAX_HOLES {
         return Err(context.error_at(
             HoleCause::TooManyCentres {
@@ -1755,27 +1798,37 @@ impl HoleCause {
                 "Step {number} is not narrower than step {} above it.",
                 number - 1
             ),
+
             Self::StepNotWider { number, hole } => {
                 format!("Step {number} is not wider than {hole}.")
             }
+
             Self::StepsAsDeep => "The steps together are as deep as the whole hole.".to_owned(),
+
             Self::CounterboreNotWider { hole } => {
                 format!("The counterbore is not wider than {hole}.")
             }
+
             Self::CounterboreAsDeep => "The counterbore is as deep as the whole hole.".to_owned(),
+
             Self::CountersinkNotWider { hole } => {
                 format!("The countersink is not wider than {hole}.")
             }
+
             Self::CountersinkAngle => {
                 format!("The countersink angle must be above 0° and at most {MAX_CONE_ANGLE}°.")
             }
+
             Self::CountersinkAsDeep => "The countersink is as deep as the whole hole.".to_owned(),
+
             Self::DrillPointAngle => {
                 format!("The drill point angle must be above 0° and at most {MAX_CONE_ANGLE}°.")
             }
+
             Self::SlotCountersunk => {
                 "A slot can be plain, counterbored or stepped, but not countersunk.".to_owned()
             }
+
             Self::SlotDrillPoint => "A slot ends flat, so it cannot have a drill point.".to_owned(),
             Self::Unshapable => "The hole cannot be shaped at this point.".to_owned(),
             Self::SlotUnshapable => "The slot cannot be shaped at this point.".to_owned(),
@@ -1787,6 +1840,7 @@ impl HoleCause {
                     "The face of {body} this hole is drilled up to was split into parts that no \
                      longer lie in one plane."
                 ),
+
                 AttachmentError::NotFlat => {
                     format!("The face of {body} this hole is drilled up to is no longer flat.")
                 }
@@ -1795,25 +1849,31 @@ impl HoleCause {
                 "{} runs along the hole at {at}, so the hole never reaches it.",
                 capitalized(end)
             ),
+
             Self::EndBehind { end, at } => {
                 format!(
                     "{} does not lie ahead of the hole at {at}.",
                     capitalized(end)
                 )
             }
+
             Self::EndOffsetTooShort { offset, end, at } => format!(
                 "Stopping {} short of {end} would end the hole at {at} before it starts.",
                 Quantity::length(-offset)
             ),
+
             Self::EndTooFar { end, at } => {
                 format!("The hole at {at} would reach farther than {most} m before it meets {end}.")
             }
+
             Self::NextNotFound { at } => {
                 format!("The next face the hole at {at} meets could not be found.")
             }
+
             Self::NextNothing { at, body } => {
                 format!("The hole at {at} meets nothing of the body of {body}.")
             }
+
             Self::NextPartly { at, body } => format!(
                 "Part of the hole at {at} passes beside the body of {body}, so there is no one \
                  next face to stop at."
@@ -1843,12 +1903,15 @@ impl HoleCause {
                 "The hole at {at} first meets the body of {body} where it enters it, so drilling \
                  up to that face removes nothing."
             ),
+
             Self::HeadAsDeep { head, at } => {
                 format!("At {at}, the {} as deep as the whole hole.", head.words())
             }
+
             Self::NoCentres { sketch } => {
                 format!("{sketch} has no points or circles to drill at.")
             }
+
             Self::TooManyCentres { sketch, count } => format!(
                 "{sketch} has {count} points and circles, more than the {MAX_HOLES} holes a \
                  feature can drill."
@@ -1857,12 +1920,15 @@ impl HoleCause {
                 "No part of the body of {body} lies beyond {at} in the drilling direction, so \
                  there is nothing to go through."
             ),
+
             Self::RemovesAll { at, body } => {
                 format!("The hole at {at} would remove all of {body}.")
             }
+
             Self::NotCut { at, body, trouble } => {
                 trouble.reason(format!("The hole at {at} could not be cut into {body}."))
             }
+
             Self::Unreached { at, body } => format!("The hole at {at} does not reach {body}."),
         }
     }
@@ -1877,85 +1943,113 @@ impl HoleCause {
                 family.default_class(ThreadSide::Internal).id()
             ),
             Self::StepCount { .. } => "Add or remove steps.".to_owned(),
+
             Self::StepNotNarrower { .. } => {
                 "Enter step diameters that get smaller going into the hole.".to_owned()
             }
+
             Self::StepNotWider { number, .. } => {
                 format!("Enter a step {number} diameter above the hole diameter.")
             }
+
             Self::StepsAsDeep => "Make the hole deeper or the steps shallower.".to_owned(),
+
             Self::CounterboreNotWider { .. } => {
                 "Enter a counterbore diameter above the hole diameter.".to_owned()
             }
+
             Self::CounterboreAsDeep => "Enter a counterbore depth below the hole depth.".to_owned(),
+
             Self::CountersinkNotWider { .. } => {
                 "Enter a countersink diameter above the hole diameter.".to_owned()
             }
+
             Self::CountersinkAngle => "Enter a countersink angle such as 90 deg.".to_owned(),
+
             Self::CountersinkAsDeep => {
                 "Make the hole deeper, the countersink narrower or its angle wider.".to_owned()
             }
+
             Self::DrillPointAngle => "Enter a drill point angle such as 118 deg.".to_owned(),
+
             Self::SlotCountersunk => {
                 "Choose a plain, counterbored or stepped slot, or a round hole.".to_owned()
             }
+
             Self::SlotDrillPoint => "Turn the drill point off, or choose a round hole.".to_owned(),
             Self::Unshapable => "Move the point or change the hole's sizes.".to_owned(),
             Self::SlotUnshapable => "Move the point or change the slot's sizes.".to_owned(),
+
             Self::EndFace { .. } => {
                 "Select a flat face or plane and use it for the end of the hole, or drill it \
                  blind or through all."
                     .to_owned()
             }
+
             Self::EndAlong { .. } => {
                 "Choose a face or plane that faces the hole, or drill it blind.".to_owned()
             }
+
             Self::EndBehind { .. } => {
                 "Turn the hole around, or choose a face or plane beyond the sketch.".to_owned()
             }
+
             Self::EndOffsetTooShort { .. } => format!(
                 "Enter a smaller {END_OFFSET}, or choose a face or plane farther from the sketch."
             ),
+
             Self::EndTooFar { .. } => {
                 "Choose a face or plane that faces the hole more squarely, or drill it blind."
                     .to_owned()
             }
+
             Self::NextNotFound { .. } => {
                 "Use Up to face to choose where it stops, or drill it blind.".to_owned()
             }
+
             Self::NextNothing { .. } | Self::NothingBeyond { .. } => {
                 "Turn the hole around, or move the point onto the body.".to_owned()
             }
+
             Self::NextPartly { .. } => {
                 "Use Up to face to choose where it stops, or move the point.".to_owned()
             }
+
             Self::NextOffset { .. } => {
                 "Enter a smaller end offset, or use Up to face or drill it blind.".to_owned()
             }
+
             Self::NextStraddles { .. } | Self::NextEnclosed { .. } => {
                 "Move the point, or use Up to face to choose where it stops.".to_owned()
             }
+
             Self::NextUnbuilt { .. } => {
                 "Use Up to face to choose where it stops, or drill it blind.".to_owned()
             }
+
             Self::NextEntering { .. } => {
                 "Place the sketch on or inside the body, or use Through all or Up to face."
                     .to_owned()
             }
+
             Self::HeadAsDeep { .. } => {
                 "Make the head of the hole shallower, or choose an end farther from the sketch."
                     .to_owned()
             }
+
             Self::NoCentres { .. } => {
                 "Place points or circles in the sketch where the holes go, or choose another \
                  sketch."
                     .to_owned()
             }
+
             Self::TooManyCentres { .. } => {
                 "Use fewer points, or split them between several holes.".to_owned()
             }
+
             Self::RemovesAll { .. } => "Make the hole smaller or move the point.".to_owned(),
             Self::NotCut { trouble, .. } => trouble.remedy(),
+
             Self::Unreached { .. } => {
                 "Move the point onto the body, or turn the hole around.".to_owned()
             }

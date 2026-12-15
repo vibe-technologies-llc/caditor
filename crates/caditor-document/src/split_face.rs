@@ -223,6 +223,7 @@ impl Context<'_> {
             FaceSplitError::Cancelled(_) => Failure::Cancelled,
             FaceSplitError::NoFaces => self.no_faces(),
             FaceSplitError::Undivided => self.misses(),
+
             FaceSplitError::Boolean(error) => {
                 let document = self.resolver.inputs.document;
                 let trouble =
@@ -255,9 +256,11 @@ impl Context<'_> {
         let name = feature_name(self.resolver.inputs.document, sketch);
         let cause = match error {
             SweptError::NoCurves => SplitFaceCause::SweptEmpty { name },
+
             SweptError::NotOneChain | SweptError::Profile(_) => {
                 SplitFaceCause::SweptUnclosed { name }
             }
+
             SweptError::CrossesItself => SplitFaceCause::SweptCrossing { name },
             other => return self.unbuildable(&other),
         };
@@ -269,9 +272,11 @@ fn tool_words(inputs: &Inputs<'_>, along: &SplitAlong) -> String {
     match along {
         SplitAlong::Plane(_) | SplitAlong::Unchosen => "The plane".to_owned(),
         SplitAlong::Body(tool) => feature_name(inputs.document, *tool),
+
         SplitAlong::Sketch(sketch) => {
             format!("The curve of {}", feature_name(inputs.document, *sketch))
         }
+
         SplitAlong::Surface(face) => capitalized(&describe_surface(inputs.document, face)),
     }
 }
@@ -438,6 +443,7 @@ pub(crate) fn wrapping_surface(
         match unrolled {
             None => unrolled = Some(found),
             Some(first) if first.same(found) => {}
+
             Some(_) => {
                 return Err(context.error(SplitFaceCause::MixedSurfaces {
                     body: context.body_name.clone(),
@@ -456,6 +462,7 @@ fn same_cylinder(first: &Cylinder, second: &Cylinder) -> bool {
             tolerance::same_line(first_axis, second_axis)
                 && (first.radius() - second.radius()).abs() <= tolerance::POSITION_TOLERANCE
         }
+
         _ => false,
     }
 }
@@ -489,6 +496,7 @@ pub(crate) fn wrap_failure(
                     circumference,
                 }
             }
+
             Unrolled::Cone(_) => SplitFaceCause::BeyondCone {
                 name,
                 degrees: turns * 360.0,
@@ -498,6 +506,7 @@ pub(crate) fn wrap_failure(
         WrapError::EndRunsRound => SplitFaceCause::EndRunsRound { name, round },
         WrapError::CrossesItself => SplitFaceCause::WrappedCrossing { name, round },
         WrapError::ClosesRound => SplitFaceCause::ClosesRound { name, round },
+
         WrapError::NoSeamPlace => {
             return context.error(SplitFaceCause::NoSeam {
                 body: context.body_name.clone(),
@@ -505,6 +514,7 @@ pub(crate) fn wrap_failure(
                 round,
             });
         }
+
         other => return context.unbuildable(&other),
     };
     context.error_at(cause, sketch)
@@ -553,6 +563,7 @@ fn wrapped_tool<'a>(
                 ProfileError::NoClosedProfile { .. } => {
                     context.swept_failure(sketch, SweptError::NotOneChain)
                 }
+
                 other => context.swept_failure(sketch, SweptError::Profile(other)),
             })?;
         wrap_regions(&plane, &regions, &surface, feature).map_err(failed)
@@ -580,6 +591,7 @@ fn tool<'a>(
         SplitAlong::Unchosen => Err(Failure::Waiting(MissingInput::SplitAlong {
             body: definition.body,
         })),
+
         SplitAlong::Plane(reference) => {
             let plane = context.resolver.plane(reference)?;
             half_space_solid(solid, &plane, false, feature)
@@ -589,16 +601,21 @@ fn tool<'a>(
                     other => context.unbuildable(&other),
                 })
         }
+
         SplitAlong::Body(tool) if *tool == definition.body => {
             Err(context.error(SplitFaceCause::OwnBody {
                 body: context.body_name.clone(),
             }))
         }
+
         SplitAlong::Body(tool) => context.resolver.body(*tool).map(Tool::Body),
+
         SplitAlong::Sketch(sketch) if definition.is_wrapped() => {
             wrapped_tool(context, solid, faces, *sketch)
         }
+
         SplitAlong::Sketch(sketch) => sketch_tool(context, definition, solid, *sketch),
+
         SplitAlong::Surface(face) => {
             let holder = context.resolver.body(face.body)?;
             surface_tool(holder, &face.face, solid, false, feature)
@@ -890,6 +907,7 @@ impl SplitFaceCause {
                  axis, so the curve of {name} cannot be wrapped across them all.",
                 round.noun()
             ),
+
             Self::OwnBody { body } => {
                 format!("The faces of {body} cannot be split along its own body.")
             }
@@ -901,9 +919,11 @@ impl SplitFaceCause {
             Self::Misses { .. } => {
                 "Choose faces it crosses, or move it so it runs across them.".to_owned()
             }
+
             Self::Unbuilt { .. } => {
                 "Move it slightly, so it does not run exactly along an edge.".to_owned()
             }
+
             Self::Uncombined { trouble, .. } => trouble.remedy(),
             Self::Surface(cause) => cause.remedy(),
             Self::SweptEmpty { name } => format!("Draw a curve across the faces in {name}."),
@@ -915,21 +935,25 @@ impl SplitFaceCause {
                 "Lengthen the curve of {name} so it runs past the faces, or draw it without \
                  crossing itself."
             ),
+
             Self::AxisAlong { .. } => {
                 "Choose an edge, axis or line that leaves the sketch plane, or carry the curves \
                  square to the sketch."
                     .to_owned()
             }
+
             Self::NotUnrollable { .. } => {
                 "Choose faces of one cylinder or cone only, or carry the curves square to the \
                  sketch."
                     .to_owned()
             }
+
             Self::MixedSurfaces { .. } => {
                 "Choose faces of one cylinder or cone only, or split the others in another \
                  feature."
                     .to_owned()
             }
+
             Self::NotAlongAxis { round, .. } => format!(
                 "Place the sketch on a plane parallel to the {}'s axis, such as one touching it, \
                  or carry the curves square to the sketch.",
@@ -943,26 +967,33 @@ impl SplitFaceCause {
                 "Keep the outlines of {name} within {} mm across the cylinder's axis.",
                 format_number(*circumference)
             ),
+
             Self::BeyondCone { name, .. } => {
                 format!("Keep the outlines of {name} within once round the cone.")
             }
+
             Self::PastApex { name } => {
                 format!("Keep the curves of {name} on the side of the cone, short of its tip.")
             }
+
             Self::EndRunsRound { name, .. } => format!(
                 "Draw the curve of {name} so its ends head along the axis, or reach past the \
                  edges of the faces."
             ),
+
             Self::WrappedCrossing { name, .. } => {
                 format!("Draw the curve of {name} so it does not run round onto itself.")
             }
+
             Self::ClosesRound { name, .. } => format!(
                 "Keep the curve of {name} within once round, or let it end on the other edge of \
                  the faces."
             ),
+
             Self::NoSeam { .. } => {
                 "Choose fewer faces, or split the others in another feature.".to_owned()
             }
+
             Self::OwnBody { .. } => "Choose another body to split them along.".to_owned(),
         }
     }

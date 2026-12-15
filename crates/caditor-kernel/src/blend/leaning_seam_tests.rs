@@ -329,6 +329,7 @@ impl Corner {
                 *fix = nearest + *fix - moved;
                 nearest = moved;
             }
+
             if nearest.distance(before) <= SETTLED {
                 break;
             }

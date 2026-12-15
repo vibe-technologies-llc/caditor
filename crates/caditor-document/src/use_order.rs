@@ -105,6 +105,7 @@ fn stable_order(uses: &[Vec<usize>]) -> Vec<usize> {
     while order.len() < count {
         let next = match ready.pop() {
             Some(Reverse(position)) => position,
+
             None => {
                 while placed.get(first_unplaced).copied().unwrap_or(false) {
                     first_unplaced += 1;
@@ -119,11 +120,14 @@ fn stable_order(uses: &[Vec<usize>]) -> Vec<usize> {
         if *slot {
             continue;
         }
+
         *slot = true;
         order.push(next);
+
         for user in users.get(next).into_iter().flatten() {
             if let Some(waiting) = waiting_on.get_mut(*user) {
                 *waiting = waiting.saturating_sub(1);
+
                 if *waiting == 0 && !placed.get(*user).copied().unwrap_or(true) {
                     ready.push(Reverse(*user));
                 }

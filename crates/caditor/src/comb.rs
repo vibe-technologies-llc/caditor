@@ -146,6 +146,7 @@ impl Comb {
                 _ => comb.gone += 1,
             }
         }
+
         comb.joints = joints(&comb.curves);
         comb
     }
@@ -195,6 +196,7 @@ impl Comb {
                     _ => None,
                 }));
         }
+
         for joint in &self.joints {
             let [first, second] = joint.curves;
             let [first_end, second_end] = joint.ends;
@@ -208,8 +210,10 @@ impl Comb {
                         .get(second)
                         .and_then(|curve| curve.end(second_end)),
                 );
+
             if let Some((from, to)) = tips {
                 let step = [tip(from), tip(to)];
+
                 if step[0].distance(step[1]) > 0.0 {
                     drawing.envelope.push(step);
                 }
@@ -229,6 +233,7 @@ fn teeth_of(model: &Model, pickable: Pickable, teeth: usize) -> Option<Vec<Tooth
             let edge = shown.solid.edge(id)?;
             Some(spaced_teeth(edge.curve(), edge.interval(), teeth))
         }
+
         Pickable::SketchEntity { feature, entity } => {
             let owner = model.document().feature(feature)?;
             let sketch = model.displayed_sketch(owner)?;
@@ -243,6 +248,7 @@ fn teeth_of(model: &Model, pickable: Pickable, teeth: usize) -> Option<Vec<Tooth
             let curve = curve.on_plane(&plane).ok()?;
             Some(spaced_teeth(&curve, interval, teeth))
         }
+
         _ => None,
     }
 }
@@ -276,10 +282,12 @@ pub fn spaced_teeth_along(
     let mut total = 0.0;
 
     travelled.push(total);
+
     for pair in points.windows(2) {
         if let [from, to] = pair {
             total += from.distance(*to);
         }
+
         travelled.push(total);
     }
 
@@ -287,9 +295,11 @@ pub fn spaced_teeth_along(
         if tooth == 0 {
             return interval.start();
         }
+
         if tooth >= teeth {
             return interval.end();
         }
+
         if total <= 0.0 {
             return interval.start() + interval.length() * tooth as f64 / teeth as f64;
         }
@@ -330,6 +340,7 @@ fn joints(curves: &[Combed]) -> Vec<Joint> {
                     if from.at.distance(to.at) > JOINT_GAP {
                         continue;
                     }
+
                     joints.push(Joint {
                         at: from.at,
                         curves: [first, second],
@@ -470,6 +481,7 @@ impl CombTool {
         if self.followed == Some(selection.generation()) {
             return;
         }
+
         self.followed = Some(selection.generation());
 
         let chosen: Vec<Pickable> = selection
@@ -481,6 +493,7 @@ impl CombTool {
         if chosen.is_empty() {
             return;
         }
+
         self.left_out = chosen.len().saturating_sub(MOST_COMBED);
         self.curves = chosen.into_iter().take(MOST_COMBED).collect();
     }

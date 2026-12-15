@@ -93,6 +93,7 @@ fn chosen(document: &Document, features: &[Named]) -> Result<Vec<FeatureId>, Too
 
     for named in features {
         let id = references::feature(document, named)?.id();
+
         if !ids.contains(&id) {
             ids.push(id);
         }
@@ -170,16 +171,19 @@ pub fn reorder(
 
     let gap = match (&asked.before, &asked.after) {
         (Some(_), Some(_)) => return Err(TreeError::BothPlaces.into()),
+
         (None, None) => {
             return Err(TreeError::NoPlace {
                 feature: moved.name.clone(),
             }
             .into());
         }
+
         (Some(before), None) => {
             let anchor = references::feature(document, before)?.id();
             row_of(&rows, anchor)
         }
+
         (None, Some(after)) => {
             let anchor = references::feature(document, after)?.id();
             row_of(&rows, anchor).map(|row| row + 1)
@@ -225,6 +229,7 @@ pub fn delete(
 
     let (doomed, label) = match (asked.dependents, dependents.is_empty()) {
         (_, true) | (Some(Dependents::Keep), false) => (ids.clone(), format!("Delete {subject}")),
+
         (Some(Dependents::Delete), false) => {
             let whose = if ids.len() == 1 { "its" } else { "their" };
             (
@@ -232,6 +237,7 @@ pub fn delete(
                 format!("Delete {subject} and {whose} dependents"),
             )
         }
+
         (None, false) => {
             return Err(TreeError::HasDependents {
                 subject,

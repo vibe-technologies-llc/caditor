@@ -23,6 +23,7 @@ pub fn restrict(folder: &Path) -> io::Result<()> {
         Ok(found) if found.is_dir() && found.permissions().mode() & 0o777 != OWNER_ONLY => {
             fs::set_permissions(folder, fs::Permissions::from_mode(OWNER_ONLY))
         }
+
         Ok(_) => Ok(()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(error),

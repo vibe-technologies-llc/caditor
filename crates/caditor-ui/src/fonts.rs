@@ -62,6 +62,7 @@ pub fn definitions_with(scripts: &[FallbackFont]) -> FontDefinitions {
             egui_phosphor::Variant::Regular.font_bytes(),
         )),
     );
+
     for script in scripts {
         fonts
             .font_data
@@ -81,6 +82,7 @@ pub fn definitions_with(scripts: &[FallbackFont]) -> FontDefinitions {
     if let Some(monospace) = fonts.families.get_mut(&FontFamily::Monospace) {
         monospace.extend(script_keys);
     }
+
     for weight in WEIGHTS {
         let tweak = FontTweak {
             coords: VariationCoords::new([(WEIGHT_AXIS, weight.value)]),
@@ -101,6 +103,7 @@ pub fn definitions_with(scripts: &[FallbackFont]) -> FontDefinitions {
 
         fonts.families.insert(family, keys);
     }
+
     fonts.font_data.insert(
         icon_font::FONT_NAME.to_owned(),
         Arc::new(FontData::from_owned(icon_font::font())),
@@ -162,6 +165,7 @@ mod tests {
             let icons = egui::FontId::new(14.0, icons());
 
             assert!(fonts.has_glyphs(&icons, egui_phosphor::regular::ARROW_U_UP_LEFT));
+
             for glyph in [
                 icon_font::FILLET,
                 icon_font::CHAMFER,

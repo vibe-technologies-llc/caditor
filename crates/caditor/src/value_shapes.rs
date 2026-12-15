@@ -44,6 +44,7 @@ fn halfway(points: &[Point3]) -> Option<Point3> {
         if length >= left && length > 0.0 {
             return Some(from.lerp(to, left / length));
         }
+
         left -= length;
     }
     points.first().copied()

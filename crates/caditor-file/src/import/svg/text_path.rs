@@ -69,8 +69,10 @@ impl Track {
             budget = budget.saturating_sub(piece.len());
             pieces.push(piece);
         }
+
         if side == Side::Right {
             pieces.reverse();
+
             for piece in &mut pieces {
                 piece.reverse();
             }
@@ -84,6 +86,7 @@ impl Track {
             if let Some(first) = points.next() {
                 line.jump(first);
             }
+
             for point in points {
                 line.extend(point);
             }
@@ -125,6 +128,7 @@ impl Line {
         if !step.is_finite() || step == 0.0 {
             return;
         }
+
         self.points.push(point);
         self.distances.push(self.length() + step);
     }
@@ -187,6 +191,7 @@ impl Track {
             if to > from {
                 break;
             }
+
             index += 1;
         }
 
@@ -208,6 +213,7 @@ impl Track {
 fn samples(shape: &Shape) -> Box<dyn Iterator<Item = Point2> + '_> {
     match shape {
         Shape::Line(from, to) => Box::new([from.truncate(), to.truncate()].into_iter()),
+
         Shape::Conic {
             center,
             major,
@@ -221,6 +227,7 @@ fn samples(shape: &Shape) -> Box<dyn Iterator<Item = Point2> + '_> {
                 (*center + *major * angle.cos() + *minor * angle.sin()).truncate()
             }))
         }
+
         Shape::Spline(nurbs) => {
             let Some((low, high)) = nurbs.domain() else {
                 return Box::new(std::iter::empty());
@@ -231,6 +238,7 @@ fn samples(shape: &Shape) -> Box<dyn Iterator<Item = Point2> + '_> {
                 nurbs.point(parameter).map(|point| point.truncate())
             }))
         }
+
         Shape::Point(_) | Shape::Interpolated(_) => Box::new(std::iter::empty()),
     }
 }

@@ -99,102 +99,128 @@ impl Tool {
                 "Click geometry to select it, drag it to move it, or drag across empty space to \
                  select what the box takes in"
             }
+
             Self::Point => "Place points",
             Self::Line => "Draw connected lines, one click per corner",
+
             Self::Rectangle => {
                 "Draw a rectangle from two opposite corners, from its centre and a corner, or \
                  from three points"
             }
+
             Self::Circle => {
                 "Draw a circle from its centre and a point on it, or through two or three points"
             }
+
             Self::Arc => "Draw an arc from its centre, start and end",
             Self::ThreePointArc => "Draw an arc from its start and end through a third point",
+
             Self::TangentArc => {
                 "Draw arcs that continue smoothly from the end of a line, arc or spline"
             }
+
             Self::Ellipse => {
                 "Draw an ellipse from its centre, the end of its major axis and its minor radius"
             }
+
             Self::EllipticalArc => {
                 "Draw part of an ellipse from its centre, the end of its major axis, its start \
                  and its end"
             }
+
             Self::Conic => {
                 "Draw a conic from its two ends and its apex, where the tangents at its ends \
                  meet, shaped by a rho value"
             }
+
             Self::Slot => {
                 "Draw a slot from the centres of its round ends, from its centre, or along an \
                  arc, then set its width"
             }
+
             Self::Polygon => {
                 "Draw a regular polygon from its centre and a corner or a side's middle, or from \
                  one side"
             }
+
             Self::Spline => {
                 "Draw a smooth curve shaped by control points, or passing through each point you \
                  place, open or closed"
             }
+
             Self::Trim => {
                 "Click a piece of a line, circle, arc, ellipse or elliptical arc to cut it away up \
                  to the curves crossing it, splines included, or drag across several pieces"
             }
+
             Self::Extend => {
                 "Click near the end of a line, arc or elliptical arc to lengthen it to the next \
                  curve in its way"
             }
+
             Self::Offset => {
                 "Copy the selected chain of lines, arcs or circles at a distance to one or both \
                  sides, kept at that distance as the original changes; an ellipse's copy is a \
                  spline that does not follow it"
             }
+
             Self::Mirror => {
                 "Copy the selected geometry mirrored about a line or axis, kept mirrored as the \
                  original changes"
             }
+
             Self::RectangularPattern => {
                 "Repeat the selected geometry along one or two directions at a spacing, kept \
                  repeated as the original changes"
             }
+
             Self::CircularPattern => {
                 "Repeat the selected geometry about a point, turned by equal steps, kept \
                  repeated as the original changes"
             }
+
             Self::TangentCircle => {
                 "Draw a circle tangent to three lines, circles or arcs, or to two of them at a \
                  typed radius, kept tangent as they change"
             }
+
             Self::Gear => {
                 "Draw an involute spur gear from its module, teeth and pressure angle, with its \
                  pitch, base, root and tip circles, ready to extrude; it stays editable and \
                  follows its parameters"
             }
+
             Self::Text => {
                 "Write text in Inter, one or several lines, at a point, with a height, an \
                  angle, alignment, bold and italic; its letters are closed regions ready to extrude, and it stays editable"
             }
+
             Self::Fillet => {
                 "Round the corner where two lines, arcs, elliptical arcs or splines meet, or where two \
                  lines, arcs, circles, elliptical arcs or splines cross or would meet, with an arc tangent to both"
             }
+
             Self::Chamfer => {
                 "Cut the corner where two lines, arcs, elliptical arcs or splines meet, or where two \
                  lines, arcs, circles, elliptical arcs or splines cross or would meet, with a line at the distances you set"
             }
+
             Self::Project => {
                 "Click an edge, corner or face of a body, or a curve of another sketch, to bring \
                  it into this sketch; it follows the original as the model changes"
             }
+
             Self::Intersect => {
                 "Click a face to draw where the sketch plane cuts it, Shift-click for the whole \
                  body, or click a datum plane for the line it crosses the sketch in; the outline \
                  follows the model as it changes"
             }
+
             Self::Dimension => {
                 "Click the geometry to dimension: a line for its length, a circle, arc or ellipse \
                  for its size, or two items for the distance or angle between them"
             }
+
             Self::BlendCurve => {
                 "Join the ends of two lines, arcs or splines with a spline tangent to both, or \
                  also matching their curvature, kept smooth as they change"
@@ -609,6 +635,7 @@ impl SketchEditing {
             EditingCommand::NewSketch(Some(plane)) => self.create(plane, model, since),
             EditingCommand::NewSketchOnFace(face) => self.create_on_face(face, model, since),
             EditingCommand::NewSketchOnDatum(datum) => self.create_on_datum(datum, model, since),
+
             EditingCommand::NewSketch(None) => {
                 self.leave_sketch();
                 self.solid = None;
@@ -616,7 +643,9 @@ impl SketchEditing {
                 self.first_pick = None;
                 self.choosing_plane = true;
             }
+
             EditingCommand::CancelNewSketch => self.choosing_plane = false,
+
             EditingCommand::ChooseCombined(target) => {
                 self.leave_sketch();
                 self.solid = None;
@@ -625,8 +654,10 @@ impl SketchEditing {
                 self.first_pick = None;
                 self.combining = Some(Combining { target });
             }
+
             EditingCommand::CombineWith(body) => self.combine_with(body, model, since),
             EditingCommand::CancelCombine => self.combining = None,
+
             EditingCommand::AwaitFirstPick(first) => {
                 self.leave_sketch();
                 self.solid = None;
@@ -635,55 +666,69 @@ impl SketchEditing {
                 self.combining = None;
                 self.first_pick = Some(first);
             }
+
             EditingCommand::CancelFirstPick => self.first_pick = None,
             EditingCommand::Enter(feature) => self.enter(feature, model, since),
             EditingCommand::Finish => self.finish(model),
             EditingCommand::CancelSketch => self.cancel_sketch(model),
             EditingCommand::SwitchBack(back) => self.switch_back(back, model),
             EditingCommand::TakeBackSegment => model.perform(Action::Undo),
+
             EditingCommand::SetTool(tool) => {
                 if let Some(active) = &mut self.active {
                     active.tool = tool;
                 }
             }
+
             EditingCommand::SetMode(mode) => {
                 self.modes.set(mode);
+
                 if let Some(active) = &mut self.active {
                     active.tool = mode.tool();
                 }
             }
+
             EditingCommand::DrawConstruction(construction) => {
                 if let Some(active) = &mut self.active {
                     active.construction = construction;
                 }
             }
+
             EditingCommand::OpenSolid(feature) => self.open_solid(feature, model, since),
             EditingCommand::CloseSolid => self.solid = None,
             EditingCommand::CancelSolid => self.cancel(model),
+
             EditingCommand::Pick(picking) => {
                 self.calibration_from = None;
                 self.open_solid(picking.feature, model, since);
+
                 if self.solid() == Some(picking.feature) {
                     self.picking = Some(picking);
                 }
             }
+
             EditingCommand::HoldPicked(pickable) => {
                 if let Some(picking) = &mut self.picking {
                     picking.hold(pickable);
                 }
             }
+
             EditingCommand::StopPicking => {
                 self.picking = None;
                 self.calibration_from = None;
             }
+
             EditingCommand::CalibrateFrom(spot) => {
                 self.calibration_from = Some(spot);
+
                 if let Some(picking) = &mut self.picking {
                     picking.hold(Pickable::Datum(picking.feature));
                 }
             }
         }
+
         self.drop_stale_picking();
+
         if switches(command) {
             self.note_switch(before, since);
         }
@@ -781,6 +826,7 @@ impl SketchEditing {
         for _ in 0..steps {
             model.perform(Action::Undo);
         }
+
         self.sync(model);
 
         let document = model.document();
@@ -802,6 +848,7 @@ impl SketchEditing {
                 });
                 self.entered = Some(entered);
             }
+
             Closed::Feature(opened)
                 if opened_solid(document, opened.feature) && document.is_active(opened.feature) =>
             {
@@ -811,8 +858,10 @@ impl SketchEditing {
                 self.first_pick = None;
                 self.solid = Some(opened);
             }
+
             Closed::Sketch(_) | Closed::Feature(_) => {}
         }
+
         model.perform(Action::DismissNotice);
     }
 
@@ -823,6 +872,7 @@ impl SketchEditing {
         {
             self.remove_empty(entered, model);
         }
+
         self.leave_sketch();
     }
 
@@ -886,6 +936,7 @@ impl SketchEditing {
         let label = cancel_title(&name, added);
         let discard = match self.sketch_changes(model) {
             Ok(steps) => discard(&steps, added, label),
+
             Err(refusal) => {
                 model.perform(Action::Inform(Notice::warning(format!(
                     "{label}: {refusal}."
@@ -896,18 +947,22 @@ impl SketchEditing {
         let told = match (&discard, added) {
             (Discard::Nothing, _) => None,
             (Discard::Undo, _) => Some(format!("Took back the new {name}; Redo brings it back.")),
+
             (Discard::Apply(_), true) => {
                 Some(format!("Took back the new {name}; Undo brings it back."))
             }
+
             (Discard::Apply(_), false) => Some(format!(
                 "Took back the changes to {name}; Undo brings them back."
             )),
         };
 
         perform_discard(discard, model);
+
         if let Some(told) = told {
             model.perform(Action::Inform(Notice::info(told)));
         }
+
         self.leave_sketch();
         self.picking = None;
     }
@@ -918,10 +973,12 @@ impl SketchEditing {
         if !opened_solid(document, feature) || !document.is_active(feature) {
             return;
         }
+
         self.leave_sketch();
         self.choosing_plane = false;
         self.combining = None;
         self.first_pick = None;
+
         if self.solid() == Some(feature) {
             return;
         }
@@ -943,9 +1000,11 @@ impl SketchEditing {
                 for _ in 0..steps {
                     model.perform(Action::Undo);
                 }
+
                 self.solid = None;
                 self.picking = None;
             }
+
             Err(refusal) => {
                 let open = self.solid.and_then(|opened| {
                     let feature = model.document().feature(opened.feature)?;
@@ -988,11 +1047,13 @@ impl SketchEditing {
         {
             self.leave_sketch();
         }
+
         if let Some(solid) = self.solid()
             && (!opened_solid(document, solid) || !document.is_active(solid))
         {
             self.solid = None;
         }
+
         if let Some(combining) = &mut self.combining
             && combining.target.is_some_and(|target| {
                 !document
@@ -1002,6 +1063,7 @@ impl SketchEditing {
         {
             combining.target = None;
         }
+
         self.drop_stale_picking();
     }
 
@@ -1011,10 +1073,12 @@ impl SketchEditing {
         };
         let target = match combining.target {
             Some(target) if target != body => target,
+
             Some(_) => {
                 self.combining = Some(Combining { target: None });
                 return;
             }
+
             None => {
                 self.combining = Some(Combining { target: Some(body) });
                 return;
@@ -1030,6 +1094,7 @@ impl SketchEditing {
                 model.perform(Action::Apply(transaction));
                 self.open_solid(feature, model, since);
             }
+
             Err(reason) => model.perform(Action::Inform(Notice::warning(format!(
                 "{}: {reason}.",
                 combine_tools::TITLE
@@ -1057,6 +1122,7 @@ impl SketchEditing {
                 model.perform(Action::Apply(transaction));
                 self.enter(feature, model, since);
             }
+
             Err(reason) => {
                 refuse_new_sketch(model, &reason, EditingCommand::NewSketchOnDatum(datum));
             }
@@ -1070,6 +1136,7 @@ impl SketchEditing {
                 model.perform(Action::Apply(transaction));
                 self.enter(feature, model, since);
             }
+
             Err(reason) => refuse_new_sketch(model, &reason, EditingCommand::NewSketchOnFace(face)),
         }
     }
@@ -1080,10 +1147,12 @@ impl SketchEditing {
         if edited_sketch(document, feature).is_none() || !document.is_active(feature) {
             return;
         }
+
         self.choosing_plane = false;
         self.combining = None;
         self.first_pick = None;
         self.solid = None;
+
         if self.entered().map(|entered| entered.feature) != Some(feature) {
             let added = model
                 .undo_steps_since(since)
@@ -1095,6 +1164,7 @@ impl SketchEditing {
                 mark: since,
             });
         }
+
         self.active = Some(ActiveSketch {
             feature,
             tool: Tool::Select,
@@ -1122,6 +1192,7 @@ fn refuse_new_sketch(model: &mut Model, reason: &impl Reason, retry: EditingComm
         Some(pending) => {
             Action::Queue(Box::new(Queued::new(Rerun::Editing(retry), title, pending)))
         }
+
         None => Action::Inform(Notice::warning(format!("{title}: {}.", reason.reason()))),
     });
 }
@@ -1239,6 +1310,7 @@ fn parameters_of(
             Edit::InsertParameter { parameter, .. } if owns(parameter.owner.as_ref()) => {
                 Some(parameter.id())
             }
+
             Edit::SetParameterOwner { id, owner } if owns(owner.as_ref()) => Some(*id),
             _ => None,
         });

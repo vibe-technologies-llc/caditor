@@ -439,6 +439,7 @@ impl Units {
             AngleUnit::Degree => {
                 format!("{}°", self.numbers.readout(degrees, angles, ANGLE_DECIMALS))
             }
+
             AngleUnit::Radian => format!(
                 "{} rad",
                 self.numbers
@@ -475,6 +476,7 @@ impl Units {
             Some(Dimension::LENGTH) if self.length != LengthUnit::Millimetre => {
                 Some(self.length.unit())
             }
+
             Some(Dimension::ANGLE) if self.angle == AngleUnit::Radian => Some(self.angle.unit()),
             _ => None,
         }
@@ -484,9 +486,11 @@ impl Units {
 pub fn attach_unit(expression: Expression, unit: Unit) -> Expression {
     match expression {
         Expression::Number(value) => Expression::measure(value, unit),
+
         Expression::Negate(inner) if matches!(*inner, Expression::Number(_)) => {
             Expression::Negate(Box::new(attach_unit(*inner, unit)))
         }
+
         other => Expression::WithUnit(Box::new(other), unit, 1),
     }
 }

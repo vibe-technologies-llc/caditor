@@ -87,6 +87,7 @@ impl ImageTextures {
 
             let entry = match contained(|| decoded(&image.picture)) {
                 Ok(texture) => Entry::Ready(texture),
+
                 Err(reason) => {
                     log::warn!(
                         "the reference image “{}” is left out: {reason}",
@@ -98,6 +99,7 @@ impl ImageTextures {
 
             textures.entries.insert(digest, entry);
         }
+
         textures.generation += 1;
         textures
     }
@@ -140,6 +142,7 @@ impl ImageTextures {
         if self.wanted_for == Some(revision) {
             return;
         }
+
         self.wanted_for = Some(revision);
 
         let pictures: BTreeMap<PictureDigest, Arc<Picture>> = document
@@ -148,6 +151,7 @@ impl ImageTextures {
                 FeatureKind::ReferenceImage(image) => {
                     Some((image.picture.digest(), Arc::clone(&image.picture)))
                 }
+
                 _ => None,
             })
             .collect();
@@ -156,13 +160,16 @@ impl ImageTextures {
 
         self.entries
             .retain(|digest, entry| wanted.contains(digest) || matches!(entry, Entry::Decoding));
+
         if self.entries.len() != before {
             self.generation += 1;
         }
+
         for (digest, picture) in pictures {
             if self.entries.contains_key(&digest) {
                 continue;
             }
+
             self.entries.insert(digest, Entry::Decoding);
 
             let sender = self.sender.clone();
@@ -170,10 +177,12 @@ impl ImageTextures {
 
             let work = move || {
                 let result = contained(|| decoded(&picture));
+
                 if sender.send((digest, result)).is_ok() {
                     wake();
                 }
             };
+
             if let Err(error) = thread::Builder::new()
                 .name("picture".to_owned())
                 .spawn(work)
@@ -192,6 +201,7 @@ impl ImageTextures {
             if !self.entries.contains_key(&digest) {
                 continue;
             }
+
             self.entries.insert(
                 digest,
                 match result {
@@ -201,6 +211,7 @@ impl ImageTextures {
             );
             changed = true;
         }
+
         if changed {
             self.generation += 1;
         }

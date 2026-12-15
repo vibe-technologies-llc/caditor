@@ -276,6 +276,7 @@ impl Move {
     ) -> Option<Pivot> {
         match self.about {
             TurnCentre::Origin => Some(Pivot::Point(frame.map_or(Point3::ZERO, Plane::origin))),
+
             TurnCentre::Body => {
                 let bounds = bodies
                     .into_iter()
@@ -283,6 +284,7 @@ impl Move {
                     .reduce(Aabb::union)?;
                 Some(Pivot::Point(bounds.center()))
             }
+
             TurnCentre::Axis(_) => axis.map(Pivot::Axis),
         }
     }
@@ -586,6 +588,7 @@ pub(crate) fn evaluate(
                     .unwrap_or_default(),
             })
         })?),
+
         TurnCentre::Body => {
             let mut combined: Option<Aabb> = None;
 
@@ -662,18 +665,23 @@ impl MoveCause {
             Self::PlacementUnusable => {
                 "The placement is too large or too small to place the body.".to_owned()
             }
+
             Self::MoveUnusable => {
                 "The move is too large or too small to place the body.".to_owned()
             }
+
             Self::NoSize { body } => {
                 format!("The body of {body} has no size to find its centre from.")
             }
+
             Self::TooFar { body } => {
                 format!("The move would take the body of {body} too far from the origin.")
             }
+
             Self::CopiesTooMany { movement } => {
                 format!("The copies of {movement} cannot each become a body in a model this large.")
             }
+
             Self::CopiesAlike { movement } => format!(
                 "Two of the bodies {movement} copies cannot be told apart, so their copies cannot \
                  each become a body."
@@ -686,8 +694,10 @@ impl MoveCause {
             Self::PlacementUnusable | Self::MoveUnusable => {
                 "Enter smaller distances and turns.".to_owned()
             }
+
             Self::NoSize { .. } => "Turn it about the origin instead.".to_owned(),
             Self::TooFar { .. } => "Enter smaller distances.".to_owned(),
+
             Self::CopiesTooMany { .. } | Self::CopiesAlike { .. } => {
                 "Copy these bodies in separate copies, or move them in place.".to_owned()
             }

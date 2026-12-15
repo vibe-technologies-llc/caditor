@@ -57,10 +57,12 @@ fn nodes(root: &Expression) -> Vec<&Expression> {
         found.push(node);
         match node {
             Expression::Negate(inner) | Expression::WithUnit(inner, ..) => pending.push(inner),
+
             Expression::Binary(_, left, right) => {
                 pending.push(left);
                 pending.push(right);
             }
+
             Expression::Call(_, arguments) => pending.extend(arguments),
             Expression::Number(_)
             | Expression::Measure(..)
@@ -114,6 +116,7 @@ fn magnitudes(expression: &Expression) -> Magnitudes {
             if magnitude > 0.0 {
                 found.smallest = found.smallest.min(magnitude);
             }
+
             found.largest = found.largest.max(magnitude);
         }
     }
@@ -206,6 +209,7 @@ fn assert_scaled_consistently(
                 new.value
             );
         }
+
         Err(EvalError::NotFinite) => {}
         Err(error) => panic!("{stored} fails when scaled by {SCALE}: {error}"),
     }
@@ -226,6 +230,7 @@ pub fn check_text(text: &str) {
     if let Ok(parsed) = Expression::parse(text, &resolve) {
         assert_holds(&parsed);
     }
+
     if let Ok(parsed) = Expression::parse_stored(text) {
         assert_holds(&parsed);
     }

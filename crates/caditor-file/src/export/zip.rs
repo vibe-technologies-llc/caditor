@@ -122,6 +122,7 @@ impl<W: Write + Seek> ZipWriter<W> {
         if entry.sizes_need_zip64() {
             return Err(ExportError::TooLarge);
         }
+
         self.local_header(&entry, false)?;
         self.put(data)?;
         self.written.push(entry);
@@ -170,9 +171,11 @@ impl<W: Write + Seek> ZipWriter<W> {
         entry.crc = crc;
         entry.size = size;
         entry.compressed = self.position - data_start;
+
         if !zip64 && entry.sizes_need_zip64() {
             return Err(ExportError::TooLarge);
         }
+
         self.patch_local_header(&entry, zip64)?;
         self.written.push(entry);
         Ok(())
@@ -191,6 +194,7 @@ impl<W: Write + Seek> ZipWriter<W> {
         self.put_u16(name_length)?;
         self.put_u16(if zip64 { LOCAL_ZIP64_EXTRA_LENGTH } else { 0 })?;
         self.put(entry.name.as_bytes())?;
+
         if zip64 {
             self.put_u16(ZIP64_EXTRA)?;
             self.put_u16(LOCAL_ZIP64_EXTRA_LENGTH - 4)?;
@@ -218,6 +222,7 @@ impl<W: Write + Seek> ZipWriter<W> {
             .seek(SeekFrom::Start(entry.offset + CRC_OFFSET))
             .map_err(writing)?;
         self.local_sizes(entry, zip64)?;
+
         if zip64 {
             let extra = entry.offset + LOCAL_HEADER_LENGTH + entry.name.len() as u64 + 4;
 
@@ -225,6 +230,7 @@ impl<W: Write + Seek> ZipWriter<W> {
             self.put_u64(entry.size)?;
             self.put_u64(entry.compressed)?;
         }
+
         self.out.seek(SeekFrom::Start(end)).map_err(writing)?;
         self.position = end;
         Ok(())
@@ -317,9 +323,11 @@ impl<W: Write + Seek> ZipWriter<W> {
         self.put_u32(0)?;
         self.put_u32(saturated(entry.offset))?;
         self.put(entry.name.as_bytes())?;
+
         if !large.is_empty() {
             self.put_u16(ZIP64_EXTRA)?;
             self.put_u16(extra_length - 4)?;
+
             for value in large {
                 self.put_u64(value)?;
             }
@@ -353,17 +361,21 @@ impl<W: Write + Seek> Deflating<'_, W> {
             rest = rest.get(read..).unwrap_or_default();
             match status {
                 TDEFLStatus::Done => break,
+
                 TDEFLStatus::Okay
                     if flush == TDEFLFlush::None && rest.is_empty() && made < self.output.len() =>
                 {
                     break;
                 }
+
                 TDEFLStatus::Okay => {}
+
                 TDEFLStatus::BadParam | TDEFLStatus::PutBufFailed => {
                     return Err(ExportError::Encoding);
                 }
             }
         }
+
         input.clear();
         self.pending = input;
         Ok(())
@@ -378,6 +390,7 @@ impl<W: Write + Seek> Deflating<'_, W> {
         self.crc.update(bytes);
         self.size += bytes.len() as u64;
         self.pending.extend_from_slice(bytes);
+
         if self.pending.len() >= DEFLATE_CHUNK {
             self.deflate(TDEFLFlush::None)?;
         }

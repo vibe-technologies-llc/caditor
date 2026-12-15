@@ -290,6 +290,7 @@ fn drilled_plate(holes: usize) -> (Document, ParameterId, Vec<FeatureId>) {
             extrude(circle, "20 mm", false, BodyOperation::Remove(plate)),
         ));
     }
+
     document.apply(transaction.finish()).unwrap();
     (document, depth, states)
 }
@@ -372,6 +373,7 @@ fn blocks_of_one_depth(count: usize) -> (Document, ParameterId) {
     for index in 0..count {
         block_of_depth(&mut transaction, index, depth);
     }
+
     document.apply(transaction.finish()).unwrap();
     (document, depth)
 }

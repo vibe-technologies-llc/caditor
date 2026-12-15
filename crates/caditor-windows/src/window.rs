@@ -50,6 +50,7 @@ pub fn on_session_end(
     if previous == 0 {
         return Err(io::Error::last_os_error());
     }
+
     PREVIOUS_PROCEDURE.store(previous, Ordering::Release);
     Ok(())
 }

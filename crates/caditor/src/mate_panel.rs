@@ -109,6 +109,7 @@ impl Panel<'_> {
                 None::<&dyn Fn() -> Vec<Choice<Action, mate_tools::MateError>>>,
                 &mut actions,
             ),
+
             End::Target(part) => {
                 let listed = || {
                     feature_fields::model_axis_choices(model, id, Some(axis), &|axis| {
@@ -119,6 +120,7 @@ impl Panel<'_> {
                 feature_fields::axis_row(ui, model, row, Some(&listed), &mut actions);
             }
         }
+
         self.actions.extend(actions);
     }
 
@@ -235,6 +237,7 @@ pub fn show(
 
     widgets::properties(ui, ("mate-properties", feature.id()), |ui| {
         feature_fields::description_row(ui, DESCRIPTION);
+
         match &mate.pair {
             MatePair::Faces(faces) => {
                 panel.moving(
@@ -246,11 +249,13 @@ pub fn show(
                 panel.distance_row(ui, &faces.distance);
                 panel.flip_row(ui, FACE_SAME_WAY);
             }
+
             MatePair::Axes(axes) => {
                 panel.axis_row(ui, AXIS_TO_MATE, &axes.axis, End::Moving(MatePart::Main));
                 panel.axis_row(ui, ONTO, &axes.target, End::Target(MatePart::Main));
                 panel.flip_row(ui, AXIS_OTHER_WAY);
             }
+
             MatePair::FaceAxis(both) => {
                 let face = describe_origin(document, both.faces.face.origin());
 
@@ -271,6 +276,7 @@ pub fn show(
                 panel.distance_row(ui, &both.faces.distance);
                 panel.flip_row(ui, FACE_SAME_WAY);
             }
+
             MatePair::Angle(angle) => {
                 match &angle.sides {
                     AngleSides::Faces(faces) => {
@@ -279,6 +285,7 @@ pub fn show(
                         panel.moving(ui, "Face to turn", face);
                         panel.plane_row(ui, ONTO, &faces.target);
                     }
+
                     AngleSides::Axes(axes) => {
                         let moving = End::Moving(MatePart::Main);
 
@@ -286,8 +293,10 @@ pub fn show(
                         panel.axis_row(ui, ONTO, &axes.target, End::Target(MatePart::Main));
                     }
                 }
+
                 panel.angle_row(ui, &angle.angle);
             }
+
             MatePair::Tangent(tangent) => {
                 let face = describe_origin(document, tangent.face.origin());
 
@@ -295,6 +304,7 @@ pub fn show(
                 panel.plane_row(ui, "Rests on", &tangent.target);
                 panel.flip_row(ui, OTHER_SIDE);
             }
+
             MatePair::FaceOnRound(resting) => {
                 let face = describe_origin(document, resting.face.origin());
 
@@ -307,6 +317,7 @@ pub fn show(
                 );
                 panel.flip_row(ui, OTHER_SIDE);
             }
+
             MatePair::Point(point) => {
                 panel.moving(ui, "Point to mate", describe_point(document, &point.point));
                 match &point.target {
@@ -315,6 +326,7 @@ pub fn show(
                 }
             }
         }
+
         feature_fields::feature_row(ui, document, "Body", mate.body);
     });
 }

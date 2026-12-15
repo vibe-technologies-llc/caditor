@@ -120,6 +120,7 @@ impl ThumbnailCache {
             .collect();
 
         kept.sort_by_key(|(modified, _)| std::cmp::Reverse(*modified));
+
         for (_, stale) in kept.into_iter().skip(keep) {
             fs::remove_file(stale)?;
         }

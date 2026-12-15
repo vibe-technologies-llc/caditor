@@ -23,6 +23,7 @@ fn plate_with_bore(side: f64, bore: &[(f64, f64)], sides: usize) -> TriangleMesh
 
     for (radius, height) in bore {
         rings.push(positions.len());
+
         for index in 0..sides {
             let (sin, cos) = around(sides, index);
 
@@ -34,6 +35,7 @@ fn plate_with_bore(side: f64, bore: &[(f64, f64)], sides: usize) -> TriangleMesh
 
     for height in [bore[0].1, bore[bore.len() - 1].1] {
         outer.push(positions.len());
+
         for index in 0..sides {
             let (sin, cos) = around(sides, index);
 
@@ -57,6 +59,7 @@ fn plate_with_bore(side: f64, bore: &[(f64, f64)], sides: usize) -> TriangleMesh
         triangles.push([at(first, index), at(first, next), at(under, next)]);
         triangles.push([at(under, index), at(under, next), at(over, next)]);
         triangles.push([at(under, index), at(over, next), at(over, index)]);
+
         for pair in rings.windows(2) {
             let (low, high) = (pair[0], pair[1]);
 

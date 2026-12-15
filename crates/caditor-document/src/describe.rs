@@ -41,6 +41,7 @@ pub fn describe_origin(document: &Document, origin: Option<FaceOrigin>) -> Strin
     if copier.is_some_and(|feature| feature.kind.mirror().is_some()) {
         return format!("{pattern} image of {}", lowercase_first(&original));
     }
+
     if let Some(at_points) = copier
         .and_then(|feature| feature.kind.pattern())
         .filter(|found| matches!(found.kind, PatternKind::Points(_)))
@@ -75,21 +76,27 @@ fn describe_made(document: &Document, origin: FaceOrigin) -> String {
         FaceOrigin::Side { entity, .. } if let Some(primitive) = feature.kind.primitive() => {
             format!("{name} {}", primitive.shape.side_name(entity))
         }
+
         FaceOrigin::StartCap { .. } if let Some(primitive) = feature.kind.primitive() => {
             format!("{name} {}", primitive.shape.cap_name(Cap::Start))
         }
+
         FaceOrigin::EndCap { .. } if let Some(primitive) = feature.kind.primitive() => {
             format!("{name} {}", primitive.shape.cap_name(Cap::End))
         }
+
         _ if let Some(rib) = feature.kind.rib() => {
             format!("{name} {}", rib::face_words(document, rib, origin))
         }
+
         FaceOrigin::Side { entity, .. } if let Some(coil) = feature.kind.coil() => {
             format!("{name} {}", coil::part_name(coil.shape, entity))
         }
+
         FaceOrigin::Side { entity, .. } if let Some(pipe) = feature.kind.pipe() => {
             format!("{name} {}", pipe::side_name(pipe.shape, entity))
         }
+
         FaceOrigin::StartCap { .. } | FaceOrigin::EndCap { .. }
             if let Some(emboss) = feature.kind.emboss() =>
         {
@@ -100,13 +107,16 @@ fn describe_made(document: &Document, origin: FaceOrigin) -> String {
             };
             format!("{name} {part}")
         }
+
         FaceOrigin::Side { entity, .. } if feature.kind.thread().is_some() => {
             format!("{name} {}", thread::part_name(entity))
         }
+
         FaceOrigin::Side { entity, .. } if feature.kind.hole().is_some() => {
             let part = Hole::part_name(entity);
             format!("{name} {part}")
         }
+
         FaceOrigin::Side { entity, .. } => {
             let curve = feature
                 .kind
@@ -125,11 +135,14 @@ fn describe_made(document: &Document, origin: FaceOrigin) -> String {
                 );
             format!("{name} side from {curve}")
         }
+
         FaceOrigin::StartCap { .. } => format!("{name} start face"),
         FaceOrigin::EndCap { .. } => format!("{name} end face"),
+
         FaceOrigin::Fillet { .. } | FaceOrigin::Chamfer { .. } | FaceOrigin::Copy { .. } => {
             format!("{name} face")
         }
+
         FaceOrigin::Shell { .. } => format!("{name} inner face"),
         FaceOrigin::Imported { face, .. } => format!("{name} face {}", u64::from(face) + 1),
     }
@@ -158,6 +171,7 @@ pub(crate) fn describe_faces(document: &Document, solid: &Solid, faces: &[FaceId
 
     for face in faces {
         let name = describe_face(document, solid, *face);
+
         if !names.contains(&name) {
             names.push(name);
         }

@@ -426,12 +426,14 @@ fn a_revolve_turns_about_the_axis_picked_after_its_profile() {
     let selection = harness.workspace.viewport.selection_mut();
 
     selection.clear();
+
     for entity in &lines {
         selection.toggle(Pickable::SketchEntity {
             feature: section,
             entity: *entity,
         });
     }
+
     selection.toggle(Pickable::Axis(Axis::Z));
     harness.frame();
     harness.click("Revolve");

@@ -32,6 +32,7 @@ fn draw(sketch: &mut Sketch, min: (f64, f64), max: (f64, f64)) -> Drawn {
         if let Some(Entity::Line { start, end }) = sketch.entity(line) {
             drawn.points.extend([*start, *end]);
         }
+
         drawn.lines.push(line);
     }
     drawn
@@ -250,6 +251,7 @@ fn a_fillet_on_the_second_body_survives_moving_the_first_and_adding_a_fourth() {
 
         transaction.add_sketch_entity(model.sketch, Entity::Line { start, end });
     }
+
     model.document.apply(transaction.finish()).unwrap();
 
     let after_adding = evaluate(&model.document, &mut model.engine);

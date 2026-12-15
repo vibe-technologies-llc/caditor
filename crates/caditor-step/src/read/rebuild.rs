@@ -87,6 +87,7 @@ fn face_edges(graph: Graph<'_>, face: u64) -> Read<Vec<u64>> {
         if loop_entity.kind() != "EDGE_LOOP" {
             continue;
         }
+
         for oriented in loop_entity.fields()?.references(1)? {
             edges.push(
                 graph
@@ -177,7 +178,9 @@ fn span(period: Option<f64>, domain: Domain, feet: impl Iterator<Item = f64>) ->
             };
             Some([start, start + period])
         }
+
         (None, Some(interval)) => Some([interval.start(), interval.end()]),
+
         (None, None) => {
             feet.filter(|foot| foot.is_finite())
                 .fold(None, |span: Option<[f64; 2]>, foot| match span {

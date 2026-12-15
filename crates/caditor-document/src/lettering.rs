@@ -91,6 +91,7 @@ pub(crate) fn text_curves(sketch: &Sketch) -> impl Iterator<Item = ProfileCurve>
 fn faceted(segment: &Segment, faceting: Faceting) -> Vec<Point2> {
     let steps = match segment {
         Segment::Line(..) => 1,
+
         Segment::Bezier(points) => {
             let degree = points.len().saturating_sub(1) as f64;
             let bend = points

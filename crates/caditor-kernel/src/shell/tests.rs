@@ -71,6 +71,7 @@ pub(super) fn face_facing(solid: &Solid, normal: Vector3, through: Point3) -> Fa
                 let outward = plane.frame().normal() * face.sense().sign();
                 outward.dot(normal) > 0.999 && plane.frame().signed_distance(through).abs() < 1e-9
             }
+
             _ => false,
         })
         .map(|(id, _)| id)
@@ -274,6 +275,7 @@ fn convex_facets(planes: &[(Vector3, f64)]) -> (Point3, Vec<f64>) {
                 let inside = planes
                     .iter()
                     .all(|(normal, offset)| normal.dot(point) <= offset + 1e-9);
+
                 if inside && corners.iter().all(|other| other.distance(point) > 1e-9) {
                     corners.push(point);
                 }
@@ -335,6 +337,7 @@ fn bevelled_planes(size: Vector3, chamfer: f64) -> Vec<(Vector3, f64)> {
             }
         }
     }
+
     for (x, x_offset) in sides.iter().filter(|(normal, _)| normal.x != 0.0) {
         for (y, y_offset) in sides.iter().filter(|(normal, _)| normal.y != 0.0) {
             for (z, z_offset) in sides.iter().filter(|(normal, _)| normal.z != 0.0) {
@@ -378,6 +381,7 @@ fn a_corner_of_four_faces_whose_walls_do_not_meet_becomes_an_edge() {
     let apex = fixture.vertex(Point3::new(2.0, 3.0, 6.0));
 
     fixture.polygon(&base, &[]);
+
     for index in 0..4 {
         fixture.polygon(&[base[(index + 1) % 4], base[index], apex], &[]);
     }
@@ -907,6 +911,7 @@ fn faceted_cone(sides: usize, apex: Point3) -> (Solid, Vec<(Vector3, f64)>) {
     let under: Vec<VertexId> = base.iter().rev().copied().collect();
 
     fixture.polygon(&under, &[]);
+
     for index in 0..sides {
         let (from, to) = (index, (index + 1) % sides);
 
@@ -1412,6 +1417,7 @@ fn faces_facing(solid: &Solid, normal: Vector3) -> Vec<FaceId> {
             Surface::Plane(plane) => {
                 (plane.frame().normal() * face.sense().sign()).dot(normal) > 0.999
             }
+
             _ => false,
         })
         .map(|(id, _)| id)
@@ -1659,6 +1665,7 @@ fn a_chamfered_box_keeps_every_face_its_walls_leave_room_for() {
         let bevelled = blend(&solid, &every, BlendShape::Chamfer { distance: 1.0 }, 5).unwrap();
         let top = face_facing(&bevelled, Vector3::Z, Point3::new(5.0, 5.0, size.z));
         let outer = bevelled_planes(size, 1.0);
+
         for thickness in [0.5, 1.5, 2.0, 2.5] {
             let cavity = cavity_planes(&outer, thickness, true);
             let name = format!("bevelled {size} at {thickness}");
@@ -1702,14 +1709,17 @@ fn boxes_with_triangle_corners_shell_open_and_closed_or_refuse_cleanly() {
         Vector3::new(40.0, 30.0, 20.0),
         Vector3::new(100.0, 60.0, 40.0),
     ];
+
     for size in sizes {
         let solid = cuboid(size);
         let every: Vec<EdgeId> = solid.edges().map(|(id, _)| id).collect();
+
         for chamfer in [1.0, 3.0] {
             let bevelled =
                 blend(&solid, &every, BlendShape::Chamfer { distance: chamfer }, 5).unwrap();
             let top = face_facing(&bevelled, Vector3::Z, Point3::new(5.0, 5.0, size.z));
             let outer = bevelled_planes(size, chamfer);
+
             for thickness in [0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0] {
                 for opened in [true, false] {
                     let open: &[FaceId] = if opened { &[top] } else { &[] };
@@ -1779,6 +1789,7 @@ fn walls_closing_up_chamfers_sides_and_the_top_still_open_the_body() {
         (Vector3::new(150.0, 150.0, 40.0), 15.0, false, 25.0),
         (Vector3::new(150.0, 150.0, 40.0), 5.0, true, 25.0),
     ];
+
     for (size, chamfer, bottom, thickness) in cases {
         let (bevelled, outer) = chamfered_box(size, chamfer, bottom);
         let top = face_facing(
@@ -1875,6 +1886,7 @@ fn a_band_split_by_seams_on_both_rims_closes_into_a_ridge() {
     let top = 10.0 - thickness;
     let crown = meeting(lid, [Point2::new(0.0, top), Point2::new(1.0, top)]);
     let outer = 225.0 * PI + frustum_volume(5.0, 4.5, 0.5) + frustum_volume(4.5, 1.0, 0.5);
+
     for lid_turn in [FRAC_PI_2, PI / 9.0] {
         let solid = seams_on_both_rims(lid_turn);
         let band = solid
@@ -2007,6 +2019,7 @@ fn corners_keeping_a_rhombus_or_closing_their_bottom_chamfers_shell() {
         (Vector3::new(60.0, 60.0, 20.0), 8.0, true, [9.5, 10.5, 11.5]),
     ];
     let vertical_chamfer = Vector3::new(1.0, 1.0, 0.0).normalize();
+
     for (size, chamfer, opened, thicknesses) in cases {
         let solid = cuboid(size);
         let every: Vec<EdgeId> = solid.edges().map(|(id, _)| id).collect();
@@ -2017,6 +2030,7 @@ fn corners_keeping_a_rhombus_or_closing_their_bottom_chamfers_shell() {
         let top = face_facing(&bevelled, Vector3::Z, middle);
         let open: &[FaceId] = if opened { &[top] } else { &[] };
         let outer = bevelled_planes(size, chamfer);
+
         for thickness in thicknesses {
             let name = format!("{size} chamfer {chamfer} at {thickness} opened {opened}");
             let cavity = cavity_planes(&outer, thickness, opened);

@@ -157,6 +157,7 @@ impl SelectionSet {
                 if !resolved.lost.contains(&SetLoss::Body(body)) {
                     resolved.lost.push(SetLoss::Body(body));
                 }
+
                 continue;
             };
 
@@ -166,9 +167,11 @@ impl SelectionSet {
                     .into_iter()
                     .map(|face| SetItem::Face { body, face })
                     .collect(),
+
                 SetMember::Edge { edge, .. } => {
                     let split = match splits.iter().position(|(split, _)| *split == body) {
                         Some(index) => splits.get(index).map(|(_, split)| split),
+
                         None => {
                             splits.push((body, SplitEdges::new(document, solid)));
                             splits.last().map(|(_, split)| split)
@@ -195,6 +198,7 @@ impl SelectionSet {
                     SetMember::Edge { .. } => SetLoss::Edge(body),
                 });
             }
+
             resolved
                 .found
                 .extend(found.into_iter().filter(|item| seen.insert(*item)));

@@ -33,6 +33,7 @@ pub fn drawing_transaction(
 
     let sketch = match target {
         SketchTarget::Existing(feature) => feature,
+
         SketchTarget::New { name, plane } => {
             builder.add_feature(name, FeatureKind::from(Sketch::new(plane)))
         }
@@ -63,6 +64,7 @@ pub fn drawing_transaction(
         let Some((anchor, _)) = members.next() else {
             continue;
         };
+
         for (point, _) in members {
             builder.add_sketch_constraint(sketch, Constraint::Coincident(*anchor, *point));
             joints += 1;
@@ -80,6 +82,7 @@ fn usable(curve: &DrawingCurve, tolerance: f64) -> Option<DrawingCurve> {
     match curve {
         DrawingCurve::Line { start, end } if start.distance(*end) <= tolerance => None,
         DrawingCurve::Circle { radius, .. } if *radius <= tolerance => None,
+
         DrawingCurve::Arc { center, start, end } if start.distance(*end) <= tolerance => {
             let arc = ArcGeometry::from_points(*center, *start, *end);
             (arc.radius > tolerance && arc.sweep > PI).then_some(DrawingCurve::Circle {
@@ -87,6 +90,7 @@ fn usable(curve: &DrawingCurve, tolerance: f64) -> Option<DrawingCurve> {
                 radius: arc.radius,
             })
         }
+
         DrawingCurve::Ellipse {
             major,
             minor_radius,
@@ -121,6 +125,7 @@ fn add_curve(
         DrawingCurve::Point(position) => {
             point(builder, *position);
         }
+
         DrawingCurve::Line { start, end } => {
             let (first, last) = (point(builder, *start), point(builder, *end));
 
@@ -134,6 +139,7 @@ fn add_curve(
             );
             ends.extend([(first, *start), (last, *end)]);
         }
+
         DrawingCurve::Circle { center, radius } => {
             let center = point(builder, *center);
 
@@ -146,6 +152,7 @@ fn add_curve(
                 construction,
             );
         }
+
         DrawingCurve::Arc { center, start, end } => {
             let center = point(builder, *center);
             let (first, last) = (point(builder, *start), point(builder, *end));
@@ -161,6 +168,7 @@ fn add_curve(
             );
             ends.extend([(first, *start), (last, *end)]);
         }
+
         DrawingCurve::Ellipse {
             center,
             major,
@@ -176,6 +184,7 @@ fn add_curve(
                     major: axis,
                     minor_radius: *minor_radius,
                 },
+
                 Some((start, end)) => {
                     let (first, last) = (point(builder, *start), point(builder, *end));
 
@@ -192,6 +201,7 @@ fn add_curve(
 
             builder.add_sketch_entity_as(sketch, entity, construction);
         }
+
         DrawingCurve::Spline { control_points } => {
             let ids: Vec<EntityId> = control_points
                 .iter()
@@ -206,8 +216,10 @@ fn add_curve(
             ) {
                 ends.extend([(*first, *start), (*last, *end)]);
             }
+
             builder.add_sketch_entity_as(sketch, Entity::spline(ids), construction);
         }
+
         DrawingCurve::FitSpline { fit_points, closed } => {
             let ids: Vec<EntityId> = fit_points
                 .iter()
@@ -224,6 +236,7 @@ fn add_curve(
             {
                 ends.extend([(*first, *start), (*last, *end)]);
             }
+
             builder.add_sketch_entity_as(
                 sketch,
                 Entity::Spline {
@@ -253,15 +266,18 @@ fn clusters(ends: &[(EntityId, Point2)], tolerance: f64) -> Vec<Vec<usize>> {
 
     for (index, (_, position)) in ends.iter().enumerate() {
         let (x, y) = cell(*position);
+
         for dx in -1..=1 {
             for dy in -1..=1 {
                 let Some(neighbours) = grid.get(&(x + dx, y + dy)) else {
                     continue;
                 };
+
                 for other in neighbours {
                     let close = ends
                         .get(*other)
                         .is_some_and(|(_, near)| near.distance(*position) <= tolerance);
+
                     if *other > index && close {
                         union(&mut parents, index, *other);
                     }
@@ -304,6 +320,7 @@ fn find(parents: &mut [usize], index: usize) -> usize {
 
 fn union(parents: &mut [usize], a: usize, b: usize) {
     let (a, b) = (find(parents, a), find(parents, b));
+
     if let Some(slot) = parents.get_mut(a.max(b)) {
         *slot = a.min(b);
     }

@@ -80,6 +80,7 @@ pub fn show(
     {
         state.renaming_body_group = None;
     }
+
     if bodies.is_empty() {
         return;
     }
@@ -149,9 +150,11 @@ pub fn show(
     {
         actions.push(Action::Apply(transaction));
     }
+
     if name.has_focus() {
         tree_row::focus_outline(ui, row.rect);
     }
+
     if toggled || name.clicked() {
         collapsing.toggle(ui);
     }
@@ -184,10 +187,12 @@ fn rows(
                 }
 
                 let shown = item(ui, model, context, state, actions, (*body, depth, listing));
+
                 if let Some(height) = shown.filter(|_| is_plain(ui, state, *body)) {
                     state.plain_body_row_height = Some(height);
                 }
             }
+
             Entry::Group(group) => {
                 if body_groups::header(ui, model, state, actions, (group, depth, listing)) {
                     rows(
@@ -279,9 +284,11 @@ fn item(
     if row_name.has_focus() {
         tree_row::focus_outline(ui, row.rect);
     }
+
     if ui.rect_contains_pointer(row.rect) {
         state.hovered_row = Some(body);
     }
+
     if row_name.clicked() {
         let modifiers = ui.input(|input| input.modifiers);
 
@@ -291,6 +298,7 @@ fn item(
         state.choose_only(body);
         state.body_group = None;
     }
+
     if row_name.double_clicked() {
         match state.double_click {
             DoubleClick::Rename => {
@@ -300,9 +308,11 @@ fn item(
                     naming: true,
                 });
             }
+
             DoubleClick::Edit => feature_tree::open_made_by(model.document(), body, actions),
         }
     }
+
     Popup::menu(&more).show(|ui| {
         widgets::fitted_menu(ui, |ui| {
             row_menu(ui, model, context, state, actions, (body, listing));
@@ -313,9 +323,11 @@ fn item(
             row_menu(ui, model, context, state, actions, (body, listing));
         });
     });
+
     if eye && let Ok(transaction) = toggle {
         actions.push(Action::Apply(transaction));
     }
+
     if paint {
         state.painting = match painting {
             Some(_) => None,
@@ -350,6 +362,7 @@ fn item(
             ..painting
         });
     }
+
     ui.add_space(SPACE_S);
     None
 }
@@ -379,6 +392,7 @@ fn row_menu(
         });
         ui.close();
     }
+
     if widgets::menu_item(
         ui,
         icons::command(Command::SelectBody),
@@ -416,8 +430,10 @@ fn row_menu(
         } else {
             actions.push(Action::Isolate(vec![body]));
         }
+
         ui.close();
     }
+
     if widgets::menu_item(
         ui,
         icons::command(Command::CopyBody),
@@ -433,6 +449,7 @@ fn row_menu(
         ));
         ui.close();
     }
+
     if widgets::menu_item(
         ui,
         icons::command(Command::Split),
@@ -448,9 +465,12 @@ fn row_menu(
                 split_tools::TITLE
             )))),
         }
+
         ui.close();
     }
+
     ui.separator();
+
     if widgets::menu_item(
         ui,
         icons::command(Command::RemoveBody),
@@ -462,6 +482,7 @@ fn row_menu(
         actions.extend(removal::create_actions(model.document(), body));
         ui.close();
     }
+
     body_groups::body_menu(ui, model.document(), state, actions, (body, listing));
 }
 
@@ -523,6 +544,7 @@ pub fn commands(
             naming: false,
         });
     }
+
     if commands.invoke_detailed(Command::RenameBody, detail.clone(), &body)
         && let Ok(body) = body
     {
@@ -532,11 +554,13 @@ pub fn commands(
             naming: true,
         });
     }
+
     if commands.invoke_detailed(Command::RemoveBody, detail, &body)
         && let Ok(body) = body
     {
         actions.extend(removal::create_actions(context.model.document(), body));
     }
+
     body_groups::commands(context, state, commands, actions);
 }
 

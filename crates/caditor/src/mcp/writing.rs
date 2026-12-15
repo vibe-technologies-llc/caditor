@@ -355,6 +355,7 @@ fn report(
             entry.insert("id".to_owned(), json!(id));
             entry.insert("name".to_owned(), json!(name));
             words.into_json(&mut entry);
+
             if let Some(before) = before {
                 entry.insert("new".to_owned(), json!(!before.contains(&id)));
             }
@@ -363,12 +364,14 @@ fn report(
         .collect();
 
     details.insert("change".to_owned(), json!(performed.label));
+
     if !performed.changed {
         details.insert(
             "changed".to_owned(),
             json!("nothing: the model already was that way"),
         );
     }
+
     details.insert("failing".to_owned(), Value::Array(failing));
     details.insert("unsaved_changes".to_owned(), json!(session.is_unsaved()));
     Ok(Answer::of(details))
@@ -419,6 +422,7 @@ pub fn set_parameter(
                 expression,
             },
         ),
+
         None => {
             check_name(name).map_err(|error| ToolError::Value {
                 field: "name",
@@ -465,6 +469,7 @@ pub fn add_sketch(
         (Some(_), _, Some(_)) => return Err(SketchingError::BothPlaces.into()),
         (None, _, None) => return Err(SketchingError::NoPlace.into()),
         (None, None, Some(_)) => return Err(SketchingError::FaceWithoutBody.into()),
+
         (Some(name), _, None) => {
             let principal = match name {
                 PlaneName::Xy => PrincipalPlane::Xy,
@@ -483,6 +488,7 @@ pub fn add_sketch(
             );
             (feature, transaction.finish())
         }
+
         (None, Some(body), Some(face)) => {
             session.evaluate(work)?;
 
@@ -536,6 +542,7 @@ pub(super) fn sketch_added(
         if let Some(shown) = shown {
             sketch.insert("plane".to_owned(), plane(&shown));
         }
+
         data.insert("sketch".to_owned(), Value::Object(sketch));
     }
     Ok(Answer::of(data))
@@ -626,10 +633,12 @@ impl Pen<'_, '_> {
             Item::EllipticalArc(shape) => shape.draw(self)?,
             Item::Conic(shape) => shape.draw(self)?,
             Item::TangentArc(shape) => shape.draw(self)?,
+
             Item::Point { at } => {
                 let id = self.point(point(*at)?);
                 json!({ "kind": "point", "id": id.raw() })
             }
+
             Item::Line { from, to } => {
                 let (from, to) = (point(*from)?, point(*to)?);
 
@@ -643,6 +652,7 @@ impl Pen<'_, '_> {
                 let line = self.line(start, end);
                 json!({ "kind": "line", "id": line.raw(), "start": start.raw(), "end": end.raw() })
             }
+
             Item::Polyline { points, closed } => {
                 if points.len() < 2 {
                     return Err(SketchingError::ShortPolyline.into());
@@ -660,6 +670,7 @@ impl Pen<'_, '_> {
                         lines.push(self.line(*start, *end));
                     }
                 }
+
                 if *closed
                     && corners.len() > 2
                     && let (Some(first), Some(last)) = (corners.first(), corners.last())
@@ -668,6 +679,7 @@ impl Pen<'_, '_> {
                 }
                 json!({ "kind": "polyline", "points": ids(&corners), "lines": ids(&lines) })
             }
+
             Item::Rectangle { corner, opposite } => {
                 let (corner, opposite) = (point(*corner)?, point(*opposite)?);
 
@@ -696,6 +708,7 @@ impl Pen<'_, '_> {
                 for horizontal in [bottom, top] {
                     self.constrain(Constraint::Horizontal(horizontal));
                 }
+
                 for vertical in [right, left] {
                     self.constrain(Constraint::Vertical(vertical));
                 }
@@ -707,6 +720,7 @@ impl Pen<'_, '_> {
                     "side_names": ["bottom", "right", "top", "left"],
                 })
             }
+
             Item::Circle { center, radius } => {
                 if !radius.is_finite() || *radius <= 0.0 || *radius > MAX_SIZE {
                     return Err(SketchingError::Radius(*radius).into());
@@ -730,9 +744,11 @@ pub fn draw(session: &mut Session, work: &Work<'_>, asked: Drawing) -> Result<An
     if asked.items.is_empty() {
         return Err(SketchingError::Nothing.into());
     }
+
     if asked.items.len() > MOST_ITEMS {
         return Err(SketchingError::TooMany.into());
     }
+
     session.evaluate(work)?;
 
     let document = session.document();
@@ -797,40 +813,50 @@ fn constraint_of(
             let (a, b) = resolver.pair(a, b)?;
             Constraint::Coincident(a, b)
         }
+
         ConstraintItem::Horizontal { line } => Constraint::Horizontal(resolver.entity(line)?),
         ConstraintItem::Vertical { line } => Constraint::Vertical(resolver.entity(line)?),
+
         ConstraintItem::Parallel { a, b } => {
             let (a, b) = resolver.pair(a, b)?;
             Constraint::Parallel(a, b)
         }
+
         ConstraintItem::Perpendicular { a, b } => {
             let (a, b) = resolver.pair(a, b)?;
             Constraint::Perpendicular(a, b)
         }
+
         ConstraintItem::Equal { a, b } => {
             let (a, b) = resolver.pair(a, b)?;
             Constraint::Equal(a, b)
         }
+
         ConstraintItem::Tangent { a, b } => {
             let (a, b) = resolver.pair(a, b)?;
             Constraint::Tangent(a, b)
         }
+
         ConstraintItem::TangentHandle { curve, line } => Constraint::SplineHandle {
             spline: resolver.entity(curve)?,
             line: resolver.entity(line)?,
         },
+
         ConstraintItem::Concentric { a, b } => {
             let (a, b) = resolver.pair(a, b)?;
             Constraint::Concentric(a, b)
         }
+
         ConstraintItem::Collinear { a, b } => {
             let (a, b) = resolver.pair(a, b)?;
             Constraint::Collinear(a, b)
         }
+
         ConstraintItem::Midpoint { point, curve } => Constraint::Midpoint {
             point: resolver.entity(point)?,
             curve: resolver.entity(curve)?,
         },
+
         ConstraintItem::Symmetric { a, b, about } => {
             let (first, second) = resolver.pair(a, b)?;
             Constraint::Symmetric {
@@ -839,6 +865,7 @@ fn constraint_of(
                 about: resolver.entity(about)?,
             }
         }
+
         ConstraintItem::Fix { point } => {
             let id = resolver.entity(point)?;
             let at = resolver
@@ -851,6 +878,7 @@ fn constraint_of(
                 })?;
             Constraint::Fix { point: id, at }
         }
+
         ConstraintItem::Distance { from, to, value } => {
             let (from, to) = resolver.pair(from, to)?;
             Constraint::Distance {
@@ -859,6 +887,7 @@ fn constraint_of(
                 value: length(value)?,
             }
         }
+
         ConstraintItem::HorizontalDistance { from, to, value } => {
             let (from, to) = resolver.pair(from, to)?;
             Constraint::HorizontalDistance {
@@ -867,6 +896,7 @@ fn constraint_of(
                 value: length(value)?,
             }
         }
+
         ConstraintItem::VerticalDistance { from, to, value } => {
             let (from, to) = resolver.pair(from, to)?;
             Constraint::VerticalDistance {
@@ -875,6 +905,7 @@ fn constraint_of(
                 value: length(value)?,
             }
         }
+
         ConstraintItem::Radius { curve, value } => Constraint::Radius {
             entity: resolver.entity(curve)?,
             value: length(value)?,
@@ -883,6 +914,7 @@ fn constraint_of(
             entity: resolver.entity(curve)?,
             value: length(value)?,
         },
+
         ConstraintItem::Angle { from, to, value } => {
             let (from, to) = resolver.pair(from, to)?;
             Constraint::Angle {
@@ -903,9 +935,11 @@ pub fn constrain(
     if asked.constraints.is_empty() {
         return Err(SketchingError::Nothing.into());
     }
+
     if asked.constraints.len() > MOST_ITEMS {
         return Err(SketchingError::TooMany.into());
     }
+
     session.evaluate(work)?;
 
     let document = session.document();
@@ -966,6 +1000,7 @@ pub(super) fn operation_words(document: &Document, operation: BodyOperation) -> 
         BodyOperation::NewBody => "makes a new body".to_owned(),
         BodyOperation::Add(body) => format!("adds to {}", body_label(document, body)),
         BodyOperation::Remove(body) => format!("removes from {}", body_label(document, body)),
+
         BodyOperation::Intersect(body) => {
             format!("keeps what it shares with {}", body_label(document, body))
         }

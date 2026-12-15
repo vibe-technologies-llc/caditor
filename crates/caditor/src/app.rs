@@ -394,6 +394,7 @@ impl Workspace {
 
         self.preferences.apply(change);
         self.follow_preferences(model, before);
+
         if refresh_clis {
             self.assistant.refresh_clis(&self.preferences.assistant);
         }
@@ -407,6 +408,7 @@ impl Workspace {
             .set_view_details(self.preferences.view_details);
         self.viewport.set_sketching(self.preferences.sketching);
         self.viewport.set_notice_time(self.preferences.notice_time);
+
         if self.preferences.sketching.at_start != started_with {
             self.viewport
                 .start_with(self.preferences.sketching.at_start);
@@ -426,44 +428,56 @@ impl Workspace {
                 files.perform(FileCommand::ListTemplates, model);
                 files.perform(FileCommand::ListThemes, model);
             }
+
             PreferencesCommand::ReloadThemes => files.perform(FileCommand::ListThemes, model),
+
             PreferencesCommand::Hide => {
                 self.preferences_open = false;
                 self.restored = None;
                 self.preferences_search.clear();
             }
+
             PreferencesCommand::ShowShortcuts => {
                 self.shortcut_editor
                     .get_or_insert_with(ShortcutEditor::default);
             }
+
             PreferencesCommand::HideShortcuts => {
                 self.shortcut_editor = None;
                 self.restored = None;
             }
+
             PreferencesCommand::ShowWelcome => self.welcome_open = true,
+
             PreferencesCommand::CloseWelcome => {
                 self.welcome_open = false;
+
                 if !self.preferences.onboarding.welcomed {
                     self.preferences.apply(PreferenceChange::Welcomed);
                     files.store_settings(self.preferences.settings());
                 }
             }
+
             PreferencesCommand::ShowHome => self.home.open(model),
+
             PreferencesCommand::ShowCloud(project) => {
                 if self.preferences.cloud.enabled {
                     self.cloud_dialog = Some(CloudDialog::at(project));
                 }
             }
+
             PreferencesCommand::ShowCloudToSend => {
                 if self.preferences.cloud.enabled {
                     self.cloud_dialog = Some(CloudDialog::choosing_where_to_send());
                 }
             }
+
             PreferencesCommand::ShowCloudToOpen => {
                 if self.preferences.cloud.enabled {
                     self.cloud_dialog = Some(CloudDialog::choosing_where_to_open());
                 }
             }
+
             PreferencesCommand::CloseCloud => self.cloud_dialog = None,
             PreferencesCommand::ShowAbout => self.about_open = true,
             PreferencesCommand::CloseAbout => self.about_open = false,
@@ -471,42 +485,56 @@ impl Workspace {
             PreferencesCommand::CloseMessages => self.messages_open = false,
             PreferencesCommand::ShowUndoHistory => self.undo_history_open = true,
             PreferencesCommand::CloseUndoHistory => self.undo_history_open = false,
+
             PreferencesCommand::ShowModelProperties => {
                 self.model_properties = Some(PropertiesDraft::of(model.document()));
             }
+
             PreferencesCommand::CloseModelProperties => self.model_properties = None,
+
             PreferencesCommand::ShowSavedViews => {
                 let current = saved_views::saved_view(self.viewport.destination());
 
                 self.saved_views = Some(ViewsDraft::of(model.document(), current));
             }
+
             PreferencesCommand::CloseSavedViews => self.saved_views = None,
+
             PreferencesCommand::GoToView(index) => {
                 if let Some(named) = model.document().saved_views().named.get(index) {
                     self.viewport.show_saved_view(named.view);
+
                     if let Some(draft) = &mut self.saved_views {
                         draft.current = named.view;
                     }
                 }
             }
+
             PreferencesCommand::ShowSelectionSets => {
                 self.selection_sets = Some(SetsDraft::of(model.document()));
             }
+
             PreferencesCommand::CloseSelectionSets => self.selection_sets = None,
+
             PreferencesCommand::ShowScaleModel => {
                 self.scale_model.get_or_insert_with(ScaleDraft::default);
             }
+
             PreferencesCommand::CloseScaleModel => self.scale_model = None,
+
             PreferencesCommand::ShowConfigurations => {
                 self.configurations
                     .get_or_insert_with(ConfigurationsDraft::default);
             }
+
             PreferencesCommand::CloseConfigurations => self.configurations = None,
+
             PreferencesCommand::ShowDefenderReminder => {
                 self.preferences_open = false;
                 self.restored = None;
                 self.defender_asked = true;
             }
+
             PreferencesCommand::SelectSet(index) => {
                 let in_sketch = self.editing.feature().is_some();
                 let notice = match selection_sets::choose(
@@ -519,22 +547,27 @@ impl Workspace {
                         self.viewport.replace_selection(chosen.pickables);
                         Notice::info(chosen.report)
                     }
+
                     Err(reason) => Notice::warning(reason.to_string()),
                 };
 
                 model.perform(Action::Inform(notice));
             }
+
             PreferencesCommand::Tab(tab) => {
                 self.preferences_tab = tab;
                 self.restored = None;
                 self.preferences_search.clear();
             }
+
             PreferencesCommand::Search(text) => self.preferences_search = text,
+
             PreferencesCommand::Change(change) => {
                 self.restored = self.preferences.restoring(&change);
                 self.preview_preference(change, model);
                 files.store_settings(self.preferences.settings());
             }
+
             PreferencesCommand::Undo => {
                 if let Some(restored) = self.restored.take() {
                     let before = self.preferences.sketching.at_start;
@@ -544,26 +577,33 @@ impl Workspace {
 
                     self.preferences.undo(restored);
                     self.follow_preferences(model, before);
+
                     if refresh_clis {
                         self.assistant.refresh_clis(&self.preferences.assistant);
                     }
+
                     files.store_settings(self.preferences.settings());
                 }
             }
+
             PreferencesCommand::Preview(change) => self.preview_preference(change, model),
+
             PreferencesCommand::RememberLast(values) => {
                 let mut changed = false;
 
                 for (slot, text) in values {
                     changed |= self.preferences.last_values.keep(slot, text);
                 }
+
                 if changed {
                     model.set_last_values(&self.preferences.last_values);
                     files.store_settings(self.preferences.settings());
                 }
             }
+
             PreferencesCommand::RememberExports(exports) => {
                 let preferences = &mut self.preferences;
+
                 if preferences.export_memory == ExportMemory::Remembered
                     && preferences.exports != exports
                 {
@@ -571,21 +611,25 @@ impl Workspace {
                     files.store_settings(preferences.settings());
                 }
             }
+
             PreferencesCommand::RememberImport(placement) => {
                 if self.preferences.import_placement != placement {
                     self.preferences.import_placement = placement;
                     files.store_settings(self.preferences.settings());
                 }
             }
+
             PreferencesCommand::RememberRecent(recent) => {
                 self.preferences.palette_recent = recent;
                 files.store_settings(self.preferences.settings());
             }
+
             PreferencesCommand::Assistant(command) => {
                 let mut follow = Vec::new();
 
                 self.assistant
                     .perform(command, &self.preferences.assistant, &mut follow);
+
                 for action in follow {
                     if let Action::Inform(notice) = action {
                         model.perform(Action::Inform(notice));
@@ -620,9 +664,11 @@ fn tip_commands(
     {
         change = Some(PreferenceChange::DismissHint(hint));
     }
+
     if commands.invoke(Command::HideTips, &shown) {
         change = Some(PreferenceChange::ShowHints(false));
     }
+
     if let Some(change) = change {
         actions.push(Action::Preferences(PreferencesCommand::Change(change)));
     }
@@ -662,14 +708,17 @@ pub fn show(
     workspace.home.follow(model, &workspace.editing);
     workspace.principal_listed = visibility::take_listing(ui.ctx());
     completion::publish(ui.ctx(), model);
+
     if model.is_checking_constraints() {
         ui.ctx().request_repaint_after(constraint_trial::PATIENCE);
     }
+
     match apply_appearance(ui.ctx(), workspace, files.themes(), actions) {
         Applied::FontsPending => return,
         Applied::Changed => ui.set_style(ui.ctx().global_style()),
         Applied::Unchanged => {}
     }
+
     window_frame::apply_title_bar(
         ui.ctx(),
         &mut workspace.applied_title_bar,
@@ -797,19 +846,24 @@ pub fn show(
     };
 
     triggered.extend(awaited);
+
     if text_focused && !triggered.is_empty() {
         leave_text_field(ui.ctx());
         *deferred_commands = std::mem::take(&mut triggered);
     }
+
     if blocked {
         deferred_commands.extend(deferred);
     } else {
         triggered.extend(deferred);
     }
+
     triggered.extend(palette.take_chosen());
+
     if let Some(focus) = palette.take_focus() {
         panels.request_focus(focus);
     }
+
     if let Some((revealed, rows)) = palette.take_rows() {
         let chosen = match rows {
             palette::Rows::Body(body) => vec![body],
@@ -819,12 +873,15 @@ pub fn show(
         panels.choose_all(&chosen);
         panels.reveal(revealed);
     }
+
     if let Some(index) = palette.take_view() {
         actions.push(Action::Preferences(PreferencesCommand::GoToView(index)));
     }
+
     if let Some(index) = palette.take_selection_set() {
         actions.push(Action::Preferences(PreferencesCommand::SelectSet(index)));
     }
+
     if let Some(id) = palette.take_configuration() {
         actions.push(match configurations::switching(model.document(), id) {
             Ok(transaction) => Action::Apply(transaction),
@@ -884,31 +941,40 @@ pub fn show(
         ui.ctx().request_repaint();
         deferred_commands.extend(chosen);
     }
+
     if commands.available(Command::Measure) {
         measure.toggle();
     }
+
     if commands.available(Command::ShowPrincipalWhenNeeded) {
         actions.push(Action::Preferences(PreferencesCommand::Change(
             PreferenceChange::PrincipalWhenNeeded(!preferences.view_details.principal_when_needed),
         )));
     }
+
     if commands.available(Command::Interference) {
         interference.toggle();
     }
+
     if commands.available(Command::Assistant) {
         assistant.toggle(&preferences.assistant);
     }
+
     drawings_panel::commands(model, drawings, &bodies_to_export, &mut commands, actions);
     analysis_commands(model, viewport.selection(), analysis, &mut commands);
+
     if commands.available(Command::Analysis(AnalysisCommand::Comb)) {
         comb.toggle();
     }
+
     if commands.available(Command::Analysis(AnalysisCommand::Isocurves)) {
         isocurves.toggle();
     }
+
     if commands.available(Command::Lighting) {
         lighting.toggle();
     }
+
     if commands.available(Command::ResetLighting) {
         actions.push(Action::Preferences(PreferencesCommand::Change(
             PreferenceChange::Lighting(Lighting::default()),
@@ -917,14 +983,17 @@ pub fn show(
             PreferenceChange::Backdrop(None),
         )));
     }
+
     if commands.available(Command::ChooseBackdrop) {
         actions.push(Action::File(FileCommand::ChooseBackdrop));
     }
+
     if commands.available(Command::ClearBackdrop) {
         actions.push(Action::Preferences(PreferencesCommand::Change(
             PreferenceChange::Backdrop(None),
         )));
     }
+
     section_commands(model, viewport, section, &mut commands);
     viewport.arc_on_tangent_arc_key(editing, &mut commands);
 
@@ -949,6 +1018,7 @@ pub fn show(
         ui.ctx().request_repaint();
         deferred_commands.extend(chosen);
     }
+
     tidy_panel::commands(model, editing, viewport.selection(), tidying, &mut commands);
     tidying.refresh(model, editing.active().map(|active| active.feature));
     guide_commands(
@@ -1067,9 +1137,11 @@ pub fn show(
     panels::show(ui, model, &tree_context, panels, room, actions);
     preferences.panels = panels.layout();
     deferred_commands.append(&mut panels.requested);
+
     if guide.open {
         guide_panel::show(ui, guide, &preferences.keymap, room);
     }
+
     if assistant.open {
         assistant_panel::show(
             ui,
@@ -1080,26 +1152,34 @@ pub fn show(
             actions,
         );
     }
+
     route_dimension_focus(panels, editing, viewport);
+
     if let Some(chosen) = panels.chosen_in_tree.take() {
         viewport.select_only(chosen);
     }
+
     if let Some(command) = panels.sketch_command.take() {
         commands.trigger(command);
     }
+
     if let Some(chosen) = panels.selected_in_tree.take() {
         viewport.select_exactly(chosen);
     }
+
     viewport.hover_from_tree(panels.hovered_in_tree.take());
     viewport.show_chosen_rows(panels.chosen());
     viewport.hover_row(panels.hovered_row.take());
+
     if let Some(drawing) = panels.shown_drawing.take() {
         drawings.open = true;
         drawings.chosen = Some(drawing);
     }
+
     if let Some(place) = panels.shown_place.take() {
         viewport.show_place(place);
     }
+
     if measure.open {
         let context = MeasureContext {
             model,
@@ -1134,6 +1214,7 @@ pub fn show(
         };
 
         interference_panel::refresh(&context, interference);
+
         if let Some(place) =
             interference_panel::show(ui, interference, room, &mut commands, actions)
         {
@@ -1149,9 +1230,11 @@ pub fn show(
     };
 
     viewport.set_interference(marks);
+
     if editing.active().is_some() {
         drawings.show_sheet_in_view(false);
     }
+
     if drawings.open {
         drawings.refresh(model);
 
@@ -1250,6 +1333,7 @@ pub fn show(
     };
 
     viewport.set_isocurves(lines);
+
     if lighting.open {
         let sky = SkyPicture {
             path: preferences.backdrop.as_deref(),
@@ -1274,16 +1358,20 @@ pub fn show(
         if let Some(command) = asked.command {
             actions.push(Action::Preferences(command));
         }
+
         deferred_commands.extend(asked.run);
     }
+
     viewport.set_lighting(preferences.lighting.render());
     backdrop.follow(preferences.backdrop.as_deref(), &|| model.waker());
+
     if let Some((path, failure)) = backdrop.poll() {
         actions.push(Action::Inform(Notice::failure(format!(
             "Could not use “{}” as the rendered view's sky: {failure}. The plain sky is drawn instead.",
             crate::model::display_name(Some(&path)),
         ))));
     }
+
     viewport.set_backdrop(
         backdrop
             .environment()
@@ -1293,6 +1381,7 @@ pub fn show(
     let tidied = tidy_panel::show(ui, model, tidying, viewport.selection(), room);
 
     actions.extend(tidied.actions);
+
     if let Some(feature) = editing.feature().filter(|_| gearing_open(editing)) {
         let selected = sketch_tools::selected_entities(viewport.selection(), feature);
         let context = gear_panel::Context {
@@ -1309,6 +1398,7 @@ pub fn show(
             room,
         ));
     }
+
     if let Some(feature) = editing.feature().filter(|_| texting_open(editing)) {
         let selected = sketch_tools::selected_entities(viewport.selection(), feature);
         let context = text_panel::Context {
@@ -1325,6 +1415,7 @@ pub fn show(
             room,
         ));
     }
+
     if let Some(feature) = editing.feature().filter(|_| patterning_open(editing))
         && let Some(parts) = viewport.pattern_parts()
     {
@@ -1341,6 +1432,7 @@ pub fn show(
 
     previewed.extend(panels.reference_rows.take_previewed());
     viewport.preview_entities(previewed);
+
     if section.open {
         let context = SectionContext {
             model,
@@ -1350,6 +1442,7 @@ pub fn show(
 
         section_panel::show(ui, &context, section, room);
     }
+
     panels.set_right_width(layout::shared_right_width(ui.ctx()));
     preferences.panels = panels.layout();
     viewport.set_section(section.planes(model));
@@ -1379,6 +1472,7 @@ pub fn show(
         &mut commands,
         actions,
     );
+
     if !home.is_open()
         && drawings.sheet_in_view()
         && let Some(area) = viewport.rect()
@@ -1390,8 +1484,10 @@ pub fn show(
         if escaped {
             drawings.escape_sheet_view();
         }
+
         drawings_panel::show_in_view(ui.ctx(), area, model, drawings, actions);
     }
+
     if home.is_open()
         && let Some(area) = viewport.rect()
     {
@@ -1407,20 +1503,26 @@ pub fn show(
         if escaped {
             home.close();
         }
+
         for choice in choices {
             home_chosen(choice, home, deferred_commands, actions);
         }
     }
+
     completion::forget_taken_click(ui.ctx());
+
     if viewport.selection().generation() != selection_before && !viewport.selection().is_empty() {
         panels.selected = None;
     }
+
     if viewport.take_tree_dismissal() {
         panels.choose_nothing();
     }
+
     panels.follow_view_selection(viewport.selection(), model);
     interface_size(&preferences.appearance, &mut commands, actions);
     window_frame::commands(ui.ctx(), chrome.state, &mut commands);
+
     if blocked {
         window_frame::over_dialogs(ui.ctx(), chrome, &commands, actions);
     }
@@ -1431,6 +1533,7 @@ pub fn show(
     if commands.available(Command::Welcome) {
         actions.push(Action::Preferences(PreferencesCommand::ShowWelcome));
     }
+
     if commands.available(Command::Home) {
         actions.push(Action::Preferences(PreferencesCommand::ShowHome));
     }
@@ -1444,6 +1547,7 @@ pub fn show(
     if commands.invoke(Command::Cloud, &cloud_on) {
         actions.push(Action::Preferences(PreferencesCommand::ShowCloud(None)));
     }
+
     if commands.invoke(Command::CloudSend, &cloud.can_send_anywhere()) {
         actions.push(Action::Preferences(PreferencesCommand::ShowCloudToSend));
     }
@@ -1460,6 +1564,7 @@ pub fn show(
     if commands.invoke(Command::CloudOpenInFusion, &openable) {
         actions.push(Action::Cloud(CloudCommand::OpenInFusion));
     }
+
     for (sign_in, sign_out, service) in [
         (Command::CloudSignIn, Command::CloudSignOut, Service::Fusion),
         (
@@ -1471,10 +1576,12 @@ pub fn show(
         if commands.invoke(sign_in, &cloud.can_sign_in(service)) {
             actions.push(Action::Cloud(CloudCommand::SignIn(service)));
         }
+
         if commands.invoke(sign_out, &cloud.is_signed_in(service)) {
             actions.push(Action::Cloud(CloudCommand::SignOut(service)));
         }
     }
+
     if commands.invoke(Command::CloudRefresh, &cloud.any_signed_in()) {
         for service in Service::ALL {
             if cloud.is_signed_in(service).is_ok() {
@@ -1482,9 +1589,11 @@ pub fn show(
             }
         }
     }
+
     if commands.available(Command::About) {
         actions.push(Action::Preferences(PreferencesCommand::ShowAbout));
     }
+
     if commands.available(Command::UndoHistory) {
         actions.push(Action::Preferences(PreferencesCommand::ShowUndoHistory));
     }
@@ -1497,9 +1606,11 @@ pub fn show(
     if commands.invoke(Command::ScaleModel, &outside_sketch) {
         actions.push(Action::Preferences(PreferencesCommand::ShowScaleModel));
     }
+
     if commands.available(Command::Configurations) {
         actions.push(Action::Preferences(PreferencesCommand::ShowConfigurations));
     }
+
     if commands.available(Command::Messages) {
         actions.push(Action::Preferences(PreferencesCommand::ShowMessages));
     }
@@ -1523,10 +1634,12 @@ pub fn show(
     };
 
     tip_commands(hint.map(|(hint, _)| hint), &mut commands, actions);
+
     if let Some(text) = commands.take_copied() {
         ui.ctx().copy_text(text.clone());
         *copied = Some(text);
     }
+
     if let Some(command) = commands.paste_asked() {
         ui.ctx()
             .send_viewport_cmd(egui::ViewportCommand::RequestPaste);
@@ -1554,12 +1667,15 @@ pub fn show(
     let entries = MenuEntries::new(&offers, menu_toggles, &preferences.keymap);
 
     deferred_commands.extend(viewport.show_menu(ui.ctx(), model, editing, entries, blocked));
+
     if let Some(feature) = viewport.take_row_to_choose() {
         panels.choose_only(feature);
     }
+
     for (command, reason) in refused {
         actions.push(queued::refused(command, &command.title(), &reason));
     }
+
     if open_shortcuts {
         actions.push(Action::Preferences(PreferencesCommand::ShowShortcuts));
     }
@@ -1576,9 +1692,11 @@ pub fn show(
         fusion_offer,
         actions,
     );
+
     if files.is_picking() && ui.input(|input| input.key_pressed(egui::Key::Escape)) {
         actions.push(Action::File(FileCommand::CancelPick));
     }
+
     if !files.is_blocking() {
         let view = PreferencesView {
             tab: *preferences_tab,
@@ -1602,8 +1720,10 @@ pub fn show(
                         .map(Action::Preferences),
                 );
             }
+
             actions.push(Action::Preferences(command));
         }
+
         if let Some(editor) = shortcut_editor
             && let Some(command) = shortcut_editor::dialog(
                 ui.ctx(),
@@ -1614,6 +1734,7 @@ pub fn show(
         {
             actions.push(Action::Preferences(command));
         }
+
         if shortcut_editor.is_some() && *preferences_open && guide::is_asked(ui.ctx()) {
             actions.extend(
                 preferences::pending_changes(ui.ctx(), preferences)
@@ -1622,6 +1743,7 @@ pub fn show(
             );
             actions.push(Action::Preferences(PreferencesCommand::Hide));
         }
+
         if open_palette && !dialog_open {
             palette.open();
         }
@@ -1641,45 +1763,55 @@ pub fn show(
             },
             &toggles,
         );
+
         if let Some(reason) = palette.take_refusal() {
             actions.push(Action::Inform(Notice::warning(reason)));
         }
+
         if palette.recent() != preferences.palette_recent.as_slice() {
             actions.push(Action::Preferences(PreferencesCommand::RememberRecent(
                 palette.recent().to_vec(),
             )));
         }
+
         if *welcome_open
             && let Some(choice) = onboarding::welcome(ui.ctx(), &preferences.keymap, files.recent())
         {
             welcome_chosen(choice, model, actions);
         }
+
         if *about_open && about::dialog(ui.ctx()) {
             actions.push(Action::Preferences(PreferencesCommand::CloseAbout));
         }
+
         if *undo_history_open && let Some(jump) = undo_history::dialog(ui.ctx(), model) {
             match jump {
                 undo_history::Jump::Close => {
                     actions.push(Action::Preferences(PreferencesCommand::CloseUndoHistory));
                 }
+
                 undo_history::Jump::Undo(steps) => {
                     actions.extend(std::iter::repeat_n(Action::Undo, steps));
                 }
+
                 undo_history::Jump::Redo(steps) => {
                     actions.extend(std::iter::repeat_n(Action::Redo, steps));
                 }
             }
         }
+
         if let Some(draft) = model_properties
             && let Some(outcome) = model_properties::dialog(ui.ctx(), model.document(), draft)
         {
             if let model_properties::Outcome::Save(transaction) = outcome {
                 actions.push(Action::Apply(transaction));
             }
+
             actions.push(Action::Preferences(
                 PreferencesCommand::CloseModelProperties,
             ));
         }
+
         if let Some(draft) = scale_model
             && let Some(outcome) = scale_model::dialog(ui.ctx(), model, draft)
         {
@@ -1687,8 +1819,10 @@ pub fn show(
                 actions.push(Action::Apply(transaction));
                 actions.push(Action::Inform(Notice::info(summary)));
             }
+
             actions.push(Action::Preferences(PreferencesCommand::CloseScaleModel));
         }
+
         if let Some(draft) = saved_views
             && let Some(outcome) =
                 saved_views::dialog(ui.ctx(), model.document(), &preferences.keymap, draft)
@@ -1697,14 +1831,17 @@ pub fn show(
                 saved_views::Outcome::Close => {
                     actions.push(Action::Preferences(PreferencesCommand::CloseSavedViews));
                 }
+
                 saved_views::Outcome::Apply(transaction) => {
                     actions.push(Action::Apply(transaction))
                 }
+
                 saved_views::Outcome::Show(index) => {
                     actions.push(Action::Preferences(PreferencesCommand::GoToView(index)));
                 }
             }
         }
+
         if let Some(draft) = selection_sets
             && let Some(outcome) =
                 selection_sets::dialog(ui.ctx(), model, viewport.selection(), draft)
@@ -1713,29 +1850,35 @@ pub fn show(
                 selection_sets::Outcome::Close => {
                     actions.push(Action::Preferences(PreferencesCommand::CloseSelectionSets));
                 }
+
                 selection_sets::Outcome::Apply(transaction) => {
                     actions.push(Action::Apply(transaction))
                 }
+
                 selection_sets::Outcome::Select(index) => {
                     actions.push(Action::Preferences(PreferencesCommand::SelectSet(index)));
                 }
             }
         }
+
         if let Some(draft) = configurations {
             for outcome in configurations::dialog(ui.ctx(), model, draft) {
                 match outcome {
                     configurations::Outcome::Close => {
                         actions.push(Action::Preferences(PreferencesCommand::CloseConfigurations));
                     }
+
                     configurations::Outcome::Apply(transaction) => {
                         actions.push(Action::Apply(transaction));
                     }
+
                     configurations::Outcome::File(command) => {
                         actions.push(Action::File(command));
                     }
                 }
             }
         }
+
         if let Some(state) = cloud_dialog {
             let view = DialogView {
                 cloud,
@@ -1747,48 +1890,61 @@ pub fn show(
                     preparing: files.preparing_cloud_send(),
                 },
             };
+
             for outcome in cloud_dialog::dialog(ui.ctx(), &view, state) {
                 match outcome {
                     cloud_dialog::Outcome::Close => {
                         actions.push(Action::Preferences(PreferencesCommand::CloseCloud));
                     }
+
                     cloud_dialog::Outcome::Cloud(command) => actions.push(Action::Cloud(command)),
                     cloud_dialog::Outcome::File(command) => actions.push(Action::File(command)),
+
                     cloud_dialog::Outcome::Change(change) => {
                         actions.push(Action::Preferences(PreferencesCommand::Change(change)));
                     }
+
                     cloud_dialog::Outcome::Preferences => {
                         actions.push(Action::Preferences(PreferencesCommand::Show));
                     }
                 }
             }
         }
+
         if *messages_open && messages::dialog(ui.ctx(), model) {
             actions.push(Action::Preferences(PreferencesCommand::CloseMessages));
         }
+
         if let Some(reminder) = defender.filter(|_| !palette_open) {
             let room = viewport.rect().unwrap_or_else(|| ui.ctx().content_rect());
+
             if let Some(choice) = defender::show(ui.ctx(), room, reminder) {
                 *defender_asked = false;
+
                 if choice == defender::Choice::ReadMore {
                     guide.open_at(guide::Page::WindowsDefender);
                 }
+
                 actions.push(Action::Preferences(PreferencesCommand::Change(
                     PreferenceChange::DefenderReminded,
                 )));
             }
         }
+
         if let Some(change) = files
             .outside_change()
             .filter(|_| !modal_open && !palette_open)
         {
             let room = viewport.rect().unwrap_or_else(|| ui.ctx().content_rect());
+
             if let Some(choice) = files::on_disk::show(ui.ctx(), room, change) {
                 actions.push(Action::File(FileCommand::OnDisk(choice)));
             }
         }
+
         feature_tree::delete_dialog(ui.ctx(), model.document(), panels, actions);
         parameter_table::note_dialog(ui.ctx(), model.document(), panels, actions);
+
         if let Some((hint, rect)) = hint.filter(|_| !palette_open)
             && let Some(choice) = onboarding::show_hint(
                 ui.ctx(),
@@ -1904,6 +2060,7 @@ fn guide_commands(
     };
     let page = guide::context(&situation).map(guide::Context::page);
     let detail = page.map(|page| format!("Opens “{}”", page.title()));
+
     if commands.invoke_detailed(Command::Guide, detail, &Ok::<(), String>(())) {
         guide.toggle_at(page);
     }
@@ -1934,17 +2091,22 @@ fn home_chosen(
         Choice::Start(command) => deferred_commands.push(command),
         Choice::Open => actions.push(Action::File(FileCommand::Open)),
         Choice::OpenRecent(path) => actions.push(Action::File(FileCommand::OpenPath(path))),
+
         Choice::LoadRecentPicture(path) => {
             actions.push(Action::File(FileCommand::LoadRecentPicture(path)));
         }
+
         Choice::ClearRecent => actions.push(Action::File(FileCommand::ClearRecent)),
         Choice::ForgetRecent(path) => actions.push(Action::File(FileCommand::ForgetRecent(path))),
         Choice::Sample(sample) => actions.push(Action::File(FileCommand::OpenSample(sample))),
         Choice::Cloud(command) => actions.push(Action::Cloud(command)),
+
         Choice::ManageCloud(project) => {
             actions.push(Action::Preferences(PreferencesCommand::ShowCloud(project)));
         }
+
         Choice::Preferences => actions.push(Action::Preferences(PreferencesCommand::Show)),
+
         Choice::TurnOffCloud => {
             actions.push(Action::Preferences(PreferencesCommand::Change(
                 PreferenceChange::CloudEnabled(false),
@@ -1953,6 +2115,7 @@ fn home_chosen(
                 "Cloud features are off. Preferences › General › Cloud turns them back on.",
             )));
         }
+
         Choice::HideAtStart => {
             actions.push(Action::Preferences(PreferencesCommand::Change(
                 PreferenceChange::ShowHome(false),
@@ -1961,6 +2124,7 @@ fn home_chosen(
                 "Home no longer opens when caditor starts. File › Home brings it back.",
             )));
         }
+
         Choice::ShowAtStart => {
             actions.push(Action::Preferences(PreferencesCommand::Change(
                 PreferenceChange::ShowHome(true),
@@ -1970,6 +2134,7 @@ fn home_chosen(
             )));
         }
     }
+
     if leaves {
         home.close();
     }
@@ -1980,14 +2145,17 @@ fn welcome_chosen(choice: WelcomeChoice, model: &Model, actions: &mut Vec<Action
         actions.push(Action::File(FileCommand::ClearRecent));
         return;
     }
+
     actions.push(Action::Preferences(PreferencesCommand::CloseWelcome));
     match choice {
         WelcomeChoice::Close | WelcomeChoice::ClearRecent => {}
         WelcomeChoice::Empty if model.is_empty_and_untitled() => {}
         WelcomeChoice::Empty => actions.push(Action::File(FileCommand::NewEmpty)),
+
         WelcomeChoice::Sample(sample) => {
             actions.push(Action::File(FileCommand::OpenSample(sample)));
         }
+
         WelcomeChoice::Open => actions.push(Action::File(FileCommand::Open)),
         WelcomeChoice::OpenRecent(path) => actions.push(Action::File(FileCommand::OpenPath(path))),
     }
@@ -2036,6 +2204,7 @@ fn apply_appearance(
         ctx.request_repaint();
         return Applied::FontsPending;
     }
+
     if scripts_arrived {
         ctx.set_fonts(fonts::definitions_with(workspace.fallback_fonts.found()));
         ctx.request_repaint();
@@ -2064,6 +2233,7 @@ fn apply_appearance(
                 workspace.usable_look = Some((look, system));
                 wanted.0.resolve_look(&look, system)
             }
+
             Err(unusable) => {
                 let noticed = (wanted.0.theme.clone(), themes.generation());
 
@@ -2091,6 +2261,7 @@ fn apply_appearance(
         ] {
             ctx.set_style_of(theme, appearance::style(skin));
         }
+
         appearance::publish(ctx, resolved.skins);
         ctx.set_theme(resolved.preference);
         ctx.set_zoom_factor(wanted.0.scale);
@@ -2171,6 +2342,7 @@ fn interface_size(
         ),
         (Command::NormalInterface, 1.0, Ok(())),
     ];
+
     for (command, scale, availability) in steps {
         if commands.invoke(command, &availability) {
             actions.push(Action::Preferences(PreferencesCommand::Change(
@@ -2254,9 +2426,11 @@ pub fn perform(
     let mut stepped = Stepped::default();
 
     workspace.assistant.poll_model(model, &mut queue);
+
     if let Some(shipment) = files.take_cloud_shipment() {
         queue.push_back(Action::Cloud(CloudCommand::Send(shipment)));
     }
+
     while let Some(action) = queue.pop_front() {
         let built_on_the_view = from_view > 0;
 
@@ -2264,6 +2438,7 @@ pub fn perform(
         match action {
             Action::Apply(_) if built_on_the_view && history_moved => {}
             Action::Cloud(command) => queue.extend(workspace.cloud.run(command)),
+
             Action::Assistant(command) => {
                 let mut follow = Vec::new();
 
@@ -2272,12 +2447,15 @@ pub fn perform(
                     .perform(command, &workspace.preferences.assistant, &mut follow);
                 queue.extend(follow);
             }
+
             Action::File(command) => files.perform(command, model),
+
             Action::Editing(EditingCommand::SetMode(mode))
                 if let Some(reason) = workspace.viewport.refuses_mode(mode) =>
             {
                 model.perform(Action::Inform(Notice::warning(reason)));
             }
+
             Action::Editing(command) => workspace.editing.perform_after(command, model, since),
             Action::Preferences(command) => workspace.preferences_command(command, model, files),
             Action::Filter(filter) => workspace.viewport.set_filter(filter),
@@ -2285,6 +2463,7 @@ pub fn perform(
             Action::SetLasso(on) => workspace.viewport.set_lasso(on),
             Action::SetPaint(on) => workspace.viewport.set_paint(on),
             Action::SetSelectThrough(on) => workspace.viewport.set_select_through(on),
+
             Action::Isolate(bodies) => {
                 let target: BTreeSet<FeatureId> = bodies.into_iter().collect();
                 if target.is_empty() {
@@ -2296,21 +2475,25 @@ pub fn perform(
                     model.show_passing(Notice::info(message));
                 }
             }
+
             Action::ExitIsolate => {
                 if !workspace.viewport.isolated().is_empty() {
                     workspace.viewport.exit_isolate();
                     model.show_passing(Notice::info("Showing all bodies."));
                 }
             }
+
             Action::Select(chosen) => workspace.viewport.select_exactly(chosen),
             Action::StopUploading => workspace.viewport.request_upload(UploadRequest::Stop),
             Action::ResumeUploading => workspace.viewport.request_upload(UploadRequest::Resume),
+
             Action::Apply(transaction) => {
                 let changes = last_values::changes(model.document(), &transaction);
 
                 model.perform(Action::Apply(transaction));
 
                 let values = last_values::texts(model.document(), changes);
+
                 if !values.is_empty() {
                     workspace.preferences_command(
                         PreferencesCommand::RememberLast(values),
@@ -2319,6 +2502,7 @@ pub fn perform(
                     );
                 }
             }
+
             Action::Undo => {
                 let label = model.undo_label().map(str::to_owned);
                 let before = model.revision();
@@ -2327,6 +2511,7 @@ pub fn perform(
                 history_moved |= model.revision() != before;
                 stepped.note(Way::Undone, label.filter(|_| model.revision() != before));
             }
+
             Action::UndoStep(back) => {
                 let label = model.undo_label().map(str::to_owned);
                 let before = model.revision();
@@ -2335,6 +2520,7 @@ pub fn perform(
                 history_moved |= model.revision() != before;
                 stepped.note(Way::Undone, label.filter(|_| model.revision() != before));
             }
+
             Action::Redo => {
                 let label = model.redo_label().map(str::to_owned);
                 let before = model.revision();
@@ -2343,15 +2529,18 @@ pub fn perform(
                 history_moved |= model.revision() != before;
                 stepped.note(Way::Redone, label.filter(|_| model.revision() != before));
             }
+
             other => {
                 stepped.forget();
                 model.perform(other);
             }
         }
     }
+
     if let Some(told) = stepped.told() {
         model.show_passing(Notice::info(told));
     }
+
     if let Some(path) = files.take_backdrop_chosen() {
         workspace.backdrop.reload();
         workspace.preferences_command(
@@ -2360,9 +2549,11 @@ pub fn perform(
             files,
         );
     }
+
     if let Some(placement) = files.take_placement_to_remember() {
         workspace.preferences_command(PreferencesCommand::RememberImport(placement), model, files);
     }
+
     if let Some(exports) = files.take_exports_to_remember() {
         workspace.preferences_command(PreferencesCommand::RememberExports(exports), model, files);
     }
@@ -2457,8 +2648,10 @@ fn run_due(model: &mut Model, workspace: &mut Workspace) -> bool {
         Rerun::Typed { field, entered } => workspace.viewport.resubmit_typed(field, entered),
         Rerun::Trial(trial) => model.perform(Action::Trial(*trial)),
         Rerun::Dimension(measuring) => model.measure_settled_dimension(measuring),
+
         Rerun::OwnThickness { feature, pickable } => {
             let picking = workspace.editing.picking();
+
             if picking.is_some_and(|picking| {
                 picking.feature == feature && picking.slot == Slot::ShellOwnThickness
             }) {
@@ -2467,8 +2660,10 @@ fn run_due(model: &mut Model, workspace: &mut Workspace) -> bool {
                 }
             }
         }
+
         Rerun::OwnAngle { feature, pickable } => {
             let picking = workspace.editing.picking();
+
             if picking.is_some_and(|picking| {
                 picking.feature == feature && picking.slot == Slot::DraftOwnAngle
             }) {
@@ -2512,6 +2707,7 @@ impl FrameFailures {
 
     pub(crate) fn drawn(&mut self) {
         self.drawing = false;
+
         if !std::mem::take(&mut self.failed_between_frames) {
             self.in_a_row = 0;
         }
@@ -2523,7 +2719,9 @@ impl FrameFailures {
                 self.shown();
                 FrameBegun::Going
             }
+
             Ok(FrameStart::Hidden | FrameStart::Skipped) => FrameBegun::Going,
+
             Err(_) => {
                 self.errors_in_a_row = self.errors_in_a_row.saturating_add(1);
                 if self.errors_in_a_row >= GIVE_UP_AFTER_FRAME_ERRORS {
@@ -2543,9 +2741,11 @@ impl FrameFailures {
         if !std::mem::take(&mut self.drawing) {
             self.failed_between_frames = true;
         }
+
         if self.counted_this_frame {
             return AfterFailedFrame::ResetAgain;
         }
+
         self.counted_this_frame = true;
         self.in_a_row = self.in_a_row.saturating_add(1);
         match self.in_a_row {
@@ -2566,13 +2766,16 @@ pub(crate) fn after_failed_frame(
     workspace.after_failed_frame();
     model.abandon_held_drag();
     files.after_failed_frame(model);
+
     match step {
         AfterFailedFrame::SuppressFeatures if model.suppress_every_feature() => {
             model.set_notice(Notice::failure(FEATURES_SUPPRESSED));
         }
+
         AfterFailedFrame::ResetInterface | AfterFailedFrame::SuppressFeatures => {
             model.set_notice(Notice::failure(FRAME_FAILED));
         }
+
         AfterFailedFrame::GiveUp | AfterFailedFrame::ResetAgain => {}
     }
     step
@@ -2674,8 +2877,10 @@ impl ApplicationHandler<AppEvent> for App {
                 if wanted {
                     session.workspace.home.request();
                 }
+
                 self.session = Some(session);
             }
+
             Err(error) => {
                 self.fatal_error = Some(error);
                 event_loop.exit();
@@ -2706,6 +2911,7 @@ impl ApplicationHandler<AppEvent> for App {
         for event in drops {
             self.contained(event_loop, |app| app.handle_window_event(event_loop, event));
         }
+
         self.contained(event_loop, |app| {
             if let Some(session) = &mut app.session {
                 session.tend(Instant::now());
@@ -2740,6 +2946,7 @@ impl ApplicationHandler<AppEvent> for App {
                 session.store_layout(files);
             }
         }));
+
         if closed.is_err() {
             log::error!("closing the window failed; its layout may not be remembered");
         }
@@ -2756,6 +2963,7 @@ impl App {
             return;
         };
         let step = session.recover(&mut self.model, &mut self.files);
+
         if step == AfterFailedFrame::GiveUp {
             self.fatal_error = Some(gave_up(&self.model));
             event_loop.exit();
@@ -2769,6 +2977,7 @@ impl App {
                     session.request_redraw();
                 }
             }
+
             AppEvent::Accessibility(event) => {
                 if let Some(session) = &mut self.session
                     && event.window_id == session.window.id()
@@ -2793,49 +3002,61 @@ impl App {
             session.hidden_until = None;
             session.request_redraw();
         }
+
         match event {
             WindowEvent::Occluded(true) => {
                 session.hidden_until = Instant::now().checked_add(HIDDEN_PROBE);
             }
+
             WindowEvent::CloseRequested => {
                 self.files.perform(FileCommand::Quit, &mut self.model);
                 session.request_redraw();
             }
+
             WindowEvent::Resized(size) => {
                 session.renderer.resize(surface_size(size));
                 session.note_placement();
                 session.note_display();
                 session.request_redraw();
             }
+
             WindowEvent::Moved(_) => {
                 session.note_placement();
                 session.note_display();
             }
+
             WindowEvent::ScaleFactorChanged { .. } => session.note_display(),
+
             WindowEvent::RedrawRequested => {
                 session.workspace.frame_failures.frame_started();
 
                 let begun = session.redraw(&mut self.model, &mut self.files);
 
                 session.workspace.frame_failures.drawn();
+
                 if begun == FrameBegun::GiveUp {
                     log::error!("the window failed to start a frame time after time; giving up");
                     self.fatal_error = Some(gave_up(&self.model));
                     event_loop.exit();
                     return;
                 }
+
                 self.startup_check
                     .after_frame(&mut self.model, &mut self.files);
             }
+
             WindowEvent::DroppedFile(path) => {
                 session.dropped.push(path);
                 session.request_redraw();
             }
+
             _ => {}
         }
+
         if let Some(session) = self.session.as_mut() {
             session.remember_layout(&mut self.files, Instant::now());
         }
+
         if self.files.should_quit() {
             event_loop.exit();
         }
@@ -2857,9 +3078,11 @@ fn window_attributes(
     if let Some(size) = placement.size {
         attributes = attributes.with_inner_size(dpi::LogicalSize::new(size.width, size.height));
     }
+
     if let Some(position) = placement.position {
         attributes = attributes.with_position(PhysicalPosition::new(position.x, position.y));
     }
+
     match logo::window_icon() {
         Ok(icon) => attributes = attributes.with_window_icon(Some(icon)),
         Err(error) => log::warn!("opening the window without its icon: {error}"),
@@ -2885,6 +3108,7 @@ fn named_for_the_platform(attributes: WindowAttributes) -> WindowAttributes {
         .with_undecorated_shadow(true);
     match logo::taskbar_icon() {
         Ok(icon) => attributes.with_taskbar_icon(Some(icon)),
+
         Err(error) => {
             log::warn!("opening the window without its taskbar icon: {error}");
             attributes
@@ -2902,6 +3126,7 @@ fn own_the_window(window: &Arc<Window>) {
             caditor_file::crash::flush_when_the_session_ends(handle.hwnd);
             offer_snap_layouts(handle.hwnd, Arc::clone(window));
         }
+
         _ => log::warn!(
             "the window has no Win32 handle, so file dialogs and signing out are not tied to it"
         ),
@@ -2922,6 +3147,7 @@ fn offer_snap_layouts(hwnd: std::num::NonZeroIsize, window: Arc<Window>) {
         window_frame::set_non_client_pointer(pointer);
         window.request_redraw();
     };
+
     if let Err(error) = caditor_windows::on_maximize_button(hwnd, follow) {
         log::warn!("the maximize button does not offer Snap Layouts: {error}");
     }
@@ -2933,9 +3159,11 @@ fn own_the_window(window: &Arc<Window>) {
 
     let parent = match window.window_handle().map(|handle| handle.as_raw()) {
         Ok(RawWindowHandle::Xlib(handle)) => crate::portal::ParentWindow::X11(handle.window),
+
         Ok(RawWindowHandle::Xcb(handle)) => {
             crate::portal::ParentWindow::X11(u64::from(handle.window.get()))
         }
+
         _ => {
             log::debug!("file dialogs are not tied to the window, which is not an X11 window");
             return;
@@ -3081,6 +3309,7 @@ impl Session {
                     self.schedule_redraw(at);
                 }
             }
+
             AfterFailedFrame::ResetInterface
             | AfterFailedFrame::SuppressFeatures
             | AfterFailedFrame::GiveUp => {
@@ -3108,6 +3337,7 @@ impl Session {
 
     fn note_adapter(&mut self) {
         let info = self.renderer.graphics_info();
+
         if self.workspace.hardware.adapter.as_ref() != Some(info) {
             self.workspace.hardware.adapter = Some(info.clone());
         }
@@ -3126,6 +3356,7 @@ impl Session {
 
         let wanted = (left < right && top < bottom)
             .then(|| caditor_windows::ButtonRect::new(left, top, right, bottom));
+
         if wanted != self.maximize_button {
             caditor_windows::set_maximize_button(wanted);
             self.maximize_button = wanted;
@@ -3168,6 +3399,7 @@ impl Session {
         let placement = &mut self.workspace.preferences.window;
 
         placement.maximized = window.is_maximized();
+
         if placement.maximized {
             return;
         }
@@ -3177,6 +3409,7 @@ impl Session {
         if let Some(size) = LogicalSize::clamped(size.width, size.height) {
             placement.size = Some(size);
         }
+
         if let Ok(position) = window.outer_position() {
             placement.position = Some(Position {
                 x: position.x,
@@ -3193,6 +3426,7 @@ impl Session {
             self.layout_seen = current;
             self.layout_changed_at = Some(now);
         }
+
         if self
             .layout_deadline()
             .is_some_and(|deadline| now >= deadline)
@@ -3241,6 +3475,7 @@ impl Session {
 
             files.image_rendered(rows, model);
         }
+
         if let Some(job) = files.thumbnail_job() {
             let image = self
                 .workspace
@@ -3259,6 +3494,7 @@ impl Session {
                 started.map(|bands| Box::new(RenderedRows(bands)) as ReadPixels),
             );
         }
+
         if let Some(drawing) = model.take_preview_job() {
             let image = self.workspace.viewport.preview(model, PREVIEW_SIZE);
             let started = self.renderer.render_image(&ImageRequest {
@@ -3290,6 +3526,7 @@ impl Session {
             files
                 .preview_rendered(started.map(|bands| Box::new(RenderedRows(bands)) as ReadPixels));
         }
+
         self.renderer.advance_image();
         busy
     }
@@ -3308,11 +3545,13 @@ impl Session {
         model.poll();
         files.poll(model, &mut self.workspace.editing);
         self.workspace.editing.sync(model);
+
         match self.renderer.poll_pick() {
             PickPoll::Pending => {}
             PickPoll::Ready(result) => self.workspace.viewport.apply_pick(&result),
             PickPoll::Failed => self.workspace.viewport.pick_was_not_issued(),
         }
+
         self.workspace.viewport.advance(elapsed);
         self.workspace
             .viewport
@@ -3332,6 +3571,7 @@ impl Session {
 
         #[cfg(windows)]
         self.follow_maximize_button();
+
         if !self.dropped.is_empty() {
             actions.push(Action::File(FileCommand::Drop {
                 paths: std::mem::take(&mut self.dropped),
@@ -3347,10 +3587,12 @@ impl Session {
             Some(UploadRequest::Resume) => self.renderer.resume_uploading(),
             None => {}
         }
+
         self.renderer
             .set_graphics(self.workspace.preferences.graphics.render());
         self.renderer
             .set_background(self.workspace.viewport.canvas().background());
+
         if !is_window_title(model, &self.title) {
             let title = window_title(model);
 
@@ -3408,6 +3650,7 @@ impl Session {
                 self.hidden_until = None;
                 None
             }
+
             Ok(FrameStart::Hidden) => {
                 self.overlay.paint(&self.renderer, None, ui);
 
@@ -3416,10 +3659,12 @@ impl Session {
                 self.hidden_until = until;
                 Some(until.map_or(HIDDEN_PROBE, |until| until.saturating_duration_since(now)))
             }
+
             Ok(FrameStart::Skipped) => {
                 self.overlay.paint(&self.renderer, None, ui);
                 Some(self.retry_delay())
             }
+
             Err(error) => {
                 log::error!("skipping frame: {error}");
                 self.overlay.paint(&self.renderer, None, ui);
@@ -3437,7 +3682,9 @@ impl Session {
         if uploads_finished {
             self.workspace.viewport.pick_again();
         }
+
         self.note_adapter();
+
         for fault in self.renderer.take_faults() {
             model.set_notice(Notice::error(fault.to_string()));
         }
@@ -3450,6 +3697,7 @@ impl Session {
             .then(|| now.checked_add(PICK_FALLBACK))
             .flatten();
         self.next_repaint = None;
+
         if let Some(wait) = wait {
             self.next_repaint = now.checked_add(wait);
         } else if repaint_now
@@ -3502,6 +3750,7 @@ fn section_commands(
     if commands.available(Command::Section(SectionCommand::Toggle)) {
         section.toggle(model, centre);
     }
+
     if commands.invoke(Command::Section(SectionCommand::Add), &section.can_add()) {
         section.add(model, centre);
     }
@@ -3517,11 +3766,13 @@ fn section_commands(
     {
         cut.base = base;
     }
+
     if commands.invoke(Command::Section(SectionCommand::Flip), &current)
         && let Some(cut) = section.current_mut()
     {
         cut.flip();
     }
+
     if commands.invoke(Command::Section(SectionCommand::Remove), &current)
         && let Ok(index) = current
     {
@@ -3569,6 +3820,7 @@ fn analysis_commands(
     } else {
         Err(ANALYSIS_CLOSED.to_owned())
     };
+
     if commands.invoke(Command::Analysis(AnalysisCommand::Reverse), &reversible) {
         analysis.reversed = !analysis.reversed;
     }
@@ -3685,6 +3937,7 @@ mod tests {
             let begun = failures.began(&renderer.begin_frame());
 
             failures.drawn();
+
             if begun == FrameBegun::GiveUp {
                 return renderer.frames;
             }

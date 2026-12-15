@@ -71,15 +71,18 @@ pub fn dialog(ctx: &egui::Context, model: &Model) -> bool {
                         ui.add_space(SPACE_S);
                     }
                 });
+
             if !any {
                 ui.label(widgets::muted(EMPTY, ui));
             }
+
             widgets::footer(ui, |ui| {
                 let button = widgets::small_button(ui, icons::COPY, COPY_ALL);
                 let copy = ui
                     .add_enabled(any, button)
                     .on_hover_text(COPY_ALL_HOVER)
                     .on_disabled_hover_text(EMPTY);
+
                 if copy.clicked() {
                     ui.ctx().copy_text(copied(model));
                 }

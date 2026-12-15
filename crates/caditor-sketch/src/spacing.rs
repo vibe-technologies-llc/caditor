@@ -49,6 +49,7 @@ impl FitLayout {
                     parameters: (0..count).map(|index| index as f64 / last).collect(),
                 })
             }
+
             FitSpacing::Centripetal => {
                 let parameters = centripetal_parameters(points, false)?;
                 Some(Self {
@@ -77,6 +78,7 @@ impl FitLayout {
                         .collect(),
                 })
             }
+
             FitSpacing::Centripetal => {
                 let parameters = centripetal_parameters(points, true)?;
                 let degree = MAX_SPLINE_DEGREE;
@@ -221,10 +223,12 @@ fn centripetal_parameters(points: &[Point2], closed: bool) -> Option<Vec<f64>> {
     let mut parameters = Vec::with_capacity(points.len());
 
     parameters.push(0.0);
+
     for gap in gaps.iter().take(points.len().saturating_sub(1)) {
         travelled += gap;
         parameters.push(travelled / total);
     }
+
     if !closed && let Some(last) = parameters.last_mut() {
         *last = 1.0;
     }
@@ -297,16 +301,19 @@ fn cyclic_solve(rows: &[Vec<(usize, f64)>], targets: &[Point2]) -> Option<Vec<Po
                     if row.abs_diff(*column) > 1 {
                         return None;
                     }
+
                     band.add(row, *column, *weight)?;
                 } else {
                     *values.get_mut(2 + column - core)? += weight;
                 }
             }
+
             right.push(values);
         } else {
             let border_row = row - core;
 
             *tail.get_mut(border_row)? = [target.x, target.y];
+
             for (column, weight) in entries {
                 if *column < core {
                     lower.push((border_row, *column, *weight));
@@ -440,6 +447,7 @@ mod tests {
         assert!(spaced.point_at(0.0).distance(points[0]) < 1e-12);
         assert!(spaced.point_at(1.0).distance(points[5]) < 1e-12);
         assert!(straying(&spaced, &points) < 0.5 * straying(&even, &points));
+
         for row in [on_line, waving] {
             assert!(backtracking(&BSpline::interpolate_centripetal(&row).unwrap()) < 1e-9);
             assert!(backtracking(&BSpline::interpolate(&row).unwrap()) > 1.0);

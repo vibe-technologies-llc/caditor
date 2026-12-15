@@ -92,6 +92,7 @@ impl Presentation<'_> {
                     (self.report)(evaluation.clone());
                     reported = Some(now);
                 }
+
                 unreported = false;
             }
 
@@ -114,6 +115,7 @@ impl Presentation<'_> {
                         only_meshes = false;
                         unreported = true;
                     }
+
                     for body in settled {
                         let meshes = meshes.clone();
 
@@ -127,10 +129,12 @@ impl Presentation<'_> {
                         );
                     }
                 }
+
                 Ok(Shown::Meshed) => {
                     only_meshes = !unreported || only_meshes;
                     unreported = true;
                 }
+
                 Ok(Shown::Ended) | Err(RecvTimeoutError::Disconnected) => return,
                 Err(RecvTimeoutError::Timeout) => {}
             }

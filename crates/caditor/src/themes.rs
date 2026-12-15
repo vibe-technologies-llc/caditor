@@ -607,9 +607,11 @@ impl ThemeProblem {
     pub fn words(&self) -> String {
         match self {
             Self::File(error) => error.to_string(),
+
             Self::UnknownBase(base) => {
                 format!("its base “{base}” is neither “dark” nor “light”")
             }
+
             Self::UnknownView(view) => format!(
                 "its view “{view}” is none of {}",
                 Canvas::ALL
@@ -620,12 +622,15 @@ impl ThemeProblem {
                 "it names a colour “{key}” caditor does not have; the colours are {}",
                 Token::ALL.map(Token::key).join(", ")
             ),
+
             Self::BadColour { key, value } => {
                 format!("its {key} “{value}” is not a colour written as #rrggbb")
             }
+
             Self::Translucent { key, value } => {
                 format!("its {key} “{value}” is see-through, and only the shadow may be")
             }
+
             Self::Repeated => "another theme file has the same name".to_owned(),
             Self::Contrast(failure) => failure.words(),
             Self::UnseenGrid(unseen) => unseen.reason(),
@@ -701,6 +706,7 @@ pub fn build(key: &str, file: &ThemeFile) -> Result<UserTheme, ThemeProblem> {
     let dark = lightness(file.base.as_deref(), ThemeProblem::UnknownBase)?.unwrap_or(true);
     let canvas = match file.view.as_deref() {
         None => Canvas::Dark,
+
         Some(view) => {
             Canvas::from_key(view).ok_or_else(|| ThemeProblem::UnknownView(view.to_owned()))?
         }
@@ -721,6 +727,7 @@ pub fn build(key: &str, file: &ThemeFile) -> Result<UserTheme, ThemeProblem> {
 
         token.set(&mut tokens, parse_colour(token, value)?);
     }
+
     appearance::check(&tokens, false).map_err(ThemeProblem::Contrast)?;
 
     let name = file
@@ -871,6 +878,7 @@ mod tests {
         for accent in Accent::ALL {
             assert_eq!(Accent::from_key(accent.key()), Some(accent));
         }
+
         for view in ViewChoice::ALL {
             assert_eq!(ViewChoice::from_key(view.key()), Some(view));
         }
@@ -881,6 +889,7 @@ mod tests {
         for theme in Theme::SHIPPED {
             let look = theme.shipped().unwrap();
             let mut fills = Vec::new();
+
             for accent in Accent::ALL {
                 if let Some(hue) = accent.hue()
                     && let Err(failure) =
@@ -892,6 +901,7 @@ mod tests {
                 let tokens = accent.applied(&look).unwrap();
 
                 assert!(appearance::check(&tokens, false).is_ok());
+
                 if accent != Accent::Theme {
                     assert!(!fills.contains(&tokens.accent), "{accent:?} on {theme:?}");
 
@@ -1102,6 +1112,7 @@ mod tests {
         let folder = caditor_file::themes_folder(dir.path());
 
         std::fs::create_dir_all(&folder).unwrap();
+
         for number in 0..=caditor_file::MAX_THEME_FILES {
             std::fs::write(folder.join(format!("theme{number:03}.json")), b"{}").unwrap();
         }

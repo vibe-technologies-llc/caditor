@@ -68,6 +68,7 @@ pub fn built_in_client_id(service: Service) -> &'static str {
         Service::Fusion => {
             option_env!("CADITOR_AUTODESK_CLIENT_ID").unwrap_or(DEFAULT_AUTODESK_CLIENT_ID)
         }
+
         Service::Onshape => {
             option_env!("CADITOR_ONSHAPE_CLIENT_ID").unwrap_or(DEFAULT_ONSHAPE_CLIENT_ID)
         }
@@ -261,6 +262,7 @@ impl Cloud {
         if !self.preferences.enabled {
             return Err(Refusal::Off);
         }
+
         match self.connection(service).map(|connection| &connection.link) {
             Some(Link::Linked(_)) => return Err(Refusal::AlreadySignedIn(service)),
             Some(Link::SigningIn(_)) => return Err(Refusal::SigningIn(service)),
@@ -320,22 +322,28 @@ impl Cloud {
                 self.leave(service, true);
                 self.set_link(service, Link::Off);
             }
+
             self.restoring = false;
             return;
         }
+
         if !before.enabled && preferences.enabled {
             for service in Service::ALL {
                 self.set_link(service, Link::Starting);
             }
+
             self.restoring = false;
         }
+
         for service in Service::ALL {
             if before.client_id(service) == preferences.client_id(service) {
                 continue;
             }
+
             if !self.pinned_backend {
                 self.providers.remove(&service);
             }
+
             if self.linked(service).is_some() || self.is_signing_in(service) {
                 self.leave(service, false);
                 self.set_link(service, Link::SignedOut);
@@ -347,6 +355,7 @@ impl Cloud {
         let mut actions = Vec::new();
 
         self.start_restoring();
+
         while let Ok(event) = self.receiver.try_recv() {
             self.handle(event, &mut actions);
         }
@@ -359,61 +368,82 @@ impl Cloud {
         if !self.preferences.enabled {
             return actions;
         }
+
         match command {
             CloudCommand::SignIn(service) => self.start_sign_in(service, &mut actions),
             CloudCommand::CancelSignIn(service) => self.cancel_sign_in(service),
+
             CloudCommand::SignOut(service) => {
                 self.leave(service, true);
                 self.set_link(service, Link::SignedOut);
             }
+
             CloudCommand::Refresh(service) => self.refresh(service),
+
             CloudCommand::ChooseWorkspace(service, workspace) => {
                 self.choose_workspace(service, workspace);
             }
+
             CloudCommand::LoadProject(service, project) => self.load_root(service, &project),
             CloudCommand::LoadThumbnail(service, design) => self.load_thumbnail(service, design),
             CloudCommand::OpenFolder(service, folder) => self.load_folder(service, folder),
+
             CloudCommand::ReloadProject(service, project) => {
                 if let Some(linked) = self.linked_mut(service) {
                     linked.roots.remove(&project);
                 }
+
                 self.load_root(service, &project);
             }
+
             CloudCommand::ReloadFolder(service, folder) => {
                 if let Some(linked) = self.linked_mut(service) {
                     linked.folders.remove(&folder);
                 }
+
                 self.load_folder(service, folder);
             }
+
             CloudCommand::Import(service, design) => {
                 self.start_import(service, ImportItem::Design(design), &mut actions)
             }
+
             CloudCommand::ImportVersion(service, design, version) => {
                 self.start_import(service, ImportItem::Version(design, version), &mut actions)
             }
+
             CloudCommand::ImportPart(service, design, part) => {
                 self.start_import(service, ImportItem::Part(design, part), &mut actions)
             }
+
             CloudCommand::LoadParts(service, design) => self.load_parts(service, design),
+
             CloudCommand::ReloadParts(service, design) => {
                 if let Some(linked) = self.linked_mut(service) {
                     linked.parts.remove(&design.id);
                 }
+
                 self.load_parts(service, design);
             }
+
             CloudCommand::LoadVersions(service, design) => self.load_versions(service, design),
+
             CloudCommand::ReloadVersions(service, design) => {
                 if let Some(linked) = self.linked_mut(service) {
                     linked.versions.remove(&design.id);
                 }
+
                 self.load_versions(service, design);
             }
+
             CloudCommand::ImportUpload(service, upload) => {
                 self.start_import(service, ImportItem::Upload(upload), &mut actions)
             }
+
             CloudCommand::CancelImport(service) => self.cancel_import(service),
             CloudCommand::Send(shipment) => self.start_send(shipment, &mut actions),
             CloudCommand::CancelSend(service) => self.cancel_send(service),
+
             CloudCommand::DismissSend(service) => {
                 if let Some(linked) = self.linked_mut(service)
                     && linked
@@ -424,6 +454,7 @@ impl Cloud {
                     linked.sending = None;
                 }
             }
+
             CloudCommand::DismissImport(service) => {
                 if let Some(linked) = self.linked_mut(service)
                     && linked
@@ -434,12 +465,15 @@ impl Cloud {
                     linked.import = None;
                 }
             }
+
             CloudCommand::OpenInFusion => self.open_in_fusion(&mut actions),
+
             CloudCommand::DismissUnopened(service) => {
                 if let Some(linked) = self.linked_mut(service) {
                     linked.unopened = None;
                 }
             }
+
             CloudCommand::MeasureDownloads => self.measure_downloads(),
             CloudCommand::ClearDownloads => self.clear_downloads(),
         }
@@ -535,7 +569,9 @@ impl Cloud {
                 signing.stop.store(true, Ordering::Relaxed);
                 None
             }
+
             Link::Starting => None,
+
             Link::Linked(linked) => {
                 linked.import.iter().for_each(|import| {
                     import.stop.store(true, Ordering::Relaxed);
@@ -545,6 +581,7 @@ impl Cloud {
                 });
                 Some(Arc::clone(&linked.client))
             }
+
             Link::Off | Link::SignedOut => return,
         };
         let signing_out = client.filter(|_| revoke);
@@ -552,6 +589,7 @@ impl Cloud {
         if signing_out.is_none() && store.is_none() {
             return;
         }
+
         self.courier.spawn(
             service,
             move || {
@@ -569,7 +607,9 @@ impl Cloud {
         if self.restoring || !self.preferences.enabled {
             return;
         }
+
         self.restoring = true;
+
         for service in Service::ALL {
             if !matches!(
                 self.connection(service).map(|connection| &connection.link),
@@ -593,6 +633,7 @@ impl Cloud {
             actions.push(Action::Inform(Notice::warning(refusal.to_string())));
             return;
         }
+
         self.next_attempt += 1;
 
         let attempt = self.next_attempt;
@@ -621,6 +662,7 @@ impl Cloud {
         let spawned = thread::Builder::new()
             .name("cloud sign-in".to_owned())
             .spawn(move || job.run());
+
         if let Err(error) = spawned {
             self.finish_sign_in(service, attempt, Err(Failure::Spawn(error.kind())), actions);
         }
@@ -648,10 +690,12 @@ impl Cloud {
             if let Ok(session) = outcome {
                 self.revoke_late(service, session);
             }
+
             return;
         }
         match outcome {
             Ok(session) => self.link_with(service, session),
+
             Err(failure) => {
                 self.set_link(service, Link::SignedOut);
 
@@ -660,6 +704,7 @@ impl Cloud {
                 if let Some(connection) = self.connection_mut(service) {
                     connection.last_failure = Some(Arc::clone(&failure));
                 }
+
                 if !failure.is_stop() {
                     actions.push(Action::Inform(Notice::warning(format!(
                         "Could not sign in to {service}. {failure}"
@@ -694,10 +739,12 @@ impl Cloud {
             }));
 
         self.bump(service);
+
         if let Some(connection) = self.connection_mut(service) {
             connection.last_failure = None;
             connection.link = Link::Linked(Box::new(Linked::new(Arc::new(client))));
         }
+
         self.load_account(service);
         self.load_workspaces(service);
     }
@@ -769,6 +816,7 @@ impl Cloud {
             Some(remembered) => {
                 Action::File(FileCommand::SendToCloud(remembered.destination(service)))
             }
+
             None => Action::Preferences(PreferencesCommand::ShowCloudToOpen),
         });
     }
@@ -791,6 +839,7 @@ impl Cloud {
                 if *newest > sequence {
                     return Ok(());
                 }
+
                 *newest = sequence;
                 jobs::remember_destinations(&store, &destinations)
             },
@@ -828,6 +877,7 @@ impl Cloud {
         if linked.account.is_loading() {
             return;
         }
+
         linked.account = Load::Loading;
 
         let client = Arc::clone(&linked.client);
@@ -852,6 +902,7 @@ impl Cloud {
         if linked.workspaces.is_loading() {
             return;
         }
+
         linked.workspaces = Load::Loading;
 
         let client = Arc::clone(&linked.client);
@@ -937,6 +988,7 @@ impl Cloud {
         if !linked.wants_picture(&design.id) || loading >= AT_ONCE {
             return;
         }
+
         linked.thumbnails.insert(design.id.clone(), Load::Loading);
 
         let client = Arc::clone(&linked.client);
@@ -962,6 +1014,7 @@ impl Cloud {
         if !matches!(linked.versions(&design.id), Load::Idle) {
             return;
         }
+
         linked.versions.insert(design.id.clone(), Load::Loading);
 
         let client = Arc::clone(&linked.client);
@@ -987,6 +1040,7 @@ impl Cloud {
         if !matches!(linked.parts(&design.id), Load::Idle) {
             return;
         }
+
         linked.parts.insert(design.id.clone(), Load::Loading);
 
         let client = Arc::clone(&linked.client);
@@ -1012,6 +1066,7 @@ impl Cloud {
         if !matches!(linked.folder(&folder), Load::Idle) {
             return;
         }
+
         linked.folders.insert(folder.clone(), Load::Loading);
 
         let client = Arc::clone(&linked.client);
@@ -1124,11 +1179,13 @@ impl Cloud {
                 .position(|kept| kept.workspace == remembered.workspace);
             match kept {
                 Some(index) if linked.destinations.get(index) == Some(&remembered) => None,
+
                 Some(index) => {
                     linked.destinations.remove(index);
                     linked.destinations.push(remembered);
                     Some(linked.destinations.clone())
                 }
+
                 None => {
                     linked.destinations.push(remembered);
                     Some(linked.destinations.clone())
@@ -1163,6 +1220,7 @@ impl Cloud {
                 outcome,
             },
         );
+
         if let Some(destinations) = to_save {
             self.save_destinations(service, destinations);
         }
@@ -1192,6 +1250,7 @@ impl Cloud {
         if self.downloads.measuring {
             return;
         }
+
         self.downloads.measuring = true;
         self.courier.spawn(
             Service::Fusion,
@@ -1215,11 +1274,13 @@ impl Cloud {
             Event::Restored { service, outcome } => match outcome {
                 Ok(Some(session)) if self.preferences.enabled => self.link_with(service, session),
                 Ok(_) => self.set_link(service, Link::SignedOut),
+
                 Err(failure) => {
                     log::warn!("the saved {service} sign-in could not be read: {failure}");
                     self.set_link(service, Link::SignedOut);
                 }
             },
+
             Event::SignInUrl {
                 service,
                 attempt,
@@ -1234,11 +1295,13 @@ impl Cloud {
                     signing.url = Some(url);
                 }
             }
+
             Event::SignedIn {
                 service,
                 attempt,
                 outcome,
             } => self.finish_sign_in(service, attempt, outcome, actions),
+
             Event::Loaded {
                 service,
                 generation,
@@ -1248,6 +1311,7 @@ impl Cloud {
                     self.loaded(service, loaded, actions);
                 }
             }
+
             Event::Progress {
                 service,
                 generation,
@@ -1263,6 +1327,7 @@ impl Cloud {
                     current.stage = stage;
                 }
             }
+
             Event::Imported {
                 service,
                 generation,
@@ -1273,6 +1338,7 @@ impl Cloud {
                     self.imported(service, import, outcome, actions);
                 }
             }
+
             Event::SendProgress {
                 service,
                 generation,
@@ -1288,6 +1354,7 @@ impl Cloud {
                     current.stage = stage;
                 }
             }
+
             Event::Delivered {
                 service,
                 generation,
@@ -1298,6 +1365,7 @@ impl Cloud {
                     self.delivered(service, send, outcome, actions);
                 }
             }
+
             Event::Opened {
                 service,
                 name,
@@ -1311,28 +1379,34 @@ impl Cloud {
                             link,
                         });
                     }
+
                     actions.push(Action::Inform(Notice::warning(format!(
                         "“{name}” was sent to {service}, but caditor could not open it. \
                          {failure} Copy its link from File › Cloud › Cloud projects…"
                     ))));
                 }
             }
+
             Event::Left => {}
+
             Event::Measured(outcome) => {
                 self.downloads.measuring = false;
                 match outcome {
                     Ok(usage) => self.downloads.usage = Some(usage),
+
                     Err(failure) => {
                         log::warn!("downloaded designs could not be counted: {failure}")
                     }
                 }
             }
+
             Event::Cleared(outcome) => {
                 if let Err(failure) = outcome {
                     actions.push(Action::Inform(Notice::warning(format!(
                         "Downloaded designs could not be removed. {failure}"
                     ))));
                 }
+
                 if self.downloads.measuring {
                     self.downloads.measuring = false;
                     self.measure_downloads();
@@ -1372,6 +1446,7 @@ impl Cloud {
 
         match loaded {
             Loaded::Account(result) => linked.account = settle(result),
+
             Loaded::Workspaces(result) => {
                 let result = result.map(|listing| {
                     let workspaces = listing.workspaces;
@@ -1384,6 +1459,7 @@ impl Cloud {
                         .or_else(|| {
                             first_workspace(&workspaces).map(|workspace| workspace.id.clone())
                         });
+
                     for remembered in listing.destinations {
                         if linked
                             .destinations
@@ -1398,29 +1474,37 @@ impl Cloud {
 
                 linked.workspaces = settle(result);
             }
+
             Loaded::Projects(workspace, result) => {
                 if linked.workspace.as_ref() == Some(&workspace) {
                     linked.projects = settle(result);
                 }
             }
+
             Loaded::Root(project, result) => {
                 linked.roots.insert(project, settle(result));
             }
+
             Loaded::Folder(folder, result) => {
                 linked.folders.insert(folder, settle(result));
             }
+
             Loaded::Thumbnail(design, result) => {
                 linked.thumbnails.insert(design, settle(result));
             }
+
             Loaded::Versions(design, result) => {
                 linked.versions.insert(design, settle(result));
             }
+
             Loaded::Parts(design, result) => {
                 linked.parts.insert(design, settle(result));
             }
         }
+
         if let Some(workspace) = choose {
             linked.workspace = Some(workspace.clone());
+
             if matches!(linked.projects, Load::Idle) {
                 self.load_projects(service, workspace);
             }
@@ -1458,11 +1542,14 @@ impl Cloud {
                     (true, Some(_)) => format!("{words} {OPENING_WORDS}"),
                     (true, None) => format!("{words} {NO_WEB_PAGE_WORDS}"),
                 })));
+
                 if let Some(link) = link {
                     self.open_link(service, sent.name, link);
                 }
             }
+
             Err(failure) if failure.is_stop() => linked.sending = None,
+
             Err(failure) if shipment.destination.opening() && failure.is_folder_unusable() => {
                 linked.sending = None;
                 linked
@@ -1479,6 +1566,7 @@ impl Cloud {
                 ))));
                 actions.push(Action::Preferences(PreferencesCommand::ShowCloudToOpen));
             }
+
             Err(failure) if failure.is_sign_in_needed() => {
                 self.leave(service, false);
                 actions.push(Action::Inform(Notice::warning(format!(
@@ -1486,12 +1574,14 @@ impl Cloud {
                      from Home or File › Cloud."
                 ))));
             }
+
             Err(failure) => {
                 let failure = Arc::new(failure);
 
                 if let Some(current) = linked.sending.as_mut() {
                     current.stage = SendStage::Failed(Arc::clone(&failure));
                 }
+
                 actions.push(Action::Inform(Notice::warning(format!(
                     "Could not send “{name}” to {service}. {failure}"
                 ))));
@@ -1523,7 +1613,9 @@ impl Cloud {
                 actions.push(Action::File(FileCommand::ImportDownload(path)));
                 self.measure_downloads();
             }
+
             Err(failure) if failure.is_stop() => linked.import = None,
+
             Err(failure) if failure.is_sign_in_needed() => {
                 self.leave(service, false);
                 actions.push(Action::Inform(Notice::warning(format!(
@@ -1531,12 +1623,14 @@ impl Cloud {
                      again from Home or File › Cloud."
                 ))));
             }
+
             Err(failure) => {
                 let failure = Arc::new(failure);
 
                 if let Some(current) = linked.import.as_mut() {
                     current.stage = Stage::Failed(Arc::clone(&failure));
                 }
+
                 actions.push(Action::Inform(Notice::warning(format!(
                     "Could not import “{name}” from {service}. {failure}"
                 ))));

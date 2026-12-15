@@ -80,9 +80,11 @@ impl Round {
     pub fn surface(&self) -> Result<Surface, GeometryError> {
         match self.form {
             Form::Cylinder => Cylinder::new(self.frame, self.radius).map(Surface::from),
+
             Form::Cone => {
                 Cone::new(self.frame, self.radius, self.slope.atan_libm()).map(Surface::from)
             }
+
             Form::Torus => Torus::new(self.frame, self.radius, self.tube).map(Surface::from),
             Form::Sphere => Sphere::new(self.frame, self.tube).map(Surface::from),
         }
@@ -200,12 +202,15 @@ pub(super) fn meeting_circle(
 
     let (straight, other, other_form) = match (first_form, second_form) {
         (Form::Sphere, Form::Sphere) => return None,
+
         (_, Form::Sphere) | (Form::Cylinder | Form::Cone, Form::Torus) => {
             (first, second, second_form)
         }
+
         (Form::Sphere, _) | (Form::Torus, Form::Cylinder | Form::Cone) => {
             (second, first, first_form)
         }
+
         _ => return None,
     };
 
@@ -230,13 +235,16 @@ pub(super) fn plane_meeting(round: &Round, plane: (Vector3, f64), near: Point3) 
         Form::Sphere if tilt < COAXIAL_COSINE => {
             section(&fit, plane).map(|found| circle(found, plane.0))
         }
+
         Form::Cone
             if apex(&fit).is_some_and(|apex| (plane.0.dot(apex) - plane.1).abs() <= BALL_REACH) =>
         {
             Some(Meeting::Line)
         }
+
         _ if tilt > 0.5 => plane_circle(&fit, plane, near).map(|found| circle(found, fit.axis)),
         Form::Cylinder | Form::Cone => Some(Meeting::Line),
+
         Form::Torus => {
             let radial = fit.radial(near).try_normalize()?;
 
@@ -245,6 +253,7 @@ pub(super) fn plane_meeting(round: &Round, plane: (Vector3, f64), near: Point3) 
                 plane.0,
             ))
         }
+
         Form::Sphere => None,
     }
 }
@@ -449,6 +458,7 @@ pub(super) fn rounded(
         for edge in half_edges(*triangle) {
             owner.insert(edge, index);
         }
+
         for corner in triangle {
             incident.entry(*corner).or_default().push(index);
         }
@@ -488,6 +498,7 @@ pub(super) fn rounded(
             let graph = self::graph(positions, triangles, &layout);
             (layout, graph)
         }
+
         None => (planar, graph),
     };
 
@@ -531,6 +542,7 @@ pub(super) fn rounded(
         let before = shapes.len();
 
         shapes.retain(|shape| shape.joined.is_subset(&present) && shape.links.is_subset(&present));
+
         if shapes.len() == before {
             break;
         }
@@ -553,9 +565,11 @@ fn parting(straight: &Grown, other: &Grown) -> Option<(Vector3, Point3)> {
     let fit = &straight.fit;
     let at = match other.form {
         Form::Sphere if other.partial => fit.origin + fit.axis * fit.height(other.fit.origin),
+
         Form::Torus if fit.axis.dot(other.fit.axis).abs() <= TILT_SINE => {
             crossing(fit, &other.fit)?.0
         }
+
         Form::Cylinder | Form::Cone | Form::Torus | Form::Sphere => return None,
     };
 
@@ -662,10 +676,12 @@ fn untangled(context: &Context, grown: &[Grown]) -> Option<(Layout, Vec<Vec<usiz
                 for list in &mut members {
                     list.retain(|member| *member != region);
                 }
+
                 if let Some(list) = members.get_mut(*to) {
                     list.push(region);
                 }
             }
+
             continue;
         }
 
@@ -675,16 +691,20 @@ fn untangled(context: &Context, grown: &[Grown]) -> Option<(Layout, Vec<Vec<usiz
             triangles: vec![*triangle],
             fit: planar_fit(context.positions, context.triangles, &[*triangle]),
         });
+
         if let Some(slot) = region_of.get_mut(*triangle) {
             *slot = index;
         }
+
         if let Some(remaining) = regions.get_mut(region) {
             remaining.triangles.retain(|kept| kept != triangle);
         }
+
         if let Some(list) = members.get_mut(*to) {
             list.push(index);
         }
     }
+
     for (index, region) in regions.iter_mut().enumerate() {
         if index < layout.regions.len() && !emptied.contains(&index) && !region.triangles.is_empty()
         {
@@ -724,10 +744,12 @@ fn graph(positions: &[Point3], triangles: &[[usize; 3]], layout: &Layout) -> Gra
     for sharing in edge_users(triangles).values() {
         if let [first, second] = sharing.as_slice() {
             let (a, b) = (region_at(*first), region_at(*second));
+
             if a != b {
                 if let Some(set) = neighbours.get_mut(a) {
                     set.insert(b);
                 }
+
                 if let Some(set) = neighbours.get_mut(b) {
                     set.insert(a);
                 }
@@ -834,6 +856,7 @@ fn recognised(context: &Context, rejected: &BTreeSet<usize>) -> Result<Vec<Grown
             if !free(seed) || spent.get(seed).copied().unwrap_or(true) {
                 continue;
             }
+
             interrupt::check()?;
 
             match grow(context, seed, &free, form, &owners)? {
@@ -842,12 +865,15 @@ fn recognised(context: &Context, rejected: &BTreeSet<usize>) -> Result<Vec<Grown
                         if let Some(slot) = claimed.get_mut(*member) {
                             *slot = true;
                         }
+
                         if let Some(slot) = owners.get_mut(*member) {
                             *slot = Some(grown.fit);
                         }
                     }
+
                     found.push(grown);
                 }
+
                 Growth::Spent(members) if form.is_arc() => {
                     for member in members {
                         if let Some(slot) = spent.get_mut(member) {
@@ -855,6 +881,7 @@ fn recognised(context: &Context, rejected: &BTreeSet<usize>) -> Result<Vec<Grown
                         }
                     }
                 }
+
                 Growth::Spent(_) | Growth::Nothing => {}
             }
         }
@@ -961,12 +988,14 @@ fn first_fit(
                 axis.is_some(),
             )
         }
+
         Form::Torus | Form::Sphere
             if !chosen.len().is_multiple_of(ARC_ATTEMPT_EVERY)
                 || !doubly_curved(context, chosen) =>
         {
             (None, false)
         }
+
         Form::Torus => {
             let lines = context.facet_lines(chosen);
 
@@ -979,6 +1008,7 @@ fn first_fit(
                 false,
             )
         }
+
         Form::Sphere => (
             fit_sphere(points, &context.facet_lines(chosen)).filter(|fitted| accept(fitted)),
             false,
@@ -1023,6 +1053,7 @@ fn grow(
             if joined.contains(&candidate) || refused.contains(&candidate) || !free(candidate) {
                 continue;
             }
+
             interrupt::check()?;
 
             let normal = context.normal(candidate);
@@ -1088,6 +1119,7 @@ fn grow(
                     }
                     tried.is_some() || ((patient || !posed) && members.len() < MAX_UNDETERMINED)
                 }
+
                 Some(current) if members.len() < REFIT_BELOW => {
                     let tried = refit(current);
 
@@ -1097,12 +1129,14 @@ fn grow(
                     }
                     tried.is_some()
                 }
+
                 Some(current)
                     if current.holds(&added, tolerance)
                         && aligned(context, candidate, &current) =>
                 {
                     true
                 }
+
                 Some(current)
                     if form == Form::Cone || (patient && members.len() < PATIENT_BELOW) =>
                 {
@@ -1114,6 +1148,7 @@ fn grow(
                     }
                     tried.is_some()
                 }
+
                 Some(_) => false,
             };
 
@@ -1121,9 +1156,11 @@ fn grow(
                 if patient {
                     retry.push((from, candidate));
                 }
+
                 refused.insert(candidate);
                 continue;
             }
+
             members.push(candidate);
             joined.insert(candidate);
             vertices.extend(context.corners(candidate).iter().copied());
@@ -1142,6 +1179,7 @@ fn grow(
         if retry.is_empty() || retried_at == Some(members.len()) {
             break;
         }
+
         retried_at = Some(members.len());
         refused.clear();
         frontier.extend(retry.drain(..));
@@ -1176,6 +1214,7 @@ fn grow(
             Form::Cylinder => true,
             Form::Cone => conical(context, &members, &points, &fit),
             Form::Sphere => arced(context, &members, &fit),
+
             Form::Torus => {
                 arced(context, &members, &fit) && toroidal(context, &members, &points, &fit)
             }
@@ -1360,6 +1399,7 @@ fn boundary_loops(
             if inside(twin) {
                 continue;
             }
+
             if next.insert(from, (to, twin)).is_some() {
                 return None;
             }
@@ -1377,14 +1417,18 @@ fn boundary_loops(
             let (to, twin) = *next.get(&at)?;
 
             boundary.push((at, twin));
+
             if to == start {
                 break;
             }
+
             if !unused.remove(&to) {
                 return None;
             }
+
             at = to;
         }
+
         loops.push(boundary);
     }
     Some(loops)
@@ -1634,10 +1678,12 @@ fn shape(
             rims.insert(region);
             Some(())
         }
+
         Side::Round(other) => {
             joined.insert(other);
             Some(())
         }
+
         Side::Member => None,
     };
     let role = |side: Side, along: &[usize]| -> Option<Role> {
@@ -1651,16 +1697,20 @@ fn shape(
 
                 match grown.form {
                     _ if tilt >= RIM_COSINE => Some(Role::Rim),
+
                     Form::Cylinder if tilt <= TILT_SINE && on_meridian(context, &fit, along) => {
                         Some(Role::Line)
                     }
+
                     Form::Torus if tilt <= TILT_SINE && on_meridian(context, &fit, along) => {
                         Some(Role::Line)
                     }
+
                     Form::Cone if on_meridian(context, &fit, along) => Some(Role::Ruling),
                     Form::Cylinder | Form::Cone | Form::Torus | Form::Sphere => None,
                 }
             }
+
             Side::Round(other) => {
                 let other = known.get(other)?;
                 let tilt = other.fit.axis.dot(fit.axis).abs();
@@ -1683,6 +1733,7 @@ fn shape(
                     None
                 }
             }
+
             Side::Member => None,
         }
     };
@@ -1695,19 +1746,23 @@ fn shape(
             if first.1 == second.1 {
                 return None;
             }
+
             record(first.1)?;
             record(second.1)?;
             Boundary::Ring {
                 loops: [first, second],
             }
         }
+
         [single] if grown.form == Form::Sphere && !grown.partial => {
             let rim = rim_loop(single)?;
 
             record(rim.1)?;
             Boundary::Cap { rim }
         }
+
         [] if grown.form == Form::Sphere && !grown.partial => Boundary::Ball,
+
         [single] => {
             let chains = chains_of(single)?;
             let count = chains.len();
@@ -1728,9 +1783,11 @@ fn shape(
                 {
                     return None;
                 }
+
                 if grown.form == Form::Sphere {
                     match side {
                         Side::Region(region) if merged(*region) => {}
+
                         Side::Round(other)
                             if known.get(*other).is_some_and(|other| {
                                 matches!(other.form, Form::Cylinder | Form::Cone)
@@ -1738,8 +1795,10 @@ fn shape(
                         {
                             links.insert(*other);
                         }
+
                         Side::Region(_) | Side::Round(_) | Side::Member => return None,
                     }
+
                     corners.push((*first, [*previous, *side]));
                     continue;
                 }
@@ -1755,6 +1814,7 @@ fn shape(
                     (Role::Link(_), Side::Round(other)) => links.insert(*other),
                     _ => return None,
                 };
+
                 kinds.push((*first, *side, role.kind()));
             }
 
@@ -1799,6 +1859,7 @@ fn shape(
                 }
             }
         }
+
         _ => return None,
     };
 
@@ -1875,8 +1936,10 @@ impl Groups {
             if up == at {
                 break;
             }
+
             at = up;
         }
+
         if let Some(slot) = self.parent.get_mut(node) {
             *slot = at;
         }
@@ -1885,6 +1948,7 @@ impl Groups {
 
     fn join(&mut self, a: usize, b: usize) {
         let (a, b) = (self.root(a), self.root(b));
+
         if let Some(slot) = self.parent.get_mut(a) {
             *slot = b;
         }
@@ -1929,6 +1993,7 @@ fn turned(
                 *slot = Some(plane);
                 fixed_normals.insert(*line);
             }
+
             _ => return false,
         }
     }
@@ -1994,6 +2059,7 @@ fn plan(context: &Context, shapes: Vec<Shape>) -> Planned {
         for rim in &shape.rims {
             groups.join(*rim, regions + index);
         }
+
         for other in joined.get(index).into_iter().flatten() {
             groups.join(regions + *other, regions + index);
         }
@@ -2006,6 +2072,7 @@ fn plan(context: &Context, shapes: Vec<Shape>) -> Planned {
         let entry = members.entry(root).or_default();
 
         entry.1.push(index);
+
         for rim in &shape.rims {
             if !entry.0.contains(rim) {
                 entry.0.push(*rim);
@@ -2059,14 +2126,17 @@ fn plan(context: &Context, shapes: Vec<Shape>) -> Planned {
                     if let Some(slot) = planes.get_mut(rim) {
                         *slot = Some(plane);
                     }
+
                     fixed_normals.insert(rim);
                 }
+
                 for index in indices {
                     if let Some(slot) = directions.get_mut(*index) {
                         *slot = direction;
                     }
                 }
             }
+
             _ => {
                 for index in indices {
                     if let Some(slot) = alive.get_mut(*index) {
@@ -2095,6 +2165,7 @@ fn plan(context: &Context, shapes: Vec<Shape>) -> Planned {
             *slot = false;
         }
     }
+
     for index in &deferred {
         let Some(shape) = shapes.get(*index) else {
             continue;
@@ -2114,6 +2185,7 @@ fn plan(context: &Context, shapes: Vec<Shape>) -> Planned {
                     *slot = direction;
                 }
             }
+
             _ => {
                 if let Some(slot) = alive.get_mut(*index) {
                     *slot = false;
@@ -2134,6 +2206,7 @@ fn plan(context: &Context, shapes: Vec<Shape>) -> Planned {
             coaxial.join(*other, index);
         }
     }
+
     for (index, others) in linked.iter().enumerate() {
         for other in others {
             tied.join(*other, index);
@@ -2200,11 +2273,13 @@ fn plan(context: &Context, shapes: Vec<Shape>) -> Planned {
             for (shape, fit) in members.iter().zip(fits) {
                 fitted.insert(shape.grown, fit);
             }
+
             if let Some(slot) = ready.get_mut(position) {
                 *slot = true;
             }
         }
     }
+
     for (position, set) in sets.iter().enumerate() {
         let [only] = set.as_slice() else {
             continue;
@@ -2228,6 +2303,7 @@ fn plan(context: &Context, shapes: Vec<Shape>) -> Planned {
 
         if let Some(fit) = ball_settled(context, shape, &axes, held.get(&shape.grown).copied()) {
             fitted.insert(shape.grown, fit);
+
             if let Some(slot) = ready.get_mut(position) {
                 *slot = true;
             }
@@ -2307,6 +2383,7 @@ fn plan(context: &Context, shapes: Vec<Shape>) -> Planned {
         if failing.is_empty() {
             break;
         }
+
         for position in failing {
             if let Some(slot) = outcomes.get_mut(position) {
                 *slot = None;
@@ -2327,15 +2404,19 @@ fn plan(context: &Context, shapes: Vec<Shape>) -> Planned {
                             seams.insert(first);
                             seams.insert(second);
                         }
+
                         Some(Seam::Pole { rim, .. }) => {
                             seams.insert(rim);
                         }
+
                         Some(Seam::Poles(_)) | None => {}
                     }
                 }
+
                 placed.extend(trial);
                 rounds.extend(made);
             }
+
             None => {
                 for index in set {
                     if let Some(slot) = alive.get_mut(*index) {
@@ -2430,6 +2511,7 @@ fn nearest_to_lines(lines: &[RoundFit]) -> Option<Point3> {
                     *slot += value;
                 }
             }
+
             if let Some(slot) = right.get_mut(row) {
                 *slot += projected.dot(line.origin);
             }
@@ -2487,6 +2569,7 @@ fn sideways_planes(
             [(_, Form::Torus, fit)] if !tangent_fixed.contains(&region) => {
                 Some((current.0, current.0.dot(fit.origin)))
             }
+
             [(_, Form::Cone, fit)] => ruled(current, &[*fit]),
             [(_, Form::Cone, first), (_, Form::Cone, second)] => ruled(current, &[*first, *second]),
             _ => None,
@@ -2657,6 +2740,7 @@ fn coaxial_settled(
                         slope,
                     )
                 }
+
                 Meridian::Arc { center, radius } => RoundFit {
                     origin: axis_point + direction * center.y,
                     axis: direction,
@@ -2699,6 +2783,7 @@ fn touching_lines(
         if shape.form != Form::Cylinder {
             continue;
         }
+
         for line in &shape.lines {
             let Some((normal, offset)) = planes.get(*line).copied().flatten() else {
                 continue;
@@ -2763,6 +2848,7 @@ fn tangencies(
                     let height = (offset - normal.dot(frame.origin())) / along;
                     (Toward::Level(height), Meridian::Level(height), Some(region))
                 }
+
                 Side::Round(grown) => {
                     let Some(other) = position(grown) else {
                         continue;
@@ -2776,6 +2862,7 @@ fn tangencies(
                     }
                     (Toward::Round(other), *meridian, None)
                 }
+
                 Side::Region(_) | Side::Member => continue,
             };
 
@@ -2862,12 +2949,15 @@ fn settled(
         {
             return None;
         }
+
         fixes.push((line, (normal, offset)));
     }
+
     for (line, plane) in fixes {
         if let Some(slot) = planes.get_mut(line) {
             *slot = Some(plane);
         }
+
         tangent_fixed.insert(line);
     }
     Some(RoundFit::line(origin, frame.normal(), radius, 0.0))
@@ -2943,6 +3033,7 @@ fn placement(
         Side::Region(region) => {
             plane_circle(&fit, planes.get(region).copied().flatten()?, near(vertices))
         }
+
         Side::Round(other) => meet_circle(&fit, fitted.get(&other)?, near(vertices)),
         Side::Member => None,
     };
@@ -3029,9 +3120,11 @@ fn placement(
             if !trial.contains_key(&start) {
                 placed.push((start, low_circle.0 + x * low_circle.1));
             }
+
             placed.push((end, high_circle.0 + x * high_circle.1));
             (frame, Some(Seam::Rims([start, end])), sweep)
         }
+
         Boundary::Cap {
             rim: (vertices, rim),
         } => {
@@ -3073,6 +3166,7 @@ fn placement(
                 rising * FRAC_PI_2 - rim_height.atan2_libm(rim_circle.1),
             )
         }
+
         Boundary::Ball => (
             Plane::new(fit.origin, fit.axis)?,
             Some(Seam::Poles([
@@ -3081,6 +3175,7 @@ fn placement(
             ])),
             PI,
         ),
+
         Boundary::Circles { corners } => {
             let toward = outward(&shape.points, fit.origin)?;
             let frame = Plane::with_x_axis(fit.origin, toward.any_orthonormal_vector(), toward)?;
@@ -3090,9 +3185,11 @@ fn placement(
 
                     section(&fit, plane).map(|(center, _)| (center, plane.0))
                 }
+
                 Side::Round(other) => {
                     meeting(other, near).map(|(center, normal, _)| (center, normal))
                 }
+
                 Side::Member => None,
             };
 
@@ -3108,6 +3205,7 @@ fn placement(
             }
             (frame, None, 0.0)
         }
+
         Boundary::Patch { corners, vertices } => {
             let points: Vec<Point3> = vertices
                 .iter()
@@ -3127,9 +3225,11 @@ fn placement(
                     Side::Region(region) => {
                         plane_circle(&fit, planes.get(region).copied().flatten()?, near)?
                     }
+
                     Side::Round(other) => {
                         meeting(other, near).map(|(center, _, radius)| (center, radius))?
                     }
+
                     Side::Member => return None,
                 };
                 let angle = meridian_angle(
@@ -3196,12 +3296,14 @@ fn meridian_angle(
 
     let region = match line {
         Side::Region(region) => region,
+
         Side::Round(other) => {
             let (on_axis, _) = crossing(fitted.get(&other)?, fit)?;
             let local = frame.to_local(on_axis);
 
             return Some(local.y.atan2_libm(local.x));
         }
+
         Side::Member => return None,
     };
     let (normal, offset) = planes.get(region).copied().flatten()?;
@@ -3285,6 +3387,7 @@ fn relaid(context: &Context, planned: Planned) -> Layout {
             fit,
         });
     }
+
     for (members, round) in &planned.rounds {
         regions.push(Region {
             triangles: members

@@ -232,6 +232,7 @@ impl Storage {
                 {
                     log::warn!("the previous storage worker did not finish in time");
                 }
+
                 handed_over.complete();
 
                 let mut mirror = Mirror::new(base.clone());
@@ -307,9 +308,11 @@ impl Storage {
             match self.reports.try_recv() {
                 Ok(report) => reports.push(report),
                 Err(TryRecvError::Empty) => return Ok(reports),
+
                 Err(TryRecvError::Disconnected) if reports.is_empty() => {
                     return Err(StorageStopped);
                 }
+
                 Err(TryRecvError::Disconnected) => return Ok(reports),
             }
         }
@@ -349,6 +352,7 @@ impl Storage {
             if self.send(Command::Flush(done)).is_err() {
                 return;
             }
+
             thread::yield_now();
         }
     }
@@ -540,6 +544,7 @@ impl Job {
     fn run(self) -> Finished {
         match self {
             Self::Save(job) => job.run(),
+
             Self::Keep {
                 request,
                 unless_changed_from,
@@ -553,6 +558,7 @@ impl Job {
                 );
                 Finished::Kept { request, result }
             }
+
             Self::Rebase(job) => {
                 let RebaseJob {
                     entries,
@@ -614,6 +620,7 @@ pub fn save_without_worker(
 
     request.keep_original &= open_model;
     request.preview = None;
+
     if !open_model && opened_elsewhere(&request.path, config.recovery_dir.as_deref(), |_| false) {
         return save_report(
             request.ticket,
@@ -727,6 +734,7 @@ impl JournalPlan {
 
         let contents = match encode_journal_noting(head, base, &[], &mut pictures) {
             Ok(contents) => contents,
+
             Err(error) => {
                 log::error!("could not encode the recovery journal: {error}");
                 return None;
@@ -757,6 +765,7 @@ impl JournalPlan {
                         pictures,
                     });
                 }
+
                 Err(error) => log::warn!("could not prepare {}: {error}", candidate.display()),
             }
         }
@@ -785,20 +794,26 @@ impl Worker {
                         if let Flow::Stop = self.handle(command) {
                             return;
                         }
+
                         next = queue.try_recv().ok();
                     }
+
                     self.sync();
+
                     if self.retry_due() {
                         self.retry();
                     }
+
                     if self.rebase_due() {
                         self.rebase();
                     }
                 }
+
                 Err(RecvTimeoutError::Timeout) => self.retry(),
                 Err(RecvTimeoutError::Disconnected) => break,
             }
         }
+
         self.sync();
     }
 
@@ -808,22 +823,27 @@ impl Worker {
                 self.note_recorded(&entry);
                 self.append(entry);
             }
+
             Command::Flush(done) => {
                 self.sync();
+
                 if !self.protected {
                     self.retry();
                 }
 
                 let _ = done.send(());
             }
+
             Command::Finished(finished) => return self.finish(*finished),
             Command::Released => self.jobs = None,
+
             #[cfg(test)]
             Command::CopyJournal { to, done } => {
                 self.sync();
 
                 let _ = done.send(self.copy_journal(&to));
             }
+
             command @ (Command::Save(_) | Command::Keep(_) | Command::Close { .. })
                 if self.busy.is_some() =>
             {
@@ -831,10 +851,13 @@ impl Worker {
                     busy.waiting.push_back(Queued::Command(command));
                 }
             }
+
             Command::Save(request) => self.save(request),
             Command::Keep(request) => self.keep_version(request),
+
             Command::Close { discard, done } => {
                 self.sync();
+
                 if let Some(journal) = self.journal.take()
                     && discard
                 {
@@ -856,6 +879,7 @@ impl Worker {
         };
 
         busy.since.push(entry.clone());
+
         if !busy.waiting.is_empty() {
             busy.waiting.push_back(Queued::Journaled(entry.clone()));
         }
@@ -870,6 +894,7 @@ impl Worker {
                 .name("saving".to_owned())
                 .spawn(move || {
                     let job = slot.lock().take();
+
                     if let Some(job) = job {
                         let done = job.run_contained(before);
                         let _ = finished.send(Command::Finished(Box::new(done)));
@@ -882,11 +907,13 @@ impl Worker {
                 self.busy = Some(Busy::default());
                 return;
             }
+
             Some(Err(error)) => log::warn!("could not save in the background: {error}"),
             None => {}
         }
 
         let job = slot.lock().take();
+
         if let Some(job) = job {
             let done = job.run_contained(self.before_job());
 
@@ -909,9 +936,11 @@ impl Worker {
         let Busy { since, waiting } = self.busy.take().unwrap_or_default();
 
         self.complete(finished, since);
+
         for queued in waiting {
             match queued {
                 Queued::Journaled(entry) => self.note_recorded(&entry),
+
                 Queued::Command(command) => {
                     if let Flow::Stop = self.handle(command) {
                         return Flow::Stop;
@@ -944,8 +973,10 @@ impl Worker {
                     self.restart_from(document, since);
                     self.install_prepared(prepared);
                 }
+
                 self.report(save_report(ticket, path, saved));
             }
+
             Finished::Kept {
                 request: KeepRequest {
                     path, index, kept, ..
@@ -955,6 +986,7 @@ impl Worker {
                 Ok(()) => Report::VersionKept { path, index, kept },
                 Err(error) => Report::KeepFailed { path, error },
             }),
+
             Finished::Rebased {
                 entries,
                 document,
@@ -968,6 +1000,7 @@ impl Worker {
                     base: document,
                 });
             }
+
             Finished::Stopped(Stopped::Save { ticket, path }) => {
                 self.report(save_report(
                     ticket,
@@ -975,6 +1008,7 @@ impl Worker {
                     Err(SaveError::StoppedUnexpectedly),
                 ));
             }
+
             Finished::Stopped(Stopped::Keep { path }) => self.report(Report::KeepFailed {
                 path,
                 error: KeepVersionError::StoppedUnexpectedly,
@@ -1029,6 +1063,7 @@ impl Worker {
                     .saturating_add(u64::try_from(length).unwrap_or(u64::MAX));
                 self.unsynced = self.protected;
             }
+
             Err(error) => self.lose_protection(&error),
         }
     }
@@ -1066,6 +1101,7 @@ impl Worker {
         if !self.unsynced {
             return;
         }
+
         self.unsynced = false;
 
         let Some(journal) = &self.journal else {
@@ -1091,6 +1127,7 @@ impl Worker {
         self.protected = false;
         self.unsynced = false;
         self.next_retry = Instant::now() + self.backoff.next_delay();
+
         if !self.failure_reported {
             self.failure_reported = true;
             self.report(Report::JournalFailed { failure });
@@ -1099,6 +1136,7 @@ impl Worker {
 
     fn retry(&mut self) {
         self.rewrite();
+
         if self.protected && self.failure_reported {
             self.failure_reported = false;
             self.report(Report::JournalRestored);
@@ -1111,6 +1149,7 @@ impl Worker {
         let open_model = is_open_model(self.file.as_deref(), &request.path);
 
         request.keep_original &= open_model;
+
         if !open_model
             && opened_elsewhere(&request.path, self.recovery_dir.as_deref(), |candidate| {
                 self.owns(candidate)
@@ -1143,6 +1182,7 @@ impl Worker {
 
     fn keep_version(&mut self, request: KeepRequest) {
         self.sync();
+
         if !is_open_model(self.file.as_deref(), &request.path) {
             self.report(Report::KeepFailed {
                 path: request.path,
@@ -1210,6 +1250,7 @@ impl Worker {
 
         let later = match later {
             Ok(chunks) => chunks.concat(),
+
             Err(error) => {
                 log::error!("could not encode the changes made while saving: {error}");
                 staged.discard();
@@ -1223,6 +1264,7 @@ impl Worker {
                 self.pictures = pictures;
                 self.adopt(target, file, length.saturating_add(later.len()));
             }
+
             Err(error) => {
                 log::warn!("could not put {} in place: {error}", target.display());
                 self.rewrite();
@@ -1246,11 +1288,13 @@ impl Worker {
                 if self.own_journal_at(candidate).is_some() {
                     return true;
                 }
+
                 if locked_elsewhere(candidate) {
                     log::warn!("{} belongs to another caditor window", candidate.display());
                     held_elsewhere = true;
                     return false;
                 }
+
                 if kept_from_us(candidate, self.replaces.as_deref()) {
                     log::warn!(
                         "{} holds changes from another computer or session, so it is left alone",
@@ -1286,6 +1330,7 @@ impl Worker {
         let encoded = encode_journal_noting(&head, &self.base, &self.entries, &mut self.pictures);
         let contents = match encoded {
             Ok(contents) => contents,
+
             Err(error) => {
                 log::error!("could not encode the recovery journal: {error}");
                 self.fail(JournalFailure::Unconvertible);
@@ -1310,12 +1355,14 @@ impl Worker {
                     self.adopt(candidate, file, contents.len());
                     return;
                 }
+
                 Err(error) => {
                     log::warn!("could not create {}: {error}", candidate.display());
                     failure = Some(error);
                 }
             }
         }
+
         self.drop_stale_journal(&candidates);
         self.fail(failure.map_or(JournalFailure::InUseElsewhere, |error| {
             JournalFailure::Writing(WriteFailure::of(&error))
@@ -1342,11 +1389,13 @@ impl Worker {
         {
             self.remove_own(&previous);
         }
+
         if let Some(replaced) = self.replaces.take()
             && self.journal_path() != Some(replaced.as_path())
         {
             remove_unheld(&replaced);
         }
+
         self.protected = true;
         self.unsynced = false;
         self.backoff.reset();
@@ -1358,7 +1407,9 @@ impl Worker {
         if !holds(&journal.file, &journal.path) {
             return;
         }
+
         remove_held(&journal.file, &journal.path);
+
         if let Some(recovery_dir) = self.recovery_dir.as_deref()
             && !journal.path.starts_with(recovery_dir)
         {
@@ -1374,6 +1425,7 @@ impl Worker {
         if journal.starts_with(recovery_dir) {
             return;
         }
+
         if let Err(error) = mark_journal(journal, recovery_dir) {
             log::warn!(
                 "could not remember where {} is kept: {error}",
@@ -1429,6 +1481,7 @@ impl Staged {
         } = self;
         match append_and_install(&mut file, &temporary, path, own, later) {
             Ok(()) => Ok(file),
+
             Err(error) => {
                 let _ = fs::remove_file(&temporary);
                 Err(error)
@@ -1468,6 +1521,7 @@ fn stage(
     let temporary = temporary_sibling(path)?;
     match write_temporary(&temporary, contents, permissions) {
         Ok(file) => Ok(Staged { temporary, file }),
+
         Err(error) => {
             let _ = fs::remove_file(&temporary);
             Err(error)
@@ -1488,6 +1542,7 @@ fn write_temporary(
     if let Some(permissions) = permissions {
         file.set_permissions(permissions.clone())?;
     }
+
     file.try_lock().map_err(io::Error::from)?;
     file.write_all(contents)?;
     file.sync_all()?;
@@ -1505,7 +1560,9 @@ fn append_and_install(
         file.write_all(later)?;
         file.sync_data()?;
     }
+
     install(temporary, path, own)?;
+
     if let Err(error) = sync_parent(path) {
         log::warn!(
             "the folder of {} could not be synced after the journal was renamed into place: \
@@ -1513,6 +1570,7 @@ fn append_and_install(
             path.display()
         );
     }
+
     remove_orphaned_temporaries(path);
     Ok(())
 }

@@ -84,12 +84,15 @@ pub(super) fn find(
         if !geometry.section.convex || !matches!(geometry.sweep, Sweep::Along { .. }) {
             return None;
         }
+
         cuts.push(chamfer_plane(geometry, blend)?);
+
         for face in geometry.faces {
             if !faces.contains(&face) {
                 faces.push(face);
             }
         }
+
         pairs.push(geometry.faces);
         reach = reach.max(*edge_reach);
     }
@@ -149,6 +152,7 @@ pub(super) fn find(
         let along = -leaving(solid, edge, vertex)?;
         let approach = -toward_apex.dot(along);
         let length = solid.edge(edge)?.interval().length();
+
         if approach <= 0.0 || apex_depth / approach >= length {
             return None;
         }
@@ -194,6 +198,7 @@ impl ChamferCorner {
         for (from, to) in [(r0, r1), (r1, r2), (r2, r0)] {
             builder.line(from, to)?;
         }
+
         for corner in [r0, r1, r2] {
             builder.line(top, corner)?;
         }

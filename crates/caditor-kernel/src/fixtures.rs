@@ -150,6 +150,7 @@ pub(crate) fn cuboid_vertices(fixture: &mut Fixture, min: Point3, max: Point3) -
 
 pub(crate) fn add_cuboid(fixture: &mut Fixture, min: Point3, max: Point3, tweak: Tweak) {
     let vertices = cuboid_vertices(fixture, min, max);
+
     for (index, face) in CUBOID_FACES.iter().enumerate() {
         if tweak.missing == Some(index) {
             continue;
@@ -433,6 +434,7 @@ pub(crate) fn holed_block(side: f64, height: f64, radius: f64) -> Solid {
 
         fixture.polygon(&cycle, &holes);
     }
+
     fixture.face(
         Cylinder::new(centered(center), radius).unwrap(),
         Sense::Reversed,
@@ -674,6 +676,7 @@ pub(crate) fn perforated_plate(holes: usize, dimples: usize) -> Solid {
             plate = boolean(&plate, &drill, BooleanOperation::Difference).unwrap();
         }
     }
+
     for row in 0..dimples {
         for column in 0..dimples {
             let at = Vector3::new(

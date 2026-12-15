@@ -49,6 +49,7 @@ impl ParameterOwner {
                 }
                 Ok(Self::Feature { feature, value })
             }
+
             dimension @ Self::Dimension { .. } => Ok(dimension),
         }
     }
@@ -88,6 +89,7 @@ impl Document {
                     format!("{} · {value}", feature.name)
                 })
             }
+
             ParameterOwner::Dimension { sketch, constraint } => {
                 let feature = self.feature(*sketch)?;
                 let held = feature.kind.sketch()?.constraint(*constraint)?;
@@ -118,6 +120,7 @@ impl Document {
         if after.apply(transaction.clone()).is_err() {
             return transaction;
         }
+
         pending.retain(|id| after.parameter(*id).is_some());
 
         let (label, mut edits) = transaction.into_parts();
@@ -133,6 +136,7 @@ impl Document {
             if unused.is_empty() {
                 break;
             }
+
             for id in unused {
                 let removal = Edit::RemoveParameter { id };
                 if after
@@ -146,6 +150,7 @@ impl Document {
                 }
             }
         }
+
         edits.extend(
             pending
                 .into_iter()
@@ -284,12 +289,15 @@ impl Transaction {
                         replace(expression);
                     }
                 }
+
                 Edit::SetDimension { value, .. } => replace(value),
+
                 Edit::AddSketchConstraint { constraint, .. } => {
                     if let Some(value) = constraint.dimension_mut() {
                         replace(value);
                     }
                 }
+
                 Edit::SetParameterExpression { expression, .. } => replace(expression),
                 _ => {}
             }

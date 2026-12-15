@@ -352,6 +352,7 @@ fn a_loosely_drawn_centred_rectangle_settles_where_it_was_drawn() {
 
     assert_eq!(kept.degrees_of_freedom, 2);
     assert!(solved.solution.redundancies().is_empty());
+
     for (id, entity) in sketch.entities() {
         if let Entity::Point(at) = entity {
             assert!(solved.geometry.point(id).unwrap().distance(*at) < 0.1);

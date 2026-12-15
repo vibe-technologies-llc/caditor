@@ -272,6 +272,7 @@ fn menu_sections(group: Group) -> Vec<Vec<Command>> {
         .into_iter()
         .filter(|tool| match group {
             Group::Draw => tool.draws() || matches!(tool, Tool::Gear | Tool::Text),
+
             Group::Modify => {
                 !tool.draws()
                     && !matches!(
@@ -279,6 +280,7 @@ fn menu_sections(group: Group) -> Vec<Vec<Command>> {
                         Tool::Select | Tool::Gear | Tool::Text | Tool::Dimension
                     )
             }
+
             _ => false,
         })
         .collect();
@@ -413,6 +415,7 @@ impl ConstraintOffers {
         };
         let (_, offers) = match self.current.take() {
             Some((known, offers)) if known == basis => self.current.insert((known, offers)),
+
             Some(_) | None => {
                 #[cfg(test)]
                 {
@@ -488,6 +491,7 @@ fn constraints_added(
             transaction: added.transaction,
         }));
     }
+
     if referenced {
         actions.push(Action::Inform(Notice::info(REFERENCE_ADDED)));
     }
@@ -645,12 +649,15 @@ pub fn show(
     if let Some(focus) = request.focus {
         panels.request_focus(focus);
     }
+
     if let Some(tool) = request.tool {
         actions.push(Action::Editing(EditingCommand::SetTool(tool)));
     }
+
     if let Some(mode) = request.mode {
         actions.push(Action::Editing(EditingCommand::SetMode(mode)));
     }
+
     if let Some((tool, _)) = request.constraints
         && !tool.is_dimension()
         && model.is_checking_constraints()
@@ -675,12 +682,14 @@ pub fn show(
             Adding::Measuring(measuring) => actions.push(Action::MeasureDimension(measuring)),
         }
     }
+
     if request.construction {
         actions.push(match &construction {
             Some(change) => Action::Apply(change.transaction(model, feature.id(), definition)),
             None => Action::Editing(EditingCommand::DrawConstruction(!active.construction)),
         });
     }
+
     if request.activity
         && let Some(change) = &activity
     {
@@ -696,6 +705,7 @@ pub fn show(
             false => Action::Apply(transaction),
         });
     }
+
     if request.split
         && let Ok(change) = &split
     {
@@ -704,6 +714,7 @@ pub fn show(
             Err(reason) => Action::Inform(Notice::warning(reason.to_string())),
         });
     }
+
     if request.breaking
         && let Ok(change) = &breaking
     {
@@ -712,6 +723,7 @@ pub fn show(
             Err(reason) => Action::Inform(Notice::warning(reason.to_string())),
         });
     }
+
     if request.unlinking
         && let Ok(change) = &unlinking
     {
@@ -725,6 +737,7 @@ pub fn show(
             change.announcement(model.document(), definition)
         ))));
     }
+
     if request.respacing
         && let Ok(change) = &respacing
     {
@@ -733,6 +746,7 @@ pub fn show(
             Err(reason) => Action::Inform(Notice::warning(reason.to_string())),
         });
     }
+
     if request.inserting
         && let Ok(change) = &inserting
     {
@@ -741,6 +755,7 @@ pub fn show(
             Err(reason) => Action::Inform(Notice::warning(reason.to_string())),
         });
     }
+
     if request.raising
         && let Ok(change) = &raising
     {
@@ -749,6 +764,7 @@ pub fn show(
             Err(reason) => Action::Inform(Notice::warning(reason.to_string())),
         });
     }
+
     if request.lowering
         && let Ok(change) = &lowering
     {
@@ -757,6 +773,7 @@ pub fn show(
             Err(reason) => Action::Inform(Notice::warning(reason.to_string())),
         });
     }
+
     if request.handling
         && let Ok(change) = &handling
     {
@@ -765,6 +782,7 @@ pub fn show(
             Err(reason) => Action::Inform(Notice::warning(reason.to_string())),
         });
     }
+
     if request.delete && !deletable.is_empty() {
         let label = deletable.label(definition);
 
@@ -776,12 +794,15 @@ pub fn show(
             deletable.constraints,
         )));
     }
+
     if request.finish {
         actions.push(Action::Editing(EditingCommand::Finish));
     }
+
     if request.cancel {
         actions.push(Action::Editing(EditingCommand::CancelSketch));
     }
+
     actions.extend(request.history);
     request.chosen
 }
@@ -986,12 +1007,15 @@ impl Bar<'_, '_> {
             header,
             captions: !self.compact && rows.len() == 1 && !finish_apart,
         };
+
         for (index, row) in rows.into_iter().enumerate() {
             if index > 0 {
                 ui.add_space(ribbon::ROW_GAP);
             }
+
             ui.horizontal_top(|ui| {
                 ribbon::row(ui, name, &row, |ui, group| self.group(ui, group, packing));
+
                 if index == 0 && !finish_apart {
                     ui.allocate_ui_with_layout(
                         vec2(ui.available_width(), ribbon::height(ui, packing.captions)),
@@ -1041,10 +1065,12 @@ impl Bar<'_, '_> {
         match group {
             Group::Header => self.header(ui, packing),
             Group::History => self.history_buttons(ui),
+
             Group::Select => {
                 let select = Tool::Select;
                 self.tool_button(ui, select, select.label()).rect.width()
             }
+
             Group::Draw => self.drawing_tools(ui),
             Group::Modify => self.edit_buttons(ui),
             Group::Constrain => self.constraint_buttons(ui, false, GEOMETRIC_COLUMNS),
@@ -1151,6 +1177,7 @@ impl Bar<'_, '_> {
             ui.set_min_size(vec2(width, height));
             ui.set_max_width(width);
             ui.spacing_mut().item_spacing.x = HEADER_GAP;
+
             if !self.compact {
                 ui.vertical(|ui| {
                     ui.add_space(((height - BADGE_SIDE) / 2.0).max(0.0));
@@ -1204,6 +1231,7 @@ impl Bar<'_, '_> {
 
             widgets::remember_width(ui, height_id, content);
         });
+
         match requested {
             Some(StatusRequest::ShowProblem(focus)) => self.request.focus = Some(focus),
             Some(StatusRequest::Run(command)) => self.commands.trigger(command),
@@ -1305,6 +1333,7 @@ impl Bar<'_, '_> {
                     for mode in ShapeMode::of_tool(tool) {
                         let keys = commands.keys(Command::ShapeMode(mode));
                         let glyph = icons::shape_mode(mode);
+
                         if widgets::menu_choice(ui, glyph, mode.label(), keys, mode == current)
                             .clicked()
                         {
@@ -1345,6 +1374,7 @@ impl Bar<'_, '_> {
         let response = explained(ui.add(button), tool.label(), &help);
 
         self.request_invoked_way(tool);
+
         match mode.filter(|_| invoked && active).map(ShapeMode::next) {
             Some(next) => self.request.mode = Some(next),
             None if response.clicked() || invoked => self.request.tool = Some(tool),
@@ -1388,6 +1418,7 @@ impl Bar<'_, '_> {
 
                     for tool in tools.iter().copied() {
                         let keys = commands.keys(Command::SketchTool(tool));
+
                         if widgets::menu_choice(
                             ui,
                             icons::tool(tool),
@@ -1400,11 +1431,14 @@ impl Bar<'_, '_> {
                             chosen = Some(GroupChoice::Tool(tool));
                         }
                     }
+
                     if let Some(current) = active_mode {
                         ui.separator();
+
                         for mode in ShapeMode::of_tool(shown_tool) {
                             let keys = commands.keys(Command::ShapeMode(mode));
                             let glyph = icons::shape_mode(mode);
+
                             if widgets::menu_choice(ui, glyph, mode.label(), keys, mode == current)
                                 .clicked()
                             {
@@ -1420,6 +1454,7 @@ impl Bar<'_, '_> {
                 ui.data_mut(|data| data.insert_temp(remembered, tool));
                 self.request.tool = Some(tool);
             }
+
             Some(GroupChoice::Way(mode)) => self.request.mode = Some(mode),
             None => {}
         }
@@ -1460,6 +1495,7 @@ impl Bar<'_, '_> {
                 self.request_invoked_way(tool);
                 button
             }
+
             Some(mode) => button.union(self.mode_menu(ui, mode, button)),
             None => button,
         }
@@ -1481,6 +1517,7 @@ impl Bar<'_, '_> {
             if tool != current && self.commands.available(Command::SketchTool(tool)) {
                 self.request.tool = Some(tool);
             }
+
             for mode in ShapeMode::of_tool(tool) {
                 if self.commands.available(Command::ShapeMode(mode)) {
                     self.request.mode = Some(mode);
@@ -1516,17 +1553,21 @@ impl Bar<'_, '_> {
                     for tool in group.tools.iter().copied() {
                         let keys = commands.keys(Command::SketchTool(tool));
                         let glyph = icons::tool(tool);
+
                         if widgets::menu_choice(ui, glyph, tool.label(), keys, tool == current)
                             .clicked()
                         {
                             chosen = Some(GroupChoice::Tool(tool));
                         }
                     }
+
                     if let Some(current_mode) = current_mode {
                         ui.separator();
+
                         for mode in ShapeMode::of_tool(current) {
                             let keys = commands.keys(Command::ShapeMode(mode));
                             let glyph = icons::shape_mode(mode);
+
                             if widgets::menu_choice(
                                 ui,
                                 glyph,
@@ -1549,6 +1590,7 @@ impl Bar<'_, '_> {
                 ui.data_mut(|data| data.insert_temp(remembered, tool));
                 self.request.tool = Some(tool);
             }
+
             Some(GroupChoice::Way(mode)) => self.request.mode = Some(mode),
             None => {}
         }
@@ -1559,45 +1601,53 @@ impl Bar<'_, '_> {
         if self.commands.invoke(Command::SplitCurve, &self.split) {
             self.request.split = true;
         }
+
         if self.commands.invoke(Command::BreakCurves, &self.breaking) {
             self.request.breaking = true;
         }
+
         if self
             .commands
             .invoke(Command::UnlinkProjection, &self.unlinking)
         {
             self.request.unlinking = true;
         }
+
         if self
             .commands
             .invoke(Command::RespaceFitSplines, &self.respacing)
         {
             self.request.respacing = true;
         }
+
         if self
             .commands
             .invoke(Command::InsertSplinePoint, &self.inserting)
         {
             self.request.inserting = true;
         }
+
         if self
             .commands
             .invoke(Command::RaiseSplineDegree, &self.raising)
         {
             self.request.raising = true;
         }
+
         if self
             .commands
             .invoke(Command::LowerSplineDegree, &self.lowering)
         {
             self.request.lowering = true;
         }
+
         if self
             .commands
             .invoke(Command::AddTangentHandle, &self.handling)
         {
             self.request.handling = true;
         }
+
         for tool in OFF_RIBBON {
             self.off_ribbon_tool(tool);
         }
@@ -1631,6 +1681,7 @@ impl Bar<'_, '_> {
             ) {
                 self.commands.trigger(Command::SelectAll);
             }
+
             self.delete_button(ui);
         });
         first
@@ -1671,6 +1722,7 @@ impl Bar<'_, '_> {
         };
 
         let response = explained(response, label, &described);
+
         if response.clicked() || invoked {
             self.request.activity = true;
         }
@@ -1692,6 +1744,7 @@ impl Bar<'_, '_> {
         );
 
         let response = explained(ui.add(button), CONSTRUCTION_LABEL, &help);
+
         if response.clicked() || invoked {
             self.request.construction = true;
         }
@@ -1736,6 +1789,7 @@ impl Bar<'_, '_> {
         };
 
         let response = explained(response, DELETE_LABEL, &help);
+
         if response.clicked() || invoked {
             self.request.delete = true;
         }
@@ -1779,6 +1833,7 @@ impl Bar<'_, '_> {
         let (first, second) = offers.split_at(DIMENSION_COLUMNS.min(offers.len()));
         let top = ui.horizontal_top(|ui| {
             self.compact_tool_button(ui, Tool::Dimension);
+
             for (tool, offer) in first {
                 self.constraint_button(ui, *tool, offer);
             }
@@ -1787,6 +1842,7 @@ impl Bar<'_, '_> {
             for (tool, offer) in second {
                 self.constraint_button(ui, *tool, offer);
             }
+
             self.activity_button(ui);
         });
         top.response.rect.width().max(bottom.response.rect.width())
@@ -1843,6 +1899,7 @@ impl Bar<'_, '_> {
                 let cancelling = self.cancel_button(ui);
                 cancelling.rect.union(self.look_button(ui).rect)
             }
+
             Beside::Stacked => {
                 let column = vec2(widgets::compact_tool_side(ui), widgets::tool_height(ui));
                 ui.allocate_ui_with_layout(column, Layout::top_down(Align::Center), |ui| {
@@ -1856,6 +1913,7 @@ impl Bar<'_, '_> {
         let all = response.rect.union(beside);
 
         widgets::remember_width(ui, width_id, all.width() + FINISH_MARGIN);
+
         if response.clicked() || invoked {
             self.request.finish = true;
         }

@@ -41,9 +41,11 @@ fn run(harness: &mut Harness, command: Command) -> Vec<Rect> {
     let before = layers(harness);
 
     harness.workspace.queue_command(command);
+
     for _ in 0..WINDOW_SETTLE_FRAMES {
         harness.frame();
     }
+
     harness.settle();
     layers(harness)
         .into_iter()
@@ -101,14 +103,18 @@ fn sweep_share(share: usize) {
         }));
         match outcome {
             Err(_) => panicked.push(command.id()),
+
             Ok((explained_badly, opens_a_window)) => {
                 if explained_badly {
                     unexplained.push(command.id());
                 }
+
                 if opens_a_window {
                     opening_windows += 1;
+
                     for scale in [SMALLEST, LARGEST] {
                         let mut harness = at_scale(scale);
+
                         for window in run(&mut harness, command) {
                             for problem in problems(&harness, window) {
                                 broken.push(format!("{} at {scale}: {problem}", command.id()));

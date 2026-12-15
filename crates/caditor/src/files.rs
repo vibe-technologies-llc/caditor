@@ -383,6 +383,7 @@ impl Dialogs for NativeDialogs {
     ) {
         let extensions: &[&str] = match format {
             ExportFormat::Step => &STEP_EXTENSIONS,
+
             ExportFormat::Stl | ExportFormat::ThreeMf | ExportFormat::Obj | ExportFormat::Gltf => {
                 &[format.extension()]
             }
@@ -1420,6 +1421,7 @@ impl Files {
             Some(path) if !is_model_file(&path) && has_importable_extension(&path) => {
                 self.dropped(vec![path], None, model)
             }
+
             Some(path) => self.perform(FileCommand::OpenPath(path), model),
             None => {}
         }
@@ -1515,9 +1517,11 @@ impl Files {
         if self.exporter.is_running() {
             return Err(ExportAgainError::ExportRunning);
         }
+
         if matches!(model.status(), RecomputeStatus::Running { .. }) {
             return Err(ExportAgainError::WaitingForRecompute);
         }
+
         if model.path() == Some(last.path.as_path()) {
             return Err(ExportAgainError::WouldReplaceModel);
         }
@@ -1537,6 +1541,7 @@ impl Files {
         if notice.kind != NoticeKind::Success || notice.action.is_some() {
             return notice;
         }
+
         self.shown_export = Some(path.to_owned());
         notice.offering(NoticeAction::ShowInFolder(path.to_owned()))
     }
@@ -1603,11 +1608,13 @@ impl Files {
             FileCommand::New => self.request(Intent::New, model),
             FileCommand::NewEmpty => self.request(Intent::Empty, model),
             FileCommand::NewFromTemplate(path) => self.request(Intent::Template(path), model),
+
             FileCommand::SaveAsTemplate => {
                 if self.picking.is_none() {
                     self.list_templates(Some(Purpose::SaveTemplate), model);
                 }
             }
+
             FileCommand::ListTemplates => self.list_templates(None, model),
             FileCommand::ListThemes => self.list_themes(),
             FileCommand::OpenSample(sample) => self.request(Intent::Sample(sample), model),
@@ -1630,9 +1637,11 @@ impl Files {
                 model,
             ),
             FileCommand::Save => self.save(model),
+
             FileCommand::SaveAs => {
                 self.pick(Purpose::SaveAs, model);
             }
+
             FileCommand::Guard(choice) => {
                 let Some(intent) = self.guard.take() else {
                     return;
@@ -1643,10 +1652,12 @@ impl Files {
                         self.after_save = Some(AfterSave::Continue(intent));
                         self.save(model);
                     }
+
                     GuardChoice::DontSave => self.run(intent, model),
                     GuardChoice::Cancel => {}
                 }
             }
+
             FileCommand::OutsideChange(choice) => {
                 self.drop_outside_change_of_another_model(model);
 
@@ -1659,21 +1670,26 @@ impl Files {
                     OutsideChangeChoice::Cancel => self.after_save = None,
                 }
             }
+
             FileCommand::CheckOnDisk => self.check_on_disk(model),
             FileCommand::OnDisk(DiskChoice::Dismiss) => self.on_disk.dismiss(),
             FileCommand::OnDisk(DiskChoice::Reload) => self.reload(model),
             FileCommand::Reload(choice) => self.reload_chosen(choice, model),
             FileCommand::ShowRecovery => self.recovery_open = true,
+
             FileCommand::HideRecovery => {
                 self.recovery_open = false;
                 self.confirm_discard = None;
             }
+
             FileCommand::AskDiscard(journal) => {
                 self.confirm_discard = Some(DiscardPrompt::One(journal));
             }
+
             FileCommand::AskDiscardAll => self.confirm_discard = Some(DiscardPrompt::All),
             FileCommand::KeepRecovered => self.confirm_discard = None,
             FileCommand::KeepAndOpen(journal) => self.keep_and_open(&journal, model),
+
             FileCommand::Discard(journal) => {
                 self.confirm_discard = None;
 
@@ -1690,6 +1706,7 @@ impl Files {
                     },
                 );
             }
+
             FileCommand::DiscardAll => {
                 self.confirm_discard = None;
 
@@ -1728,9 +1745,11 @@ impl Files {
                     },
                 );
             }
+
             FileCommand::DismissReport => self.report = None,
             FileCommand::ImportOptions(command) => self.import_options(command, model),
             FileCommand::ImportUnit(command) => self.import_unit(command, model),
+
             FileCommand::Replace(confirmed) => {
                 let Some((replacement, session)) = self.confirm_replace.take() else {
                     return;
@@ -1747,16 +1766,19 @@ impl Files {
                     }
                 }
             }
+
             FileCommand::QuitAnyway => {
                 if self.closing.take().is_some() {
                     log::warn!("quitting before the storage worker finished");
                     self.quit = true;
                 }
+
                 if let Some(waiting) = self.waiting_for_exports.take() {
                     log::warn!("quitting before a cancelled export finished");
                     self.stop_waiting_for_exports(&waiting, model);
                 }
             }
+
             FileCommand::StopExportsAndQuit => {
                 if let Some(waiting) = &mut self.waiting_for_exports {
                     waiting.stop();
@@ -1764,92 +1786,120 @@ impl Files {
                     self.image.perform(ImageCommand::Cancel, model);
                 }
             }
+
             FileCommand::KeepExporting => self.waiting_for_exports = None,
+
             FileCommand::Export(command) => {
                 self.exporter.perform(command, model);
                 match command {
                     ExportCommand::Choose => {
                         self.pick(Purpose::Export(self.exporter.format()), model);
                     }
+
                     ExportCommand::OpenInSlicer => self.open_in_slicer(model, Vec::new()),
+
                     ExportCommand::OpenInFusionApp => {
                         self.open_in_fusion_app(model, Vec::new());
                     }
+
                     ExportCommand::Show => self.find_slicer(),
                     _ => {}
                 }
             }
+
             FileCommand::ExportImage(command) => {
                 self.image.perform(command, model);
+
                 if matches!(command, ImageCommand::Choose(_)) {
                     self.pick(Purpose::Image, model);
                 }
             }
+
             FileCommand::ExportDrawing(source) => {
                 if self.picking.is_some() {
                     return;
                 }
+
                 self.drawing.show(source);
             }
+
             FileCommand::ExportParameters => {
                 if self.picking.is_none() {
                     self.ask_parameter_export(model);
                 }
             }
+
             FileCommand::ImportParameters => {
                 self.pick(Purpose::ImportParameters, model);
             }
+
             FileCommand::InsertImage(target) => self.insert_image(target, model),
+
             FileCommand::ChooseBackdrop => {
                 self.pick(Purpose::Backdrop, model);
             }
+
             FileCommand::Parameters(command) => self.parameter_import_command(command, model),
+
             FileCommand::ExportConfigurations => {
                 if self.picking.is_none() {
                     self.ask_configuration_export(model);
                 }
             }
+
             FileCommand::ImportConfigurations => {
                 self.pick(Purpose::ImportConfigurations, model);
             }
+
             FileCommand::ConfigurationImport(command) => {
                 self.configuration_import_command(command, model);
             }
+
             FileCommand::ExportSheet(job) => {
                 if self.picking.is_none() {
                     self.sheet = Some(job);
                     self.pick(Purpose::Sheet, model);
                 }
             }
+
             FileCommand::DrawingExport(command) => {
                 self.drawing.perform(command);
+
                 if command == DrawingCommand::Choose && self.drawing.source().is_some() {
                     self.pick(Purpose::Drawing, model);
                 }
             }
+
             FileCommand::History(command) => self.history_command(command, model),
+
             FileCommand::Import { into } => {
                 if self.importing.is_some() {
                     model.set_notice(Notice::warning(IMPORT_RUNNING));
                     return;
                 }
+
                 if self.picking.is_some() {
                     return;
                 }
+
                 self.importing = Some(Importing::picking(into, None));
                 self.pick(Purpose::Import, model);
             }
+
             FileCommand::ReplaceImport(feature) => {
                 if self.importing.is_some() {
                     model.set_notice(Notice::warning(IMPORT_RUNNING));
                     return;
                 }
+
                 if self.picking.is_some() {
                     return;
                 }
+
                 self.importing = Some(Importing::picking(None, Some(feature)));
                 self.pick(Purpose::Import, model);
             }
+
             FileCommand::ReloadImport(feature) => {
                 if self.importing.is_some() {
                     model.set_notice(Notice::warning(IMPORT_RUNNING));
@@ -1865,12 +1915,15 @@ impl Files {
                     Err(error) => model.set_notice(Notice::warning(error.to_string())),
                 }
             }
+
             FileCommand::Drop { paths, into } => self.dropped(paths, into, model),
             FileCommand::ImportDownload(path) => self.queue_download(path, model),
+
             FileCommand::ClearRecent => {
                 self.missing_recent.clear();
                 self.change_recent(RecentChange::Cleared, None);
             }
+
             FileCommand::ForgetRecent(path) => self.forget_on_request(&path),
             FileCommand::CheckRecent => self.check_recent(),
             FileCommand::LoadRecentPicture(path) => self.load_recent_picture(path),
@@ -1882,6 +1935,7 @@ impl Files {
             FileCommand::FindSlicer => self.find_slicer(),
             FileCommand::SendToCloud(destination) => self.send_to_cloud(destination, model),
             FileCommand::NameCloudSend(command) => self.name_cloud_send(command, model),
+
             FileCommand::KeepDrawingConstruction(keep) => {
                 self.drawing_construction = if keep {
                     Construction::OnLayer
@@ -1889,6 +1943,7 @@ impl Files {
                     Construction::LeftOut
                 };
             }
+
             FileCommand::CancelPick => self.stop_picking(model),
             FileCommand::CancelOpen => self.abandon_open(),
             FileCommand::CancelImport => self.cancel_import(model),
@@ -1910,6 +1965,7 @@ impl Files {
                     "An import is already running. Drop the files again once it has finished.",
                 ));
             }
+
             (0, _) => {
                 let session = model.session();
 
@@ -1922,6 +1978,7 @@ impl Files {
                     }));
                 self.import_next(model);
             }
+
             (1, [path]) => self.request(Intent::Open(Some(path.clone())), model),
             _ => model.set_notice(Notice::warning(drop_target::MIXED)),
         }
@@ -1930,6 +1987,7 @@ impl Files {
     fn import_options(&mut self, command: ImportOptionsCommand, model: &Model) {
         match command {
             ImportOptionsCommand::Cancel => self.arranging = None,
+
             ImportOptionsCommand::Confirm => {
                 if let Some(arranging) = &self.arranging {
                     let placement = arranging.placement();
@@ -1937,6 +1995,7 @@ impl Files {
                     self.import_placement = placement;
                     self.placement_to_remember = Some(placement);
                 }
+
                 if let Some(Arranging {
                     path,
                     into,
@@ -1948,6 +2007,7 @@ impl Files {
                     self.plan_again(path, into, drawing, arrangement, model);
                 }
             }
+
             command => {
                 if let Some(arranging) = &mut self.arranging {
                     arranging.perform(command);
@@ -1959,11 +2019,13 @@ impl Files {
     fn import_unit(&mut self, command: ImportUnitCommand, model: &mut Model) {
         match command {
             ImportUnitCommand::Cancel => self.scaling = None,
+
             ImportUnitCommand::Choose(unit) => {
                 if let Some(scaling) = &mut self.scaling {
                     scaling.chosen = unit;
                 }
             }
+
             ImportUnitCommand::Confirm => {
                 let Some(scaling) = self.scaling.take() else {
                     return;
@@ -2016,6 +2078,7 @@ impl Files {
         }
 
         let session = model.session();
+
         while let Some(queued) = self.queued_imports.front() {
             if queued.session == session && queued.downloaded && self.is_blocking() {
                 return;
@@ -2024,6 +2087,7 @@ impl Files {
             let Some(queued) = self.queued_imports.pop_front() else {
                 return;
             };
+
             if queued.session == session {
                 self.import(queued.path, queued.into, model);
                 return;
@@ -2038,15 +2102,19 @@ impl Files {
                     self.history.open(path.to_path_buf());
                     self.list_versions();
                 }
+
                 None => model.set_notice(Notice::warning(
                     "Save the model first; from then on every save keeps the version before it.",
                 )),
             },
             HistoryCommand::Hide => self.history.close(),
+
             HistoryCommand::Preview { index, canvas } => {
                 self.preview_version(index, canvas, model);
             }
+
             HistoryCommand::StopPreview => self.history.stop_preview(),
+
             HistoryCommand::Keep { index, kept } => {
                 if let Some((path, digest)) = self.history.start_keeping(index)
                     && !model.keep_version(KeepRequest {
@@ -2059,6 +2127,7 @@ impl Files {
                     self.history.finish_keeping();
                 }
             }
+
             HistoryCommand::Restore(index) => {
                 if let Some((path, version, restore)) = self.history.start_restoring(index) {
                     let state = version.state;
@@ -2139,6 +2208,7 @@ impl Files {
         match rows {
             Err(ImageError::Busy) => {}
             Err(error) => preview.set_picture(Picture::Failed(PictureFailure::Drawing(error))),
+
             Ok(rows) => {
                 preview.set_picture(Picture::Drawing);
                 self.spawn_own(
@@ -2194,11 +2264,13 @@ impl Files {
         model: &mut Model,
     ) {
         self.history.finish_restoring(restore, path, &result);
+
         if matches!(result, Err(LoadError::VersionsChanged))
             && self.history.path().map(PathBuf::as_path) == Some(path)
         {
             self.list_versions();
         }
+
         if model.path() != Some(path) {
             model.set_notice(Notice::warning(format!(
                 "The earlier version of “{}” was not restored, because another model is open now.",
@@ -2210,6 +2282,7 @@ impl Files {
             Ok(loaded) if loaded.document.same_content(model.document()) => {
                 model.set_notice(Notice::info("That version is the same as the model now."));
             }
+
             Ok(loaded) => {
                 let transaction = model
                     .document()
@@ -2217,9 +2290,11 @@ impl Files {
                 let revision = model.revision();
 
                 model.perform(Action::Apply(transaction));
+
                 if model.revision() == revision {
                     return;
                 }
+
                 self.history.close();
                 if loaded.issues.is_empty() {
                     model.set_notice(Notice::success(format!(
@@ -2244,6 +2319,7 @@ impl Files {
                     )));
                 }
             }
+
             Err(error) => model.set_notice(Notice::failure(format!(
                 "Could not restore that version: {error}."
             ))),
@@ -2289,6 +2365,7 @@ impl Files {
                 }
             }),
         );
+
         if let Some(notice) = refused {
             model.set_notice(notice);
         }
@@ -2304,58 +2381,73 @@ impl Files {
             self.closed(&closed, model);
             changed = true;
         }
+
         for event in model.take_file_events() {
             changed = true;
             match event {
                 FileEvent::Saved(path) => {
                     self.on_disk.forget();
                     self.saved_folder = path.parent().map(Path::to_path_buf);
+
                     if self.history.path() == Some(&path) {
                         self.list_versions();
                     }
+
                     self.remember(path);
+
                     if let Some(after) = self.after_save.take() {
                         self.request(after.intent(), model);
                     }
                 }
+
                 FileEvent::VersionKept(path) => {
                     self.history.finish_keeping();
+
                     if self.history.path() == Some(&path) {
                         self.list_versions();
                     }
                 }
+
                 FileEvent::KeepFailed(path) => {
                     self.history.finish_keeping();
+
                     if self.history.path() == Some(&path) {
                         self.list_versions();
                     }
                 }
+
                 FileEvent::SaveFailed => {
                     if let Some(AfterSave::Quit) = self.after_save.take() {
                         self.request(Intent::Quit, model);
                     }
                 }
+
                 FileEvent::ChangedOnDisk { path, session } => {
                     self.changed_on_disk = Some((path, session));
                 }
             }
         }
+
         while let Ok(event) = self.inbox.try_recv() {
             changed = true;
             self.handle(event, model, editing);
         }
+
         if !self.work_running()
             && let Some(waiting) = self.waiting_for_exports.take()
         {
             self.stop_waiting_for_exports(&waiting, model);
             changed = true;
         }
+
         if self.drop_outside_change_of_another_model(model) {
             changed = true;
         }
+
         if self.on_disk.forget_unless(model.path(), model.session()) {
             changed = true;
         }
+
         self.import_next(model);
         self.history.compare_preview(model);
         changed
@@ -2423,8 +2515,10 @@ impl Files {
                 if state == DiskState::AsLastSeen {
                     model.confirm_disk_stamp(stamp);
                 }
+
                 self.on_disk.compared(path, session, Outside::of(state));
             }
+
             Some(_) | None => self.on_disk.check_stopped(),
         }
     }
@@ -2451,6 +2545,7 @@ impl Files {
                 self.after_save = Some(AfterSave::Continue(Intent::Reload(path)));
                 self.pick_save_path(model);
             }
+
             ReloadChoice::Discard => self.run(Intent::Reload(path), model),
             ReloadChoice::Cancel => {}
         }
@@ -2485,13 +2580,17 @@ impl Files {
                  again the next time it starts.",
             )),
             Event::SaveTargetChecked { .. } if self.leaving() => self.after_save = None,
+
             Event::SaveTargetChecked { target, session } => {
                 self.save_target_checked(target, session, model);
             }
+
             Event::TemplateTargetChecked { .. } if self.leaving() => {}
+
             Event::TemplateTargetChecked { target, session } => {
                 self.template_target_checked(target, session, model);
             }
+
             Event::PreferencesNotSaved { error, since } => {
                 self.stored_settings = Some(since);
                 model.set_notice(Notice::failure(format!(
@@ -2499,7 +2598,9 @@ impl Files {
                      change one again to retry saving."
                 )));
             }
+
             Event::OutputChecked { output, .. } if self.leaving() => self.drop_output(&output),
+
             Event::OutputChecked {
                 output,
                 replaced,
@@ -2515,6 +2616,7 @@ impl Files {
                     self.start_output(output, model);
                 }
             }
+
             Event::Picked {
                 purpose,
                 ticket,
@@ -2534,13 +2636,16 @@ impl Files {
 
                 self.picked(purpose, path, since, model);
             }
+
             Event::Started { recent, recovered } => {
                 let added_meanwhile = std::mem::replace(&mut self.recent, recent);
 
                 for path in added_meanwhile.paths().iter().rev() {
                     self.recent.add(path.clone());
                 }
+
                 self.check_recent();
+
                 for recovered in recovered {
                     let settled = self.settled_journals.contains(&recovered.journal);
                     let open_now = model
@@ -2554,10 +2659,13 @@ impl Files {
                         );
                         continue;
                     }
+
                     self.offer(recovered, false);
                 }
+
                 self.open_last_model(model);
             }
+
             Event::Opened {
                 path,
                 since,
@@ -2573,8 +2681,10 @@ impl Files {
                     self.opened(path, origin, since, outcome, model);
                 }
             }
+
             Event::TemplatesListed { listed, then } => self.templates_listed(listed, then, model),
             Event::ThemesListed { themes, refused } => self.themes.listed(themes, refused),
+
             Event::TemplateLoaded {
                 path,
                 origin,
@@ -2587,6 +2697,7 @@ impl Files {
                     self.template_loaded(path, origin, since, result, model);
                 }
             }
+
             Event::TemplateSaved { path, result } => self.template_saved(&path, result, model),
             Event::ParametersExported {
                 path,
@@ -2614,6 +2725,7 @@ impl Files {
                 session,
                 result,
             } => self.configurations_read(path, session, result, model),
+
             Event::Discarded {
                 journal,
                 result: Err(error),
@@ -2624,6 +2736,7 @@ impl Files {
                      under Recover unsaved work, where you can restore them."
                 )));
             }
+
             Event::Discarded {
                 journal,
                 result: Ok(()),
@@ -2635,6 +2748,7 @@ impl Files {
                     .iter()
                     .position(|candidate| candidate.recovered.journal == journal)
                     .map(|index| self.recoverable.remove(index));
+
                 if let Some(candidate) =
                     candidate.filter(|candidate| candidate.open_file_on_discard)
                     && let Some(file) = candidate.recovered.file
@@ -2642,6 +2756,7 @@ impl Files {
                     self.request(Intent::Open(Some(file)), model);
                 }
             }
+
             Event::DiscardedAll(results) => {
                 let mut discarded = 0usize;
                 let mut failures: Vec<DiscardFailure> = Vec::new();
@@ -2650,6 +2765,7 @@ impl Files {
                     match result {
                         Ok(()) => {
                             self.settled_journals.insert(journal.clone());
+
                             if let Some(index) = self
                                 .recoverable
                                 .iter()
@@ -2657,8 +2773,10 @@ impl Files {
                             {
                                 self.recoverable.remove(index);
                             }
+
                             discarded += 1;
                         }
+
                         Err(error) => {
                             log::warn!("could not discard {}: {error}", journal.display());
                             failures.push(error);
@@ -2687,6 +2805,7 @@ impl Files {
                     model.set_notice(Notice::info(message));
                 }
             }
+
             Event::Exported {
                 path,
                 report,
@@ -2707,9 +2826,11 @@ impl Files {
                     (Some(installation), _) if wrote => {
                         self.open_exported(&installation, &path, notice)
                     }
+
                     (_, Some(destination)) => {
                         self.exported_for_cloud(destination, &path, wrote, notice)
                     }
+
                     _ if fusion_app && wrote => self.open_exported_in_fusion_app(&path, notice),
                     _ => match first_written {
                         Some(file) => self.offering_folder(notice, &file),
@@ -2719,14 +2840,18 @@ impl Files {
 
                 model.set_notice(notice);
             }
+
             Event::FusionAppReady { session, result } => {
                 self.fusion_app_ready(session, result, model)
             }
+
             Event::SlicerFound { chosen, result } => self.slicer_found(chosen, result),
+
             Event::SlicerSearchFailed => {
                 log::error!("looking for the slicer failed");
                 model.set_notice(Notice::failure(slicing::SEARCH_FAILED));
             }
+
             Event::CloudSendPrepared {
                 session,
                 destination,
@@ -2738,9 +2863,11 @@ impl Files {
                 chosen,
                 result,
             } => self.slicer_ready(session, chosen, result, model),
+
             Event::RecentChecked { missing } => {
                 self.missing_recent = missing.into_iter().collect();
             }
+
             Event::RecentPicture { path, outcome } => self.recent_picture_arrived(path, outcome),
             Event::RecentForgotten { path } => model.set_notice(Notice::success(format!(
                 "Removed “{}” from the recent models. The file itself is untouched.",
@@ -2750,12 +2877,14 @@ impl Files {
                 "Could not save the recent models: {error}. They stay as you left them until \
                  caditor closes and may be listed again the next time it starts."
             ))),
+
             Event::ImageExported { path, result } => {
                 let notice = self.image.finished(&path, result);
                 let notice = self.offering_folder(notice, &path);
 
                 model.set_notice(notice);
             }
+
             Event::ShownInFolder { path, result } => {
                 if let Err(error) = result {
                     model.set_notice(Notice::failure(format!(
@@ -2765,6 +2894,7 @@ impl Files {
                     )));
                 }
             }
+
             Event::SketchExported {
                 path,
                 sketch,
@@ -2775,6 +2905,7 @@ impl Files {
 
                 model.set_notice(notice);
             }
+
             Event::FaceExported {
                 path,
                 face,
@@ -2786,6 +2917,7 @@ impl Files {
 
                 model.set_notice(notice);
             }
+
             Event::BothExported {
                 path,
                 name,
@@ -2797,6 +2929,7 @@ impl Files {
 
                 model.set_notice(notice);
             }
+
             Event::SheetExported {
                 path,
                 name,
@@ -2808,6 +2941,7 @@ impl Files {
 
                 model.set_notice(notice);
             }
+
             Event::HistoryListed { path, result } => self.history.listed(&path, result),
             Event::VersionLoaded {
                 path,
@@ -2815,9 +2949,11 @@ impl Files {
                 state,
                 result,
             } => self.version_loaded(&path, restore, &state, result, model),
+
             Event::PreviewPrepared { ticket, result } => {
                 self.preview_prepared(ticket, result, model);
             }
+
             Event::PreviewDrawn { ticket, result } => {
                 if let Some(preview) = self.history.preview_mut(ticket) {
                     preview.set_picture(match result {
@@ -2826,6 +2962,7 @@ impl Files {
                     });
                 }
             }
+
             Event::Imported {
                 path,
                 session,
@@ -2836,7 +2973,9 @@ impl Files {
                 if attempt != self.import_attempt {
                     return;
                 }
+
                 self.importing = None;
+
                 if session != model.session() {
                     return;
                 }
@@ -2848,12 +2987,15 @@ impl Files {
                             issues: report.notes,
                         });
                     }
+
                     Placement::Done(None) => {}
+
                     Placement::Stale(drawing, arrangement) => {
                         self.plan_again(path, into, drawing, arrangement, model);
                     }
                 }
             }
+
             Event::DrawingRead {
                 path,
                 session,
@@ -2864,13 +3006,16 @@ impl Files {
                 if attempt != self.import_attempt {
                     return;
                 }
+
                 self.importing = None;
+
                 if session == model.session() {
                     let placement = self.import_placement;
 
                     self.arranging = Some(Arranging::new(path, into, *drawing, placement));
                 }
             }
+
             Event::ReplacementRefused {
                 refusal,
                 session,
@@ -2879,11 +3024,14 @@ impl Files {
                 if attempt != self.import_attempt {
                     return;
                 }
+
                 self.importing = None;
+
                 if session == model.session() {
                     model.set_notice(Notice::warning(refusal.to_string()));
                 }
             }
+
             Event::ImportedModel {
                 path,
                 session,
@@ -2894,7 +3042,9 @@ impl Files {
                 if attempt != self.import_attempt {
                     return;
                 }
+
                 self.importing = None;
+
                 if session != model.session() {
                     return;
                 }
@@ -2905,6 +3055,7 @@ impl Files {
                             self.scaling = Some(Scaling::new(path, session, imported, reading));
                             return;
                         }
+
                         _ => Ok(imported),
                     },
                     (_, result) => result,
@@ -3107,6 +3258,7 @@ impl Files {
                 if events.send(event).is_ok() {
                     wake();
                 }
+
                 running.fetch_sub(1, Ordering::SeqCst);
             }),
         );
@@ -3273,10 +3425,13 @@ impl Files {
             Some(DrawingSource::Sketches(features)) => {
                 self.export_sketches(path, &features, sheet, model);
             }
+
             Some(DrawingSource::Faces(choices)) => self.export_faces(path, &choices, sheet, model),
+
             Some(DrawingSource::Both { sketches, faces }) => {
                 self.export_both(path, &sketches, &faces, sheet, model);
             }
+
             None => {}
         }
     }
@@ -3443,6 +3598,7 @@ impl Files {
             model.set_notice(Notice::warning(format!("{EXPORT_RUNNING}.")));
             return;
         }
+
         self.last_export = Some(LastExport {
             path: path.clone(),
             choices: ExportChoices {
@@ -3476,6 +3632,7 @@ impl Files {
                 report,
                 written,
             };
+
             if events.send(exported).is_ok() {
                 wake();
             }
@@ -3510,13 +3667,17 @@ impl Files {
                     self.finish_open(opened, model);
                 }
             }
+
             OpenOutcome::Recoverable(recovered) => self.offer(*recovered, true),
+
             OpenOutcome::AlreadyOpen => {
                 model.set_notice(Notice::info(format!("“{name}” is already open.")));
             }
+
             OpenOutcome::InUse => model.set_notice(Notice::failure(format!(
                 "“{name}” is already open in another caditor window."
             ))),
+
             OpenOutcome::Failed { error, missing } => {
                 let listed = missing && self.recent.paths().contains(&path);
 
@@ -3544,6 +3705,7 @@ impl Files {
         if !wanted || !untouched || !self.recoverable.is_empty() {
             return;
         }
+
         if let Some(last) = self.recent.paths().first().cloned() {
             log::info!(
                 "opening the last model, {}, as Preferences ask",
@@ -3572,6 +3734,7 @@ impl Files {
         self.settled_journals
             .insert(candidate.recovered.journal.clone());
         self.kept_journals.insert(candidate.recovered.journal);
+
         if let Some(file) = candidate.recovered.file {
             self.request(Intent::Open(Some(file)), model);
         }
@@ -3584,6 +3747,7 @@ impl Files {
             recovered.journal.display(),
             recovered.changes()
         );
+
         if let Some(existing) = self
             .recoverable
             .iter_mut()
@@ -3592,6 +3756,7 @@ impl Files {
             existing.open_file_on_discard |= open_file_on_discard;
             return;
         }
+
         self.recoverable.push(Candidate {
             recovered,
             open_file_on_discard,
@@ -3622,16 +3787,20 @@ impl Files {
         match intent {
             Intent::New => self.new_model(model),
             Intent::Empty => model.replace(Document::default(), None, None, false),
+
             Intent::Template(None) => {
                 if self.picking.is_none() {
                     self.list_templates(Some(Purpose::Template), model);
                 }
             }
+
             Intent::Template(Some(path)) => {
                 self.load_template(path, Origin::Template, Since::now(model));
             }
+
             Intent::Sample(sample) => match sample.document() {
                 Ok(document) => model.replace(document, None, None, false),
+
                 Err(error) => {
                     log::error!("could not build a sample: {error:#}");
                     model.perform(Action::Inform(Notice::failure(format!(
@@ -3640,10 +3809,13 @@ impl Files {
                     ))));
                 }
             },
+
             Intent::Open(None) => {
                 self.pick(Purpose::Open, model);
             }
+
             Intent::Open(Some(path)) => self.open(path, Origin::File, Since::now(model), model),
+
             Intent::Reload(path) => {
                 let origin = if model.path() == Some(path.as_path()) {
                     Origin::Reload
@@ -3653,6 +3825,7 @@ impl Files {
 
                 self.open(path, origin, Since::now(model), model);
             }
+
             Intent::Restore {
                 journal,
                 suppressed,
@@ -3669,18 +3842,24 @@ impl Files {
                 self.settled_journals
                     .insert(candidate.recovered.journal.clone());
                 self.confirm_discard = None;
+
                 if let Some(file) = &candidate.recovered.file {
                     self.remember(file.clone());
                 }
+
                 model.restore(candidate.recovered);
+
                 if suppressed && model.suppress_every_feature() {
                     model.perform(Action::Inform(Notice::warning(RESTORED_SUPPRESSED)));
                 }
             }
+
             Intent::Replace(opened) => self.finish_open(*opened, model),
+
             Intent::Quit if self.work_running() => {
                 self.waiting_for_exports = Some(ExportWait::waiting(Since::now(model)));
             }
+
             Intent::Quit => self.close_storage(model),
         }
     }
@@ -3703,6 +3882,7 @@ impl Files {
                     model: since,
                 });
             }
+
             None => self.quit = true,
         }
     }
@@ -3773,46 +3953,59 @@ impl Files {
         {
             self.folders.insert(folder, parent.to_path_buf());
         }
+
         if let Some(path) = &path {
             self.note_export(purpose, path);
         }
         match (purpose, path) {
             (Purpose::Open, Some(path)) => self.open(path, Origin::File, since, model),
             (Purpose::SaveAs, Some(path)) => self.save_as(path, since.session, model),
+
             (Purpose::Template, Some(path)) => {
                 self.load_template(path, Origin::Template, since);
             }
+
             (Purpose::SaveTemplate, Some(path)) => {
                 self.template_target(path, since.session, model);
             }
+
             (Purpose::Export(format), Some(path)) => {
                 self.check_export(path, format, since.session, model);
             }
+
             (Purpose::Image, Some(path)) => {
                 self.check_output(Output::Image { path }, since.session);
             }
+
             (Purpose::Drawing, Some(path)) => {
                 self.check_output(Output::Drawing { path }, since.session);
             }
+
             (Purpose::Sheet, Some(path)) => {
                 let format = self.sheet_format;
 
                 self.check_output(Output::Sheet { path, format }, since.session);
             }
+
             (Purpose::Sheet, None) => self.sheet = None,
+
             (Purpose::ExportParameters, Some(path)) => {
                 self.check_output(Output::Parameters { path }, since.session);
             }
+
             (Purpose::ImportParameters, Some(path)) => self.read_parameter_file(path, model),
             (Purpose::Picture, Some(path)) => self.read_picture(path, model),
             (Purpose::Backdrop, Some(path)) => self.backdrop_to_remember = Some(path),
             (Purpose::Picture, None) => self.image_target = None,
+
             (Purpose::ExportConfigurations, Some(path)) => {
                 self.check_output(Output::Configurations { path }, since.session);
             }
+
             (Purpose::ImportConfigurations, Some(path)) => {
                 self.read_configuration_file(path, model);
             }
+
             (Purpose::Import, Some(path)) => {
                 let into = self.importing.as_ref().and_then(|importing| importing.into);
                 match self
@@ -3823,9 +4016,11 @@ impl Files {
                     Some(feature) => {
                         self.replace_import(path, feature, ReplacementSource::Picked, model);
                     }
+
                     None => self.import(path, into, model),
                 }
             }
+
             (Purpose::Image, None) => self.image.pick_cancelled(),
             (
                 Purpose::Drawing
@@ -3861,6 +4056,7 @@ impl Files {
         if self.picking.is_some() {
             return false;
         }
+
         self.pick_ticket = self.pick_ticket.wrapping_add(1);
 
         let ticket = self.pick_ticket;
@@ -3876,6 +4072,7 @@ impl Files {
                 ticket,
                 path,
             };
+
             if events.send(picked).is_ok() {
                 wake();
             }
@@ -3893,11 +4090,13 @@ impl Files {
 
         match purpose {
             Purpose::Open => self.dialogs.pick_model(directory, respond),
+
             Purpose::Template => {
                 let folder = self.templates.folder().map(Path::to_path_buf);
 
                 self.dialogs.pick_template(folder.or(directory), respond);
             }
+
             Purpose::SaveTemplate => {
                 let folder = self.templates.folder().map(Path::to_path_buf);
                 let file_name = match model.path() {
@@ -3908,6 +4107,7 @@ impl Files {
                 self.dialogs
                     .pick_template_path(folder.or(directory), file_name, respond);
             }
+
             Purpose::SaveAs => {
                 let file_name = match model.path() {
                     Some(_) => model.display_name(),
@@ -3916,18 +4116,21 @@ impl Files {
 
                 self.dialogs.pick_save_path(directory, file_name, respond);
             }
+
             Purpose::Export(format) => {
                 let file_name = self.exporter.file_name(model);
 
                 self.dialogs
                     .pick_export_path(directory, file_name, format, respond);
             }
+
             Purpose::Image => {
                 let directory = self.image.folder().or(directory);
 
                 self.dialogs
                     .pick_image_path(directory, ImageExporter::file_name(model), respond);
             }
+
             Purpose::Drawing => {
                 let source = self.drawing.source();
                 let title = source.map_or("Export drawing", DrawingSource::title);
@@ -3942,6 +4145,7 @@ impl Files {
                 self.dialogs
                     .pick_drawing_path(title, directory, file_name, respond);
             }
+
             Purpose::Sheet => {
                 let format = self.sheet_format;
                 let file_name = self.sheet.as_ref().map_or_else(
@@ -3951,14 +4155,18 @@ impl Files {
 
                 self.dialogs.pick_sheet_path(directory, file_name, respond);
             }
+
             Purpose::Import => self.dialogs.pick_import(directory, respond),
+
             Purpose::ExportParameters => {
                 self.dialogs
                     .pick_parameters_path(directory, parameters::file_name(model), respond);
             }
+
             Purpose::ImportParameters => self.dialogs.pick_parameters(directory, respond),
             Purpose::Picture => self.dialogs.pick_picture(directory, respond),
             Purpose::Backdrop => self.dialogs.pick_backdrop(directory, respond),
+
             Purpose::ExportConfigurations => {
                 self.dialogs.pick_configurations_path(
                     directory,
@@ -3966,6 +4174,7 @@ impl Files {
                     respond,
                 );
             }
+
             Purpose::ImportConfigurations => self.dialogs.pick_configurations(directory, respond),
         }
         true
@@ -4005,6 +4214,7 @@ impl Files {
 
                 let outcome = match origin {
                     Origin::Reload => reload_file(&path, &journals, load),
+
                     Origin::File | Origin::Template | Origin::DefaultTemplate => {
                         open_file(&path, current.as_deref(), &journals, load)
                     }
@@ -4070,10 +4280,12 @@ impl Files {
                 model.save_to(path.clone());
                 return;
             }
+
             SaveTarget::Confirm(path) => {
                 self.confirm_replace = Some((Replacement::Model(path.clone()), session));
                 return;
             }
+
             SaveTarget::InUse(path) => format!(
                 "“{}” is open in another caditor window. Close it there first, or save under \
                  another name.",
@@ -4117,6 +4329,7 @@ impl Files {
                     issues: loaded.issues,
                 });
             }
+
             model.replace(loaded.document, None, None, false);
             return;
         }
@@ -4140,9 +4353,11 @@ impl Files {
                 issues: notes,
             });
         }
+
         self.remember(path.clone());
         model.replace(loaded.document, Some(path), loaded.digest, damaged);
         model.confirm_disk_stamp(stamp);
+
         if origin == Origin::Reload {
             model.set_notice(Notice::success(format!(
                 "Reloaded “{name}” as another program saved it."
@@ -4165,6 +4380,7 @@ impl Files {
         if !self.recent.paths().iter().any(|recent| recent == path) {
             return;
         }
+
         self.missing_recent.remove(path);
         self.change_recent(
             RecentChange::Forgotten(path.to_path_buf()),
@@ -4181,6 +4397,7 @@ impl Files {
             self.missing_recent.clear();
             return;
         }
+
         self.spawn(
             move || Event::RecentChecked {
                 missing: paths.into_iter().filter(|path| is_gone(path)).collect(),
@@ -4198,6 +4415,7 @@ impl Files {
 
         let (path, choices, written) = match self.export_again_target(model) {
             Ok(last) => (last.path.clone(), last.choices, last.written.clone()),
+
             Err(reason) => {
                 model.set_notice(Notice::warning(format!("{reason}.")));
                 return;
@@ -4251,9 +4469,11 @@ impl Files {
         self.read_habits(&settings);
         self.read_slicer_program(&settings);
         self.import_placement = StartingPlacement::from_settings(&settings);
+
         if ExportMemory::read(&settings, remembered::REMEMBER_KEY) == ExportMemory::Remembered {
             self.restore_exports(&RememberedExports::from_settings(&settings));
         }
+
         self.stored_settings = Some(settings);
     }
 
@@ -4264,6 +4484,7 @@ impl Files {
         self.sheet_format = remembered.sheet;
         self.image
             .restore(remembered.image, remembered.folders.image.clone());
+
         for (folder, path) in [
             (Folder::Export, &remembered.folders.model),
             (Folder::Drawing, &remembered.folders.drawing),
@@ -4309,6 +4530,7 @@ impl Files {
             Purpose::Export(_) | Purpose::Drawing | Purpose::Image | Purpose::Sheet => {
                 self.exports_now()
             }
+
             _ => return,
         };
 
@@ -4319,15 +4541,18 @@ impl Files {
                 self.sheet_format = format;
                 exports.sheet = format;
             }
+
             Purpose::Drawing => {
                 let format = SketchFormat::of(path).unwrap_or_default();
 
                 self.drawing.chose_format(format);
                 exports.drawing.format = format;
             }
+
             Purpose::Image => exports.folders.image = path.parent().map(Path::to_path_buf),
             _ => {}
         }
+
         self.exports_to_remember = Some(exports);
     }
 
@@ -4354,6 +4579,7 @@ impl Files {
         self.run_job(Box::new(move || {
             if let Err(error) = settings.save_changes(&config_dir, &since) {
                 log::warn!("could not save the preferences: {error}");
+
                 if events
                     .send(Event::PreferencesNotSaved { error, since })
                     .is_ok()
@@ -4396,11 +4622,13 @@ impl Files {
             };
             let event = match saved {
                 Ok(()) => once_saved,
+
                 Err(error) => {
                     log::warn!("could not remember recent files: {error}");
                     Some(Event::RecentNotSaved { error })
                 }
             };
+
             if let Some(event) = event
                 && events.send(event).is_ok()
             {
@@ -4422,6 +4650,7 @@ impl Files {
                 log::error!("a background file task panicked");
                 failed()
             });
+
             if events.send(event).is_ok() {
                 wake();
             }
@@ -4449,6 +4678,7 @@ impl Files {
             run_contained(job);
             return;
         };
+
         if let Err(mpsc::SendError(job)) = jobs.send(job) {
             self.jobs = None;
             log::error!("the background worker stopped, so the file task runs on the UI thread");
@@ -4470,6 +4700,7 @@ fn revert_to_saved(model: &mut Model) {
         Ok(saved) => model
             .document()
             .transaction_to(saved, Command::RevertToSaved.title()),
+
         Err(reason) => {
             model.set_notice(Notice::warning(format!("{reason}.")));
             return;
@@ -4478,9 +4709,11 @@ fn revert_to_saved(model: &mut Model) {
     let revision = model.revision();
 
     model.perform(Action::Apply(transaction));
+
     if model.revision() == revision {
         return;
     }
+
     model.set_notice(Notice::success(format!(
         "Went back to “{}” as it was last saved. Undo brings your changes back.",
         model.display_name()
@@ -4514,6 +4747,7 @@ impl Journals<'_> {
             if !worth_waiting {
                 return journal;
             }
+
             thread::sleep(IN_USE_POLL);
         }
     }
@@ -4645,6 +4879,7 @@ fn spawn_worker() -> Option<Sender<Job>> {
         });
     match spawned {
         Ok(_) => Some(jobs),
+
         Err(error) => {
             log::error!("could not start the background file worker: {error}");
             None
@@ -4669,8 +4904,10 @@ fn run_where_possible(job: Job, spawn: impl FnOnce(Job) -> io::Result<()>) {
             run_contained(job);
         }
     });
+
     if let Err(error) = spawn(work) {
         log::error!("could not start a thread, so the file task runs on the UI thread: {error}");
+
         if let Some(job) = slot.lock().take() {
             run_contained(job);
         }
@@ -4726,6 +4963,7 @@ fn check_save_target(picked: &Path, current: Option<&Path>, journals: &Journals<
     if current.is_some_and(|current| same_file_blocking(current, &target)) {
         return SaveTarget::Ready(target);
     }
+
     if let Some(refusal) = journal_refusal(journals, &target) {
         return refusal;
     }
@@ -4757,6 +4995,7 @@ fn journal_refusal(journals: &Journals<'_>, target: &Path) -> Option<SaveTarget>
         FileJournal::InUse => Some(SaveTarget::InUse(target.to_path_buf())),
         FileJournal::Recoverable(_) => Some(SaveTarget::HasRecovery(target.to_path_buf())),
         FileJournal::None => None,
+
         FileJournal::SetAside(kept) => {
             for kept in kept {
                 log::warn!("an unreadable journal was kept as {}", kept.display());
@@ -4823,10 +5062,12 @@ pub fn menu(
                     if row.chosen {
                         actions.push(Action::File(FileCommand::OpenPath(path.clone())));
                     }
+
                     if row.removed {
                         actions.push(Action::File(FileCommand::ForgetRecent(path.clone())));
                     }
                 }
+
                 ui.separator();
                 entries.item(ui, Command::ClearRecent);
             });
@@ -4863,6 +5104,7 @@ pub fn menu(
             entries.hinted(ui, Command::Import, IMPORT_HINT);
             entries.hinted(ui, Command::ImportParameters, parameters::IMPORT_HINT);
         });
+
         if cloud {
             menu_bar::submenu(ui, icons::command(Command::Cloud), CLOUD_MENU, |ui| {
                 entries.items(
@@ -4885,6 +5127,7 @@ pub fn menu(
                 );
             });
         }
+
         menu_bar::submenu(ui, icons::command(Command::Export), EXPORT_MENU, |ui| {
             entries.item(ui, Command::Export);
 
@@ -4904,6 +5147,7 @@ pub fn menu(
             entries.hinted(ui, Command::ShowExportInFolder, SHOW_EXPORT_HINT);
             entries.hinted(ui, Command::OpenInSlicer, slicing::HINT);
             entries.hinted(ui, Command::OpenInFusionApp, fusion_app::HINT);
+
             if cloud {
                 entries.hinted(
                     ui,
@@ -4911,7 +5155,9 @@ pub fn menu(
                     cloud_send::OPEN_IN_FUSION_HINT,
                 );
             }
+
             entries.hinted(ui, Command::ExportImage, IMAGE_HINT);
+
             for (command, unoffered, hint) in [
                 (Command::ExportSketch, NOT_A_SKETCH, SKETCH_HINT),
                 (Command::ExportFace, NOT_A_FACE, FACE_HINT),
@@ -4920,6 +5166,7 @@ pub fn menu(
 
                 entries.entry(ui, command, &command.title(), availability, Some(hint));
             }
+
             entries.hinted(ui, Command::ExportParameters, parameters::EXPORT_HINT);
             ui.separator();
             entries.choice_with(
@@ -4929,10 +5176,12 @@ pub fn menu(
                 KEEP_CONSTRUCTION_HINT,
             );
         });
+
         if files.has_recoverable() {
             ui.separator();
             entries.item(ui, Command::RecoverUnsaved);
         }
+
         ui.separator();
         entries.item(ui, Command::Quit);
     });
@@ -4943,15 +5192,18 @@ pub fn menu(
         actions.push(Action::File(FileCommand::CheckRecent));
         actions.push(Action::File(FileCommand::FindSlicer));
     }
+
     if commands.invoke(Command::OpenInSlicer, &sendable) || chosen.contains(&Command::OpenInSlicer)
     {
         actions.push(Action::File(FileCommand::OpenInSlicer(bodies.to_vec())));
     }
+
     if commands.invoke(Command::OpenInFusionApp, &openable_in_fusion)
         || chosen.contains(&Command::OpenInFusionApp)
     {
         actions.push(Action::File(FileCommand::OpenInFusionApp(bodies.to_vec())));
     }
+
     if commands.invoke_detailed(Command::ExportAgain, again.clone().ok(), &again)
         || chosen.contains(&Command::ExportAgain)
     {
@@ -4966,6 +5218,7 @@ pub fn menu(
     {
         actions.push(Action::File(FileCommand::ShowInFolder(path)));
     }
+
     if commands.invoke(Command::RevertToSaved, &revertible)
         || chosen.contains(&Command::RevertToSaved)
     {
@@ -4978,9 +5231,11 @@ pub fn menu(
     if commands.invoke(Command::ReloadFromDisk, &reloadable) {
         actions.push(Action::File(FileCommand::OnDisk(DiskChoice::Reload)));
     }
+
     if commands.invoke(Command::DismissOutsideChange, &outside) {
         actions.push(Action::File(FileCommand::OnDisk(DiskChoice::Dismiss)));
     }
+
     if commands.invoke(Command::KeepDrawingConstruction, &Ok::<(), String>(()))
         || chosen.contains(&Command::KeepDrawingConstruction)
     {
@@ -5011,11 +5266,13 @@ pub fn menu(
     {
         actions.push(Action::File(FileCommand::ClearRecent));
     }
+
     for slot in RecentSlot::ALL {
         for command in [Command::OpenRecent(slot), Command::ForgetRecent(slot)] {
             match files.recent().get(slot.index()) {
                 Some(path) => {
                     let detail = Some(display_name(Some(path)));
+
                     if commands.invoke_detailed(command, detail, &Ok::<(), String>(())) {
                         let file_command = match command {
                             Command::ForgetRecent(_) => FileCommand::ForgetRecent(path.clone()),
@@ -5025,6 +5282,7 @@ pub fn menu(
                         actions.push(Action::File(file_command));
                     }
                 }
+
                 None => {
                     if commands.take(command) {
                         actions.push(Action::Inform(Notice::warning(format!(
@@ -5036,12 +5294,15 @@ pub fn menu(
             }
         }
     }
+
     for sample in Sample::ALL {
         let command = Command::OpenSample(sample);
+
         if commands.available(command) || chosen.contains(&command) {
             actions.push(Action::File(FileCommand::OpenSample(sample)));
         }
     }
+
     for command in FILE_COMMANDS {
         let availability = match command {
             Command::VersionHistory => history,
@@ -5063,9 +5324,11 @@ pub fn menu(
             Command::Save => Action::File(FileCommand::Save),
             Command::SaveAs => Action::File(FileCommand::SaveAs),
             Command::VersionHistory => Action::File(FileCommand::History(HistoryCommand::Show)),
+
             Command::ModelProperties => {
                 Action::Preferences(PreferencesCommand::ShowModelProperties)
             }
+
             Command::Import => Action::File(FileCommand::Import {
                 into: editing.feature(),
             }),
@@ -5081,6 +5344,7 @@ pub fn menu(
 
         actions.push(action);
     }
+
     for command in [
         Command::KeyboardShortcuts,
         Command::ExportSketch,
@@ -5114,9 +5378,11 @@ pub fn activity(
              saving keeps your work safe."
         ));
     }
+
     if model.is_saving() {
         widgets::progress("Saving…").show(ui);
     }
+
     if files.is_picking() {
         widgets::progress("Waiting for the file dialog…").show(ui);
 
@@ -5124,10 +5390,12 @@ pub fn activity(
             "The file dialog may be behind this window. Stop waiting to use caditor again; what \
              is chosen in that dialog afterwards is ignored. (Esc)",
         );
+
         if stop.clicked() {
             actions.push(Action::File(FileCommand::CancelPick));
         }
     }
+
     import_activity(ui, files, commands, actions);
     export::activity(ui, &files.exporter, commands, actions);
     image_export::activity(ui, &files.image, commands, actions);
@@ -5157,6 +5425,7 @@ fn import_activity(
             .cancel(hover)
             .show(ui);
     }
+
     if cancel {
         actions.push(Action::File(FileCommand::CancelImport));
     }
@@ -5175,9 +5444,11 @@ fn import_text(path: &Path, stage: ReadingStage) -> String {
     let file = display_name(Some(path));
     match stage {
         ReadingStage::Reading => format!("Importing “{file}”…"),
+
         ReadingStage::Building { built, solids } => {
             format!("Importing “{file}”: {built} of {solids} solids built…")
         }
+
         ReadingStage::Storing { stored, parts } => {
             format!("Importing “{file}”: {stored} of {parts} parts stored…")
         }
@@ -5248,6 +5519,7 @@ pub fn show(
     if regained_focus(&ctx) {
         actions.push(Action::File(FileCommand::CheckOnDisk));
     }
+
     if let Some(storage) = &files.closing {
         command = closing(&ctx, storage.since);
     } else if let Some(waiting) = &files.waiting_for_exports {
@@ -5288,6 +5560,7 @@ pub fn show(
                 actions.push(Action::File(FileCommand::Export(ExportCommand::Hide)));
                 actions.push(Action::Cloud(CloudCommand::OpenInFusion));
             }
+
             other => command = other.map(FileCommand::Export),
         }
     } else if files.image.is_open() {
@@ -5307,6 +5580,7 @@ pub fn show(
     } else if let Some(draft) = &files.configuration_import {
         command = configurations::dialog(&ctx, draft);
     }
+
     if let Some(command) = command {
         actions.push(Action::File(command));
     }

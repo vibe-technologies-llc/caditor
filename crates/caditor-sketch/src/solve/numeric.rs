@@ -70,6 +70,7 @@ pub(crate) fn components(system: &System, active: &[usize], values: &[f64]) -> V
         for variable in &variables {
             joints.union(first, *variable);
         }
+
         linked.push((index, first));
     }
 
@@ -80,6 +81,7 @@ pub(crate) fn components(system: &System, active: &[usize], values: &[f64]) -> V
         let root = joints.find(first);
         let group = match group_of_root.get(root).copied().flatten() {
             Some(group) => group,
+
             None => {
                 groups.push((
                     root,
@@ -98,16 +100,19 @@ pub(crate) fn components(system: &System, active: &[usize], values: &[f64]) -> V
                 group
             }
         };
+
         if let Some((_, component)) = groups.get_mut(group) {
             component.equations.push(index);
         }
     }
+
     for variable in 0..joints.len() {
         if !joints.contains(variable) {
             continue;
         }
 
         let root = joints.find(variable);
+
         if let Some((_, component)) = group_of_root
             .get(root)
             .copied()
@@ -117,6 +122,7 @@ pub(crate) fn components(system: &System, active: &[usize], values: &[f64]) -> V
             component.variables.push(variable);
         }
     }
+
     for (_, group) in &mut groups {
         let mut spans: Vec<usize> = group
             .variables
@@ -130,6 +136,7 @@ pub(crate) fn components(system: &System, active: &[usize], values: &[f64]) -> V
         spans.dedup();
         group.spans = spans;
     }
+
     groups.sort_by_key(|(root, _)| *root);
     groups
         .into_iter()
@@ -190,10 +197,12 @@ impl Joints {
         }
         match self.parents.get_mut(variable) {
             Some(Some(parent)) => *parent,
+
             Some(slot) => {
                 *slot = Some(variable);
                 variable
             }
+
             None => variable,
         }
     }
@@ -207,6 +216,7 @@ impl Joints {
             if parent == root {
                 break;
             }
+
             root = parent;
         }
 
@@ -218,6 +228,7 @@ impl Joints {
             if let Some(slot) = self.parents.get_mut(current) {
                 *slot = Some(root);
             }
+
             current = next;
         }
         root
@@ -225,6 +236,7 @@ impl Joints {
 
     fn union(&mut self, a: usize, b: usize) {
         let (a, b) = (self.find(a), self.find(b));
+
         if a != b
             && let Some(slot) = self.parents.get_mut(a.max(b))
         {
@@ -304,6 +316,7 @@ impl Linearized {
                     .collect();
                 minimal_norm_step(&rows, residuals, width)
             }
+
             Self::Sparse(rows, residuals) => {
                 let rows: Vec<sparse::Row> = rows
                     .iter()
@@ -507,9 +520,11 @@ impl Solver<'_> {
             if ending == Ending::Converged {
                 return Ok(Descent::Solved);
             }
+
             unperturbed_contradicts.get_or_insert_with(|| self.contradicts(part, values, ending));
 
             let cost = self.squared_residuals(part, values);
+
             if cost < lowest_cost {
                 lowest_cost = cost;
                 lowest_end = component
@@ -520,6 +535,7 @@ impl Solver<'_> {
                 pressed = ending == Ending::Collapse;
             }
         }
+
         self.restore(component, &start, values);
         Ok(Descent::Failed(Settled {
             end: lowest_end,
@@ -532,12 +548,14 @@ impl Solver<'_> {
     fn contradicts(&self, part: &Part<'_>, values: &[f64], ending: Ending) -> bool {
         match ending {
             Ending::Collapse => true,
+
             Ending::Minimum => {
                 let clear = clear_residual(part);
                 self.residuals(part, values)
                     .any(|residual| residual.abs() > clear)
                     || self.is_a_small_conflict(part, values)
             }
+
             Ending::Converged | Ending::Unfinished => false,
         }
     }
@@ -565,6 +583,7 @@ impl Solver<'_> {
         }
 
         let offset = magnitude * self.extent(part, values);
+
         for (order, variable) in part.component.variables.iter().enumerate() {
             if self.system.radius_variables.contains(variable)
                 || self.system.parameter_variables.contains(variable)
@@ -573,6 +592,7 @@ impl Solver<'_> {
             }
 
             let pattern = ((order + 1) as f64 * GOLDEN_RATIO_FRACTION).fract() * 2.0 - 1.0;
+
             if let Some(slot) = values.get_mut(*variable) {
                 *slot += offset * pattern;
             }
@@ -688,6 +708,7 @@ impl Solver<'_> {
         if self.converged(part, values) {
             return Ok(Ending::Converged);
         }
+
         if component.variables.is_empty() {
             return Ok(Ending::Minimum);
         }
@@ -707,23 +728,28 @@ impl Solver<'_> {
             let remaining = match self.descent_step(part, values, &mut stride)? {
                 Stepped::Fell(remaining) => remaining,
                 Stepped::NoStep => return Ok(Ending::Unfinished),
+
                 Stepped::Settled => {
                     if self.converged(part, values) {
                         return Ok(Ending::Converged);
                     }
+
                     return Ok(self.minimum(part, values));
                 }
+
                 Stepped::NoDescent => return Ok(self.minimum(part, values)),
             };
 
             if self.converged(part, values) {
                 return Ok(Ending::Converged);
             }
+
             stalled = if remaining > STALLED_COST_RATIO {
                 stalled + 1
             } else {
                 0
             };
+
             if stalled >= STALLED_ITERATIONS {
                 return Ok(self.minimum(part, values));
             }
@@ -753,16 +779,19 @@ impl Solver<'_> {
 
             step.iter_mut().for_each(|delta| *delta *= shrink);
         }
+
         if let Some(remaining) = self.line_search(part, &step, values, 1) {
             stride.curving = false;
             return Ok(Stepped::Fell(remaining));
         }
+
         if !stride.curving
             && let Some(fell) = self.newton_descent(part, values, stride)?
         {
             stride.curving = true;
             return Ok(Stepped::from(fell));
         }
+
         stride.curving = false;
         Ok(
             match self.line_search(part, &step, values, LINE_SEARCH_STEPS) {
@@ -791,6 +820,7 @@ impl Solver<'_> {
         if pushed.is_empty() {
             return (linearized, step);
         }
+
         for column in pushed {
             if let Some(scale) = scales.get_mut(column) {
                 *scale = 0.0;
@@ -875,8 +905,10 @@ impl Solver<'_> {
             if self.admissible(part, values) && candidate.is_finite() && candidate < current {
                 return Some(candidate / current);
             }
+
             fraction *= 0.5;
         }
+
         self.restore(component, &start, values);
         None
     }
@@ -911,6 +943,7 @@ impl Solver<'_> {
         let mut residuals = Vec::with_capacity(component.equations.len());
 
         tally::add(component.equations.len());
+
         for equation in self.equations(component) {
             let residual = equation.linearize(values, &part.context, &mut gradient);
 
@@ -927,6 +960,7 @@ impl Solver<'_> {
         let mut residuals = Vec::with_capacity(component.equations.len());
 
         tally::add(component.equations.len());
+
         for equation in self.equations(component) {
             let residual = equation.linearize(values, &part.context, &mut gradient);
 
@@ -967,10 +1001,12 @@ impl Solver<'_> {
             Elimination::Sparse => {
                 self.analyze_sparse(&part, values, &mut analysis, &mut contributions)?;
             }
+
             Elimination::Dense => {
                 self.analyze_dense(&part, values, &mut analysis, &mut contributions);
             }
         }
+
         analysis.contributions = contributions
             .into_iter()
             .map(|(constraint, contribution)| {
@@ -1012,27 +1048,33 @@ impl Solver<'_> {
                 let contribution = contributions.entry(constraint).or_default();
 
                 contribution.adds_rank |= adds_rank;
+
                 if !contribution.adds_rank {
                     contribution.duplicates.extend(duplicates(&rows, &earlier));
                 }
             }
+
             for row in &rows {
                 let remainder = orthogonalized(row, &basis);
                 let length = norm(&remainder);
+
                 if length > RANK_TOLERANCE {
                     basis.push(remainder.iter().map(|entry| entry / length).collect());
                 }
             }
+
             earlier.extend(rows.into_iter().map(|row| (owner, row)));
         }
 
         analysis.rank += basis.len();
+
         for (column, variable) in component.variables.iter().enumerate() {
             let in_row_space: f64 = basis
                 .iter()
                 .filter_map(|vector| vector.get(column))
                 .map(|entry| entry * entry)
                 .sum();
+
             if 1.0 - in_row_space <= NULL_SPACE_TOLERANCE {
                 analysis.fixed.push(*variable);
             }
@@ -1057,6 +1099,7 @@ impl Solver<'_> {
         let mut gradient = Gradient::new();
 
         tally::add(component.equations.len());
+
         for equation in self.equations(component) {
             equation.linearize(values, &part.context, &mut gradient);
 
@@ -1152,18 +1195,22 @@ impl Solver<'_> {
             for row in &rows {
                 adds_rank |= triangular.insert(row, RANK_TOLERANCE);
             }
+
             if let Some(constraint) = owner {
                 let contribution = contributions.entry(constraint).or_default();
 
                 contribution.adds_rank |= adds_rank;
+
                 if !contribution.adds_rank {
                     contribution
                         .duplicates
                         .extend(sparse::duplicates(&rows, &earlier, width));
                 }
             }
+
             earlier.extend(rows.into_iter().map(|row| (owner, row)));
         }
+
         analysis.rank += triangular.rank();
 
         let fixed = triangular.fixed_columns(NULL_SPACE_TOLERANCE.sqrt(), self.cancelled)?;
@@ -1196,6 +1243,7 @@ impl Analysis {
             analysis.fixed.extend(part.fixed);
             contributions.extend(part.contributions);
         }
+
         contributions.sort_by_key(|(constraint, _, _)| *constraint);
         analysis.redundancies = contributions
             .chunk_by(|a, b| a.0 == b.0)
@@ -1304,6 +1352,7 @@ pub(crate) fn duplicates(
     if earlier.is_empty() || width == 0 {
         return Vec::new();
     }
+
     tally::add(width * earlier.len() * width.min(earlier.len()));
 
     let transposed = DMatrix::from_fn(width, earlier.len(), |row, column| {
@@ -1323,6 +1372,7 @@ pub(crate) fn duplicates(
         let Ok(coefficients) = svd.solve(&DVector::from_column_slice(row), cutoff) else {
             continue;
         };
+
         for ((owner, _), coefficient) in earlier.iter().zip(coefficients.iter()) {
             if let Some(owner) = owner {
                 *weights.entry(*owner).or_default() += coefficient.abs();
@@ -1353,6 +1403,7 @@ fn minimal_norm_step(rows: &[Vec<f64>], residuals: &[f64], width: usize) -> Opti
         data.extend(row.iter().map(|entry| entry / divisor));
         scaled_residuals.push(-residual / divisor);
     }
+
     if data
         .iter()
         .chain(&scaled_residuals)
@@ -1360,6 +1411,7 @@ fn minimal_norm_step(rows: &[Vec<f64>], residuals: &[f64], width: usize) -> Opti
     {
         return None;
     }
+
     tally::add(rows.len() * width * rows.len().min(width));
 
     let jacobian = DMatrix::from_row_slice(rows.len(), width, &data);

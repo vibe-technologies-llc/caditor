@@ -99,6 +99,7 @@ fn overlapping_boxes_combine_in_every_operation() {
 #[test]
 fn a_pocket_from_the_top_face_leaves_a_hole_in_it() {
     let plate = block((0.0, 0.0, 0.0), (10.0, 10.0, 5.0));
+
     for top in [5.0, 6.0] {
         let pocket = block((2.0, 3.0, 2.0), (4.0, 7.0, top));
         let result = run(&plate, &pocket, BooleanOperation::Difference);
@@ -252,6 +253,7 @@ fn solids_touching_at_a_point_stay_two_solids() {
 #[test]
 fn blocks_side_by_side_merge_into_one_box() {
     let left = block((0.0, 0.0, 0.0), (2.0, 2.0, 2.0));
+
     for right in [
         block((2.0, 0.0, 0.0), (4.0, 2.0, 2.0)),
         block((1.0, 0.0, 0.0), (4.0, 2.0, 2.0)),
@@ -368,6 +370,7 @@ fn combine_consistently(name: &str, first: &Solid, second: &Solid, watertight: b
         ("difference", &difference),
     ] {
         assert_eq!(solid.validate(), Ok(()), "{name} {label}");
+
         if watertight && solid.shells().count() == 1 {
             assert_watertight(name, &solid.tessellate(&solid.default_tolerance()).unwrap());
         }
@@ -457,6 +460,7 @@ fn tilted_blocks() {
 #[test]
 fn random_grid_blocks() {
     let mut random = crate::test_support::Random::new(7);
+
     for round in 0..40 {
         let mut corner = || {
             let a = (random.between(0.0, 4.0)).round();
@@ -487,6 +491,7 @@ fn random_grid_blocks() {
         let apart = [(x, p), (y, q), (z, r)]
             .iter()
             .any(|(a, b)| a.1 < b.0 || b.1 < a.0);
+
         for (operation, expected) in [
             (BooleanOperation::Union, a + b - common),
             (BooleanOperation::Intersection, common),
@@ -494,9 +499,11 @@ fn random_grid_blocks() {
         ] {
             match boolean(&first, &second, operation) {
                 Ok(solid) => check(&format!("{name} {operation:?}"), &solid, expected),
+
                 Err(BooleanError::Empty) => {
                     assert!(expected.abs() < 1e-9, "{name} {operation:?} empty")
                 }
+
                 Err(BooleanError::NonManifold(_)) => assert!(
                     touching == 2 && !apart && operation == BooleanOperation::Union,
                     "{name} {operation:?} non-manifold"
@@ -601,6 +608,7 @@ fn operations_chain_on_their_own_results() {
 fn rotated_blocks_in_general_position() {
     let mut random = crate::test_support::Random::new(11);
     let base = block((0.0, 0.0, 0.0), (3.0, 2.0, 1.5));
+
     for round in 0..12 {
         let axis = random.point(1.0);
         let angle = random.between(0.1, 3.0);
@@ -745,14 +753,18 @@ fn stress_cylinders_on_a_grid() {
 
                     results.push(Some(volume(&solid)));
                 }
+
                 Err(BooleanError::Empty) => results.push(Some(0.0)),
+
                 Err(BooleanError::NonManifold(_)) => {
                     contacts += 1;
                     results.push(None);
                 }
+
                 Err(error) => panic!("round {round} {operation:?}: {error}"),
             }
         }
+
         if let [Some(u), Some(i), Some(d)] = results[..] {
             assert!(
                 (u + i - a - b).abs() < 2e-3 * (a + b),
@@ -808,6 +820,7 @@ fn a_boolean_cancelled_at_any_poll_stops_with_cancelled() {
                 finished = true;
                 break;
             }
+
             Err(error) => assert!(
                 matches!(error, BooleanError::Cancelled(_)),
                 "stopped after {allowed} polls: {error:?}"
@@ -1223,6 +1236,7 @@ fn failures_of_the_steps_become_boolean_errors_in_words() {
         BooleanError::from(PlanError::Build(BuildError::ZeroLengthEdge)),
         BooleanError::Invalid(BuildError::ZeroLengthEdge)
     );
+
     for (error, words) in [
         (
             BooleanError::Split(Box::default()),
@@ -1312,6 +1326,7 @@ fn random_placements_of_every_fixture() {
             rotated(solids[second].1.clone(), axis, angle),
             (offset.x, offset.y, offset.z),
         );
+
         for operation in [
             BooleanOperation::Union,
             BooleanOperation::Difference,
@@ -1320,6 +1335,7 @@ fn random_placements_of_every_fixture() {
             let label = outcome(&boolean(&solids[first].1, &placed, operation));
 
             *outcomes.entry(label).or_default() += 1;
+
             if !matches!(label, "ok" | "empty") {
                 eprintln!(
                     "{label}: {} and {} turned about {axis:?} by {angle}, moved by {offset:?}, \
@@ -1418,6 +1434,7 @@ fn aligned_contact(random: &mut Random, offset: impl Fn(&mut Random) -> f64) -> 
             let flush = offset(random);
             boxed("a block beside", (x, -size, bottom), (x + size, flush, top))
         }
+
         1 => {
             let front = random.between(-width, width);
             let (back, bottom) = (width + offset(random), height + offset(random));
@@ -1427,6 +1444,7 @@ fn aligned_contact(random: &mut Random, offset: impl Fn(&mut Random) -> f64) -> 
                 (x + size, back, height + size),
             )
         }
+
         2 => {
             let radius = random.between(0.05, 0.5) * width;
             let y = if random.unit() < 0.5 {
@@ -1446,6 +1464,7 @@ fn aligned_contact(random: &mut Random, offset: impl Fn(&mut Random) -> f64) -> 
                 common_volume: 0.0,
             }
         }
+
         _ => {
             let (front, bottom) = (
                 random.between(0.0, 0.9 * width),
@@ -1464,6 +1483,7 @@ fn aligned_contact(random: &mut Random, offset: impl Fn(&mut Random) -> f64) -> 
 #[test]
 fn aligned_contacts_with_long_plates_combine() {
     let mut random = Random::new(7);
+
     for _ in 0..60 {
         let contact = aligned_contact(&mut random, |_| 0.0);
         let (a, b, common) = (
@@ -1471,6 +1491,7 @@ fn aligned_contacts_with_long_plates_combine() {
             contact.tool_volume,
             contact.common_volume,
         );
+
         for (operation, expected) in [
             (BooleanOperation::Union, a + b - common),
             (BooleanOperation::Intersection, common),
@@ -1495,6 +1516,7 @@ fn aligned_contacts_failing(seed: u64, contacts: usize, exponents: (f64, f64)) -
             let size = 10f64.powf_libm(random.between(exponents.0, exponents.1));
             if random.unit() < 0.5 { size } else { -size }
         });
+
         for operation in [
             BooleanOperation::Union,
             BooleanOperation::Difference,
@@ -1507,6 +1529,7 @@ fn aligned_contacts_failing(seed: u64, contacts: usize, exponents: (f64, f64)) -
             };
 
             *outcomes.entry(label).or_default() += 1;
+
             if !matches!(label, "ok" | "empty") {
                 eprintln!("{label}: {} {operation:?} {result:?}", contact.name);
             }
@@ -1763,6 +1786,7 @@ fn placements_the_survey_once_failed_on_combine_in_every_operation() {
             offset: [-0.340296207405607, 0.1527109561952419, 0.011528878092099681],
         },
     ];
+
     for placement in placements {
         let [x, y, z] = placement.axis;
         let [dx, dy, dz] = placement.offset;
@@ -1805,6 +1829,7 @@ fn posts_standing_micrometres_past_the_edge_of_a_plate_combine() {
             (179.27305042695477, 9.958608546623925, 4.244028055358543),
         ),
     ];
+
     for (radius, at, height, corner) in posts {
         let plate = block((0.0, 0.0, 0.0), corner);
         let post = moved(cylinder(radius, height), at);
@@ -1835,6 +1860,7 @@ fn blocks_flush_with_a_plate_within_the_resolution_on_one_side_combine() {
             ),
         ),
     ];
+
     for (corner, (min, max)) in pairs {
         consistent(
             &format!("a block from {min:?} to {max:?}"),
@@ -1859,6 +1885,7 @@ fn coaxial_cylinders_micrometres_apart_in_radius_combine() {
 #[test]
 fn plugs_micrometres_off_the_axis_of_their_bore_combine() {
     let holed = crate::fixtures::holed_block(10.0, 4.0, 2.5);
+
     for gap in [1e-5, 1e-4, 1e-3] {
         let flush = moved(cylinder(2.5, 4.0), (5.0 + gap, 5.0, 0.0));
         let through = moved(cylinder(2.5, 6.0), (5.0 + gap, 5.0, -1.0));
@@ -1875,6 +1902,7 @@ fn combine_within_the_resolution(name: &str, first: &Solid, second: &Solid) {
             assert_eq!(solid.validate(), Ok(()), "{name} {operation:?}");
             volume(&solid)
         }
+
         Err(BooleanError::Empty) => 0.0,
         Err(error) => panic!("{name} {operation:?}: {error:?}"),
     };
@@ -2101,6 +2129,7 @@ fn faces_within_the_resolution_of_the_first_solid_are_snapped_onto_it() {
 
     assert_eq!(snapped.validate(), Ok(()));
     assert_eq!(corners.len(), 8);
+
     for expected in [
         Point3::new(4.0, 10.0, 5.0),
         Point3::new(9.0, 3.0, 5.0),
@@ -2151,6 +2180,7 @@ fn an_extruded_spline_of_hundreds_of_control_points_combines_in_bounded_work() {
 
     let ((), polls) = polls_during(|| {
         let whole = coarse_volume(&wavy);
+
         for (name, tool) in [
             ("a hole through the wall", &drill),
             ("a cut across the cap", &lid),
@@ -2182,6 +2212,7 @@ fn a_boolean_of_a_dense_spline_extrusion_is_cancelled_wherever_it_is_stopped() {
     let (finished, polls) = cancelled_after(usize::MAX, difference);
 
     assert!(finished.is_ok(), "{finished:?}");
+
     for fraction in [0.1, 0.3, 0.5, 0.7, 0.9, 0.99] {
         let allowed = (fraction * polls as f64) as usize;
         let (stopped, _) = cancelled_after(allowed, difference);
@@ -2267,6 +2298,7 @@ fn holes_flush_at_the_top_or_bottom_cut_through_the_point_where_they_touch() {
             24.0,
         )
     };
+
     for (front_height, front_radius, side_height, side_radius) in [
         (11.5, 2.0, 12.0, 1.5),
         (9.0, 1.5, 10.0, 2.5),

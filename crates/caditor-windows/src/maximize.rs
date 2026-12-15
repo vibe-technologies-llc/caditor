@@ -106,6 +106,7 @@ pub fn on_maximize_button(
     if previous == 0 {
         return Err(io::Error::last_os_error());
     }
+
     PREVIOUS_PROCEDURE.store(previous, Ordering::Release);
     Ok(())
 }
@@ -119,6 +120,7 @@ pub fn set_maximize_button(rect: Option<ButtonRect>) {
         *button = rect;
         changed
     };
+
     if changed && rect.is_none() {
         announce(ButtonState::Idle);
     }
@@ -126,6 +128,7 @@ pub fn set_maximize_button(rect: Option<ButtonRect>) {
 
 fn announce(state: ButtonState) {
     let previous = STATE.swap(state.code(), Ordering::AcqRel);
+
     if previous != state.code()
         && let Some(callback) = ON_STATE.get()
     {
@@ -186,27 +189,36 @@ unsafe extern "system" fn maximize_procedure(
 
     match message {
         WM_NCHITTEST if over_button(window, lparam) => return HTMAXBUTTON as LRESULT,
+
         WM_NCMOUSEMOVE if on_button => {
             track_leaving(window);
+
             if current_state() == ButtonState::Idle {
                 announce(ButtonState::Hovered);
             }
+
             return HANDLED;
         }
+
         WM_NCMOUSEMOVE | WM_NCMOUSELEAVE => announce(ButtonState::Idle),
+
         WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK if on_button => {
             announce(ButtonState::Pressed);
             return HANDLED;
         }
+
         WM_NCLBUTTONUP if on_button => {
             let pressed = current_state() == ButtonState::Pressed;
 
             announce(ButtonState::Hovered);
+
             if pressed {
                 toggle_maximized(window);
             }
+
             return HANDLED;
         }
+
         _ => {}
     }
 

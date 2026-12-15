@@ -234,6 +234,7 @@ fn midway_projection(
     if first == second {
         return Err(SketchEditError::MidwayOnePoint.into());
     }
+
     if from.distance(to) <= CORNER_TOLERANCE * from.length().max(to.length()).max(1.0) {
         return Err(SketchEditError::MidwayEndsMeet.into());
     }
@@ -284,6 +285,7 @@ fn body_things(
                 .map_err(SketchEditError::Projection)?,
         );
     }
+
     for key in &asked.edges {
         let name = super::places::edge_key(key)?;
         let edge = bodies::find_edge(seen, name).ok_or_else(|| not_seen("edge", key))?;
@@ -298,12 +300,14 @@ fn body_things(
 
         wanted.push(projection);
     }
+
     for key in &asked.faces {
         let face_key = references::face_key(key)?;
         let face = bodies::find_face(seen, face_key).ok_or_else(|| not_seen("face", key))?;
 
         wanted.extend(projecting::face_projections(seen, body, &[face], &plane));
     }
+
     for corner in &asked.corners {
         let (_, key) = found_corner(seen, &body_name, *corner)?;
 
@@ -336,6 +340,7 @@ fn other_things(
             let shown = surroundings
                 .shown_sketch(source)
                 .unwrap_or(Displayed::Borrowed(definition));
+
             for curve in &asked.source_curves {
                 let entity = references::entity(&source.name, &shown, curve)?;
 
@@ -352,6 +357,7 @@ fn other_things(
     } else if !asked.source_curves.is_empty() {
         return Err(SketchEditError::CurvesWithoutSketch.into());
     }
+
     for axis in &asked.axes {
         wanted.extend(projections(
             surroundings,
@@ -359,6 +365,7 @@ fn other_things(
             Pickable::Axis(Axis::of(axis.principal())),
         )?);
     }
+
     for named in &asked.datums {
         let datum = references::feature(document, named)?;
 
@@ -369,12 +376,14 @@ fn other_things(
             }
             .into());
         }
+
         wanted.extend(projections(
             surroundings,
             target,
             Pickable::Datum(datum.id()),
         )?);
     }
+
     if asked.origin {
         wanted.extend(projections(surroundings, target, Pickable::Origin)?);
     }
@@ -396,6 +405,7 @@ pub(super) fn project(target: &Target<'_>, asked: &Projecting) -> Result<Planned
     if named == 0 {
         return Err(SketchEditError::NothingToProject.into());
     }
+
     if named > MOST_ITEMS {
         return Err(SketchingError::TooMany.into());
     }
@@ -425,10 +435,12 @@ pub(super) fn project(target: &Target<'_>, asked: &Projecting) -> Result<Planned
             projecting::existing_projection(definition, &source).is_some()
         });
         let repeated = fresh.iter().any(|(taken, _)| taken.is_same_source(&source));
+
         if !projected && !repeated {
             fresh.push((source, outline));
         }
     }
+
     if fresh.is_empty() {
         return Err(SketchEditError::AlreadyProjected {
             sketch: target.name.to_owned(),
@@ -440,6 +452,7 @@ pub(super) fn project(target: &Target<'_>, asked: &Projecting) -> Result<Planned
         (Some(body_name), total) if asked.midway.is_empty() => {
             format!("Project {} of {body_name}", count(total, "edge", "edges"))
         }
+
         (_, total) => format!(
             "Project {}",
             count(total, "curve or point", "curves and points")
@@ -486,6 +499,7 @@ pub(super) fn intersect(target: &Target<'_>, asked: &Intersecting) -> Result<Pla
                     })?;
                     (Pickable::Face { body, face }, false)
                 }
+
                 None => {
                     let (_, face) = bodies::face_keys(&seen.solid)
                         .into_iter()
@@ -500,6 +514,7 @@ pub(super) fn intersect(target: &Target<'_>, asked: &Intersecting) -> Result<Pla
                 }
             }
         }
+
         (None, Some(named), None) => {
             if asked.face.is_some() {
                 return Err(SketchEditError::IntersectWays.into());
@@ -508,6 +523,7 @@ pub(super) fn intersect(target: &Target<'_>, asked: &Intersecting) -> Result<Pla
             let datum = references::feature(document, named)?;
             (Pickable::Datum(datum.id()), false)
         }
+
         (None, None, Some(plane)) => (Pickable::Plane(principal_plane(plane)), false),
         _ => return Err(SketchEditError::IntersectWays.into()),
     };

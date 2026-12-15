@@ -71,6 +71,7 @@ impl Files {
             model.set_notice(Notice::warning(format!("{NO_PARAMETERS}.")));
             return;
         }
+
         self.pick(Purpose::ExportParameters, model);
     }
 
@@ -153,7 +154,9 @@ impl Files {
                 )));
                 return;
             }
+
             Ok(rows) => rows,
+
             Err(error) => {
                 model.set_notice(Notice::failure(format!(
                     "Could not import parameters from “{name}”: {error}."
@@ -171,6 +174,7 @@ impl Files {
                     plan,
                 });
             }
+
             Err(error) => model.set_notice(Notice::failure(error.to_string())),
         }
     }
@@ -185,16 +189,19 @@ impl Files {
         };
         match command {
             ParametersCommand::Cancel => self.parameter_import = None,
+
             ParametersCommand::Replace(replace) => {
                 draft.replace = replace;
                 match plan(model, &draft.path, &draft.rows, replace) {
                     Ok(plan) => draft.plan = plan,
+
                     Err(error) => {
                         self.parameter_import = None;
                         model.set_notice(Notice::failure(error.to_string()));
                     }
                 }
             }
+
             ParametersCommand::Apply => {
                 let Some(draft) = self.parameter_import.take() else {
                     return;
@@ -210,8 +217,10 @@ impl Files {
                         if let Some(transaction) = plan.transaction {
                             model.perform(Action::Apply(transaction));
                         }
+
                         model.set_notice(notice);
                     }
+
                     Err(error) => model.set_notice(Notice::failure(error.to_string())),
                 }
             }
@@ -254,18 +263,22 @@ fn summary(plan: &ParameterImport) -> Notice {
     if added > 0 {
         parts.push(format!("added {}", count(added, "parameter", "parameters")));
     }
+
     if changed > 0 {
         parts.push(format!("changed {changed}"));
     }
+
     if kept > 0 {
         parts.push(format!("kept the model's value for {kept}"));
     }
+
     if refused > 0 {
         parts.push(format!(
             "left out {} that could not be read",
             count(refused, "row", "rows")
         ));
     }
+
     if parts.is_empty() {
         return Notice::success(
             "The parameters in the file match the model's, so nothing changed.",
@@ -332,6 +345,7 @@ pub fn dialog(ctx: &egui::Context, draft: &ParameterImportDraft) -> Option<FileC
                 "{} in the file. Nothing changes until you import.",
                 count(plan.rows.len(), "row", "rows")
             ));
+
             if conflicts > 0 {
                 widgets::callout(ui, Tone::Warning, |ui| {
                     ui.label(format!(
@@ -340,6 +354,7 @@ pub fn dialog(ctx: &egui::Context, draft: &ParameterImportDraft) -> Option<FileC
                     ));
                 });
             }
+
             if refused > 0 {
                 widgets::callout(ui, Tone::Error, |ui| {
                     ui.label(format!(
@@ -357,6 +372,7 @@ pub fn dialog(ctx: &egui::Context, draft: &ParameterImportDraft) -> Option<FileC
             if toggle.changed() {
                 command = Some(ParametersCommand::Replace(replace));
             }
+
             ui.add_space(SPACE_S);
             widgets::card(ui, |ui| {
                 widgets::DialogBody::default()
@@ -392,6 +408,7 @@ pub fn dialog(ctx: &egui::Context, draft: &ParameterImportDraft) -> Option<FileC
                 if response.clicked() {
                     command = Some(ParametersCommand::Apply);
                 }
+
                 if ui.add(widgets::button("Cancel")).clicked() {
                     command = Some(ParametersCommand::Cancel);
                 }

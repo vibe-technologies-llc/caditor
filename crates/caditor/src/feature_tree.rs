@@ -225,6 +225,7 @@ pub fn show(
         state.opened_for_editing = None;
         state.finished_editing = Some(finished);
     }
+
     tree_row::tree(ui, TREE_NAME, |ui| {
         tree_row::rows(ui, |ui| {
             rows(ui, model, context, state, actions);
@@ -254,6 +255,7 @@ fn first_pick_card(ui: &mut Ui, editing: &SketchEditing, actions: &mut Vec<Actio
         .response
         .rect;
     let first_frame = ui.data_mut(|data| data.get_temp::<FirstPickShown>(shown).is_none());
+
     if first_frame {
         ui.data_mut(|data| data.insert_temp(shown, FirstPickShown));
         scroll_into_view(ui, rect);
@@ -283,6 +285,7 @@ fn combining_card(
         .response
         .rect;
     let first_frame = ui.data_mut(|data| data.get_temp::<CombiningShown>(shown).is_none());
+
     if first_frame {
         ui.data_mut(|data| data.insert_temp(shown, CombiningShown));
         scroll_into_view(ui, rect);
@@ -362,6 +365,7 @@ fn rows(
 
         if group != previous_group {
             folded = None;
+
             if let Some(name) = group {
                 let run = document.group_run(id);
                 let header = feature_groups::header(ui, document, state, actions, &run, name);
@@ -369,7 +373,9 @@ fn rows(
                 folded = (!header.open).then_some(header.rect);
             }
         }
+
         previous_group = group;
+
         if let Some(header) = folded {
             let hidden = Rect::from_min_size(header.left_bottom(), vec2(header.width(), 0.0));
 
@@ -406,6 +412,7 @@ fn rows(
                 if is_plain(ui, model, state, &row) {
                     state.plain_row_height = Some(shown.rect.height());
                 }
+
                 range_to = shown.range_to.or(range_to);
                 shown.rect
             })
@@ -413,16 +420,21 @@ fn rows(
 
         placed.push((TreeRow::Feature(id), rect));
     }
+
     if let Some(end) = range_to {
         choose_range(state, &drawn, end);
     }
+
     show_links(ui, model, state, &placed);
+
     if filtering {
         if placed.is_empty() {
             no_match(ui, state);
         }
+
         return;
     }
+
     if bar >= count {
         placed.push((
             TreeRow::Bar,
@@ -477,6 +489,7 @@ fn filter_field(ui: &mut Ui, state: &mut PanelState, count: usize) -> String {
     if count < FILTER_FROM_FEATURES && state.tree_filter.is_empty() && !wanted && !focused {
         return String::new();
     }
+
     tree_row::content(ui, |ui| {
         let has_text = !state.tree_filter.is_empty();
         let (escaped, clicked_clear) = Sides::new().shrink_left().show(
@@ -505,6 +518,7 @@ fn filter_field(ui: &mut Ui, state: &mut PanelState, count: usize) -> String {
             },
             |ui| has_text && widgets::icon_button(ui, icons::CLOSE, CLEAR_FILTER_LABEL).clicked(),
         );
+
         if escaped || clicked_clear {
             state.tree_filter.clear();
         }
@@ -620,9 +634,11 @@ pub fn kind_words(kind: &FeatureKind) -> &'static [&'static str] {
         FeatureKind::Datum(Datum::Plane(_) | Datum::PlaneThrough(_)) => &["datum plane", "plane"],
         FeatureKind::Datum(Datum::Axis(_)) => &["datum axis", "axis"],
         FeatureKind::Datum(Datum::Point(_) | Datum::PointBy(_)) => &["datum point", "point"],
+
         FeatureKind::Datum(Datum::Frame(_)) => {
             &["coordinate system", "frame", "origin", "axes", "datum"]
         }
+
         FeatureKind::Import(_) => &["import", "imported", "step"],
         FeatureKind::Remove(_) => &["remove", "body"],
         FeatureKind::Measurement(_) => &["measurement", "measure", "reading", "clearance"],
@@ -648,6 +664,7 @@ fn no_match(ui: &mut Ui, state: &mut PanelState) {
             ui.add(button).clicked()
         })
     });
+
     if clear {
         state.tree_filter.clear();
         state.request_focus(Focus::TreeFilter);
@@ -668,6 +685,7 @@ fn empty_tree(ui: &mut Ui, actions: &mut Vec<Action>) {
         }
 
         let sample = widgets::small_button(ui, icons::SAMPLE, OPEN_SAMPLE_LABEL);
+
         if ui
             .add(sample)
             .on_hover_text("Choose one of the sample models to open")
@@ -745,6 +763,7 @@ fn rollback_bar(
     if increment {
         state.requested.push(Command::RollbackDown);
     }
+
     if decrement {
         state.requested.push(Command::RollbackUp);
     }
@@ -836,13 +855,16 @@ fn rollback_bar(
             Stroke::new(BAR_THICKNESS, color),
         );
     }
+
     if response.has_focus() {
         tree_row::focus_outline(ui, rect);
     }
+
     if below > 0 {
         tree_row::content(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 let button = widgets::small_button(ui, icons::ROLL_TO_END, "Roll to end");
+
                 if ui
                     .add(button)
                     .on_hover_text("Move the rollback bar back to the end of the model")
@@ -897,6 +919,7 @@ fn drag_and_drop(
         if !held {
             state.dragging = None;
         }
+
         return;
     }
 
@@ -909,6 +932,7 @@ fn drag_and_drop(
             let chosen = state.chosen();
             (chosen.len() > 1 && chosen.contains(&id)).then_some(chosen)
         }
+
         TreeRow::Bar => None,
     };
 
@@ -923,11 +947,13 @@ fn drag_and_drop(
 
     if !held {
         state.dragging = None;
+
         if let Ok(transaction) = outcome
             && !transaction.is_empty()
         {
             actions.push(Action::Apply(transaction));
         }
+
         return;
     }
 
@@ -946,11 +972,13 @@ fn drag_and_drop(
         Ok(transaction) if transaction.is_empty() => {
             ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
         }
+
         Ok(_) => {
             ui.painter()
                 .hline(span, line, Stroke::new(DROP_LINE_WIDTH, tokens.accent));
             ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
         }
+
         Err(error) => {
             ui.painter()
                 .hline(span, line, Stroke::new(DROP_LINE_WIDTH, tokens.error));
@@ -958,6 +986,7 @@ fn drag_and_drop(
             drop_refusal(ui.ctx(), pointer, &error.to_string());
         }
     }
+
     ui.ctx().request_repaint();
 }
 
@@ -1065,6 +1094,7 @@ fn feature_row(
         state.opened_for_editing = Some(id);
         state.reveal(id);
     }
+
     if state.focus_inside(id) || editing_started {
         collapsing.set_open(true);
     } else if state.finished_editing == Some(id) {
@@ -1093,6 +1123,7 @@ fn feature_row(
 
             let name = match renaming {
                 Some(renaming) => Name::Renaming(rename_field(ui, document, feature, renaming)),
+
                 None => {
                     ui.add(
                         Label::new(name_text(ui, row, status))
@@ -1122,9 +1153,11 @@ fn feature_row(
                     edit_button(ui, row, actions);
                 }
             });
+
             if let Some(opened) = row.opened {
                 tree_row::slot(ui, |ui| cancel_button(ui, row.feature, opened, actions));
             }
+
             tree_row::slot(ui, |ui| {
                 let computed = status.filter(|_| !model.evaluation().is_pending(id));
 
@@ -1152,6 +1185,7 @@ fn feature_row(
             }
             respond(ui, model, state, actions, row, &mut collapsing, name)
         }
+
         Name::Renaming(field) => {
             finish_renaming(ui, state, actions, id, field);
             None
@@ -1176,9 +1210,11 @@ fn feature_row(
                     Some(FeatureState::Failed(error)) => {
                         failure(ui, model, state, actions, row, error);
                     }
+
                     Some(FeatureState::Waiting(missing)) => {
                         waiting(ui, document, actions, row, *missing);
                     }
+
                     Some(FeatureState::Outdated) => outdated(ui, actions),
                     Some(
                         FeatureState::UpToDate
@@ -1187,6 +1223,7 @@ fn feature_row(
                     )
                     | None => {}
                 }
+
                 if let Some(healing) = healing {
                     let update = model
                         .current_healing(id)
@@ -1212,6 +1249,7 @@ fn feature_row(
         });
 
         ui.add_space(SPACE_S);
+
         if state.revealing(id) {
             let card = below.map_or(row_rect, |below| row_rect.union(below.response.rect));
 
@@ -1220,6 +1258,7 @@ fn feature_row(
     } else if state.revealing(id) {
         scroll_into_view(ui, row_rect);
     }
+
     collapsing.store(ui.ctx());
     ShownRow {
         rect: row_rect,
@@ -1255,14 +1294,17 @@ fn inactive_note(ui: &mut Ui, document: &Document, actions: &mut Vec<Action>, ro
     ui.horizontal_wrapped(|ui| {
         if feature.suppressed {
             let button = widgets::small_button(ui, icons::UNSUPPRESS, UNSUPPRESS_LABEL);
+
             if ui.add(button).clicked() {
                 actions.push(Action::Apply(unsuppress(document, feature.id())));
             }
         }
+
         if row.rolled_back
             && let Ok(transaction) = roll_to_here(document, feature)
         {
             let button = widgets::small_button(ui, icons::ROLL_TO_HERE, ROLL_FORWARD_LABEL);
+
             if ui.add(button).clicked() {
                 actions.push(Action::Apply(transaction));
             }
@@ -1276,6 +1318,7 @@ fn outdated(ui: &mut Ui, actions: &mut Vec<Action>) {
 
         let recompute =
             widgets::small_button(ui, icons::command(Command::Recompute), RECOMPUTE_LABEL);
+
         if ui.add(recompute).clicked() {
             actions.push(Action::Recompute);
         }
@@ -1295,6 +1338,7 @@ fn healed(ui: &mut Ui, actions: &mut Vec<Action>, healing: &Healing, update: Opt
             icons::command(Command::UpdateReferences),
             UPDATE_REFERENCES_LABEL,
         );
+
         if ui.add(button).clicked() {
             actions.push(Action::Apply(update));
         }
@@ -1320,9 +1364,11 @@ fn respond(
     } else if name.gained_focus() {
         state.choose_only(id);
     }
+
     if name.drag_started() {
         state.dragging = Some(TreeRow::Feature(id));
     }
+
     if state.take_focus(Focus::Feature(id)) {
         state.choose_only(id);
         name.scroll_to_me(Some(Align::Center));
@@ -1335,6 +1381,7 @@ fn respond(
     } else if name.double_clicked() || (name.has_focus() && enter) {
         open_feature(ui, document, actions, row, collapsing);
     }
+
     name.context_menu(|ui| {
         widgets::fitted_menu(ui, |ui| context_menu(ui, model, state, actions, row));
     });
@@ -1381,9 +1428,11 @@ fn choose(state: &mut PanelState, id: FeatureId, modifiers: Modifiers) -> Option
         state.toggle_chosen(id);
         return None;
     }
+
     if modifiers.shift && state.selected.is_some() {
         return Some(id);
     }
+
     state.choose_only(id);
     None
 }
@@ -1413,6 +1462,7 @@ fn choose_range(state: &mut PanelState, shown: &[FeatureId], end: FeatureId) {
 
             state.choose_range(range);
         }
+
         _ => state.choose_only(end),
     }
 }
@@ -1447,6 +1497,7 @@ fn body(
                 row.edited,
             );
         }
+
         FeatureKind::Solid(solid) => {
             solid_panel::show(
                 ui,
@@ -1459,6 +1510,7 @@ fn body(
             );
             body_display(ui, model, feature);
         }
+
         FeatureKind::Blend(blend) => {
             blend_panel::show(
                 ui,
@@ -1474,6 +1526,7 @@ fn body(
             );
             body_display(ui, model, feature);
         }
+
         FeatureKind::Shell(shell) => {
             shell_panel::show(
                 ui,
@@ -1489,9 +1542,11 @@ fn body(
             );
             body_display(ui, model, feature);
         }
+
         FeatureKind::Thread(thread) => {
             thread_panel::show(ui, model, row.selection, actions, feature, thread);
         }
+
         FeatureKind::OffsetFace(offset) => {
             offset_face_panel::show(
                 ui,
@@ -1507,6 +1562,7 @@ fn body(
             );
             body_display(ui, model, feature);
         }
+
         FeatureKind::Draft(draft) => {
             draft_panel::show(
                 ui,
@@ -1522,6 +1578,7 @@ fn body(
             );
             body_display(ui, model, feature);
         }
+
         FeatureKind::ReplaceFace(replace) => {
             replace_face_panel::show(
                 ui,
@@ -1537,6 +1594,7 @@ fn body(
             );
             body_display(ui, model, feature);
         }
+
         FeatureKind::MoveFace(moving) => {
             move_face_panel::show(
                 ui,
@@ -1552,6 +1610,7 @@ fn body(
             );
             body_display(ui, model, feature);
         }
+
         FeatureKind::Emboss(emboss) => {
             emboss_panel::show(
                 ui,
@@ -1567,6 +1626,7 @@ fn body(
             );
             body_display(ui, model, feature);
         }
+
         FeatureKind::DeleteFace(deletion) => {
             delete_face_panel::show(
                 ui,
@@ -1582,6 +1642,7 @@ fn body(
             );
             body_display(ui, model, feature);
         }
+
         FeatureKind::SplitFace(split) => {
             split_face_panel::show(
                 ui,
@@ -1597,6 +1658,7 @@ fn body(
             );
             body_display(ui, model, feature);
         }
+
         FeatureKind::Primitive(primitive) => {
             primitive_panel::show(
                 ui,
@@ -1608,6 +1670,7 @@ fn body(
             );
             body_display(ui, model, feature);
         }
+
         FeatureKind::Pipe(pipe) => {
             pipe_panel::show(
                 ui,
@@ -1619,6 +1682,7 @@ fn body(
             );
             body_display(ui, model, feature);
         }
+
         FeatureKind::Loft(loft) => {
             loft_panel::show(
                 ui,
@@ -1631,6 +1695,7 @@ fn body(
             );
             body_display(ui, model, feature);
         }
+
         FeatureKind::Coil(coil) => {
             coil_panel::show(
                 ui,
@@ -1642,22 +1707,27 @@ fn body(
             );
             body_display(ui, model, feature);
         }
+
         FeatureKind::Rib(rib) => {
             rib_panel::show(ui, model, actions, feature, rib);
             body_display(ui, model, feature);
         }
+
         FeatureKind::Combine(combine) => {
             combine_panel::show(ui, model, actions, feature, combine);
             body_display(ui, model, feature);
         }
+
         FeatureKind::Hole(hole) => {
             hole_panel::show(ui, model, row.selection, actions, feature, hole);
             body_display(ui, model, feature);
         }
+
         FeatureKind::Move(movement) => {
             move_panel::show(ui, model, row.selection, actions, feature, movement);
             body_display(ui, model, feature);
         }
+
         FeatureKind::Mirror(mirror) => {
             let chosen = state.chosen();
 
@@ -1672,18 +1742,22 @@ fn body(
             );
             body_display(ui, model, feature);
         }
+
         FeatureKind::Split(split) => {
             split_panel::show(ui, model, row.selection, actions, feature, split);
             body_display(ui, model, feature);
         }
+
         FeatureKind::Mate(mate) => {
             mate_panel::show(ui, model, row.selection, actions, feature, mate);
             body_display(ui, model, feature);
         }
+
         FeatureKind::Scale(scale) => {
             scale_panel::show(ui, model, row.selection, actions, feature, scale);
             body_display(ui, model, feature);
         }
+
         FeatureKind::Pattern(pattern) => {
             let chosen = state.chosen();
 
@@ -1697,12 +1771,15 @@ fn body(
             );
             body_display(ui, model, feature);
         }
+
         FeatureKind::Datum(datum) => {
             datum_panel::show(ui, model, row.selection, actions, feature, datum);
         }
+
         FeatureKind::Helix(helix) => {
             helix_panel::show(ui, model, row.selection, actions, feature, helix);
         }
+
         FeatureKind::Import(import) => {
             ui.horizontal(|ui| {
                 let muted = appearance::tokens(ui).text_muted;
@@ -1720,6 +1797,7 @@ fn body(
             if ui.add(replace).on_hover_text(REPLACE_HINT).clicked() {
                 actions.push(Action::File(FileCommand::ReplaceImport(feature.id())));
             }
+
             if let Some(path) = &import.path {
                 let reload = widgets::small_button(
                     ui,
@@ -1727,17 +1805,22 @@ fn body(
                     RELOAD_FROM_FILE,
                 );
                 let hint = format!("{RELOAD_HINT} “{}”.", path.display());
+
                 if ui.add(reload).on_hover_text(hint).clicked() {
                     actions.push(Action::File(FileCommand::ReloadImport(feature.id())));
                 }
             }
+
             import_panel::placement(ui, model, actions, feature, import);
             body_display(ui, model, feature);
         }
+
         FeatureKind::Remove(remove) => removal::show(ui, model, actions, feature, remove),
+
         FeatureKind::Measurement(measurement) => {
             measurement_panel::show(ui, model, row.selection, actions, feature, measurement);
         }
+
         FeatureKind::ReferenceImage(image) => {
             image_panel::show(ui, model, row.selection, actions, feature, image);
         }
@@ -1748,6 +1831,7 @@ fn kind_color(tokens: &appearance::Tokens, row: &Row<'_>) -> Color32 {
     if row.edited {
         return tokens.accent_text;
     }
+
     if !row.active() || row.feature.hidden {
         return tokens.text_muted;
     }
@@ -1794,9 +1878,11 @@ fn name_text(ui: &Ui, row: &Row<'_>, status: Option<&FeatureStatus>) -> RichText
     if feature.suppressed {
         return text.color(muted).strikethrough();
     }
+
     if row.rolled_back || status.is_none() {
         return text.color(muted);
     }
+
     if feature.hidden {
         return text.color(muted);
     }
@@ -1818,6 +1904,7 @@ fn visibility_button(ui: &mut Ui, row: &Row<'_>, actions: &mut Vec<Action>) {
         widgets::icon_button(ui, glyph, hover),
         &format!("{hover} {}", feature.name),
     );
+
     if response.clicked() {
         actions.push(Action::Apply(transaction));
     }
@@ -1845,11 +1932,13 @@ fn status_icon(ui: &mut Ui, row: &Row<'_>, status: Option<&FeatureStatus>) {
                 "Not recomputed, because the recompute was cancelled",
             ),
             Some(FeatureState::Suppressed | FeatureState::RolledBack) | None => waiting,
+
             Some(FeatureState::UpToDate)
                 if status.is_some_and(|status| status.healing.is_some()) =>
             {
                 (icons::WARNING, tokens.warn, HEALED_HINT)
             }
+
             Some(FeatureState::UpToDate) => return,
         }
     };
@@ -1876,6 +1965,7 @@ fn more_menu(
 
 fn cancel_button(ui: &mut Ui, feature: &Feature, opened: Opened, actions: &mut Vec<Action>) {
     let title = editing::cancel_title(&feature.name, opened.added);
+
     if widgets::icon_button(ui, icons::CLOSE, &title).clicked() {
         actions.push(Action::Editing(EditingCommand::CancelSolid));
     }
@@ -1889,6 +1979,7 @@ fn edit_button(ui: &mut Ui, row: &Row<'_>, actions: &mut Vec<Action>) {
     let title = edit_title(row.feature, row.edited);
 
     let response = widgets::icon_button(ui, glyph, &title);
+
     if response.clicked() {
         actions.push(Action::Editing(command));
     }
@@ -2021,9 +2112,11 @@ fn finish_renaming(
     if let Some(error) = &field.error {
         tree_row::indented(ui, |ui| widgets::error_text(ui, error));
     }
+
     if let Some(transaction) = field.committed {
         actions.push(Action::Apply(transaction));
     }
+
     state.renaming = if field.response.lost_focus() && field.error.is_none() {
         None
     } else {
@@ -2101,15 +2194,19 @@ fn context_menu(
         {
             actions.push(Action::Editing(command));
         }
+
         if let Some(opened) = row.opened {
             let title = editing::cancel_title(&feature.name, opened.added);
+
             if widgets::menu_item(ui, icons::CLOSE, &title, None).clicked() {
                 actions.push(Action::Editing(EditingCommand::CancelSolid));
                 ui.close();
             }
         }
+
         ui.separator();
     }
+
     if let Some(open) = row.taking_regions
         && feature.kind.sketch().is_some()
     {
@@ -2126,8 +2223,10 @@ fn context_menu(
         {
             actions.push(Action::Apply(transaction));
         }
+
         ui.separator();
     }
+
     if widgets::menu_item(ui, icons::RENAME, "Rename", keys(Command::RenameFeature)).clicked() {
         start_renaming(state, feature);
         ui.close();
@@ -2145,6 +2244,7 @@ fn context_menu(
         } else {
             (icons::SHOW, "Show")
         };
+
         if widgets::menu_item(ui, glyph, label, keys(Command::ToggleVisibility)).clicked() {
             actions.push(Action::Apply(toggle.transaction));
             ui.close();
@@ -2164,12 +2264,14 @@ fn context_menu(
     {
         actions.push(Action::Apply(transaction));
     }
+
     for direction in Direction::BOTH {
         let transaction = direction.transaction(document, feature);
         let command = match direction {
             Direction::Up => Command::MoveFeatureUp,
             Direction::Down => Command::MoveFeatureDown,
         };
+
         if menu_entry_with_keys(
             ui,
             direction.glyph(),
@@ -2195,8 +2297,10 @@ fn context_menu(
         actions.push(Action::Apply(transaction));
         feature_groups::start_renaming(state, feature.id());
     }
+
     if feature.group.is_some() {
         let ungrouping = feature_groups::ungrouping(document, feature.id());
+
         if menu_entry_with_keys(
             ui,
             icons::command(Command::Ungroup),
@@ -2208,6 +2312,7 @@ fn context_menu(
             actions.push(Action::Apply(transaction));
         }
     }
+
     if matches!(feature.kind, FeatureKind::Import(_))
         && widgets::menu_item(
             ui,
@@ -2221,6 +2326,7 @@ fn context_menu(
         actions.push(Action::File(FileCommand::ReplaceImport(feature.id())));
         ui.close();
     }
+
     if matches!(&feature.kind, FeatureKind::Import(import) if import.path.is_some())
         && widgets::menu_item(
             ui,
@@ -2234,6 +2340,7 @@ fn context_menu(
         actions.push(Action::File(FileCommand::ReloadImport(feature.id())));
         ui.close();
     }
+
     if widgets::menu_item(
         ui,
         icons::command(Command::CopyFeatures),
@@ -2245,6 +2352,7 @@ fn context_menu(
         if !chosen.contains(&feature.id()) {
             state.choose_only(feature.id());
         }
+
         state.requested.push(Command::CopyFeatures);
         ui.close();
     }
@@ -2261,6 +2369,7 @@ fn context_menu(
     {
         actions.push(Action::Apply(transaction));
     }
+
     ui.separator();
     relations(ui, document, state, feature);
     ui.separator();
@@ -2278,8 +2387,10 @@ fn context_menu(
     {
         actions.push(Action::Apply(transaction));
     }
+
     if document.rollback_bar() != RollbackBar::AtEnd {
         let end = roll_to_end(document);
+
         if menu_entry_with_keys(
             ui,
             icons::ROLL_TO_END,
@@ -2291,6 +2402,7 @@ fn context_menu(
             actions.push(Action::Apply(transaction));
         }
     }
+
     ui.separator();
 
     let delete = delete_request(document, &targets);
@@ -2298,6 +2410,7 @@ fn context_menu(
         Ok(Deletion::Ask(_)) => "Delete…",
         Ok(Deletion::Now(_)) | Err(_) => "Delete",
     };
+
     if menu_entry_with_keys(
         ui,
         icons::DELETE,
@@ -2355,6 +2468,7 @@ fn relation_menu(
         })
         .inner;
     let response = widgets::named(submenu.response, title);
+
     if related.is_empty() {
         response.on_disabled_hover_text(none);
     }
@@ -2365,6 +2479,7 @@ fn related_rows(ui: &mut Ui, state: &mut PanelState, related: &[&Feature]) {
         let id = feature.id();
         let response = widgets::menu_item(ui, icons::feature(&feature.kind), &feature.name, None)
             .on_hover_text(format!("Choose {} in the tree", feature.name));
+
         if response.clicked() {
             state.choose_only(id);
             state.reveal(id);
@@ -2374,6 +2489,7 @@ fn related_rows(ui: &mut Ui, state: &mut PanelState, related: &[&Feature]) {
     }
 
     let more = related.len().saturating_sub(MAX_LISTED_RELATIONS);
+
     if more > 0 {
         ui.label(widgets::muted(format!("and {more} more"), ui));
     }
@@ -2396,6 +2512,7 @@ fn group_commands(
         })
     {
         actions.push(Action::Apply(transaction));
+
         if let Some(first) = grouped
             .iter()
             .copied()
@@ -2433,6 +2550,7 @@ fn group_commands(
     ) {
         actions.push(Action::Apply(transaction));
     }
+
     if commands.invoke_detailed(Command::RenameGroup, group_detail, &member)
         && let Ok(feature) = member
     {
@@ -2501,6 +2619,7 @@ pub fn editable(document: &Document, feature: &Feature) -> Result<(), TreeError>
     if feature.suppressed {
         return Err(TreeError::Suppressed { name: name.clone() });
     }
+
     if document.is_rolled_back(feature.id()) {
         return Err(TreeError::RolledBack { name: name.clone() });
     }
@@ -2670,6 +2789,7 @@ impl Deletion {
                 state.selected = None;
                 actions.push(deleting(transaction));
             }
+
             Self::Ask(features) => state.deleting = Some(features),
         }
     }
@@ -2768,9 +2888,11 @@ pub fn delete_dialog(
                 ),
             )
         }
+
         DeleteChoice::KeepDependents => {
             document.deletion(&ids, format!("{DELETE_LABEL} {}", described(&targets)))
         }
+
         DeleteChoice::Cancel => return,
     };
 
@@ -2796,9 +2918,11 @@ fn delete_footer(ui: &mut Ui) -> Option<DeleteChoice> {
             if !focused_here {
                 cancel.request_focus();
             }
+
             if cancel.has_focus() {
                 widgets::paint_focus_ring(ui, cancel.rect);
             }
+
             if cancel.clicked() {
                 return Some(DeleteChoice::Cancel);
             }
@@ -2811,6 +2935,7 @@ fn delete_footer(ui: &mut Ui) -> Option<DeleteChoice> {
 
 fn dependent_rows(ui: &mut Ui, document: &Document, ids: &[FeatureId], dependents: &[FeatureId]) {
     let muted = appearance::tokens(ui).text_muted;
+
     for (index, dependent) in dependents.iter().enumerate() {
         let Some(feature) = document.feature(*dependent) else {
             continue;
@@ -2880,6 +3005,7 @@ fn edit_change(
     if is_edited(editing, feature) {
         return Err(TreeError::AlreadyEdited { name: name.clone() });
     }
+
     editable(document, feature)?;
     edit_command(feature, false).ok_or_else(|| TreeError::ImportedBody { name: name.clone() })
 }
@@ -2888,6 +3014,7 @@ fn sketch_of(feature: &Feature) -> Option<FeatureId> {
     if feature.kind.sketch().is_some() {
         return Some(feature.id());
     }
+
     if let Some(solid) = feature.kind.solid() {
         return Some(solid.sketch());
     }
@@ -2912,6 +3039,7 @@ fn sketch_change(
             name: owner.name.clone(),
         });
     }
+
     editable(document, owner)?;
     Ok(EditingCommand::Enter(sketch))
 }
@@ -2959,6 +3087,7 @@ fn axis_change(
             solid_panel::selected_axis_change(model, selection, feature.id(), revolve)
                 .map_err(TreeError::Solid)
         }
+
         Some(SolidFeature::Extrude(_) | SolidFeature::Sweep(_)) | None => {
             Err(not_of_kind(feature, "a revolve"))
         }
@@ -2975,6 +3104,7 @@ fn up_to_change(
             solid_panel::up_to_selected_change(model, selection, feature.id(), extrude)
                 .map_err(TreeError::Solid)
         }
+
         Some(SolidFeature::Revolve(_) | SolidFeature::Sweep(_)) | None => {
             Err(not_of_kind(feature, "an extrusion"))
         }
@@ -3025,10 +3155,12 @@ fn split_change(
     match (&feature.kind, feature.kind.split()) {
         (_, Some(split)) => split_tools::along_change(model, selection, feature.id(), split)
             .map_err(TreeError::Split),
+
         (FeatureKind::SplitFace(split), None) => {
             split_face_tools::along_change(model, selection, feature.id(), split)
                 .map_err(TreeError::SplitFace)
         }
+
         (_, None) => Err(not_of_kind(feature, "a split")),
     }
 }
@@ -3043,6 +3175,7 @@ fn move_change(
             move_tools::axis_change(model, selection, feature.id(), movement)
                 .map_err(TreeError::Move)
         }
+
         _ => Err(not_of_kind(feature, "a move")),
     }
 }
@@ -3241,6 +3374,7 @@ fn feature_commands(
     }) {
         actions.push(Action::Editing(command));
     }
+
     if let Some(command) = invoke_on(commands, Command::EditSketch, chosen.to_edit, |feature| {
         sketch_change(model.document(), editing, feature)
     }) {
@@ -3278,6 +3412,7 @@ fn feature_commands(
     {
         actions.push(Action::Apply(transaction));
     }
+
     if let Some(transaction) = offer_change(offers, commands, Command::HideSelection, None, || {
         Ok(visibility::hide_selection(
             document,
@@ -3288,6 +3423,7 @@ fn feature_commands(
     }) {
         actions.push(Action::Apply(transaction));
     }
+
     if let Some(transaction) = offer_change(offers, commands, Command::HideOthers, None, || {
         Ok(visibility::hide_others(
             document,
@@ -3300,17 +3436,20 @@ fn feature_commands(
     }) {
         actions.push(Action::Apply(transaction));
     }
+
     if let Some(transaction) = offer_change(offers, commands, Command::ShowAll, None, || {
         Ok(visibility::show_all(document)?)
     }) {
         actions.push(Action::Apply(transaction));
     }
+
     if commands.invoke(Command::TogglePrincipal, &Ok::<_, TreeError>(())) {
         actions.push(Action::Apply(visibility::toggle_principal_group(
             document,
             model.principal_view(),
         )));
     }
+
     if let Some(transaction) = offer_change(
         offers,
         commands,
@@ -3320,6 +3459,7 @@ fn feature_commands(
     ) {
         actions.push(Action::Apply(transaction));
     }
+
     for (command, kind) in [
         Command::ToggleSketches,
         Command::ToggleDatums,
@@ -3334,6 +3474,7 @@ fn feature_commands(
             actions.push(Action::Apply(transaction));
         }
     }
+
     if let Some(transaction) = offer_change_on(
         offers,
         commands,
@@ -3430,6 +3571,7 @@ fn feature_commands(
             Ok(reversing::reverse_change(document, feature)?)
         }),
     ];
+
     for (command, change) in changes {
         if let Some(transaction) = offer_change_on(offers, commands, command, target, change) {
             actions.push(Action::Apply(transaction));
@@ -3494,6 +3636,7 @@ pub fn commands(
         state.choose_only(feature.id());
         start_renaming(state, feature);
     }
+
     for direction in Direction::BOTH {
         if let Some(transaction) =
             offer_change(&mut offers, commands, direction.command(), None, || {
@@ -3518,6 +3661,7 @@ pub fn commands(
     ) {
         actions.push(Action::Apply(transaction));
     }
+
     group_commands(
         document,
         &choice,
@@ -3572,6 +3716,7 @@ pub fn commands(
     {
         actions.push(Action::File(FileCommand::ReloadImport(feature.id())));
     }
+
     if let Some(transaction) = offer_change_on(
         &mut offers,
         commands,
@@ -3595,6 +3740,7 @@ pub fn commands(
             actions.push(Action::Apply(transaction));
         }
     }
+
     if let Some(transaction) = offer_change(
         &mut offers,
         commands,
@@ -3604,6 +3750,7 @@ pub fn commands(
     ) {
         actions.push(Action::Apply(transaction));
     }
+
     feature_clipboard::commands(
         model,
         editing,
@@ -3623,6 +3770,7 @@ pub fn commands(
     {
         deletion.clone().perform(state, actions);
     }
+
     if editing.active().is_none() {
         let selected = offers.deletion(Command::DeleteSelection, || {
             if rows.is_empty() {
@@ -3635,12 +3783,14 @@ pub fn commands(
                 delete_request(document, &features)
             }
         });
+
         if commands.invoke(Command::DeleteSelection, selected)
             && let Ok(deletion) = selected
         {
             deletion.clone().perform(state, actions);
         }
     }
+
     state.tree_offers = offers;
 }
 
@@ -3664,6 +3814,7 @@ fn leave_out_button(
     };
 
     let button = widgets::small_button(ui, icons::REMOVE, listed.label);
+
     if ui.add(button).clicked()
         && let Some(action) = leaving_out::leave_out(model, row.feature, listed.target)
     {
@@ -3684,6 +3835,7 @@ fn pieces_button(ui: &mut Ui, model: &Model, actions: &mut Vec<Action>, feature:
         icons::command(Command::UpdateReferences),
         &pieces.action(),
     );
+
     if ui.add(button).clicked() {
         actions.push(Action::Apply(update));
     }
@@ -3704,14 +3856,17 @@ fn failure(
         ui.label(widgets::muted(error.remedy(), ui));
         leave_out_button(ui, model, actions, row, error);
         pieces_button(ui, model, actions, row.feature.id());
+
         if matches!(row.feature.kind, FeatureKind::Sketch(_))
             && let Some(remedies) =
                 ConstraintRemedies::of(row.feature.id(), error.constraints.clone())
         {
             constraint_remedies::button(ui, model, &remedies, row.edited, actions);
         }
+
         if let Some(place) = error.place {
             let button = widgets::small_button(ui, icons::SHOW_PLACE, SHOW_PLACE_LABEL);
+
             if ui.add(button).clicked() {
                 state.shown_place = Some(place);
             }
@@ -3728,8 +3883,10 @@ fn failure(
             if ui.add(button).clicked() {
                 actions.push(Action::Apply(unsuppress(document, id)));
             }
+
             return;
         }
+
         if matches!(target, FixTarget::Feature(id) if id == row.feature.id()) {
             edit_itself(ui, document, actions, row);
             return;
@@ -3741,6 +3898,7 @@ fn failure(
         };
 
         let button = widgets::small_button(ui, glyph, &label);
+
         if ui.add(button).clicked() {
             state.request_focus(target.into());
         }
@@ -3757,6 +3915,7 @@ fn waiting(
     widgets::callout(ui, Tone::Info, |ui| {
         ui.label(widgets::strong(missing.waiting_words()));
         ui.label(missing.prompt(document));
+
         if row.edited || !row.active() {
             return;
         }
@@ -3764,20 +3923,26 @@ fn waiting(
         let id = row.feature.id();
         let start = match missing {
             MissingInput::Axis => EditingCommand::Pick(Picking::new(id, Slot::PatternDirection)),
+
             MissingInput::Path if matches!(row.feature.kind, FeatureKind::Pattern(_)) => {
                 EditingCommand::Pick(Picking::new(id, Slot::PatternEdges))
             }
+
             MissingInput::Path => EditingCommand::Pick(Picking::new(id, Slot::SweepPath)),
             MissingInput::Profiles => EditingCommand::Pick(Picking::new(id, Slot::LoftProfiles)),
+
             MissingInput::TargetPlane { .. } => {
                 EditingCommand::Pick(Picking::new(id, Slot::ReplaceTarget))
             }
+
             MissingInput::SplitAlong { .. } => {
                 EditingCommand::Pick(Picking::new(id, Slot::SplitPlane))
             }
+
             MissingInput::SketchToEmboss { .. } => {
                 EditingCommand::Pick(Picking::new(id, Slot::EmbossSketch))
             }
+
             MissingInput::Regions { .. }
             | MissingInput::RegionsToEmboss { .. }
             | MissingInput::Edges { .. }
@@ -3799,6 +3964,7 @@ fn waiting(
             ),
         )
         .clicked();
+
         if clicked {
             actions.push(match editable(document, row.feature) {
                 Ok(()) => Action::Editing(start),
@@ -3817,6 +3983,7 @@ fn edit_itself(ui: &mut Ui, document: &Document, actions: &mut Vec<Action>, row:
         return;
     };
     let button = widgets::small_button(ui, icons::EDIT, &edit_title(row.feature, false));
+
     if ui.add(button).clicked() {
         actions.push(match editable(document, row.feature) {
             Ok(()) => Action::Editing(command),
@@ -3833,10 +4000,13 @@ fn fix_label(document: &Document, target: FixTarget) -> String {
                 document.parameter_name(id).unwrap_or("the parameter")
             )
         }
+
         FixTarget::Dimension { .. } => "Edit the dimension".to_owned(),
+
         FixTarget::Feature(id) | FixTarget::Unsuppress(id) => {
             format!("Go to {}", feature_name(document, id))
         }
+
         FixTarget::Constraint {
             feature,
             constraint,
@@ -3859,6 +4029,7 @@ fn body_display(ui: &mut Ui, model: &Model, feature: &Feature) {
         .body_result(body)
         .and_then(|result| result.solid())
         .is_some_and(SolidResult::mesh_failed);
+
     if failed {
         widgets::callout(ui, Tone::Warning, |ui| {
             ui.label(
@@ -3884,9 +4055,11 @@ fn placement(
             ),
             DETACH_FROM_PLACE_HINT,
         )),
+
         None if sketch_placement::follows_what_was_deleted(model.document(), sketch) => {
             Some((FOLLOWS_DELETED.to_owned(), DETACH_FROM_DELETED_HINT))
         }
+
         None => None,
     };
 
@@ -3896,6 +4069,7 @@ fn placement(
 
             widgets::icon_label(ui, icons::ATTACHED, muted);
             ui.label(words);
+
             if let Some(transaction) = sketch_placement::detach(model, feature.id()) {
                 let detach = widgets::small_button(ui, icons::DETACH, DETACH_LABEL);
                 let detach = ui.add(detach).on_hover_text(hint);
@@ -3926,6 +4100,7 @@ fn placement(
                 actions.push(Action::Apply(transaction));
             }
         }
+
         Err(reason) => {
             ui.add_enabled(false, button)
                 .on_disabled_hover_text(reason.to_string());
@@ -3960,6 +4135,7 @@ fn sketch_body(
             Some(StatusRequest::Run(command)) => state.sketch_command = Some(command),
             None => {}
         }
+
         ui.add_space(SPACE_S);
         ui.label(widgets::muted(
             count(sketch.entities().len(), "entity", "entities"),
@@ -3996,6 +4172,7 @@ fn sketch_body(
         (DIMENSIONS_TITLE, dimensions),
         (CONSTRAINTS_TITLE, constraints),
     ];
+
     for (title, listed) in sections {
         if listed.is_empty() {
             continue;
@@ -4006,6 +4183,7 @@ fn sketch_body(
         if state.focus_inside(feature.id()) {
             widgets::reveal_section(ui.ctx(), &id);
         }
+
         widgets::section(ui, &id, title, Some(listed.len()), None, |ui| {
             ui.spacing_mut().indent = CARD_ROW_INDENT;
             ui.spacing_mut().item_spacing.y = CARD_ROW_GAP;
@@ -4035,6 +4213,7 @@ fn sketch_body(
                         reserved.add(height);
                         continue;
                     }
+
                     reserved.allocate(ui);
 
                     let top = ui.cursor().min.y;
@@ -4049,6 +4228,7 @@ fn sketch_body(
                         (CardRow::Plain, true) => state.plain_dimension_height = Some(height),
                     }
                 }
+
                 reserved.allocate(ui);
             });
         });
@@ -4124,6 +4304,7 @@ impl RowHeights {
             self.heights.clear();
             self.basis = Some(basis);
         }
+
         self.heights.insert(row, height);
     }
 }
@@ -4227,6 +4408,7 @@ fn constraint_row(
     if row.hovered() {
         state.hovered_in_tree = Some(pickable);
     }
+
     if row.clicked() {
         actions.push(Action::Editing(EditingCommand::Enter(feature.id())));
         state.chosen_in_tree = Some(pickable);
@@ -4245,11 +4427,13 @@ fn constraint_row(
             toggled = true;
             ui.close();
         }
+
         if widgets::menu_item(ui, icons::DELETE, "Delete", None).clicked() {
             deleted = true;
             ui.close();
         }
     });
+
     if toggled && let Some(change) = sketch_tools::ActivityChange::of(sketch, &[constraint]) {
         actions.push(Action::Apply(change.transaction(
             model,
@@ -4257,6 +4441,7 @@ fn constraint_row(
             sketch,
         )));
     }
+
     if deleted {
         actions.push(Action::Apply(sketch_tools::remove_items(
             model,
@@ -4266,6 +4451,7 @@ fn constraint_row(
             vec![constraint],
         )));
     }
+
     if let Some(redundancy) = redundancy {
         widgets::callout(ui, Tone::Warning, |ui| {
             ui.label(redundancy_text(sketch, redundancy));
@@ -4288,6 +4474,7 @@ fn constraint_row(
             constraint,
         },
     );
+
     if let Some(expression) = definition.dimension() {
         dimension_field(
             ui,
@@ -4326,6 +4513,7 @@ fn dimension_field(
     if let Some(held) = document.owned_parameter(&target.owner(), expression) {
         completion::editing_parameter(ui, focus.field_id(), held.id());
     }
+
     ui.horizontal(|ui| {
         ui.add_space(SPACE_L);
 
@@ -4346,6 +4534,7 @@ fn dimension_field(
 
         field.response.clone().labelled_by(label);
         state.focus_reached(focus, field.response.has_focus());
+
         if let Some(transaction) = field.committed {
             actions.push(Action::Trial(constraint_trial::editing_dimension(
                 feature.id(),
@@ -4353,6 +4542,7 @@ fn dimension_field(
                 transaction,
             )));
         }
+
         if field.error.is_none()
             && let Some(preview) = field::value_preview(
                 model.parameters(),
@@ -4363,6 +4553,7 @@ fn dimension_field(
         {
             ui.label(widgets::muted(preview, ui));
         }
+
         error = field.error;
     });
     if let Some(error) = error {
@@ -4486,6 +4677,7 @@ mod timing {
         for _ in 0..FRAMES {
             frame();
         }
+
         eprintln!(
             "sketch card, idle: {:?} per frame",
             started.elapsed() / FRAMES

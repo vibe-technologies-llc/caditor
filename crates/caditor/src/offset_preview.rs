@@ -105,6 +105,7 @@ impl OffsetPreview {
         }
         match &self.running {
             Some(running) if running.request.offsets_alike(request) => {}
+
             Some(_) | None => {
                 self.cancel();
                 self.start(request.clone(), wake());
@@ -133,6 +134,7 @@ impl OffsetPreview {
             Err(TryRecvError::Disconnected) => None,
             Err(TryRecvError::Empty) => return,
         };
+
         if let Some(running) = self.running.take() {
             self.shown = Some((running.request, previewed));
         }
@@ -162,6 +164,7 @@ impl OffsetPreview {
                         log::error!("previewing an offset panicked");
                         None
                     });
+
                 if let Some(previewed) = previewed
                     && sender.send(previewed).is_ok()
                 {
@@ -177,6 +180,7 @@ impl OffsetPreview {
                     answer,
                 });
             }
+
             Err(error) => {
                 log::warn!("could not start previewing an offset: {error}");
                 self.shown = Some((request, None));

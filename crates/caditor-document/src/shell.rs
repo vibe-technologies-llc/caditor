@@ -52,9 +52,11 @@ impl ShellSide {
     pub fn explanation(self) -> &'static str {
         match self {
             Self::Inside => "The walls are hollowed out inside the faces, keeping the body's size",
+
             Self::Outside => {
                 "The walls grow outside the faces, keeping the body's shape as the hollow"
             }
+
             Self::BothSides => "Half of each wall lies inside the faces and half outside",
         }
     }
@@ -290,15 +292,18 @@ impl Context<'_> {
                 Resolution::One(face) => {
                     faces.insert(face, value);
                 }
+
                 Resolution::Pieces(pieces) => {
                     faces.extend(pieces.into_iter().map(|face| (face, value)));
                 }
+
                 Resolution::Tied(_) => {
                     return Err(self.error(ShellCause::WallTied {
                         face: described,
                         body: self.body_name.clone(),
                     }));
                 }
+
                 Resolution::Missing => {
                     return Err(self.error(ShellCause::WallGone {
                         face: described,
@@ -326,6 +331,7 @@ impl Context<'_> {
 
         for face in faces {
             let name = self.describe_face(solid, *face);
+
             if !names.contains(&name) {
                 names.push(name);
             }
@@ -377,38 +383,48 @@ impl Context<'_> {
             ShellError::Cancelled(_) => Failure::Cancelled,
             ShellError::InvalidThickness => self.error(ShellCause::ThicknessTooSmall),
             ShellError::MissingFace(_) => self.error(ShellCause::FaceGone { body }),
+
             ShellError::InvalidFaceThickness(of) => {
                 self.error(ShellCause::FaceThicknessTooSmall { face: face(of) })
             }
+
             ShellError::OpenedFaceThickness(of) => {
                 self.error(ShellCause::OpenedFaceThickness { face: face(of) })
             }
+
             ShellError::UnsupportedFace(of) if open.contains(of) => {
                 self.error(ShellCause::UnsupportedOpening { face: face(of) })
             }
+
             ShellError::CurvedOpening(of) => {
                 self.error(ShellCause::CurvedOpening { face: face(of) })
             }
+
             ShellError::UnsupportedFace(of) => {
                 self.error(ShellCause::UnsupportedWall { face: face(of) })
             }
+
             ShellError::UnsupportedEdge(of) => {
                 self.error(ShellCause::UnsupportedEdge { edge: edge(of) })
             }
+
             ShellError::TooCurved(of) => self.error(ShellCause::TooCurved { face: face(of) }),
             ShellError::Corner(vertex) => self.error(ShellCause::Corner {
                 body,
                 corner: self.describe_corner(solid, *vertex),
             }),
+
             ShellError::EdgeCollapses(of) => {
                 self.error(ShellCause::EdgeCollapses { edge: edge(of) })
             }
+
             ShellError::ClosesBesideClosing { face: of, beyond } => {
                 self.error(ShellCause::ClosesBesideClosing {
                     face: face(of),
                     beyond: face(beyond),
                 })
             }
+
             ShellError::Opening(of) => self.error(ShellCause::Opening { face: face(of) }),
             ShellError::Overhang { open, wall } => self.error(ShellCause::Overhang {
                 open: face(open),
@@ -422,10 +438,12 @@ impl Context<'_> {
                 },
             }),
             ShellError::TooThick => self.error(ShellCause::TooThick { body }),
+
             ShellError::Voids(_) => {
                 log::warn!("{} could not be built: {error}", self.feature.name);
                 self.error(ShellCause::Undivided { body })
             }
+
             ShellError::Boolean(_) => {
                 log::warn!("{} could not be built: {error}", self.feature.name);
                 self.error(ShellCause::Unbuilt { body })
@@ -468,6 +486,7 @@ impl ShellCause {
                     Self::of_face(face)
                 )
             }
+
             Self::WallTied { face, body } => format!(
                 "{} given its own thickness now matches several separate faces of the body of \
                  {body}.",
@@ -478,12 +497,15 @@ impl ShellCause {
                 capitalized(face)
             ),
             Self::ThicknessTooSmall => "The thickness must be more than 0.000001 mm.".to_owned(),
+
             Self::FaceGone { body } => {
                 format!("A face to open is no longer part of the body of {body}.")
             }
+
             Self::FaceThicknessTooSmall { face } => {
                 format!("The thickness of {face} must be more than 0.000001 mm.")
             }
+
             Self::OpenedFaceThickness { face } => format!(
                 "{} is open, so it has no wall to give its own thickness.",
                 capitalized(face)
@@ -506,20 +528,25 @@ impl ShellCause {
                 "{} curves more tightly than the thickness, so its wall would vanish.",
                 capitalized(face)
             ),
+
             Self::Corner { body, corner } => {
                 format!("The walls of the body of {body} cannot meet at {corner}.")
             }
+
             Self::EdgeCollapses { edge } => {
                 format!("The wall along {edge} shrinks to nothing at this thickness.")
             }
+
             Self::ClosesBesideClosing { face, beyond } => format!(
                 "{} and {beyond} beside it both close up at this thickness, so their walls have \
                  nowhere to meet.",
                 capitalized(face)
             ),
+
             Self::Opening { face } => {
                 format!("The opening in {face} could not be cut at this thickness.")
             }
+
             Self::Overhang { open, wall } => format!(
                 "{} leans over the opening in {open}, so cutting the opening at this thickness \
                  would leave its wall thinner than the rest.",
@@ -528,13 +555,16 @@ impl ShellCause {
             Self::Crossing { body, near } => format!(
                 "The walls of the body of {body} would cross each other{near} at this thickness."
             ),
+
             Self::TooThick { body } => {
                 format!("The thickness is too large for the body of {body}.")
             }
+
             Self::Undivided { body } => format!(
                 "The body of {body} could not be divided into its outside and its hollows, so it \
                  cannot be shelled."
             ),
+
             Self::Unbuilt { body } => {
                 format!("The shell could not be built on the body of {body}.")
             }
@@ -546,50 +576,65 @@ impl ShellCause {
             Self::NotPositive { face } => {
                 format!("Enter a thickness{} above zero.", Self::of_face(face))
             }
+
             Self::WallTied { .. } | Self::WallGone { .. } => {
                 "Choose the face again, or remove its own thickness from the shell.".to_owned()
             }
+
             Self::ThicknessTooSmall => "Enter a larger thickness.".to_owned(),
+
             Self::FaceGone { .. } => {
                 "Choose the faces again, or undo the change that removed it.".to_owned()
             }
+
             Self::FaceThicknessTooSmall { .. } => {
                 "Enter a larger thickness for that face.".to_owned()
             }
+
             Self::OpenedFaceThickness { .. } => {
                 "Remove its own thickness, or close the face again.".to_owned()
             }
+
             Self::UnsupportedOpening { .. } => "Leave this face out.".to_owned(),
+
             Self::CurvedOpening { .. } => {
                 "Open the faces it meets smoothly as well, or open a flat face instead.".to_owned()
             }
+
             Self::UnsupportedWall { .. } => {
                 "Shell the body before adding those faces, or open that face.".to_owned()
             }
+
             Self::UnsupportedEdge { .. } => {
                 "Try a different thickness, or shell the body before the feature that made this \
                  edge."
                     .to_owned()
             }
+
             Self::TooCurved { .. } => {
                 "Enter a thickness below the smallest radius of that face.".to_owned()
             }
+
             Self::Corner { .. } => {
                 "Change the thickness, or open one of the faces at that corner.".to_owned()
             }
+
             Self::EdgeCollapses { .. }
             | Self::ClosesBesideClosing { .. }
             | Self::Overhang { .. }
             | Self::Crossing { .. }
             | Self::TooThick { .. } => "Enter a smaller thickness.".to_owned(),
+
             Self::Opening { .. } => {
                 "Enter a smaller thickness, or leave this face closed.".to_owned()
             }
+
             Self::Undivided { .. } => {
                 "Change the feature that made the body slightly, or shell it before that \
                  feature."
                     .to_owned()
             }
+
             Self::Unbuilt { .. } => {
                 "Change the thickness slightly, or open different faces.".to_owned()
             }

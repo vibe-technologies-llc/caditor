@@ -397,6 +397,7 @@ impl RevolveExtent {
             | Self::UpToNext { offset, .. }
             | Self::UpToSurface { offset, .. }
             | Self::UpToBody { offset, .. } => offset.as_deref(),
+
             Self::Full | Self::OneSide { .. } | Self::Symmetric { .. } | Self::TwoSides { .. } => {
                 None
             }
@@ -537,6 +538,7 @@ impl RevolveExtent {
                 reversed: !reversed,
                 offset: offset.clone(),
             }),
+
             Self::Full | Self::OneSide { .. } | Self::Symmetric { .. } | Self::TwoSides { .. } => {
                 None
             }
@@ -886,6 +888,7 @@ impl SolidFeature {
                 expressions.extend(self.wall().map(|wall| &wall.thickness));
                 expressions
             }
+
             Self::Revolve(revolve) => {
                 let mut expressions = revolve.extent.expressions();
 
@@ -893,6 +896,7 @@ impl SolidFeature {
                 expressions.extend(self.wall().map(|wall| &wall.thickness));
                 expressions
             }
+
             Self::Sweep(sweep) => sweep.expressions(),
         }
     }
@@ -900,6 +904,7 @@ impl SolidFeature {
     pub fn heap_size(&self) -> usize {
         let chosen = match self.regions() {
             RegionChoice::All => 0,
+
             RegionChoice::Chosen(regions) => {
                 size_of_val(regions.as_slice())
                     + regions
@@ -1298,10 +1303,12 @@ impl SolidResult {
             )))),
             Ok(Err(BooleanError::Empty)) => Clipped::Outside,
             Ok(Err(BooleanError::Cancelled(_))) => return None,
+
             Ok(Err(error)) => {
                 log::warn!("a cutting tool could not be clipped to its body: {error}");
                 Clipped::Whole
             }
+
             Err(_) => {
                 log::warn!("clipping a cutting tool to its body panicked");
                 Clipped::Whole
@@ -1344,10 +1351,12 @@ impl SolidResult {
         let mesh = match tessellated {
             Ok(Ok(mesh)) => Some(mesh),
             Ok(Err(TessellationError::Cancelled(_))) => return,
+
             Ok(Err(error)) => {
                 log::warn!("the body of {name} could not be meshed: {error}");
                 None
             }
+
             Err(_) => {
                 log::error!("meshing the body of {name} panicked");
                 None
@@ -1409,6 +1418,7 @@ pub fn profile_curve(sketch: &Sketch, id: EntityId) -> Option<ProfileCurve> {
         Entity::Ellipse { .. } => sketch.ellipse(id).map(|ellipse| {
             ProfileCurve::ellipse(raw, ellipse.center, ellipse.major, ellipse.minor_radius)
         }),
+
         Entity::EllipticalArc { start, end, .. } => {
             let ellipse = sketch.ellipse(id)?;
             Some(ProfileCurve::elliptical_arc(
@@ -1607,6 +1617,7 @@ pub(crate) fn evaluate(
             }
             .assembled(built.parts)?)
         }
+
         SolidFeature::Revolve(definition) => {
             let turned = turned(
                 &context,
@@ -1624,6 +1635,7 @@ pub(crate) fn evaluate(
             lands_per_copy = turned.stopped;
             Ok(turned.tool)
         }
+
         SolidFeature::Sweep(definition) => {
             Ok(swept(&context, inputs, (&started, &regions), definition)?)
         }
@@ -1638,6 +1650,7 @@ pub(crate) fn evaluate(
     let operation = solid.operation();
     let (body, solid, cut) = match operation {
         BodyOperation::NewBody => (feature.id(), tool, None),
+
         operation @ (BodyOperation::Add(body)
         | BodyOperation::Remove(body)
         | BodyOperation::Intersect(body)) => {
@@ -1670,6 +1683,7 @@ pub(crate) fn evaluate(
     let others = match (&cut, distinct.as_slice()) {
         (Some(tool), others) => cut_others(&context, inputs, tool, others, cancel)?,
         (None, []) => Vec::new(),
+
         (None, [_, ..]) => {
             return Err(context.error(SolidCause::OnlyRemovalCutsSeveral));
         }
@@ -1679,6 +1693,7 @@ pub(crate) fn evaluate(
         let mut pieces = body_pieces::separated(feature, &solid)?
             .into_iter()
             .map(|(piece, lump)| SolidResult::new(piece, lump));
+
         if let Some(first) = pieces.next() {
             return Ok(FeatureResult::Solid(
                 first.reaching(reached).with_others(pieces),
@@ -1820,6 +1835,7 @@ fn extruded(
             Some(direction) => {
                 extrude_tapered_along(&plane, regions, extent, taper, direction, raw)
             }
+
             None => extrude_tapered(&plane, regions, extent, taper, raw),
         }
         .map_err(|error| sweep_failure(context, "extrusion", &error))
@@ -1979,6 +1995,7 @@ fn turned(
 
     let regions: &[Region] = match (definition.side, &definition.wall) {
         (Some(_), Some(_)) => return Err(context.error(SolidCause::WallWithSide)),
+
         (Some(side), None) => {
             kept = one_side(
                 context,
@@ -1990,12 +2007,14 @@ fn turned(
             )?;
             &kept
         }
+
         (None, _) => profile.regions,
     };
     let (plane, extent) = match landing {
         Some(landing) if landing.mirrored() => {
             (landing.plane(&started), definition.extent.mirrored())
         }
+
         Some(landing) => (landing.plane(&started), definition.extent.clone()),
         None => (started, definition.extent.clone()),
     };
@@ -2101,6 +2120,7 @@ fn start_plane(
 ) -> Result<Plane, Failure> {
     match start {
         SolidStart::Distance(offset) => offset_plane(context, plane, offset, inputs.parameters),
+
         SolidStart::Plane(target) => {
             let found = resolve_target(context, inputs, target, TargetFor::Start { shape })?;
 
@@ -2185,6 +2205,7 @@ fn chosen_regions<'a>(
                 cutters: &[],
             });
         }
+
         RegionChoice::Chosen(references) => references,
     };
     let chosen = sketch
@@ -2255,12 +2276,15 @@ fn wall_failure(context: &Context<'_>, error: &WallError) -> Failure {
         WallError::NoCurves => context.error_in_sketch(SolidCause::WallNoCurves { sketch }),
         WallError::NonFinite | WallError::NotPositive => context.error(SolidCause::WallNotPositive),
         WallError::BeyondMaximum => context.error(SolidCause::WallTooBig),
+
         WallError::Branches { .. } => {
             context.error_in_sketch(SolidCause::WallBranches { sketch, curves })
         }
+
         WallError::Folds { .. } => {
             context.error_in_sketch(SolidCause::WallFolds { sketch, curves })
         }
+
         WallError::TooThick { .. } => context.error(SolidCause::WallTooThick {
             feature,
             sketch,
@@ -2272,6 +2296,7 @@ fn wall_failure(context: &Context<'_>, error: &WallError) -> Failure {
             curves,
         }),
         WallError::CrossesItself => context.error(SolidCause::WallCrosses { feature, sketch }),
+
         WallError::Geometry(_) => {
             log::warn!("{feature} could not be built: {error}");
             context.error(SolidCause::WallUnbuilt { sketch })
@@ -2313,6 +2338,7 @@ pub(crate) fn profile_failure(context: &Context<'_>, error: &ProfileError) -> Fa
     let sketch = context.sketch_name.clone();
     match error {
         ProfileError::Cancelled(_) => Failure::Cancelled,
+
         ProfileError::NoClosedProfile { open_ends } => {
             let (gaps, unnamed) = open_gaps(context, open_ends);
             context.error_in_sketch(SolidCause::NoClosedShape {
@@ -2321,17 +2347,21 @@ pub(crate) fn profile_failure(context: &Context<'_>, error: &ProfileError) -> Fa
                 unnamed,
             })
         }
+
         ProfileError::EmptySelection => context.no_regions(),
         ProfileError::MissingRegion(_) => context.error(SolidCause::RegionGone { sketch }),
+
         ProfileError::AmbiguousRegion { candidates, .. } => {
             context.error(SolidCause::RegionAmbiguous {
                 sketch,
                 candidates: candidates.len(),
             })
         }
+
         ProfileError::Unresolved { entities } if entities.is_empty() => {
             context.error_in_sketch(SolidCause::CurvesUndivided { sketch })
         }
+
         ProfileError::DuplicateEntity { .. }
         | ProfileError::Degenerate { .. }
         | ProfileError::InvalidCurve { .. }
@@ -2368,18 +2398,23 @@ pub(crate) fn sweep_failure(context: &Context<'_>, shape: &str, error: &SweepErr
     match error {
         SweepError::Cancelled(_) => Failure::Cancelled,
         SweepError::NoRegions => context.no_regions(),
+
         SweepError::NonFinite | SweepError::ZeroLength => {
             context.error(SolidCause::NoLength { shape })
         }
+
         SweepError::TooLong => context.error(SolidCause::TooLong { shape }),
         SweepError::ZeroAngle => context.error(SolidCause::NoAngle),
         SweepError::BeyondFullTurn => context.error(SolidCause::TurnsTwice),
+
         SweepError::DirectionAlongSketch => {
             context.error(SolidCause::DirectionAlongSketch { shape, sketch })
         }
+
         SweepError::EndAlongDirection => context.error(SolidCause::EndAlongDirection),
         SweepError::EndsCross => context.error(SolidCause::EndsCross { sketch }),
         SweepError::DegenerateAxis => context.error(SolidCause::AxisWithoutDirection),
+
         SweepError::BothSidesOfAxis { left, right } => {
             let apart = if right.len() <= left.len() {
                 right
@@ -2392,11 +2427,13 @@ pub(crate) fn sweep_failure(context: &Context<'_>, shape: &str, error: &SweepErr
                 several: apart.len() != 1,
             })
         }
+
         SweepError::CrossesAxis { .. } => context.error(SolidCause::CrossesAxis {
             sketch,
             curves: context.curves(&error.entities()),
         }),
         SweepError::OnAxis => context.error(SolidCause::OnAxis { sketch }),
+
         SweepError::Invalid { entities, .. } if !entities.is_empty() => {
             log::warn!("{} could not be built: {error}", context.feature.name);
             context.error_in_sketch(SolidCause::RegionUnbuilt {
@@ -2406,13 +2443,16 @@ pub(crate) fn sweep_failure(context: &Context<'_>, shape: &str, error: &SweepErr
                 several: entities.len() > 1,
             })
         }
+
         SweepError::TaperTooSteep => steep_taper(context),
+
         SweepError::TaperedUnsupportedCurve { entities } => {
             context.error_in_sketch(SolidCause::TaperUnsupported {
                 sketch,
                 curves: context.curves(entities),
             })
         }
+
         SweepError::TaperedTiltedEnd => context.error(SolidCause::TaperTilted {
             shape,
             sketch,
@@ -2424,6 +2464,7 @@ pub(crate) fn sweep_failure(context: &Context<'_>, shape: &str, error: &SweepErr
             at: (!entities.is_empty()).then(|| context.curves(entities)),
             shape,
         }),
+
         SweepError::Unassembled
         | SweepError::FlankOutOfRange
         | SweepError::Geometry(_)
@@ -2450,6 +2491,7 @@ fn boolean_failure(
             intersecting: matches!(operation, BodyOperation::Intersect(_)),
         }),
         BooleanError::NonManifold(_) => context.error(SolidCause::Edgewise { body: body_name }),
+
         BooleanError::Intersection { .. }
         | BooleanError::Split(_)
         | BooleanError::Ambiguous(_)
@@ -2656,9 +2698,11 @@ impl Ends<'_> {
                     },
                 )?,
             ),
+
             ExtrudeExtent::Symmetric { distance } => {
                 LinearExtent::symmetric(self.length(distance, "distance")? * self.rise())
             }
+
             ExtrudeExtent::TwoSides { forward, backward } => {
                 let backward = self.bound(backward, Side::Backward)?;
                 let forward = self.bound(forward, Side::Forward)?;
@@ -2707,18 +2751,22 @@ impl Ends<'_> {
                 side.sign() * self.length(distance, side.distance())? * self.rise(),
             )),
             ExtrudeEnd::ThroughAll => self.through_all(side),
+
             ExtrudeEnd::UpToNext { offset } => {
                 let offset = self.offset(offset.as_deref(), side)?;
                 self.up_to_next(side, offset)
             }
+
             ExtrudeEnd::UpToFace { target, offset } => {
                 let offset = self.offset(offset.as_deref(), side)?;
                 self.up_to_face(target, side, offset)
             }
+
             ExtrudeEnd::UpToSurface { face, offset } => {
                 let offset = self.offset(offset.as_deref(), side)?;
                 self.up_to_surface(face, side, offset)
             }
+
             ExtrudeEnd::UpToBody { body, offset } => {
                 let offset = self.offset(offset.as_deref(), side)?;
                 self.up_to_body(*body, side, offset)
@@ -2783,6 +2831,7 @@ impl Ends<'_> {
         name: &str,
     ) -> Result<LinearBound, Failure> {
         self.check_ahead(target, side, name)?;
+
         if offset == 0.0 {
             return Ok(LinearBound::Plane(target));
         }
@@ -2830,6 +2879,7 @@ impl Ends<'_> {
     fn through_all(&self, side: Side) -> Result<LinearBound, Failure> {
         let body = match self.operation {
             BodyOperation::Remove(body) | BodyOperation::Intersect(body) => body,
+
             BodyOperation::NewBody | BodyOperation::Add(_) => {
                 return Err(self.error(SolidCause::ThroughAllAdds));
             }
@@ -2874,14 +2924,17 @@ impl Ends<'_> {
             Some(direction) => {
                 next_face_along(solid, &self.plane, self.regions, direction, side.reversed())
             }
+
             None => next_face(solid, &self.plane, self.regions, side.reversed()),
         };
 
         let found = match reached {
             Ok(found) => found,
+
             Err(ReachError::Curved(_) | ReachError::SeveralFaces(_)) => {
                 return self.stop_at(body, side, offset);
             }
+
             Err(error) => return Err(self.next_failure(solid, body, side, &error)),
         };
         let body_name = feature_name(self.inputs, body);
@@ -2895,6 +2948,7 @@ impl Ends<'_> {
                 sketch: sketch.clone(),
                 body: body_name,
             })),
+
             _ => {
                 let face = describe_origin(
                     self.inputs.document,
@@ -3012,6 +3066,7 @@ impl Ends<'_> {
                 face: describe(*face),
             }),
             ReachError::Undecided => self.error(SolidCause::ReachUndecided { body, side }),
+
             ReachError::AlongSketch => {
                 sweep_failure(self.context, "extrusion", &SweepError::DirectionAlongSketch)
             }
@@ -3064,6 +3119,7 @@ impl Ends<'_> {
                 side,
             }));
         }
+
         if least <= LINEAR_RESOLUTION {
             return Err(self.error(SolidCause::EndCuts {
                 name: name.to_owned(),
@@ -3136,6 +3192,7 @@ impl Stopping<'_> {
                     stopped.map_err(|error| self.swept_failure(&tool, body, stop.body, error))?;
                 self.finish(body, stop.body, stop.face, stopped)?
             }
+
             StopKind::Leaves { travel, side } => {
                 stop_past_body(&tool, body, (self.plane, self.regions), travel, stop.far)
                     .map_err(|error| self.passed_failure(&tool, body, (stop.body, side), error))?
@@ -3168,6 +3225,7 @@ impl Stopping<'_> {
                 body: feature_name(self.inputs, body),
                 offset,
             }),
+
             EndMoveError::Placement(_) | EndMoveError::Boolean(_) => {
                 log::warn!(
                     "{} could not move its end by the offset: {error}",
@@ -3217,9 +3275,11 @@ impl Stopping<'_> {
             (BodyOperation::Add(target), false) if target == stop.body => {
                 return Err(unstopped(Unstopped::AddsInside));
             }
+
             (BodyOperation::Remove(target), true) if target == stop.body => {
                 return Err(unstopped(Unstopped::RemovesEntering));
             }
+
             _ => {}
         }
 
@@ -3254,6 +3314,7 @@ impl Stopping<'_> {
             StopError::Straddles => unstopped(Unstopped::Straddles),
             StopError::Enclosed => unstopped(Unstopped::Enclosed),
             StopError::PassesBeside => unstopped(Unstopped::PassesBeside),
+
             StopError::Nothing | StopError::Tessellation(_) => {
                 log::warn!(
                     "{} could not stop turning at the body it meets: {error}",
@@ -3261,6 +3322,7 @@ impl Stopping<'_> {
                 );
                 unstopped(Unstopped::Unbuilt)
             }
+
             StopError::Boolean(error) => boolean_failure(
                 self.context,
                 self.inputs,
@@ -3292,6 +3354,7 @@ impl Stopping<'_> {
             PassError::Missed => unpassed(Unpassed::Missed),
             PassError::PassesBeside => unpassed(Unpassed::PassesBeside),
             PassError::Unpassed => unpassed(Unpassed::EndsWithin),
+
             PassError::Tessellation(_) => {
                 log::warn!(
                     "{} could not end its turn where its profile leaves a body: {error}",
@@ -3299,6 +3362,7 @@ impl Stopping<'_> {
                 );
                 unpassed(Unpassed::Unbuilt)
             }
+
             PassError::Boolean(error) => boolean_failure(
                 self.context,
                 self.inputs,
@@ -3331,6 +3395,7 @@ impl Stopping<'_> {
                 sketch,
                 body: body_name,
             }),
+
             StopError::Nothing | StopError::Tessellation(_) => {
                 log::warn!(
                     "{} could not stop at the next faces: {error}",
@@ -3338,6 +3403,7 @@ impl Stopping<'_> {
                 );
                 self.error(SolidCause::StopUnbuilt { body: body_name })
             }
+
             StopError::Boolean(error) => boolean_failure(
                 self.context,
                 self.inputs,
@@ -3370,6 +3436,7 @@ impl Stopping<'_> {
                 sketch,
                 body: body_name,
             }),
+
             PassError::Unpassed | PassError::Tessellation(_) => {
                 log::warn!(
                     "{} could not end where its profile leaves a body: {error}",
@@ -3377,6 +3444,7 @@ impl Stopping<'_> {
                 );
                 self.error(SolidCause::PassUnbuilt { body: body_name })
             }
+
             PassError::Boolean(error) => boolean_failure(
                 self.context,
                 self.inputs,
@@ -3405,12 +3473,14 @@ impl Stopping<'_> {
                     body: body_name,
                 }));
             }
+
             (BodyOperation::Remove(target), true) if target == body_id => {
                 return Err(self.error(SolidCause::RemoveEntering {
                     sketch,
                     body: body_name,
                 }));
             }
+
             _ => {}
         }
         match face {
@@ -3441,6 +3511,7 @@ impl Stopping<'_> {
 
         others.sort();
         others.dedup();
+
         if others.is_empty() {
             return Ok(stopped);
         }
@@ -3503,6 +3574,7 @@ impl Turn<'_> {
                 reversed,
                 offset,
             } => self.up_to(target, *reversed, self.offset(offset.as_deref())?),
+
             RevolveExtent::UpToNext { reversed, offset } => {
                 let body = operation
                     .target()
@@ -3514,6 +3586,7 @@ impl Turn<'_> {
                     TurnKind::Meets,
                 )
             }
+
             RevolveExtent::UpToSurface {
                 face,
                 reversed,
@@ -3750,6 +3823,7 @@ fn angular_extent(
         | RevolveExtent::UpToNext { .. }
         | RevolveExtent::UpToSurface { .. }
         | RevolveExtent::UpToBody { .. } => Ok(AngularExtent::full()),
+
         RevolveExtent::OneSide {
             angle: value,
             reversed,
@@ -3757,9 +3831,11 @@ fn angular_extent(
             let radians = angle(value, "angle")?;
             AngularExtent::one_side(if *reversed { -radians } else { radians })
         }
+
         RevolveExtent::Symmetric { angle: value } => {
             AngularExtent::symmetric(angle(value, "angle")?)
         }
+
         RevolveExtent::TwoSides { forward, backward } => {
             let forward = angle(forward, "forward angle")?;
             let backward = angle(backward, "backward angle")?;

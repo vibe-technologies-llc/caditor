@@ -156,6 +156,7 @@ pub fn read_step_file_reporting(
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
     let imported = interruptible(cancel.interrupt(), || match String::from_utf8(bytes) {
         Ok(text) => parse_step_reporting(&text, &source, progress),
+
         Err(error) => {
             let text: String = error
                 .as_bytes()
@@ -203,6 +204,7 @@ pub(super) fn unpacked(bytes: &[u8], limit: usize) -> Result<Vec<u8>, UnpackErro
 
         at += 2 + usize::from(u16::from_le_bytes([low, high]));
     }
+
     for text in [GZIP_NAME, GZIP_COMMENT] {
         if flags & text != 0 {
             let rest = bytes.get(at..).ok_or_else(damaged)?;
@@ -214,6 +216,7 @@ pub(super) fn unpacked(bytes: &[u8], limit: usize) -> Result<Vec<u8>, UnpackErro
                 + 1;
         }
     }
+
     if flags & GZIP_HEADER_CRC != 0 {
         at += 2;
     }
@@ -342,18 +345,22 @@ fn parse_step_reporting(
                 if placed.dropped_looks > 0 && !known {
                     dropped_looks.push((copy.name, placed.dropped_looks));
                 }
+
                 imported.bodies.extend(placed.bodies);
             }
+
             None | Some(Placed::Mapped(None)) => lost.push(copy.name),
             Some(Placed::Unplaceable) if unplaceable.contains(&copy.name) => {}
             Some(Placed::Unplaceable) => unplaceable.push(copy.name),
         }
     }
+
     for name in lost {
         imported.notes.push(format!(
             "“{name}” was read but could not be stored in the model, so it was left out."
         ));
     }
+
     imported.notes.extend(
         dropped_looks
             .iter()
@@ -364,6 +371,7 @@ fn parse_step_reporting(
             .iter()
             .map(|name| Misplacement::CopyUnplaceable.note(name)),
     );
+
     if imported.bodies.is_empty() {
         return Err(ImportError::NothingStorable);
     }
@@ -504,6 +512,7 @@ fn stored_face_positions<S: std::borrow::Borrow<Solid>>(
         if faces.len() != stored.borrow().faces().count() {
             continue;
         }
+
         for (position, face) in faces.iter().enumerate() {
             stored_at.insert(*face, (lump, position));
         }
@@ -647,6 +656,7 @@ pub fn bodies_transaction(
                 },
             });
         }
+
         if let Some(group) = body.group.as_deref().and_then(imported_group) {
             builder.edit(Edit::SetFeatureGroup {
                 id,

@@ -85,6 +85,7 @@ fn faces_row(ui: &mut Ui, row: &FacesRow<'_>, cache: &mut RowCache, actions: &mu
         } else {
             ui.label(&listed.summary);
         }
+
         for (index, text) in listed.rows.iter().enumerate() {
             let text = widgets::muted(text, ui);
             let row = widgets::removable_row_hovered(ui, text, "Leave this face out");
@@ -100,6 +101,7 @@ fn faces_row(ui: &mut Ui, row: &FacesRow<'_>, cache: &mut RowCache, actions: &mu
                     })
                     .unwrap_or_default();
             }
+
             if row.removed {
                 let mut changed = emboss.clone();
 
@@ -113,6 +115,7 @@ fn faces_row(ui: &mut Ui, row: &FacesRow<'_>, cache: &mut RowCache, actions: &mu
 
         let prompt = match emboss.regions {
             RegionChoice::All => "Click faces in the view to emboss them or leave them out again.",
+
             RegionChoice::Chosen(_) => {
                 "Click faces or regions in the view to include or leave them out again."
             }
@@ -128,15 +131,19 @@ fn faces_row(ui: &mut Ui, row: &FacesRow<'_>, cache: &mut RowCache, actions: &mu
                 if let Some(transaction) = emboss_tools::with_selected_faces(model, id, selection) {
                     actions.push(Action::Apply(transaction));
                 }
+
                 actions.push(Action::Editing(EditingCommand::OpenSolid(id)));
             }
+
             Some(ListChoosing::Stop) => actions.push(Action::Editing(EditingCommand::CloseSolid)),
             None => {}
         }
     });
+
     if !previewed.is_empty() {
         cache.preview(previewed);
     }
+
     ui.end_row();
 }
 
@@ -193,13 +200,16 @@ fn sketch_row(ui: &mut Ui, row: &FacesRow<'_>, actions: &mut Vec<Action>) {
         .inner;
 
     ui.end_row();
+
     if let Some(action) = chosen {
         actions.push(action);
         feature_fields::stop_picking_if_for(ui.ctx(), (id, Slot::EmbossSketch), actions);
     }
+
     if edit_sketch && let Some(sketch) = editable {
         actions.push(Action::Editing(EditingCommand::Enter(sketch)));
     }
+
     ui.label("");
 
     let picker = Picker {
@@ -257,11 +267,14 @@ fn regions_row(ui: &mut Ui, row: &FacesRow<'_>, actions: &mut Vec<Action>) {
                     emboss_tools::with_regions(emboss, RegionChoice::All),
                 ));
             }
+
             Some(_) => {
                 change = Some(emboss_tools::choose_every_region(model, id));
             }
+
             None => {}
         }
+
         ui.horizontal(|ui| {
             if !all {
                 let chosen = format!("{} chosen", count(chosen_count, "region", "regions"));
@@ -273,6 +286,7 @@ fn regions_row(ui: &mut Ui, row: &FacesRow<'_>, actions: &mut Vec<Action>) {
                     icons::command(Command::SelectAllRegions),
                     SELECT_ALL_REGIONS,
                 );
+
                 if ui
                     .add(every)
                     .on_hover_text(SELECT_ALL_REGIONS_HOVER)
@@ -284,12 +298,14 @@ fn regions_row(ui: &mut Ui, row: &FacesRow<'_>, actions: &mut Vec<Action>) {
                     ));
                 }
             }
+
             if chosen_count > 0 {
                 let clear = widgets::small_button(
                     ui,
                     icons::command(Command::ClearChosenRegions),
                     CLEAR_REGIONS,
                 );
+
                 if ui.add(clear).on_hover_text(CLEAR_REGIONS_HOVER).clicked() {
                     actions.push(feature_fields::applied(
                         &feature.name,
@@ -298,6 +314,7 @@ fn regions_row(ui: &mut Ui, row: &FacesRow<'_>, actions: &mut Vec<Action>) {
                 }
             }
         });
+
         if !all && !opened {
             let chosen = feature_fields::list_in_view(
                 ui,
@@ -305,12 +322,14 @@ fn regions_row(ui: &mut Ui, row: &FacesRow<'_>, actions: &mut Vec<Action>) {
                 "Click regions in the view to include or leave them out.",
                 "Show the regions of the sketch so you can click them",
             );
+
             if matches!(chosen, Some(ListChoosing::Start)) {
                 actions.push(Action::Editing(EditingCommand::OpenSolid(id)));
             }
         }
     });
     ui.end_row();
+
     if let Some(change) = change {
         actions.push(feature_fields::applied(&feature.name, change));
     }

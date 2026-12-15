@@ -69,9 +69,11 @@ impl GearKind {
     pub fn about(self) -> &'static str {
         match self {
             Self::Gear => "One involute spur gear",
+
             Self::Pair => {
                 "Two meshing gears at the right centre distance; the second follows the first"
             }
+
             Self::Sprocket => "A sprocket for ISO 606 roller chain",
             Self::Meshing => "A gear meshing with another, following its values",
         }
@@ -171,22 +173,28 @@ impl GearField {
             Self::Teeth => "A whole number of teeth",
             Self::PairTeeth => "The second gear's whole number of teeth",
             Self::PressureAngle => "The angle the teeth push along, usually 20°",
+
             Self::ProfileShift => {
                 "How far the teeth move out, in modules: positive to avoid undercut on few teeth; \
                  the second gear of a pair takes the opposite"
             }
+
             Self::RootFillet => "The radius rounding the root of each gap; 0 for a sharp root",
+
             Self::Backlash => {
                 "The play between meshing teeth along the pitch circle: each gear's teeth are \
                  thinned by half of it, so two gears made with it mesh with that much play; empty \
                  or 0 for none"
             }
+
             Self::Bore => "The diameter of the hole in the middle; empty or 0 for none",
             Self::PairBore => "The diameter of the second gear's hole; empty or 0 for none",
+
             Self::Turn => {
                 "How far the whole gear turns about its centre; at 0° a tooth points along the \
                  sketch's horizontal axis"
             }
+
             Self::Direction => {
                 "Where the second gear's centre lies from the first's, as an angle from the \
                  sketch's horizontal axis; at 0° it is to the right"
@@ -219,6 +227,7 @@ impl GearField {
             Self::Module | Self::RootFillet | Self::Backlash | Self::Bore | Self::PairBore => {
                 LENGTH
             }
+
             Self::PressureAngle | Self::Turn | Self::Direction => ANGLE,
             Self::Teeth | Self::PairTeeth | Self::ProfileShift => PLAIN,
         }
@@ -392,10 +401,12 @@ impl Part {
     pub fn wheels(&self, at: Point2) -> Result<Vec<Wheel>, GearError> {
         match self {
             Self::Gear(spur) => Ok(vec![Wheel::Gear(spur.outline(at)?)]),
+
             Self::Pair(pair) => {
                 let [driver, partner] = pair.outlines(at)?;
                 Ok(vec![Wheel::Gear(driver), Wheel::Gear(partner)])
             }
+
             Self::Sprocket(sprocket) => Ok(vec![Wheel::Sprocket(sprocket.outline(at)?)]),
         }
     }
@@ -408,6 +419,7 @@ impl Part {
                     .add_stored_gear(centre, spur.stored.clone())
                     .map(|_| ())
             }
+
             Self::Pair(pair) => sketch
                 .add_stored_pair(
                     centre,
@@ -416,6 +428,7 @@ impl Part {
                     &pair.placing,
                 )
                 .map(|_| ()),
+
             Self::Sprocket(sprocket) => {
                 sprocket.values.check()?;
                 sketch
@@ -575,6 +588,7 @@ impl GearSettings {
         let held = sketch
             .zip(self.editing)
             .and_then(|(sketch, gear)| sketch.gear(gear));
+
         if let Some(gear) = held {
             self.set_kind(kind_of(gear));
         }
@@ -634,10 +648,13 @@ impl GearSettings {
                 *text = stored(field, expression);
             }
         }
+
         self.kind = kind_of(gear);
+
         if let Some(chain) = gear.chain {
             self.chain = chain;
         }
+
         self.loaded = Some(editing);
         self.evaluated = None;
     }
@@ -653,6 +670,7 @@ impl GearSettings {
                     *text = units.show(Quantity::length(millimetres));
                 }
             }
+
             self.unit_seeded = true;
         }
 
@@ -667,6 +685,7 @@ impl GearSettings {
                         *slot = Some(value);
                     }
                 }
+
                 Err(problem) => problems.push((*field, problem)),
             }
         }
@@ -733,6 +752,7 @@ impl GearSettings {
 
         let part = match problems.first() {
             Some((field, _)) => Err(PartProblem::MendFirst { field: *field }),
+
             None => {
                 let part = match kind {
                     GearKind::Gear => Ok(Part::Gear(Box::new(spur()))),
@@ -752,6 +772,7 @@ impl GearSettings {
                             held(GearField::Turn).expression,
                         ),
                     }))),
+
                     GearKind::Meshing => {
                         self.driver_of_editing(model, sketch).map(|(id, driver)| {
                             let mut pair = pair_around(driver);
@@ -1004,6 +1025,7 @@ impl Gearing {
 
     pub fn leave(&mut self) {
         self.hover = None;
+
         if self.highlight.is_none() && self.editing.is_none() {
             self.shown = None;
         }
@@ -1028,6 +1050,7 @@ impl Gearing {
 
         let fresh =
             matches!(&self.shown, Some((shown, drawn, _)) if *shown == aim && drawn == part);
+
         if !fresh {
             let wheels = part.wheels(aim.at()).map_err(PartProblem::Unbuildable);
 
@@ -1090,6 +1113,7 @@ impl Gearing {
         if let Some(gear) = self.editing {
             return Some(format!("Editing {}", sketch.entity_label(gear)));
         }
+
         if let Some(Err(problem)) = part {
             return Some(problem.to_string());
         }
@@ -1103,6 +1127,7 @@ impl Gearing {
                     .unwrap_or_default();
                 format!("{}{place}", part.description(unit, wheels))
             }
+
             Err(problem) => problem.to_string(),
         })
     }
@@ -1142,9 +1167,11 @@ impl Gearing {
             return match part {
                 Some(Ok(Part::Gear(spur))) => update(model, feature, gear, spur).into(),
                 Some(Ok(Part::Pair(pair))) => update_meshing(model, feature, gear, pair).into(),
+
                 Some(Ok(Part::Sprocket(sprocket))) => {
                     update_sprocket(model, feature, gear, sprocket).into()
                 }
+
                 None => Outcome::Refused(GearingError::NotRead.into()),
                 Some(Err(source)) => Outcome::Refused(
                     GearingError::Unusable {

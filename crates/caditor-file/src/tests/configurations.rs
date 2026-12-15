@@ -10,6 +10,7 @@ pub(super) fn configured_model() -> (Document, Transaction, Transaction) {
     let (add, small) = editor.document().adding_configuration(Some("Short"));
 
     editor.apply(add).unwrap();
+
     for value in [
         ConfiguredValue::Parameter(depth),
         ConfiguredValue::Suppressed(base),

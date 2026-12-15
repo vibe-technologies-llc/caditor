@@ -51,6 +51,7 @@ fn top_faces(solid: &Solid) -> Vec<FaceReference> {
                 plane.frame().normal() * face.sense().sign() == Vector3::Z
                     && plane.frame().origin().z > 0.0
             }
+
             _ => false,
         })
         .map(|(id, _)| FaceReference::capture(solid, id).unwrap())
@@ -167,6 +168,7 @@ fn a_plane_splits_the_top_face_and_its_pieces_survive_an_upstream_edit() {
     assert_eq!(evaluation.failed_count(), 0);
 
     let taller = evaluation.body(model.base).unwrap();
+
     for piece in &pieces {
         let found = piece.resolve(taller).unwrap();
 
@@ -561,6 +563,7 @@ fn label(sketch: &mut Sketch) {
         Point2::new(22.0, 5.0),
         Point2::new(10.0, 5.0),
     ];
+
     for index in 0..4 {
         sketch.add_line(corners[index], corners[(index + 1) % 4]);
     }

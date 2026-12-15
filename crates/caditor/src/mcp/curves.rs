@@ -190,9 +190,11 @@ pub fn helix_built(
     if let Some(choice) = &asked.axis {
         helix.axis = places::axis(session.document(), session.evaluation(), choice)?;
     }
+
     if let Some(reversed) = asked.reversed {
         helix.reversed = reversed;
     }
+
     if let Some(flat) = asked.flat {
         helix.kind = if flat {
             HelixKind::FlatSpiral
@@ -211,13 +213,16 @@ pub fn helix_built(
     if let Some(diameter) = diameter {
         helix.diameter = diameter;
     }
+
     if let Some(taper) = taper {
         helix.taper = taper;
     }
+
     if let Some(start) = start {
         helix.start = start;
         helix.start_point = None;
     }
+
     if let Some(choice) = &asked.start_point {
         helix.start_point = Some(places::point(
             session.document(),
@@ -225,6 +230,7 @@ pub fn helix_built(
             choice,
         )?);
     }
+
     helix.length = coil_length(&helix.length, (turns, pitch, reach))?;
     helix.ends = closed_ends(
         &helix,
@@ -236,9 +242,11 @@ pub fn helix_built(
     let other_laws = asked.progressive == Some(true) || final_pitch_given;
 
     helix.pitch_table = tabled(&helix, table, other_laws)?;
+
     if !helix.pitch_table.is_empty() {
         helix.final_pitch = None;
     }
+
     if let Some(clockwise) = asked.clockwise {
         helix.turning = if clockwise {
             CoilTurning::Clockwise
@@ -302,9 +310,11 @@ fn closed_ends(
             Ok(None)
         };
     }
+
     if !sized && closed.is_none() {
         return Ok(helix.ends.clone().filter(|_| !helix.is_flat()));
     }
+
     if helix.is_flat() {
         return Err(CurveToolError::FlatEnds);
     }
@@ -329,6 +339,7 @@ fn progression(
             Ok(None)
         };
     }
+
     if last.is_none() && progressive.is_none() {
         return Ok(helix.final_pitch.clone());
     }
@@ -383,14 +394,17 @@ pub fn curve_pattern_built(
     if let Some(copies) = copies {
         curve.count = copies;
     }
+
     if let Some(spacing) = spacing {
         curve.spacing = spacing;
     }
+
     curve.measured = match (asked.spread, asked.spacing.is_some()) {
         (Some(true), _) => CurveSpacing::Spread,
         (Some(false), _) | (None, true) => CurveSpacing::Distance,
         (None, false) => curve.measured,
     };
+
     if let Some(follow) = asked.follow {
         curve.orientation = if follow {
             CopyOrientation::Following
@@ -398,6 +412,7 @@ pub fn curve_pattern_built(
             CopyOrientation::Kept
         };
     }
+
     if let Some(reversed) = asked.reversed {
         curve.reversed = reversed;
     }
@@ -423,6 +438,7 @@ fn curve_path_of(
     let document = session.document();
     let sketch = match (asked.sketch.as_ref(), asked.edges.as_ref(), kept) {
         (Some(_), Some(_), _) => return Err(CurveToolError::SketchAndEdges.into()),
+
         (None, Some(along), _) => {
             if along.edges.is_empty() {
                 return Err(CurveToolError::NoPathEdges.into());
@@ -435,6 +451,7 @@ fn curve_path_of(
                 edges: edge_references(session, body, &along.edges)?,
             });
         }
+
         (None, None, Some(kept @ CurvePatternPath::Edges { .. })) => return Ok(kept.clone()),
         (Some(named), None, _) => Some(named),
         (None, None, Some(CurvePatternPath::Sketch(_)) | None) => None,

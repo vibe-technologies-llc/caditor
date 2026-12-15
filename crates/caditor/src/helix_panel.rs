@@ -57,15 +57,19 @@ const PICK_HOVER: &str = "Wind around the selected axis, straight edge, round fa
 fn sizing_hover(kind: HelixKind, sizing: CoilSizing) -> &'static str {
     match (kind, sizing) {
         (_, CoilSizing::TurnsAndPitch) => "Type how many turns and how far apart they are",
+
         (HelixKind::Helix, CoilSizing::HeightAndTurns) => {
             "Type how high the helix rises and how many turns it makes"
         }
+
         (HelixKind::Helix, CoilSizing::HeightAndPitch) => {
             "Type how high the helix rises and how far apart its turns are"
         }
+
         (HelixKind::FlatSpiral, CoilSizing::HeightAndTurns) => {
             "Type how wide the spiral reaches and how many turns it makes"
         }
+
         (HelixKind::FlatSpiral, CoilSizing::HeightAndPitch) => {
             "Type how wide the spiral reaches and how far apart its turns are"
         }
@@ -83,6 +87,7 @@ fn sizing_name(kind: HelixKind, sizing: CoilSizing) -> &'static str {
 fn kind_hover(kind: HelixKind) -> &'static str {
     match kind {
         HelixKind::Helix => "Wind along the axis, rising a pitch each turn",
+
         HelixKind::FlatSpiral => {
             "Wind outward in the plane square to the axis, growing a pitch each turn, like a \
              clock spring"
@@ -142,6 +147,7 @@ impl Panel<'_> {
 
         feature_fields::axis_row(ui, model, row, Some(&listed), &mut actions);
         self.actions.extend(actions);
+
         if let Some(reversed) =
             feature_fields::reverse_row(ui, feature_fields::REVERSE_DIRECTION, helix.reversed)
         {
@@ -206,6 +212,7 @@ impl Panel<'_> {
         let chosen = feature_fields::segmented_row(ui, SIZED_BY, &self.feature.name, segments);
 
         self.actions.extend(chosen);
+
         for (index, (caption, key, expression)) in coil_panel::length_fields(&self.helix.length)
             .into_iter()
             .enumerate()
@@ -298,6 +305,7 @@ impl Panel<'_> {
         let chosen = feature_fields::segmented_row(ui, PITCH_LAW, &self.feature.name, segments);
 
         self.actions.extend(chosen);
+
         if tabled {
             self.pitch_table_rows(ui);
             return;
@@ -323,6 +331,7 @@ impl Panel<'_> {
                 (true, format!("Row {} at turn", index + 1), &row.turns),
                 (false, format!("Row {} pitch", index + 1), &row.pitch),
             ];
+
             for (turns, caption, shown) in fields {
                 let (dimension, rule) = if turns {
                     (Dimension::NONE, Rule::AboveZero)
@@ -355,6 +364,7 @@ impl Panel<'_> {
                 self.actions.extend(drafting.into_actions(self.id()));
             }
         }
+
         ui.label("");
 
         let mut change = None;
@@ -373,6 +383,7 @@ impl Panel<'_> {
             let remove = widgets::small_button(ui, icons::SUBTRACT, REMOVE_PITCH_ROW);
             let fewer = (helix.pitch_table.len() > 1)
                 .then(|| helix_tools::with_last_pitch_row_removed(&helix));
+
             if ui
                 .add_enabled(fewer.is_some(), remove)
                 .on_disabled_hover_text("A table keeps at least one row")
@@ -383,6 +394,7 @@ impl Panel<'_> {
             }
         });
         ui.end_row();
+
         if let Some(change) = change {
             self.actions
                 .push(feature_fields::applied(&self.feature.name, change));
@@ -481,6 +493,7 @@ impl Panel<'_> {
         );
 
         self.actions.extend(actions);
+
         if removed {
             self.apply(helix_tools::with_start_point(helix, None));
         }
@@ -488,6 +501,7 @@ impl Panel<'_> {
 
     fn start_row(&mut self, ui: &mut Ui) {
         self.start_point_row(ui);
+
         if self.helix.start_point.is_some() {
             return;
         }
@@ -549,13 +563,17 @@ pub fn show(
         panel.axis_row(ui);
         panel.sizing_rows(ui);
         panel.diameter_row(ui);
+
         if !flat {
             panel.taper_row(ui);
         }
+
         panel.pitch_law_rows(ui);
+
         if !flat {
             panel.ends_rows(ui);
         }
+
         panel.start_row(ui);
         panel.turning_row(ui);
     });

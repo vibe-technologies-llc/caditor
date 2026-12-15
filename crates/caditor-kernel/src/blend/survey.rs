@@ -339,6 +339,7 @@ fn corner_sets(solid: &Solid, sharp: &BTreeSet<EdgeId>) -> BTreeSet<Vec<EdgeId>>
     let mut sets: BTreeSet<Vec<EdgeId>> = sharp.iter().map(|edge| vec![*edge]).collect();
 
     sets.insert(sharp.iter().copied().collect());
+
     for (vertex, _) in solid.vertices() {
         let at: Vec<EdgeId> = topology
             .edges_at(vertex)
@@ -347,6 +348,7 @@ fn corner_sets(solid: &Solid, sharp: &BTreeSet<EdgeId>) -> BTreeSet<Vec<EdgeId>>
             .filter(|edge| sharp.contains(edge))
             .take(5)
             .collect();
+
         for mask in 1..(1u32 << at.len()) {
             let set: Vec<EdgeId> = at
                 .iter()
@@ -354,6 +356,7 @@ fn corner_sets(solid: &Solid, sharp: &BTreeSet<EdgeId>) -> BTreeSet<Vec<EdgeId>>
                 .filter(|(bit, _)| mask & (1 << bit) != 0)
                 .map(|(_, edge)| *edge)
                 .collect();
+
             if set.len() >= 2 {
                 sets.insert(
                     set.into_iter()

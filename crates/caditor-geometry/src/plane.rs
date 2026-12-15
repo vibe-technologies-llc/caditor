@@ -197,6 +197,7 @@ mod tests {
             .collect();
 
         assert_eq!(planes.len(), 40);
+
         for plane in planes {
             let restored = Plane::from_frame(plane.origin(), plane.normal(), plane.x_axis());
 

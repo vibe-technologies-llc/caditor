@@ -204,6 +204,7 @@ impl StrokeKind {
         match stroke {
             Stroke::Solid => Self::Solid,
             Stroke::Dashed { .. } => Self::Dashed,
+
             Stroke::DashedWhereHidden { seen_dashed, .. } => {
                 Self::DashedWhereHidden { seen_dashed }
             }
@@ -214,6 +215,7 @@ impl StrokeKind {
         match self {
             Self::Solid => Stroke::Solid,
             Self::Dashed => Stroke::Dashed { along },
+
             Self::DashedWhereHidden { seen_dashed } => {
                 Stroke::DashedWhereHidden { along, seen_dashed }
             }
@@ -292,9 +294,11 @@ impl Batch {
     pub fn shrink_to_fit(&mut self) {
         self.lines.shrink_to_fit();
         self.runs.shrink_to_fit();
+
         for run in &mut self.runs {
             run.polylines.shrink_to_fit();
         }
+
         self.markers.shrink_to_fit();
         self.fills.shrink_to_fit();
     }
@@ -473,6 +477,7 @@ impl Reflection {
     pub(crate) fn uniform(self) -> [[f32; 4]; 2] {
         match self {
             Self::Chrome => [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]],
+
             Self::Zebra { along, stripes } => {
                 let (first, second) = along.normalize_or(Vector3::Z).any_orthonormal_pair();
                 let first = first.as_vec3();

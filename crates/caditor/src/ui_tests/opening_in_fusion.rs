@@ -45,6 +45,7 @@ fn recording(opened: &Opened, outcome: fn() -> Result<(), OpenError>) -> Opener 
         if address.contains("redirect_uri=") {
             return signing_in(address);
         }
+
         opened.lock().push(address.to_owned());
         outcome()
     })

@@ -101,6 +101,7 @@ impl Course {
             Self::Circle {
                 center_at, radius, ..
             } => center_at.abs().max_element() + radius,
+
             Self::Ellipse { ellipse, .. } => {
                 ellipse.center.abs().max_element()
                     + ellipse.major_radius().max(ellipse.minor_radius)
@@ -113,6 +114,7 @@ impl Course {
             Self::Line { start, end, .. } => start.distance(end) > tolerance,
             Self::Arc { arc, .. } => arc.radius > tolerance,
             Self::Circle { radius, .. } => radius > tolerance,
+
             Self::Ellipse { ellipse, .. } => {
                 ellipse.major_radius() > tolerance && ellipse.minor_radius > tolerance
             }
@@ -126,6 +128,7 @@ impl Course {
                 let share = ((point - start).dot(span) / span.length_squared()).clamp(0.0, 1.0);
                 point.distance(start + span * share)
             }
+
             Self::Arc { arc, .. } => {
                 let turned =
                     (direction_angle(point - arc.center) - arc.start_angle).rem_euclid(TAU);
@@ -137,6 +140,7 @@ impl Course {
                         .min(point.distance(arc.point_at(arc.end_angle())))
                 }
             }
+
             Self::Circle {
                 center_at, radius, ..
             } => (point.distance(center_at) - radius).abs(),
@@ -153,15 +157,18 @@ impl Course {
                     end
                 }
             }
+
             Self::Arc { arc, .. } => {
                 let turned =
                     (direction_angle(corner - arc.center) - arc.start_angle).rem_euclid(TAU);
                 arc.point_at(arc.start_angle + middle_of_longer_part(turned, arc.sweep))
             }
+
             Self::Ellipse { ellipse, .. } => {
                 let turned = (ellipse.parameter_of(corner) - ellipse.start).rem_euclid(TAU);
                 ellipse.point_at(ellipse.start + middle_of_longer_part(turned, ellipse.sweep))
             }
+
             Self::Circle { .. } => {
                 let [one, other] = self.sides(corner, others);
                 if one.distance(corner) >= other.distance(corner) {
@@ -180,6 +187,7 @@ impl Course {
             } => (center_at, radius),
             Self::Arc { arc, .. } => (arc.center, arc.radius),
             Self::Line { start, end, .. } => return [start, end],
+
             Self::Ellipse { ellipse, .. } => {
                 return [
                     ellipse.point_at(ellipse.start),
@@ -220,6 +228,7 @@ impl Course {
                     },
                 }
             }
+
             Self::Arc { arc, ends, .. } => {
                 let turned_to = |point: Point2| {
                     (direction_angle(point - arc.center) - arc.start_angle).rem_euclid(TAU)
@@ -232,6 +241,7 @@ impl Course {
                 }
                 .change(ends)
             }
+
             Self::Ellipse { ellipse, ends, .. } => {
                 let turned_to =
                     |point: Point2| (ellipse.parameter_of(point) - ellipse.start).rem_euclid(TAU);
@@ -243,6 +253,7 @@ impl Course {
                 }
                 .change(ends)
             }
+
             Self::Circle { center_at, .. } => {
                 let Some([ahead, behind]) = neighbours(center_at, corner, others) else {
                     return Change::Opened {
@@ -284,9 +295,11 @@ impl Turning {
         if at <= slack || at >= TAU - slack {
             return Change::Kept(first);
         }
+
         if (at - sweep).abs() <= slack {
             return Change::Kept(last);
         }
+
         if at > sweep {
             return if at - sweep <= TAU - at {
                 Change::Reached {
@@ -388,14 +401,17 @@ impl Sketch {
                 outside(&one, &other, corner, &others),
                 outside(&other, &one, corner, &others),
             ],
+
             [Course::Circle { .. }, _] => {
                 let leaving = other.longer_side(corner, &others);
                 [widest(&one, corner, &others, leaving), leaving]
             }
+
             [_, Course::Circle { .. }] => {
                 let leaving = one.longer_side(corner, &others);
                 [leaving, widest(&other, corner, &others, leaving)]
             }
+
             _ => [
                 one.longer_side(corner, &others),
                 other.longer_side(corner, &others),
@@ -450,6 +466,7 @@ impl Sketch {
                 label: self.entity_label(first.curve),
             });
         }
+
         if self.is_spline(first.curve) || self.is_spline(second.curve) {
             return self.spliced_plan(picks);
         }
@@ -508,9 +525,11 @@ impl Sketch {
                 self.check_free_end(curve, end).map_err(FilletError::Held)?;
                 Ok(change)
             }
+
             Change::Reached { nearer, other } => {
                 let end = match self.check_free_end(curve, nearer) {
                     Ok(()) => nearer,
+
                     Err(held) => {
                         self.check_free_end(curve, other)
                             .map_err(|_| FilletError::Held(held))?;
@@ -519,6 +538,7 @@ impl Sketch {
                 };
                 Ok(Change::Moved { end, beyond: true })
             }
+
             Change::Kept(_) | Change::Moved { .. } | Change::Opened { .. } => Ok(change),
         }
     }
@@ -553,6 +573,7 @@ impl Sketch {
         for ((curve, course), change) in curves.into_iter().zip(courses).zip(changes) {
             self.reshape_plain(curve, *course, *change, shared, &mut far_ends)?;
         }
+
         for (far_end, curve) in far_ends {
             let other = curves
                 .into_iter()
@@ -574,6 +595,7 @@ impl Sketch {
     ) -> Result<(), SketchError> {
         match (course, change) {
             (_, Change::Kept(_)) => {}
+
             (
                 Course::Line {
                     ends: [start, end], ..
@@ -590,6 +612,7 @@ impl Sketch {
                 self.restructure(curve, line, &[], keeps_length)?;
                 self.drop_if_unused(moved)?;
             }
+
             (
                 Course::Arc {
                     center,
@@ -616,6 +639,7 @@ impl Sketch {
                 self.restructure(curve, arc, &[], keeps_sweep)?;
                 self.drop_if_unused(moved)?;
             }
+
             (
                 Course::Ellipse {
                     ends: [start, end], ..
@@ -649,6 +673,7 @@ impl Sketch {
                 self.restructure(curve, arc, &[], keeps_sweep)?;
                 self.drop_if_unused(moved)?;
             }
+
             (
                 Course::Circle { center, .. },
                 Change::Opened {
@@ -674,6 +699,7 @@ impl Sketch {
                 self.restructure(curve, arc, &[], |_| true)?;
                 far_ends.push((far_end, curve));
             }
+
             (_, Change::Moved { .. } | Change::Reached { .. } | Change::Opened { .. }) => {
                 return Err(SketchError::NoSuchEntity(curve));
             }
@@ -715,6 +741,7 @@ impl Sketch {
                 ellipse: self.ellipse(curve).ok_or_else(not_line_or_arc)?,
                 ends: [start, end],
             },
+
             Entity::Point(_) | Entity::Spline { .. } | Entity::Ellipse { .. } => {
                 return Err(not_line_or_arc());
             }
@@ -748,11 +775,13 @@ fn crossings_of(courses: &[Course; 2], tolerance: f64) -> Vec<Point2> {
                 intersect::ellipse_ellipse(&one, &other, tolerance)
             }
         }
+
         [Course::Ellipse { ellipse, .. }, other] | [other, Course::Ellipse { ellipse, .. }] => {
             other.carrier().map_or_else(Vec::new, |carrier| {
                 intersect::crossings(carrier, &Shape::Ellipse(whole(ellipse)), tolerance)
             })
         }
+
         [one, other] => match (one.carrier(), other.carrier()) {
             (Some(one), Some(other)) => centers(one, other, tolerance),
             _ => Vec::new(),

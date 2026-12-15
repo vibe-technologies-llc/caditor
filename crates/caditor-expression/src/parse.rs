@@ -277,6 +277,7 @@ fn lex(text: &str, references: References) -> Result<Vec<Token>, ParseError> {
                 '(' => TokenKind::Open,
                 ')' => TokenKind::Close,
                 ',' => TokenKind::Comma,
+
                 other => {
                     return Err(ParseError {
                         kind: ParseErrorKind::UnexpectedCharacter(other),
@@ -339,12 +340,14 @@ fn number_end(text: &str, start: usize) -> usize {
     {
         end += 1;
     }
+
     if matches!(bytes.get(end), Some(b'e' | b'E')) {
         let mut exponent = end + 1;
 
         if matches!(bytes.get(exponent), Some(b'+' | b'-')) {
             exponent += 1;
         }
+
         if bytes.get(exponent).is_some_and(u8::is_ascii_digit) {
             end = digit_run(exponent);
         }
@@ -415,6 +418,7 @@ impl BoundUnit {
             Expression::Number(value) if self.exponent == 1 => {
                 Expression::Measure(value, self.unit)
             }
+
             other => Expression::WithUnit(Box::new(other), self.unit, self.exponent),
         }
     }
@@ -478,6 +482,7 @@ impl Parser<'_> {
                 span,
             });
         }
+
         self.depth += 1;
 
         let result = parse(self);
@@ -501,6 +506,7 @@ impl Parser<'_> {
         let right = self.sum()?;
 
         deepened(left.depth(), &right, span)?;
+
         if let Some(Token {
             kind: TokenKind::Compare(_),
             span,
@@ -585,10 +591,12 @@ impl Parser<'_> {
                 let operand = self.nested(token.span.clone(), Self::unary)?;
                 bounded(Expression::Negate(Box::new(operand)), token.span)
             }
+
             TokenKind::Plus => {
                 self.advance();
                 self.nested(token.span, Self::unary)
             }
+
             _ => self.power(),
         }
     }
@@ -602,9 +610,11 @@ impl Parser<'_> {
 
         let base = match self.unit_after()? {
             None => atom,
+
             Some(bound) if self.caret().is_some() => {
                 return self.unit_power(atom, bound, start);
             }
+
             Some(bound) => {
                 let span = bound.span.clone();
                 bounded(bound.applied_to(atom), span)?
@@ -654,6 +664,7 @@ impl Parser<'_> {
                     bound.span,
                 )
             }
+
             _ => {
                 let text = |range: Range<usize>| self.text.get(range).unwrap_or_default();
                 Err(ParseError {
@@ -679,6 +690,7 @@ impl Parser<'_> {
             TokenKind::Number(value) => Ok(Expression::Number(value)),
             TokenKind::Name(ref name) => self.name(name, token.span.clone()),
             TokenKind::Reference(id) => Ok(Expression::Parameter(id)),
+
             TokenKind::Open => {
                 let inner = self.nested(token.span.clone(), Self::expression)?;
                 match self.advance() {
@@ -693,6 +705,7 @@ impl Parser<'_> {
                     }),
                 }
             }
+
             TokenKind::Plus
             | TokenKind::Minus
             | TokenKind::Star
@@ -726,6 +739,7 @@ impl Parser<'_> {
                     span,
                 });
             }
+
             return match spelled_unit(&name) {
                 Some(unit) if !known && is_imperial(unit) => Err(imperial(name, span)),
                 Some(unit) if !known => Err(ParseError {
@@ -742,6 +756,7 @@ impl Parser<'_> {
         if is_imperial(unit) {
             return Err(imperial(name, span));
         }
+
         self.advance();
         Ok(Some(BoundUnit {
             unit,
@@ -762,9 +777,11 @@ impl Parser<'_> {
 
             return self.call(function, span.clone());
         }
+
         if let Some(constant) = Constant::from_name(name) {
             return Ok(Expression::Constant(constant));
         }
+
         if let Some((unit, _)) = unit_with_power(name) {
             return Err(if is_imperial(unit) {
                 imperial(name.to_owned(), span.clone())
@@ -772,9 +789,11 @@ impl Parser<'_> {
                 error(ParseErrorKind::UnitWithoutNumber(unit))
             });
         }
+
         if let Some(function) = Function::from_name(name) {
             return Err(error(ParseErrorKind::MissingArguments(function)));
         }
+
         if let Some(id) = (self.resolve)(name) {
             return Ok(Expression::Parameter(id));
         }
@@ -809,6 +828,7 @@ impl Parser<'_> {
                         ..
                     }) => break,
                     Some(other) => return Err(self.unexpected(other, SEPARATOR)),
+
                     None => {
                         return Err(ParseError {
                             kind: ParseErrorKind::UnclosedParenthesis,

@@ -135,6 +135,7 @@ impl Occlusion {
                 let position = mesh.vertices().get(vertex as usize)?.position;
                 projected.get(position as usize).copied().flatten()
             };
+
             for triangle in mesh.triangles() {
                 if let [Some(a), Some(b), Some(c)] = triangle.map(corner) {
                     occlusion.fill([a, b, c]);
@@ -146,6 +147,7 @@ impl Occlusion {
 
     fn fill(&mut self, corners: [(Vector2, f64); 3]) {
         let depths = corners.map(|(_, depth)| depth);
+
         for (index, weights) in self.grid.cells_inside(corners.map(|(at, _)| at)) {
             if let Some(nearest) = self.depths.get_mut(index) {
                 *nearest = nearest.min(depth_at(depths, weights));
@@ -191,6 +193,7 @@ impl Occlusion {
             covered = true;
 
             let nearest = self.depths.get(index).copied().unwrap_or(f64::INFINITY);
+
             if depth_at(depths, weights) <= nearest + slack {
                 return Some(true);
             }
@@ -211,9 +214,11 @@ impl Catch {
     pub fn of(filter: SelectionFilter, faces_pick: bool) -> Self {
         match filter {
             SelectionFilter::Everything if !faces_pick => Self::Edges,
+
             SelectionFilter::Everything | SelectionFilter::Bodies | SelectionFilter::Faces => {
                 Self::Faces
             }
+
             SelectionFilter::Edges => Self::Edges,
             SelectionFilter::Vertices => Self::Vertices,
             SelectionFilter::SketchGeometry => Self::SketchGeometry,
@@ -324,6 +329,7 @@ fn samples<S: Fn(Point3) -> Option<Seen>>(
 
         sampled.extend((0..steps).map(|step| from.lerp(to, step as f64 / steps as f64)));
     }
+
     sampled.extend(last);
     sampled
 }
@@ -368,6 +374,7 @@ fn polyline_caught<S: Fn(Point3) -> Option<Seen>>(
                     .flatten()
                     .all(|point| area.contains(*point))
         }
+
         BoxMode::Crossing => {
             projected.windows(2).any(|pair| match pair {
                 [Some(from), Some(to)] => area.crosses(*from, *to),
@@ -431,6 +438,7 @@ fn faces_within<S: Fn(Point3) -> Option<Seen>>(
                         ([Some(a), Some(b), Some(c)], [Some(x), Some(y), Some(z)]) => {
                             Some(([a, b, c], [x, y, z]))
                         }
+
                         _ => None,
                     },
                 )
@@ -446,6 +454,7 @@ fn faces_within<S: Fn(Point3) -> Option<Seen>>(
                             .all(|point| area.contains(*point))
                         && facing_in_space.iter().any(|(_, corners)| seen(corners))
                 }
+
                 BoxMode::Crossing => facing_in_space.iter().any(|([a, b, c], corners)| {
                     (area.crosses(*a, *b)
                         || area.crosses(*b, *c)

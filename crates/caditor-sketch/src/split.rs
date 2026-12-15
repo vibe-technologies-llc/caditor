@@ -44,6 +44,7 @@ impl Sketch {
 
         let at = match self.entity(point) {
             Some(Entity::Point(at)) => *at,
+
             _ => {
                 return Err(SplitError::NotAPoint {
                     entity: point,
@@ -73,6 +74,7 @@ impl Sketch {
                 let reach = (at - start).dot(direction);
                 distance <= tolerance && reach > tolerance && reach < length - tolerance
             }
+
             Entity::Arc { .. } => {
                 let arc = self.arc(curve).ok_or_else(not_splittable)?;
                 let off = (at.distance(arc.center) - arc.radius).abs();
@@ -84,6 +86,7 @@ impl Sketch {
                 };
                 off <= tolerance && turned > slack && turned < arc.sweep - slack
             }
+
             Entity::EllipticalArc { .. } => {
                 let ellipse = self.ellipse(curve).ok_or_else(not_splittable)?;
                 let reach = ellipse.major_radius().max(ellipse.minor_radius);
@@ -92,6 +95,7 @@ impl Sketch {
                 let slack = if reach > 0.0 { tolerance / reach } else { 0.0 };
                 off <= tolerance && turned > slack && turned < ellipse.sweep - slack
             }
+
             Entity::Spline { kind, .. } => {
                 if kind.is_closed() {
                     return Err(SplitError::ClosedSpline {
@@ -102,6 +106,7 @@ impl Sketch {
                 self.spline_split_is_inside(curve, at, tolerance)
                     .map_err(SplitError::Edit)?
             }
+
             Entity::Point(_) | Entity::Circle { .. } | Entity::Ellipse { .. } => {
                 return Err(not_splittable());
             }
@@ -181,6 +186,7 @@ impl Sketch {
 
                 self.move_constraints(moved, curve, piece)?;
                 self.settle_midpoints(&[piece], far_midpoints)?;
+
                 if directions.is_empty() {
                     self.add_constraint(Constraint::Collinear(curve, piece))?;
                 } else {
@@ -188,11 +194,13 @@ impl Sketch {
                         self.add_constraint(direction.with_entity_replaced(curve, piece))?;
                     }
                 }
+
                 if at_middle {
                     self.add_constraint(Constraint::Equal(curve, piece))?;
                 }
                 Ok(piece)
             }
+
             Entity::Arc { center, start, end } => {
                 let moved = self.far_constraints(curve, start, end);
                 let moved_ids: Vec<ConstraintId> = moved.iter().map(|(id, _)| *id).collect();
@@ -219,6 +227,7 @@ impl Sketch {
                 self.settle_midpoints(&[piece], far_midpoints)?;
                 Ok(piece)
             }
+
             Entity::EllipticalArc {
                 center,
                 major,
@@ -255,12 +264,15 @@ impl Sketch {
                 )?;
 
                 self.move_constraints(moved, curve, piece)?;
+
                 if on_axis {
                     self.add_constraint(Constraint::Equal(curve, piece))?;
                 }
                 Ok(piece)
             }
+
             Entity::Spline { .. } => self.split_spline(curve, point),
+
             Entity::Point(_) | Entity::Circle { .. } | Entity::Ellipse { .. } => {
                 Err(SketchError::WrongKind {
                     entity: curve,

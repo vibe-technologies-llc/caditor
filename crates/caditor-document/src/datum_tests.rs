@@ -145,6 +145,7 @@ fn top_face(solid: &Solid) -> FaceReference {
                 close(plane.frame().normal() * face.sense().sign(), Vector3::Z)
                     && plane.frame().origin().z > 0.0
             }
+
             _ => false,
         })
         .unwrap();
@@ -603,6 +604,7 @@ fn restoring_an_earlier_version_brings_back_datums_attached_sketches_and_imports
             ))
             .unwrap();
     }
+
     set(&mut document, height, "9 mm");
 
     let later = document.clone();

@@ -192,6 +192,7 @@ impl PendingExport {
 impl DrawingsTool {
     pub fn toggle(&mut self) {
         self.open = !self.open;
+
         if !self.open {
             self.forget();
         }
@@ -217,9 +218,11 @@ impl DrawingsTool {
         if shown == self.sheet_in_view() {
             return;
         }
+
         self.open = true;
         self.in_view = shown;
         self.canvas.reset();
+
         if shown {
             self.canvas.focus();
         }
@@ -240,6 +243,7 @@ impl DrawingsTool {
         if !self.open {
             self.show_sheet_in_view(true);
         }
+
         self.open = true;
         self.canvas.start_tool(started);
     }
@@ -275,6 +279,7 @@ impl DrawingsTool {
             self.canvas.reset();
             self.renaming = None;
         }
+
         if self
             .note_editing
             .as_ref()
@@ -283,6 +288,7 @@ impl DrawingsTool {
             self.note_editing = None;
             self.note_focus_pending = false;
         }
+
         self.revisions.refresh(drawing);
         self.sheet = self.views.refresh(model, drawing);
 
@@ -411,6 +417,7 @@ pub fn new_drawing(
             tool.chosen = Some(id);
             tool.canvas.reset();
         }
+
         Err(error) => actions.push(Action::Inform(Notice::failure(format!(
             "No drawing was made: {error}."
         )))),
@@ -448,26 +455,33 @@ pub fn commands(
     if commands.invoke(Command::ExportDrawingSheet, &exportable) {
         tool.hold_export(model.document());
     }
+
     if commands.invoke(Command::SheetInView, &exportable) {
         let shown = !tool.sheet_in_view();
 
         tool.show_sheet_in_view(shown);
     }
+
     if commands.invoke(Command::DrawingDimension, &exportable) {
         tool.start_tool(SheetTool::dimension());
     }
+
     if commands.invoke(Command::DrawingNote, &exportable) {
         tool.start_tool(SheetTool::note());
     }
+
     if commands.invoke(Command::DrawingCentreMark, &exportable) {
         tool.start_tool(SheetTool::Centre);
     }
+
     if commands.invoke(Command::DrawingCallout, &exportable) {
         tool.start_tool(SheetTool::callout());
     }
+
     if commands.invoke(Command::DrawingBaseline, &exportable) {
         tool.start_tool(SheetTool::set(DimensionSetKind::Baseline));
     }
+
     if commands.invoke(Command::DrawingOrdinate, &exportable) {
         tool.start_tool(SheetTool::set(DimensionSetKind::Ordinate));
     }
@@ -492,9 +506,11 @@ pub fn commands(
 
     let croppable = markable.and_then(|()| match (drawing, picked) {
         (Some(_), Some(view)) if !view.is_croppable() => Err(SheetRefusal::DetailNotCropped),
+
         (Some(drawing), Some(view)) if drawing.crop(view).is_some() => {
             Err(SheetRefusal::AlreadyCropped)
         }
+
         _ => Ok(()),
     });
 
@@ -508,6 +524,7 @@ pub fn commands(
         (Some(drawing), Some(view)) if drawing.crop(view).is_none() => {
             Err(SheetRefusal::NotCropped)
         }
+
         _ => Ok(()),
     });
 
@@ -524,9 +541,11 @@ pub fn export_when_ready(model: &Model, tool: &mut DrawingsTool, actions: &mut V
     };
     let job = match model.document().drawing(pending.drawing) {
         None => Err(SheetRefusal::NoDrawing),
+
         Some(drawing) if tool.sheet.drawing == Some(drawing.id) => {
             job_of(model, drawing, &tool.sheet)
         }
+
         Some(drawing) => job_of(model, drawing, &pending.sheet),
     };
 
@@ -535,7 +554,9 @@ pub fn export_when_ready(model: &Model, tool: &mut DrawingsTool, actions: &mut V
             tool.export_pending = None;
             actions.push(Action::File(FileCommand::ExportSheet(Box::new(job))));
         }
+
         Err(SheetRefusal::Working) => {}
+
         Err(refusal) => {
             tool.export_pending = None;
             actions.push(Action::Inform(Notice::failure(format!("{refusal}."))));
@@ -587,6 +608,7 @@ fn renaming_row(
         field::select_all(ui.ctx(), field_id, name);
         ui.memory_mut(|memory| memory.request_focus(field_id));
     }
+
     ui.horizontal(|ui| {
         let field = widgets::text_field(ui, |ui| {
             ui.add(
@@ -603,10 +625,12 @@ fn renaming_row(
         done = widgets::icon_button(ui, icons::DONE, "Rename the drawing").clicked() || enter;
         cancelled |= widgets::icon_button(ui, icons::CLOSE, "Keep the name (Esc)").clicked();
     });
+
     if cancelled {
         tool.renaming = None;
         return;
     }
+
     if done && let Some(name) = tool.renaming.clone() {
         let renamed = model
             .document()
@@ -617,6 +641,7 @@ fn renaming_row(
                 tool.renaming = None;
                 actions.push(Action::Apply(transaction));
             }
+
             Err(error) => {
                 tool.rename_focus_pending = true;
                 actions.push(Action::Inform(Notice::failure(format!(
@@ -660,6 +685,7 @@ fn settings(ui: &mut Ui, model: &Model, drawing: &Drawing, actions: &mut Vec<Act
                         }
                     }
                 });
+
             if let Some(size) = chosen {
                 change(
                     model,
@@ -679,6 +705,7 @@ fn settings(ui: &mut Ui, model: &Model, drawing: &Drawing, actions: &mut Vec<Act
                 .iter()
                 .position(|orientation| *orientation == drawing.orientation)
                 .unwrap_or_default();
+
             if let Some(orientation) = widgets::segmented(ui, &choices, selected)
                 .and_then(|index| SheetOrientation::ALL.get(index).copied())
             {
@@ -705,6 +732,7 @@ fn settings(ui: &mut Ui, model: &Model, drawing: &Drawing, actions: &mut Vec<Act
                 .iter()
                 .position(|projection| *projection == drawing.projection)
                 .unwrap_or_default();
+
             if let Some(projection) = widgets::segmented(ui, &choices, selected)
                 .and_then(|index| Projection::ALL.get(index).copied())
             {
@@ -728,8 +756,10 @@ fn settings(ui: &mut Ui, model: &Model, drawing: &Drawing, actions: &mut Vec<Act
                     {
                         chosen = Some(DrawingScale::Fit);
                     }
+
                     for ratio in ScaleRatio::PREFERRED {
                         let scale = DrawingScale::Ratio(ratio);
+
                         if widgets::menu_option(ui, drawing.scale == scale, &ratio.label())
                             .clicked()
                         {
@@ -737,6 +767,7 @@ fn settings(ui: &mut Ui, model: &Model, drawing: &Drawing, actions: &mut Vec<Act
                         }
                     }
                 });
+
             if let Some(scale) = chosen {
                 change(
                     model,
@@ -753,6 +784,7 @@ fn settings(ui: &mut Ui, model: &Model, drawing: &Drawing, actions: &mut Vec<Act
     ui.horizontal_wrapped(|ui| {
         for view in StandardView::ALL {
             let mut shown = drawing.views.contains(&view);
+
             if widgets::checkbox(ui, &mut shown, view.name()).changed() {
                 change(
                     model,
@@ -772,6 +804,7 @@ fn settings(ui: &mut Ui, model: &Model, drawing: &Drawing, actions: &mut Vec<Act
     });
 
     let mut hidden = drawing.hidden_lines;
+
     if widgets::checkbox(ui, &mut hidden, HIDDEN_LINES)
         .on_hover_text("Draw edges behind the bodies dashed")
         .changed()
@@ -882,6 +915,7 @@ pub fn expression_row(
 
     field.response.on_hover_text(hover);
     ui.end_row();
+
     if let Some(error) = field.error {
         widgets::error_row(ui, &error);
     } else if let Some(problem) = problem {
@@ -917,11 +951,13 @@ fn section_parent_row(
     .show(ui, |ui| {
         for view in StandardView::SECTIONED {
             let label = format!("{} view", view.name());
+
             if widgets::menu_option(ui, view == section.parent, &label).clicked() {
                 chosen = Some(view);
             }
         }
     });
+
     if let Some(parent) = chosen {
         let moved = SectionView {
             parent,
@@ -971,6 +1007,7 @@ fn section_plane_row(
             "Cut along one of the model's datum planes seen as a line in this view",
         ));
     }
+
     if section.plane.face().is_some() {
         choices.push((
             section.plane.name(),
@@ -1037,6 +1074,7 @@ fn section_datum_row(
             }
         }
     });
+
     if let Some(chosen) = chosen {
         edit("Change section datum plane", actions, &|section| {
             section.plane = SectionPlane::Datum(chosen);
@@ -1138,6 +1176,7 @@ fn half_rows(
             _ => {}
         }
     });
+
     if let AxisPlace::At(at) = half.through {
         let across = match half.axis {
             SymmetryAxis::Vertical => "across",
@@ -1204,16 +1243,19 @@ fn section_settings(
         widgets::property(ui, CUT_PLANE, |ui| {
             section_plane_row(ui, model, section, &datums, &edit, actions);
         });
+
         if section.plane.datum().is_some() {
             widgets::property(ui, CUT_DATUM, |ui| {
                 section_datum_row(ui, model, drawing, section, &datums, &edit, actions);
             });
         }
+
         if drawing_section_faces::offered(section, face) {
             widgets::property(ui, CUT_FACE, |ui| {
                 drawing_section_faces::face_row(ui, model, section, face, &edit, actions);
             });
         }
+
         widgets::property(ui, THROUGH, |ui| {
             let (middle, distance) = match &section.plane {
                 SectionPlane::Datum(_) => (
@@ -1239,6 +1281,7 @@ fn section_settings(
                 Some(0) => edit("Cut through the centre", actions, &|section| {
                     section.place = SectionPlace::Centre;
                 }),
+
                 Some(1) => {
                     let start = model.units().measured(cut_at.unwrap_or(0.0));
 
@@ -1246,9 +1289,11 @@ fn section_settings(
                         section.place = SectionPlace::Offset(start.clone());
                     });
                 }
+
                 _ => {}
             }
         });
+
         if let SectionPlace::Offset(offset) = &section.place {
             offset_row(ui, model, drawing, section, offset, actions);
         }
@@ -1271,11 +1316,14 @@ fn section_settings(
             SectionExtent::Stepped(_) => {
                 Some("A stepped section cannot also be a half section; untick Stepped first")
             }
+
             SectionExtent::Aligned(_) => {
                 Some("An aligned section cannot also be a half section; untick Aligned first")
             }
+
             SectionExtent::Full | SectionExtent::Half(_) => None,
         };
+
         if ui
             .add_enabled_ui(refusal.is_none(), |ui| {
                 widgets::checkbox(ui, &mut halved, HALF_SECTION)
@@ -1299,11 +1347,13 @@ fn section_settings(
             });
         }
     });
+
     if section.extent.half().is_some() {
         widgets::properties(ui, ("drawing-section-half", drawing.raw(), letter), |ui| {
             half_rows(ui, model, drawing, section, axis_at, &edit, actions);
         });
     }
+
     drawing_section_steps::step_rows(ui, model, (drawing, section), stepping, &edit, actions);
     drawing_section_arms::arm_rows(ui, model, (drawing, section), arming, &edit, actions);
 }
@@ -1317,6 +1367,7 @@ fn sections_rows(
 ) {
     ui.add_space(SPACE_S);
     ui.label(widgets::section_title(SECTION_VIEWS));
+
     if drawing.sections.is_empty() {
         ui.label(widgets::muted(NO_SECTIONS, ui));
     }
@@ -1367,6 +1418,7 @@ fn sections_rows(
             drawing_section_arms::aligned_checkbox(ui, section, &edit, actions);
 
             let delete = format!("Delete section {}", section.label());
+
             if widgets::icon_button(ui, icons::DELETE, &delete).clicked() {
                 change(
                     model,
@@ -1401,6 +1453,7 @@ fn sections_rows(
             actions,
         );
     }
+
     ui.add_space(SPACE_S);
 
     let room = drawing.unused_letter().is_some();
@@ -1409,6 +1462,7 @@ fn sections_rows(
             "Cut the bodies along a principal plane and lay the section out beside the views",
         )
         .on_disabled_hover_text("A drawing holds a section view for each letter at most");
+
     if add.clicked() {
         apply_or_say(
             model
@@ -1427,6 +1481,7 @@ pub fn forget_marks_on(drawing: &mut Drawing, gone: &[DrawnView]) {
     drawing
         .dimension_sets
         .retain(|mark| !gone.contains(&mark.view));
+
     for note in &mut drawing.notes {
         if note
             .leader
@@ -1487,6 +1542,7 @@ pub fn length_row(
 
     field.response.on_hover_text(hover);
     ui.end_row();
+
     if let Some(error) = field.error {
         widgets::error_row(ui, &error);
     } else if let Some(problem) = problem {
@@ -1558,6 +1614,7 @@ fn detail_settings(
                     }
                 }
             });
+
             if let Some(parent) = chosen {
                 edit("Change detail parent view", actions, &|detail| {
                     detail.parent = parent;
@@ -1614,6 +1671,7 @@ fn detail_settings(
                 detail.radius = radius;
             });
         }
+
         widgets::property(ui, DETAIL_SCALE, |ui| {
             let mut chosen = None;
 
@@ -1632,13 +1690,16 @@ fn detail_settings(
                 {
                     chosen = Some(DetailScale::Enlarged);
                 }
+
                 for ratio in ScaleRatio::PREFERRED {
                     let scale = DetailScale::Ratio(ratio);
+
                     if widgets::menu_option(ui, detail.scale == scale, &ratio.label()).clicked() {
                         chosen = Some(scale);
                     }
                 }
             });
+
             if let Some(scale) = chosen {
                 edit("Change detail scale", actions, &|detail| {
                     detail.scale = scale;
@@ -1671,9 +1732,11 @@ fn details_rows(
 ) {
     ui.add_space(SPACE_S);
     ui.label(widgets::section_title(DETAIL_VIEWS));
+
     if drawing.details.is_empty() {
         ui.label(widgets::muted(NO_DETAILS, ui));
     }
+
     for detail in &drawing.details {
         let letter = detail.letter;
 
@@ -1682,6 +1745,7 @@ fn details_rows(
             widgets::label_before_icon_buttons(ui, &format!("Detail {letter}"), 1);
 
             let delete = format!("Delete detail {letter}");
+
             if widgets::icon_button(ui, icons::DELETE, &delete).clicked() {
                 change(
                     model,
@@ -1697,12 +1761,14 @@ fn details_rows(
         });
         detail_settings(ui, model, drawing, detail, actions);
     }
+
     ui.add_space(SPACE_S);
 
     let room = drawing.unused_letter().is_some();
     let add = small_enabled(ui, room, icons::ADD, ADD_DETAIL)
         .on_hover_text("Enlarge a circle of one of the views and lay it out beside the views")
         .on_disabled_hover_text("A drawing holds a section or detail view for each letter at most");
+
     if add.clicked() {
         let parent = drawing.default_detail_parent();
         let (centre, radius) = default_circle(sheet, parent);
@@ -1882,9 +1948,11 @@ fn crops_rows(
 ) {
     ui.add_space(SPACE_S);
     ui.label(widgets::section_title(CROPPED_VIEWS));
+
     if drawing.crops.is_empty() {
         ui.label(widgets::muted(NO_CROPS, ui));
     }
+
     for (view, crop) in &drawing.crops {
         let view = *view;
 
@@ -1893,6 +1961,7 @@ fn crops_rows(
             widgets::label_before_icon_buttons(ui, &position_label(view), 1);
 
             let uncrop = format!("Remove the crop of the {}", view.describe());
+
             if widgets::icon_button(ui, icons::SHEET_UNCROP, &uncrop).clicked() {
                 uncrop_view(model, drawing, view, actions);
             }
@@ -1905,6 +1974,7 @@ fn crops_rows(
     if choices.is_empty() {
         return;
     }
+
     ui.add_space(SPACE_S);
     widgets::properties(ui, ("drawing-crop-choice", drawing.id.raw()), |ui| {
         widgets::property(ui, CROP, |ui| {
@@ -1919,6 +1989,7 @@ fn crops_rows(
                         }
                     }
                 });
+
             if let Some(view) = chosen {
                 crop_view(model, drawing, sheet, view, actions);
             }
@@ -1961,6 +2032,7 @@ fn bodies_row(
                 actions,
             );
         }
+
         if !drawing.bodies.is_empty() && small(ui, icons::RESET, USE_EVERY_BODY).clicked() {
             change(
                 model,
@@ -1971,6 +2043,7 @@ fn bodies_row(
             );
         }
     });
+
     if !sheet.missing.is_empty() {
         ui.add_space(SPACE_S);
         widgets::callout(ui, Tone::Warning, |ui| {
@@ -1988,32 +2061,42 @@ fn reason(error: &DrawingViewError) -> String {
         DrawingViewError::NoBodies => {
             "there is no body to draw: show a body, or choose bodies that are built".to_owned()
         }
+
         DrawingViewError::PlaneMisses => "its cutting plane passes through none of the drawn \
                                           bodies: cut through the centre, or choose an offset \
                                           that crosses them"
             .to_owned(),
+
         DrawingViewError::Offset(_) | DrawingViewError::OffsetOutOfRange => {
             format!("{error}; correct the Distance or the parameters it uses")
         }
+
         DrawingViewError::ParentFailed => {
             format!("{error}; correct that view first, or enlarge another")
         }
+
         DrawingViewError::ParentNotDrawn => {
             format!("{error}; show that view in the drawing, or enlarge another")
         }
+
         DrawingViewError::CropHoldsNothing => {
             format!("{error}; move its sides over the view's lines, or remove the crop")
         }
+
         DrawingViewError::DatumMissing => {
             format!("{error}; undo its deletion, or choose another plane")
         }
+
         DrawingViewError::DatumNotPlane { .. } => format!("{error}; choose another plane"),
+
         DrawingViewError::DatumNotBuilt { .. } => {
             format!("{error}; correct the datum plane first, or choose another plane")
         }
+
         DrawingViewError::DatumFacesParent { .. } => {
             format!("{error}; cut on a view that sees it as a line, or choose another plane")
         }
+
         other => drawing_auxiliaries::remedy(other)
             .or_else(|| drawing_section_faces::remedy(other))
             .or_else(|| drawing_section_steps::remedy(other))
@@ -2036,6 +2119,7 @@ fn status(ui: &mut Ui, drawing: &Drawing, sheet: &SheetViews, plan: &SheetPlan) 
             .show(ui);
         ui.add_space(SPACE_S);
     }
+
     for (view, error) in sheet.failed() {
         let response = widgets::callout(ui, Tone::Error, |ui| {
             ui.label(format!(
@@ -2048,6 +2132,7 @@ fn status(ui: &mut Ui, drawing: &Drawing, sheet: &SheetViews, plan: &SheetPlan) 
         widgets::announced(ui, &response, true);
         ui.add_space(SPACE_S);
     }
+
     for letter in plan
         .unmarked
         .iter()
@@ -2061,6 +2146,7 @@ fn status(ui: &mut Ui, drawing: &Drawing, sheet: &SheetViews, plan: &SheetPlan) 
         });
         ui.add_space(SPACE_S);
     }
+
     if sheet.is_ready() && !plan.fits && !plan.views.is_empty() {
         widgets::callout(ui, Tone::Warning, |ui| {
             ui.label(format!(
@@ -2111,25 +2197,30 @@ pub fn show(
             widgets::properties(ui, "drawing-choice-grid", |ui| {
                 chosen = drawing_choice(ui, document, drawing);
             });
+
             if let Some(id) = chosen {
                 tool.chosen = Some(id);
                 tool.canvas.reset();
                 tool.renaming = None;
             }
+
             ui.horizontal_wrapped(|ui| {
                 let room = document.drawings().drawings.len() < MAX_DRAWINGS;
 
                 ui.label(widgets::strong(drawing.name.as_str()));
+
                 if small_enabled(ui, room, icons::ADD, NEW)
                     .on_disabled_hover_text(SheetRefusal::TooMany.to_string())
                     .clicked()
                 {
                     new_drawing(model, tool, context.selected, actions);
                 }
+
                 if small(ui, icons::RENAME, RENAME).clicked() {
                     tool.renaming = Some(drawing.name.clone());
                     tool.rename_focus_pending = true;
                 }
+
                 if small(ui, icons::DELETE, DELETE)
                     .on_hover_text("Delete this drawing; Undo brings it back")
                     .clicked()
@@ -2166,6 +2257,7 @@ pub fn show(
     if export {
         tool.hold_export(model.document());
     }
+
     if panel.closed {
         tool.toggle();
     }
@@ -2266,6 +2358,7 @@ fn measure_choice(
                 }
             });
         }
+
         DimensionMeasure::Radius(edge) | DimensionMeasure::Diameter(edge) => {
             widgets::property(ui, MEASURES, |ui| {
                 let choices = [
@@ -2293,6 +2386,7 @@ fn measure_choice(
                 }
             });
         }
+
         DimensionMeasure::Parallel { .. }
         | DimensionMeasure::Angle { .. }
         | DimensionMeasure::CylinderDiameter(_) => {}
@@ -2414,9 +2508,11 @@ fn fit_rows(
             }
         });
     });
+
     if let Some(fit) = chosen {
         change_tolerance(model, drawing, id, refit(fit, deviations), actions);
     }
+
     widgets::property(ui, "", |ui| {
         let mut shown = deviations;
 
@@ -2460,6 +2556,7 @@ fn tolerance_rows(
             }
         });
     });
+
     if let Some(tolerance) = chosen {
         change_tolerance(model, drawing, id, tolerance, actions);
     }
@@ -2468,6 +2565,7 @@ fn tolerance_rows(
 
     match dimension.tolerance {
         None => {}
+
         Some(DimensionTolerance::Symmetric(deviation)) => {
             if let Some(changed) =
                 deviation_row(ui, model, at, ("plus-minus", DEVIATION), (deviation, true))
@@ -2481,6 +2579,7 @@ fn tolerance_rows(
                 );
             }
         }
+
         Some(
             tolerance @ (DimensionTolerance::Deviations { upper, lower }
             | DimensionTolerance::Limits { upper, lower }),
@@ -2499,12 +2598,14 @@ fn tolerance_rows(
             {
                 change_tolerance(model, drawing, id, made(changed, lower), actions);
             }
+
             if let Some(changed) =
                 deviation_row(ui, model, at, ("lower", LOWER_DEVIATION), (lower, false))
             {
                 change_tolerance(model, drawing, id, made(upper, changed), actions);
             }
         }
+
         Some(DimensionTolerance::Fit { fit, deviations }) => {
             fit_rows(ui, model, at, (fit, deviations), actions);
         }
@@ -2530,6 +2631,7 @@ fn fit_note(ui: &mut Ui, dimension: &DrawingDimension, measured: Option<f64>) {
                 ui,
             ));
         }
+
         None => {
             widgets::callout(ui, Tone::Warning, |ui| {
                 ui.label(format!(
@@ -2552,9 +2654,11 @@ fn dimension_settings(
 
     widgets::properties(ui, ("drawing-dimension", drawing.raw(), id.raw()), |ui| {
         measure_choice(ui, model, drawing, dimension, actions);
+
         if !matches!(dimension.measure, DimensionMeasure::Angle { .. }) {
             tolerance_rows(ui, model, drawing, dimension, actions);
         }
+
         widgets::property(ui, DECIMALS, |ui| {
             let mut chosen = None;
 
@@ -2576,6 +2680,7 @@ fn dimension_settings(
                     }
                 }
             });
+
             if let Some(decimals) = chosen {
                 change_dimension(
                     model,
@@ -2648,18 +2753,21 @@ fn dimension_rows(
                 ),
                 2,
             );
+
             if widgets::icon_button(ui, icons::EDIT, &format!("Re-attach dimension {number}"))
                 .on_hover_text("Pick the edges it measures again, keeping where it stands")
                 .clicked()
             {
                 tool.start_tool(SheetTool::reattaching(dimension.id));
             }
+
             if widgets::icon_button(ui, icons::DELETE, &format!("Delete dimension {number}"))
                 .clicked()
             {
                 sheet_canvas::delete_annotation(model, drawing, annotation, actions);
             }
         });
+
         if let Some(problem) = problem {
             let response = widgets::callout(ui, Tone::Error, |ui| {
                 ui.label(format!(
@@ -2670,6 +2778,7 @@ fn dimension_rows(
 
             widgets::announced(ui, &response, false);
         }
+
         dimension_settings(ui, model, drawing.id, dimension, actions);
         fit_note(ui, dimension, size);
     }
@@ -2700,6 +2809,7 @@ fn centre_rows(
                 ),
                 1,
             );
+
             if widgets::icon_button(
                 ui,
                 icons::DELETE,
@@ -2710,6 +2820,7 @@ fn centre_rows(
                 sheet_canvas::delete_annotation(model, drawing, annotation, actions);
             }
         });
+
         if let Some(problem) = plan.annotation(annotation).and_then(|laid| laid.problem) {
             let response = widgets::callout(ui, Tone::Error, |ui| {
                 ui.label(format!(
@@ -2765,12 +2876,14 @@ fn callout_rows(
                 1,
             )
             .on_hover_text(read);
+
             if widgets::icon_button(ui, icons::DELETE, &format!("Delete callout {number}"))
                 .clicked()
             {
                 sheet_canvas::delete_annotation(model, drawing, annotation, actions);
             }
         });
+
         if let Some(problem) = plan.annotation(annotation).and_then(|laid| laid.problem) {
             let response = widgets::callout(ui, Tone::Error, |ui| {
                 ui.label(format!(
@@ -2809,6 +2922,7 @@ fn note_editing_row(
         field::select_all(ui.ctx(), field_id, text);
         ui.memory_mut(|memory| memory.request_focus(field_id));
     }
+
     ui.horizontal(|ui| {
         let (field, enter) = sheet_tools::note_text_edit(
             ui,
@@ -2822,10 +2936,12 @@ fn note_editing_row(
         cancelled |=
             widgets::icon_button(ui, icons::CLOSE, "Keep the note as it was (Esc)").clicked();
     });
+
     if cancelled {
         tool.note_editing = None;
         return;
     }
+
     if done && let Some((_, _, text)) = tool.note_editing.clone() {
         let changed = model
             .document()
@@ -2840,6 +2956,7 @@ fn note_editing_row(
                 tool.note_editing = None;
                 actions.push(Action::Apply(transaction));
             }
+
             Err(error) => {
                 tool.note_focus_pending = true;
                 actions.push(Action::Inform(Notice::failure(format!(
@@ -2873,6 +2990,7 @@ fn note_rows(
                 ),
                 buttons,
             );
+
             if widgets::icon_button(
                 ui,
                 icons::RENAME,
@@ -2883,6 +3001,7 @@ fn note_rows(
                 tool.note_editing = Some((drawing.id, note.id, note.text.clone()));
                 tool.note_focus_pending = true;
             }
+
             if note.leader.is_some()
                 && widgets::icon_button(
                     ui,
@@ -2903,10 +3022,12 @@ fn note_rows(
                     actions,
                 );
             }
+
             if widgets::icon_button(ui, icons::DELETE, &format!("Delete note {number}")).clicked() {
                 sheet_canvas::delete_annotation(model, drawing, annotation, actions);
             }
         });
+
         if tool
             .note_editing
             .as_ref()
@@ -2914,6 +3035,7 @@ fn note_rows(
         {
             note_editing_row(ui, model, tool, drawing.id, actions);
         }
+
         if let Some(problem) = plan.annotation(annotation).and_then(|laid| laid.problem) {
             widgets::callout(ui, Tone::Warning, |ui| {
                 ui.label(format!(
@@ -2935,13 +3057,16 @@ fn annotation_rows(
 ) {
     ui.add_space(SPACE_S);
     ui.label(widgets::section_title(ANNOTATIONS));
+
     if drawing.annotation_count() == 0 {
         ui.label(widgets::muted(NO_ANNOTATIONS, ui));
     }
+
     dimension_rows(ui, model, tool, drawing, plan, actions);
     note_rows(ui, model, tool, drawing, plan, actions);
     centre_rows(ui, model, drawing, plan, actions);
     callout_rows(ui, model, drawing, plan, actions);
+
     if let Some(started) = drawing_sets::set_rows(ui, model, &tool.sheet, drawing, actions) {
         tool.start_tool(started);
     }
@@ -2959,10 +3084,12 @@ fn position_label(view: DrawnView) -> String {
 fn layout_rows(ui: &mut Ui, model: &Model, drawing: &Drawing, actions: &mut Vec<Action>) {
     ui.add_space(SPACE_S);
     ui.label(widgets::section_title(LAYOUT));
+
     if drawing.positions.is_empty() {
         ui.label(widgets::muted(LAID_OUT, ui));
         return;
     }
+
     for view in drawing.positions.keys() {
         let label = position_label(*view);
 
@@ -2970,6 +3097,7 @@ fn layout_rows(ui: &mut Ui, model: &Model, drawing: &Drawing, actions: &mut Vec<
             widgets::label_before_icon_buttons(ui, &format!("{label}, placed by hand"), 1);
 
             let reset = format!("Reset the position of {}", view.describe());
+
             if widgets::icon_button(ui, icons::RESET, &reset).clicked() {
                 sheet_canvas::reset_position(model, drawing, *view, actions);
             }
@@ -3016,6 +3144,7 @@ fn preview(
     let height = width * (plan.height / plan.width.max(1.0)) as f32;
 
     sheet_canvas::canvas(ui, &mut tool.canvas, &context, vec2(width, height), actions);
+
     if in_view {
         tool.show_sheet_in_view(true);
     }
@@ -3075,6 +3204,7 @@ pub fn show_in_view(
             let size = page.available_size();
 
             sheet_canvas::canvas(&mut page, &mut tool.canvas, &context, size, actions);
+
             if leave {
                 tool.show_sheet_in_view(false);
             }

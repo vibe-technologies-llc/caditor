@@ -122,6 +122,7 @@ pub fn name_of(colour: Rgb) -> String {
     if hsv.value < BLACK_VALUE {
         return "black".to_owned();
     }
+
     if hsv.saturation < GREY_SATURATION {
         return match hsv.value {
             value if value > 0.92 => "white",
@@ -295,11 +296,13 @@ fn square(ui: &mut Ui, id: Id, width: f32, state: &mut State) -> Response {
     let response = ui.interact(rect, square_id(id), Sense::click_and_drag());
 
     lock_arrows(ui, &response);
+
     if state.focus_pending {
         response.request_focus();
         response.scroll_to_me(Some(egui::Align::Center));
         state.focus_pending = false;
     }
+
     if let Some(inside) = pointer_inside(&response, rect) {
         state.hsv.saturation = inside.x;
         state.hsv.value = 1.0 - inside.y;
@@ -323,6 +326,7 @@ fn square(ui: &mut Ui, id: Id, width: f32, state: &mut State) -> Response {
         current_text_value: Some(name.clone()),
         ..WidgetInfo::labeled(Role::Unknown, true, SQUARE_NAME)
     });
+
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
         let hue = color32(Hsv::pure(state.hsv.hue));
@@ -351,6 +355,7 @@ fn square(ui: &mut Ui, id: Id, width: f32, state: &mut State) -> Response {
         );
 
         handle_rings(ui, centre, color32(state.hsv.colour()));
+
         if response.has_focus() {
             widgets::paint_focus_ring(ui, rect);
         }
@@ -363,6 +368,7 @@ fn strip(ui: &mut Ui, id: Id, width: f32, state: &mut State) -> Response {
     let response = ui.interact(rect, strip_id(id), Sense::click_and_drag());
 
     lock_arrows(ui, &response);
+
     if let Some(inside) = pointer_inside(&response, rect) {
         state.hsv.hue = inside.x * HUE_TURN;
     }
@@ -380,6 +386,7 @@ fn strip(ui: &mut Ui, id: Id, width: f32, state: &mut State) -> Response {
         current_text_value: Some(name.clone()),
         ..WidgetInfo::slider(true, f64::from(state.hsv.hue), HUE_NAME)
     });
+
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
         let sector_width = rect.width() / HUE_SECTORS as f32;
@@ -395,6 +402,7 @@ fn strip(ui: &mut Ui, id: Id, width: f32, state: &mut State) -> Response {
 
             gradient(painter, part, [start, end, end, start]);
         }
+
         painter.rect_stroke(
             rect,
             CornerRadius::ZERO,
@@ -423,6 +431,7 @@ fn strip(ui: &mut Ui, id: Id, width: f32, state: &mut State) -> Response {
             Stroke::new(HANDLE_RING, tokens.panel),
             StrokeKind::Outside,
         );
+
         if response.has_focus() {
             widgets::paint_focus_ring(ui, rect);
         }
@@ -436,6 +445,7 @@ fn preview(ui: &mut Ui, caption: &str, colour: Rgb) {
     let label = format!("{caption} colour, {}", describe(colour));
 
     response.widget_info(|| WidgetInfo::labeled(Role::Image, true, &label));
+
     if ui.is_rect_visible(rect) {
         let radius = CornerRadius::same(WIDGET_RADIUS);
         let painter = ui.painter();
@@ -448,6 +458,7 @@ fn preview(ui: &mut Ui, caption: &str, colour: Rgb) {
             StrokeKind::Inside,
         );
     }
+
     ui.label(widgets::muted(caption, ui));
 }
 
@@ -499,6 +510,7 @@ pub fn show(ui: &mut Ui, id: Id, current: Rgb) -> Option<Rgb> {
         );
 
         ui.end_row();
+
         if let Some(error) = field.error {
             widgets::error_row(ui, &error);
         }

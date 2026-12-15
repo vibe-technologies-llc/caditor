@@ -117,6 +117,7 @@ fn the_other_titles_list_the_commands_that_have_no_button_of_their_own() {
     harness.frame();
 
     open(&mut harness, "Solid");
+
     for command in [
         Command::Thread,
         Command::NewBox,
@@ -126,9 +127,11 @@ fn the_other_titles_list_the_commands_that_have_no_button_of_their_own() {
     ] {
         assert!(harness.shows(&command.title()), "{command:?}");
     }
+
     close(&mut harness);
 
     open(&mut harness, "Modify");
+
     for command in [
         Command::OffsetFace,
         Command::ReplaceFace,
@@ -260,6 +263,7 @@ fn the_title_menus_open_and_stay_on_screen_from_75_to_200_percent() {
         ("Reference", Command::DatumPlane, Command::InsertImage),
         ("Analyse", Command::Measure, Command::ToggleCentresOfMass),
     ];
+
     for scale in [0.75, 1.0, 1.5, 2.0] {
         let mut harness = Harness::new();
 
@@ -344,10 +348,12 @@ fn open_sketch_menu(harness: &mut Harness, group: &str) {
     harness.click_button(&sketch_menu_name(group));
     harness.frame();
     harness.frame();
+
     for _ in 0..MOST_SETTLING_FRAMES {
         let before = harness.texts.clone();
 
         harness.frame();
+
         if harness.texts == before {
             return;
         }
@@ -384,6 +390,7 @@ fn every_sketch_ribbon_group_has_a_title_button_named_apart_from_the_main_ribbon
             "{group}"
         );
     }
+
     for group in GROUPS {
         assert!(
             harness.accessible_named(Role::Button, &menu_name(group)),
@@ -493,6 +500,7 @@ fn the_sketch_menus_list_every_command_of_their_kind_the_buttonless_ones_include
         for command in commands {
             harness.wheel_until_shown(over, &command.title(), Wheel::Down);
         }
+
         close(&mut harness);
     }
 
@@ -579,6 +587,7 @@ fn the_sketch_menus_open_and_stay_on_screen_from_75_to_200_percent() {
             Command::ToggleFirstDimensionScales,
         ),
     ];
+
     for scale in [0.75, 1.0, 1.5, 2.0] {
         let mut harness = Harness::new();
 

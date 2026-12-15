@@ -59,6 +59,7 @@ impl FaceAttachment {
             {
                 Ok(*first)
             }
+
             Some((None, [])) => Err(AttachmentError::NotFlat),
             Some(_) => Err(AttachmentError::Ambiguous),
             None => Err(AttachmentError::Missing),
@@ -336,6 +337,7 @@ pub(crate) fn attached_plane(
 ) -> Result<Plane, Failure> {
     match attachment {
         SketchAttachment::Face(face) => face_attached_plane(feature, face, inputs),
+
         SketchAttachment::Datum(datum) => {
             let name = inputs.document.body_label(*datum).unwrap_or_default();
             match inputs.features.get(datum).map(AsRef::as_ref) {
@@ -346,6 +348,7 @@ pub(crate) fn attached_plane(
                 )),
             }
         }
+
         SketchAttachment::Frame { frame, plane } => {
             let name = inputs.document.body_label(*frame).unwrap_or_default();
             match inputs.features.get(frame).map(AsRef::as_ref) {
@@ -360,6 +363,7 @@ pub(crate) fn attached_plane(
                         )
                     })
                 }
+
                 _ => Err(attach_failure(
                     AttachCause::FrameUnavailable { name },
                     *frame,
@@ -418,20 +422,25 @@ impl AttachCause {
             Self::PlaneUnavailable { name } => {
                 format!("The plane this sketch lies on, {name}, is not available.")
             }
+
             Self::FramePlaneUnplaced { plane, name } => {
                 format!("The {plane} of {name} that this sketch lies on could not be placed.")
             }
+
             Self::FrameUnavailable { name } => {
                 format!("The coordinate system this sketch lies on, {name}, is not available.")
             }
+
             Self::Face { error, body } => match error {
                 AttachmentError::Missing => {
                     format!("The face this sketch lies on is no longer part of {body}.")
                 }
+
                 AttachmentError::Ambiguous => format!(
                     "The face of {body} that this sketch lies on was split into parts that no \
                      longer lie in one plane."
                 ),
+
                 AttachmentError::NotFlat => {
                     format!("The face of {body} that this sketch lies on is no longer flat.")
                 }
@@ -444,7 +453,9 @@ impl AttachCause {
             Self::PlaneUnavailable { name } | Self::FrameUnavailable { name } => {
                 format!("Fix {name} first, or place the sketch on another plane.")
             }
+
             Self::FramePlaneUnplaced { .. } => "Place the sketch on another plane.".to_owned(),
+
             Self::Face { .. } => {
                 "Select a flat face and place the sketch on it from its row in the tree, or \
                  detach the sketch."

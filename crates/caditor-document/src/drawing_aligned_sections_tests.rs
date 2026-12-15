@@ -135,10 +135,12 @@ fn an_aligned_section_turns_a_bolt_hole_at_an_angle_onto_the_plane_at_its_true_r
     for x in [-BOLT_CIRCLE - BOLT, -BOLT_CIRCLE + BOLT] {
         assert!(has_upright_at(&lines, x));
     }
+
     for x in [BOLT_CIRCLE - BOLT, BOLT_CIRCLE + BOLT] {
         assert!(has_upright_at(&lines, x));
         assert!(!has_upright_at(&flat, x));
     }
+
     for x in [-BORE, BORE, -RIM, RIM] {
         assert!(has_upright_at(&lines, x));
     }

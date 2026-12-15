@@ -85,15 +85,19 @@ impl Lookahead {
                     needed.dependents.push(index);
                 }
             }
+
             if needed.is_empty() {
                 lookahead.ready.insert(index);
             }
+
             for body in consumed {
                 lookahead.consumers.entry(body).or_default().push(index);
             }
+
             for body in &touched {
                 last_touch.insert(*body, index);
             }
+
             lookahead.nodes.insert(
                 index,
                 Node {
@@ -118,6 +122,7 @@ impl Lookahead {
     pub(crate) fn next_ready(&mut self) -> Option<usize> {
         while !self.halted {
             let index = self.ready.pop_first()?;
+
             if self
                 .nodes
                 .get(&index)
@@ -140,12 +145,14 @@ impl Lookahead {
                 view.features.insert(*used, Arc::clone(stood));
             }
         }
+
         for body in &node.bodies_used {
             if let Some(state) = self.before(node, *body) {
                 view.bodies.insert(*body, state);
             }
 
             let consumers = self.consumers.get(body).into_iter().flatten();
+
             for consumer in consumers.filter(|consumer| **consumer < index) {
                 if let (Some(stood), Some(node)) = (self.stood(*consumer), self.nodes.get(consumer))
                 {
@@ -186,9 +193,11 @@ impl Lookahead {
         if let Some(node) = self.nodes.get_mut(&index) {
             node.settled = Some(Settled { stood, after });
         }
+
         for dependent in dependents {
             if let Some(node) = self.nodes.get_mut(&dependent) {
                 node.waiting = node.waiting.saturating_sub(1);
+
                 if node.waiting == 0 && node.settled.is_none() {
                     self.ready.insert(dependent);
                 }

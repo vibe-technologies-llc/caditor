@@ -67,12 +67,14 @@ impl Banded {
             }
 
             let last = (pivot_row + self.reach).min(self.size - 1);
+
             for row in pivot_row + 1..=last {
                 let factor = self.get(row, pivot_row) / pivot;
 
                 if factor == 0.0 {
                     continue;
                 }
+
                 for column in pivot_row..=last {
                     let updated = self.get(row, column) - factor * self.get(pivot_row, column);
 
@@ -81,11 +83,13 @@ impl Banded {
 
                 let above = *right.get(pivot_row)?;
                 let target = right.get_mut(row)?;
+
                 for (value, pivot_value) in target.iter_mut().zip(above) {
                     *value -= factor * pivot_value;
                 }
             }
         }
+
         for row in (0..self.size).rev() {
             let last = (row + self.reach).min(self.size - 1);
             let mut value = *right.get(row)?;
@@ -93,6 +97,7 @@ impl Banded {
             for column in row + 1..=last {
                 let known = *right.get(column)?;
                 let coefficient = self.get(row, column);
+
                 for (entry, known) in value.iter_mut().zip(known) {
                     *entry -= coefficient * known;
                 }
@@ -103,6 +108,7 @@ impl Banded {
             for entry in &mut value {
                 *entry /= pivot;
             }
+
             *right.get_mut(row)? = value;
         }
         right

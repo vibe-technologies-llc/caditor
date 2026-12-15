@@ -135,6 +135,7 @@ impl Probe<'_> {
                     self.surface.project(point, None)
                 }
             }
+
             None => self.surface.project(point, None),
         };
 
@@ -251,6 +252,7 @@ impl Probe<'_> {
             if slope.abs() <= f64::MIN_POSITIVE {
                 break;
             }
+
             at = range.clamp(at - value / slope);
 
             let error = self.signed(at).abs();
@@ -277,6 +279,7 @@ pub fn intersect_curve_surface(
         Some(period) if range.length() > period => {
             Interval::new(range.start(), range.start() + period).unwrap_or(range)
         }
+
         _ => range,
     };
     let probe = Probe::new(curve, surface);
@@ -410,6 +413,7 @@ fn analytic(probe: &Probe, range: Interval) -> Option<Vec<Candidate>> {
                 },
             )
         }
+
         (Curve::Line(line), Surface::Sphere(sphere)) => {
             let offset = line.origin() - sphere.center();
             let direction = line.direction();
@@ -423,6 +427,7 @@ fn analytic(probe: &Probe, range: Interval) -> Option<Vec<Candidate>> {
                 ],
             ))
         }
+
         (Curve::Line(line), Surface::Cylinder(cylinder)) => {
             let axis = cylinder.frame().normal();
             let across = |vector: caditor_geometry::Vector3| vector - axis * vector.dot(axis);
@@ -446,6 +451,7 @@ fn analytic(probe: &Probe, range: Interval) -> Option<Vec<Candidate>> {
                 ],
             ))
         }
+
         (Curve::Line(line), Surface::Cone(cone)) => {
             let axis = cone.opening_direction();
             let cosine = cone.half_angle().cos_libm();
@@ -476,6 +482,7 @@ fn analytic(probe: &Probe, range: Interval) -> Option<Vec<Candidate>> {
                 oa + da * root >= -TOLERANCE
             }))
         }
+
         (Curve::Line(line), Surface::Torus(torus)) => {
             let frame = torus.frame();
             let (major, minor) = (torus.major_radius(), torus.minor_radius());
@@ -515,6 +522,7 @@ fn analytic(probe: &Probe, range: Interval) -> Option<Vec<Candidate>> {
                 ],
             ))
         }
+
         (Curve::Circle(circle), Surface::Plane(plane)) => {
             let frame = plane.frame();
             let own = circle.frame();
@@ -530,6 +538,7 @@ fn analytic(probe: &Probe, range: Interval) -> Option<Vec<Candidate>> {
                 1.0,
             ))
         }
+
         (Curve::Ellipse(ellipse), Surface::Plane(plane)) => {
             let frame = plane.frame();
             let own = ellipse.frame();
@@ -544,6 +553,7 @@ fn analytic(probe: &Probe, range: Interval) -> Option<Vec<Candidate>> {
                 1.0,
             ))
         }
+
         (Curve::Circle(circle), Surface::Sphere(sphere)) => {
             let own = circle.frame();
             let radius = circle.radius();
@@ -559,11 +569,13 @@ fn analytic(probe: &Probe, range: Interval) -> Option<Vec<Candidate>> {
                 2.0 * sphere.radius(),
             ))
         }
+
         (Curve::Circle(circle), Surface::Cylinder(_) | Surface::Cone(_) | Surface::Torus(_)) => {
             let (origin, axis) = match probe.surface {
                 Surface::Cylinder(cylinder) => {
                     (cylinder.frame().origin(), cylinder.frame().normal())
                 }
+
                 Surface::Cone(cone) => (cone.frame().origin(), cone.frame().normal()),
                 Surface::Torus(torus) => (torus.frame().origin(), torus.frame().normal()),
                 _ => return None,
@@ -576,6 +588,7 @@ fn analytic(probe: &Probe, range: Interval) -> Option<Vec<Candidate>> {
                 }
             })
         }
+
         _ => None,
     }
 }
@@ -611,6 +624,7 @@ fn general(
     if hulls_miss(probe.surface, &probe.curve.piece_bounds(range)) {
         return Ok(Vec::new());
     }
+
     if range
         .split(PRECHECK_SAMPLES)
         .all(|parameter| probe.distance(parameter) <= ON_SURFACE)
@@ -626,6 +640,7 @@ fn general(
     while let Some((piece, depth)) = pending.pop() {
         interrupt::check()?;
         visited += 1;
+
         if visited > MAX_PIECES {
             return Err(IntersectionError::TooComplex(MAX_PIECES));
         }
@@ -652,6 +667,7 @@ fn general(
         if nearest.distance > radius + TOLERANCE {
             continue;
         }
+
         if depth >= MAX_DEPTH || is_leaf(probe, piece, radius) {
             leaves.push((piece, nearest));
             continue;
@@ -666,9 +682,11 @@ fn general(
                 pending.push((high, depth + 1));
                 pending.push((low, depth + 1));
             }
+
             _ => leaves.push((piece, nearest)),
         }
     }
+
     leaves.sort_by(|a, b| a.0.start().total_cmp(&b.0.start()));
 
     let candidates: Vec<Candidate> = leaves
@@ -800,6 +818,7 @@ fn solve_leaf_locally(probe: &Probe, piece: Interval) -> Vec<Candidate> {
             if (low.signed < 0.0) != (middle < 0.0) {
                 roots.push(root_from(foot, low.at, extremum, low.signed, middle));
             }
+
             if (high.signed < 0.0) != (middle < 0.0) {
                 roots.push(root_from(foot, extremum, high.at, middle, high.signed));
             }
@@ -832,6 +851,7 @@ fn crosses_apart(probe: &Probe, roots: &[f64]) -> bool {
                 .distance(probe.curve.point(*second))
                 > TOLERANCE
         }
+
         _ => false,
     }
 }
@@ -883,13 +903,16 @@ fn distinct(probe: &Probe, cluster: &[Candidate]) -> usize {
     for candidate in cluster {
         match candidate {
             Candidate::Along(_) => count += 1,
+
             Candidate::Root(at) | Candidate::Touch(at) => {
                 let point = probe.curve.point(*at);
+
                 if !spots.iter().any(|spot| spot.distance(point) <= TOLERANCE) {
                     spots.push(point);
                     count += 1;
                 }
             }
+
             Candidate::End(_) => {}
         }
     }
@@ -902,6 +925,7 @@ fn distinct_roots(probe: &Probe, cluster: &[Candidate]) -> Vec<f64> {
     for candidate in cluster {
         if let Candidate::Root(at) = candidate {
             let point = probe.curve.point(*at);
+
             if !roots
                 .iter()
                 .any(|(_, known)| known.distance(point) <= TOLERANCE)
@@ -929,6 +953,7 @@ fn finish(
             candidates.push(Candidate::End(end));
         }
     }
+
     candidates
         .retain(|candidate| candidate.low() >= range.start() && candidate.high() <= range.end());
     candidates.sort_by(|a, b| a.low().total_cmp(&b.low()));
@@ -948,6 +973,7 @@ fn finish(
             {
                 cluster.push(candidate);
             }
+
             _ => clusters.push(vec![candidate]),
         }
     }
@@ -984,6 +1010,7 @@ fn finish(
             if let Some(extent) = Interval::new(start, end) {
                 outcomes.push(Outcome::Overlap(extent));
             }
+
             continue;
         }
 
@@ -1016,6 +1043,7 @@ fn finish(
             outcomes.push(Outcome::Point(root, probe.sine(root) <= TANGENT_SINE));
             continue;
         }
+
         if at_end.is_none() && roots.len() > 1 {
             outcomes.extend(
                 roots
@@ -1042,6 +1070,7 @@ fn finish(
         match outcome {
             Outcome::Point(parameter, tangent) => {
                 let point = probe.curve.point(parameter);
+
                 if let Some(uv) = locate(point) {
                     result.points.push(CurveSurfacePoint {
                         parameter,
@@ -1051,6 +1080,7 @@ fn finish(
                     });
                 }
             }
+
             Outcome::Overlap(extent) => {
                 let pieces = match patch {
                     Some(patch) => guided_intervals(
@@ -1064,6 +1094,7 @@ fn finish(
                     )?,
                     None => vec![extent],
                 };
+
                 for piece in pieces {
                     let (start, end) = (
                         probe.curve.point(piece.start()),

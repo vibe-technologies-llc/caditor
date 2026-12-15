@@ -112,12 +112,15 @@ pub fn wall_regions(
     if !thickness.is_finite() {
         return Err(WallError::NonFinite);
     }
+
     if thickness <= LINEAR_RESOLUTION {
         return Err(WallError::NotPositive);
     }
+
     if thickness > MAX_SIZE {
         return Err(WallError::BeyondMaximum);
     }
+
     if curves.is_empty() {
         return Err(WallError::NoCurves);
     }
@@ -188,11 +191,13 @@ fn chains(elements: &[Element], tolerance: f64) -> Result<Vec<Chain>, WallError>
             .collect();
         match touching.as_slice() {
             [] => {}
+
             [only] => {
                 if let Some(slot) = partner.get_mut(position) {
                     *slot = Some(*only);
                 }
             }
+
             several => {
                 let mut entities: BTreeSet<u64> = several
                     .iter()
@@ -221,6 +226,7 @@ fn chains(elements: &[Element], tolerance: f64) -> Result<Vec<Chain>, WallError>
             if let Some(slot) = taken.get_mut(index) {
                 *slot = true;
             }
+
             chains.push(Chain {
                 links: vec![Link {
                     element: index,
@@ -254,6 +260,7 @@ fn chains(elements: &[Element], tolerance: f64) -> Result<Vec<Chain>, WallError>
             if let Some(slot) = taken.get_mut(element) {
                 *slot = true;
             }
+
             links.push(Link {
                 element,
                 forward: entering_start,
@@ -267,9 +274,11 @@ fn chains(elements: &[Element], tolerance: f64) -> Result<Vec<Chain>, WallError>
                     element = *other;
                     entering_start = *other_start;
                 }
+
                 Some(_) | None => break,
             }
         }
+
         chains.push(Chain { links, closed });
     }
     Ok(chains)

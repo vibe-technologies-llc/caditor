@@ -19,9 +19,11 @@ impl Refusal {
     pub fn message(self) -> &'static str {
         match self {
             Self::Empty => "Type a number first; Up and Down step a plain number",
+
             Self::NotPlain => {
                 "Up and Down step a plain number, not an expression or a name; type the new value instead"
             }
+
             Self::TooLong => "That number is too long to step",
         }
     }
@@ -29,9 +31,11 @@ impl Refusal {
     pub fn drag_message(self) -> &'static str {
         match self {
             Self::Empty => "Type a number first; dragging the caption changes a plain number",
+
             Self::NotPlain => {
                 "Dragging the caption changes a plain number, not an expression or a name; type the new value instead"
             }
+
             Self::TooLong => "That number is too long to drag",
         }
     }
@@ -81,6 +85,7 @@ fn plain(text: &str) -> Result<Plain<'_>, Refusal> {
     if !(unit.is_empty() || UNITS.contains(&unit)) {
         return Err(Refusal::NotPlain);
     }
+
     if whole.len() + fraction.len() > MOST_DIGITS {
         return Err(Refusal::TooLong);
     }

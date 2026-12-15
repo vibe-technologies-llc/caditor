@@ -131,9 +131,11 @@ impl FaceName {
         let mut digest = Digest::new(PATTERN_FACE);
 
         digest.u64(feature);
+
         for step in copy {
             digest.u32(step);
         }
+
         digest.u128(original.0);
         Self(digest.finish())
     }
@@ -157,6 +159,7 @@ impl FaceName {
 
         digest.u64(feature);
         digest.count(edges.len());
+
         for edge in edges {
             digest.u128(edge.0);
         }
@@ -237,6 +240,7 @@ impl VertexName {
         let mut digest = Digest::new(VERTEX_OF_FACES);
 
         digest.count(faces.len());
+
         for face in faces {
             digest.u128(face.0);
         }

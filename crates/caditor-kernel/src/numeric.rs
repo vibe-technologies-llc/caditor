@@ -69,6 +69,7 @@ pub(crate) fn minimize(samples: &[f64], objective: impl Fn(f64) -> Taylor) -> Op
         let high = values.get(index + 1).map_or(start, |sample| sample.0);
 
         let refined = refine(low, high, start, &objective);
+
         if refined.1 < best.1 {
             best = refined;
         }
@@ -113,6 +114,7 @@ pub(crate) fn minimize_near(
             let as_good = value <= objective(global).value + SQUARED_RESOLUTION;
             Some(if as_good { local } else { global })
         }
+
         (global, local, _) => local.or(global),
     }
 }
@@ -146,6 +148,7 @@ fn refine(
         if !current.slope.is_finite() || current.slope == 0.0 {
             break;
         }
+
         if current.slope > 0.0 {
             high = at;
         } else {
@@ -169,9 +172,11 @@ fn refine(
 
         at = next;
         current = objective(at);
+
         if current.value.is_finite() && current.value < best.1 {
             best = (at, current.value);
         }
+
         if step <= resolution {
             break;
         }

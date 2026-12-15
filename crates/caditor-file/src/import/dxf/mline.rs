@@ -90,10 +90,12 @@ pub(super) fn mline(record: &Record, style: i64) -> Option<Vec<Shape>> {
         } else {
             1..vertices.len() - 1
         };
+
         for row in rows.get(joints)? {
             shapes.push(Shape::Line(*row.get(top)?, *row.get(bottom)?));
         }
     }
+
     if !closed {
         let normal = record.normal();
         let first = vertices.first()?;
@@ -106,12 +108,14 @@ pub(super) fn mline(record: &Record, style: i64) -> Option<Vec<Shape>> {
 
             shapes.extend(cap(rows.first()?, &order, style, &START, outward, normal));
         }
+
         if flags & NO_END_CAPS == 0 {
             let outward = last.location - before_last.location;
 
             shapes.extend(cap(rows.last()?, &order, style, &END, outward, normal));
         }
     }
+
     shapes.retain(|shape| !matches!(shape, Shape::Line(start, end) if start == end));
     Some(shapes)
 }
@@ -130,19 +134,23 @@ fn vertices(record: &Record) -> Option<Vec<Vertex>> {
                 });
                 awaiting_offset = false;
             }
+
             21 => vertices.last_mut()?.location.y = pair.real()?,
             31 => vertices.last_mut()?.location.z = pair.real()?,
             13 => vertices.last_mut()?.miter.x = pair.real()?,
             23 => vertices.last_mut()?.miter.y = pair.real()?,
             33 => vertices.last_mut()?.miter.z = pair.real()?,
+
             74 => {
                 vertices.last_mut()?.offsets.push(0.0);
                 awaiting_offset = pair.integer()? > 0;
             }
+
             41 if awaiting_offset => {
                 *vertices.last_mut()?.offsets.last_mut()? = pair.real()?;
                 awaiting_offset = false;
             }
+
             _ => {}
         }
     }
@@ -176,9 +184,11 @@ fn cap(
     if style & kind.square != 0 {
         shapes.push(Shape::Line(*top, *bottom));
     }
+
     if style & kind.round != 0 {
         shapes.extend(half_circle(*top, *bottom, outward, normal));
     }
+
     if style & kind.inner_arcs != 0
         && order.len() >= INNER_ARCS_FROM_ELEMENTS
         && let (Some(inner_bottom), Some(inner_top)) = (at(1), at(order.len() - 2))

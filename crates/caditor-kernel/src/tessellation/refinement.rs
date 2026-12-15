@@ -178,6 +178,7 @@ impl<'a> Forest<'a> {
         if !self.refine()? {
             return Ok(false);
         }
+
         self.balance()?;
         Ok(true)
     }
@@ -281,20 +282,25 @@ impl<'a> Forest<'a> {
                     samples.forget_below(rect.y0);
                     band = rect.y0;
                 }
+
                 if !self.bows(&rect, &mut samples) {
                     continue;
                 }
+
                 if let Some(first) = self.split(index) {
                     for (x, y) in rect.nine() {
                         kept.insert((y, x), samples.get(self, x, y));
                     }
+
                     leaves += 3;
                     next.extend(first..first + 4);
                 }
+
                 if leaves >= MAX_LEAVES {
                     return Ok(true);
                 }
             }
+
             samples = Samples { known: kept };
             pending = next;
         }
@@ -310,6 +316,7 @@ impl<'a> Forest<'a> {
                 if step.is_multiple_of(POLL_EVERY) {
                     interrupt::check()?;
                 }
+
                 for (x, y) in rect.outside().into_iter().flatten() {
                     let coarser = self.locate(x, y).filter(|other| {
                         self.nodes
@@ -323,6 +330,7 @@ impl<'a> Forest<'a> {
                     }
                 }
             }
+
             if !changed || self.nodes.len() >= BALANCED_NODES {
                 return Ok(());
             }
@@ -407,6 +415,7 @@ mod tests {
         let smallest = leaves.iter().map(|rect| rect.side).min().unwrap();
 
         assert!(smallest <= FINE / 8, "{smallest}");
+
         for rect in &leaves {
             for (x, y) in rect.outside().into_iter().flatten() {
                 if let Some(other) = forest.locate(x, y) {
@@ -431,6 +440,7 @@ mod tests {
         let points = forest.points();
 
         assert_eq!(points, *density.refined());
+
         for point in &points {
             let touching: Vec<u32> = forest
                 .leaves()

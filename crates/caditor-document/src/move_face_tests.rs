@@ -22,6 +22,7 @@ fn holed_plate() -> Sketch {
     for index in 0..4 {
         sketch.add_line(corners[index], corners[(index + 1) % 4]);
     }
+
     sketch.add_circle(Point2::new(5.0, 4.0), 2.0);
     sketch
 }
@@ -64,6 +65,7 @@ fn flat_face(solid: &Solid, normal: Vector3, through: Point3) -> FaceId {
                 (plane.frame().normal() * face.sense().sign()).dot(normal) > 0.999
                     && plane.frame().signed_distance(through).abs() < 1e-9
             }
+
             _ => false,
         })
         .map(|(id, _)| id)

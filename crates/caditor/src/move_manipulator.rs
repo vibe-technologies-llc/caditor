@@ -144,10 +144,12 @@ impl Handle {
                 "Drag to change the extrusion's {}",
                 reach.caption().to_lowercase()
             ),
+
             Self::Across(_) => {
                 let names: Vec<&str> = self.moves().iter().map(|axis| axis.name()).collect();
                 format!("Drag to move the body in the {} plane", names.concat())
             }
+
             Self::Place(grip) => grip.words("it"),
             Self::Hole(_) => "Drag to move the hole".to_owned(),
             Self::Value(_) => "Drag to change the value".to_owned(),
@@ -217,6 +219,7 @@ fn drafted_centre(model: &Model, bodies: &[FeatureId], centre: Point3) -> Point3
         {
             moved.placement.apply_point(centre)
         }
+
         Some(_) | None => centre,
     }
 }
@@ -252,6 +255,7 @@ impl MoveHandles {
         };
         let (origin, turning) = match (&movement.about, model.move_pivot(feature, movement)) {
             (TurnCentre::Body, Some(pivot)) => (pivot.point() + shift()?, Turning::Axes),
+
             (TurnCentre::Axis(_), Some(Pivot::Axis(axis))) => {
                 let before = movement
                     .bodies()
@@ -271,6 +275,7 @@ impl MoveHandles {
                     Turning::About(placement.apply_vector(axis.direction())),
                 )
             }
+
             _ => {
                 let centre = bodies
                     .iter()
@@ -349,10 +354,12 @@ impl MoveHandles {
                 .map(|axis| self.direction(axis));
                 (normal, first, second)
             }
+
             (Handle::TurnAbout, Turning::About(direction)) => {
                 let first = direction.any_orthonormal_vector();
                 (direction, first, direction.cross(first))
             }
+
             _ => return None,
         };
 
@@ -386,6 +393,7 @@ impl MoveHandles {
                     axis.of(&movement.offset),
                 )
             }),
+
             Handle::Turn(turned) => {
                 let alone = evaluated(model, &movement.turn, Dimension::ANGLE)
                     .is_some_and(|from| adds_alone(from, turned));
@@ -394,6 +402,7 @@ impl MoveHandles {
                     .filter(|axis| !alone || *axis == turned)
                     .find_map(|axis| held(&move_panel::turn_caption(axis), axis.of(&movement.turn)))
             }
+
             Handle::TurnAbout => held(move_panel::ANGLE, &movement.about.axis_turn()?.angle),
             Handle::Reach(_)
             | Handle::Place(_)
@@ -459,15 +468,18 @@ impl MoveHandles {
                 let (from, tip) = self.arrow(axis)?;
                 Some(from.lerp(tip, 0.6) + self.direction(axis) * along)
             }
+
             Handle::Across(normal) => {
                 let corners = self.square(normal)?;
                 Some(corners[0].lerp(corners[2], 0.5))
             }
+
             Handle::Turn(_) | Handle::TurnAbout => {
                 let ring = self.ring(handle)?;
                 let index = (along.max(0.0) as usize).min(ring.len() - 1);
                 ring.get(index).copied()
             }
+
             Handle::Reach(_)
             | Handle::Place(_)
             | Handle::Hole(_)
@@ -499,6 +511,7 @@ impl MoveHandles {
                 ));
             }
         }
+
         for handle in manipulator.turning.handles() {
             let Some(ring) = manipulator.ring(handle) else {
                 continue;
@@ -508,6 +521,7 @@ impl MoveHandles {
                 _ if highlighted == Some(handle) => palette.handle_highlighted,
                 _ => palette.handle,
             };
+
             for pair in ring.windows(2) {
                 if let [start, end] = pair {
                     batch.lines.push(Line {
@@ -522,6 +536,7 @@ impl MoveHandles {
                 }
             }
         }
+
         for axis in MoveAxis::ALL {
             let Some((from, tip)) = manipulator.arrow(axis) else {
                 continue;
@@ -745,16 +760,20 @@ impl MoveDrag {
                 if !snap.holds(along, pulled, off, self.step) {
                     return None;
                 }
+
                 *offset.get_mut(axis.index())? += along;
             }
+
             Handle::Across(normal) => {
                 let plane = Plane::new(self.origin, direction(&self.frame, normal))?;
                 let landed = plane.to_world(snap.on_plane(&plane)?);
+
                 for axis in self.handle.moves() {
                     *offset.get_mut(axis.index())? +=
                         (landed - self.origin).dot(direction(&self.frame, axis));
                 }
             }
+
             _ => return None,
         }
         Some(offset)
@@ -824,6 +843,7 @@ impl MoveDrag {
         if let Some(axis) = self.turn_axis() {
             return self.follow_turn(axis, ray, free, snap);
         }
+
         if let Some((offset, snap)) =
             snap.and_then(|snap| Some((self.snapped_offset(snap, ray)?, snap)))
         {
@@ -848,6 +868,7 @@ impl MoveDrag {
             } else {
                 (along / self.step).round() * self.step
             };
+
             if let Some(value) = offset.get_mut(axis.index()) {
                 *value += rounded;
             }
@@ -881,8 +902,10 @@ impl MoveDrag {
                 );
             }
         }
+
         for axis in MoveAxis::ALL {
             let (now, before) = (*axis.of(&self.turns), *axis.of(&self.from_turns));
+
             if (now - before).abs() > UNCHANGED_DEGREES {
                 let slot = axis.of_mut(&mut movement.turn);
 
@@ -893,6 +916,7 @@ impl MoveDrag {
                 );
             }
         }
+
         if let TurnCentre::Axis(turn) = &mut movement.about
             && (self.angle - self.from_angle).abs() > UNCHANGED_DEGREES
         {
@@ -930,6 +954,7 @@ impl MoveDrag {
 
             return format!("Turn about its axis {shown}{}", units.angle_readout(turned));
         }
+
         if let Handle::Turn(axis) = self.handle {
             let start = rotation_from_turns(self.from_turns.map(f64::to_radians));
             let now = rotation_from_turns(self.turns.map(f64::to_radians));
@@ -978,6 +1003,7 @@ impl MoveDrag {
 pub fn typing(handle: Handle) -> Option<(String, Dimension, usize)> {
     match handle {
         Handle::Along(axis) => Some((move_panel::distance_caption(axis), Dimension::LENGTH, 1)),
+
         Handle::Across(_) => {
             let names: Vec<&str> = handle.moves().iter().map(|axis| axis.name()).collect();
             Some((
@@ -986,6 +1012,7 @@ pub fn typing(handle: Handle) -> Option<(String, Dimension, usize)> {
                 2,
             ))
         }
+
         Handle::Turn(axis) => Some((move_panel::turn_caption(axis), Dimension::ANGLE, 1)),
         Handle::TurnAbout => Some((move_panel::ANGLE.to_owned(), Dimension::ANGLE, 1)),
         Handle::Reach(_)
@@ -1024,6 +1051,7 @@ pub fn typed(
                 );
             }
         }
+
         Handle::Turn(axis) => {
             let slot = axis.of_mut(&mut movement.turn);
 
@@ -1033,6 +1061,7 @@ pub fn typed(
                 &mut named,
             );
         }
+
         Handle::TurnAbout => {
             let TurnCentre::Axis(turn) = &mut movement.about else {
                 return None;
@@ -1044,6 +1073,7 @@ pub fn typed(
                 &mut named,
             );
         }
+
         Handle::Reach(_)
         | Handle::Place(_)
         | Handle::Hole(_)
@@ -1101,14 +1131,17 @@ fn point_on(
             let plane = Plane::new(origin, about)?;
             Some(ray.at(ray.intersect_plane(&plane)?))
         }
+
         Handle::Along(axis) => {
             let along = ray.closest_along_line(origin, direction(frame, axis))?;
             Some(origin + direction(frame, axis) * along)
         }
+
         Handle::Turn(axis) | Handle::Across(axis) => {
             let plane = Plane::new(origin, direction(frame, axis))?;
             Some(ray.at(ray.intersect_plane(&plane)?))
         }
+
         Handle::Reach(_)
         | Handle::Place(_)
         | Handle::Hole(_)

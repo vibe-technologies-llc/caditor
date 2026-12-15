@@ -78,6 +78,7 @@ pub(crate) fn used_region(
             }
         }
     }
+
     if !low.is_finite() || !high.is_finite() {
         return None;
     }
@@ -120,6 +121,7 @@ fn face_runs(geometry: &Geometry<'_>, face: u64) -> Option<Vec<Vec<Point3>>> {
                     runs.push(edge_samples(geometry, edge)?);
                 }
             }
+
             "VERTEX_LOOP" => runs.push(vec![vertex(geometry, loop_fields.reference(1).ok()?)?]),
             "POLY_LOOP" => runs.push(
                 loop_fields

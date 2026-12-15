@@ -61,6 +61,7 @@ pub(crate) fn round_as_spline(surface: &Surface, outline: &[Point3]) -> Option<B
 
         u_knots.extend([knot, knot]);
     }
+
     u_knots.extend([turn.end(); 3]);
 
     let v_knots = vec![along.start(), along.start(), along.end(), along.end()];
@@ -127,6 +128,7 @@ mod tests {
             assert!(surface.distance(point) < 1e-12, "{point:?}");
             assert!(normals.0.distance(normals.1) < 1e-9, "{normals:?}");
         }
+
         for (corner, angle, height) in [
             (
                 Point2::new(spline.u_domain().start(), spline.v_domain().start()),

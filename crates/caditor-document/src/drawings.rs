@@ -991,9 +991,11 @@ impl DimensionMeasure {
     pub fn edges(self) -> Vec<EdgeName> {
         match self {
             Self::Linear { from, to, .. } => vec![from.edge, to.edge],
+
             Self::Parallel { first, second } | Self::Angle { first, second } => {
                 vec![first, second]
             }
+
             Self::Radius(edge) | Self::Diameter(edge) => vec![edge],
             Self::CylinderDiameter(_) => Vec::new(),
         }
@@ -1029,17 +1031,21 @@ impl DimensionTolerance {
             Self::Symmetric(deviation) if !(usable(deviation) && deviation > 0.0) => {
                 Err(EditError::ToleranceOutOfRange)
             }
+
             Self::Deviations { upper, lower } | Self::Limits { upper, lower }
                 if !(usable(upper) && usable(lower)) =>
             {
                 Err(EditError::ToleranceOutOfRange)
             }
+
             Self::Deviations { upper, lower } | Self::Limits { upper, lower } if upper <= lower => {
                 Err(EditError::ToleranceReversed)
             }
+
             Self::Fit { .. } if matches!(measure, DimensionMeasure::Angle { .. }) => {
                 Err(EditError::FitOnAngle)
             }
+
             Self::Symmetric(_)
             | Self::Deviations { .. }
             | Self::Limits { .. }
@@ -1084,6 +1090,7 @@ pub fn note_text(text: &str) -> String {
             lines.push(line);
         }
     }
+
     if lines.last().is_some_and(String::is_empty) {
         lines.pop();
     }
@@ -1390,16 +1397,20 @@ impl Drawing {
             {
                 return Err(EditError::DimensionPlaceOutOfRange);
             }
+
             if dimension.decimals > MAX_DIMENSION_DECIMALS {
                 return Err(EditError::DimensionDecimals(dimension.decimals));
             }
+
             if let Some(tolerance) = dimension.tolerance {
                 tolerance.checked(&dimension.measure)?;
             }
         }
+
         for set in &self.dimension_sets {
             set.checked()?;
         }
+
         if self
             .callouts
             .iter()
@@ -1407,15 +1418,18 @@ impl Drawing {
         {
             return Err(EditError::CalloutPlaceOutOfRange);
         }
+
         for note in &self.notes {
             let length = note.text.chars().count();
 
             if length == 0 {
                 return Err(EditError::DrawingNoteEmpty);
             }
+
             if length > MAX_NOTE_CHARS {
                 return Err(EditError::DrawingNoteTooLong { length });
             }
+
             if !in_reach(note.at, MAX_VIEW_PLACE) {
                 return Err(EditError::DrawingNotePlaceOutOfRange);
             }
@@ -1474,6 +1488,7 @@ impl Drawing {
             if let DrawnView::Detail(letter) = view {
                 return Err(EditError::DetailCropped { letter: *letter });
             }
+
             if !crop.is_usable() {
                 return Err(EditError::CropOutOfRange {
                     view: view.describe(),
@@ -1576,12 +1591,14 @@ impl Drawing {
                 sections: self.sections.len(),
             });
         }
+
         if self.details.len() > MAX_DETAIL_VIEWS {
             return Err(EditError::DrawingTooManyDetails {
                 name: self.name.clone(),
                 details: self.details.len(),
             });
         }
+
         if self.auxiliaries.len() > MAX_AUXILIARY_VIEWS {
             return Err(EditError::DrawingTooManyAuxiliaries {
                 name: self.name.clone(),
@@ -1600,6 +1617,7 @@ impl Drawing {
             if !VIEW_LETTERS.contains(&letter) {
                 return Err(EditError::ViewLetterUnusable(letter));
             }
+
             if letters.clone().take(index).any(|other| other == letter) {
                 return Err(EditError::ViewLetterRepeated(letter));
             }
@@ -1626,6 +1644,7 @@ impl Drawing {
             if !(centre_usable && radius_usable) {
                 return Err(EditError::DetailOutOfRange { letter });
             }
+
             if let DetailScale::Ratio(ratio) = detail.scale
                 && !ratio.is_usable()
             {
@@ -1685,6 +1704,7 @@ impl Drawing {
                     view: section.parent.name(),
                 });
             }
+
             if section
                 .extent
                 .half()
@@ -1692,11 +1712,13 @@ impl Drawing {
             {
                 return Err(EditError::SectionAxisOutOfRange { letter });
             }
+
             match &section.extent {
                 SectionExtent::Stepped(steps) => checked_steps(letter, steps)?,
                 SectionExtent::Aligned(aligned) => checked_aligned(letter, aligned)?,
                 SectionExtent::Full | SectionExtent::Half(_) => {}
             }
+
             if section.expressions().any(|offset| {
                 offset
                     .parameters()
@@ -1721,6 +1743,7 @@ fn checked_aligned(letter: char, aligned: &AlignedSection) -> Result<(), EditErr
     if !aligned.through.is_usable() {
         return Err(EditError::SectionArmAxisOutOfRange { letter });
     }
+
     if aligned.angle.parameters().is_empty()
         && !aligned.constant_angle().is_some_and(usable_arm_angle)
     {
@@ -1733,18 +1756,21 @@ fn checked_steps(letter: char, steps: &[SectionStep]) -> Result<(), EditError> {
     if steps.is_empty() {
         return Err(EditError::SectionWithoutSteps { letter });
     }
+
     if steps.len() > MAX_SECTION_STEPS {
         return Err(EditError::SectionTooManySteps {
             letter,
             steps: steps.len(),
         });
     }
+
     if steps
         .iter()
         .any(|step| !step.at.is_finite() || step.at.abs() > MAX_DETAIL_EXTENT)
     {
         return Err(EditError::SectionStepOutOfRange { letter });
     }
+
     if steps
         .iter()
         .zip(steps.iter().skip(1))
@@ -1882,12 +1908,14 @@ impl Drawings {
         if drawings.drawings.len() > MAX_DRAWINGS {
             return Err(EditError::TooManyDrawings);
         }
+
         for (index, drawing) in drawings.drawings.iter().enumerate() {
             let length = drawing.name.chars().count();
 
             if length == 0 {
                 return Err(EditError::DrawingNameEmpty);
             }
+
             if length > MAX_DRAWING_NAME_CHARS {
                 return Err(EditError::DrawingNameTooLong { length });
             }
@@ -1900,15 +1928,18 @@ impl Drawings {
             {
                 return Err(EditError::DrawingNameTaken(drawing.name.clone()));
             }
+
             if earlier.clone().any(|other| other.id == drawing.id) {
                 return Err(EditError::DrawingIdRepeated(drawing.id.raw()));
             }
+
             if drawing.bodies.len() > MAX_DRAWING_BODIES {
                 return Err(EditError::DrawingTooManyBodies {
                     name: drawing.name.clone(),
                     bodies: drawing.bodies.len(),
                 });
             }
+
             if let DrawingScale::Ratio(ratio) = drawing.scale
                 && !ratio.is_usable()
             {
@@ -1917,6 +1948,7 @@ impl Drawings {
                     model: ratio.model,
                 });
             }
+
             drawing.checked_letters()?;
             drawing.checked_sections(document)?;
             drawing.checked_details()?;
@@ -2084,6 +2116,7 @@ impl Document {
         let before = drawings.drawings.len();
 
         drawings.drawings.retain(|drawing| drawing.id != id);
+
         if drawings.drawings.len() == before {
             return Err(EditError::MissingDrawing);
         }

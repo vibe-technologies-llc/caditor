@@ -188,6 +188,7 @@ impl Finder<'_> {
                     self.cancelled()?;
                     Source::Rebuilt(Box::new(evaluation))
                 }
+
                 None => Source::Unreadable,
             }
         };
@@ -228,10 +229,12 @@ impl PickFinder for Finder<'_> {
         let originals = match &self.source {
             Some(Source::Target) => &copies,
             Some(Source::Rebuilt(evaluation)) => evaluation.as_ref(),
+
             Some(Source::Unreadable) | None => {
                 if copying.deep.is_empty() {
                     return Ok(());
                 }
+
                 return Err(PickFailure::Refused(PasteRefusal::PicksUnreadable {
                     name: copying.first_deep_name(),
                 }));
@@ -249,9 +252,11 @@ impl PickFinder for Finder<'_> {
 
         visit(kind, &mut mapper);
         visit_projections(kind, &mut mapper);
+
         if let Some(reason) = mapper.failure {
             return Err(PickFailure::Refused(reason));
         }
+
         if let FeatureKind::Sketch(definition) = &*kind
             && follows_sections(definition, copying)
         {
@@ -290,6 +295,7 @@ impl PickFinder for Finder<'_> {
                 name: copying.name_of(unmapped),
             }));
         }
+
         self.found += 1;
         Ok(())
     }
@@ -394,6 +400,7 @@ impl Index {
 
         for (id, edge) in solid.edges() {
             let faces = edge_faces.get(&id).cloned().unwrap_or_default();
+
             for vertex in [edge.start(), edge.end()] {
                 vertex_faces
                     .entry(vertex)
@@ -719,6 +726,7 @@ impl<'a> Mapper<'a> {
                         .contains_key(&FeatureId::from_raw(*feature))
                 })
             });
+
             if !touches_copy {
                 return Ok(None);
             }
@@ -785,13 +793,16 @@ impl ReferenceVisitor for Mapper<'_> {
         if self.failure.is_some() {
             return;
         }
+
         if self.body_is_copied(body) {
             match self.map_vertex(body, *vertex, what, Corner::Anywhere) {
                 Ok(found) => *vertex = found.unwrap_or(*vertex),
                 Err(reason) => self.failure = Some(reason),
             }
+
             return;
         }
+
         if let Ok(Some(found)) = self.map_vertex(body, *vertex, what, Corner::AroundCopiedFaces) {
             *vertex = found;
         }

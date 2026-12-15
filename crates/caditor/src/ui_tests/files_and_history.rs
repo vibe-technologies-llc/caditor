@@ -294,6 +294,7 @@ fn a_recent_model_is_removed_on_its_own_and_a_missing_one_is_marked_and_said_to_
             harness.model.path() == Some(path.as_path())
         });
     }
+
     harness.command(FileCommand::New);
     harness.settle();
     fs::remove_file(&first).unwrap();
@@ -450,12 +451,14 @@ fn drag_screen(harness: &mut Harness, from: Pos2, to: Pos2) {
         modifiers: Modifiers::NONE,
     });
     harness.frame();
+
     for step in 1..=4 {
         let point = from + (to - from) * (step as f32 / 4.0);
 
         harness.events.push(Event::PointerMoved(point));
         harness.frame();
     }
+
     harness.events.push(Event::PointerButton {
         pos: to,
         button: PointerButton::Primary,
@@ -744,9 +747,11 @@ fn quit_while_the_replacing_write_is_held(harness: &mut Harness, running: &str) 
 
     harness.click("Replace");
     harness.command(FileCommand::Quit);
+
     if harness.shows("Close without saving") {
         harness.click("Close without saving");
     }
+
     harness.frame();
     harness.frame();
 

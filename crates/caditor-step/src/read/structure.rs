@@ -79,6 +79,7 @@ impl Structure {
             structure.relationship(graph, entity, &context);
             structure.mapped_items(graph, entity);
         }
+
         structure.names = structure.class_names(product_names(graph, &definitions));
         structure
     }
@@ -113,6 +114,7 @@ impl Structure {
         };
 
         self.contexts.insert(entity.id, context);
+
         for item in items {
             self.item_representation.entry(item).or_insert(entity.id);
         }
@@ -301,9 +303,11 @@ impl Structure {
 
         match self.walked.get(&key) {
             Some(Walk::Done(placements)) => return Ok(Arc::clone(placements)),
+
             Some(Walk::InProgress) => {
                 return Ok(Arc::new(Placements::unplaced(Unplaced::InsideItself)));
             }
+
             None => {}
         }
 
@@ -344,6 +348,7 @@ impl Structure {
 
                 walked_parents.push((parent, outer));
             }
+
             for (parent, outer) in walked_parents {
                 check_interrupt()?;
 
@@ -353,6 +358,7 @@ impl Structure {
                 };
 
                 placed.left_out |= outer.left_out;
+
                 if outer.transforms.is_empty() {
                     placed.unplaced = placed.unplaced.or(outer.unplaced);
                 }
@@ -363,6 +369,7 @@ impl Structure {
                     .iter()
                     .map(Vec::as_slice)
                     .chain(std::iter::repeat(unwalked));
+
                 for (taken, (outer, outer_path)) in
                     outer.transforms.iter().zip(outer_paths).enumerate()
                 {
@@ -373,6 +380,7 @@ impl Structure {
                         self.truncated = true;
                         break;
                     }
+
                     tally::add(1);
                     placed.transforms.push(transform.then(outer));
                     placed.occurrences.push(parent.occurrence.clone());
@@ -385,7 +393,9 @@ impl Structure {
                     );
                 }
             }
+
             self.walked_placements += placed.transforms.len();
+
             if !placed.transforms.is_empty() {
                 placed.unplaced = None;
             } else if placed.unplaced.is_none() && placed.left_out {
@@ -441,6 +451,7 @@ impl Classes {
         for representation in &moved {
             self.labels.insert(*representation, kept);
         }
+
         if let Some(members) = self.members.get_mut(kept) {
             members.extend(moved);
         }
@@ -642,6 +653,7 @@ pub(crate) fn operator(geometry: &Geometry<'_>, id: u64) -> Option<Similarity> {
                 right_handed
             }
         }
+
         None => right_handed,
     };
     let origin = geometry.cartesian_point(fields.origin).ok()?;
@@ -667,6 +679,7 @@ fn definition_representations(graph: &Graph<'_>) -> BTreeMap<u64, Vec<u64>> {
             .ok()
             .and_then(|shape| shape.fields().ok())
             .and_then(|fields| fields.reference(2).ok());
+
         if let Some(definition) = definition {
             by_definition
                 .entry(definition)
@@ -710,6 +723,7 @@ fn product_names(
                 let fields = graph.entity(product).ok()?.fields().ok()?;
                 fields.name(1).or_else(|| fields.name(0))
             });
+
         if let Some(name) = name.map(Arc::<str>::from) {
             for representation in representations {
                 names.insert(*representation, Arc::clone(&name));
@@ -799,6 +813,7 @@ mod tests {
         for link in 0..=links {
             data.push_str(&representation(100 + link));
         }
+
         for link in 0..links {
             write!(
                 data,
@@ -832,6 +847,7 @@ mod tests {
         for member in 0..representations {
             data.push_str(&representation(100 + member));
         }
+
         for member in 1..representations {
             write!(
                 data,
@@ -842,6 +858,7 @@ mod tests {
             )
             .unwrap();
         }
+
         for item in 0..items {
             write!(
                 data,
@@ -943,6 +960,7 @@ mod tests {
                 data.push_str(&representation(100 + layer * 2 + side));
             }
         }
+
         for layer in 0..layers {
             for side in 0..2 {
                 for parent in 0..2 {

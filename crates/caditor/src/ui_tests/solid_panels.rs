@@ -365,6 +365,7 @@ fn a_revolve_turns_up_to_a_body_chosen_in_the_view_and_is_undone() {
     if harness.solid(revolve).operation() != BodyOperation::NewBody {
         choose(&mut harness, "Add to body", "New body");
     }
+
     choose(
         &mut harness,
         "Full turn",
@@ -445,6 +446,7 @@ fn a_revolve_turns_short_of_the_next_face_by_the_angle_typed_in_its_panel() {
     if harness.solid(revolve).operation() == BodyOperation::NewBody {
         choose(&mut harness, "New body", "Add to body");
     }
+
     choose(
         &mut harness,
         "Full turn",

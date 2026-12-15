@@ -400,6 +400,7 @@ fn a_draft_closing_the_outline_or_out_of_range_is_refused() {
     let band = WrapBand::new(0.25, 2.0).unwrap();
 
     assert!(matches!(closed, Err(WrapError::DraftCloses { .. })));
+
     for angle in [-0.1, f64::NAN, 90.0_f64.to_radians()] {
         assert_eq!(
             band.leaning(angle, WrapNarrowing::Outward),

@@ -106,6 +106,7 @@ fn curves(ui: &mut Ui, units: Units, comb: &Comb, hovered: &mut Option<Pickable>
                 *hovered = Some(curve.pickable);
             }
         }
+
         more(ui, comb.curves.len());
     });
 }
@@ -114,6 +115,7 @@ fn joints(ui: &mut Ui, units: Units, comb: &Comb) {
     if comb.joints.is_empty() {
         return;
     }
+
     ui.add_space(SPACE_M);
     ui.label(widgets::section_title(JOINTS));
     ui.add_space(SPACE_S);
@@ -153,6 +155,7 @@ fn joints(ui: &mut Ui, units: Units, comb: &Comb) {
             wrapped(ui, format!("{first} and {second}{detail}"));
             ui.add_space(SPACE_S);
         }
+
         more(ui, comb.joints.len());
     });
 }
@@ -178,25 +181,30 @@ pub fn show(
             ui.add_space(SPACE_S);
             settings(ui, tool);
             ui.add_space(SPACE_M);
+
             if tool.curves().is_empty() {
                 widgets::callout(ui, Tone::Info, |ui| ui.label(NOTHING_CHOSEN));
                 return;
             }
+
             if comb.gone > 0 {
                 widgets::callout(ui, Tone::Warning, |ui| {
                     ui.label(gone_text(comb.gone));
                 });
                 ui.add_space(SPACE_S);
             }
+
             if tool.left_out() > 0 {
                 widgets::callout(ui, Tone::Info, |ui| {
                     ui.label(left_out_text(tool.left_out()));
                 });
                 ui.add_space(SPACE_S);
             }
+
             if !comb.curves.is_empty() {
                 curves(ui, units, comb, &mut hovered);
             }
+
             joints(ui, units, comb);
             ui.add_space(SPACE_M);
 

@@ -175,6 +175,7 @@ mod tests {
             "https://cad.onshape.com/apiary/x",
             "https://cad.onshape.com/other",
         ];
+
         for link in links {
             assert!(!is_within(link, ONSHAPE), "{link}");
         }

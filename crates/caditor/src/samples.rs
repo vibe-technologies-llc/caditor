@@ -32,10 +32,12 @@ impl Sample {
                 "A plate with two holes, extruded from one fully constrained sketch. Change its \
                  length, width or hole in Parameters."
             }
+
             Self::Spool => {
                 "A spool revolved from a profile about the sketch's vertical axis. Its diameters \
                  and heights are parameters."
             }
+
             Self::Bracket => {
                 "An L-shaped bracket extruded both ways from its profile, with a hole cut by a \
                  second extrusion that removes material."
@@ -53,6 +55,7 @@ impl Sample {
             Self::Spool => spool(&mut transaction)?,
             Self::Bracket => bracket(&mut transaction)?,
         }
+
         document
             .apply(transaction.finish())
             .with_context(|| format!("the {} sample could not be built", self.title()))?;
@@ -196,6 +199,7 @@ fn plate(transaction: &mut TransactionBuilder<'_>) -> Result<()> {
         .add_constraint(Constraint::Coincident(first, EntityId::ORIGIN))?;
     builder.distance(first, second, "length")?;
     builder.distance(first, fourth, "width")?;
+
     for (at, (across, along)) in [
         (Point2::new(10.0, 10.0), (left, bottom)),
         (Point2::new(70.0, 40.0), (right, top)),
@@ -260,6 +264,7 @@ fn spool(transaction: &mut TransactionBuilder<'_>) -> Result<()> {
     builder
         .sketch
         .add_constraint(Constraint::Coincident(inner, EntityId::HORIZONTAL_AXIS))?;
+
     for (point, value) in [
         (inner, "bore / 2"),
         (flange_bottom, "flange / 2"),
@@ -268,6 +273,7 @@ fn spool(transaction: &mut TransactionBuilder<'_>) -> Result<()> {
     ] {
         builder.distance(point, EntityId::VERTICAL_AXIS, value)?;
     }
+
     builder.distance(flange_bottom, lower_step, "flange_thickness")?;
     builder.distance(core_bottom, core_top, "height - 2 * flange_thickness")?;
     builder.distance(upper_step, flange_top, "flange_thickness")?;
@@ -391,6 +397,7 @@ mod tests {
                 sample.title(),
                 status.state
             );
+
             if let Some(sketch) = status.result.as_ref().and_then(|result| result.sketch()) {
                 assert_eq!(
                     sketch.solution.degrees_of_freedom(),

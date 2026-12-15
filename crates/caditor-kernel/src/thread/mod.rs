@@ -271,7 +271,9 @@ pub fn thread_tools(spec: &ThreadSpec, feature: u64) -> Result<Vec<Solid>, Threa
             )?);
             form.crest_radius + reach
         }
+
         ThreadedFace::Shaft => spec.face_radius + reach,
+
         ThreadedFace::Bore if spec.face_radius < form.crest_radius - RING_SLACK => {
             tools.push(ring(
                 spec,
@@ -281,6 +283,7 @@ pub fn thread_tools(spec: &ThreadSpec, feature: u64) -> Result<Vec<Solid>, Threa
             )?);
             form.crest_radius - reach
         }
+
         ThreadedFace::Bore => spec.face_radius - reach,
     };
 
@@ -305,12 +308,15 @@ fn check(spec: &ThreadSpec) -> Result<(), ThreadError> {
     if !finite {
         return Err(ThreadError::NonFinite);
     }
+
     if form.pitch <= LINEAR_RESOLUTION {
         return Err(ThreadError::NoPitch);
     }
+
     if !(form.flank_angle > 0.0 && form.flank_angle < 0.5 * std::f64::consts::PI) {
         return Err(ThreadError::FlankAngle);
     }
+
     if form.root_width <= LINEAR_RESOLUTION {
         return Err(ThreadError::NoRootWidth);
     }
@@ -338,6 +344,7 @@ fn check(spec: &ThreadSpec) -> Result<(), ThreadError> {
     if !crest_beyond {
         return Err(ThreadError::CrestBeyondRoot);
     }
+
     if !root_inside {
         return Err(ThreadError::RootOutsideFace);
     }

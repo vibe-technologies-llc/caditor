@@ -92,6 +92,7 @@ impl RecentFiles {
         match read_file(&path) {
             Ok(bytes) => match serde_json::from_slice::<Vec<Value>>(&bytes) {
                 Ok(stored) => Ok(Self::from_stored(&stored)),
+
                 Err(error) => {
                     let kept = keep_unreadable(&path, UNREADABLE_STEM)
                         .map_err(|error| UpdateFailure::writing(&error))?;

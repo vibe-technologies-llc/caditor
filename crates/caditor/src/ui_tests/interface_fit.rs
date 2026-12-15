@@ -72,6 +72,7 @@ fn at_200_percent_the_side_panels_leave_the_view_a_usable_width() {
     )));
     harness.workspace.measure.toggle();
     harness.workspace.interference.toggle();
+
     for _ in 0..4 {
         harness.frame();
     }
@@ -116,9 +117,11 @@ fn the_sketch_bar_wraps_into_arrowed_rows_at_the_usual_size_and_names_every_butt
     assert!((finish.y - first_row).abs() < CONTROL_HEIGHT);
 
     assert_readable(&harness, "The sketch bar");
+
     for name in sketch_bar_buttons() {
         assert!(harness.accessible_named(Role::Button, &name), "{name}");
     }
+
     for caption in GROUP_CAPTIONS {
         let name = sketch_toolbar::group_menu_name(caption);
 
@@ -154,6 +157,7 @@ fn the_sketch_bar_wraps_into_arrowed_rows_at_the_usual_size_and_names_every_butt
     assert!(harness.shows(sketch_toolbar::FINISH_LABEL));
 
     assert_readable(&harness, "The sketch bar at 200%");
+
     for name in sketch_bar_buttons() {
         assert!(harness.accessible_named(Role::Button, &name), "{name}");
     }
@@ -201,6 +205,7 @@ fn every_menu_stays_on_screen_at_the_largest_interface_size() {
     harness.frame();
 
     assert!(harness.shows("Move body"));
+
     for rect in open_menus(&harness) {
         assert!(visible.expand(0.5).contains_rect(rect), "{rect:?}");
     }
@@ -219,6 +224,7 @@ fn dialogs_fit_the_screen_at_the_largest_interface_size() {
     harness.show_new_windows();
 
     let visible = SCREEN.size() / 2.0;
+
     for label in ["Close", "Reset all shortcuts", "Keyboard shortcuts"] {
         let rect = harness
             .texts

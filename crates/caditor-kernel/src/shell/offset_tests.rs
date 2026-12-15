@@ -434,6 +434,7 @@ fn edges_told_apart_beside_a_split_face_keep_their_names_when_another_face_moves
     check("wider", &wider, volume(&grooved) + 100.0);
 
     assert!(names_before.is_subset(&names_after));
+
     for (captured, found) in resolved {
         assert_eq!(found, captured);
     }

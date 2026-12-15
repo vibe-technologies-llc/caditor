@@ -137,6 +137,7 @@ pub(crate) fn conform(mut body: LooseBody<'_>) -> Read<Conformed> {
         };
 
         passes += 1;
+
         if passes > MOST_RESPLINING_PASSES {
             return Err(refusal);
         }
@@ -155,9 +156,11 @@ pub(crate) fn conform(mut body: LooseBody<'_>) -> Read<Conformed> {
                 resplined.insert(face, spline);
             }
         }
+
         if resplined.is_empty() {
             return Err(refusal);
         }
+
         for (face, spline) in resplined {
             body.faces.insert(face, Surface::from(spline));
             made.insert(face);
@@ -361,6 +364,7 @@ fn line_of(surface: &Surface, feet: &[Point2], allowance: f64) -> Option<Line> {
             .map(|value| Line { fixed_u, value })
             .map(|line| (deviation(line), line))
             .find(|(worst, _)| *worst <= allowance);
+
         if let Some((worst, line)) = chosen
             && best.is_none_or(|(known, _)| worst < known)
         {
@@ -377,6 +381,7 @@ fn face_lines(body: &LooseBody<'_>, studies: &mut [Option<Study>]) -> BTreeMap<u
         let Some(study) = study else {
             continue;
         };
+
         for slot in 0..2 {
             let (Some(face), Some(Some(line)), Some(feet)) = (
                 study.faces.get(slot),
@@ -417,12 +422,15 @@ fn face_lines(body: &LooseBody<'_>, studies: &mut [Option<Study>]) -> BTreeMap<u
                         .or_default()
                         .push(FaceLine { line, edges, bound })
                 }
+
                 None => inner.extend(edges.into_iter().map(|index| (face, index))),
             }
         }
     }
+
     for (face, index) in inner {
         let study = studies.get_mut(index).and_then(Option::as_mut);
+
         if let Some(study) = study
             && let Some(slot) = slot_of(study, face)
             && let Some(line) = study.lines.get_mut(slot)
@@ -461,6 +469,7 @@ fn bound_of(
         let Some(feet) = slot_of(study, face).and_then(|slot| study.feet.get(slot)) else {
             continue;
         };
+
         for uv in feet {
             let on_line = line.at(line.along(*uv));
 
@@ -511,6 +520,7 @@ fn ordered(body: &LooseBody<'_>, studies: &[Option<Study>]) -> Read<Vec<u64>> {
             [Some(_), None] => (b, a),
             _ => continue,
         };
+
         if after.entry(master).or_default().insert(slave)
             && let Some(count) = waiting.get_mut(&slave)
         {
@@ -530,15 +540,18 @@ fn ordered(body: &LooseBody<'_>, studies: &[Option<Study>]) -> Read<Vec<u64>> {
 
     while let Some((_, face)) = ready.pop_first() {
         order.push(face);
+
         for next in after.get(&face).into_iter().flatten() {
             if let Some(count) = waiting.get_mut(next) {
                 *count -= 1;
+
                 if *count == 0 {
                     ready.insert((size(*next), *next));
                 }
             }
         }
     }
+
     if order.len() < splines.len() {
         let stuck = splines
             .iter()
@@ -675,6 +688,7 @@ fn placed_vertices(
             refusal.get_or_insert_with(|| Problem::new(*vertex, Fault::VertexOffBentFaces { off }));
             continue;
         }
+
         placed.insert(*vertex, point);
     }
     match refusal {
@@ -731,6 +745,7 @@ impl Strict {
                 let uv = surface.project(position, Some(hint));
                 Some(surface.point_at(uv + shift[0].lerp(shift[1], blend)))
             }
+
             Map::Line {
                 spline,
                 line,
@@ -747,6 +762,7 @@ impl Strict {
                 let uv = onto_domain(spline, line.at(moved));
                 Some(spline.extended_evaluate(uv.x, uv.y).point)
             }
+
             Map::Patch {
                 spline,
                 table,
@@ -769,6 +785,7 @@ impl Strict {
 
         match &self.map {
             Map::Rigid { .. } => {}
+
             Map::Line {
                 spline,
                 line,
@@ -789,6 +806,7 @@ impl Strict {
 
                 knots.extend(crossed(&values, lines));
             }
+
             Map::Patch {
                 spline,
                 table,
@@ -868,11 +886,13 @@ fn crossed(values: &[(f64, f64)], knots: &[f64]) -> Vec<f64> {
             _ => distinct.push((*knot, 1)),
         }
     }
+
     for (knot, multiplicity) in distinct {
         for pair in values.windows(2) {
             let [(a_along, a), (b_along, b)] = pair else {
                 continue;
             };
+
             if (a - knot) * (b - knot) < 0.0 {
                 let along = a_along + (b_along - a_along) * (knot - a) / (b - a);
 
@@ -912,6 +932,7 @@ fn closest_on_line(spline: &BSplineSurface, line: Line, point: Point3, start: f6
 
         along -= step;
         last_step = step.abs();
+
         if last_step <= NEWTON_SETTLED * (1.0 + along.abs()) {
             break;
         }
@@ -939,6 +960,7 @@ fn closest_on_patch(spline: &BSplineSurface, point: Point3, start: Point2) -> Op
             uv_term = at.du.dot(at.dv);
             vv = at.dv.dot(at.dv);
             determinant = uu * vv - uv_term * uv_term;
+
             if !(determinant > 0.0 && uu > 0.0) {
                 return None;
             }
@@ -951,6 +973,7 @@ fn closest_on_patch(spline: &BSplineSurface, point: Point3, start: Point2) -> Op
 
         uv -= step;
         last_step = step.length();
+
         if last_step <= NEWTON_SETTLED * (1.0 + uv.length()) {
             break;
         }
@@ -1034,6 +1057,7 @@ impl Bender<'_, '_> {
             current =
                 self.bend_side(face, current, (lines, line), fitting, &sides, &mut corners)?;
         }
+
         self.surfaces.insert(face, Surface::from(current));
         self.bent.insert(face);
         Ok(())
@@ -1082,6 +1106,7 @@ impl Bender<'_, '_> {
                 .ok_or_else(|| Problem::new(face, Fault::EdgeOfNoLengthAlongSide))?;
 
             ranges.push((range, *index));
+
             if self.is_slave(face, *index) {
                 self.placed.insert(
                     *index,
@@ -1093,7 +1118,9 @@ impl Bender<'_, '_> {
                 );
             }
         }
+
         ranges.sort_by(|a, b| a.0.start().total_cmp(&b.0.start()));
+
         if ranges
             .windows(2)
             .any(|pair| matches!(pair, [a, b] if b.0.start() < a.0.end()))
@@ -1154,6 +1181,7 @@ impl Bender<'_, '_> {
             cursor = range.end();
             previous = end;
         }
+
         if cursor < domain.end()
             && let Some(gap) = Interval::new(cursor, domain.end())
         {
@@ -1183,12 +1211,15 @@ impl Bender<'_, '_> {
                 }
             }
         }
+
         for (along, point) in &pins {
             moved = moved.max(point.distance(curve.point(*along)));
         }
+
         if moved > self.body.allowance {
             return Err(Problem::new(face, Fault::BendsBeyondPrecision));
         }
+
         self.farthest = self.farthest.max(moved);
 
         let closures: Vec<Box<dyn Fn(f64) -> Option<Point3> + '_>> = goals
@@ -1333,6 +1364,7 @@ impl Bender<'_, '_> {
                     shift: [wanted[0] - raw[0], wanted[1] - raw[1]],
                 }
             }
+
             (Surface::BSpline(spline), None) => {
                 let first = curve.point(range.start());
                 let mut previous = closest_on_patch(spline, first, surface.project(first, None))
@@ -1359,6 +1391,7 @@ impl Bender<'_, '_> {
                     shift: [wanted[0] - raw[0], wanted[1] - raw[1]],
                 }
             }
+
             (rigid, _) => {
                 let mut hint = None;
                 let mut table = Vec::with_capacity(stations.len());
@@ -1401,6 +1434,7 @@ impl Bender<'_, '_> {
         if settled.iter().any(|offset| offset.length() > CLEAN) {
             return Err(Problem::new(face, Fault::CornerOffBentFace));
         }
+
         strict.settled = settled;
         Ok(strict)
     }
@@ -1424,10 +1458,12 @@ fn table_stations(curve: &BSpline<Point3>, range: Interval) -> Vec<f64> {
         let [start, end] = pair else {
             continue;
         };
+
         for step in 0..per_span {
             stations.push(start + (end - start) * step as f64 / per_span as f64);
         }
     }
+
     stations.push(range.end());
     stations
 }
@@ -1437,6 +1473,7 @@ fn strict_samples(strict: &Strict) -> Vec<f64> {
         Map::Rigid { table, .. } | Map::Patch { table, .. } => {
             table.iter().map(|(along, _)| *along).collect()
         }
+
         Map::Line { table, .. } => table.iter().map(|(along, _)| *along).collect(),
     }
 }
@@ -1551,6 +1588,7 @@ fn restricted(
         if sides.iter().any(|known| known.side == side) {
             return Err(Problem::new(face, Fault::TwoLinesBoundOneSide));
         }
+
         sides.push(Fitting { line: *index, side });
     }
 

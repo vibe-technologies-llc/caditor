@@ -130,6 +130,7 @@ pub fn faces_source(
                 Some(known) if known != owner => return Err(MirrorToolError::OneBodyOnly),
                 _ => body = Some(owner),
             }
+
             faces.push(face);
         } else {
             others.push(pickable);
@@ -217,6 +218,7 @@ pub fn selected_faces(
     if faces.len() < keys.len() {
         return Err(MirrorToolError::LaterFaces);
     }
+
     if faces == mirror.faces {
         return Err(MirrorToolError::AlreadyFaces);
     }
@@ -301,6 +303,7 @@ pub fn source(
                     instruction: NO_BODY,
                 },
             )),
+
             crate::body_selection::Standing::Only(_) | crate::body_selection::Standing::Several => {
                 Ok(MirrorStart::ChooseBodies)
             }
@@ -398,6 +401,7 @@ pub fn chosen_body_actions(model: &Model, selection: &Selection, body: FeatureId
                 ))),
             ]
         }
+
         Err(error) => vec![queued::refused(Command::Mirror, TITLE, &error)],
     }
 }
@@ -458,6 +462,7 @@ pub fn added_bodies(
             bodies.push(checked_body(model, feature, body)?);
         }
     }
+
     if bodies.len() == mirror.bodies().count() {
         return Err(MirrorToolError::AlreadyBodies);
     }

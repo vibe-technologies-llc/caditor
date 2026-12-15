@@ -43,13 +43,16 @@ impl BSpline {
                 {
                     best = Some(fitted);
                 }
+
                 if within {
                     break;
                 }
             }
+
             if count >= limit {
                 break;
             }
+
             count = (count * 2).min(limit);
         }
         best
@@ -183,13 +186,16 @@ fn chord_parameters(samples: &[Point2]) -> Option<Vec<f64>> {
         if !sample.is_finite() {
             return None;
         }
+
         travelled += sample.distance(previous);
         parameters.push(travelled);
         previous = *sample;
     }
+
     if travelled <= 0.0 || samples.len() < 2 {
         return None;
     }
+
     parameters.iter_mut().for_each(|value| *value /= travelled);
     Some(parameters)
 }
@@ -210,6 +216,7 @@ fn fit_with(
         correct_parameters(&spline, samples, &mut parameters);
         spline = least_squares(&template, samples, &parameters, first, last)?;
     }
+
     correct_parameters(&spline, samples, &mut parameters);
     tally::add(samples.len());
 
@@ -250,6 +257,7 @@ pub(crate) fn least_squares(
                 unknowns.push((index - 1, *value));
             }
         }
+
         for (row, row_value) in &unknowns {
             for (column, column_value) in &unknowns {
                 normal.add(*row, *column, row_value * column_value)?;
@@ -284,6 +292,7 @@ pub(crate) fn collocate(
 
     for (row, parameter) in parameters.iter().enumerate() {
         let (start, values) = basis_values(degree, knots, count, *parameter);
+
         for (offset, value) in values.iter().enumerate() {
             if *value != 0.0 {
                 matrix.add(row, start + offset, *value)?;
@@ -311,6 +320,7 @@ pub(crate) fn averaged_knots(parameters: &[f64], degree: usize) -> Vec<f64> {
 
 fn correct_parameters(spline: &BSpline, samples: &[Point2], parameters: &mut [f64]) {
     tally::add(samples.len());
+
     for (sample, parameter) in samples.iter().zip(parameters.iter_mut()) {
         for _ in 0..NEWTON_STEPS {
             let (point, first, second) = derivatives(spline, *parameter);
@@ -321,6 +331,7 @@ fn correct_parameters(spline: &BSpline, samples: &[Point2], parameters: &mut [f6
             if slope <= 0.0 || !slope.is_finite() {
                 break;
             }
+
             *parameter = (*parameter - offset.dot(first) / slope).clamp(0.0, 1.0);
         }
     }
@@ -383,6 +394,7 @@ mod tests {
             Point2::new(7.0, 3.0),
         ])
         .unwrap();
+
         for step in 0..=20 {
             let parameter = step as f64 / 20.0;
             let (start, values) = template_basis(&spline, parameter);
@@ -409,6 +421,7 @@ mod tests {
         assert_eq!(fitted.spline.degree(), 3);
         assert_eq!(fitted.spline.point_at(0.0), samples[0]);
         assert_eq!(fitted.spline.point_at(1.0), *samples.last().unwrap());
+
         for step in 0..=90 {
             let angle = FRAC_PI_2 * step as f64 / 90.0;
             let exact = Point2::new(30.0 * angle.cos(), 10.0 * angle.sin());

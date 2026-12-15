@@ -117,6 +117,7 @@ fn moving_face(
 ) -> Option<(FeatureId, FaceReference)> {
     match datum_tools::plane_reference(model, pickable, index)? {
         PlaneReference::Face(attachment) => Some((attachment.body, attachment.face)),
+
         PlaneReference::Principal(_) | PlaneReference::Datum(_) | PlaneReference::Frame { .. } => {
             None
         }
@@ -190,18 +191,21 @@ fn one_pair(
 
         return Some((body, MatePair::Faces(Box::new(faces))));
     }
+
     if let (Some((body, axis)), Some(target)) = (
         moving_axis(model, first, index),
         datum_tools::axis_reference(model, second, index),
     ) {
         return Some((body, MatePair::Axes(Box::new(AxisMate { axis, target }))));
     }
+
     if let (Some((body, face)), Some(target)) = (
         moving_round(model, first, index),
         datum_tools::plane_reference(model, second, index),
     ) {
         return Some((body, MatePair::Tangent(Box::new(FacePair { face, target }))));
     }
+
     if let (Some((body, face)), Some(round)) = (
         moving_face(model, first, index),
         round_target(model, second, index),
@@ -297,10 +301,12 @@ pub fn source(model: &Model, selection: &Selection) -> Result<MateSource, MateEr
             };
             one_pair(model, moving, fixed, index)
         }
+
         [first, _, _, _] => {
             let body = first.body().ok_or(MateError::NoPair)?;
             flush_and_concentric(model, &picked, body, index)
         }
+
         _ => None,
     };
     let (body, pair) = found.ok_or(MateError::NoPair)?;
@@ -456,18 +462,21 @@ fn moved_pair(picks: &Picks<'_>, pair: &MatePair, part: MatePart) -> Result<Mate
             axis: picks.axis()?,
             ..axes.as_ref().clone()
         })),
+
         (MatePair::FaceAxis(both), MatePart::Main) => {
             let mut both = both.as_ref().clone();
 
             both.faces.face = picks.face()?;
             MatePair::FaceAxis(Box::new(both))
         }
+
         (MatePair::FaceAxis(both), MatePart::Axis) => {
             let mut both = both.as_ref().clone();
 
             both.axes.axis = picks.axis()?;
             MatePair::FaceAxis(Box::new(both))
         }
+
         (MatePair::Angle(angle), MatePart::Main) => {
             let mut angle = angle.as_ref().clone();
 
@@ -477,6 +486,7 @@ fn moved_pair(picks: &Picks<'_>, pair: &MatePair, part: MatePart) -> Result<Mate
             }
             MatePair::Angle(Box::new(angle))
         }
+
         (MatePair::Tangent(tangent), MatePart::Main) => MatePair::Tangent(Box::new(FacePair {
             face: picks.first(moving_round, MateError::NoRound)?.1,
             ..tangent.as_ref().clone()
@@ -485,12 +495,14 @@ fn moved_pair(picks: &Picks<'_>, pair: &MatePair, part: MatePart) -> Result<Mate
             point: picks.first(moving_point, MateError::NoPoint)?.1,
             ..point.as_ref().clone()
         })),
+
         (MatePair::FaceOnRound(resting), MatePart::Main) => {
             MatePair::FaceOnRound(Box::new(FaceOnRound {
                 face: picks.face()?,
                 ..resting.as_ref().clone()
             }))
         }
+
         (
             MatePair::Faces(_)
             | MatePair::Axes(_)
@@ -513,18 +525,21 @@ fn target_pair(picks: &Picks<'_>, pair: &MatePair, part: MatePart) -> Result<Mat
             target: picks.target_axis()?,
             ..axes.as_ref().clone()
         })),
+
         (MatePair::FaceAxis(both), MatePart::Main) => {
             let mut both = both.as_ref().clone();
 
             both.faces.target = picks.plane()?;
             MatePair::FaceAxis(Box::new(both))
         }
+
         (MatePair::FaceAxis(both), MatePart::Axis) => {
             let mut both = both.as_ref().clone();
 
             both.axes.target = picks.target_axis()?;
             MatePair::FaceAxis(Box::new(both))
         }
+
         (MatePair::Angle(angle), MatePart::Main) => {
             let mut angle = angle.as_ref().clone();
 
@@ -534,6 +549,7 @@ fn target_pair(picks: &Picks<'_>, pair: &MatePair, part: MatePart) -> Result<Mat
             }
             MatePair::Angle(Box::new(angle))
         }
+
         (MatePair::Tangent(tangent), MatePart::Main) => MatePair::Tangent(Box::new(FacePair {
             target: picks.plane()?,
             ..tangent.as_ref().clone()
@@ -542,12 +558,14 @@ fn target_pair(picks: &Picks<'_>, pair: &MatePair, part: MatePart) -> Result<Mat
             target: picks.first(point_target, MateError::NoTargetPoint)?,
             ..point.as_ref().clone()
         })),
+
         (MatePair::FaceOnRound(resting), MatePart::Main) => {
             MatePair::FaceOnRound(Box::new(FaceOnRound {
                 round: picks.first(round_target, MateError::NoTargetRound)?,
                 ..resting.as_ref().clone()
             }))
         }
+
         (
             MatePair::Faces(_)
             | MatePair::Axes(_)
@@ -572,12 +590,14 @@ pub fn target_axis_change(
             target: axis,
             ..axes.as_ref().clone()
         })),
+
         (MatePair::FaceAxis(both), MatePart::Axis) => {
             let mut both = both.as_ref().clone();
 
             both.axes.target = axis;
             MatePair::FaceAxis(Box::new(both))
         }
+
         (MatePair::Angle(angle), MatePart::Main) => {
             let mut angle = angle.as_ref().clone();
 
@@ -588,6 +608,7 @@ pub fn target_axis_change(
             axes.target = axis;
             MatePair::Angle(Box::new(angle))
         }
+
         _ => return Err(MateError::NotOnAxes),
     };
     changed(model, feature, mate, pair)
@@ -604,12 +625,14 @@ pub fn target_plane_change(
             target: plane,
             ..faces.as_ref().clone()
         })),
+
         MatePair::FaceAxis(both) => {
             let mut both = both.as_ref().clone();
 
             both.faces.target = plane;
             MatePair::FaceAxis(Box::new(both))
         }
+
         MatePair::Angle(angle) => {
             let mut angle = angle.as_ref().clone();
 
@@ -620,16 +643,19 @@ pub fn target_plane_change(
             faces.target = plane;
             MatePair::Angle(Box::new(angle))
         }
+
         MatePair::Tangent(tangent) => MatePair::Tangent(Box::new(FacePair {
             target: plane,
             ..tangent.as_ref().clone()
         })),
+
         MatePair::Point(point) if matches!(point.target, PointTarget::Plane(_)) => {
             MatePair::Point(Box::new(PointMate {
                 target: PointTarget::Plane(plane),
                 ..point.as_ref().clone()
             }))
         }
+
         MatePair::Axes(_) | MatePair::Point(_) | MatePair::FaceOnRound(_) => {
             return Err(MateError::NotOnPlanes);
         }

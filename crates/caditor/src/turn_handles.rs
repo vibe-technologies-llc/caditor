@@ -255,6 +255,7 @@ fn axis_line(model: &Model, feature: FeatureId, revolve: &Revolve) -> Option<(Po
             let (start, end) = (plane.to_world(start), plane.to_world(end));
             Some((start, (end - start).try_normalize()?))
         }
+
         RevolveAxis::Model(axis) => {
             let ray = displayed_axis(model.evaluation(), feature, axis)?;
             Some((ray.origin(), ray.direction()))
@@ -278,9 +279,11 @@ fn revolved_bounds(
     let document = model.document();
     let chosen = match (&revolve.regions, revolve.wall.as_deref()) {
         (RegionChoice::Chosen(_), None) => selection::offered(model.evaluation(), revolve.sketch),
+
         (_, None) if revolve.side.is_some() => {
             selection::offered(model.evaluation(), revolve.sketch)
         }
+
         _ => None,
     }
     .and_then(|offered| {
@@ -332,6 +335,7 @@ fn swing(model: &Model, feature: FeatureId, revolve: &Revolve) -> Option<Swing> 
         (Some(side), Some((axis_origin, axis_dir))) => {
             on_axis_side(side, axis_dir.perp_dot(center - axis_origin))
         }
+
         _ => true,
     };
 
@@ -357,6 +361,7 @@ fn swing(model: &Model, feature: FeatureId, revolve: &Revolve) -> Option<Swing> 
                         (Some(side), Some((axis_origin, axis_dir))) => {
                             on_axis_side(side, axis_dir.perp_dot(*corner - axis_origin))
                         }
+
                         _ => true,
                     }
                 })
@@ -625,9 +630,11 @@ impl TurnDrag {
             (RevolveExtent::TwoSides { backward, .. }, TurnEnd::Forward) => {
                 degrees(model, handles.feature, backward)?
             }
+
             (RevolveExtent::TwoSides { forward, .. }, TurnEnd::Backward) => {
                 degrees(model, handles.feature, forward)?
             }
+
             _ => 0.0,
         };
         let last = handles.swing.degrees_of(ray)?;
@@ -718,6 +725,7 @@ impl TurnDrag {
             model.units().angle.measured(self.value.abs()),
             &mut named,
         );
+
         if self.flips()
             && let RevolveExtent::OneSide { reversed, .. } = &mut revolve.extent
         {

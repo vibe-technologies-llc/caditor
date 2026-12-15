@@ -2619,9 +2619,11 @@ impl TargetRecord {
             SketchTarget::Point(point) => Self::Point(point.raw()),
             SketchTarget::Middle(curve) => Self::Middle(curve.raw()),
             SketchTarget::Crossing(first, second) => Self::Crossing([first.raw(), second.raw()]),
+
             SketchTarget::Centroid(corners) => {
                 Self::Centroid(corners.iter().map(|corner| corner.raw()).collect())
             }
+
             SketchTarget::Quadrant { curve, side } => Self::Quadrant {
                 curve: curve.raw(),
                 side: match side {
@@ -2648,12 +2650,15 @@ impl TargetRecord {
         match self {
             Self::Point(point) => SketchTarget::Point(entity(*point)),
             Self::Middle(curve) => SketchTarget::Middle(entity(*curve)),
+
             Self::Crossing([first, second]) => {
                 SketchTarget::Crossing(entity(*first), entity(*second))
             }
+
             Self::Centroid(corners) => {
                 SketchTarget::Centroid(corners.iter().map(|corner| entity(*corner)).collect())
             }
+
             Self::Quadrant { curve, side } => SketchTarget::Quadrant {
                 curve: entity(*curve),
                 side: match side {
@@ -2963,6 +2968,7 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for Lenient<T> {
         let value = Value::deserialize(deserializer)?;
         Ok(match T::deserialize(&value) {
             Ok(read) => Self::Read(read),
+
             Err(error) => {
                 log::warn!("could not read {value}: {error}");
                 Self::Unreadable(value)
@@ -3090,6 +3096,7 @@ impl WrittenTexts {
         {
             return same_length.get(at);
         }
+
         same_length.push(WrittenText {
             text: text.clone(),
             digest,
@@ -3117,6 +3124,7 @@ fn feature_record_sharing(feature: &Feature, shares: Option<String>) -> FeatureR
             .collect(),
         kind: match feature.pieces {
             Pieces::OneBody => kind,
+
             Pieces::BodyEach => {
                 FeatureKindRecord::SeparatePieces(Box::new(SeparatePiecesRecord { feature: kind }))
             }
@@ -3173,6 +3181,7 @@ fn restore_piece_looks(
         if let Some(appearance) = &record.appearance {
             looks = looks.with_appearance(key, restore_appearance(appearance, name, issues));
         }
+
         if record.hidden {
             looks = looks.with_hidden(key);
         }
@@ -3388,6 +3397,7 @@ fn restore_appearance(
              like the body."
         )),
     }
+
     match unknown_finishes {
         0 => {}
         1 => issues.push(format!(
@@ -3399,6 +3409,7 @@ fn restore_appearance(
              they are drawn like the body."
         )),
     }
+
     match record.faces.len() - faces.len() {
         0 => {}
         1 => issues.push(format!(
@@ -3426,6 +3437,7 @@ fn restore_folder(record: &[Lenient<String>], name: &str, issues: &mut Vec<Strin
         Lenient::Read(text) => {
             group_name(text).filter(|group| group.chars().count() <= MAX_GROUP_NAME_CHARS)
         }
+
         Lenient::Unreadable(_) => None,
     };
     let folder: Vec<String> = record
@@ -3455,6 +3467,7 @@ fn feature_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
         true => {
             FeatureKindRecord::BodyEdgeRegions(Box::new(BodyEdgeRegionsRecord { feature: record }))
         }
+
         false => record,
     }
 }
@@ -3490,6 +3503,7 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
             feature: unmarked_kind_record(&FeatureKind::Blend(radius_sized)),
         }));
     }
+
     if let FeatureKind::Blend(blend) = kind
         && !blend.groups.is_empty()
     {
@@ -3509,6 +3523,7 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                         EdgeGroup::Body => EdgeGroupRecord::Body,
                         EdgeGroup::Rule(EdgeRule::Convex) => EdgeGroupRecord::Convex,
                         EdgeGroup::Rule(EdgeRule::Concave) => EdgeGroupRecord::Concave,
+
                         EdgeGroup::Rule(EdgeRule::MadeBy(feature)) => {
                             EdgeGroupRecord::MadeBy(feature.raw())
                         }
@@ -3517,6 +3532,7 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                 .collect(),
         }));
     }
+
     if let FeatureKind::Combine(combine) = kind
         && (!combine.more_tools.is_empty() || combine.keep_tool)
     {
@@ -3528,6 +3544,7 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
             keep_tool: combine.keep_tool,
         }));
     }
+
     if let FeatureKind::Solid(SolidFeature::Extrude(extrude)) = kind
         && let Some(direction) = extrude.direction.as_deref()
     {
@@ -3541,6 +3558,7 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
             direction: Lenient::Read(axis_record(direction)),
         }));
     }
+
     if let FeatureKind::SplitFace(split) = kind
         && let SplitAlong::Surface(face) = &split.along
     {
@@ -3554,6 +3572,7 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
             face: Lenient::Read(attachment_record(face)),
         }));
     }
+
     if let FeatureKind::SplitFace(split) = kind
         && split.is_wrapped()
     {
@@ -3566,6 +3585,7 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
             feature: unmarked_kind_record(&FeatureKind::SplitFace(square)),
         }));
     }
+
     if let FeatureKind::SplitFace(split) = kind
         && let Some(direction) = split.direction()
     {
@@ -3579,6 +3599,7 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
             direction: Lenient::Read(axis_record(direction)),
         }));
     }
+
     if let FeatureKind::Solid(SolidFeature::Revolve(revolve)) = kind
         && let Some(offset) = revolve.extent.offset()
     {
@@ -3592,6 +3613,7 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
             offset: offset.to_stored_text(),
         }));
     }
+
     if let FeatureKind::Solid(SolidFeature::Revolve(revolve)) = kind
         && let RevolveExtent::UpToNext { reversed, .. } = &revolve.extent
     {
@@ -3605,6 +3627,7 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
             reversed: *reversed,
         }));
     }
+
     if let FeatureKind::Solid(SolidFeature::Revolve(revolve)) = kind
         && let RevolveExtent::UpToSurface { face, reversed, .. } = &revolve.extent
     {
@@ -3619,6 +3642,7 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
             reversed: *reversed,
         }));
     }
+
     if let FeatureKind::Solid(SolidFeature::Revolve(revolve)) = kind
         && let RevolveExtent::UpToBody { body, reversed, .. } = &revolve.extent
     {
@@ -3633,6 +3657,7 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
             reversed: *reversed,
         }));
     }
+
     if let FeatureKind::Solid(SolidFeature::Revolve(revolve)) = kind
         && let RevolveExtent::UpTo {
             target, reversed, ..
@@ -3649,6 +3674,7 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
             reversed: *reversed,
         }));
     }
+
     if let FeatureKind::Solid(SolidFeature::Extrude(extrude)) = kind
         && extrude
             .extent
@@ -3659,21 +3685,25 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
     {
         return record;
     }
+
     if let FeatureKind::Solid(SolidFeature::Extrude(extrude)) = kind
         && let Some(record) = body_ends_record(extrude)
     {
         return record;
     }
+
     if let FeatureKind::Solid(SolidFeature::Extrude(extrude)) = kind
         && let Some(record) = surface_ends_record(extrude)
     {
         return record;
     }
+
     if let FeatureKind::Solid(SolidFeature::Extrude(extrude)) = kind
         && let Some(record) = offset_ends_record(extrude)
     {
         return record;
     }
+
     if let FeatureKind::Solid(solid) = kind
         && (solid.taper().is_some() || solid.wall().is_some())
     {
@@ -3705,6 +3735,7 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
             }),
         }));
     }
+
     if let FeatureKind::Solid(SolidFeature::Sweep(sweep)) = kind
         && !sweep.shape_law.is_empty()
     {
@@ -3726,6 +3757,7 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                 .collect(),
         }));
     }
+
     if let FeatureKind::Solid(SolidFeature::Sweep(sweep)) = kind
         && sweep.is_shaped()
     {
@@ -3741,6 +3773,7 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
             scale: sweep.scale.to_stored_text(),
         }));
     }
+
     if let FeatureKind::Solid(solid) = kind
         && !solid.other_bodies().is_empty()
     {
@@ -3752,12 +3785,14 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
             bodies: solid.other_bodies().iter().map(|body| body.raw()).collect(),
         }));
     }
+
     if let Some((unchosen, helix)) = without_helix_path(kind) {
         return FeatureKindRecord::AlongHelix(Box::new(AlongHelixRecord {
             feature: unmarked_kind_record(&unchosen),
             helix: helix.raw(),
         }));
     }
+
     if let FeatureKind::Solid(SolidFeature::Revolve(revolve)) = kind
         && let Some(side) = revolve.side
     {
@@ -3774,6 +3809,7 @@ fn unmarked_kind_record(kind: &FeatureKind) -> FeatureKindRecord {
             },
         }));
     }
+
     if let FeatureKind::Datum(datum) = kind
         && datum
             .points()
@@ -3792,6 +3828,7 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
         FeatureKind::ReferenceImage(image) => {
             FeatureKindRecord::ReferenceImage(Box::new(reference_image_record(image)))
         }
+
         FeatureKind::Sketch(sketch) => {
             let record = FeatureKindRecord::Sketch(sketch_record(sketch));
             let turn = sketch
@@ -3810,18 +3847,22 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                         frame: frame_plane_record(frame, plane),
                     }))
                 }
+
                 (None, Some(turn)) => {
                     FeatureKindRecord::TurnedSketch(Box::new(TurnedSketchRecord {
                         feature: record,
                         turn: face_turn_record(turn),
                     }))
                 }
+
                 (None, None) => record,
             }
         }
+
         FeatureKind::Solid(SolidFeature::Extrude(extrude)) => extrude_record(extrude),
         FeatureKind::Solid(SolidFeature::Revolve(revolve)) => revolve_record(revolve),
         FeatureKind::Solid(SolidFeature::Sweep(sweep)) => sweep_record(sweep),
+
         FeatureKind::Blend(blend) => {
             let record = BlendRecord {
                 body: blend.body.raw(),
@@ -3854,6 +3895,7 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                 None => feature,
             }
         }
+
         FeatureKind::Datum(Datum::Plane(plane)) => {
             FeatureKindRecord::Plane(Box::new(DatumPlaneRecord {
                 base: plane_reference_record(&plane.base),
@@ -3864,60 +3906,71 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                 offset: plane.offset.to_stored_text(),
             }))
         }
+
         FeatureKind::Datum(Datum::Axis(axis)) => match axis {
             DatumAxis::Along(reference) => {
                 FeatureKindRecord::Axis(Box::new(DatumAxisRecord::Along(axis_record(reference))))
             }
+
             DatumAxis::Intersection(first, second) => {
                 FeatureKindRecord::Axis(Box::new(DatumAxisRecord::Intersection([
                     plane_reference_record(first),
                     plane_reference_record(second),
                 ])))
             }
+
             DatumAxis::Points(first, second) => {
                 FeatureKindRecord::AxisThrough(Box::new(AxisThroughRecord::Points([
                     point_record(first),
                     point_record(second),
                 ])))
             }
+
             DatumAxis::NormalTo(plane, point) => {
                 FeatureKindRecord::AxisThrough(Box::new(AxisThroughRecord::NormalTo {
                     plane: plane_reference_record(plane),
                     point: point_record(point),
                 }))
             }
+
             DatumAxis::SquareToFace(tangent) => FeatureKindRecord::DatumConstruction(Box::new(
                 DatumConstructionRecord::SquareToFace(face_tangent_record(tangent)),
             )),
         },
+
         FeatureKind::Datum(Datum::Point(point)) => {
             FeatureKindRecord::Point(Box::new(DatumPointRecord {
                 base: point_record(&point.base),
                 offset: point.offset.clone().map(|value| value.to_stored_text()),
             }))
         }
+
         FeatureKind::Datum(Datum::PlaneThrough(through)) => match through {
             PlaneThrough::Points(points) => FeatureKindRecord::PlaneThrough(Box::new(
                 PlaneThroughRecord::Points(points.clone().map(|point| point_record(&point))),
             )),
+
             PlaneThrough::Midway(first, second) => {
                 FeatureKindRecord::PlaneThrough(Box::new(PlaneThroughRecord::Midway([
                     plane_reference_record(first),
                     plane_reference_record(second),
                 ])))
             }
+
             PlaneThrough::AxisAndPoint(axis, point) => {
                 FeatureKindRecord::PlaneThrough(Box::new(PlaneThroughRecord::AxisAndPoint {
                     axis: axis_record(axis),
                     point: point_record(point),
                 }))
             }
+
             PlaneThrough::NormalTo(axis, point) => {
                 FeatureKindRecord::PlaneThrough(Box::new(PlaneThroughRecord::NormalTo {
                     axis: axis_record(axis),
                     point: point_record(point),
                 }))
             }
+
             PlaneThrough::Tangent(tangent) => {
                 FeatureKindRecord::PlaneConstruction(Box::new(PlaneConstructionRecord::Tangent {
                     body: tangent.body.raw(),
@@ -3925,6 +3978,7 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                     toward: point_record(&tangent.toward),
                 }))
             }
+
             PlaneThrough::SquareToCurve(station) => FeatureKindRecord::PlaneConstruction(Box::new(
                 PlaneConstructionRecord::SquareToCurve(station_record(station)),
             )),
@@ -3935,6 +3989,7 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                 DatumConstructionRecord::TangentAt(face_tangent_record(tangent)),
             )),
         },
+
         FeatureKind::Datum(Datum::PointBy(by)) => {
             let constructed = |record| FeatureKindRecord::PointConstruction(Box::new(record));
             match by {
@@ -3944,18 +3999,22 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                         axis_record(second),
                     ]))
                 }
+
                 PointBy::AxisAndPlane(axis, plane) => {
                     constructed(PointConstructionRecord::AxisAndPlane {
                         axis: axis_record(axis),
                         plane: plane_reference_record(plane),
                     })
                 }
+
                 PointBy::ThreePlanes(planes) => constructed(PointConstructionRecord::ThreePlanes(
                     planes.each_ref().map(plane_reference_record),
                 )),
+
                 PointBy::Along(station) => {
                     constructed(PointConstructionRecord::Along(station_record(station)))
                 }
+
                 PointBy::EdgeMiddle { body, edge } => FeatureKindRecord::DatumConstruction(
                     Box::new(DatumConstructionRecord::EdgeMiddle {
                         body: body.raw(),
@@ -3974,6 +4033,7 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                 ])),
             }
         }
+
         FeatureKind::Datum(Datum::Frame(frame)) => {
             FeatureKindRecord::CoordinateSystem(Box::new(CoordinateSystemRecord {
                 origin: Lenient::Read(point_record(&frame.origin)),
@@ -3983,6 +4043,7 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                 reverse_z: frame.reverse_z,
             }))
         }
+
         FeatureKind::Shell(shell) => FeatureKindRecord::Shell(ShellRecord {
             body: shell.body.raw(),
             thickness: shell.thickness.to_stored_text(),
@@ -4007,6 +4068,7 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                 })
                 .collect(),
         }),
+
         FeatureKind::OffsetFace(offset) => {
             FeatureKindRecord::OffsetFace(Box::new(OffsetFaceRecord {
                 body: offset.body.raw(),
@@ -4019,6 +4081,7 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                 tangent: offset.tangent,
             }))
         }
+
         FeatureKind::DeleteFace(delete) => {
             FeatureKindRecord::DeleteFace(Box::new(DeleteFaceRecord {
                 body: delete.body.raw(),
@@ -4029,6 +4092,7 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                     .collect(),
             }))
         }
+
         FeatureKind::Draft(draft) => FeatureKindRecord::Draft(Box::new(DraftRecord {
             body: draft.body.raw(),
             faces: draft
@@ -4052,13 +4116,16 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                 })
                 .collect(),
         })),
+
         FeatureKind::Emboss(emboss) if emboss.is_drafted() => {
             FeatureKindRecord::DraftedEmboss(Box::new(DraftedEmbossRecord {
                 emboss: emboss_record(emboss),
                 draft: emboss.draft.to_stored_text(),
             }))
         }
+
         FeatureKind::Emboss(emboss) => FeatureKindRecord::Emboss(Box::new(emboss_record(emboss))),
+
         FeatureKind::ReplaceFace(replace) => {
             FeatureKindRecord::ReplaceFace(Box::new(ReplaceFaceRecord {
                 body: replace.body.raw(),
@@ -4073,6 +4140,7 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                     .map(|target| Lenient::Read(plane_reference_record(target))),
             }))
         }
+
         FeatureKind::MoveFace(moving) => FeatureKindRecord::MoveFace(Box::new(MoveFaceRecord {
             body: moving.body.raw(),
             faces: moving
@@ -4095,9 +4163,11 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
             body: remove.body.raw(),
         }),
         FeatureKind::Thread(thread) => FeatureKindRecord::Thread(Box::new(thread_record(thread))),
+
         FeatureKind::Measurement(measurement) => {
             FeatureKindRecord::Measurement(Box::new(measurement_record(measurement)))
         }
+
         FeatureKind::Combine(combine) => FeatureKindRecord::Combine(CombineRecord {
             body: combine.body.raw(),
             tool: combine.tool.raw(),
@@ -4107,6 +4177,7 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                 CombineOperation::Intersect => CombineOperationRecord::Intersect,
             },
         }),
+
         FeatureKind::Move(movement) => {
             let record = MoveRecord {
                 body: movement.body.raw(),
@@ -4120,9 +4191,11 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
             };
             let turned = match &movement.about {
                 TurnCentre::Origin => feature,
+
                 TurnCentre::Body => {
                     FeatureKindRecord::MoveAboutCentre(Box::new(MoveAboutCentreRecord { feature }))
                 }
+
                 TurnCentre::Axis(turn) => {
                     FeatureKindRecord::MoveAboutAxis(Box::new(MoveAboutAxisRecord {
                         feature,
@@ -4147,15 +4220,18 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                 }))
             }
         }
+
         FeatureKind::Mirror(mirror) => mirror_record(mirror),
         FeatureKind::Pipe(pipe) => pipe_record(pipe),
         FeatureKind::Coil(coil) => coil_record(coil),
         FeatureKind::Helix(helix) => helix_record(helix),
         FeatureKind::Rib(rib) => rib_record(rib),
         FeatureKind::Loft(loft) => loft_record(loft),
+
         FeatureKind::Primitive(primitive) => {
             FeatureKindRecord::Primitive(Box::new(primitive_record(primitive)))
         }
+
         FeatureKind::Split(split) => split_record(split),
         FeatureKind::SplitFace(split) => FeatureKindRecord::SplitFace(Box::new(SplitFaceRecord {
             body: split.body.raw(),
@@ -4166,9 +4242,11 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                 .collect(),
             along: match &split.along {
                 SplitAlong::Unchosen => SplitFaceToolRecord::Unchosen,
+
                 SplitAlong::Plane(plane) => {
                     SplitFaceToolRecord::Plane(Lenient::Read(plane_reference_record(plane)))
                 }
+
                 SplitAlong::Body(tool) => SplitFaceToolRecord::Body(tool.raw()),
                 SplitAlong::Sketch(sketch) => SplitFaceToolRecord::Sketch(sketch.raw()),
                 SplitAlong::Surface(_) => SplitFaceToolRecord::Plane(Lenient::Read(
@@ -4177,6 +4255,7 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
             },
         })),
         FeatureKind::Mate(mate) => mate_kind_record(mate),
+
         FeatureKind::Scale(scale) => {
             let record = FeatureKindRecord::Scale(ScaleRecord {
                 body: scale.body.raw(),
@@ -4191,6 +4270,7 @@ fn kind_record(kind: &FeatureKind) -> FeatureKindRecord {
                 None => record,
             }
         }
+
         FeatureKind::Hole(hole) => hole_up_to_record(hole).unwrap_or_else(|| hole_record(hole)),
         FeatureKind::Pattern(pattern) => pattern_record(pattern),
         FeatureKind::Import(import) => import_record(import, None),
@@ -4256,9 +4336,11 @@ fn end_record(end: &ExtrudeEnd) -> Lenient<ExtrudeEndRecord> {
         ExtrudeEnd::Distance(distance) => ExtrudeEndRecord::Distance(distance.to_stored_text()),
         ExtrudeEnd::ThroughAll => ExtrudeEndRecord::ThroughAll,
         ExtrudeEnd::UpToNext { .. } => ExtrudeEndRecord::UpToNext,
+
         ExtrudeEnd::UpToFace { target, .. } => {
             ExtrudeEndRecord::UpToFace(plane_reference_record(target))
         }
+
         ExtrudeEnd::UpToSurface { .. } | ExtrudeEnd::UpToBody { .. } => {
             ExtrudeEndRecord::ThroughAll
         }
@@ -4579,6 +4661,7 @@ fn without_helix_path(kind: &FeatureKind) -> Option<(FeatureKind, FeatureId)> {
             };
             Some((FeatureKind::Solid(SolidFeature::Sweep(unchosen)), helix))
         }
+
         FeatureKind::Pipe(pipe) => {
             let helix = pipe.path.helix()?;
             let unchosen = Pipe {
@@ -4587,6 +4670,7 @@ fn without_helix_path(kind: &FeatureKind) -> Option<(FeatureKind, FeatureId)> {
             };
             Some((FeatureKind::Pipe(unchosen), helix))
         }
+
         _ => None,
     }
 }
@@ -4648,6 +4732,7 @@ fn helix_record(helix: &Helix) -> FeatureKindRecord {
             FeatureKindRecord::FlatSpiral(record)
         };
     }
+
     if !helix.pitch_table.is_empty() {
         let even = Helix {
             pitch_table: Vec::new(),
@@ -4666,6 +4751,7 @@ fn helix_record(helix: &Helix) -> FeatureKindRecord {
                 .collect(),
         }));
     }
+
     if let Some(last) = &helix.final_pitch {
         let even = Helix {
             final_pitch: None,
@@ -4677,6 +4763,7 @@ fn helix_record(helix: &Helix) -> FeatureKindRecord {
             pitch: text(last),
         }));
     }
+
     if let Some(ends) = helix
         .ends
         .as_ref()
@@ -4695,6 +4782,7 @@ fn helix_record(helix: &Helix) -> FeatureKindRecord {
             turns: text(&ends.change),
         }));
     }
+
     if let Some(ends) = &helix.ends {
         let open = Helix {
             ends: None,
@@ -4707,6 +4795,7 @@ fn helix_record(helix: &Helix) -> FeatureKindRecord {
             pitch: text(&ends.pitch),
         }));
     }
+
     if let Some(point) = &helix.start_point {
         let typed = Helix {
             start_point: None,
@@ -4718,6 +4807,7 @@ fn helix_record(helix: &Helix) -> FeatureKindRecord {
             point: Lenient::Read(point_record(point)),
         }));
     }
+
     if !starts_where_its_frame_points(&helix.start) {
         let plain = Helix {
             start: Expression::measure(0.0, Unit::Degree),
@@ -4904,6 +4994,7 @@ fn loft_record(loft: &Loft) -> FeatureKindRecord {
 fn restore_loft_section(record: &LoftProfileRecord) -> Option<LoftSection> {
     let region = match &record.region {
         None => None,
+
         Some(key) => {
             let key = RegionKey::from_digest(restore_digest(key)?);
             let reference = match &record.reference {
@@ -4991,6 +5082,7 @@ fn restore_sweep_path(
             sketch: FeatureId::from_raw(*sketch),
             curves: curves.iter().copied().map(EntityId::from_raw).collect(),
         },
+
         Lenient::Read(SweepPathRecord::Edges { body, edges }) => {
             let read: Vec<EdgeReference> = edges
                 .iter()
@@ -5010,6 +5102,7 @@ fn restore_sweep_path(
                 edges: read,
             }
         }
+
         Lenient::Unreadable(_) => {
             issues.push(format!(
                 "The path of “{feature}” could not be read, so it has no path until one is \
@@ -5066,6 +5159,7 @@ fn revolve_record(revolve: &Revolve) -> FeatureKindRecord {
         RevolveExtent::Symmetric { angle } => RevolveExtentRecord::Symmetric {
             angle: angle.to_stored_text(),
         },
+
         RevolveExtent::TwoSides { forward, backward } => {
             return FeatureKindRecord::RevolveTwoAngles(RevolveTwoAnglesRecord {
                 sketch,
@@ -5141,9 +5235,11 @@ fn restore_tapped_thread(
 fn hole_up_to_record(hole: &Hole) -> Option<FeatureKindRecord> {
     let end = match &hole.depth {
         HoleDepth::UpToNext { .. } => HoleEndRecord::UpToNext,
+
         HoleDepth::UpToFace { target, .. } => {
             HoleEndRecord::UpToFace(plane_reference_record(target))
         }
+
         HoleDepth::Blind(_) | HoleDepth::ThroughAll => return None,
     };
     let through = Hole {
@@ -5164,6 +5260,7 @@ fn hole_record(hole: &Hole) -> FeatureKindRecord {
         diameter: hole.diameter.to_stored_text(),
         depth: match &hole.depth {
             HoleDepth::Blind(depth) => HoleDepthRecord::Blind(depth.to_stored_text()),
+
             HoleDepth::ThroughAll | HoleDepth::UpToNext { .. } | HoleDepth::UpToFace { .. } => {
                 HoleDepthRecord::ThroughAll
             }
@@ -5220,6 +5317,7 @@ fn hole_record(hole: &Hole) -> FeatureKindRecord {
     };
     match &hole.bottom {
         HoleBottom::Flat => feature,
+
         HoleBottom::DrillPoint(angle) => {
             FeatureKindRecord::DrillPointHole(Box::new(DrillPointHoleRecord {
                 feature,
@@ -5265,6 +5363,7 @@ fn pattern_record(pattern: &Pattern) -> FeatureKindRecord {
                     skipped,
                 }))
             }
+
             CurvePatternPath::Edges {
                 body: path_body,
                 edges,
@@ -5283,6 +5382,7 @@ fn pattern_record(pattern: &Pattern) -> FeatureKindRecord {
                 skipped,
             })),
         },
+
         PatternKind::Points(points) => {
             FeatureKindRecord::PointPattern(Box::new(PointPatternRecord {
                 body,
@@ -5294,6 +5394,7 @@ fn pattern_record(pattern: &Pattern) -> FeatureKindRecord {
     };
     let record = match pattern.outcome {
         PatternOutcome::AddToBody => record,
+
         PatternOutcome::NewBodies => {
             FeatureKindRecord::PatternNewBodies(Box::new(PatternNewBodiesRecord {
                 feature: record,
@@ -5323,9 +5424,11 @@ fn grid_pattern_record(shape: PatternShapeRecord, skipped: Vec<[u32; 2]>) -> Fea
     };
     match (shape, skipped.is_empty() && !total) {
         (PatternShapeRecord::Linear(linear), true) => FeatureKindRecord::LinearPattern(linear),
+
         (PatternShapeRecord::Circular(circular), true) => {
             FeatureKindRecord::CircularPattern(circular)
         }
+
         (shape, false) => FeatureKindRecord::Pattern(Box::new(PatternRecord { shape, skipped })),
     }
 }
@@ -5338,6 +5441,7 @@ fn mirror_record(mirror: &Mirror) -> FeatureKindRecord {
         MirrorOutcome::NewBody => {
             FeatureKindRecord::MirrorNewBody(MirrorNewBodyRecord { body, plane })
         }
+
         outcome => FeatureKindRecord::Mirror(MirrorRecord {
             body,
             plane,
@@ -5500,6 +5604,7 @@ fn principal_geometry_record(geometry: PrincipalGeometry) -> PrincipalGeometryRe
     match geometry {
         PrincipalGeometry::Origin => PrincipalGeometryRecord::Origin,
         PrincipalGeometry::Axis(axis) => PrincipalGeometryRecord::Axis(principal_axis_record(axis)),
+
         PrincipalGeometry::Plane(plane) => {
             PrincipalGeometryRecord::Plane(principal_plane_record(plane))
         }
@@ -5553,6 +5658,7 @@ pub(crate) fn restore_properties(
     for property in ModelProperty::ALL {
         let field = properties.get_mut(property);
         let limit = property.max_chars();
+
         if field.chars().count() > limit {
             *field = field
                 .chars()
@@ -5662,6 +5768,7 @@ fn fitting_view_name(name: &str, taken: &SavedViews, issues: &mut Vec<String>) -
         ));
         return numbered;
     }
+
     if name.chars().count() > MAX_VIEW_NAME_CHARS {
         name = name
             .chars()
@@ -5674,6 +5781,7 @@ fn fitting_view_name(name: &str, taken: &SavedViews, issues: &mut Vec<String>) -
              so its end was cut off."
         ));
     }
+
     if !taken.is_taken(&name) {
         return name;
     }
@@ -5724,8 +5832,10 @@ pub(crate) fn restore_views(record: ViewsRecord, issues: &mut Vec<String>) -> Sa
             view: view.normalized(),
         });
     }
+
     views.home = match record.home {
         None => None,
+
         Some(Lenient::Read(home)) => {
             let home = saved_view_of(home);
 
@@ -5737,6 +5847,7 @@ pub(crate) fn restore_views(record: ViewsRecord, issues: &mut Vec<String>) -> Sa
             }
             home.is_usable().then(|| home.normalized())
         }
+
         Some(Lenient::Unreadable(_)) => {
             issues.push(format!(
                 "The {HOME_VIEW_NAME} view could not be read, so the default one is used."
@@ -5790,9 +5901,11 @@ fn restore_principal_axis(record: PrincipalAxisRecord) -> PrincipalAxis {
 pub(crate) fn restore_principal(record: PrincipalGeometryRecord) -> PrincipalGeometry {
     match record {
         PrincipalGeometryRecord::Origin => PrincipalGeometry::Origin,
+
         PrincipalGeometryRecord::Axis(axis) => {
             PrincipalGeometry::Axis(restore_principal_axis(axis))
         }
+
         PrincipalGeometryRecord::Plane(plane) => {
             PrincipalGeometry::Plane(restore_principal_plane(plane))
         }
@@ -5804,10 +5917,13 @@ pub(crate) fn plane_reference_record(reference: &PlaneReference) -> PlaneReferen
         PlaneReference::Principal(plane) => {
             PlaneReferenceRecord::Principal(principal_plane_record(*plane))
         }
+
         PlaneReference::Datum(feature) => PlaneReferenceRecord::Datum(feature.raw()),
+
         PlaneReference::Face(attachment) => {
             PlaneReferenceRecord::Face(attachment_record(attachment))
         }
+
         PlaneReference::Frame { frame, plane } => {
             PlaneReferenceRecord::Frame(frame_plane_record(*frame, *plane))
         }
@@ -5858,6 +5974,7 @@ fn axis_record(reference: &AxisReference) -> AxisReferenceRecord {
         AxisReference::Principal(axis) => {
             AxisReferenceRecord::Principal(principal_axis_record(*axis))
         }
+
         AxisReference::Datum(feature) => AxisReferenceRecord::Datum(feature.raw()),
         AxisReference::Edge { body, edge } => AxisReferenceRecord::Edge {
             body: body.raw(),
@@ -6018,12 +6135,14 @@ fn projection_source_record(source: &ProjectionSource) -> ProjectionSourceRecord
             plane: principal_plane_record(*plane),
             reach: *reach,
         },
+
         ProjectionSource::PrincipalPlane { plane, reach } => {
             ProjectionSourceRecord::PrincipalPlane {
                 plane: principal_plane_record(*plane),
                 reach: *reach,
             }
         }
+
         ProjectionSource::DatumAxis { datum, reach } => ProjectionSourceRecord::DatumAxis {
             datum: datum.raw(),
             reach: *reach,
@@ -6037,14 +6156,17 @@ fn projection_source_record(source: &ProjectionSource) -> ProjectionSourceRecord
             axis: principal_axis_record(*axis),
             reach: *reach,
         },
+
         ProjectionSource::DatumPoint { datum } => {
             ProjectionSourceRecord::DatumPoint { datum: datum.raw() }
         }
+
         ProjectionSource::Origin => ProjectionSourceRecord::Origin,
         ProjectionSource::BodyOutline { body, part } => ProjectionSourceRecord::BodyOutline {
             body: body.raw(),
             origin: match &part.origin {
                 OutlineOrigin::Edge(edge) => OutlineOriginRecord::Edge(edge_record(edge)),
+
                 OutlineOrigin::Silhouette(face) => {
                     OutlineOriginRecord::Silhouette(face_record(face))
                 }
@@ -6115,12 +6237,14 @@ fn restore_projection_source(record: &ProjectionSourceRecord) -> Option<Projecti
             plane: restore_principal_plane(*plane),
             reach: usable_reach(*reach)?,
         },
+
         ProjectionSourceRecord::PrincipalPlane { plane, reach } => {
             ProjectionSource::PrincipalPlane {
                 plane: restore_principal_plane(*plane),
                 reach: usable_reach(*reach)?,
             }
         }
+
         ProjectionSourceRecord::DatumAxis { datum, reach } => ProjectionSource::DatumAxis {
             datum: FeatureId::from_raw(*datum),
             reach: usable_reach(*reach)?,
@@ -6156,6 +6280,7 @@ fn restore_projection_source(record: &ProjectionSourceRecord) -> Option<Projecti
                 of: *of,
             }),
         },
+
         ProjectionSourceRecord::Midway(ends) => {
             let [first, second] = ends.as_ref();
             ProjectionSource::Midway(Box::new([
@@ -6209,6 +6334,7 @@ fn restore_projections(
                 ));
             }
         }
+
         projections.insert(id, source);
     }
     projections
@@ -6384,6 +6510,7 @@ fn entity_kind_record(entity: &Entity) -> EntityKindRecord {
             start: start.raw(),
             end: end.raw(),
         },
+
         Entity::Spline { points, kind } => {
             let raw: Vec<u64> = points.iter().map(|point| point.raw()).collect();
             match (kind, raw.as_slice()) {
@@ -6481,6 +6608,7 @@ fn entity_kind_record(entity: &Entity) -> EntityKindRecord {
                 },
             }
         }
+
         Entity::Ellipse {
             center,
             major,
@@ -6543,12 +6671,15 @@ fn constraint_kind_record(constraint: &Constraint) -> ConstraintKindRecord {
             entity: entity.raw(),
             value: value.to_stored_text(),
         },
+
         Constraint::HorizontalPoints(a, SketchTarget::Point(b)) => {
             ConstraintKindRecord::HorizontalPoints(pair(a, b))
         }
+
         Constraint::VerticalPoints(a, SketchTarget::Point(b)) => {
             ConstraintKindRecord::VerticalPoints(pair(a, b))
         }
+
         Constraint::HorizontalPoints(point, through) => ConstraintKindRecord::HorizontalThrough {
             point: point.raw(),
             through: TargetRecord::of(through),
@@ -6591,6 +6722,7 @@ fn constraint_kind_record(constraint: &Constraint) -> ConstraintKindRecord {
             point: point.raw(),
             at: at.to_array(),
         },
+
         Constraint::HorizontalDistance { from, to, value } => {
             ConstraintKindRecord::HorizontalDistance {
                 from: from.raw(),
@@ -6598,6 +6730,7 @@ fn constraint_kind_record(constraint: &Constraint) -> ConstraintKindRecord {
                 value: value.to_stored_text(),
             }
         }
+
         Constraint::VerticalDistance { from, to, value } => {
             ConstraintKindRecord::VerticalDistance {
                 from: from.raw(),
@@ -6605,6 +6738,7 @@ fn constraint_kind_record(constraint: &Constraint) -> ConstraintKindRecord {
                 value: value.to_stored_text(),
             }
         }
+
         Constraint::Diameter { entity, value } => ConstraintKindRecord::Diameter {
             entity: entity.raw(),
             value: value.to_stored_text(),
@@ -6666,6 +6800,7 @@ pub(crate) fn transaction_record_sharing(
             EditRecord::InsertFeature { feature, .. } | EditRecord::SetFeatureKind { feature } => {
                 share_picture(&mut feature.kind, written);
             }
+
             _ => {}
         }
     }
@@ -6744,10 +6879,12 @@ fn edit_record(edit: &Edit) -> EditRecord {
                 RollbackBar::Before(feature) => Some(feature.raw()),
             },
         },
+
         Edit::SetPrincipalShowing { geometry, showing } => {
             let geometry = principal_geometry_record(*geometry);
             match showing {
                 PrincipalShowing::Shown => EditRecord::SetPrincipalShown { geometry },
+
                 PrincipalShowing::WhenNeeded | PrincipalShowing::Hidden => {
                     EditRecord::SetPrincipalHidden {
                         geometry,
@@ -6756,6 +6893,7 @@ fn edit_record(edit: &Edit) -> EditRecord {
                 }
             }
         }
+
         Edit::SetModelProperties { properties } => EditRecord::SetModelProperties {
             properties: properties_record_of(properties),
         },
@@ -6990,6 +7128,7 @@ fn restore_edit(record: EditRecord, texts: &mut ImportTexts) -> Option<Edit> {
                 parameter: restored,
             }
         }
+
         EditRecord::RemoveParameter { id } => Edit::RemoveParameter {
             id: ParameterId::from_raw(id),
         },
@@ -7013,6 +7152,7 @@ fn restore_edit(record: EditRecord, texts: &mut ImportTexts) -> Option<Edit> {
             id: ParameterId::from_raw(id),
             owner: owner.map(restore_owner),
         },
+
         EditRecord::InsertFeature {
             index,
             feature,
@@ -7025,12 +7165,14 @@ fn restore_edit(record: EditRecord, texts: &mut ImportTexts) -> Option<Edit> {
             if !issues.is_empty() {
                 return None;
             }
+
             feature.suppressed = suppressed;
             Edit::InsertFeature {
                 index,
                 feature: Arc::new(feature),
             }
         }
+
         EditRecord::RemoveFeature { id } => Edit::RemoveFeature {
             id: FeatureId::from_raw(id),
         },
@@ -7054,6 +7196,7 @@ fn restore_edit(record: EditRecord, texts: &mut ImportTexts) -> Option<Edit> {
             id: FeatureId::from_raw(id),
             suppressed,
         },
+
         EditRecord::SetBodyAppearance { id, appearance } => {
             let mut issues = Vec::new();
 
@@ -7067,6 +7210,7 @@ fn restore_edit(record: EditRecord, texts: &mut ImportTexts) -> Option<Edit> {
                 appearance,
             }
         }
+
         EditRecord::SetFeaturePieces { id, pieces } => Edit::SetFeaturePieces {
             id: FeatureId::from_raw(id),
             pieces: restore_pieces(pieces),
@@ -7102,6 +7246,7 @@ fn restore_edit(record: EditRecord, texts: &mut ImportTexts) -> Option<Edit> {
         EditRecord::SetDrawings { drawings } => Edit::SetDrawings {
             drawings: Box::new(restore_drawings(drawings, &|_| true, &mut Vec::new())),
         },
+
         EditRecord::SetConfigurations { configurations } => {
             let mut issues = Vec::new();
 
@@ -7114,9 +7259,11 @@ fn restore_edit(record: EditRecord, texts: &mut ImportTexts) -> Option<Edit> {
                 configurations: Box::new(configurations),
             }
         }
+
         EditRecord::SetActiveConfiguration { active } => Edit::SetActiveConfiguration {
             active: active.map(ConfigurationId::from_raw),
         },
+
         EditRecord::SetFeatureKind { feature } => {
             let mut issues = Vec::new();
 
@@ -7130,6 +7277,7 @@ fn restore_edit(record: EditRecord, texts: &mut ImportTexts) -> Option<Edit> {
                 kind,
             }
         }
+
         EditRecord::SetSketchPlacement {
             feature,
             plane,
@@ -7322,9 +7470,11 @@ pub(crate) fn restore_feature_sharing(
 
     feature.hidden = record.hidden;
     feature.pieces = pieces;
+
     if let Some(appearance) = &record.appearance {
         feature.appearance = restore_appearance(appearance, &feature.name, issues);
     }
+
     feature.piece_looks = restore_piece_looks(&record.piece_looks, &feature.name, issues);
     feature.piece_stand_ins =
         restore_feature_stand_ins(&record.piece_stand_ins, &feature.name, issues);
@@ -7341,6 +7491,7 @@ fn restore_group(group: &str, feature: &str, issues: &mut Vec<String>) -> Option
     if name.chars().count() <= MAX_GROUP_NAME_CHARS {
         return Some(name);
     }
+
     issues.push(format!(
         "The name of the group holding “{feature}” was longer than {MAX_GROUP_NAME_CHARS} \
          characters, so it was cut."
@@ -7358,6 +7509,7 @@ fn restore_kind(
         FeatureKindRecord::BodyEdgeRegions(marked) => {
             restore_kind(&marked.feature, name, texts, issues)
         }
+
         FeatureKindRecord::TurnedSketch(turned) => {
             let mut kind = restore_kind(&turned.feature, name, texts, issues);
 
@@ -7382,6 +7534,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::SeparatePieces(separate) => {
             issues.push(format!(
                 "“{name}” was marked twice to make a body of each separate piece, so the inner \
@@ -7389,6 +7542,7 @@ fn restore_kind(
             ));
             restore_kind(&separate.feature, name, texts, issues)
         }
+
         FeatureKindRecord::CutSeveral(several) => {
             let mut kind = restore_kind(&several.feature, name, texts, issues);
 
@@ -7401,6 +7555,7 @@ fn restore_kind(
                         .map(FeatureId::from_raw)
                         .collect();
                 }
+
                 _ => issues.push(format!(
                     "“{name}” listed other bodies to cut, but it is not an extrusion or a \
                      revolution, so they were left out."
@@ -7408,6 +7563,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::DrillPointHole(pointed) => {
             let mut kind = restore_kind(&pointed.feature, name, texts, issues);
 
@@ -7421,12 +7577,14 @@ fn restore_kind(
                         issues,
                     ));
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to end in a drill point, but it is not a hole, so it ends flat."
                 )),
             }
             kind
         }
+
         FeatureKindRecord::ShapedChamfer(shaped) => {
             let mut kind = restore_kind(&shaped.feature, name, texts, issues);
 
@@ -7442,6 +7600,7 @@ fn restore_kind(
                     };
                     blend.flipped = shaped.flipped;
                 }
+
                 _ => issues.push(format!(
                     "“{name}” listed a second distance or an angle of a chamfer, but it is not a \
                      fillet or chamfer, so they were left out."
@@ -7449,6 +7608,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::SteppedHole(stepped) => {
             let mut kind = restore_kind(&stepped.feature, name, texts, issues);
 
@@ -7481,6 +7641,7 @@ fn restore_kind(
                             .collect(),
                     );
                 }
+
                 _ => issues.push(format!(
                     "“{name}” listed the steps of a stepped hole, but it is not a hole, so they \
                      were left out."
@@ -7488,6 +7649,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::FeaturePattern(repeating) => {
             let mut kind = restore_kind(&repeating.feature, name, texts, issues);
 
@@ -7498,12 +7660,15 @@ fn restore_kind(
 
                     for raw in &repeating.repeated {
                         let feature = FeatureId::from_raw(*raw);
+
                         if seen.insert(feature) {
                             repeated.push(feature);
                         }
                     }
+
                     pattern.repeated = repeated;
                 }
+
                 _ => issues.push(format!(
                     "“{name}” listed features to repeat, but it is not a pattern, so they were \
                      left out."
@@ -7511,6 +7676,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::FeatureMirror(mirroring) => {
             let mut kind = restore_kind(&mirroring.feature, name, texts, issues);
 
@@ -7521,12 +7687,15 @@ fn restore_kind(
 
                     for raw in &mirroring.mirrored {
                         let feature = FeatureId::from_raw(*raw);
+
                         if seen.insert(feature) {
                             mirrored.push(feature);
                         }
                     }
+
                     mirror.mirrored = mirrored;
                 }
+
                 _ => issues.push(format!(
                     "“{name}” listed features to mirror, but it is not a mirror, so they were \
                      left out."
@@ -7534,6 +7703,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::PatternNewBodies(apart) => {
             let mut kind = restore_kind(&apart.feature, name, texts, issues);
 
@@ -7546,6 +7716,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::MirrorSeveral(several) => {
             let mut kind = restore_kind(&several.feature, name, texts, issues);
 
@@ -7561,6 +7732,7 @@ fn restore_kind(
                         .filter(|body| seen.insert(*body))
                         .collect();
                 }
+
                 _ => issues.push(format!(
                     "“{name}” listed other bodies to mirror, but it is not a mirror, so they were \
                      left out."
@@ -7568,6 +7740,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::FaceMirror(mirroring) => {
             let mut kind = restore_kind(&mirroring.feature, name, texts, issues);
 
@@ -7575,6 +7748,7 @@ fn restore_kind(
                 FeatureKind::Mirror(mirror) => {
                     mirror.faces = restore_mirrored_faces(&mirroring.faces, name, issues);
                 }
+
                 _ => issues.push(format!(
                     "“{name}” listed faces to mirror, but it is not a mirror, so they were left \
                      out."
@@ -7582,6 +7756,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::MoveAboutCentre(centred) => {
             let mut kind = restore_kind(&centred.feature, name, texts, issues);
 
@@ -7594,6 +7769,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::MoveInFrame(framed) => {
             let mut kind = restore_kind(&framed.feature, name, texts, issues);
 
@@ -7601,6 +7777,7 @@ fn restore_kind(
                 FeatureKind::Move(movement) => {
                     movement.frame = Some(FeatureId::from_raw(framed.frame));
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to move in a coordinate system, but it is not a move, so that \
                      was left out."
@@ -7608,6 +7785,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::MoveSeveral(several) => {
             let mut kind = restore_kind(&several.feature, name, texts, issues);
 
@@ -7623,6 +7801,7 @@ fn restore_kind(
                         .filter(|body| seen.insert(*body))
                         .collect();
                 }
+
                 _ => issues.push(format!(
                     "“{name}” listed other bodies to move, but it is not a move, so they were \
                      left out."
@@ -7630,6 +7809,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::FrameOriginDatum(framed) => {
             let kind = restore_kind(&framed.feature, name, texts, issues);
 
@@ -7641,6 +7821,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::ScaleInFrame(framed) => {
             let mut kind = restore_kind(&framed.feature, name, texts, issues);
 
@@ -7648,6 +7829,7 @@ fn restore_kind(
                 FeatureKind::Scale(scale) => {
                     scale.frame = Some(FeatureId::from_raw(framed.frame));
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to scale about a centre in a coordinate system, but it is not \
                      a scale, so that was left out."
@@ -7655,6 +7837,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::ScaledImport(scaled) => {
             let mut kind = restore_kind(&scaled.feature, name, texts, issues);
 
@@ -7663,6 +7846,7 @@ fn restore_kind(
                     import.placement.scale =
                         restore_value(&scaled.scale, "import scale", "1", name, issues);
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to be scaled as it is imported, but it is not an import, so \
                      that was left out."
@@ -7670,6 +7854,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::ImportInFrame(framed) => {
             let mut kind = restore_kind(&framed.feature, name, texts, issues);
 
@@ -7677,6 +7862,7 @@ fn restore_kind(
                 FeatureKind::Import(import) => {
                     import.placement.frame = Some(FeatureId::from_raw(framed.frame));
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to be placed in a coordinate system, but it is not an import, \
                      so that was left out."
@@ -7684,6 +7870,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::SketchOnFrame(placed) => {
             let mut kind = restore_kind(&placed.feature, name, texts, issues);
 
@@ -7694,6 +7881,7 @@ fn restore_kind(
                         plane: restore_principal_plane(placed.frame.plane),
                     });
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to lie on a plane of a coordinate system, but it is not a \
                      sketch, so that was left out."
@@ -7701,6 +7889,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::MoveAboutAxis(about) => {
             let mut kind = restore_kind(&about.feature, name, texts, issues);
 
@@ -7708,6 +7897,7 @@ fn restore_kind(
                 FeatureKind::Move(movement) => {
                     movement.about = restore_axis_turn(about, name, issues);
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to turn about an axis, but it is not a move, so that was left \
                      out."
@@ -7715,6 +7905,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::HoleUpTo(up_to) => {
             let mut kind = restore_kind(&up_to.feature, name, texts, issues);
 
@@ -7722,6 +7913,7 @@ fn restore_kind(
                 FeatureKind::Hole(hole) => {
                     hole.depth = restore_hole_end(up_to, name, issues);
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to be drilled up to a face, but it is not a hole, so that was \
                      left out."
@@ -7729,6 +7921,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::ShapedRib(shaped) => {
             let mut kind = restore_kind(&shaped.feature, name, texts, issues);
 
@@ -7737,11 +7930,13 @@ fn restore_kind(
                     if let Some(draft) = &shaped.draft {
                         rib.draft = restore_value(draft, "draft angle", "0 deg", name, issues);
                     }
+
                     rib.ends = match shaped.ends {
                         Some(RibEndsRecord::RoundArcs) => RibEnds::RoundArcs,
                         Some(RibEndsRecord::Straight) | None => RibEnds::Straight,
                     };
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to have a draft or carry its arcs on round their circles, but \
                      it is not a rib, so that was left out."
@@ -7749,6 +7944,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::HelixStart(started) => {
             let mut kind = restore_kind(&started.feature, name, texts, issues);
 
@@ -7757,6 +7953,7 @@ fn restore_kind(
                     helix.start =
                         restore_value(&started.start, "start angle", "0 deg", name, issues);
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to start at an angle round its axis, but it is not a helix, so \
                      that was left out."
@@ -7764,6 +7961,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::HelixPoint(pointed) => {
             let mut kind = restore_kind(&pointed.feature, name, texts, issues);
 
@@ -7773,6 +7971,7 @@ fn restore_kind(
                         Lenient::Read(point) => restore_point(point),
                         Lenient::Unreadable(_) => None,
                     };
+
                     if helix.start_point.is_none() {
                         issues.push(format!(
                             "The point “{name}” starts at could not be read, so it starts at its \
@@ -7780,6 +7979,7 @@ fn restore_kind(
                         ));
                     }
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to start at a point, but it is not a helix, so that was left \
                      out."
@@ -7787,6 +7987,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::HelixEnds(ends) => {
             let mut kind = restore_kind(&ends.feature, name, texts, issues);
 
@@ -7798,6 +7999,7 @@ fn restore_kind(
                         change: ClosedEnds::default().change,
                     }));
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to have closed ends, but it is not a helix, so that was left \
                      out."
@@ -7805,6 +8007,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::HelixEndChange(changed) => {
             let mut kind = restore_kind(&changed.feature, name, texts, issues);
 
@@ -7814,6 +8017,7 @@ fn restore_kind(
                         ends.change =
                             restore_value(&changed.turns, "end change", "0.5", name, issues);
                     }
+
                     None => issues.push(format!(
                         "“{name}” was to change pitch over a number of turns at its closed ends, \
                          but has none, so that was left out."
@@ -7826,6 +8030,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::HelixProgressive(progressive) => {
             let mut kind = restore_kind(&progressive.feature, name, texts, issues);
 
@@ -7839,6 +8044,7 @@ fn restore_kind(
                         issues,
                     ));
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to change its pitch along it, but it is not a helix, so that \
                      was left out."
@@ -7846,6 +8052,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::HelixPitchTable(table) => {
             let mut kind = restore_kind(&table.feature, name, texts, issues);
 
@@ -7860,6 +8067,7 @@ fn restore_kind(
                         })
                         .collect();
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to follow a table of pitches, but it is not a helix, so that \
                      was left out."
@@ -7867,6 +8075,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::FlatSpiral(flat) => {
             let mut kind = restore_kind(&flat.feature, name, texts, issues);
 
@@ -7876,6 +8085,7 @@ fn restore_kind(
                     helix.final_pitch = None;
                     helix.pitch_table = Vec::new();
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to be a flat spiral, but it is not a helix, so that was left \
                      out."
@@ -7883,6 +8093,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::PitchedSpiral(flat) => {
             let mut kind = restore_kind(&flat.feature, name, texts, issues);
 
@@ -7895,6 +8106,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::LoftEnds(ends) => {
             let mut kind = restore_kind(&ends.feature, name, texts, issues);
 
@@ -7910,6 +8122,7 @@ fn restore_kind(
                         .as_ref()
                         .map(|text| restore_value(text, "end weight", "1", name, issues));
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to close or leave its ends square, but it is not a loft, so \
                      that was left out."
@@ -7917,6 +8130,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::SweepShape(shaped) => {
             let mut kind = restore_kind(&shaped.feature, name, texts, issues);
 
@@ -7925,6 +8139,7 @@ fn restore_kind(
                     sweep.twist = restore_value(&shaped.twist, "twist", "0 deg", name, issues);
                     sweep.scale = restore_value(&shaped.scale, "end scale", "1", name, issues);
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to twist or scale along its path, but it is not a sweep, so \
                      that was left out."
@@ -7932,6 +8147,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::SweepShapeLaw(law) => {
             let mut kind = restore_kind(&law.feature, name, texts, issues);
 
@@ -7953,6 +8169,7 @@ fn restore_kind(
                         })
                         .collect();
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to follow a table of twists and scales along its path, but it \
                      is not a sweep, so that was left out."
@@ -7960,6 +8177,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::AlongHelix(along) => {
             let mut kind = restore_kind(&along.feature, name, texts, issues);
             let path = SweepPath::Helix {
@@ -7976,6 +8194,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::ExtrudeAlong(along) => {
             let mut kind = restore_kind(&along.feature, name, texts, issues);
             let direction = match &along.direction {
@@ -7987,6 +8206,7 @@ fn restore_kind(
                 (FeatureKind::Solid(SolidFeature::Extrude(extrude)), Some(direction)) => {
                     extrude.direction = Some(Box::new(direction));
                 }
+
                 (FeatureKind::Solid(SolidFeature::Extrude(_)), None) => issues.push(format!(
                     "The edge or axis that “{name}” runs along could not be read, so it runs \
                      square to its sketch."
@@ -7998,6 +8218,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::SplitFaceSurface(surface) => {
             let mut kind = restore_kind(&surface.feature, name, texts, issues);
             let face = match &surface.face {
@@ -8010,6 +8231,7 @@ fn restore_kind(
                     split.along = SplitAlong::Surface(face);
                     split.carry = SplitCarry::Square;
                 }
+
                 (FeatureKind::SplitFace(_), None) => issues.push(format!(
                     "The face whose surface “{name}” splits faces along could not be read, so it \
                      splits them along the YZ plane."
@@ -8021,6 +8243,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::ChordFillet(chord) => {
             let mut kind = restore_kind(&chord.feature, name, texts, issues);
 
@@ -8028,6 +8251,7 @@ fn restore_kind(
                 FeatureKind::Blend(blend) if blend.kind == BlendKind::Fillet => {
                     blend.sizing = FilletSizing::ChordLength;
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to be sized by chord length, but it is not a fillet, so it is \
                      sized as the feature it is."
@@ -8035,6 +8259,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::BlendGroups(grouped) => {
             let mut kind = restore_kind(&grouped.feature, name, texts, issues);
             let groups: Vec<EdgeGroup> = grouped
@@ -8045,13 +8270,17 @@ fn restore_kind(
                         restore_face(&face.face, face.origin, face.copy, &face.neighbours)
                             .map(EdgeGroup::Face)
                     }
+
                     Lenient::Read(EdgeGroupRecord::Body) => Some(EdgeGroup::Body),
+
                     Lenient::Read(EdgeGroupRecord::Convex) => {
                         Some(EdgeGroup::Rule(EdgeRule::Convex))
                     }
+
                     Lenient::Read(EdgeGroupRecord::Concave) => {
                         Some(EdgeGroup::Rule(EdgeRule::Concave))
                     }
+
                     Lenient::Read(EdgeGroupRecord::MadeBy(feature)) => Some(EdgeGroup::Rule(
                         EdgeRule::MadeBy(FeatureId::from_raw(*feature)),
                     )),
@@ -8065,6 +8294,7 @@ fn restore_kind(
                      were left out."
                 ));
             }
+
             match &mut kind {
                 FeatureKind::Blend(blend) => blend.groups = groups,
                 _ => issues.push(format!(
@@ -8074,6 +8304,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::SplitFaceWrapped(wrapped) => {
             let mut kind = restore_kind(&wrapped.feature, name, texts, issues);
 
@@ -8086,6 +8317,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::SplitFaceAlong(along) => {
             let mut kind = restore_kind(&along.feature, name, texts, issues);
             let direction = match &along.direction {
@@ -8097,6 +8329,7 @@ fn restore_kind(
                 (FeatureKind::SplitFace(split), Some(direction)) => {
                     split.carry = SplitCarry::Along(Box::new(direction));
                 }
+
                 (FeatureKind::SplitFace(_), None) => issues.push(format!(
                     "The edge or axis “{name}” carries its curves along could not be read, so it \
                      carries them square to their sketch."
@@ -8108,6 +8341,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::RevolveUpTo(up_to) => {
             let mut kind = restore_kind(&up_to.feature, name, texts, issues);
             let target = match &up_to.target {
@@ -8119,6 +8353,7 @@ fn restore_kind(
                 (FeatureKind::Solid(SolidFeature::Revolve(revolve)), Some(target)) => {
                     revolve.extent = RevolveExtent::up_to(target, up_to.reversed);
                 }
+
                 (FeatureKind::Solid(SolidFeature::Revolve(_)), None) => issues.push(format!(
                     "The face or plane that “{name}” turns up to could not be read, so it turns \
                      a full turn."
@@ -8130,6 +8365,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::RevolveUpToNext(up_to) => {
             let mut kind = restore_kind(&up_to.feature, name, texts, issues);
 
@@ -8137,6 +8373,7 @@ fn restore_kind(
                 FeatureKind::Solid(SolidFeature::Revolve(revolve)) => {
                     revolve.extent = RevolveExtent::up_to_next(up_to.reversed);
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to turn up to the next face, but it is not a revolution, so \
                      that was left out."
@@ -8144,6 +8381,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::RevolveUpToSurface(up_to) => {
             let mut kind = restore_kind(&up_to.feature, name, texts, issues);
             let face = match &up_to.face {
@@ -8155,6 +8393,7 @@ fn restore_kind(
                 (FeatureKind::Solid(SolidFeature::Revolve(revolve)), Some(face)) => {
                     revolve.extent = RevolveExtent::up_to_surface(face, up_to.reversed);
                 }
+
                 (FeatureKind::Solid(SolidFeature::Revolve(_)), None) => issues.push(format!(
                     "The face that “{name}” turns up to could not be read, so it turns a full \
                      turn."
@@ -8166,6 +8405,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::RevolveUpToBody(up_to) => {
             let mut kind = restore_kind(&up_to.feature, name, texts, issues);
 
@@ -8174,6 +8414,7 @@ fn restore_kind(
                     revolve.extent =
                         RevolveExtent::up_to_body(FeatureId::from_raw(up_to.body), up_to.reversed);
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to turn until its profile leaves a body, but it is not a \
                      revolution, so that was left out."
@@ -8181,6 +8422,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::RevolveOffset(offset) => {
             let mut kind = restore_kind(&offset.feature, name, texts, issues);
 
@@ -8192,6 +8434,7 @@ fn restore_kind(
 
                     revolve.extent = revolve.extent.clone().with_offset(Some(angle));
                 }
+
                 _ => issues.push(format!(
                     "The end offset of “{name}” belongs to a revolution that does not turn up to \
                      a face or plane, so it was left out."
@@ -8199,24 +8442,28 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::SurfaceEnds(surfaces) => {
             let mut kind = restore_kind(&surfaces.feature, name, texts, issues);
 
             restore_surfaces(&mut kind, surfaces, name, issues);
             kind
         }
+
         FeatureKindRecord::BodyEnds(bodies) => {
             let mut kind = restore_kind(&bodies.feature, name, texts, issues);
 
             restore_body_ends(&mut kind, bodies, name, issues);
             kind
         }
+
         FeatureKindRecord::OffsetEnds(offsets) => {
             let mut kind = restore_kind(&offsets.feature, name, texts, issues);
 
             restore_offsets(&mut kind, offsets, name, issues);
             kind
         }
+
         FeatureKindRecord::ShapedSweep(shaped) => {
             let mut kind = restore_kind(&shaped.feature, name, texts, issues);
             let taper = shaped
@@ -8233,8 +8480,10 @@ fn restore_kind(
                     extrude.taper = taper.map(Box::new);
                     extrude.wall = wall.map(Box::new);
                 }
+
                 FeatureKind::Solid(SolidFeature::Revolve(revolve)) => {
                     revolve.wall = wall.map(Box::new);
+
                     if taper.is_some() {
                         issues.push(format!(
                             "“{name}” had a taper, but a revolution cannot taper, so it was left \
@@ -8242,6 +8491,7 @@ fn restore_kind(
                         ));
                     }
                 }
+
                 _ => issues.push(format!(
                     "“{name}” had a taper or a thin wall, but it is not an extrusion or a \
                      revolution, so they were left out."
@@ -8249,6 +8499,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::RevolveOneSide(one_side) => {
             let mut kind = restore_kind(&one_side.feature, name, texts, issues);
 
@@ -8259,6 +8510,7 @@ fn restore_kind(
                         AxisSideRecord::Right => AxisSide::Right,
                     });
                 }
+
                 _ => issues.push(format!(
                     "“{name}” was to keep one side of its revolution axis, but it is not a \
                      revolution, so it keeps its whole profile."
@@ -8266,6 +8518,7 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::Sketch(sketch) => {
             let attachment = match &sketch.attachment {
                 None => None,
@@ -8296,6 +8549,7 @@ fn restore_kind(
                 projections,
             })
         }
+
         FeatureKindRecord::Extrude(extrude) => {
             let mut value =
                 |text: &str, what: &str| restore_value(text, what, "10 mm", name, issues);
@@ -8304,6 +8558,7 @@ fn restore_kind(
                 ExtrudeExtentRecord::OneSide { distance, reversed } => {
                     ExtrudeExtent::one_side(value(distance, "distance"), *reversed)
                 }
+
                 ExtrudeExtentRecord::Symmetric { distance } => ExtrudeExtent::Symmetric {
                     distance: value(distance, "distance"),
                 },
@@ -8331,6 +8586,7 @@ fn restore_kind(
                 direction: None,
             }))
         }
+
         FeatureKindRecord::ExtrudeTo(extrude) => {
             let extent = match &extrude.extent {
                 ExtrudeEndsRecord::OneSide { end, reversed } => ExtrudeExtent::OneSide {
@@ -8371,6 +8627,7 @@ fn restore_kind(
                 direction: None,
             }))
         }
+
         FeatureKindRecord::ExtrudeFrom(extrude) => {
             let extent = match &extrude.extent {
                 ExtrudeFromExtentRecord::Symmetric { distance } => ExtrudeExtent::Symmetric {
@@ -8380,6 +8637,7 @@ fn restore_kind(
                     end: restore_end(end, ("end", "distance"), name, issues),
                     reversed: *reversed,
                 },
+
                 ExtrudeFromExtentRecord::TwoSides { forward, backward } => {
                     ExtrudeExtent::TwoSides {
                         forward: restore_end(
@@ -8414,6 +8672,7 @@ fn restore_kind(
                 direction: None,
             }))
         }
+
         FeatureKindRecord::RevolveFrom(revolve) => {
             let mut value =
                 |text: &str, what: &str| restore_value(text, what, "180 deg", name, issues);
@@ -8427,6 +8686,7 @@ fn restore_kind(
                 RevolveFromExtentRecord::Symmetric { angle } => RevolveExtent::Symmetric {
                     angle: value(angle, "angle"),
                 },
+
                 RevolveFromExtentRecord::TwoSides { forward, backward } => {
                     RevolveExtent::TwoSides {
                         forward: value(forward, "forward angle"),
@@ -8451,6 +8711,7 @@ fn restore_kind(
                 wall: None,
             }))
         }
+
         FeatureKindRecord::Revolve(revolve) => {
             let mut value = |text: &str| restore_value(text, "angle", "360 deg", name, issues);
 
@@ -8481,6 +8742,7 @@ fn restore_kind(
                 wall: None,
             }))
         }
+
         FeatureKindRecord::RevolveTwoAngles(revolve) => {
             let mut value =
                 |text: &str, what: &str| restore_value(text, what, "180 deg", name, issues);
@@ -8506,42 +8768,56 @@ fn restore_kind(
                 wall: None,
             }))
         }
+
         FeatureKindRecord::Fillet(record) => {
             FeatureKind::Blend(restore_blend(record, BlendKind::Fillet, name, issues))
         }
+
         FeatureKindRecord::Chamfer(record) => {
             FeatureKind::Blend(restore_blend(record, BlendKind::Chamfer, name, issues))
         }
+
         FeatureKindRecord::Shell(record) => FeatureKind::Shell(restore_shell(record, name, issues)),
+
         FeatureKindRecord::OffsetFace(record) => {
             FeatureKind::OffsetFace(restore_offset_face(record, name, issues))
         }
+
         FeatureKindRecord::DeleteFace(record) => {
             FeatureKind::DeleteFace(restore_delete_face(record, name, issues))
         }
+
         FeatureKindRecord::Emboss(record) => {
             FeatureKind::Emboss(restore_emboss(record, name, issues))
         }
+
         FeatureKindRecord::DraftedEmboss(record) => FeatureKind::Emboss(Emboss {
             draft: restore_value(&record.draft, "draft angle", "0 deg", name, issues),
             ..restore_emboss(&record.emboss, name, issues)
         }),
+
         FeatureKindRecord::MoveFace(record) => {
             FeatureKind::MoveFace(restore_move_face(record, name, issues))
         }
+
         FeatureKindRecord::Draft(record) => FeatureKind::Draft(restore_draft(record, name, issues)),
+
         FeatureKindRecord::ReplaceFace(record) => {
             FeatureKind::ReplaceFace(restore_replace_face(record, name, issues))
         }
+
         FeatureKindRecord::Sweep(record) => {
             FeatureKind::Solid(SolidFeature::Sweep(restore_sweep(record, name, issues)))
         }
+
         FeatureKindRecord::Thread(record) => {
             FeatureKind::Thread(restore_thread(record, name, issues))
         }
+
         FeatureKindRecord::Measurement(record) => {
             FeatureKind::from(restore_measurement(record, name, issues))
         }
+
         FeatureKindRecord::Remove(record) => FeatureKind::Remove(Remove {
             body: FeatureId::from_raw(record.body),
         }),
@@ -8554,6 +8830,7 @@ fn restore_kind(
                 CombineOperationRecord::Intersect => CombineOperation::Intersect,
             },
         )),
+
         FeatureKindRecord::CombineTools(tools) => {
             let mut kind = restore_kind(&tools.feature, name, texts, issues);
 
@@ -8567,6 +8844,7 @@ fn restore_kind(
                         .collect();
                     combine.keep_tool = tools.keep_tool;
                 }
+
                 _ => issues.push(format!(
                     "“{name}” listed tool bodies to combine, but it is not a combine, so they \
                      were left out."
@@ -8574,12 +8852,15 @@ fn restore_kind(
             }
             kind
         }
+
         FeatureKindRecord::Move(record) => {
             FeatureKind::Move(restore_move(record, false, name, issues))
         }
+
         FeatureKindRecord::Copy(record) => {
             FeatureKind::Move(restore_move(record, true, name, issues))
         }
+
         FeatureKindRecord::Mirror(record) => {
             let outcome = if record.keep_original {
                 MirrorOutcome::AddToBody
@@ -8590,106 +8871,138 @@ fn restore_kind(
                 restore_mirror(record.body, &record.plane, name, issues).with_outcome(outcome),
             )
         }
+
         FeatureKindRecord::MirrorNewBody(record) => FeatureKind::Mirror(
             restore_mirror(record.body, &record.plane, name, issues)
                 .with_outcome(MirrorOutcome::NewBody),
         ),
         FeatureKindRecord::Split(record) => FeatureKind::Split(restore_split(record, name, issues)),
         FeatureKindRecord::SplitAlong(record) => FeatureKind::Split(restore_split_along(record)),
+
         FeatureKindRecord::SplitSurface(record) => {
             FeatureKind::Split(restore_split_surface(record, name, issues))
         }
+
         FeatureKindRecord::FaceOnRoundMate(record) => {
             FeatureKind::Mate(restore_face_on_round_mate(record, name, issues))
         }
+
         FeatureKindRecord::SplitFace(record) => {
             FeatureKind::SplitFace(restore_split_face(record, name, issues))
         }
+
         FeatureKindRecord::Mate(record) => FeatureKind::Mate(restore_mate(record, name, issues)),
+
         FeatureKindRecord::FaceAxisMate(record) => {
             FeatureKind::Mate(restore_face_axis_mate(record, name, issues))
         }
+
         FeatureKindRecord::AngleMate(record) => {
             FeatureKind::Mate(restore_angle_mate(record, name, issues))
         }
+
         FeatureKindRecord::TangentMate(record) => {
             FeatureKind::Mate(restore_tangent_mate(record, name, issues))
         }
+
         FeatureKindRecord::PointMate(record) => {
             FeatureKind::Mate(restore_point_mate(record, name, issues))
         }
+
         FeatureKindRecord::Pipe(record) => FeatureKind::Pipe(restore_pipe(record, name, issues)),
         FeatureKindRecord::Coil(record) => FeatureKind::Coil(restore_coil(record, name, issues)),
         FeatureKindRecord::Helix(record) => FeatureKind::Helix(restore_helix(record, name, issues)),
         FeatureKindRecord::Rib(record) => FeatureKind::Rib(restore_rib(record, name, issues)),
         FeatureKindRecord::Loft(record) => FeatureKind::Loft(restore_loft(record, name, issues)),
+
         FeatureKindRecord::Primitive(record) => {
             FeatureKind::Primitive(restore_primitive(record, name, issues))
         }
+
         FeatureKindRecord::ReferenceImage(record) => FeatureKind::ReferenceImage(Box::new(
             restore_reference_image(record, name, &mut texts.pictures, issues),
         )),
         FeatureKindRecord::Scale(record) => FeatureKind::Scale(restore_scale(record, name, issues)),
+
         FeatureKindRecord::Hole(record) => {
             FeatureKind::Hole(restore_hole(record, HoleSizing::Typed, name, issues))
         }
+
         FeatureKindRecord::HoleByCircles(record) => {
             FeatureKind::Hole(restore_hole(record, HoleSizing::Circles, name, issues))
         }
+
         FeatureKindRecord::HoleScaledByCircles(record) => FeatureKind::Hole(restore_hole(
             record,
             HoleSizing::CirclesAndHeads,
             name,
             issues,
         )),
+
         FeatureKindRecord::LinearPattern(record) => {
             FeatureKind::from(restore_linear_pattern(record, name, issues))
         }
+
         FeatureKindRecord::CircularPattern(record) => {
             FeatureKind::from(restore_circular_pattern(record, name, issues))
         }
+
         FeatureKindRecord::Pattern(record) => {
             FeatureKind::from(restore_pattern(record, name, issues))
         }
+
         FeatureKindRecord::CurvePattern(record) => {
             FeatureKind::from(restore_curve_pattern(record, name, issues))
         }
+
         FeatureKindRecord::EdgeCurvePattern(record) => {
             FeatureKind::from(restore_edge_curve_pattern(record, name, issues))
         }
+
         FeatureKindRecord::PointPattern(record) => {
             FeatureKind::from(restore_point_pattern(record, name, issues))
         }
+
         FeatureKindRecord::Plane(record) => {
             FeatureKind::Datum(Datum::Plane(restore_datum_plane(record, name, issues)))
         }
+
         FeatureKindRecord::Axis(record) => {
             FeatureKind::Datum(Datum::Axis(restore_datum_axis(record, name, issues)))
         }
+
         FeatureKindRecord::Point(record) => {
             FeatureKind::Datum(Datum::Point(restore_datum_point(record, name, issues)))
         }
+
         FeatureKindRecord::PlaneThrough(record) => {
             FeatureKind::Datum(restore_plane_through(record, name, issues))
         }
+
         FeatureKindRecord::AxisThrough(record) => {
             FeatureKind::Datum(Datum::Axis(restore_axis_through(record, name, issues)))
         }
+
         FeatureKindRecord::PlaneConstruction(record) => {
             FeatureKind::Datum(restore_plane_construction(record, name, issues))
         }
+
         FeatureKindRecord::PointConstruction(record) => {
             FeatureKind::Datum(restore_point_construction(record, name, issues))
         }
+
         FeatureKindRecord::CoordinateSystem(record) => FeatureKind::Datum(Datum::Frame(Box::new(
             restore_coordinate_system(record, name, issues),
         ))),
+
         FeatureKindRecord::DatumConstruction(record) => {
             FeatureKind::Datum(restore_datum_construction(record, name, issues))
         }
+
         FeatureKindRecord::PointMidway(record) => {
             FeatureKind::Datum(restore_point_midway(record, name, issues))
         }
+
         FeatureKindRecord::Import(record) => FeatureKind::Import(restore_import(
             &StoredShape {
                 source: &record.source,
@@ -8701,6 +9014,7 @@ fn restore_kind(
             texts,
             issues,
         )),
+
         FeatureKindRecord::PlacedImport(record) => {
             FeatureKind::Import(restore_placed_import(record, name, texts, issues))
         }
@@ -8716,6 +9030,7 @@ fn restore_revolve_axis(
         RevolveAxisRecord::Sketch(line) => RevolveAxis::Sketch(EntityId::from_raw(*line)),
         RevolveAxisRecord::Model(axis) => match restore_axis(axis) {
             Some(axis) => RevolveAxis::Model(axis),
+
             None => {
                 issues.push(format!(
                     "The axis of “{name}” could not be read, so it turns about the vertical axis \
@@ -8738,6 +9053,7 @@ fn restore_start(
         )),
         Lenient::Read(SolidStartRecord::Plane(target)) => match restore_plane_reference(target) {
             Some(target) => Some(SolidStart::Plane(target)),
+
             None => {
                 issues.push(format!(
                     "The face or plane that “{name}” starts from could not be read, so it starts \
@@ -8746,6 +9062,7 @@ fn restore_start(
                 None
             }
         },
+
         Lenient::Unreadable(_) => {
             issues.push(format!(
                 "Where “{name}” starts could not be read, so it starts at its sketch plane."
@@ -8760,6 +9077,7 @@ fn restore_hole_end(record: &HoleUpToRecord, name: &str, issues: &mut Vec<String
         Lenient::Read(HoleEndRecord::UpToNext) => HoleDepth::up_to_next(),
         Lenient::Read(HoleEndRecord::UpToFace(target)) => match restore_plane_reference(target) {
             Some(target) => HoleDepth::up_to_face(target),
+
             None => {
                 issues.push(format!(
                     "The face or plane that “{name}” is drilled up to could not be read, so it \
@@ -8768,6 +9086,7 @@ fn restore_hole_end(record: &HoleUpToRecord, name: &str, issues: &mut Vec<String
                 return HoleDepth::ThroughAll;
             }
         },
+
         Lenient::Unreadable(_) => {
             issues.push(format!(
                 "Where “{name}” ends could not be read, so it is drilled through all."
@@ -8805,6 +9124,7 @@ fn restore_surfaces(
     } else {
         ("end", "backward end")
     };
+
     for ((end, face), what) in [(forward, &record.forward), (backward, &record.backward)]
         .into_iter()
         .zip([what.0, what.1])
@@ -8818,6 +9138,7 @@ fn restore_surfaces(
         };
         match (end, restored) {
             (Some(end), Some(face)) => *end = ExtrudeEnd::up_to_surface(face),
+
             (Some(end), None) => {
                 *end = ExtrudeEnd::Distance(Expression::Measure(10.0, Unit::Millimetre));
                 issues.push(format!(
@@ -8825,6 +9146,7 @@ fn restore_surfaces(
                      end was set to 10 mm."
                 ));
             }
+
             (None, _) => issues.push(format!(
                 "“{name}” has no {what} to run up to a face, so that face was left out."
             )),
@@ -8856,6 +9178,7 @@ fn restore_body_ends(
     } else {
         ("end", "backward end")
     };
+
     for ((end, body), what) in [(forward, record.forward), (backward, record.backward)]
         .into_iter()
         .zip([what.0, what.1])
@@ -8896,6 +9219,7 @@ fn restore_offsets(
     } else {
         ("end offset", "backward end offset")
     };
+
     for ((end, text), what) in [(forward, &record.forward), (backward, &record.backward)]
         .into_iter()
         .zip([what.0, what.1])
@@ -8909,6 +9233,7 @@ fn restore_offsets(
 
                 *end = end.clone().with_offset(Some(offset));
             }
+
             _ => issues.push(format!(
                 "The {what} of “{name}” belongs to an end that does not run up to a face, so it \
                  was left out."
@@ -8928,11 +9253,14 @@ fn restore_end(
         Lenient::Read(ExtrudeEndRecord::Distance(text)) => {
             ExtrudeEnd::Distance(restore_value(text, distance, "10 mm", name, issues))
         }
+
         Lenient::Read(ExtrudeEndRecord::ThroughAll) => ExtrudeEnd::ThroughAll,
         Lenient::Read(ExtrudeEndRecord::UpToNext) => ExtrudeEnd::up_to_next(),
+
         Lenient::Read(ExtrudeEndRecord::UpToFace(target)) => {
             match restore_plane_reference(target) {
                 Some(target) => ExtrudeEnd::up_to_face(target),
+
                 None => {
                     issues.push(format!(
                     "The face or plane that the {what} of “{name}” runs up to could not be read, \
@@ -8942,6 +9270,7 @@ fn restore_end(
                 }
             }
         }
+
         Lenient::Unreadable(_) => {
             issues.push(format!(
                 "The {what} of “{name}” could not be read, so it was set to 10 mm."
@@ -8971,6 +9300,7 @@ fn restore_import(
                     .clone();
                 (digest, Some(hash), step, Some(plain))
             }
+
             None => {
                 issues.push(format!(
                     "The shape of “{name}”, imported from “{source}”, could not be unpacked, so \
@@ -8981,6 +9311,7 @@ fn restore_import(
         },
         (None, Some(shares)) => match texts.texts.get(shares) {
             Some(step) => (shares.to_owned(), None, step.clone(), None),
+
             None => {
                 issues.push(format!(
                     "The shape of “{name}”, imported from “{source}”, was kept with another \
@@ -8998,6 +9329,7 @@ fn restore_import(
 
     let solid = match texts.solids.get(&digest) {
         Some(solid) => solid.clone(),
+
         None => {
             let read = texts.read_ahead.remove(&digest).unwrap_or_else(|| {
                 let plain = match plain {
@@ -9015,6 +9347,7 @@ fn restore_import(
                     }
                     read
                 }
+
                 Err(error) => {
                     issues.push(format!(
                         "The shape of “{name}”, imported from “{source}”, could not be read \
@@ -9064,12 +9397,15 @@ pub(crate) fn restore_plane_reference(record: &PlaneReferenceRecord) -> Option<P
         PlaneReferenceRecord::Principal(plane) => {
             PlaneReference::Principal(restore_principal_plane(*plane))
         }
+
         PlaneReferenceRecord::Datum(feature) => {
             PlaneReference::Datum(FeatureId::from_raw(*feature))
         }
+
         PlaneReferenceRecord::Face(attachment) => {
             PlaneReference::Face(restore_attachment(attachment)?)
         }
+
         PlaneReferenceRecord::Frame(frame) => PlaneReference::Frame {
             frame: FeatureId::from_raw(frame.frame),
             plane: restore_principal_plane(frame.plane),
@@ -9082,6 +9418,7 @@ fn restore_axis(record: &AxisReferenceRecord) -> Option<AxisReference> {
         AxisReferenceRecord::Principal(axis) => {
             AxisReference::Principal(restore_principal_axis(*axis))
         }
+
         AxisReferenceRecord::Datum(feature) => AxisReference::Datum(FeatureId::from_raw(*feature)),
         AxisReferenceRecord::Edge { body, edge } => AxisReference::Edge {
             body: FeatureId::from_raw(*body),
@@ -9196,9 +9533,11 @@ fn restore_datum_axis(
 fn restore_point(record: &PointReferenceRecord) -> Option<PointReference> {
     Some(match record {
         PointReferenceRecord::Origin => PointReference::Origin,
+
         PointReferenceRecord::Datum(feature) => {
             PointReference::Datum(FeatureId::from_raw(*feature))
         }
+
         PointReferenceRecord::Vertex { body, vertex } => PointReference::Vertex {
             body: FeatureId::from_raw(*body),
             vertex: VertexName::from_digest(restore_digest(vertex)?),
@@ -9305,10 +9644,12 @@ fn restore_plane_construction(
                     }))
                 })
         }
+
         PlaneConstructionRecord::SquareToCurve(station) => {
             restore_station(station, feature, issues)
                 .map(|station| PlaneThrough::SquareToCurve(Box::new(station)))
         }
+
         PlaneConstructionRecord::Lines(lines) => {
             let [first, second] = lines.as_ref();
 
@@ -9368,6 +9709,7 @@ fn restore_datum_construction(
                 edge: Box::new(edge),
             })
         }),
+
         DatumConstructionRecord::FaceCentre { body, face } => {
             restore_face(&face.face, face.origin, face.copy, &face.neighbours).map(|face| {
                 Datum::PointBy(PointBy::FaceCentre {
@@ -9388,12 +9730,14 @@ fn restore_datum_construction(
                 offset: Expression::Measure(0.0, Unit::Millimetre),
             })
         }
+
         DatumConstructionRecord::SquareToFace(_) => {
             issues.push(format!(
                 "What “{feature}” runs through could not be read, so it runs along the Z axis."
             ));
             Datum::Axis(DatumAxis::Along(AxisReference::Principal(PrincipalAxis::Z)))
         }
+
         DatumConstructionRecord::EdgeMiddle { .. } | DatumConstructionRecord::FaceCentre { .. } => {
             issues.push(format!(
                 "What “{feature}” is placed by could not be read, so it is at the origin."
@@ -9418,12 +9762,14 @@ fn restore_point_construction(
         PointConstructionRecord::AxisAndPlane { axis, plane } => restore_axis(axis)
             .zip(restore_plane_reference(plane))
             .map(|(axis, plane)| PointBy::AxisAndPlane(axis, plane)),
+
         PointConstructionRecord::ThreePlanes([first, second, third]) => {
             restore_plane_reference(first)
                 .zip(restore_plane_reference(second))
                 .zip(restore_plane_reference(third))
                 .map(|((first, second), third)| PointBy::ThreePlanes([first, second, third]))
         }
+
         PointConstructionRecord::Along(station) => restore_station(station, feature, issues)
             .map(|station| PointBy::Along(Box::new(station))),
     };
@@ -9484,6 +9830,7 @@ fn restore_axis_through(
 fn restore_pattern(record: &PatternRecord, feature: &str, issues: &mut Vec<String>) -> Pattern {
     let mut pattern = match &record.shape {
         PatternShapeRecord::Linear(linear) => restore_linear_pattern(linear, feature, issues),
+
         PatternShapeRecord::Circular(circular) => {
             restore_circular_pattern(circular, feature, issues)
         }
@@ -9865,9 +10212,11 @@ fn split_record(split: &Split) -> FeatureKindRecord {
                 flipped: split.flipped,
             });
         }
+
         SplitAlong::Unchosen => SplitToolRecord::Unchosen,
         SplitAlong::Body(tool) => SplitToolRecord::Body(tool.raw()),
         SplitAlong::Sketch(sketch) => SplitToolRecord::Sketch(sketch.raw()),
+
         SplitAlong::Surface(face) => {
             return FeatureKindRecord::SplitSurface(Box::new(SplitSurfaceRecord {
                 body: split.body.raw(),
@@ -9908,6 +10257,7 @@ fn face_pair_record(pair: &FacePair) -> FacePairRecord {
 fn point_target_record(target: &PointTarget) -> PointTargetRecord {
     match target {
         PointTarget::Point(target) => PointTargetRecord::Point(Lenient::Read(point_record(target))),
+
         PointTarget::Plane(plane) => {
             PointTargetRecord::Plane(Lenient::Read(plane_reference_record(plane)))
         }
@@ -9940,6 +10290,7 @@ fn mate_kind_record(mate: &Mate) -> FeatureKindRecord {
                 AngleSides::Faces(faces) => {
                     AngleSidesRecord::Faces(Box::new(face_pair_record(faces)))
                 }
+
                 AngleSides::Axes(axes) => AngleSidesRecord::Axes(Box::new(axis_mate_record(axes))),
             },
             angle: angle.angle.to_stored_text(),
@@ -9949,6 +10300,7 @@ fn mate_kind_record(mate: &Mate) -> FeatureKindRecord {
             sides: face_pair_record(tangent),
             flipped,
         })),
+
         MatePair::FaceOnRound(resting) => {
             FeatureKindRecord::FaceOnRoundMate(Box::new(FaceOnRoundMateRecord {
                 body,
@@ -9958,6 +10310,7 @@ fn mate_kind_record(mate: &Mate) -> FeatureKindRecord {
                 flipped,
             }))
         }
+
         MatePair::Point(point) => FeatureKindRecord::PointMate(Box::new(PointMateRecord {
             body,
             point: Lenient::Read(point_record(&point.point)),
@@ -10063,6 +10416,7 @@ fn restore_mate(record: &MateRecord, feature: &str, issues: &mut Vec<String>) ->
         MatePairRecord::Faces(faces) => {
             MatePair::Faces(Box::new(restore_face_mate(faces, feature, issues)))
         }
+
         MatePairRecord::Axes(axes) => {
             MatePair::Axes(Box::new(restore_axis_mate(axes, feature, issues)))
         }
@@ -10093,6 +10447,7 @@ fn restore_angle_mate(record: &AngleMateRecord, feature: &str, issues: &mut Vec<
         AngleSidesRecord::Faces(faces) => {
             AngleSides::Faces(restore_face_pair(faces, "face", feature, issues))
         }
+
         AngleSidesRecord::Axes(axes) => AngleSides::Axes(restore_axis_mate(axes, feature, issues)),
     };
     let angle = restore_value(&record.angle, "angle", "90 deg", feature, issues);
@@ -10122,6 +10477,7 @@ fn restore_point_mate(record: &PointMateRecord, feature: &str, issues: &mut Vec<
         PointTargetRecord::Point(target) => {
             PointTarget::Point(restore_mating_point(target, "mates onto", feature, issues))
         }
+
         PointTargetRecord::Plane(plane) => {
             PointTarget::Plane(restore_mating_plane(plane, feature, issues))
         }
@@ -10393,6 +10749,7 @@ fn restore_shell(record: &ShellRecord, feature: &str, issues: &mut Vec<String>) 
             Lenient::Read(face) => {
                 restore_face(&face.face, face.origin, face.copy, &face.neighbours)
             }
+
             Lenient::Unreadable(_) => None,
         })
         .collect();
@@ -10452,6 +10809,7 @@ fn restore_offset_face(
             Lenient::Read(face) => {
                 restore_face(&face.face, face.origin, face.copy, &face.neighbours)
             }
+
             Lenient::Unreadable(_) => None,
         })
         .collect();
@@ -10481,6 +10839,7 @@ fn restore_delete_face(
             Lenient::Read(face) => {
                 restore_face(&face.face, face.origin, face.copy, &face.neighbours)
             }
+
             Lenient::Unreadable(_) => None,
         })
         .collect();
@@ -10514,6 +10873,7 @@ fn restore_draft(record: &DraftRecord, feature: &str, issues: &mut Vec<String>) 
             Lenient::Read(face) => {
                 restore_face(&face.face, face.origin, face.copy, &face.neighbours)
             }
+
             Lenient::Unreadable(_) => None,
         })
         .collect();
@@ -10581,6 +10941,7 @@ fn restore_replace_face(
             Lenient::Read(face) => {
                 restore_face(&face.face, face.origin, face.copy, &face.neighbours)
             }
+
             Lenient::Unreadable(_) => None,
         })
         .collect();
@@ -10640,6 +11001,7 @@ fn restore_emboss(record: &EmbossRecord, feature: &str, issues: &mut Vec<String>
             Lenient::Read(face) => {
                 restore_face(&face.face, face.origin, face.copy, &face.neighbours)
             }
+
             Lenient::Unreadable(_) => None,
         })
         .collect();
@@ -10679,6 +11041,7 @@ fn restore_move_face(record: &MoveFaceRecord, feature: &str, issues: &mut Vec<St
             Lenient::Read(face) => {
                 restore_face(&face.face, face.origin, face.copy, &face.neighbours)
             }
+
             Lenient::Unreadable(_) => None,
         })
         .collect();
@@ -10727,6 +11090,7 @@ fn restore_mirrored_faces(
             Lenient::Read(face) => {
                 restore_face(&face.face, face.origin, face.copy, &face.neighbours)
             }
+
             Lenient::Unreadable(_) => None,
         })
         .collect();
@@ -10755,6 +11119,7 @@ fn restore_split_face(
             Lenient::Read(face) => {
                 restore_face(&face.face, face.origin, face.copy, &face.neighbours)
             }
+
             Lenient::Unreadable(_) => None,
         })
         .collect();
@@ -10779,6 +11144,7 @@ fn restore_split_face(
                 PlaneReference::Principal(PrincipalPlane::Yz)
             }))
         }
+
         SplitFaceToolRecord::Unchosen => SplitAlong::Unchosen,
         SplitFaceToolRecord::Body(tool) => SplitAlong::Body(FeatureId::from_raw(*tool)),
         SplitFaceToolRecord::Sketch(sketch) => SplitAlong::Sketch(FeatureId::from_raw(*sketch)),
@@ -10917,6 +11283,7 @@ fn restore_measurement(
             MeasuredQuantityRecord::Along | MeasuredQuantityRecord::Position => {
                 "from the origin or along the X axis"
             }
+
             _ => "from the origin",
         };
 
@@ -10946,6 +11313,7 @@ fn restore_measurement(
             first: next(),
             second: next(),
         },
+
         MeasuredQuantityRecord::Along => {
             let first = next();
             let second = next();
@@ -10956,6 +11324,7 @@ fn restore_measurement(
                 axis,
             }
         }
+
         MeasuredQuantityRecord::Length => Reading::Of {
             quantity: Of::Length,
             item: next(),
@@ -10984,6 +11353,7 @@ fn restore_measurement(
             quantity: Of::Mass,
             item: next(),
         },
+
         MeasuredQuantityRecord::Position => {
             let item = next();
             let axis = items.next().unwrap_or_else(along_x);
@@ -11136,6 +11506,7 @@ fn restore_wall(record: &Lenient<WallRecord>, feature: &str, issues: &mut Vec<St
                 WallSideRecord::Centred => WallSide::Centred,
             },
         },
+
         Lenient::Unreadable(_) => {
             issues.push(format!(
                 "The thin wall of “{feature}” could not be read, so it was set to 1 mm, centred \
@@ -11159,6 +11530,7 @@ pub(crate) fn restore_value(
     if let Ok(value) = Expression::parse_stored(text) {
         return value;
     }
+
     issues.push(format!(
         "The {what} of “{feature}” could not be read, so it was set to {fallback}."
     ));
@@ -11219,12 +11591,14 @@ fn restore_regions(
     if read.len() == keys.len() {
         return RegionChoice::Chosen(read);
     }
+
     if read.is_empty() {
         issues.push(format!(
             "The chosen regions of “{feature}” could not be read, so all regions are used."
         ));
         return RegionChoice::All;
     }
+
     issues.push(format!(
         "Some chosen regions of “{feature}” could not be read and were left out."
     ));
@@ -11259,6 +11633,7 @@ pub(crate) fn restore_sketch(
     for entity in &record.entities {
         match entity {
             Lenient::Read(entity) => readable.push(entity),
+
             Lenient::Unreadable(value) => {
                 issues.push(unreadable_item(feature, value, &ENTITY_KINDS, "an entity"))
             }
@@ -11295,6 +11670,7 @@ pub(crate) fn restore_sketch(
             ));
             continue;
         }
+
         if respaced {
             issues.push(format!(
                 "In “{feature}”, the knot spans of {label} differed so much in length that the \
@@ -11302,6 +11678,7 @@ pub(crate) fn restore_sketch(
                  shape may have changed."
             ));
         }
+
         if record.construction
             && let Err(error) = sketch.set_construction(id, true)
         {
@@ -11309,6 +11686,7 @@ pub(crate) fn restore_sketch(
                 "In “{feature}”, {label} was kept as ordinary geometry because {error}."
             ));
         }
+
         if let Some(original) = record.split_from
             && let Err(error) = sketch.set_split_from(id, Some(EntityId::from_raw(original)))
         {
@@ -11354,6 +11732,7 @@ pub(crate) fn restore_sketch(
             )),
         }
     }
+
     sketch.reserve_ids_below(record.next_id);
     sketch
 }
@@ -11418,6 +11797,7 @@ fn restore_sketch_gear(
         meshing: None,
         chain: None,
     };
+
     if let Err(error) = sketch.insert_gear(EntityId::from_raw(id), gear) {
         issues.push(format!(
             "In “{feature}”, {label} was left out because {error}."
@@ -11466,6 +11846,7 @@ fn restore_sketch_sprocket(
         ),
         value("turn", &record.turn, Expression::Measure(0.0, Unit::Degree)),
     );
+
     if let Err(error) = sketch.insert_gear(EntityId::from_raw(id), gear) {
         issues.push(format!(
             "In “{feature}”, {label} was left out because {error}."
@@ -11510,6 +11891,7 @@ fn restore_sketch_meshed_gear(
             Expression::Measure(0.0, Unit::Degree),
         ),
     );
+
     if let Err(error) = sketch.insert_gear(EntityId::from_raw(id), gear) {
         issues.push(format!(
             "In “{feature}”, {label} was left out because {error}."
@@ -11548,6 +11930,7 @@ fn restore_sketch_text(
         italic: record.italic,
         align: record.align.into(),
     };
+
     if let Err(error) = sketch.insert_text(EntityId::from_raw(id), text) {
         issues.push(format!(
             "In “{feature}”, {label} (“{}”) was left out because {error}.",
@@ -11569,6 +11952,7 @@ fn with_knot_spans_apart(entity: Entity) -> (Entity, bool) {
                 respaced,
             )
         }
+
         other => (other, false),
     }
 }
@@ -11590,9 +11974,11 @@ fn restore_entity(record: &EntityKindRecord) -> Option<Entity> {
             start: entity(*start),
             end: entity(*end),
         },
+
         EntityKindRecord::Spline { control_points } => {
             Entity::spline(control_points.iter().copied().map(entity).collect())
         }
+
         EntityKindRecord::ClosedSpline { control_points } => Entity::Spline {
             points: control_points.iter().copied().map(entity).collect(),
             kind: SplineKind::Control { closed: true },
@@ -11705,6 +12091,7 @@ fn restore_entity(record: &EntityKindRecord) -> Option<Entity> {
             start: entity(*start),
             end: entity(*end),
         },
+
         EntityKindRecord::Text(_)
         | EntityKindRecord::Gear(_)
         | EntityKindRecord::MeshedGear(_)
@@ -11805,6 +12192,7 @@ fn restore_constraint(
                 "In “{feature}”, a constraint was kept active because {error}."
             ));
         }
+
         if let Some(label) = record.label
             && let Err(error) = sketch.set_label_offset(id, Some(Vector2::from_array(label)))
         {
@@ -11826,24 +12214,30 @@ fn constraint_from_record(
             let (a, b) = pair(*ids);
             Constraint::Coincident(a, b)
         }
+
         ConstraintKindRecord::Horizontal(line) => Constraint::Horizontal(entity(*line)),
         ConstraintKindRecord::Vertical(line) => Constraint::Vertical(entity(*line)),
+
         ConstraintKindRecord::Parallel(ids) => {
             let (a, b) = pair(*ids);
             Constraint::Parallel(a, b)
         }
+
         ConstraintKindRecord::Perpendicular(ids) => {
             let (a, b) = pair(*ids);
             Constraint::Perpendicular(a, b)
         }
+
         ConstraintKindRecord::Tangent(ids) => {
             let (a, b) = pair(*ids);
             Constraint::Tangent(a, b)
         }
+
         ConstraintKindRecord::Equal(ids) => {
             let (a, b) = pair(*ids);
             Constraint::Equal(a, b)
         }
+
         ConstraintKindRecord::Distance {
             from,
             to,
@@ -11863,6 +12257,7 @@ fn constraint_from_record(
                 Constraint::Distance { from, to, value }
             }
         }
+
         ConstraintKindRecord::Angle {
             from,
             to,
@@ -11879,6 +12274,7 @@ fn constraint_from_record(
                 value,
             }
         }
+
         ConstraintKindRecord::Radius {
             entity: curve,
             value: text,
@@ -11890,20 +12286,25 @@ fn constraint_from_record(
                 value,
             }
         }
+
         ConstraintKindRecord::HorizontalPoints(ids) => {
             let (a, b) = pair(*ids);
             Constraint::HorizontalPoints(a, b.into())
         }
+
         ConstraintKindRecord::VerticalPoints(ids) => {
             let (a, b) = pair(*ids);
             Constraint::VerticalPoints(a, b.into())
         }
+
         ConstraintKindRecord::HorizontalThrough { point, through } => {
             Constraint::HorizontalPoints(entity(*point), through.target())
         }
+
         ConstraintKindRecord::VerticalThrough { point, through } => {
             Constraint::VerticalPoints(entity(*point), through.target())
         }
+
         ConstraintKindRecord::OnDirection {
             point,
             through,
@@ -11923,14 +12324,17 @@ fn constraint_from_record(
             point: entity(*point),
             curve: entity(*line),
         },
+
         ConstraintKindRecord::Concentric(ids) => {
             let (a, b) = pair(*ids);
             Constraint::Concentric(a, b)
         }
+
         ConstraintKindRecord::Collinear(ids) => {
             let (a, b) = pair(*ids);
             Constraint::Collinear(a, b)
         }
+
         ConstraintKindRecord::Symmetric {
             first,
             second,
@@ -11944,6 +12348,7 @@ fn constraint_from_record(
             point: entity(*point),
             at: Point2::new(*x, *y),
         },
+
         ConstraintKindRecord::HorizontalDistance {
             from,
             to,
@@ -11954,6 +12359,7 @@ fn constraint_from_record(
             let value = value(text, DrawnValue::HorizontalDistance { from, to })?;
             Constraint::HorizontalDistance { from, to, value }
         }
+
         ConstraintKindRecord::VerticalDistance {
             from,
             to,
@@ -11964,6 +12370,7 @@ fn constraint_from_record(
             let value = value(text, DrawnValue::VerticalDistance { from, to })?;
             Constraint::VerticalDistance { from, to, value }
         }
+
         ConstraintKindRecord::Diameter {
             entity: curve,
             value: text,
@@ -11975,20 +12382,24 @@ fn constraint_from_record(
                 value,
             }
         }
+
         ConstraintKindRecord::ArcLength { arc, value: text } => {
             let arc = entity(*arc);
             let value = value(text, DrawnValue::ArcLength(arc))?;
             Constraint::ArcLength { arc, value }
         }
+
         ConstraintKindRecord::Sweep { arc, value: text } => {
             let arc = entity(*arc);
             let value = value(text, DrawnValue::Sweep(arc))?;
             Constraint::Sweep { arc, value }
         }
+
         ConstraintKindRecord::Curvature(ids) => {
             let (a, b) = pair(*ids);
             Constraint::Curvature(a, b)
         }
+
         ConstraintKindRecord::MajorRadius {
             ellipse,
             value: text,
@@ -11997,6 +12408,7 @@ fn constraint_from_record(
             let value = value(text, DrawnValue::MajorRadius(ellipse))?;
             Constraint::MajorRadius { ellipse, value }
         }
+
         ConstraintKindRecord::MinorRadius {
             ellipse,
             value: text,
@@ -12005,11 +12417,13 @@ fn constraint_from_record(
             let value = value(text, DrawnValue::MinorRadius(ellipse))?;
             Constraint::MinorRadius { ellipse, value }
         }
+
         ConstraintKindRecord::Rho { conic, value: text } => {
             let conic = entity(*conic);
             let value = value(text, DrawnValue::Rho(conic))?;
             Constraint::Rho { conic, value }
         }
+
         ConstraintKindRecord::OnMinorAxis { point, ellipse } => Constraint::OnMinorAxis {
             point: entity(*point),
             ellipse: entity(*ellipse),
@@ -12039,11 +12453,13 @@ fn diameter_of_radius(radius: Expression) -> Expression {
     match radius {
         Expression::Measure(value, unit) => Expression::Measure(value * DIAMETER_PER_RADIUS, unit),
         Expression::Number(value) => Expression::Number(value * DIAMETER_PER_RADIUS),
+
         Expression::Binary(BinaryOperator::Divide, diameter, divisor)
             if *divisor == Expression::Number(DIAMETER_PER_RADIUS) =>
         {
             *diameter
         }
+
         radius => Expression::binary(
             BinaryOperator::Multiply,
             radius,
@@ -12117,9 +12533,11 @@ impl DrawnValue {
         let value = Expression::Number(0.0);
         let constraint = match self {
             Self::Distance { from, to } => Constraint::Distance { from, to, value },
+
             Self::HorizontalDistance { from, to } => {
                 Constraint::HorizontalDistance { from, to, value }
             }
+
             Self::VerticalDistance { from, to } => Constraint::VerticalDistance { from, to, value },
             Self::Angle { from, to, reversed } => Constraint::Angle {
                 from,
@@ -12139,6 +12557,7 @@ impl DrawnValue {
         let quantity = match self {
             Self::Angle { .. } | Self::Sweep(_) => Quantity::angle(measured),
             Self::Rho(_) => Quantity::plain(measured),
+
             Self::Radius(_)
             | Self::Diameter(_)
             | Self::ArcLength(_)
@@ -12148,6 +12567,7 @@ impl DrawnValue {
             {
                 return None;
             }
+
             Self::Distance { .. }
             | Self::HorizontalDistance { .. }
             | Self::VerticalDistance { .. }

@@ -77,36 +77,47 @@ impl Overlay {
                 scene::add_preview(&mut batch, palette, plane, preview);
             }
         }
+
         if let Some([from, to]) = self.measured {
             scene::add_measurement(&mut batch, palette, from, to);
         }
+
         if let Some(midpoint) = self.midpoint {
             scene::add_midpoint(&mut batch, palette, midpoint);
         }
+
         if let Some(guide) = &self.calibration {
             scene::add_calibration(&mut batch, palette, guide.from, guide.to);
         }
+
         for [from, to] in &self.kept {
             scene::add_measurement(&mut batch, palette, *from, *to);
         }
+
         for problem in &self.problems {
             scene::add_problem(&mut batch, palette, *problem);
         }
+
         for mark in &self.interference {
             scene::add_interference(&mut batch, palette, mark);
         }
+
         if let Some(comb) = &self.comb {
             comb.add_to(&mut batch, palette);
         }
+
         if let Some(isocurves) = &self.isocurves {
             isocurves.add_to(&mut batch, palette);
         }
+
         if let Some(manipulator) = &self.manipulator {
             manipulator.add_to(&mut batch, palette);
         }
+
         if let Some(sketch_handles) = &self.sketch_handles {
             sketch_handles.add_to(&mut batch, palette);
         }
+
         if let Some(pattern_arrows) = &self.pattern_arrows {
             pattern_arrows.add_to(&mut batch, palette);
         }
@@ -244,8 +255,10 @@ impl SceneCache {
         if overlay == self.overlay {
             return;
         }
+
         self.overlay_batch = overlay.batch();
         self.overlay = overlay;
+
         if let Some(built) = &mut self.built {
             built.scene.batches.truncate(self.base_batches);
             built.scene.batches.extend(self.overlay_batch.clone());
@@ -256,8 +269,10 @@ impl SceneCache {
         if section == self.section {
             return;
         }
+
         self.section = section;
         self.generation = self.generation.wrapping_add(1);
+
         if let Some(built) = &mut self.built {
             built.scene.section.clone_from(&self.section);
             built.generation = self.generation;
@@ -268,7 +283,9 @@ impl SceneCache {
         if lighting == self.lighting {
             return;
         }
+
         self.lighting = lighting;
+
         if let Some(built) = &mut self.built {
             built.scene.lighting = self.lighting.filter(|_| built.rendered);
         }
@@ -282,7 +299,9 @@ impl SceneCache {
         if backdrop == self.backdrop {
             return;
         }
+
         self.backdrop = backdrop;
+
         if let Some(built) = &mut self.built {
             built.scene.backdrop = self.backdrop.clone().filter(|_| built.rendered);
         }
@@ -301,6 +320,7 @@ impl SceneCache {
 
     fn colour_grid(&mut self) {
         let colour = self.grid.or(self.palette_grid);
+
         if let Some(grid) = self
             .built
             .as_mut()

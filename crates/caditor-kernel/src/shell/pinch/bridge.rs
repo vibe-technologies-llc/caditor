@@ -80,8 +80,10 @@ impl Outline {
                 sides.push(([from, walked.to], [start, end]));
                 from = walked.to;
             }
+
             rings.push(ring);
         }
+
         for [tip, cut] in seams {
             sides.push(([*tip, *cut], [at(*tip)?, at(*cut)?]));
         }
@@ -119,6 +121,7 @@ impl Outline {
                 match (bridge.contains(start), bridge.contains(end)) {
                     (false, false) => apart(ends, side),
                     (true, true) => false,
+
                     (shares_start, _) => {
                         let (shared, other) = if shares_start {
                             (*start, *second)
@@ -165,6 +168,7 @@ pub(super) fn bridge(
             {
                 continue;
             }
+
             best = Some((length, [from, to]));
         }
     }

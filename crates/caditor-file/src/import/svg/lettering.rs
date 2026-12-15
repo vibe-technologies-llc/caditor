@@ -70,6 +70,7 @@ impl<'a> Gathered<'a, '_> {
             if is_space && self.after_space && !style.text.preserve_space {
                 continue;
             }
+
             self.after_space = is_space;
             self.letters.push(Letter {
                 character,
@@ -132,6 +133,7 @@ impl Positions {
             for (resolved, name, axis) in lists {
                 let values = lengths(node.attribute(name), axis.reference(viewport));
                 let targets = resolved.get_mut(start..end).unwrap_or_default();
+
                 for (target, value) in targets.iter_mut().zip(values) {
                     *target = Some(value);
                 }
@@ -141,6 +143,7 @@ impl Positions {
 
             if let Some(last) = angles.last().copied() {
                 let targets = positions.rotate.get_mut(start..end).unwrap_or_default();
+
                 for (index, target) in targets.iter_mut().enumerate() {
                     *target = Some(angles.get(index).copied().unwrap_or(last));
                 }
@@ -150,6 +153,7 @@ impl Positions {
                 .first()
                 .copied()
                 .filter(|length| *length >= 0.0);
+
             if let Some(length) = fitted
                 && start < end
             {
@@ -254,6 +258,7 @@ impl<'a, 't> Walker<'a, 't> {
                 if !letter.character.is_whitespace() {
                     self.tally.missing_letters = self.tally.missing_letters.saturating_add(1);
                 }
+
                 continue;
             }
 
@@ -261,16 +266,20 @@ impl<'a, 't> Walker<'a, 't> {
                 if !letter.character.is_whitespace() {
                     self.tally.off_path = self.tally.off_path.saturating_add(1);
                 }
+
                 continue;
             }
+
             if !letter.style.visible {
                 hidden = true;
                 continue;
             }
+
             if letter.style.unpainted() {
                 unpainted = true;
                 continue;
             }
+
             if placed.scale <= 0.0 || placed.stretch <= 0.0 {
                 continue;
             }
@@ -307,9 +316,11 @@ impl<'a, 't> Walker<'a, 't> {
 
             self.place(&outline.shapes, &matrix, &lettered)?;
         }
+
         if hidden {
             self.tally.hidden += 1;
         }
+
         if unpainted {
             self.tally.unpainted += 1;
         }
@@ -331,12 +342,15 @@ impl<'a, 't> Walker<'a, 't> {
             start,
             end: start,
         });
+
         for content in node.content() {
             match content {
                 Content::Text(text) => gathered.push_text(text, style),
+
                 Content::Element(child) if self.is_svg(child) => {
                     self.gather_child(child, style, depth, gathered)?;
                 }
+
                 Content::Element(_) => {}
             }
         }
@@ -361,6 +375,7 @@ impl<'a, 't> Walker<'a, 't> {
         if !on_path && !matches!(child.name(), "tspan" | "a") {
             return Ok(());
         }
+
         if depth >= MAX_NESTING {
             self.tally.too_deep += 1;
             return Ok(());
@@ -421,6 +436,7 @@ impl<'a, 't> Walker<'a, 't> {
         let key = (source.id(), side, viewport_key(viewport));
         let mut track = match self.tracks.get(&key) {
             Some(track) => track.clone(),
+
             None => {
                 let track = match inline {
                     Some(data) => Track::of(&path_outline(data), &Matrix::IDENTITY, side),
@@ -467,10 +483,12 @@ impl<'a, 't> Walker<'a, 't> {
                 .substituted_families
                 .iter()
                 .any(|known| known.eq_ignore_ascii_case(&family));
+
             if !known && self.tally.substituted_families.len() < MAX_NAMED_ELEMENTS {
                 self.tally.substituted_families.insert(family);
             }
         }
+
         if italic && !italic_carried {
             self.tally.italic += 1;
         }
@@ -526,6 +544,7 @@ fn lay_out(
             pen = Point2::ZERO;
             previous = None;
         }
+
         if index == 0 || entering || leaving || absolute {
             let run = match letter.track {
                 Some(track) => Run::OnPath(track),
@@ -546,12 +565,15 @@ fn lay_out(
         {
             pen.x += typeface.kerning(instance, before, glyph) * before_scale;
         }
+
         if let Some(x) = x {
             pen.x = x;
         }
+
         if let Some(y) = y {
             pen.y = y;
         }
+
         pen += Vector2::new(
             at(&positions.dx).unwrap_or(0.0),
             at(&positions.dy).unwrap_or(0.0),
@@ -631,13 +653,16 @@ fn lay_out(
             Run::OnPath(index) => {
                 path_end = tracks.get(index).and_then(|track| along(run, track, index));
             }
+
             Run::AfterPath => {
                 let shift = path_end.map_or(Vector2::ZERO, |end| end - Point2::ZERO);
+
                 for letter in run.iter_mut() {
                     letter.at += shift;
                     letter.at.y -= letter.rise;
                 }
             }
+
             Run::Straight => {
                 for letter in run.iter_mut() {
                     letter.at.y -= letter.rise;
@@ -668,6 +693,7 @@ fn fitted(placed: &mut [Placed], fit: &Fit, end_of_chunk: usize) {
         }
 
         let factor = fit.length / natural;
+
         for letter in run.iter_mut() {
             letter.at.x = low + (letter.at.x - low) * factor;
             letter.advance *= factor;
@@ -681,10 +707,12 @@ fn fitted(placed: &mut [Placed], fit: &Fit, end_of_chunk: usize) {
         }
 
         let step = delta / gaps as f64;
+
         for (index, letter) in run.iter_mut().enumerate() {
             letter.at.x += step * index as f64;
         }
     }
+
     for letter in placed.get_mut(fit.end..end_of_chunk).unwrap_or_default() {
         letter.at.x += delta;
     }
@@ -769,8 +797,10 @@ fn chord_end(track: &Track, start: f64, advance: f64) -> f64 {
                     low = middle;
                 }
             }
+
             return high;
         }
+
         near = far;
     }
     start + advance
@@ -820,6 +850,7 @@ fn stretched_along(run: &mut [Placed], track: &Track, index: usize) -> Option<Po
             letter.off_path = true;
             continue;
         }
+
         letter.at.y -= letter.rise;
         letter.rise = 0.0;
         letter.warped_along = Some(index);
@@ -851,6 +882,7 @@ fn warped(segments: &[Segment], placed: &Placed, track: &Track) -> Vec<Segment> 
                 line = [*from, *to];
                 &line
             }
+
             Segment::Bezier(points) => points,
         };
         let (low, high) = points
@@ -877,8 +909,10 @@ fn warped(segments: &[Segment], placed: &Placed, track: &Track) -> Vec<Segment> 
                     warped.push(Segment::Line(place(first), place(last)));
                 }
             }
+
             Segment::Bezier(points) => {
                 let mut rest = points.clone();
+
                 for step in 0..pieces {
                     let share = 1.0 / (pieces - step) as f64;
                     let (head, tail) = split_bezier(&rest, share);
@@ -908,6 +942,7 @@ fn split_bezier(points: &[Point2], at: f64) -> (Vec<Point2>, Vec<Point2>) {
             })
             .collect();
     }
+
     tail.reverse();
     (head, tail)
 }
@@ -936,6 +971,7 @@ fn anchored(chunk: &mut [Placed], anchor: Anchor) {
             Anchor::Middle => (low + high) / 2.0,
             Anchor::End => high,
         };
+
     for placed in chunk {
         placed.at.x += shift;
     }

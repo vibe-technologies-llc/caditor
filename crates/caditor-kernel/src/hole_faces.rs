@@ -63,6 +63,7 @@ pub fn hole_faces(solid: &Solid, faces: &[FaceId]) -> Vec<FaceId> {
         let mut queue = vec![*seed];
 
         chosen.insert(*seed);
+
         while let Some(face) = queue.pop() {
             for neighbour in neighbours(solid, face) {
                 if !chosen.contains(&neighbour) && belongs_to_hole(solid, neighbour, &axis) {
@@ -89,6 +90,7 @@ fn belongs_to_hole(solid: &Solid, face: FaceId, axis: &Axis) -> bool {
                             .all(|other| *other == face || is_concave_wall(solid, *other, axis))
                 })
         }
+
         surface => {
             Axis::of(surface).is_some_and(|own| own.same_as(axis))
                 && is_concave_about(solid, face, axis)
@@ -128,6 +130,7 @@ fn is_circle_about(solid: &Solid, edge: EdgeId, axis: &Axis) -> bool {
         Curve::Circle(circle) => {
             axis.holds(circle.center()) && parallel(circle.frame().normal(), axis.direction)
         }
+
         Curve::Line(_) | Curve::Ellipse(_) | Curve::BSpline(_) | Curve::Intersection(_) => false,
     })
 }

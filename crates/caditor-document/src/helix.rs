@@ -155,10 +155,13 @@ impl Helix {
         let mut expressions = vec![&self.diameter, &self.taper, &self.start];
 
         expressions.extend(self.length.expressions());
+
         if let Some(ends) = &self.ends {
             expressions.extend([&ends.turns, &ends.pitch, &ends.change]);
         }
+
         expressions.extend(&self.final_pitch);
+
         for row in &self.pitch_table {
             expressions.extend([&row.turns, &row.pitch]);
         }
@@ -169,10 +172,13 @@ impl Helix {
         let mut expressions = vec![&mut self.diameter, &mut self.taper, &mut self.start];
 
         expressions.extend(self.length.expressions_mut());
+
         if let Some(ends) = &mut self.ends {
             expressions.extend([&mut ends.turns, &mut ends.pitch, &mut ends.change]);
         }
+
         expressions.extend(&mut self.final_pitch);
+
         for row in &mut self.pitch_table {
             expressions.extend([&mut row.turns, &mut row.pitch]);
         }
@@ -183,9 +189,11 @@ impl Helix {
         let mut lengths = vec![&mut self.diameter];
 
         lengths.extend(self.length.lengths_mut());
+
         if let Some(ends) = &mut self.ends {
             lengths.push(&mut ends.pitch);
         }
+
         lengths.extend(&mut self.final_pitch);
         lengths.extend(self.pitch_table.iter_mut().map(|row| &mut row.pitch));
         lengths
@@ -270,21 +278,26 @@ fn failure(context: &Context<'_>, feature: &Feature, error: &HelixError) -> Fail
     let name = feature.name.clone();
     match error {
         HelixError::ReachesAxis => context.error(CoilCause::HelixTaperDrawsIn { name }),
+
         HelixError::TooFewTurns { .. } | HelixError::TooManyTurns { .. } => {
             context.error(CoilCause::TurnsRangeOf { name })
         }
+
         HelixError::TaperTooSteep => context.error(CoilCause::TaperSteep { subject: name }),
         HelixError::EndTurns { .. } => context.error(CoilCause::EndTurnsRange { name }),
         HelixError::EndChange { .. } => context.error(CoilCause::EndChangeRange { name }),
+
         HelixError::ProgressionWithoutBody { turns, .. } => {
             context.error(CoilCause::ProgressionNeedsTurns {
                 name,
                 turns: *turns,
             })
         }
+
         HelixError::TableWithOther { other } => {
             context.error(CoilCause::PitchTableAlone { name, other })
         }
+
         HelixError::TableOrder { turns } => context.error(CoilCause::PitchTableOrder {
             name,
             turns: *turns,
@@ -294,6 +307,7 @@ fn failure(context: &Context<'_>, feature: &Feature, error: &HelixError) -> Fail
             turns: *turns,
             helix: *helix,
         }),
+
         HelixError::TableBeyondEnds { turns, body } => {
             context.error(CoilCause::PitchTableBeyondEnds {
                 name,
@@ -301,12 +315,14 @@ fn failure(context: &Context<'_>, feature: &Feature, error: &HelixError) -> Fail
                 body: *body,
             })
         }
+
         HelixError::EndsTooLong { taken, turns } => context.error(CoilCause::EndsTooLong {
             name,
             taken: *taken,
             turns: *turns,
         }),
         HelixError::TooLarge => context.error(CoilCause::TooFar { name }),
+
         HelixError::NonFinite
         | HelixError::NoRadius
         | HelixError::NoPitch
@@ -323,6 +339,7 @@ fn spiral_failure(context: &Context<'_>, feature: &Feature, error: &SpiralError)
         SpiralError::TooFewTurns { .. } | SpiralError::TooManyTurns { .. } => {
             context.error(CoilCause::TurnsRangeOf { name })
         }
+
         SpiralError::TooLarge => context.error(CoilCause::TooFar { name }),
         SpiralError::TableWithFinalPitch => context.error(CoilCause::PitchTableAlone {
             name,
@@ -337,6 +354,7 @@ fn spiral_failure(context: &Context<'_>, feature: &Feature, error: &SpiralError)
             turns: *turns,
             helix: *spiral,
         }),
+
         SpiralError::NonFinite
         | SpiralError::NoRadius
         | SpiralError::NoPitch
@@ -457,6 +475,7 @@ fn helix_span(
                 ..span
             })
         }
+
         CoilLength::HeightAndTurns { height, turns } => {
             let height = context.size(height, "height")?;
             let turns = coil::number(context, turns, "turns")?;
@@ -481,6 +500,7 @@ fn helix_span(
                 turns,
             })
         }
+
         CoilLength::HeightAndPitch { height, pitch } => {
             let height = context.size(height, "height")?;
             let pitch = context.size(pitch, "pitch")?;
@@ -493,6 +513,7 @@ fn helix_span(
                     height,
                 }));
             }
+
             if !(LEAST_COIL_TURNS..=MAX_COIL_TURNS).contains(&turns) {
                 return Err(context.error(CoilCause::HeightPitchTurns {
                     shape: HELIX_SHAPE.to_owned(),
@@ -535,6 +556,7 @@ pub(crate) fn spiral_span(
 ) -> Result<CoilSpan, Failure> {
     match length {
         CoilLength::TurnsAndPitch { .. } => coil::span(context, length),
+
         CoilLength::HeightAndTurns { height, turns } => {
             let width = outward(context, feature, inner, height)?;
             let turns = coil::number(context, turns, "turns")?;
@@ -563,6 +585,7 @@ pub(crate) fn spiral_span(
                 turns,
             })
         }
+
         CoilLength::HeightAndPitch { height, pitch } => {
             let width = outward(context, feature, inner, height)?;
             let pitch = context.size(pitch, "pitch")?;

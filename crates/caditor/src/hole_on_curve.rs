@@ -234,6 +234,7 @@ pub fn moved(
             },
         )))),
     });
+
     if hole.body != face.body {
         transaction.edit(Edit::SetFeatureKind {
             id: feature,

@@ -167,9 +167,11 @@ impl Context<'_> {
                 face: face(of),
                 target: self.target(),
             }),
+
             ReplaceError::ShiftsUnlike(of) => {
                 self.error(ReplaceFaceCause::ShiftsUnlike { face: face(of) })
             }
+
             ReplaceError::SquareToTarget(of) => self.error(ReplaceFaceCause::SquareToTarget {
                 face: face(of),
                 target: self.target(),
@@ -206,9 +208,11 @@ impl Context<'_> {
             MoveError::UnsupportedFace(of) => self
                 .error(ReplaceFaceCause::NotFlat { face: face(of) })
                 .picking(self.pick(solid, *of)),
+
             MoveError::UnsupportedEdge(of) => {
                 self.error(ReplaceFaceCause::UnsupportedEdge { edge: edge(of) })
             }
+
             MoveError::Vanishes(of) => self
                 .error(ReplaceFaceCause::Vanishes { face: face(of) })
                 .picking(self.pick(solid, *of)),
@@ -216,9 +220,11 @@ impl Context<'_> {
                 body,
                 corner: describe_corner(document, solid, *vertex),
             }),
+
             MoveError::EdgeCollapses(of) => {
                 self.error(ReplaceFaceCause::EdgeCollapses { edge: edge(of) })
             }
+
             MoveError::Invalid { faces, edge: near } => self.error(ReplaceFaceCause::Invalid {
                 body,
                 near: Near {
@@ -263,6 +269,7 @@ impl ReplaceFaceCause {
             Self::FaceGone { body } => {
                 format!("A face to replace is no longer part of the body of {body}.")
             }
+
             Self::NotFlat { face } => format!(
                 "{} is curved; only flat faces can lie on a plane.",
                 capitalized(face)
@@ -325,25 +332,32 @@ impl ReplaceFaceCause {
                 capitalized(second),
                 first
             ),
+
             Self::AlreadyOnTarget { target } => {
                 format!("Every chosen face already lies on {target}.")
             }
+
             Self::UnsupportedEdge { edge } => {
                 format!("The faces beside the replaced ones cannot follow {edge}.")
             }
+
             Self::Vanishes { face } => {
                 format!("{} would vanish with this replacement.", capitalized(face))
             }
+
             Self::Corner { body, corner } => {
                 format!("The faces of the body of {body} cannot meet at {corner}.")
             }
+
             Self::EdgeCollapses { edge } => {
                 format!("The face along {edge} would shrink to nothing with this replacement.")
             }
+
             Self::Invalid { body, near } => format!(
                 "The body of {body} would not stay valid{near} with this replacement, as a \
                  replaced face would pass through another part of it."
             ),
+
             Self::Crosses { first, second } => {
                 format!("{first} and {second} would cross each other with this replacement.")
             }
@@ -355,48 +369,62 @@ impl ReplaceFaceCause {
             Self::FaceGone { .. } => {
                 "Choose the faces again, or undo the change that removed it.".to_owned()
             }
+
             Self::NotFlat { .. } => {
                 "Leave this face out, or choose a round target about its axis.".to_owned()
             }
+
             Self::FlatOntoRound { .. } => {
                 "Leave this face out, or choose a plane or flat face as the target.".to_owned()
             }
+
             Self::NotParallel { .. } => {
                 "Leave this face out, or choose a round target whose axis runs parallel to the \
                  face's."
                     .to_owned()
             }
+
             Self::PastApex { .. } => {
                 "Leave this face out, or choose a cone whose point lies beyond the face.".to_owned()
             }
+
             Self::OpensOtherWay { .. } => {
                 "Leave this face out, or choose a cone widening the same way as the face."
                     .to_owned()
             }
+
             Self::OtherRing { .. } => {
                 "Leave this face out, or choose a torus going round at the same radius.".to_owned()
             }
+
             Self::OtherKind { .. } => {
                 "Leave this face out, or choose a target of the same kind as the face.".to_owned()
             }
+
             Self::ShiftsUnlike { .. } => {
                 "Leave this face out and replace it in a feature of its own.".to_owned()
             }
+
             Self::SquareToTarget { .. } => {
                 "Leave this face out, or choose a target that leans less from it.".to_owned()
             }
+
             Self::BeyondBody { .. } => {
                 "Choose a target that crosses the body or lies outside this face.".to_owned()
             }
+
             Self::Merging { .. } => {
                 "Replace only one of them, or choose another target.".to_owned()
             }
+
             Self::AlreadyOnTarget { .. } => "Choose another target, or other faces.".to_owned(),
+
             Self::UnsupportedEdge { .. } | Self::Corner { .. } => {
                 "Replace the faces before rounding the edges beside them, or replace the faces \
                  beside them too."
                     .to_owned()
             }
+
             Self::Vanishes { .. }
             | Self::EdgeCollapses { .. }
             | Self::Invalid { .. }
@@ -474,6 +502,7 @@ pub(crate) fn evaluate(
             }
             replace_faces_onto_round(solid, &faces, &surface)
         }
+
         None => {
             let target = Resolver { feature, inputs }.plane(target)?;
 

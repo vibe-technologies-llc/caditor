@@ -415,9 +415,11 @@ fn the_feature_tree_filter_matches_kinds_as_well_as_names() {
     let mut harness = Harness::new();
 
     extruded_plate(&mut harness);
+
     for _ in 0..REVEAL_FRAMES {
         harness.frame();
     }
+
     harness.context.enable_accesskit();
 
     let row = |harness: &Harness, name: &str| {
@@ -945,6 +947,7 @@ fn extrusion_scrolled_out_of_view(harness: &mut Harness) {
 
     harness.perform(Action::Editing(EditingCommand::CloseSolid));
     harness.settle();
+
     for index in 0..SKETCHES_BELOW {
         let along = index as f64 * 50.0;
         let mut sketch = Sketch::new(Plane::XY);
@@ -956,6 +959,7 @@ fn extrusion_scrolled_out_of_view(harness: &mut Harness) {
         );
         harness.add_sketch(sketch);
     }
+
     harness.select([]);
     harness.settle();
 
@@ -1026,6 +1030,7 @@ fn feature_tree_filter_clears_with_button_or_escape_and_shows_match_count() {
         );
         harness.add_sketch(sketch);
     }
+
     harness.settle();
 
     harness.workspace.panels.tree_filter = "Extrude".to_owned();

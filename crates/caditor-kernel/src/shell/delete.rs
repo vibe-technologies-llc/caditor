@@ -63,6 +63,7 @@ pub fn delete_faces(solid: &Solid, faces: &[FaceId]) -> Result<Solid, DeleteErro
     match deleted(solid, &chain) {
         Ok(healed) => Ok(healed),
         Err(cancelled @ DeleteError::Cancelled(_)) => Err(cancelled),
+
         Err(_) => {
             interrupt::check()?;
             Err(DeleteError::CannotClose(refused))
@@ -82,6 +83,7 @@ fn blend_kind(solid: &Solid, face: FaceId) -> Option<BlendKind> {
         Some(origin @ (FaceOrigin::Fillet { .. } | FaceOrigin::Chamfer { .. })) => {
             Some(BlendKind::Made(origin))
         }
+
         _ => match definition.surface() {
             Surface::Cylinder(cylinder) => Some(BlendKind::Rolled(cylinder.radius())),
             Surface::Torus(torus) => Some(BlendKind::Rolled(torus.minor_radius())),
@@ -111,6 +113,7 @@ fn blend_chain(solid: &Solid, faces: &[FaceId]) -> Vec<FaceId> {
         let Some(kind) = blend_kind(solid, face) else {
             continue;
         };
+
         for edge in loop_edges(solid, face) {
             for other in other_faces(solid, edge, face) {
                 if !reached.contains(&other)
@@ -128,6 +131,7 @@ fn deleted(solid: &Solid, faces: &[FaceId]) -> Result<Solid, DeleteError> {
     if faces.is_empty() {
         return Err(DeleteError::NothingToDelete);
     }
+
     for face in faces {
         solid.face(*face).ok_or(DeleteError::MissingFace(*face))?;
     }
@@ -137,6 +141,7 @@ fn deleted(solid: &Solid, faces: &[FaceId]) -> Result<Solid, DeleteError> {
     if chosen.len() == solid.faces().count() {
         return Err(DeleteError::Everything);
     }
+
     if let Some(levelled) = levelled_riser(solid, &chosen) {
         return levelled;
     }
@@ -151,6 +156,7 @@ fn deleted(solid: &Solid, faces: &[FaceId]) -> Result<Solid, DeleteError> {
                 capped.faces.extend(component);
                 capped.loops.extend(loops);
             }
+
             None => banded.extend(component),
         }
     }
@@ -189,6 +195,7 @@ fn deleted(solid: &Solid, faces: &[FaceId]) -> Result<Solid, DeleteError> {
                 second: named(second),
             })
         }
+
         CrossingCheck::Clear | CrossingCheck::Inconclusive { .. } => Ok(healed),
     }
 }
@@ -236,6 +243,7 @@ fn components(solid: &Solid, chosen: &BTreeSet<FaceId>) -> Vec<BTreeSet<FaceId>>
                 }
             }
         }
+
         found.push(component);
     }
     found
@@ -249,12 +257,14 @@ fn cap_loops(solid: &Solid, component: &BTreeSet<FaceId>) -> Option<BTreeSet<Loo
             for coedge in solid.edge(edge)?.coedges() {
                 let owner = solid.coedge(*coedge)?.owner();
                 let kept = solid.face_loop(owner)?.face();
+
                 if !component.contains(&kept) {
                     loops.insert(owner);
                 }
             }
         }
     }
+
     for owner in &loops {
         let face_loop = solid.face_loop(*owner)?;
         let face = solid.face(face_loop.face())?;
@@ -269,6 +279,7 @@ fn cap_loops(solid: &Solid, component: &BTreeSet<FaceId>) -> Option<BTreeSet<Loo
                 !others.is_empty() && others.iter().all(|other| component.contains(other))
             })
         });
+
         if !borders_component {
             return None;
         }
@@ -295,12 +306,14 @@ impl Capped {
 
         for (id, face) in solid.faces() {
             interrupt::check()?;
+
             if self.faces.contains(&id) {
                 continue;
             }
 
             let shell = match shells.get(&face.shell()) {
                 Some(shell) => *shell,
+
                 None => {
                     let made = builder.shell().map_err(invalid)?;
 
@@ -313,10 +326,13 @@ impl Capped {
                 .map_err(invalid)?;
 
             builder.set_face_name(made, face.name()).map_err(invalid)?;
+
             if let Some(origin) = face.origin() {
                 builder.set_face_origin(made, origin).map_err(invalid)?;
             }
+
             renumbered.insert(id, made);
+
             for loop_id in face.loops() {
                 if self.loops.contains(loop_id) {
                     continue;
@@ -519,6 +535,7 @@ fn candidates(solid: &Solid, face: FaceId, deleted: &BTreeSet<FaceId>) -> Vec<Ca
         .collect();
 
     found.sort_by(|a, b| a.length.total_cmp(&b.length));
+
     if count >= 3
         && let Some(around) = beyond(solid, face, &coedges)
         && !around.contains(&face)
@@ -666,12 +683,15 @@ fn levelled_riser(solid: &Solid, chosen: &BTreeSet<FaceId>) -> Option<Result<Sol
     );
     Some(match replaced {
         Ok(levelled) => only_the_riser_went(solid, levelled, chosen, &levelling.joined, refused),
+
         Err(ReplaceError::Move(MoveError::Cancelled(interrupted))) => {
             Err(DeleteError::Cancelled(interrupted))
         }
+
         Err(ReplaceError::Move(MoveError::Vanishes(face))) if !chosen.contains(&face) => {
             Err(DeleteError::Vanishes(face))
         }
+
         Err(_) => Err(DeleteError::CannotClose(refused)),
     })
 }
@@ -728,6 +748,7 @@ fn heal(solid: &Solid, bands: &[FaceId]) -> Result<Solid, DeleteError> {
         if found.is_empty() {
             return Err(DeleteError::CannotClose(*face));
         }
+
         choices.push((*face, found));
     }
 
@@ -738,6 +759,7 @@ fn heal(solid: &Solid, bands: &[FaceId]) -> Result<Solid, DeleteError> {
         match attempt(&offsets, &deleted, trial) {
             Ok(healed) => return Ok(healed),
             Err(error @ DeleteError::Cancelled(_)) => return Err(error),
+
             Err(error) => {
                 first_failure.get_or_insert(error);
             }
@@ -749,6 +771,7 @@ fn heal(solid: &Solid, bands: &[FaceId]) -> Result<Solid, DeleteError> {
     if bands.len() < 2 {
         return Err(failure);
     }
+
     for (face, found) in &choices {
         let alone = BTreeSet::from([*face]);
         let single = [(*face, found.clone())];
@@ -758,6 +781,7 @@ fn heal(solid: &Solid, bands: &[FaceId]) -> Result<Solid, DeleteError> {
             .any(|trial| attempt(&Offsets::still(solid, offsets.reach), &alone, trial).is_ok());
 
         interrupt::check()?;
+
         if !heals_alone {
             return Err(DeleteError::CannotClose(*face));
         }
@@ -785,9 +809,11 @@ fn trials(choices: &[(FaceId, Vec<Candidate>)]) -> Vec<BTreeMap<FaceId, BTreeSet
             };
 
             *at += 1;
+
             if *at < list.len() {
                 break;
             }
+
             *at = 0;
             place += 1;
         }

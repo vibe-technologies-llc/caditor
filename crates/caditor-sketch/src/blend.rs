@@ -72,10 +72,12 @@ impl Sketch {
     pub fn ends_of_curve(&self, curve: EntityId) -> Option<[EntityId; 2]> {
         match self.entity(curve)? {
             Entity::Line { start, end } | Entity::Arc { start, end, .. } => Some([*start, *end]),
+
             spline @ Entity::Spline { .. } => {
                 let (first, last) = spline.spline_ends()?;
                 Some([first, last])
             }
+
             Entity::Point(_)
             | Entity::Circle { .. }
             | Entity::Ellipse { .. }
@@ -118,6 +120,7 @@ impl Sketch {
                     to.at,
                 ]
             }
+
             Continuity::Curvature => {
                 let bend = unit_bend();
                 let [start, after, bent] = curving_legs(from, span, bend);
@@ -154,10 +157,12 @@ impl Sketch {
 
         edit(working.add_constraint(Constraint::Coincident(start, first.point)))?;
         edit(working.add_constraint(Constraint::Coincident(end, second.point)))?;
+
         for (own, picked) in [(start, first), (end, second)] {
             match joined_ends(&working, made, picked.curve) {
                 Some((joined, theirs))
                     if joined == own && theirs.is_none_or(|theirs| theirs == picked.point) => {}
+
                 _ => {
                     return Err(BlendError::AlreadyJoined {
                         first: self.entity_label(first.curve),
@@ -166,14 +171,17 @@ impl Sketch {
                 }
             }
         }
+
         for picked in [first, second] {
             edit(working.add_constraint(Constraint::Tangent(made, picked.curve)))?;
         }
+
         if continuity == Continuity::Curvature {
             for picked in [first, second] {
                 edit(working.add_constraint(Constraint::Curvature(made, picked.curve)))?;
             }
         }
+
         *self = working;
         Ok(made)
     }
@@ -208,6 +216,7 @@ impl Sketch {
                     (last, last - first, 0.0)
                 }
             }
+
             Some(Entity::Arc { .. }) => {
                 let arc = self.arc(end.curve).ok_or_else(missing)?;
                 let angle = if at_start {
@@ -223,6 +232,7 @@ impl Sketch {
                     (arc.point_at(angle), counter_clockwise, curvature)
                 }
             }
+
             Some(Entity::Spline { .. }) => {
                 let spline = self.spline(end.curve).ok_or_else(missing)?;
                 let parameter = if at_start { 0.0 } else { 1.0 };
@@ -238,6 +248,7 @@ impl Sketch {
                     (at, tangent, curvature)
                 }
             }
+
             Some(
                 Entity::Point(_)
                 | Entity::Circle { .. }

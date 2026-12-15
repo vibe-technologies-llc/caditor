@@ -131,6 +131,7 @@ pub(super) fn carrying<'a>(
     if groups.iter().all(|group| group.faces.is_empty()) {
         return Err(MoveError::NothingToMove);
     }
+
     for face in groups.iter().flat_map(|group| group.faces) {
         solid.face(*face).ok_or(MoveError::MissingFace(*face))?;
     }

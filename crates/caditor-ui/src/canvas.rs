@@ -255,6 +255,7 @@ pub fn announce(ui: &Ui, rect: Rect, name: &str, text: &str, live: Option<Live>)
     );
 
     response.widget_info(|| WidgetInfo::labeled(Role::Label, true, text));
+
     if let Some(live) = live {
         ui.ctx()
             .accesskit_node_builder(response.id, |node| node.set_live(live));
@@ -361,11 +362,14 @@ pub fn hint_texts(text: &str) -> Vec<&str> {
                     if index > 0 {
                         texts.push(ALTERNATIVE_WORD);
                     }
+
                     texts.push(key);
                 }
+
                 texts.push(action);
                 texts
             }
+
             HintPart::Text(text) => vec![text],
         })
         .collect()
@@ -481,6 +485,7 @@ impl HintList {
         if expanded || !self.folds() {
             return order;
         }
+
         order.sort_by_key(|index| self.0.get(*index).map(KeyHint::rank));
         order.truncate(MOST_UNFOLDED);
         order.sort_unstable();
@@ -522,8 +527,10 @@ impl HintList {
                     if index > 0 {
                         texts.push(ALTERNATIVE_WORD);
                     }
+
                     texts.push(key.as_str());
                 }
+
                 texts.push(hint.action.as_str());
                 texts
             })
@@ -640,6 +647,7 @@ impl Item {
             if index > 0 {
                 atoms.push(Atom::text(painter, ALTERNATIVE_WORD, f32::INFINITY));
             }
+
             atoms.push(Atom::key(painter, key));
         }
         atoms
@@ -742,6 +750,7 @@ impl Hints {
                     row.height = row.height.max(height);
                     row.items.push(item);
                 }
+
                 _ => rows.push(Row {
                     items: vec![item],
                     width,
@@ -802,8 +811,10 @@ impl Hints {
                     placed.push(atom_rect);
                     x = atom_rect.right() + ATOM_GAP;
                 }
+
                 x += ITEM_GAP - ATOM_GAP;
             }
+
             top += row.height + ROW_GAP;
         }
         placed
@@ -819,6 +830,7 @@ impl Hints {
         if self.rows.is_empty() {
             return rect;
         }
+
         if self.padding != Vec2::ZERO {
             let chrome = chrome(painter.ctx());
 
@@ -858,6 +870,7 @@ fn paint_atom(painter: &Painter, rect: Rect, atom: Atom, look: ChipLook) {
             );
             painter.galley(rect.min + KEY_PADDING, atom.galley, chrome.text);
         }
+
         AtomKind::Chip => {
             let fill = if look.pressed {
                 chrome.control_pressed
@@ -875,6 +888,7 @@ fn paint_atom(painter: &Painter, rect: Rect, atom: Atom, look: ChipLook) {
                 StrokeKind::Inside,
             );
             painter.galley(rect.min + CHIP_PADDING, atom.galley, chrome.text);
+
             if look.focused {
                 widgets::paint_focus_ring_in(
                     painter,
@@ -884,6 +898,7 @@ fn paint_atom(painter: &Painter, rect: Rect, atom: Atom, look: ChipLook) {
                 );
             }
         }
+
         AtomKind::Text => painter.galley(rect.min, atom.galley, chrome.muted),
     }
 }
@@ -990,17 +1005,20 @@ fn control(
     let label_left = left + glyph_width + BUTTON_GAP;
 
     painter.galley(Pos2::new(left, centred(glyph.size().y)), glyph, chrome.text);
+
     if let Some(label) = label {
         let label_top = centred(label.size().y);
 
         painter.galley(Pos2::new(label_left, label_top), label, chrome.text);
     }
+
     if let Some(caret) = caret {
         let caret_left = left + glyph_width + label_width + BUTTON_GAP;
         let caret_top = centred(caret.size().y);
 
         painter.galley(Pos2::new(caret_left, caret_top), caret, chrome.text);
     }
+
     if response.has_focus() {
         widgets::paint_focus_ring_in(painter, rect.expand(FOCUS_GAP), RADIUS, chrome.focus);
     }
@@ -1054,6 +1072,7 @@ mod tests {
                     contrast_ratio(chrome.text, backdrop) >= HIGHLY_READABLE,
                     "{name}"
                 );
+
                 for (what, color) in label_colours(&chrome) {
                     let ratio = contrast_ratio(color, backdrop);
 
@@ -1116,6 +1135,7 @@ mod tests {
                     "{name} text on a {what} over the hint panel is {ratio:.2}:1"
                 );
             }
+
             for below in below(&chrome) {
                 for (what, fill) in [
                     ("control", chrome.backdrop),
@@ -1136,6 +1156,7 @@ mod tests {
     #[test]
     fn view_cube_labels_are_readable_on_every_cell_state() {
         let steps = 10;
+
         for (name, chrome) in CHROMES {
             for step in 0..=steps {
                 let facing = CUBE_DIMMEST_LABELLED_FACING
@@ -1147,6 +1168,7 @@ mod tests {
                     "{name} facing {facing:.2} is {ratio:.2}:1"
                 );
             }
+
             for (what, fill) in [
                 ("hovered", chrome.cube_hovered),
                 ("pressed", chrome.cube_pressed),

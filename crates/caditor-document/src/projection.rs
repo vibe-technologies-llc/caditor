@@ -119,6 +119,7 @@ impl BodyPoint {
             .ok_or(ProjectionError::SourceUnavailable)?;
         match self {
             Self::Corner { vertex, .. } => corner_point(solid, *vertex),
+
             Self::Centre { edge, .. } => {
                 let pieces = match edge.resolve(solid) {
                     Ok(found) => vec![found],
@@ -138,6 +139,7 @@ impl BodyPoint {
                     {
                         Ok(*first)
                     }
+
                     _ => Err(ProjectionError::Ambiguous),
                 }
             }
@@ -375,10 +377,12 @@ impl ProjectionSource {
             | Self::Vertex { body, .. }
             | Self::Section { body, .. }
             | Self::BodyOutline { body, .. } => Some(*body),
+
             Self::Midway(ends) => {
                 let [first, _] = ends.as_ref();
                 Some(first.body())
             }
+
             Self::SketchEntity { sketch, .. } => Some(*sketch),
             Self::DatumPlane { datum, .. }
             | Self::FramePlane { frame: datum, .. }
@@ -405,10 +409,12 @@ impl ProjectionSource {
                     edge: other,
                 },
             ) => body == other_body && edge.name() == other.name(),
+
             (Self::DatumPlane { datum, .. }, Self::DatumPlane { datum: other, .. })
             | (Self::DatumAxis { datum, .. }, Self::DatumAxis { datum: other, .. }) => {
                 datum == other
             }
+
             (
                 Self::FramePlane { frame, plane, .. },
                 Self::FramePlane {
@@ -425,12 +431,15 @@ impl ProjectionSource {
                     ..
                 },
             ) => frame == other_frame && axis == other_axis,
+
             (Self::PrincipalPlane { plane, .. }, Self::PrincipalPlane { plane: other, .. }) => {
                 plane == other
             }
+
             (Self::PrincipalAxis { axis, .. }, Self::PrincipalAxis { axis: other, .. }) => {
                 axis == other
             }
+
             (
                 Self::BodyOutline { body, part },
                 Self::BodyOutline {
@@ -442,12 +451,14 @@ impl ProjectionSource {
                     && part.occurrence == other.occurrence
                     && part.origin.same_as(&other.origin)
             }
+
             (Self::Midway(ends), Self::Midway(others)) => {
                 let [first, second] = ends.as_ref();
                 let [other_first, other_second] = others.as_ref();
                 (first.is_same(other_first) && second.is_same(other_second))
                     || (first.is_same(other_second) && second.is_same(other_first))
             }
+
             _ => self == other,
         }
     }
@@ -712,6 +723,7 @@ fn piece_outline(piece: &OutlinePiece, wanted: Option<Shape>) -> Option<Outline>
             center: circle.center(),
             radius: circle.radius(),
         },
+
         Curve2::Circle(circle) => {
             let (start, end) = if circle.is_counter_clockwise() {
                 (start, end)
@@ -724,6 +736,7 @@ fn piece_outline(piece: &OutlinePiece, wanted: Option<Shape>) -> Option<Outline>
                 end,
             }
         }
+
         Curve2::Ellipse(ellipse) => {
             let major = ellipse.center() + ellipse.x_axis() * ellipse.major_radius();
             if whole {
@@ -747,6 +760,7 @@ fn piece_outline(piece: &OutlinePiece, wanted: Option<Shape>) -> Option<Outline>
                 }
             }
         }
+
         _ => Outline::through(&piece_samples(piece, PROJECTED_SPLINE_POINTS))?,
     };
     natural.fitted(wanted, |count| piece_samples(piece, count))
@@ -769,9 +783,11 @@ pub fn body_outline(
                 ViewSource::Edge { edge, .. } => {
                     OutlineOrigin::Edge(EdgeReference::capture_in(naming.as_ref()?, edge)?)
                 }
+
                 ViewSource::Silhouette { face, .. } => {
                     OutlineOrigin::Silhouette(FaceReference::capture(solid, face)?)
                 }
+
                 ViewSource::Crossing { .. } => return None,
             };
             let part = OutlinePart {
@@ -803,6 +819,7 @@ fn resolved_piece<'p>(
                 .filter(|piece| matches!(piece.source, ViewSource::Edge { edge, .. } if edge == id))
                 .collect()
         }
+
         OutlineOrigin::Silhouette(reference) => {
             let id = reference.resolve(solid).map_err(lost_reference)?;
             pieces
@@ -918,6 +935,7 @@ fn curve_outline(run: &EdgeRun<'_>, plane: &Plane, wanted: Option<Shape>) -> Opt
 
     let natural = match first.curve() {
         Curve::Line(_) => Outline::through(&ends)?,
+
         Curve::Circle(circle) => {
             if tolerance::parallel(circle.frame().normal(), plane.normal()) {
                 let center = local(circle.center());
@@ -940,6 +958,7 @@ fn curve_outline(run: &EdgeRun<'_>, plane: &Plane, wanted: Option<Shape>) -> Opt
                 Outline::through(&sampled(PROJECTED_SPLINE_POINTS))?
             }
         }
+
         Curve::Ellipse(ellipse)
             if tolerance::parallel(ellipse.frame().normal(), plane.normal()) =>
         {
@@ -968,6 +987,7 @@ fn curve_outline(run: &EdgeRun<'_>, plane: &Plane, wanted: Option<Shape>) -> Opt
                 }
             }
         }
+
         _ => Outline::through(&sampled(PROJECTED_SPLINE_POINTS))?,
     };
     natural.fitted(wanted, sampled)
@@ -992,10 +1012,12 @@ fn sketch_entity_outline(
 
     let natural = match source.entity(entity)? {
         Entity::Point(position) => Outline::Point(local(*position)),
+
         Entity::Line { .. } => {
             let (start, end) = source.line_endpoints(entity)?;
             Outline::through(&[local(start), local(end)])?
         }
+
         Entity::Circle { .. } => {
             let (center, radius) = source.circle(entity)?;
 
@@ -1009,6 +1031,7 @@ fn sketch_entity_outline(
                 Outline::through(&arc_samples(full, PROJECTED_SPLINE_POINTS))?
             }
         }
+
         Entity::Arc { .. } => {
             let arc = source.arc(entity)?;
             if aligned {
@@ -1031,6 +1054,7 @@ fn sketch_entity_outline(
                 Outline::through(&arc_samples(arc, PROJECTED_SPLINE_POINTS))?
             }
         }
+
         Entity::Spline { points, kind } => Outline::Spline {
             points: points
                 .iter()
@@ -1038,6 +1062,7 @@ fn sketch_entity_outline(
                 .collect::<Option<Vec<_>>>()?,
             kind: kind.clone(),
         },
+
         Entity::Ellipse { .. } | Entity::EllipticalArc { .. } => {
             let ellipse = source.ellipse(entity)?;
             if aligned {
@@ -1062,9 +1087,11 @@ fn sketch_entity_outline(
                 .map(|index| local(spline.point_at(index as f64 / last)))
                 .collect(),
             (None, Some(arc), _) => arc_samples(arc, count),
+
             (None, None, Some((center, radius))) => {
                 arc_samples(ArcGeometry::full_circle(center, radius), count)
             }
+
             (None, None, None) => Vec::new(),
         }
     })
@@ -1114,11 +1141,13 @@ impl TransactionBuilder<'_> {
 
         let projected = match outline {
             Outline::Point(position) => add(self, Entity::Point(*position)),
+
             Outline::Line { start, end } => {
                 let start = add(self, Entity::Point(*start));
                 let end = add(self, Entity::Point(*end));
                 add(self, Entity::Line { start, end })
             }
+
             Outline::Circle { center, radius } => {
                 let center = add(self, Entity::Point(*center));
                 add(
@@ -1129,12 +1158,14 @@ impl TransactionBuilder<'_> {
                     },
                 )
             }
+
             Outline::Arc { center, start, end } => {
                 let center = add(self, Entity::Point(*center));
                 let start = add(self, Entity::Point(*start));
                 let end = add(self, Entity::Point(*end));
                 add(self, Entity::Arc { center, start, end })
             }
+
             Outline::Spline { points, kind } => {
                 let points = points
                     .iter()
@@ -1148,6 +1179,7 @@ impl TransactionBuilder<'_> {
                     },
                 )
             }
+
             Outline::Ellipse {
                 center,
                 major,
@@ -1164,6 +1196,7 @@ impl TransactionBuilder<'_> {
                     },
                 )
             }
+
             Outline::EllipticalArc {
                 center,
                 major,
@@ -1221,6 +1254,7 @@ pub(crate) fn refreshed<'a>(
         let outline = match outline_of(source, plane, wanted, feature.id(), inputs, &mut sources) {
             Ok(outline) => outline,
             Err(ProjectionError::Cancelled) => return Err(Failure::Cancelled),
+
             Err(error) => {
                 let pieces = (error == ProjectionError::Unjoined)
                     .then(|| pieces_found(source, plane, wanted, &sources.splits))
@@ -1349,6 +1383,7 @@ fn outline_of<'a>(
             let pieces = sources.outlines.entry(*body).or_insert_with(|| {
                 outline_pieces(solid, plane).map_err(|error| match error {
                     HiddenLineError::Cancelled(_) => ProjectionError::Cancelled,
+
                     error => {
                         log::warn!("the outline of a body could not be worked out: {error}");
                         ProjectionError::OutlineUnclear
@@ -1360,6 +1395,7 @@ fn outline_of<'a>(
             let piece = resolved_piece(solid, pieces, part)?;
             piece_outline(piece, Some(wanted)).ok_or(ProjectionError::ChangedShape)
         }
+
         ProjectionSource::Edge { body, edge } => {
             let solid = inputs
                 .body(*body)
@@ -1370,6 +1406,7 @@ fn outline_of<'a>(
                 .or_insert_with(|| SplitEdges::new(inputs.document, solid));
             edge_in(split.run(edge), plane, wanted)
         }
+
         ProjectionSource::Section { body, edge } => {
             let section = section_of(*body, plane, sketch, inputs, &mut sources.sections)?;
             match edge_in(section_run(section, edge), plane, wanted) {
@@ -1377,6 +1414,7 @@ fn outline_of<'a>(
                 outcome => outcome,
             }
         }
+
         ProjectionSource::DatumPlane { datum, reach } => {
             let datum = datum_result(inputs, *datum)
                 .and_then(DatumResult::plane)
@@ -1385,6 +1423,7 @@ fn outline_of<'a>(
                 .filter(|outline| outline.shape() == wanted)
                 .ok_or(ProjectionError::Parallel)
         }
+
         ProjectionSource::FramePlane {
             frame,
             plane: which,
@@ -1398,12 +1437,14 @@ fn outline_of<'a>(
                 .filter(|outline| outline.shape() == wanted)
                 .ok_or(ProjectionError::Parallel)
         }
+
         ProjectionSource::PrincipalPlane {
             plane: principal,
             reach,
         } => datum_outline(&principal.plane(), plane, *reach)
             .filter(|outline| outline.shape() == wanted)
             .ok_or(ProjectionError::Parallel),
+
         ProjectionSource::DatumAxis { datum, reach } => {
             let axis = datum_result(inputs, *datum)
                 .and_then(DatumResult::axis)
@@ -1412,6 +1453,7 @@ fn outline_of<'a>(
                 .filter(|outline| outline.shape() == wanted)
                 .ok_or(ProjectionError::ChangedShape)
         }
+
         ProjectionSource::FrameAxis {
             frame,
             axis: which,
@@ -1425,11 +1467,13 @@ fn outline_of<'a>(
                 .filter(|outline| outline.shape() == wanted)
                 .ok_or(ProjectionError::ChangedShape)
         }
+
         ProjectionSource::PrincipalAxis { axis, reach } => axis
             .ray()
             .and_then(|ray| axis_outline(&ray, plane, *reach))
             .filter(|outline| outline.shape() == wanted)
             .ok_or(ProjectionError::ChangedShape),
+
         ProjectionSource::DatumPoint { datum } => {
             let point = datum_result(inputs, *datum)
                 .and_then(DatumResult::point)
@@ -1438,9 +1482,11 @@ fn outline_of<'a>(
                 .filter(|outline| outline.shape() == wanted)
                 .ok_or(ProjectionError::ChangedShape)
         }
+
         ProjectionSource::Origin => Some(point_outline(Point3::ZERO, plane))
             .filter(|outline| outline.shape() == wanted)
             .ok_or(ProjectionError::ChangedShape),
+
         ProjectionSource::Vertex { body, vertex } => {
             let solid = inputs
                 .body(*body)
@@ -1449,6 +1495,7 @@ fn outline_of<'a>(
                 .filter(|outline| outline.shape() == wanted)
                 .ok_or(ProjectionError::ChangedShape)
         }
+
         ProjectionSource::Midway(ends) => {
             let [first, second] = ends.as_ref();
 
@@ -1457,6 +1504,7 @@ fn outline_of<'a>(
                 .filter(|outline| outline.shape() == wanted)
                 .ok_or(ProjectionError::ChangedShape)
         }
+
         ProjectionSource::SketchEntity { sketch, entity } => {
             let result = inputs
                 .features
@@ -1489,6 +1537,7 @@ fn place(sketch: &mut Sketch, entity: EntityId, outline: &Outline) -> Result<(),
     };
     match (sketch.entity(entity).cloned().ok_or(())?, outline) {
         (Entity::Point(_), Outline::Point(position)) => set_point(sketch, entity, *position),
+
         (
             Entity::Line { start, end },
             Outline::Line {
@@ -1499,6 +1548,7 @@ fn place(sketch: &mut Sketch, entity: EntityId, outline: &Outline) -> Result<(),
             set_point(sketch, start, *from)?;
             set_point(sketch, end, *to)
         }
+
         (Entity::Circle { center, .. }, Outline::Circle { center: at, radius }) => {
             set_point(sketch, center, *at)?;
             sketch
@@ -1512,6 +1562,7 @@ fn place(sketch: &mut Sketch, entity: EntityId, outline: &Outline) -> Result<(),
                 .map(|_| ())
                 .map_err(|_| ())
         }
+
         (
             Entity::Arc { center, start, end },
             Outline::Arc {
@@ -1524,6 +1575,7 @@ fn place(sketch: &mut Sketch, entity: EntityId, outline: &Outline) -> Result<(),
             set_point(sketch, start, *from)?;
             set_point(sketch, end, *to)
         }
+
         (
             Entity::Spline { points, kind },
             Outline::Spline {
@@ -1534,6 +1586,7 @@ fn place(sketch: &mut Sketch, entity: EntityId, outline: &Outline) -> Result<(),
             for (id, position) in points.iter().zip(positions) {
                 set_point(sketch, *id, *position)?;
             }
+
             if &kind != wanted {
                 sketch
                     .replace_entity(
@@ -1547,6 +1600,7 @@ fn place(sketch: &mut Sketch, entity: EntityId, outline: &Outline) -> Result<(),
             }
             Ok(())
         }
+
         (
             Entity::Ellipse { center, major, .. },
             Outline::Ellipse {
@@ -1569,6 +1623,7 @@ fn place(sketch: &mut Sketch, entity: EntityId, outline: &Outline) -> Result<(),
                 .map(|_| ())
                 .map_err(|_| ())
         }
+
         (
             Entity::EllipticalArc {
                 center,
@@ -1603,6 +1658,7 @@ fn place(sketch: &mut Sketch, entity: EntityId, outline: &Outline) -> Result<(),
                 .map(|_| ())
                 .map_err(|_| ())
         }
+
         _ => Err(()),
     }
 }
@@ -1634,11 +1690,13 @@ fn projection_failure(
         ProjectionSource::SketchEntity { .. } => format!("geometry of {source_name}"),
         ProjectionSource::Section { .. } => format!("the cut through {source_name}"),
         ProjectionSource::BodyOutline { .. } => format!("the outline of {source_name}"),
+
         ProjectionSource::DatumPlane { .. }
         | ProjectionSource::FramePlane { .. }
         | ProjectionSource::PrincipalPlane { .. } => {
             format!("the cut along {source_name}")
         }
+
         ProjectionSource::DatumAxis { .. }
         | ProjectionSource::FrameAxis { .. }
         | ProjectionSource::PrincipalAxis { .. }
@@ -1706,9 +1764,11 @@ impl ProjectionCause {
             ProjectionError::SourceUnavailable => format!(
                 "{label} is {verb} {what}, which is not available at this point in the tree."
             ),
+
             ProjectionError::Missing => {
                 format!("{label} is {verb} {what} that no longer exists.")
             }
+
             ProjectionError::Ambiguous => format!(
                 "{label} is {verb} {what} that was split into separate parts, so it is unclear \
                  which one to follow."
@@ -1738,9 +1798,11 @@ impl ProjectionCause {
                 "{label} is {verb} {what}, which now lies parallel to the sketch, so the two no \
                  longer meet in a line."
             ),
+
             ProjectionError::Cancelled => {
                 format!("{label} is {verb} {what}, which was cancelled.")
             }
+
             ProjectionError::OutlineUnclear => format!(
                 "{label} is {verb} {what}, which could not be worked out from this sketch's \
                  direction."

@@ -54,6 +54,7 @@ impl HandledLayout {
         for (index, parameter) in base.parameters.iter().enumerate() {
             rows.push(Row::Point(index));
             sites.push(*parameter);
+
             if handled.contains(&index) {
                 rows.push(Row::Slope(index));
                 sites.push(*parameter);
@@ -131,6 +132,7 @@ impl HandledLayout {
                 width,
                 self.parameter(index)?,
             )),
+
             Row::Slope(index) => {
                 let (first, values) =
                     basis_derivatives(self.degree, &self.knots, width, self.parameter(index)?, 1);
@@ -151,6 +153,7 @@ impl HandledLayout {
             for (offset, weight) in weights.iter().enumerate() {
                 *row.get_mut((first + offset) % count)? += *weight;
             }
+
             right.push(match kind {
                 Row::Point(index) => points.get(*index)?.to_array(),
                 Row::Slope(index) => reaches
@@ -217,6 +220,7 @@ fn looped_averaged_knots(sites: &[f64], degree: usize) -> Option<Vec<f64>> {
     while knot(start)? > 0.0 {
         start -= 1;
     }
+
     while knot(start + 1)? <= 0.0 {
         start += 1;
     }
@@ -255,6 +259,7 @@ fn solve_dense(mut matrix: Vec<Vec<f64>>, mut right: Vec<[f64; 2]>) -> Option<Ve
         }
 
         let pivot_right = *right.get(column)?;
+
         for row in column + 1..size {
             let values = matrix.get_mut(row)?;
             let factor = *values.get(column)? / pivot;
@@ -262,16 +267,19 @@ fn solve_dense(mut matrix: Vec<Vec<f64>>, mut right: Vec<[f64; 2]>) -> Option<Ve
             if factor == 0.0 {
                 continue;
             }
+
             for (value, above) in values.iter_mut().zip(&pivot_values).skip(column) {
                 *value -= factor * above;
             }
 
             let target = right.get_mut(row)?;
+
             for (value, above) in target.iter_mut().zip(pivot_right) {
                 *value -= factor * above;
             }
         }
     }
+
     for row in (0..size).rev() {
         let values = matrix.get(row)?;
         let mut value = *right.get(row)?;
@@ -279,6 +287,7 @@ fn solve_dense(mut matrix: Vec<Vec<f64>>, mut right: Vec<[f64; 2]>) -> Option<Ve
         for column in row + 1..size {
             let known = *right.get(column)?;
             let coefficient = *values.get(column)?;
+
             for (entry, known) in value.iter_mut().zip(known) {
                 *entry -= coefficient * known;
             }
@@ -289,6 +298,7 @@ fn solve_dense(mut matrix: Vec<Vec<f64>>, mut right: Vec<[f64; 2]>) -> Option<Ve
         for entry in &mut value {
             *entry /= pivot;
         }
+
         *right.get_mut(row)? = value;
     }
     right
@@ -324,6 +334,7 @@ impl Sketch {
             let Some((index, anchor, end)) = self.handle_site(points, line) else {
                 continue;
             };
+
             if handles.iter().all(|handle| handle.index != index) {
                 handles.push(FitHandle {
                     constraint,
@@ -333,6 +344,7 @@ impl Sketch {
                 });
             }
         }
+
         handles.sort_by_key(|handle| handle.index);
         handles
     }

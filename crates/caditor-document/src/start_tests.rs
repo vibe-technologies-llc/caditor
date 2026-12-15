@@ -92,6 +92,7 @@ fn top_face(solid: &Solid, height: f64) -> FaceId {
                 plane.frame().normal() * face.sense().sign() == Vector3::Z
                     && (plane.frame().origin().z - height).abs() < 1e-9
             }
+
             _ => false,
         })
         .map(|(id, _)| id)

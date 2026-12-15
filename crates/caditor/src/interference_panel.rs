@@ -102,9 +102,11 @@ pub fn summary(report: &Report) -> Option<(Tone, String)> {
     if report.bodies.count < 2 {
         return Some((Tone::Info, TOO_FEW.to_owned()));
     }
+
     if report.is_checking() {
         return None;
     }
+
     if report.stopped {
         return Some((Tone::Info, stopped_text(report)));
     }
@@ -218,12 +220,14 @@ fn card_of(document: &Document, pair: Pair, finding: &Finding, unit: Units) -> C
                         text: approximately(unit.measured_size(size), approximate),
                     });
                 }
+
                 rows.push(Row {
                     label: "Centroid".to_owned(),
                     text: approximately(position(mass.properties.centroid), approximate),
                 });
                 Card { title, rows, notes }
             }
+
             None => Card {
                 title,
                 rows: vec![Row {
@@ -413,6 +417,7 @@ pub fn show(
     let panel = widgets::side_panel(ui, room, PANEL, &HEADER, header_actions, |ui| {
         ui.label(widgets::muted(scope, ui));
         ui.add_space(SPACE_S);
+
         if report.is_checking() {
             let total = report.checked() + report.pending;
 
@@ -423,26 +428,34 @@ pub fn show(
                 .show(ui);
             ui.add_space(SPACE_S);
         }
+
         if let Some((tone, text)) = &summary {
             let response = widgets::callout(ui, *tone, |ui| ui.label(text));
 
             widgets::announced(ui, &response, *tone == Tone::Error);
             ui.add_space(SPACE_S);
+
             if report.stopped {
                 again = ui.add(widgets::button(CHECK_AGAIN)).clicked();
             }
+
             ui.add_space(SPACE_M);
         }
+
         for (index, (card, place)) in cards.iter().enumerate() {
             measure_panel::show_card(ui, ("interference", index), card);
+
             if let Some(place) = place {
                 let button = widgets::small_button(ui, icons::SHOW_PLACE, SHOW_PLACE);
+
                 if ui.add(button).clicked() {
                     shown = Some(*place);
                 }
             }
+
             ui.add_space(SPACE_M);
         }
+
         if *unlisted > 0 {
             ui.label(widgets::muted(
                 format!("{unlisted} more not listed. Select bodies to check fewer at a time."),
@@ -455,12 +468,15 @@ pub fn show(
 
     stop |= commands.invoke(Command::CancelInterference, &checking);
     again |= commands.invoke(Command::CheckInterferenceAgain, &stopped);
+
     if stop {
         tool.interference.stop();
     }
+
     if again {
         tool.forget();
     }
+
     if let Some(count) = copied {
         let words = match count {
             0 => "Copied the interference summary as text.".to_owned(),
@@ -469,6 +485,7 @@ pub fn show(
 
         actions.push(Action::Inform(Notice::success(words)));
     }
+
     if panel.closed {
         tool.toggle();
     }

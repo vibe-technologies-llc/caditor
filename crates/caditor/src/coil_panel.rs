@@ -34,6 +34,7 @@ fn sizing_hover(sizing: CoilSizing) -> &'static str {
     match sizing {
         CoilSizing::TurnsAndPitch => "Type how many turns and how far apart they are",
         CoilSizing::HeightAndTurns => "Type how high the coil rises and how many turns it makes",
+
         CoilSizing::HeightAndPitch => {
             "Type how high the coil rises and how far apart its turns are"
         }
@@ -61,6 +62,7 @@ pub fn turning_hover(turning: CoilTurning) -> &'static str {
             "Turns counter-clockwise as it rises, seen from its end looking back along the axis \
              (right-handed)"
         }
+
         CoilTurning::Clockwise => {
             "Turns clockwise as it rises, seen from its end looking back along the axis \
              (left-handed)"
@@ -73,9 +75,11 @@ pub fn length_fields(length: &CoilLength) -> [(&'static str, &'static str, &Expr
         CoilLength::TurnsAndPitch { turns, pitch } => {
             [(TURNS, "turns", turns), (PITCH, "pitch", pitch)]
         }
+
         CoilLength::HeightAndTurns { height, turns } => {
             [(HEIGHT, "height", height), (TURNS, "turns", turns)]
         }
+
         CoilLength::HeightAndPitch { height, pitch } => {
             [(HEIGHT, "height", height), (PITCH, "pitch", pitch)]
         }
@@ -144,6 +148,7 @@ impl Panel<'_> {
 
         feature_fields::axis_row(ui, model, row, Some(&listed), &mut actions);
         self.actions.extend(actions);
+
         if let Some(reversed) =
             feature_fields::reverse_row(ui, feature_fields::REVERSE_DIRECTION, coil.reversed)
         {
@@ -190,6 +195,7 @@ impl Panel<'_> {
         let chosen = feature_fields::segmented_row(ui, SIZED_BY, &self.feature.name, segments);
 
         self.actions.extend(chosen);
+
         for (index, (caption, key, expression)) in
             length_fields(&self.coil.length).into_iter().enumerate()
         {

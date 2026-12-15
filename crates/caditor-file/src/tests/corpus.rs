@@ -620,6 +620,7 @@ fn lexically_normal(path: &Path) -> PathBuf {
             Component::ParentDir => {
                 normal.pop();
             }
+
             Component::CurDir => {}
             other => normal.push(other),
         }
@@ -654,9 +655,11 @@ fn describe_model(bytes: &[u8]) -> String {
     for issue in &loaded.issues {
         text.push_str(&format!("issue {issue}\n"));
     }
+
     for line in lines_of(&loaded.document) {
         text.push_str(&format!("{line}\n"));
     }
+
     for version in binary::history(bytes).versions {
         let seconds = version
             .state
@@ -675,10 +678,12 @@ fn describe_model(bytes: &[u8]) -> String {
         for issue in &restored.issues {
             text.push_str(&format!("issue {issue}\n"));
         }
+
         for line in lines_of(&restored.document) {
             text.push_str(&format!("{line}\n"));
         }
     }
+
     if let Some(preview) = binary::preview_of_prefix(bytes) {
         text.push_str(&format!(
             "preview {} bytes {}\n",
@@ -713,24 +718,31 @@ fn describe_journal(bytes: &[u8]) -> String {
             writer.machine, writer.boot, writer.process
         ));
     }
+
     for issue in &contents.issues {
         text.push_str(&format!("issue {issue}\n"));
     }
+
     text.push_str("base\n");
+
     for line in lines_of(&contents.base) {
         text.push_str(&format!("{line}\n"));
     }
+
     for entry in &contents.entries {
         let line = match entry {
             Logged::Entry(JournalEntry::Apply(transaction)) => {
                 format!("apply {}", transaction_json(transaction))
             }
+
             Logged::Entry(JournalEntry::Undo(transaction)) => {
                 format!("undo {}", transaction_json(transaction))
             }
+
             Logged::Entry(JournalEntry::Redo(transaction)) => {
                 format!("redo {}", transaction_json(transaction))
             }
+
             Logged::UndoLast => "undo last".to_owned(),
             Logged::RedoNext => "redo next".to_owned(),
         };
@@ -745,6 +757,7 @@ fn describe_journal(bytes: &[u8]) -> String {
         replayed.entries.len(),
         replayed.stopped_early
     ));
+
     for line in lines_of(replayed.editor.document()) {
         text.push_str(&format!("{line}\n"));
     }
@@ -826,6 +839,7 @@ fn every_corpus_file_loads_without_a_problem() {
                     Vec::<String>::new(),
                     "{name}"
                 );
+
                 for version in binary::history(&bytes).versions {
                     assert!(version.available, "{name}");
 
@@ -835,6 +849,7 @@ fn every_corpus_file_loads_without_a_problem() {
                     assert_eq!(restored.issues, Vec::<String>::new(), "{name}");
                 }
             }
+
             Format::Journal => {
                 let contents = decode_journal(&bytes).unwrap();
 
@@ -847,6 +862,7 @@ fn every_corpus_file_loads_without_a_problem() {
                 assert!(!replayed.stopped_early, "{name}");
                 assert_eq!(replayed.entries.len(), count, "{name}");
             }
+
             Format::Parameters => {
                 let text = String::from_utf8(bytes).unwrap();
 
@@ -939,6 +955,7 @@ fn write_format_corpus() {
     if std::env::var_os(WRITE_CORPUS).is_none() {
         return;
     }
+
     for (name, bytes) in writing_as(corpus_writer(), corpus_of_this_version) {
         let path = corpus_dir().join(&name);
 
@@ -956,6 +973,7 @@ fn write_format_corpus() {
 
                 println!("(\"{name}\", \"{digest}\"),");
             }
+
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             Err(error) => panic!("{}: {error}", path.display()),
         }
@@ -1054,6 +1072,7 @@ impl Covered {
         for chunk in binary::parse(bytes, magic).unwrap().chunks() {
             self.chunks.insert(format!("{:?}", chunk.kind.unwrap()));
             self.codecs.insert(format!("{:?}", chunk.codec.unwrap()));
+
             if chunk.parts() > 1 {
                 self.sliced.insert(format.prefix().to_owned());
             }
@@ -1062,12 +1081,15 @@ impl Covered {
 
     fn model(&mut self, bytes: &[u8]) {
         self.container(bytes, Format::Model, &MODEL_MAGIC);
+
         for line in records_as_json(bytes) {
             let record: Value = serde_json::from_str(&line).unwrap();
 
             self.records.extend(keys_without(&record, &[]));
+
             if let Some(feature) = record.get("feature") {
                 let fields: Vec<&str> = ["id", "name"].into_iter().chain(FEATURE_FIELDS).collect();
+
                 for kind in keys_without(feature, &fields) {
                     self.feature(&kind, &feature[&kind]);
                 }
@@ -1097,10 +1119,12 @@ impl Covered {
                     .map(|flag| (*flag).to_owned()),
             );
         }
+
         for constraint in items("constraints") {
             self.constraints
                 .extend(keys_without(&constraint, &["id", "inactive", "label"]));
         }
+
         if let Some(inner) = value.get("feature") {
             for kind in keys_without(inner, &[]) {
                 self.feature(&kind, &inner[&kind]);
@@ -1110,6 +1134,7 @@ impl Covered {
 
     fn journal(&mut self, bytes: &[u8]) {
         self.container(bytes, Format::Journal, &JOURNAL_MAGIC);
+
         for chunk in binary::parse(bytes, &JOURNAL_MAGIC).unwrap().chunks() {
             if !matches!(
                 chunk.kind,
@@ -1120,6 +1145,7 @@ impl Covered {
 
             let content = chunk.unpack(None).unwrap();
             let transaction: Value = binary::value::from_bytes(&content).unwrap();
+
             for edit in transaction["edits"].as_array().unwrap() {
                 self.edits.extend(keys_without(edit, &[]));
             }
@@ -1509,6 +1535,7 @@ fn body_outlines() -> Document {
 
         transaction.add_projection(side, ProjectionSource::BodyOutline { body, part }, &outline);
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -1530,6 +1557,7 @@ fn pieces() -> Document {
     for x in [10.0, 15.0, 25.0, 30.0] {
         drawn.add_line(Point2::new(x, -5.0), Point2::new(x, 25.0));
     }
+
     drawn.trim(line, Point2::new(20.0, 0.0)).unwrap();
     drawn.trim(arc, Point2::new(20.0, 20.0)).unwrap();
 
@@ -1569,6 +1597,7 @@ fn spline_pieces() -> Document {
     for x in [113.0, 147.0] {
         drawn.add_line(Point2::new(x, 60.0), Point2::new(x, 140.0));
     }
+
     drawn.trim(spline, Point2::new(101.0, 101.0)).unwrap();
     drawn.trim(spline, Point2::new(159.0, 101.0)).unwrap();
 
@@ -1743,8 +1772,10 @@ fn blocks_sketch() -> (Sketch, [EntityId; 3]) {
             Point2::new(x + 10.0, 10.0),
             Point2::new(x, 10.0),
         ];
+
         for side in 0..4 {
             let line = drawn.add_line(corners[side], corners[(side + 1) % 4]);
+
             if side == 0
                 && let Some(first) = first_lines.get_mut(index)
             {
@@ -1936,6 +1967,7 @@ fn text_layouts() -> Document {
             },
         );
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -2903,6 +2935,7 @@ fn sketches() -> Document {
     ];
 
     curves.add_spline_of(&through, SplineKind::Control { closed: true });
+
     for closed in [false, true] {
         curves.add_spline_of(
             &through,
@@ -3063,6 +3096,7 @@ fn sketches() -> Document {
     for (source, outline) in projections {
         transaction.add_projection(projected, source, &outline);
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -3126,6 +3160,7 @@ fn projected_datums() -> Document {
     for (source, outline) in projections {
         transaction.add_projection(side, source, &outline);
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -3590,6 +3625,7 @@ fn revolve_stops() -> Document {
     for (name, revolve) in revolutions {
         transaction.add_feature(name, FeatureKind::Solid(SolidFeature::Revolve(revolve)));
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -3655,6 +3691,7 @@ pub(super) fn stop_offsets() -> Document {
     for (name, revolve) in revolutions {
         transaction.add_feature(name, FeatureKind::Solid(SolidFeature::Revolve(revolve)));
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -3693,6 +3730,7 @@ pub(super) fn body_ends() -> Document {
     for (name, extrude) in extrusions {
         transaction.add_feature(name, FeatureKind::Solid(SolidFeature::Extrude(extrude)));
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -3723,6 +3761,7 @@ fn revolve_body_ends() -> Document {
     for (name, revolve) in revolutions {
         transaction.add_feature(name, FeatureKind::Solid(SolidFeature::Revolve(revolve)));
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -3804,6 +3843,7 @@ fn helix_laws() -> Document {
             )),
         );
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -3849,6 +3889,7 @@ fn pitched_spirals() -> Document {
             )),
         );
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -4178,6 +4219,7 @@ fn sweeps() -> Document {
     for (name, revolve) in revolutions {
         transaction.add_feature(name, FeatureKind::Solid(SolidFeature::Revolve(revolve)));
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -4330,6 +4372,7 @@ fn holes() -> Document {
     for (name, hole) in holes {
         transaction.add_feature(name, FeatureKind::Hole(hole));
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -4363,6 +4406,7 @@ fn shell_walls() -> Document {
             }),
         );
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -4390,6 +4434,7 @@ fn edge_rules() -> Document {
             }),
         );
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -4420,6 +4465,7 @@ fn chord_fillets() -> Document {
             }),
         );
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -4534,6 +4580,7 @@ fn faces() -> Document {
     for (name, kind) in kinds {
         transaction.add_feature(name, kind);
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -4894,6 +4941,7 @@ fn thread_kind(form: ThreadForm) -> FeatureKind {
         FeatureKind::Thread(thread) => {
             FeatureKind::Thread(caditor_document::Thread { form, ..thread })
         }
+
         other => other,
     }
 }
@@ -5115,6 +5163,7 @@ fn datums() -> Document {
     for (name, kind) in in_frame {
         transaction.add_feature(name, kind);
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -5353,6 +5402,7 @@ fn bodies() -> Document {
     for (name, kind) in kinds {
         transaction.add_feature(name, kind);
     }
+
     for (index, (pair, flipped)) in mates.into_iter().enumerate() {
         transaction.add_feature(
             format!("Mate {index}"),
@@ -5363,6 +5413,7 @@ fn bodies() -> Document {
             }),
         );
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -5554,6 +5605,7 @@ fn imports() -> Document {
     for (name, import) in placements {
         transaction.add_feature(name, FeatureKind::Import(import));
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -5668,6 +5720,7 @@ fn document_with_history() -> Vec<u8> {
     sharing_from(1, || {
         save(&solid_model().0, &path, false).unwrap();
         save(editor.document(), &path, false).unwrap();
+
         for transaction in edits {
             editor.apply(transaction).unwrap();
             save(editor.document(), &path, false).unwrap();
@@ -6052,6 +6105,7 @@ fn reference_image_journal() -> Vec<u8> {
     );
 
     session.apply(inserting.finish());
+
     for (feature, opacity) in [(drawing, 40), (photo, 80), (drawing, 100)] {
         let FeatureKind::ReferenceImage(image) = session
             .editor

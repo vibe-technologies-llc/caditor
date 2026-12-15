@@ -132,6 +132,7 @@ impl MeasuredItem {
             Self::Plane(plane) => describe_plane(document, plane),
             Self::Edge { body, .. } => format!("an edge of {}", feature_name(document, *body)),
             Self::Face { face, .. } => describe_origin(document, face.origin()),
+
             Self::Sketch { sketch, entity } => {
                 let label = document
                     .feature(*sketch)
@@ -142,6 +143,7 @@ impl MeasuredItem {
                     );
                 format!("{label} of {}", feature_name(document, *sketch))
             }
+
             Self::Body(body) => body_name(document, *body),
         }
     }
@@ -289,9 +291,11 @@ impl Reading {
                 first.describe(document),
                 second.describe(document)
             ),
+
             Self::Of { quantity, item } => {
                 format!("{} of {}", quantity.label(), item.describe(document))
             }
+
             Self::Position { item, axis } => format!(
                 "{} along {}",
                 positioned(document, item),
@@ -489,6 +493,7 @@ impl Located<'_> {
             Self::Axis(axis) => axis.origin,
             Self::Plane { origin, .. } => *origin,
             Self::Edge { solid, edge } => edge_middle(solid, *edge),
+
             Self::Pieces { solid, edges } => {
                 let count = edges.len().max(1) as f64;
                 edges
@@ -497,6 +502,7 @@ impl Located<'_> {
                     .sum::<Point3>()
                     / count
             }
+
             Self::Face { solid, face } => face_middle(solid, *face),
             Self::Curve { curve, interval } => curve.point(interval.middle()),
             Self::Body(mass) => mass.properties.centroid,
@@ -574,6 +580,7 @@ impl<'a> Measuring<'a> {
         let document = self.document();
         Ok(match item {
             MeasuredItem::Point(point) => Located::Point(self.resolver.point(point)?),
+
             MeasuredItem::Axis(axis) => {
                 let ray = self.resolver.axis(axis)?;
                 Located::Axis(Axis {
@@ -581,6 +588,7 @@ impl<'a> Measuring<'a> {
                     direction: ray.direction(),
                 })
             }
+
             MeasuredItem::Plane(plane) => {
                 let plane = self.resolver.plane(plane)?;
                 Located::Plane {
@@ -588,6 +596,7 @@ impl<'a> Measuring<'a> {
                     normal: plane.normal(),
                 }
             }
+
             MeasuredItem::Edge { body, edge } => {
                 let solid = self.body(*body)?;
                 let name = feature_name(document, *body);
@@ -595,31 +604,38 @@ impl<'a> Measuring<'a> {
                     Followed::Resolved(Resolution::One(found)) => {
                         Located::Edge { solid, edge: found }
                     }
+
                     Followed::Resolved(Resolution::Pieces(edges)) => {
                         Located::Pieces { solid, edges }
                     }
+
                     Followed::Resolved(Resolution::Missing) => {
                         return Err(self.resolver.error(MeasureCause::EdgeGone { name }));
                     }
+
                     Followed::Resolved(Resolution::Tied(_)) => {
                         return Err(self.resolver.error(MeasureCause::EdgeSeveral { name }));
                     }
+
                     Followed::PartlyLost(_) => {
                         return Err(self.resolver.error(MeasureCause::EdgeSplit { name }));
                     }
                 }
             }
+
             MeasuredItem::Face { body, face } => {
                 let solid = self.body(*body)?;
                 let described = describe_origin(document, face.origin());
                 let name = feature_name(document, *body);
                 match face.resolve(solid) {
                     Ok(found) => Located::Face { solid, face: found },
+
                     Err(ReferenceError::Missing) => {
                         return Err(self
                             .resolver
                             .error(MeasureCause::FaceGone { described, name }));
                     }
+
                     Err(ReferenceError::Ambiguous(_)) => {
                         return Err(self
                             .resolver
@@ -627,6 +643,7 @@ impl<'a> Measuring<'a> {
                     }
                 }
             }
+
             MeasuredItem::Sketch { sketch, entity } => {
                 let name = feature_name(document, *sketch);
                 let result = self
@@ -658,6 +675,7 @@ impl<'a> Measuring<'a> {
                     }
                 }
             }
+
             MeasuredItem::Body(body) => {
                 let result = self
                     .resolver
@@ -669,6 +687,7 @@ impl<'a> Measuring<'a> {
                 match result.exact_mass() {
                     Ok(mass) => Located::Body(mass),
                     Err(MeasureError::Cancelled(_)) => return Err(Failure::Cancelled),
+
                     Err(_) => {
                         return Err(self.unmeasurable(Unreadable::MassWorked {
                             body: body_name(document, *body),
@@ -764,6 +783,7 @@ pub(crate) fn evaluate(
                         accuracy: separation.accuracy,
                     }
                 }
+
                 Between::Angle => {
                     let found =
                         nearest.and_then(|nearest| angle(nearest.from, nearest.to).ok().flatten());
@@ -781,6 +801,7 @@ pub(crate) fn evaluate(
                 }
             }
         }
+
         Reading::Along {
             first,
             second,
@@ -817,11 +838,13 @@ pub(crate) fn evaluate(
                 accuracy: separation.accuracy,
             }
         }
+
         Reading::Position { item, axis } => {
             let located = measuring.locate(item)?;
             let (point, accuracy) = match &located {
                 Located::Point(point) => (*point, Accuracy::Exact),
                 Located::Body(mass) => (mass.properties.centroid, mass.accuracy),
+
                 _ => {
                     return Err(measuring.unmeasurable(Unreadable::NoPosition {
                         item: capitalised(&item.describe(document)),
@@ -850,6 +873,7 @@ pub(crate) fn evaluate(
                 accuracy,
             }
         }
+
         Reading::Of { quantity, item } => {
             let located = measuring.locate(item)?;
             let described = item.describe(document);
@@ -864,10 +888,12 @@ pub(crate) fn evaluate(
                     })?;
                     (Quantity::length(measured.length), measured.length_accuracy)
                 }
+
                 (Of::Length, Located::Curve { curve, interval }) => {
                     let measured = curve_measure(curve, *interval);
                     (Quantity::length(measured.length), measured.length_accuracy)
                 }
+
                 (Of::Length, Located::Pieces { solid, edges }) => {
                     let measured = measure_pieces(solid, edges).map_err(|_| {
                         measuring.unmeasurable(Unreadable::Length {
@@ -880,11 +906,13 @@ pub(crate) fn evaluate(
                     });
                     (Quantity::length(length), accuracy)
                 }
+
                 (Of::Radius, Located::Edge { solid, edge }) => {
                     match edge_measure(solid, *edge).map(|measured| measured.form) {
                         Ok(EdgeForm::Circle { radius, .. }) => {
                             (Quantity::length(radius), Accuracy::Exact)
                         }
+
                         _ => {
                             return Err(measuring.unmeasurable(Unreadable::NoLongerRound {
                                 described: capitalised(&described),
@@ -892,11 +920,13 @@ pub(crate) fn evaluate(
                         }
                     }
                 }
+
                 (Of::Radius, Located::Curve { curve, interval }) => {
                     match curve_measure(curve, *interval).form {
                         EdgeForm::Circle { radius, .. } => {
                             (Quantity::length(radius), Accuracy::Exact)
                         }
+
                         _ => {
                             return Err(measuring.unmeasurable(Unreadable::NoLongerRound {
                                 described: capitalised(&described),
@@ -904,6 +934,7 @@ pub(crate) fn evaluate(
                         }
                     }
                 }
+
                 (Of::Radius, Located::Pieces { solid, edges }) => {
                     match measure_pieces(solid, edges)
                         .as_deref()
@@ -912,6 +943,7 @@ pub(crate) fn evaluate(
                         Ok(Some(EdgeForm::Circle { radius, .. })) => {
                             (Quantity::length(radius), Accuracy::Exact)
                         }
+
                         _ => {
                             return Err(measuring.unmeasurable(Unreadable::NoLongerRound {
                                 described: capitalised(&described),
@@ -919,16 +951,19 @@ pub(crate) fn evaluate(
                         }
                     }
                 }
+
                 (Of::Radius, Located::Face { solid, face }) => match face_form(solid, *face) {
                     Ok(FaceForm::Cylinder { radius, .. } | FaceForm::Sphere { radius, .. }) => {
                         (Quantity::length(radius), Accuracy::Exact)
                     }
+
                     _ => {
                         return Err(measuring.unmeasurable(Unreadable::NoLongerCylinder {
                             described: capitalised(&described),
                         }));
                     }
                 },
+
                 (Of::Area, Located::Face { solid, face }) => {
                     let area = face_area(solid, *face).ok().flatten().ok_or_else(|| {
                         measuring.unmeasurable(Unreadable::Area {
@@ -937,11 +972,13 @@ pub(crate) fn evaluate(
                     })?;
                     (Quantity::new(area, AREA), Accuracy::Exact)
                 }
+
                 (Of::Sweep, Located::Edge { solid, edge }) => {
                     match edge_measure(solid, *edge).map(|measured| measured.form) {
                         Ok(EdgeForm::Circle { sweep, .. }) => {
                             (Quantity::angle(sweep.to_degrees()), Accuracy::Exact)
                         }
+
                         _ => {
                             return Err(measuring.unmeasurable(Unreadable::NoSweep {
                                 described: capitalised(&described),
@@ -949,6 +986,7 @@ pub(crate) fn evaluate(
                         }
                     }
                 }
+
                 (Of::Sweep, Located::Pieces { solid, edges }) => {
                     let sweeps: Option<Vec<f64>> =
                         measure_pieces(solid, edges).ok().and_then(|measured| {
@@ -965,6 +1003,7 @@ pub(crate) fn evaluate(
                             Quantity::angle(sweeps.iter().sum::<f64>().to_degrees()),
                             Accuracy::Exact,
                         ),
+
                         None => {
                             return Err(measuring.unmeasurable(Unreadable::NoSweep {
                                 described: capitalised(&described),
@@ -972,11 +1011,13 @@ pub(crate) fn evaluate(
                         }
                     }
                 }
+
                 (Of::Sweep, Located::Curve { curve, interval }) => {
                     match curve_measure(curve, *interval).form {
                         EdgeForm::Circle { sweep, .. } => {
                             (Quantity::angle(sweep.to_degrees()), Accuracy::Exact)
                         }
+
                         _ => {
                             return Err(measuring.unmeasurable(Unreadable::NoSweep {
                                 described: capitalised(&described),
@@ -984,6 +1025,7 @@ pub(crate) fn evaluate(
                         }
                     }
                 }
+
                 (Of::Perimeter, Located::Face { solid, face }) => {
                     let (length, accuracy) = face_perimeter(solid, *face).ok_or_else(|| {
                         measuring.unmeasurable(Unreadable::Perimeter {
@@ -992,43 +1034,52 @@ pub(crate) fn evaluate(
                     })?;
                     (Quantity::length(length), accuracy)
                 }
+
                 (Of::Volume, Located::Body(mass)) => (
                     Quantity::new(mass.properties.volume, Dimension::VOLUME),
                     mass.accuracy,
                 ),
+
                 (Of::Area, Located::Body(mass)) => {
                     (Quantity::new(mass.properties.area, AREA), mass.accuracy)
                 }
+
                 (Of::Mass, Located::Body(mass)) => (
                     Quantity::new(measuring.mass_of(item, mass.properties.volume)?, MASS),
                     mass.accuracy,
                 ),
+
                 (Of::Volume | Of::Mass, _) => {
                     return Err(measuring.unmeasurable(Unreadable::NotBody {
                         described: capitalised(&described),
                         quantity: *quantity,
                     }));
                 }
+
                 (Of::Sweep, _) => {
                     return Err(measuring.unmeasurable(Unreadable::NotArc {
                         described: capitalised(&described),
                     }));
                 }
+
                 (Of::Perimeter, _) => {
                     return Err(measuring.unmeasurable(Unreadable::NotFace {
                         described: capitalised(&described),
                     }));
                 }
+
                 (Of::Length, _) => {
                     return Err(measuring.unmeasurable(Unreadable::NotEdgeOrCurve {
                         described: capitalised(&described),
                     }));
                 }
+
                 (Of::Radius, _) => {
                     return Err(measuring.unmeasurable(Unreadable::NotRound {
                         described: capitalised(&described),
                     }));
                 }
+
                 (Of::Area, _) => {
                     return Err(measuring.unmeasurable(Unreadable::NotFaceOrBody {
                         described: capitalised(&described),
@@ -1067,6 +1118,7 @@ pub fn face_perimeter(solid: &Solid, face: FaceId) -> Option<(f64, Accuracy)> {
         let measured = edge_measure(solid, edge).ok()?;
 
         length += measured.length;
+
         if measured.length_accuracy == Accuracy::Approximate {
             accuracy = Accuracy::Approximate;
         }
@@ -1162,10 +1214,12 @@ impl Measured {
                     read.insert(*measurement);
                     reads.insert(id, read);
                 }
+
                 None if !read.is_empty() => {
                     reads.insert(id, read);
                     derived.push((id, parameter.expression.clone()));
                 }
+
                 None => {}
             }
         }
@@ -1255,6 +1309,7 @@ impl Measured {
                 overlaid.set_measured(parameter, Ok(reading.value));
             }
         }
+
         self.derive(&mut overlaid);
         Some(overlaid)
     }
@@ -1416,6 +1471,7 @@ impl Document {
         if from == to {
             return Some(vec![to]);
         }
+
         if !seen.insert(from) {
             return None;
         }

@@ -86,6 +86,7 @@ impl CalloutSymbol {
                 },
                 SheetMark::Line(at(0.1, 0.0), at(0.8, 1.0)),
             ],
+
             Self::Depth => {
                 let mut marks = polyline(&[(0.3, 1.0), (0.3, 0.0)]);
 
@@ -93,6 +94,7 @@ impl CalloutSymbol {
                 marks.extend(polyline(&[(0.0, 0.0), (0.6, 0.0)]));
                 marks
             }
+
             Self::Counterbore => polyline(&[(0.0, 0.7), (0.0, 0.0), (0.8, 0.0), (0.8, 0.7)]),
             Self::Countersink => polyline(&[(0.0, 0.7), (0.4, 0.0), (0.8, 0.7)]),
         }
@@ -128,10 +130,12 @@ impl CalloutLine {
             ) {
                 written.push(' ');
             }
+
             match piece {
                 CalloutPiece::Text(text) => written.push_str(text),
                 CalloutPiece::Symbol(found) => written.push_str(&symbol(*found)),
             }
+
             previous = Some(piece);
         }
         written
@@ -167,6 +171,7 @@ impl CalloutLine {
 
         for piece in &self.0 {
             pen += Vector2::new(gap_before(previous, piece) * height, 0.0);
+
             match piece {
                 CalloutPiece::Text(text) => {
                     texts.push(SheetText {
@@ -178,11 +183,13 @@ impl CalloutLine {
                     });
                     pen += Vector2::new(text_width(text, height), 0.0);
                 }
+
                 CalloutPiece::Symbol(symbol) => {
                     marks.extend(symbol.marks(pen, height));
                     pen += Vector2::new(symbol.width() * height, 0.0);
                 }
             }
+
             previous = Some(piece);
         }
         texts
@@ -268,6 +275,7 @@ impl Reader<'_> {
 
         let bore = match &hole.shape {
             HoleShape::Round => with_depth(diameter_pieces(diameter), depth),
+
             HoleShape::Slot { length, .. } => {
                 let across = format!(
                     "{} \u{d7} {}",
@@ -290,6 +298,7 @@ impl Reader<'_> {
                 thread_depth,
             ));
         }
+
         lines.push(bore);
 
         let counterbore = |wide: f64, deep: f64| {
@@ -308,6 +317,7 @@ impl Reader<'_> {
                 self.length(wide)? * head,
                 self.length(deep)? * head,
             )),
+
             HoleStyle::Stepped(steps) => {
                 for step in steps {
                     lines.push(counterbore(
@@ -316,6 +326,7 @@ impl Reader<'_> {
                     ));
                 }
             }
+
             HoleStyle::Countersink {
                 diameter: wide,
                 angle,
@@ -513,6 +524,7 @@ fn leader(
         Some((centre, radius)) => {
             centre + (from - centre).try_normalize().unwrap_or(Vector2::X) * radius
         }
+
         None => seen
             .curve
             .point(seen.curve.closest_parameter(from, seen.range)),
@@ -576,10 +588,12 @@ pub(crate) fn sheet_callout(
     };
     let mut marks = match pointing {
         Some(Ok(marks)) if problem.is_none() => marks,
+
         Some(Err(lost)) => {
             problem = problem.or(Some(lost));
             Vec::new()
         }
+
         Some(Ok(_)) | None => Vec::new(),
     };
     let written = if problem.is_some() {

@@ -34,6 +34,7 @@ fn space_while_drawing_starts_a_line_at_the_highlighted_point() {
         if harness.workspace.viewport.keyboard_highlight() == Some(point) {
             break;
         }
+
         harness.key(Key::N, Modifiers::NONE);
         harness.frame();
     }
@@ -79,6 +80,7 @@ fn space_while_drawing_starts_a_line_at_the_middle_of_the_highlighted_line() {
         if harness.workspace.viewport.keyboard_highlight() == Some(line) {
             break;
         }
+
         harness.key(Key::N, Modifiers::NONE);
         harness.frame();
     }
@@ -140,6 +142,7 @@ fn the_highlight_keys_reach_a_dimension_and_enter_edits_it() {
         if harness.workspace.viewport.keyboard_highlight() == Some(dimension) {
             break;
         }
+
         harness.key(Key::N, Modifiers::NONE);
         harness.frame();
     }
@@ -183,6 +186,7 @@ fn a_part_can_be_modelled_from_the_keyboard_alone() {
         if harness.workspace.viewport.keyboard_highlight() == Some(xy) {
             break;
         }
+
         harness.key(Key::N, Modifiers::NONE);
         harness.frame();
     }
@@ -288,10 +292,12 @@ fn holding_a_key_repeats_only_commands_that_should_repeat() {
     let base = harness.document().features().next().unwrap().id();
 
     harness.edit(base);
+
     for _ in 0..20 {
         if harness.workspace.viewport.keyboard_highlight().is_some() {
             break;
         }
+
         harness.key(Key::N, Modifiers::NONE);
         harness.frame();
     }
@@ -307,6 +313,7 @@ fn holding_a_key_repeats_only_commands_that_should_repeat() {
             modifiers: Modifiers::NONE,
         });
     }
+
     harness.frame();
 
     assert!(harness.workspace.viewport.selection().contains(target));
@@ -353,6 +360,7 @@ fn stepping_the_highlight_visits_a_datum_plane_once() {
         if visited.first() == Some(&highlight) {
             break;
         }
+
         visited.push(highlight);
     }
 

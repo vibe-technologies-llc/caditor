@@ -77,9 +77,11 @@ fn described(revision: &DrawingRevision) -> String {
     if !revision.date.is_empty() {
         text.push_str(&format!(", {}", revision.date));
     }
+
     if !revision.description.is_empty() {
         text.push_str(&format!(": {}", revision.description));
     }
+
     if !revision.approved.is_empty() {
         text.push_str(&format!(" (approved by {})", revision.approved));
     }
@@ -103,6 +105,7 @@ fn kept(model: &Model, draft: &RevisionDraft) -> Result<Transaction, EditError> 
                     *changed = revision;
                 }
             }
+
             None => drawing.revisions.push(revision),
         })
 }
@@ -120,6 +123,7 @@ fn draft_rows(ui: &mut Ui, model: &Model, editor: &mut RevisionEditor, actions: 
     if focus {
         draft.focus_pending = false;
     }
+
     widgets::properties(ui, ("drawing-revision", draft.drawing.raw()), |ui| {
         for field in RevisionField::ALL {
             widgets::property(ui, field.label(), |ui| {
@@ -136,6 +140,7 @@ fn draft_rows(ui: &mut Ui, model: &Model, editor: &mut RevisionEditor, actions: 
                 widgets::tie_to_caption(ui, &response);
                 cancelled |= widgets::escape_cancels(ui, &response);
                 done |= response.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
+
                 if focus && field == first_field(draft.row) {
                     field::select_all(ui.ctx(), id, draft.revision.get(field));
                     ui.memory_mut(|memory| memory.request_focus(id));
@@ -154,10 +159,12 @@ fn draft_rows(ui: &mut Ui, model: &Model, editor: &mut RevisionEditor, actions: 
         done |= widgets::icon_button(ui, icons::DONE, keep).clicked();
         cancelled |= widgets::icon_button(ui, icons::CLOSE, drop).clicked();
     });
+
     if cancelled {
         editor.draft = None;
         return;
     }
+
     if !done {
         return;
     }
@@ -166,6 +173,7 @@ fn draft_rows(ui: &mut Ui, model: &Model, editor: &mut RevisionEditor, actions: 
             editor.draft = None;
             actions.push(Action::Apply(transaction));
         }
+
         Err(error) => {
             draft.focus_pending = true;
             actions.push(Action::Inform(Notice::failure(format!(
@@ -191,14 +199,17 @@ pub fn rows(
 ) {
     ui.add_space(SPACE_S);
     ui.label(widgets::section_title(REVISIONS));
+
     if drawing.revisions.is_empty() {
         ui.label(widgets::muted(NO_REVISIONS, ui));
     }
+
     for (row, revision) in drawing.revisions.iter().enumerate().rev() {
         let mark = &revision.mark;
 
         ui.horizontal(|ui| {
             widgets::label_before_icon_buttons(ui, &described(revision), 2);
+
             if widgets::icon_button(ui, icons::RENAME, &format!("Change revision {mark}")).clicked()
             {
                 editor.draft = Some(RevisionDraft {
@@ -209,6 +220,7 @@ pub fn rows(
                     focus_pending: true,
                 });
             }
+
             if widgets::icon_button(ui, icons::DELETE, &format!("Delete revision {mark}")).clicked()
             {
                 let deleted =
@@ -228,10 +240,12 @@ pub fn rows(
                 }
             }
         });
+
         if editor.editing(drawing.id, Some(row)) {
             draft_rows(ui, model, editor, actions);
         }
     }
+
     if editor.editing(drawing.id, None) {
         draft_rows(ui, model, editor, actions);
         return;

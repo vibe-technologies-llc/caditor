@@ -34,13 +34,17 @@ pub(crate) fn records(
                     chars.next();
                     cell.push('"');
                 }
+
                 '"' => quoted = false,
+
                 '\n' => {
                     line += 1;
                     cell.push('\n');
                 }
+
                 other => cell.push(other),
             }
+
             continue;
         }
         match character {
@@ -49,22 +53,28 @@ pub(crate) fn records(
                 quoted = true;
                 quote_line = line;
             }
+
             '\r' if chars.peek() == Some(&'\n') => {}
+
             '\n' | '\r' => {
                 line += 1;
                 record.push(std::mem::take(&mut cell));
                 records.push(std::mem::take(&mut record));
+
                 if records.len() > max_rows + 1 {
                     return Err(CsvError::TooManyRows);
                 }
             }
+
             other if other == delimiter => record.push(std::mem::take(&mut cell)),
             other => cell.push(other),
         }
     }
+
     if quoted {
         return Err(CsvError::UnclosedQuote { line: quote_line });
     }
+
     if !cell.is_empty() || !record.is_empty() {
         record.push(cell);
         records.push(record);

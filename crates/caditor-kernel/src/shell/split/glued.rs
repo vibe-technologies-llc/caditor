@@ -28,6 +28,7 @@ fn chords(around: &Around, arrangement: &Arrangement) -> Option<Vec<Chord>> {
             }
 
             let (first, second) = (around.face(a)?, around.face(b)?);
+
             if arrangement.class(first)? == arrangement.class(second)? {
                 chords.push((a, b));
             }
@@ -187,6 +188,7 @@ impl Gluing<'_> {
                     self.arrangement
                         .inside_one_face(self.offsets, face, from.lerp(to, 0.5))
                 }
+
                 _ => true,
             }
         })
@@ -247,6 +249,7 @@ pub(super) fn candidate(
         if crossing {
             continue;
         }
+
         if let Some(candidate) = gluing.split_along(&chosen)
             && gluing.seams_inside_their_faces(&candidate, &chosen)
         {

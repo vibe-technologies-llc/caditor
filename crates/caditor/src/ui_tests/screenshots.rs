@@ -399,6 +399,7 @@ fn narrow_gear_scene(harness: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
 
     harness.key(Key::Escape, Modifiers::NONE);
     harness.frame();
+
     if let Some(entity) = gear {
         harness.select([Pickable::SketchEntity { feature, entity }]);
         run_from_palette(harness, "draw a spur gear");
@@ -408,10 +409,12 @@ fn narrow_gear_scene(harness: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
 
 fn drawings_scene(harness: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
     harness.open_sample(Sample::Bracket);
+
     for _ in 0..3 {
         harness.workspace.queue_command(Command::WiderPanel);
         harness.frame();
     }
+
     harness.workspace.queue_command(Command::NewDrawing);
     harness.frame();
     harness.wait_until("the drawing's views are worked out", |harness| {
@@ -562,6 +565,7 @@ fn screenshots() {
             shoot(&mut model, &gpu, &out, "feature-links", look);
             model.workspace.panels.selected = None;
         }
+
         model.select([]);
         model.click_tool("New sketch");
         model.still();
@@ -636,10 +640,12 @@ fn screenshots() {
         model.workspace.isocurves.toggle();
         model.select(faces);
         model.frame();
+
         while model.workspace.isocurves.is_working() {
             std::thread::yield_now();
             model.frame();
         }
+
         model.frame();
         shoot(&mut model, &gpu, &out, "isocurves", look);
         model.workspace.isocurves.toggle();
@@ -666,9 +672,11 @@ fn screenshots() {
         model.frame();
         shoot(&mut model, &gpu, &out, "section", look);
         run_from_palette(&mut model, "add a section plane");
+
         for cut in &mut model.workspace.section.cuts {
             cut.cut_face = CutFace::Filled;
         }
+
         model.frame();
         model.frame();
         shoot(&mut model, &gpu, &out, "section-filled", look);
@@ -684,6 +692,7 @@ fn screenshots() {
         if let Some(sketch) = sketch {
             model.edit(sketch);
             shoot(&mut model, &gpu, &out, "sketch", look);
+
             for group in ["Draw", "Modify", "Constrain"] {
                 model.click_button(&sketch_toolbar::group_menu_name(group));
                 model.frame();
@@ -698,6 +707,7 @@ fn screenshots() {
             let entities: Vec<_> = model.sketch(sketch).entities().map(|(id, _)| id).collect();
 
             model.select(entity_pickables(sketch, &entities));
+
             for (query, scene) in [
                 (
                     "repeat sketch geometry in a grid",
@@ -713,6 +723,7 @@ fn screenshots() {
                 model.frame();
                 shoot(&mut model, &gpu, &out, scene, look);
             }
+
             run_from_palette(&mut model, "repeat sketch geometry in a grid");
             model.frame();
 
@@ -723,6 +734,7 @@ fn screenshots() {
                 model.click(choice);
                 model.frame();
             }
+
             scroll_until_shown(&mut model, over_the_panel, crate::patterning::ADD_DIRECTION);
             model.click(crate::patterning::ADD_DIRECTION);
             model.frame();
@@ -947,6 +959,7 @@ fn file_scenes(gpu: &Gpu, out: &Path, look: Look) {
             harness.model.path() == Some(path.as_path())
         });
     }
+
     fs::remove_file(dir.path().join("bracket.caditor")).expect("the model is removed");
     model.open_sample(Sample::Plate);
     model.click("File");
@@ -970,6 +983,7 @@ fn file_scenes(gpu: &Gpu, out: &Path, look: Look) {
         model.perform(Action::Apply(transaction.finish()));
         model.settle();
     }
+
     model.click("Edit");
     shoot(&mut model, gpu, out, "menu-edit", look);
     model.key(Key::Escape, Modifiers::NONE);
@@ -1013,9 +1027,11 @@ fn cube_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
     model.events.push(Event::PointerMoved(
         cube.center_top() + egui::vec2(0.0, 4.0),
     ));
+
     for _ in 0..3 {
         model.frame();
     }
+
     shoot(model, gpu, out, "cube-front-hover", look);
     model.events.push(Event::PointerMoved(viewport.center()));
     model.frame();
@@ -1041,12 +1057,14 @@ fn canvas_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
         modifiers: Modifiers::NONE,
     });
     model.frame();
+
     for step in 1..=4 {
         model.events.push(Event::PointerMoved(
             viewport.center() + egui::vec2(12.0 * step as f32, 4.0 * step as f32),
         ));
         model.frame();
     }
+
     shoot(model, gpu, out, "orbit", look);
     model.events.push(Event::PointerButton {
         pos: viewport.center() + egui::vec2(48.0, 16.0),
@@ -1063,6 +1081,7 @@ fn canvas_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
         .features()
         .find(|feature| feature.kind.sketch().is_some())
         .map(|feature| feature.id());
+
     if let Some(sketch) = sketch {
         model.edit(sketch);
         model.use_tool(Key::R);
@@ -1080,9 +1099,11 @@ fn canvas_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
         model.frame();
         model.key(Key::Escape, Modifiers::NONE);
         model.frame();
+
         if model.editing().is_none() {
             model.edit(sketch);
         }
+
         model.use_tool(Key::G);
         model.workspace.viewport.show_more_keys(true);
         model.frame();
@@ -1148,12 +1169,14 @@ fn view_menu_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
         model.key(Key::Escape, Modifiers::NONE);
         model.frame();
     }
+
     model.perform(Action::Editing(EditingCommand::Finish));
     model.settle();
 }
 
 fn open_view_menu(harness: &mut Harness) {
     harness.key(Key::F10, Modifiers::SHIFT);
+
     for _ in 0..4 {
         harness.frame();
     }
@@ -1192,6 +1215,7 @@ fn tree_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
             model.click_button(&format!("Hide details of {name}"));
             model.frame();
         }
+
         model.perform(Action::Undo);
         model.settle();
 
@@ -1275,6 +1299,7 @@ fn tree_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
         model.perform(Action::Undo);
         model.settle();
     }
+
     model.workspace.panels.painting = None;
     model.frame();
 
@@ -1285,6 +1310,7 @@ fn tree_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
         .get(body)
         .map(|mesh| mesh.vertices.iter().map(|vertex| vertex.key).collect())
         .unwrap_or_default();
+
     if let (Some(first), Some(last)) = (keys.first(), keys.last()) {
         model.key(Key::I, Modifiers::NONE);
         model.frame();
@@ -1355,11 +1381,13 @@ fn crowded_label_scenes(harness: &mut Harness, gpu: &Gpu, out: &Path, look: Look
 fn scroll_until_shown(harness: &mut Harness, over: Pos2, label: &str) {
     harness.events.push(Event::PointerMoved(over));
     harness.frame();
+
     for wheel in [Wheel::Down, Wheel::Up] {
         for _ in 0..super::WHEEL_TRIES {
             if harness.fully_shown(label) {
                 return;
             }
+
             harness.events.push(Event::MouseWheel {
                 source: egui::MouseWheelSource::Unknown,
                 unit: egui::MouseWheelUnit::Point,
@@ -1370,6 +1398,7 @@ fn scroll_until_shown(harness: &mut Harness, over: Pos2, label: &str) {
             harness.let_animations_finish();
         }
     }
+
     panic!("'{label}' never came into view");
 }
 
@@ -1395,10 +1424,12 @@ fn principal_scenes(harness: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
     run_from_palette(harness, "Circular pattern");
     harness.still();
     shoot(harness, gpu, out, "principal-choosing-axis", look);
+
     for _ in 0..2 {
         harness.key(Key::Escape, Modifiers::NONE);
         harness.still();
     }
+
     harness.select([]);
     harness.still();
 
@@ -1423,12 +1454,14 @@ fn move_scene(harness: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
     harness.frame();
     harness.workspace.viewport.advance(CAMERA_SETTLE);
     harness.frame();
+
     if let Some(movement) = harness.workspace.editing.solid() {
         harness.draft_into_field(
             egui::Id::unique(("move-field", "offset", 0usize, movement)),
             "25 mm",
         );
     }
+
     shoot(harness, gpu, out, "move-arrows", look);
 }
 
@@ -1493,9 +1526,11 @@ fn reference_image_scene(harness: &mut Harness, dir: &Path, gpu: &Gpu, out: &Pat
     let sketch = harness.draw_on_new_sketch();
 
     harness.use_tool(Key::L);
+
     for corner in [(-30.0, -10.0), (20.0, -10.0), (20.0, 15.0), (-30.0, -10.0)] {
         harness.click_at(caditor_geometry::Point2::new(corner.0, corner.1));
     }
+
     harness.key(Key::Escape, Modifiers::NONE);
     harness.frame();
 
@@ -1511,6 +1546,7 @@ fn rendered_scene(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
         .set_style(crate::display_style::DisplayStyle::Rendered);
     model.still();
     shoot(model, gpu, out, "rendered", look);
+
     for (name, direction) in [
         (
             "rendered-from-above",
@@ -1525,6 +1561,7 @@ fn rendered_scene(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
         model.still();
         shoot(model, gpu, out, name, look);
     }
+
     model
         .workspace
         .viewport
@@ -1552,13 +1589,16 @@ fn rendered_scene(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) {
             },
         )));
     }
+
     model.settle();
     model.workspace.lighting.open = true;
     model.still();
     shoot(model, gpu, out, "rendered-brass", look);
+
     for _ in bodies.iter().take(2) {
         model.perform(Action::Undo);
     }
+
     model.settle();
 
     let low = crate::lighting::Lighting {
@@ -1597,6 +1637,7 @@ fn open_kind(harness: &mut Harness, kind: impl Fn(&FeatureKind) -> bool) {
         .features()
         .find(|feature| kind(&feature.kind))
         .map(|feature| feature.id());
+
     if let Some(feature) = feature {
         harness.perform(Action::Editing(EditingCommand::OpenSolid(feature)));
     }
@@ -1640,11 +1681,13 @@ fn feature_panel_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) 
         );
 
         perform_all(model, actions);
+
         if let Some(fillet) = model.workspace.editing.solid() {
             model.settle();
             shoot(model, gpu, out, "panel-choosing-list", look);
             model.type_into_field(egui::Id::unique(("blend-size", fillet)), "4 mm");
         }
+
         shoot_open(model, gpu, out, "panel-fillet", look);
     }
 
@@ -1699,6 +1742,7 @@ fn feature_panel_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) 
         );
 
         perform_all(model, actions);
+
         if let Some(movement) = model.workspace.editing.solid() {
             model.settle();
             model.type_into_field(
@@ -1706,6 +1750,7 @@ fn feature_panel_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) 
                 "30 mm",
             );
         }
+
         shoot_open(model, gpu, out, "panel-move", look);
     }
 
@@ -1720,6 +1765,7 @@ fn feature_panel_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) 
 
             perform_all(model, actions);
             shoot_open(model, gpu, out, scene, look);
+
             if shape == Shape::Circular {
                 shoot(model, gpu, out, "waiting-circular-pattern", look);
             }
@@ -1739,6 +1785,7 @@ fn feature_panel_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) 
     let actions = datum_tools::create_actions(model.document(), axis);
 
     perform_all(model, actions);
+
     if let Some(datum) = model.workspace.editing.solid() {
         model.settle();
         shoot(model, gpu, out, "panel-datum-axis", look);
@@ -1797,6 +1844,7 @@ fn feature_panel_scenes(model: &mut Harness, gpu: &Gpu, out: &Path, look: Look) 
     if let Some((feature, hole)) = hole {
         let style = hole_tools::Kind::Stepped.default_style(drilled.model.length_unit());
         let stepped = caditor_document::Hole { style, ..hole };
+
         if let Some(transaction) = hole_tools::edit(drilled.document(), feature, stepped) {
             drilled.perform(Action::Apply(transaction));
             drilled.settle();
@@ -1852,10 +1900,12 @@ fn close_dialog(harness: &mut Harness) {
     for _ in 0..CLOSING_ESCAPES {
         harness.key(Key::Escape, Modifiers::NONE);
         harness.frame();
+
         if harness.focused().is_none() {
             break;
         }
     }
+
     harness.settle();
 }
 
@@ -1958,11 +2008,13 @@ fn dialog_scenes(gpu: &Gpu, out: &Path, look: Look) {
     model.wait_until("the model is saved", |harness| {
         harness.model.path().is_some() && !harness.model.is_saving()
     });
+
     for width in ["45 mm", "50 mm"] {
         model.edit_width(width);
         model.command(FileCommand::Save);
         model.wait_until("the change is saved", |harness| !harness.model.is_dirty());
     }
+
     model.command(FileCommand::History(HistoryCommand::Show));
     model.wait_until("the versions are listed", |harness| {
         harness.shows("Restore")
@@ -2127,10 +2179,12 @@ fn configurations_scene(harness: &mut Harness, gpu: &Gpu, out: &Path, look: Look
 
         harness.perform(Action::Apply(configure));
     }
+
     for name in ["M6", "M8"] {
         let (added, id) = harness.document().adding_configuration(Some(name));
 
         harness.perform(Action::Apply(added));
+
         if let Some(value) = values.iter().find(|value| value.feature().is_some()) {
             let change = harness
                 .document()
@@ -2140,6 +2194,7 @@ fn configurations_scene(harness: &mut Harness, gpu: &Gpu, out: &Path, look: Look
             harness.perform(Action::Apply(change));
         }
     }
+
     harness.settle();
     harness.perform(Action::Preferences(PreferencesCommand::ShowConfigurations));
     shoot(harness, gpu, out, "configurations", look);

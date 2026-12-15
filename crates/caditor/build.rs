@@ -13,6 +13,7 @@ const FULL_SIZE: u32 = 256;
 
 fn main() -> io::Result<()> {
     println!("cargo:rerun-if-changed=build.rs");
+
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return Ok(());
     }
@@ -82,6 +83,7 @@ fn icon_file(icons: &Path) -> io::Result<Vec<u8>> {
         );
         offset += png.len();
     }
+
     for (_, png) in images {
         file.extend_from_slice(&png);
     }

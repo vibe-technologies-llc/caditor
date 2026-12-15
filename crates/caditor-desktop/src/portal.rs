@@ -79,6 +79,7 @@ impl DialogError {
                 " Install xdg-desktop-portal with the backend for your desktop (such as \
                  xdg-desktop-portal-gtk or xdg-desktop-portal-kde), or zenity, then try again."
             }
+
             #[cfg(unix)]
             Self::Portal(_)
             | Self::PortalClosed

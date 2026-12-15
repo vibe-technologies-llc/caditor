@@ -244,10 +244,12 @@ pub fn angle(first: Element<'_>, second: Element<'_>) -> Result<Option<Angle>, M
                 },
             }
         }
+
         (Direction::Flat(first), Direction::Flat(second)) => Angle {
             radians: acute(between(first, second)),
             kind: AngleKind::Planes,
         },
+
         (Direction::Flat(normal), line) | (line, Direction::Flat(normal)) => {
             let Some(along) = line.along() else {
                 return Ok(None);
@@ -257,6 +259,7 @@ pub fn angle(first: Element<'_>, second: Element<'_>) -> Result<Option<Angle>, M
                 kind: AngleKind::LineAndPlane,
             }
         }
+
         (first, second) => {
             let (Some(first), Some(second)) = (first.along(), second.along()) else {
                 return Ok(None);

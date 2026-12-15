@@ -30,6 +30,7 @@ fn factored_gram(rows: &[Entries], width: usize, work: &mut ReachWork) -> Option
             work.spend(gram.work());
             Some(gram)
         }
+
         Err(Unfactored { work: refused }) => {
             work.spend(refused);
             None
@@ -64,8 +65,10 @@ impl Augmented {
                     work.spend(factored.work());
                     return Some(factored);
                 }
+
                 Err(NotDefinite { work: refused }) => work.spend(refused),
             }
+
             shift *= SHIFT_GROWTH;
         }
         None
@@ -89,6 +92,7 @@ impl Solver<'_> {
             if (self.cancelled)() {
                 return Err(Cancelled);
             }
+
             if work.spent() {
                 break;
             }
@@ -102,6 +106,7 @@ impl Solver<'_> {
                 step.iter_mut()
                     .for_each(|delta| *delta *= longest / largest);
             }
+
             fraction = (fraction * 2.0).min(1.0);
 
             let start = self.start(part, values);
@@ -111,14 +116,18 @@ impl Solver<'_> {
                 if work.spent() {
                     break;
                 }
+
                 self.place(part.component, &start, &step, fraction, values);
+
                 if self.restored(part, values, work)? {
                     let reached = miss(aims, values);
+
                     if reached < gap {
                         closer = Some(reached);
                         break;
                     }
                 }
+
                 self.restore(part.component, &start, values);
                 fraction *= 0.5;
             }
@@ -129,6 +138,7 @@ impl Solver<'_> {
             let gained = gap.sqrt() - closer.sqrt();
 
             gap = closer;
+
             if gained <= tolerance {
                 break;
             }
@@ -198,11 +208,13 @@ impl Solver<'_> {
                 if let Some(slot) = matrix.get_mut(column) {
                     *slot.entry(*other).or_default() += 0.5 * entry;
                 }
+
                 if let Some(slot) = matrix.get_mut(*other) {
                     *slot.entry(column).or_default() += 0.5 * entry;
                 }
             }
         }
+
         for aim in aims {
             if let Some(slot) = matrix.get_mut(aim.column) {
                 *slot.entry(aim.column).or_default() += 1.0;
@@ -219,6 +231,7 @@ impl Solver<'_> {
 
         for row in rows {
             product += row.len() * row.len();
+
             for (column, entry) in row {
                 if let Some(slot) = matrix.get_mut(*column) {
                     for (other, other_entry) in row {
@@ -227,6 +240,7 @@ impl Solver<'_> {
                 }
             }
         }
+
         tally::add(product);
         work.spend(product);
         Augmented {
@@ -252,9 +266,11 @@ impl Solver<'_> {
             if self.closely_held(part, values) {
                 return Ok(true);
             }
+
             if (self.cancelled)() {
                 return Err(Cancelled);
             }
+
             if work.spent() {
                 return Ok(false);
             }
@@ -285,6 +301,7 @@ impl Solver<'_> {
                 self.restore(part.component, &start, values);
                 return Ok(self.converged(part, values));
             }
+
             cost = after;
         }
         Ok(self.converged(part, values))

@@ -132,6 +132,7 @@ impl ValueHandles {
             let Some(seen) = on_screen(found.segment()) else {
                 continue;
             };
+
             if drawn
                 .iter()
                 .all(|other| segments_apart(seen, *other) >= clearance)
@@ -194,12 +195,14 @@ impl ValueHandles {
         let grip = from.lerp(tip, GRIP_FRACTION);
         match &shown.gauge.track {
             Track::Line { direction, .. } => Some(grip + *direction * along),
+
             Track::Turn(swing) => {
                 let axis = swing.radial.cross(swing.normal);
                 let rotation =
                     caditor_geometry::Rotation3::from_axis_angle(axis, along.to_radians());
                 Some(swing.foot + rotation * (grip - swing.foot))
             }
+
             Track::Curve(track) => {
                 let position = shown.position() + along;
                 Some(track.at(position) + track.tangent(position) * grip.distance(shown.foot()))
@@ -411,6 +414,7 @@ impl ValueDrag {
             } => ray
                 .closest_along_line(*base, *direction)
                 .map(|at| from_position + at - *grabbed),
+
             Follow::Turn { swing, last, swept } => {
                 swing.degrees_near(ray, Some(*last)).map(|now| {
                     let turned = (now - *last + 180.0).rem_euclid(360.0) - 180.0;
@@ -420,6 +424,7 @@ impl ValueDrag {
                     from_position + *swept
                 })
             }
+
             Follow::Curve { track, grabbed } => track
                 .nearest_to_ray(&ray)
                 .map(|at| from_position + at - *grabbed),
@@ -458,6 +463,7 @@ impl ValueDrag {
         };
         let (wanted, snap) = match snapped {
             Some((value, snap)) => (value, Some(snap)),
+
             None => {
                 let Some(wanted) = pulled else {
                     return false;

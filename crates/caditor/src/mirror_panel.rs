@@ -120,12 +120,14 @@ impl Panel<'_> {
         let mirrored = self.mirror.mirrored.clone();
 
         widgets::caption(ui, MIRRORS);
+
         if self.mirror.mirrors_faces() {
             self.face_rows(ui, cache);
         } else if mirrored.is_empty() {
             ui.label(WHOLE_BODY);
             ui.end_row();
         }
+
         for (index, feature) in mirrored.iter().enumerate() {
             if index > 0 {
                 ui.label("");
@@ -140,11 +142,14 @@ impl Panel<'_> {
                     Some(name) => {
                         ui.label(name);
                     }
+
                     None => feature_fields::missing(ui, "Missing feature"),
                 }
+
                 dropped = widgets::icon_button(ui, icons::REMOVE, &hover).clicked();
             });
             ui.end_row();
+
             if dropped {
                 let kept = mirrored
                     .iter()
@@ -179,11 +184,13 @@ impl Panel<'_> {
             .clicked();
 
         ui.end_row();
+
         if clicked && let Some((_, chosen)) = offered {
             let change = mirror_tools::mirroring(self.model, self.id(), self.mirror, chosen);
 
             self.apply(change);
         }
+
         self.selected_faces_row(ui);
     }
 
@@ -224,14 +231,18 @@ impl Panel<'_> {
                     })
                     .unwrap_or_default();
             }
+
             if row.removed {
                 dropped = Some(index);
             }
+
             ui.end_row();
         }
+
         if !previewed.is_empty() {
             cache.preview(previewed);
         }
+
         if let Some(index) = dropped {
             let kept = self
                 .mirror
@@ -270,6 +281,7 @@ impl Panel<'_> {
             .clicked();
 
         ui.end_row();
+
         if clicked && let Ok(faces) = offered {
             let change = mirror_tools::mirroring_faces(self.model, self.id(), self.mirror, faces);
 
@@ -289,6 +301,7 @@ impl Panel<'_> {
             } else {
                 ui.label("");
             }
+
             match document.body_label(*body) {
                 Some(name) => {
                     let hover = if only {
@@ -303,15 +316,19 @@ impl Panel<'_> {
                         }
                     });
                 }
+
                 None => feature_fields::missing(ui, feature_fields::MISSING_BODY),
             }
+
             ui.end_row();
         }
+
         if let Some(body) = dropped {
             let change = mirror_tools::without_body(self.model, self.id(), self.mirror, body);
 
             self.apply(change);
         }
+
         ui.label("");
 
         let picker = Picker {

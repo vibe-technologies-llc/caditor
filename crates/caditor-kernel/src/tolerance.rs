@@ -209,6 +209,7 @@ mod tests {
         assert_eq!(stepped(0.75), smooth.tolerance(1.0));
         assert_eq!(stepped(f64::NAN), smooth.tolerance(f64::NAN));
         assert_eq!(stepped(0.0).chord(), 1.0);
+
         for extent in [0.01, 0.7, 3.0, 57.4, 181.0, 5000.0] {
             let ratio = stepped(extent).chord() / smooth.tolerance(extent).chord();
 

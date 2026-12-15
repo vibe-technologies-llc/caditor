@@ -60,12 +60,15 @@ pub fn listed(model: &Model, feature: &Feature, pick: &FailingPick) -> Option<Li
         ),
         (FeatureKind::OffsetFace(offset), FailingPick::Face(face)) => face_at(&offset.faces, face),
         (FeatureKind::MoveFace(moving), FailingPick::Face(face)) => face_at(&moving.faces, face),
+
         (FeatureKind::ReplaceFace(replace), FailingPick::Face(face)) => {
             face_at(&replace.faces, face)
         }
+
         (FeatureKind::DeleteFace(deletion), FailingPick::Face(face)) => {
             face_at(&deletion.faces, face)
         }
+
         (FeatureKind::Draft(draft), FailingPick::Face(face)) => face_at(
             draft
                 .faces
@@ -82,6 +85,7 @@ pub fn leave_out(model: &Model, feature: &Feature, target: LeaveTarget) -> Optio
         (FeatureKind::Blend(blend), LeaveTarget::Index(index)) => {
             Some(blend_panel::leave_out(model, feature, blend, index))
         }
+
         (FeatureKind::Blend(_), LeaveTarget::BlendEdge(edge)) => {
             let transaction = blend_tools::toggle_edge(model, feature.id(), edge.name())?;
             Some(feature_fields::applied(
@@ -89,24 +93,30 @@ pub fn leave_out(model: &Model, feature: &Feature, target: LeaveTarget) -> Optio
                 field::checked::<field::CheckError>(model.document(), transaction),
             ))
         }
+
         (FeatureKind::Shell(shell), LeaveTarget::Index(index)) => {
             Some(shell_panel::leave_out(model, feature, shell, index))
         }
+
         (FeatureKind::OffsetFace(offset), LeaveTarget::Index(index)) => {
             Some(offset_face_panel::leave_out(model, feature, offset, index))
         }
+
         (FeatureKind::MoveFace(moving), LeaveTarget::Index(index)) => {
             Some(move_face_panel::leave_out(model, feature, moving, index))
         }
+
         (FeatureKind::ReplaceFace(replace), LeaveTarget::Index(index)) => Some(
             replace_face_panel::leave_out(model, feature, replace, index),
         ),
         (FeatureKind::DeleteFace(deletion), LeaveTarget::Index(index)) => Some(
             delete_face_panel::leave_out(model, feature, deletion, index),
         ),
+
         (FeatureKind::Draft(draft), LeaveTarget::Index(index)) => {
             Some(draft_panel::leave_out(model, feature, draft, index))
         }
+
         _ => None,
     }
 }

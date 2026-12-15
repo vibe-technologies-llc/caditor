@@ -61,12 +61,14 @@ fn drag_with(harness: &mut Harness, button: PointerButton, from: Pos2, to: Pos2)
         modifiers: Modifiers::NONE,
     });
     harness.frame();
+
     for step in 1..=4 {
         let position = from + (to - from) * (step as f32 / 4.0);
 
         harness.events.push(Event::PointerMoved(position));
         harness.frame();
     }
+
     harness.events.push(Event::PointerButton {
         pos: to,
         button,
@@ -206,6 +208,7 @@ fn previous_view_steps_back_through_chosen_views_and_turns() {
         stepped.push(heading(&harness));
         settle_camera(&mut harness);
     }
+
     press(&mut harness, Key::ArrowLeft, Modifiers::ALT);
 
     let after_all = heading(&harness);
@@ -365,6 +368,7 @@ fn a_middle_double_click_fits_the_view_in_every_input_mode() {
                 harness.frame();
             }
         }
+
         settle_camera(&mut harness);
 
         assert!(!same_view(zoomed, fitted), "{mode:?}");
@@ -496,11 +500,13 @@ fn the_view_cube_arrows_take_focus_and_turn_the_view_from_the_keyboard() {
 
     for _ in 0..MOST_TABS_TO_AN_ARROW {
         press(&mut harness, Key::Tab, Modifiers::NONE);
+
         if focused_label(&harness).as_deref() == Some(right.as_str()) {
             reached = true;
             break;
         }
     }
+
     press(&mut harness, Key::Enter, Modifiers::NONE);
     settle_camera(&mut harness);
 

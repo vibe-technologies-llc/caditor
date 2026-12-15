@@ -43,6 +43,7 @@ fn edges(corners: &[Point3; 4], hidden: &[bool; 4]) -> Vec<Shape> {
         if *hidden || start == end || shapes.contains(&line) || shapes.contains(&reversed) {
             continue;
         }
+
         shapes.push(line);
     }
     shapes

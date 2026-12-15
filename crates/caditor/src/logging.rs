@@ -44,9 +44,11 @@ impl Logging {
                 log: log.clone(),
             })))
             .init();
+
         if let Some(problem) = problem {
             log::warn!("could not start a log file: {problem}");
         }
+
         if let Some(log) = &log {
             log::info!(
                 "{} is logging to {}",
@@ -74,6 +76,7 @@ impl Logging {
                 log::warn!("could not mark {} as reported: {error}", log.display());
             }
         }
+
         caditor_file::prune_logs(state_dir, own);
         stopped.into_iter().next()
     }
@@ -115,6 +118,7 @@ pub fn failure_text(error: &anyhow::Error, log: Option<&Path>) -> String {
     if error.chain().any(|cause| cause.is::<RenderError>()) {
         text.push_str(GRAPHICS_ADVICE);
     }
+
     if let Some(log) = log {
         text.push_str(&format!("\n\nWhat caditor logged is in {}.", log.display()));
     }
@@ -130,6 +134,7 @@ pub fn show_failure(text: &str) {
     if io::stderr().is_terminal() {
         return;
     }
+
     if !caditor_windows::show_error(about::NAME, text) {
         log::warn!(
             "the failure could not be shown: {}",
@@ -179,6 +184,7 @@ pub fn show_failure(text: &str) {
                     .status()
                     .is_ok_and(|status| status.success())
             });
+
     if !shown {
         log::warn!("no dialog program (zenity, kdialog or notify-send) could show the failure");
     }

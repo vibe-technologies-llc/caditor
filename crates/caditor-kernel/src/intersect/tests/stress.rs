@@ -18,6 +18,7 @@ fn random_frame(random: &mut Random) -> Plane {
     if normal.length() < 0.1 {
         normal = Vector3::Z;
     }
+
     if random.unit() < 0.3 {
         normal = [Vector3::X, Vector3::Y, Vector3::Z][(random.unit() * 3.0) as usize % 3];
     }
@@ -101,6 +102,7 @@ fn random_elementary_pairs_intersect_on_both_surfaces_in_bounded_work() {
 
         if let SurfaceIntersection::Branches { .. } = &result {
             check_all(&result, &first, &second);
+
             if !result.is_empty() {
                 meeting += 1;
             }
@@ -129,12 +131,14 @@ fn nearly_tangent_and_nearly_parallel_pairs_stay_on_both_surfaces() {
         check_all(&result, &ball, &other);
 
         let found = result.branches().len() + result.points().len();
+
         if gap.abs() <= 1e-6 {
             assert_eq!(found, 1, "gap {gap}: {result:?}");
         }
     }
 
     let tube: Surface = Cylinder::new(Plane::XY, 2.0).unwrap().into();
+
     for tilt in [1e-3, 1e-6, 1e-9] {
         let skew: Surface = Cylinder::new(
             frame(Point3::new(3.0, 0.0, 0.0), Vector3::new(tilt, 0.0, 1.0)),

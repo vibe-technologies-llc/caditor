@@ -82,6 +82,7 @@ fn settings(ui: &mut Ui, tool: &mut IsocurveTool) {
         {
             tool.directions = *directions;
         }
+
         ui.end_row();
 
         widgets::caption(ui, LINES);
@@ -144,6 +145,7 @@ fn faces(ui: &mut Ui, units: Units, isocurves: &Isocurves, hovered: &mut Option<
                 *hovered = Some(face.pickable);
             }
         }
+
         if isocurves.faces.len() > MAX_LISTED {
             ui.label(widgets::muted(
                 format!("and {} more", isocurves.faces.len() - MAX_LISTED),
@@ -171,9 +173,11 @@ fn findings(
             .show(ui);
         ui.add_space(SPACE_S);
     }
+
     if stop {
         tool.stop();
     }
+
     if tool.is_stopped() {
         let mut again = false;
 
@@ -184,9 +188,11 @@ fn findings(
                 .on_hover_text(DRAW_AGAIN_HOVER)
                 .clicked();
         });
+
         if again {
             tool.resume();
         }
+
         ui.add_space(SPACE_S);
     }
 
@@ -198,16 +204,19 @@ fn findings(
         widgets::callout(ui, Tone::Warning, |ui| ui.label(FAILED));
         ui.add_space(SPACE_S);
     }
+
     if shown.gone > 0 {
         widgets::callout(ui, Tone::Warning, |ui| ui.label(gone_text(shown.gone)));
         ui.add_space(SPACE_S);
     }
+
     if tool.left_out() > 0 {
         widgets::callout(ui, Tone::Info, |ui| {
             ui.label(left_out_text(tool.left_out()))
         });
         ui.add_space(SPACE_S);
     }
+
     if !shown.faces.is_empty() {
         faces(ui, units, shown, hovered);
     }
@@ -234,10 +243,12 @@ pub fn show(
             ui.add_space(SPACE_S);
             settings(ui, tool);
             ui.add_space(SPACE_M);
+
             if tool.faces().is_empty() {
                 widgets::callout(ui, Tone::Info, |ui| ui.label(NOTHING_CHOSEN));
                 return;
             }
+
             findings(ui, units, tool, shown, commands, &mut hovered);
             ui.add_space(SPACE_M);
 

@@ -173,6 +173,7 @@ pub fn feature_kind(
         Family::Sketch => sketch_kind(input, scene)?,
         Family::Solid => return solid(input, scene),
         Family::Blend => FeatureKind::Blend(blend(input, scene)?),
+
         Family::Shell => {
             let body = scene.body(input)?;
             FeatureKind::Shell(Shell {
@@ -190,6 +191,7 @@ pub fn feature_kind(
                     .collect::<Result<_>>()?,
             })
         }
+
         Family::OffsetFace => {
             let body = scene.body(input)?;
             FeatureKind::OffsetFace(OffsetFace {
@@ -199,6 +201,7 @@ pub fn feature_kind(
                 tangent: input.arbitrary()?,
             })
         }
+
         Family::Emboss => {
             let body = scene.body(input)?;
             let faces = scene.faces(input, body)?;
@@ -221,6 +224,7 @@ pub fn feature_kind(
                 },
             })
         }
+
         Family::MoveFace => {
             let body = scene.body(input)?;
             FeatureKind::MoveFace(MoveFace {
@@ -240,6 +244,7 @@ pub fn feature_kind(
                 },
             })
         }
+
         Family::Draft => {
             let body = scene.body(input)?;
             FeatureKind::Draft(Draft {
@@ -264,6 +269,7 @@ pub fn feature_kind(
                     .collect::<Result<_>>()?,
             })
         }
+
         Family::ReplaceFace => {
             let body = scene.body(input)?;
             FeatureKind::ReplaceFace(ReplaceFace {
@@ -276,6 +282,7 @@ pub fn feature_kind(
                 },
             })
         }
+
         Family::DeleteFace => {
             let body = scene.body(input)?;
             FeatureKind::DeleteFace(DeleteFace {
@@ -283,6 +290,7 @@ pub fn feature_kind(
                 faces: scene.faces(input, body)?,
             })
         }
+
         Family::SplitFace => {
             let body = scene.body(input)?;
             FeatureKind::SplitFace(SplitFace {
@@ -296,6 +304,7 @@ pub fn feature_kind(
                 },
             })
         }
+
         Family::Primitive => FeatureKind::Primitive(primitive(input, scene)?),
         Family::Pipe => FeatureKind::Pipe(Pipe {
             path: sweep_path(input, scene)?,
@@ -375,6 +384,7 @@ pub fn feature_kind(
             pair: mate_pair(input, scene)?,
             flipped: input.arbitrary()?,
         }),
+
         Family::Mirror => {
             let body = scene.body(input)?;
             FeatureKind::Mirror(Mirror {
@@ -386,6 +396,7 @@ pub fn feature_kind(
                 faces: scene.faces(input, body)?,
             })
         }
+
         Family::Split => FeatureKind::Split(Split {
             body: scene.body(input)?,
             along: split_along(input, scene)?,
@@ -478,6 +489,7 @@ pub(super) fn sketch_face(input: &mut Unstructured, scene: &Scene) -> Result<Ske
 
             FaceTurn::new(radians.cos(), radians.sin())
         }
+
         false => None,
     };
 
@@ -702,8 +714,10 @@ fn sweep_path(input: &mut Unstructured, scene: &Scene) -> Result<SweepPath> {
                     curves,
                 }
             }
+
             None => SweepPath::Unchosen,
         },
+
         2 => {
             let body = scene.body(input)?;
             SweepPath::Edges {
@@ -711,6 +725,7 @@ fn sweep_path(input: &mut Unstructured, scene: &Scene) -> Result<SweepPath> {
                 edges: scene.edges(input, body)?,
             }
         }
+
         _ => SweepPath::Helix {
             helix: scene.feature(input)?,
         },
@@ -1016,6 +1031,7 @@ fn mate_pair(input: &mut Unstructured, scene: &Scene) -> Result<MatePair> {
                 PointTarget::Plane(scene.plane(input)?)
             },
         })),
+
         _ => {
             let body = scene.body(input)?;
             MatePair::FaceOnRound(Box::new(FaceOnRound {
@@ -1051,6 +1067,7 @@ fn hole_style(input: &mut Unstructured, scene: &Scene) -> Result<HoleStyle> {
             diameter: scene.distance(input)?,
             angle: scene.turn(input)?,
         },
+
         _ => {
             let mut steps = Vec::new();
 
@@ -1280,6 +1297,7 @@ pub fn datum(input: &mut Unstructured, scene: &Scene) -> Result<Datum> {
                 scene.plane(input)?,
             ]),
             3 => PointBy::Along(curve_station(input, scene)?),
+
             4 => {
                 let body = scene.body(input)?;
                 PointBy::EdgeMiddle {
@@ -1287,6 +1305,7 @@ pub fn datum(input: &mut Unstructured, scene: &Scene) -> Result<Datum> {
                     edge: Box::new(scene.edge(input, body)?),
                 }
             }
+
             5 => {
                 let body = scene.body(input)?;
                 PointBy::FaceCentre {
@@ -1294,6 +1313,7 @@ pub fn datum(input: &mut Unstructured, scene: &Scene) -> Result<Datum> {
                     face: scene.face(input, body)?,
                 }
             }
+
             _ => PointBy::Midway(scene.point(input)?, scene.point(input)?),
         }),
         _ => Datum::Frame(Box::new(DatumFrame {
@@ -1366,6 +1386,7 @@ fn import(input: &mut Unstructured, scene: &Scene) -> Result<Option<FeatureKind>
     if input.arbitrary::<bool>()? {
         imported = imported.from_file(std::path::PathBuf::from("/models").join(source));
     }
+
     if input.arbitrary::<bool>()? {
         imported = imported.placed(placement);
     }
@@ -1407,6 +1428,7 @@ fn measured_item(input: &mut Unstructured, scene: &Scene) -> Result<MeasuredItem
         0 => MeasuredItem::Point(scene.point(input)?),
         1 => MeasuredItem::Axis(scene.axis(input)?),
         2 => MeasuredItem::Plane(scene.plane(input)?),
+
         3 => {
             let body = scene.body(input)?;
             MeasuredItem::Edge {
@@ -1414,6 +1436,7 @@ fn measured_item(input: &mut Unstructured, scene: &Scene) -> Result<MeasuredItem
                 edge: Box::new(scene.edge(input, body)?),
             }
         }
+
         4 => {
             let body = scene.body(input)?;
             MeasuredItem::Face {
@@ -1421,6 +1444,7 @@ fn measured_item(input: &mut Unstructured, scene: &Scene) -> Result<MeasuredItem
                 face: scene.face(input, body)?,
             }
         }
+
         5 => {
             let sketch = scene.sketch(input)?;
             MeasuredItem::Sketch {
@@ -1428,6 +1452,7 @@ fn measured_item(input: &mut Unstructured, scene: &Scene) -> Result<MeasuredItem
                 entity: scene.sketch_entity(input, sketch)?,
             }
         }
+
         _ => MeasuredItem::Body(scene.body(input)?),
     })
 }

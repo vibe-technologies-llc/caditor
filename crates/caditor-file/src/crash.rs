@@ -43,6 +43,7 @@ fn flush_on_termination(panic_flush: PanicFlush, log: Option<Arc<SessionLog>>) {
 
     let mut signals = match Signals::new([SIGTERM, SIGHUP, SIGINT]) {
         Ok(signals) => signals,
+
         Err(error) => {
             log::warn!("unsaved work cannot be flushed when caditor is told to stop: {error}");
             return;
@@ -55,15 +56,19 @@ fn flush_on_termination(panic_flush: PanicFlush, log: Option<Arc<SessionLog>>) {
             if let Some(signal) = signals.forever().next() {
                 log::info!("stopping on signal {signal}");
                 flush_journal(&panic_flush);
+
                 if let Some(log) = &log {
                     log.end();
                 }
+
                 if let Err(error) = emulate_default_handler(signal) {
                     log::error!("could not stop on signal {signal}: {error}");
                 }
+
                 std::process::exit(SIGNAL_EXIT_BASE.saturating_add(signal));
             }
         });
+
     if let Err(error) = spawned {
         log::warn!("unsaved work cannot be flushed when caditor is told to stop: {error}");
     }
@@ -79,6 +84,7 @@ fn flush_on_termination(panic_flush: PanicFlush, log: Option<Arc<SessionLog>>) {
         flush_before_stopping("the console it runs in is closing");
         std::process::exit(CONSOLE_STOP_EXIT);
     };
+
     if let Err(error) = caditor_windows::on_console_close(stopping) {
         log::warn!("unsaved work cannot be flushed when the console closes: {error}");
     }
@@ -87,6 +93,7 @@ fn flush_on_termination(panic_flush: PanicFlush, log: Option<Arc<SessionLog>>) {
 #[cfg(windows)]
 pub fn flush_when_the_session_ends(window: std::num::NonZeroIsize) {
     let ending = || flush_before_stopping("Windows is ending the session");
+
     if let Err(error) = caditor_windows::on_session_end(window, ending) {
         log::warn!("unsaved work cannot be flushed when Windows signs out: {error}");
     }
@@ -95,8 +102,10 @@ pub fn flush_when_the_session_ends(window: std::num::NonZeroIsize) {
 #[cfg(windows)]
 fn flush_before_stopping(reason: &str) {
     log::info!("stopping because {reason}");
+
     if let Some((panic_flush, log)) = STOPPING.get() {
         flush_journal(panic_flush);
+
         if let Some(log) = log {
             log.end();
         }
@@ -107,6 +116,7 @@ fn flush_journal(panic_flush: &PanicFlush) {
     let flusher = panic_flush
         .try_lock_for(FLUSH_TIMEOUT)
         .and_then(|flusher| flusher.clone());
+
     if let Some(flusher) = flusher
         && !flusher.flush(FLUSH_TIMEOUT)
     {

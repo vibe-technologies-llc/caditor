@@ -330,19 +330,24 @@ impl HoleFit {
             Self::Close => {
                 "A clearance hole the screw passes through with little play (ISO 273 fine)"
             }
+
             Self::Normal => "A clearance hole the screw passes through (ISO 273 medium)",
+
             Self::Loose => {
                 "A clearance hole with room to line parts up (ISO 273 coarse), forgiving of a \
                  print that comes out small"
             }
+
             Self::Tapped => {
                 "A hole of the tap drill size, threaded afterwards with a tap or by a \
                  self-tapping screw"
             }
+
             Self::TappedFine(_) => {
                 "A hole of the tap drill size for a fine pitch thread (ISO 261), threaded \
                  afterwards with a fine tap"
             }
+
             Self::HeatSetInsert => {
                 "A hole for a threaded heat-set insert pressed in with a soldering iron, sized \
                  for the common standard brass inserts"
@@ -379,6 +384,7 @@ impl HoleStandard {
             HoleFit::Normal => normal,
             HoleFit::Loose => loose,
             HoleFit::Tapped => table.tap_drill,
+
             HoleFit::TappedFine(pitch) => {
                 let fine = self
                     .size
@@ -388,6 +394,7 @@ impl HoleStandard {
                     .unwrap_or(self.size.fine_pitch());
                 micrometres(table.major - fine)
             }
+
             HoleFit::HeatSetInsert => table.insert.map_or(normal, |insert| insert.hole),
         }
     }
@@ -427,6 +434,7 @@ impl HoleStandard {
         if let Some(thread) = self.thread() {
             return format!("{thread} tapped");
         }
+
         if self.fit == HoleFit::HeatSetInsert {
             return format!("{} heat-set insert", self.size.name());
         }

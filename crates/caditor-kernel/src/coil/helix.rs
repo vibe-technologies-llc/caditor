@@ -299,30 +299,38 @@ fn checked(spec: &HelixSpec) -> Result<f64, HelixError> {
     if !spec.values().into_iter().all(f64::is_finite) {
         return Err(HelixError::NonFinite);
     }
+
     if spec.radius <= LINEAR_RESOLUTION {
         return Err(HelixError::NoRadius);
     }
+
     if spec.pitch <= LINEAR_RESOLUTION {
         return Err(HelixError::NoPitch);
     }
+
     if spec
         .final_pitch
         .is_some_and(|last| last <= LINEAR_RESOLUTION)
     {
         return Err(HelixError::NoPitch);
     }
+
     if spec.turns < LEAST_COIL_TURNS {
         return Err(HelixError::TooFewTurns { turns: spec.turns });
     }
+
     if spec.turns > MAX_COIL_TURNS {
         return Err(HelixError::TooManyTurns { turns: spec.turns });
     }
+
     if spec.taper.abs() >= MAX_COIL_TAPER_DEGREES.to_radians() {
         return Err(HelixError::TaperTooSteep);
     }
+
     if let Some(ends) = spec.ends {
         checked_ends(&ends, spec)?;
     }
+
     checked_table_of(spec)?;
 
     let reach = spec.radius.max(spec.end_radius())
@@ -332,6 +340,7 @@ fn checked(spec: &HelixSpec) -> Result<f64, HelixError> {
     if reach > MAX_SIZE {
         return Err(HelixError::TooLarge);
     }
+
     if spec.end_radius() <= AXIS_CLEARANCE {
         return Err(HelixError::ReachesAxis);
     }
@@ -346,6 +355,7 @@ fn checked_table_of(spec: &HelixSpec) -> Result<(), HelixError> {
     if spec.table.is_empty() {
         return Ok(());
     }
+
     if spec.final_pitch.is_some() {
         return Err(HelixError::TableWithOther {
             other: "a final pitch",
@@ -374,9 +384,11 @@ fn checked_ends(ends: &HelixEnds, spec: &HelixSpec) -> Result<(), HelixError> {
     if ends.pitch <= LINEAR_RESOLUTION {
         return Err(HelixError::NoPitch);
     }
+
     if ends.turns < 0.0 || (ends.turns > 0.0 && ends.turns < LEAST_COIL_TURNS) {
         return Err(HelixError::EndTurns { turns: ends.turns });
     }
+
     if ends.change < LEAST_COIL_TURNS {
         return Err(HelixError::EndChange { turns: ends.change });
     }

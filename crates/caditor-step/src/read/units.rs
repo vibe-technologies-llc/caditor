@@ -67,6 +67,7 @@ fn assigned_units(graph: &Graph<'_>, context: Entity<'_>) -> Units {
                 units.length = scale;
                 units.named = true;
             }
+
             Measure::Angle(scale) => units.angle = scale,
             Measure::Other => {}
         }
@@ -113,6 +114,7 @@ fn measure(graph: &Graph<'_>, unit: Entity<'_>, depth: usize) -> Measure {
     if depth > MAX_UNIT_DEPTH {
         return Measure::Other;
     }
+
     if let Some(si) = unit.find("SI_UNIT") {
         let count = unit
             .instance
@@ -134,6 +136,7 @@ fn measure(graph: &Graph<'_>, unit: Entity<'_>, depth: usize) -> Measure {
             _ => Measure::Other,
         };
     }
+
     if let Some(converted) = unit.find("CONVERSION_BASED_UNIT") {
         let Some(factor) = converted
             .reference(1)
@@ -169,6 +172,7 @@ fn measure(graph: &Graph<'_>, unit: Entity<'_>, depth: usize) -> Measure {
             Measure::Length(scale) | Measure::Angle(scale) if !usable_factor(scale) => {
                 Measure::Other
             }
+
             usable => usable,
         };
     }
@@ -242,6 +246,7 @@ mod tests {
 
         assert!(usable.named);
         assert!((usable.length - 25.4).abs() < 1e-12, "{usable:?}");
+
         for units in unusable {
             assert!(!units.named, "{units:?}");
             assert_eq!(units.length, 1.0);

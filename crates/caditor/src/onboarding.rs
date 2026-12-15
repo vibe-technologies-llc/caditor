@@ -230,9 +230,11 @@ pub fn applicable(situation: &Situation<'_>) -> Vec<Hint> {
         if can_sweep && !has_body {
             hints.push(Hint::Sweep);
         }
+
         if has_body {
             hints.push(Hint::Navigate);
         }
+
         if document.features().len() > 0 {
             hints.push(Hint::Palette);
         }
@@ -339,10 +341,12 @@ pub fn welcome(ctx: &egui::Context, keymap: &Keymap, recent: &[PathBuf]) -> Opti
                     ui.add_space(SPACE_M);
                     choice = recent_files(ui, recent);
                 }
+
                 ui.add_space(SPACE_M);
                 ui.label(widgets::section_title(
                     "Open a sample to see how a model is built",
                 ));
+
                 for sample in Sample::ALL {
                     if sample_card(ui, sample) {
                         choice = Some(WelcomeChoice::Sample(sample));
@@ -376,6 +380,7 @@ pub fn welcome(ctx: &egui::Context, keymap: &Keymap, recent: &[PathBuf]) -> Opti
                     icons::command(Command::Open),
                     &Command::Open.title(),
                 );
+
                 if ui
                     .add(open)
                     .on_hover_text("Choose a model file to open")
@@ -403,6 +408,7 @@ fn recent_files(ui: &mut Ui, recent: &[PathBuf]) -> Option<WelcomeChoice> {
                 icons::command(Command::ClearRecent),
                 &Command::ClearRecent.title(),
             );
+
             if ui
                 .add(clear)
                 .on_hover_text("Forget these files; the files themselves stay where they are")
@@ -517,6 +523,7 @@ fn sample_card(ui: &mut Ui, sample: Sample) -> bool {
             StrokeKind::Inside,
         );
     }
+
     if response.has_focus() {
         widgets::paint_focus_ring(ui, response.rect);
     }

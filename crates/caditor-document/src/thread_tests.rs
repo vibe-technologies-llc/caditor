@@ -155,6 +155,7 @@ fn a_depth_runs_from_the_chosen_end_and_stops_at_the_face_s_end() {
     if let FeatureKind::Thread(thread) = &mut longer {
         thread.length = ThreadLength::Depth(document.parse("50 mm").unwrap());
     }
+
     document
         .apply(Transaction::single(
             "Edit",
@@ -296,6 +297,7 @@ fn a_tapped_hole_threads_its_bore_from_the_mouth_and_a_clearance_hole_does_not()
             fit: HoleFit::Normal,
         });
     }
+
     pair.document
         .apply(Transaction::single(
             "Edit",
@@ -429,6 +431,7 @@ pub(crate) fn set_hole(pair: &mut Pair, hole: FeatureId, change: impl FnOnce(&mu
     if let FeatureKind::Hole(hole) = &mut kind {
         change(hole);
     }
+
     pair.document
         .apply(Transaction::single(
             "Edit",

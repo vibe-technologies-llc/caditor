@@ -89,6 +89,7 @@ fn a_typed_distance_offsets_both_ways_with_flat_ends_chosen_from_the_palette() {
         .filter_map(|line| drawn.line_endpoints(line))
         .flat_map(|(start, end)| [start, end])
         .collect();
+
     for corner in [
         Point2::new(0.0, 3.0),
         Point2::new(30.0, 3.0),

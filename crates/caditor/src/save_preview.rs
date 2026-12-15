@@ -42,6 +42,7 @@ impl SavePreviews {
 
     pub fn request(&mut self, revision: u64, has_bodies: bool) -> Option<PreviewSlot> {
         self.waiting = None;
+
         if !self.enabled || !has_bodies {
             return None;
         }
@@ -66,6 +67,7 @@ impl SavePreviews {
         match rows {
             Ok(rows) => finish(drawing, rows),
             Err(ImageError::Busy) => self.waiting = Some(Waiting { revision, drawing }),
+
             Err(error) => {
                 log::info!("the model is saved without a picture: {error}");
                 drawing.decline();
@@ -87,12 +89,14 @@ pub fn finish(drawing: PreviewDrawing, rows: ReadPixels) {
                 .unwrap_or(Err(PreviewFailure::Panicked));
             match kept {
                 Ok(preview) => drawing.fill(preview),
+
                 Err(error) => {
                     log::info!("the model is saved without a picture: {error}");
                     drawing.decline();
                 }
             }
         });
+
     if let Err(error) = spawned {
         log::warn!("the model is saved without a picture, no thread could start: {error}");
     }

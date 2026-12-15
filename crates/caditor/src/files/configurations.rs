@@ -66,6 +66,7 @@ impl Files {
             model.set_notice(Notice::warning(format!("{NO_CONFIGURATIONS}.")));
             return;
         }
+
         self.pick(Purpose::ExportConfigurations, model);
     }
 
@@ -148,7 +149,9 @@ impl Files {
                 )));
                 return;
             }
+
             Ok(file) => file,
+
             Err(error) => {
                 model.set_notice(Notice::failure(format!(
                     "Could not import configurations from “{name}”: {error}."
@@ -166,6 +169,7 @@ impl Files {
                     plan,
                 });
             }
+
             Err(error) => model.set_notice(Notice::failure(error.to_string())),
         }
     }
@@ -180,16 +184,19 @@ impl Files {
         };
         match command {
             ConfigurationFileCommand::Cancel => self.configuration_import = None,
+
             ConfigurationFileCommand::Replace(replace) => {
                 draft.replace = replace;
                 match plan(model, &draft.path, &draft.file, replace) {
                     Ok(plan) => draft.plan = plan,
+
                     Err(error) => {
                         self.configuration_import = None;
                         model.set_notice(Notice::failure(error.to_string()));
                     }
                 }
             }
+
             ConfigurationFileCommand::Apply => {
                 let Some(draft) = self.configuration_import.take() else {
                     return;
@@ -205,8 +212,10 @@ impl Files {
                         if let Some(transaction) = plan.transaction {
                             model.perform(Action::Apply(transaction));
                         }
+
                         model.set_notice(notice);
                     }
+
                     Err(error) => model.set_notice(Notice::failure(error.to_string())),
                 }
             }
@@ -259,30 +268,36 @@ fn summary(plan: &ConfigurationImport) -> Notice {
             count(added, "configuration", "configurations")
         ));
     }
+
     if changed > 0 {
         parts.push(format!("changed {changed}"));
     }
+
     if configured > 0 && plan.transaction.is_some() {
         parts.push(format!(
             "configured {}",
             count(configured, "more value", "more values")
         ));
     }
+
     if kept > 0 {
         parts.push(format!("kept the model's values for {kept}"));
     }
+
     if refused > 0 {
         parts.push(format!(
             "left out {} that could not be read",
             count(refused, "row", "rows")
         ));
     }
+
     if skipped > 0 {
         parts.push(format!(
             "left out {} the model has no match for",
             count(skipped, "column", "columns")
         ));
     }
+
     if parts.is_empty() {
         return Notice::success(
             "The configurations in the file match the model's, so nothing changed.",
@@ -346,12 +361,14 @@ fn row_detail(row: &ImportRowPlan) -> String {
         RowOutcome::Added { values: 0 } => "with the model's current values".to_owned(),
         RowOutcome::Added { values } => count(*values, "value set", "values set"),
         RowOutcome::Changed { changes } => changes_text(changes),
+
         RowOutcome::Kept { changes } => {
             format!(
                 "keeps the model's own; the file says {}",
                 changes_text(changes)
             )
         }
+
         RowOutcome::Unchanged => "nothing differs".to_owned(),
         RowOutcome::Refused(reason) => capitalised(reason.to_string()),
     }
@@ -385,6 +402,7 @@ pub fn dialog(ctx: &egui::Context, draft: &ConfigurationImportDraft) -> Option<F
                 count(plan.rows.len(), "row", "rows"),
                 count(plan.columns.len(), "column", "columns")
             ));
+
             if conflicts > 0 {
                 widgets::callout(ui, Tone::Warning, |ui| {
                     ui.label(format!(
@@ -393,6 +411,7 @@ pub fn dialog(ctx: &egui::Context, draft: &ConfigurationImportDraft) -> Option<F
                     ));
                 });
             }
+
             if skipped > 0 {
                 widgets::callout(ui, Tone::Error, |ui| {
                     ui.label(format!(
@@ -402,6 +421,7 @@ pub fn dialog(ctx: &egui::Context, draft: &ConfigurationImportDraft) -> Option<F
                     ));
                 });
             }
+
             if refused > 0 {
                 widgets::callout(ui, Tone::Error, |ui| {
                     ui.label(format!(
@@ -419,6 +439,7 @@ pub fn dialog(ctx: &egui::Context, draft: &ConfigurationImportDraft) -> Option<F
             if toggle.changed() {
                 command = Some(ConfigurationFileCommand::Replace(replace));
             }
+
             ui.add_space(SPACE_S);
             widgets::card(ui, |ui| {
                 widgets::DialogBody::default()
@@ -466,6 +487,7 @@ pub fn dialog(ctx: &egui::Context, draft: &ConfigurationImportDraft) -> Option<F
                 if response.clicked() {
                     command = Some(ConfigurationFileCommand::Apply);
                 }
+
                 if ui.add(widgets::button("Cancel")).clicked() {
                     command = Some(ConfigurationFileCommand::Cancel);
                 }

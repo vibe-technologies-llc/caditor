@@ -52,6 +52,7 @@ fn inner_faces(solid: &Solid, cluster: &Cluster<'_>, around: &[FaceId]) -> BTree
                     .is_some_and(|(start, _)| cluster.members.contains(&start))
         });
         let one_loop = solid.face(face).is_some_and(|face| face.loops().len() == 1);
+
         if within && one_loop {
             inner.insert(face);
         }
@@ -79,6 +80,7 @@ impl Around {
 
                 ends.push((solid.coedge(*coedge)?.edge(), start, end));
             }
+
             for (index, (arriving, _, end)) in ends.iter().enumerate() {
                 if !cluster.members.contains(end) || cluster.vanishing.contains(arriving) {
                     continue;
@@ -87,6 +89,7 @@ impl Around {
                 let (departing, start, _) = (1..=count)
                     .filter_map(|step| ends.get((index + step) % count))
                     .find(|(edge, _, _)| !cluster.vanishing.contains(edge))?;
+
                 if !cluster.members.contains(start)
                     || leaving
                         .insert((*arriving, *end), (face_loop.face(), (*departing, *start)))
@@ -106,10 +109,12 @@ impl Around {
 
             cycle.push((*face, *departing));
             arriving = *departing;
+
             if arriving == *first || cycle.len() > leaving.len() {
                 break;
             }
         }
+
         if arriving != *first || cycle.len() != leaving.len() {
             return None;
         }
@@ -140,6 +145,7 @@ impl Around {
         if inner.len() > 1 {
             return None;
         }
+
         around.inner = inner.first().copied();
         Some(around)
     }
@@ -169,6 +175,7 @@ impl Around {
                 index.checked_rem(self.count())?
             };
         }
+
         normal.sort_unstable();
         Some(normal)
     }
@@ -243,6 +250,7 @@ impl Shape {
         match self {
             Self::Convex => others.values().all(|residual| inside(*residual)),
             Self::Concave => others.values().all(|residual| outside(*residual)),
+
             Self::ConvexButFold(fold) => {
                 let folded = |index: &usize| fold.contains(index);
                 let rest = others
@@ -261,6 +269,7 @@ impl Shape {
                 };
                 rest && exposed
             }
+
             Self::Mixed(_) => false,
         }
     }
@@ -294,12 +303,14 @@ impl Candidate {
 
         for a in 0..count {
             let spoke = inner.then_some(INNER);
+
             for b in (a + 2..count).chain(spoke) {
                 if a == 0 && b == count - 1 {
                     continue;
                 }
 
                 let triangles: Vec<usize> = self.holding(a, b).collect();
+
                 if let [first, second] = triangles.as_slice() {
                     diagonals.push((a, b, *first, *second));
                 }
@@ -338,6 +349,7 @@ impl Corners<'_> {
         if faces.len() != triangle.len() {
             return None;
         }
+
         if let Shape::Mixed(arrangement) = self.shape {
             return arrangement.vertex(self.offsets, &faces, self.start);
         }
@@ -413,6 +425,7 @@ impl Search<'_, '_> {
         if let Some(known) = self.fans.get(&triangle) {
             return *known;
         }
+
         interrupt::check().ok()?;
 
         let [first, apex, last] = triangle;
@@ -453,10 +466,12 @@ impl Search<'_, '_> {
             };
 
             let merges = inside + usize::from(join == Join::Merged);
+
             if best.is_none_or(|known| merges < known.merges) {
                 best = Some(Under { apex, merges });
             }
         }
+
         self.unders.insert((first, last, above), best);
         best
     }
@@ -509,6 +524,7 @@ impl Search<'_, '_> {
         if let Some(known) = memo.get(&(before, at)) {
             return *known;
         }
+
         interrupt::check().ok()?;
 
         let count = self.corners.around.count();
@@ -519,6 +535,7 @@ impl Search<'_, '_> {
             if next == end && before == start {
                 continue;
             }
+
             if self.corners.point(&[at, next, INNER]).is_none() {
                 continue;
             }
@@ -540,10 +557,12 @@ impl Search<'_, '_> {
             };
 
             let merges = pocket + turn + rest;
+
             if best.is_none_or(|(known, _)| merges < known) {
                 best = Some((merges, next));
             }
         }
+
         memo.insert((before, at), best);
         best
     }
@@ -581,6 +600,7 @@ impl Search<'_, '_> {
                     chain.push(next);
                     (before, at) = (at, next);
                 }
+
                 best = Some((merges, chain));
             }
         }
@@ -639,6 +659,7 @@ impl Search<'_, '_> {
             let Some(merges) = self.fan([0, apex, last]) else {
                 continue;
             };
+
             if best.is_none_or(|known| merges < known.merges) {
                 best = Some(Under { apex, merges });
             }
@@ -705,9 +726,11 @@ pub(super) fn stranded(offsets: &Offsets<'_>, cluster: &Cluster<'_>) -> BTreeSet
             if interrupt::check().is_err() {
                 return BTreeSet::new();
             }
+
             for second in first + 1..count {
                 for third in second + 1..count {
                     let triangle = [first, second, third];
+
                     if corners.point(&triangle).is_some() {
                         reached.extend(triangle.iter().filter_map(|index| around.face(*index)));
                     }
@@ -715,6 +738,7 @@ pub(super) fn stranded(offsets: &Offsets<'_>, cluster: &Cluster<'_>) -> BTreeSet
             }
         }
     }
+
     if !read {
         return BTreeSet::new();
     }
@@ -753,6 +777,7 @@ fn triangulated(
         Shape::Mixed(arrangement) if !inner && arrangement.repeats_a_plane() => {
             glued::candidate(offsets, around, shape, arrangement, start)
         }
+
         _ if inner => search.star(count),
         _ => search.fewest_merges(count),
     }
@@ -783,8 +808,10 @@ pub(super) fn split_vertex(
         let (Some(from), Some(to)) = (chosen.points.get(first), chosen.points.get(second)) else {
             return None;
         };
+
         if coincide(*from, *to) {
             let (keep, other) = (*merged.get(first)?, *merged.get(second)?);
+
             for slot in &mut merged {
                 if *slot == other {
                     *slot = keep;
@@ -799,6 +826,7 @@ pub(super) fn split_vertex(
     for keep in &merged {
         let vertex = match placed.get(keep) {
             Some(vertex) => *vertex,
+
             None => {
                 let vertex = plan.vertex(*chosen.points.get(*keep)?);
 
@@ -815,6 +843,7 @@ pub(super) fn split_vertex(
 
     for (index, spokes) in around.spokes.iter().enumerate() {
         let corner = *corners.get(side(index)?)?;
+
         for spoke in spokes {
             ends.insert(*spoke, corner);
         }
@@ -850,6 +879,7 @@ pub(super) fn split_vertex(
             Some([one, other]) if one == other => {
                 slits.insert(edge);
             }
+
             Some(pair) => seams.push(pair),
             None => {}
         }
@@ -881,10 +911,12 @@ pub(super) fn split_vertex(
 
                 coedges.push(PlanCoedge::new(*edge, sense));
             }
+
             triangle = chosen
                 .holding(corner, next_corner)
                 .find(|index| *index != triangle)?;
             came_from = next_corner;
+
             if until.is_none() && triangle == from.0 {
                 return Some(coedges);
             }
@@ -922,6 +954,7 @@ pub(super) fn split_vertex(
             let coedges = walk(INNER, (first, came_from), None)?;
             Some((face, coedges))
         }
+
         None => None,
     };
     Some(Split {

@@ -32,6 +32,7 @@ pub(super) fn split(
         .filter(|operand| input.traces(*operand))
     {
         let solid = input.solid(operand);
+
         for (id, face) in solid.faces() {
             interrupt::check()?;
 
@@ -106,6 +107,7 @@ fn split_face(
         if bridges.is_empty() {
             break traced;
         }
+
         cuts.retain(|piece| !bridges.contains(piece));
     };
 
@@ -135,6 +137,7 @@ fn bridges(surface: &Surface, loops: &[TracedLoop], cuts: &BTreeSet<usize>) -> B
                     && continues(surface, coedge.pcurve.end(), other.pcurve.start())
                     && continues(surface, other.pcurve.end(), coedge.pcurve.start())
             });
+
             if walked_back && cuts.contains(&piece) {
                 found.insert(piece);
             }
@@ -272,6 +275,7 @@ fn carried_loop(
             pcurve,
         });
     }
+
     snap_ends(arrangement, surface, &mut coedges);
 
     let count = coedges.len();
@@ -321,6 +325,7 @@ fn boundary(
             if !coedge.sense().is_same() {
                 pieces.reverse();
             }
+
             for piece in pieces {
                 let data = arrangement.piece(piece).ok_or_else(BooleanError::split)?;
                 let start = if coedge.sense().is_same() {
@@ -337,6 +342,7 @@ fn boundary(
                 ));
             }
         }
+
         loops.push(members);
     }
 
@@ -374,6 +380,7 @@ fn prune_dangling<'a>(
     }
 
     let mut pending: Vec<usize> = cuts.iter().copied().collect();
+
     while let Some(piece) = pending.pop() {
         if !cuts.contains(&piece) {
             continue;
@@ -392,7 +399,9 @@ fn prune_dangling<'a>(
         if !dangling {
             continue;
         }
+
         cuts.remove(&piece);
+
         for vertex in ends {
             if let Some(around) = incidence.get_mut(&vertex) {
                 around.remove(&piece);

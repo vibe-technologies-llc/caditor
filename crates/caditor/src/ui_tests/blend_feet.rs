@@ -32,6 +32,7 @@ fn l_shaped_body(harness: &mut Harness) -> FeatureId {
     for (index, corner) in corners.iter().enumerate() {
         sketch.add_line(*corner, corners[(index + 1) % corners.len()]);
     }
+
     harness.add_sketch(sketch);
     harness.select([]);
     harness.click_tool("Extrude");
@@ -475,6 +476,7 @@ fn an_angled_chamfer_measured_on_a_round_face_turns_its_arrow_about_the_foot_on_
     run_from_palette(&mut harness, "Chamfer by a distance and an angle");
     harness.settle();
     settled_view(&mut harness);
+
     if foot_of(&harness, Measured::BlendSize).y <= 1e-3 {
         harness.click("Measure from the other face");
         harness.settle();

@@ -291,9 +291,11 @@ impl Solid {
         for edge in &self.edges {
             edge.curve.shared_buffers(found);
         }
+
         for coedge in &self.coedges {
             coedge.pcurve.shared_buffers(found);
         }
+
         for face in &self.faces {
             face.surface.shared_buffers(found);
         }
@@ -405,15 +407,18 @@ impl Solid {
                     .into_iter()
                     .map(|point| surface.project(point, None))
                     .collect(),
+
                 Surface::Revolution(_) | Surface::BSpline(_) => {
                     hulls.push(patch_bounds(surface, uv_box));
                     Vec::new()
                 }
+
                 Surface::Plane(_)
                 | Surface::Cylinder(_)
                 | Surface::Cone(_)
                 | Surface::Extrusion(_) => Vec::new(),
             };
+
             for uv in extremes {
                 if matches!(
                     classifier.point_in_face(id, uv),
@@ -687,6 +692,7 @@ impl Solid {
                 .append(lump)
                 .ok_or(ValidationError::TooManyEntities)?;
         }
+
         joined.validate()?;
         Ok(joined)
     }
@@ -718,6 +724,7 @@ impl Solid {
                 ..found
             });
         }
+
         for found in lump.coedges {
             self.coedges.push(Coedge {
                 edge: edge(found.edge)?,
@@ -725,6 +732,7 @@ impl Solid {
                 ..found
             });
         }
+
         for found in lump.loops {
             self.loops.push(Loop {
                 face: face(found.face)?,
@@ -735,6 +743,7 @@ impl Solid {
                     .collect::<Option<_>>()?,
             });
         }
+
         for found in lump.faces {
             self.faces.push(Face {
                 loops: found
@@ -746,6 +755,7 @@ impl Solid {
                 ..found
             });
         }
+
         for found in lump.shells {
             self.shells.push(Shell {
                 faces: found
@@ -755,6 +765,7 @@ impl Solid {
                     .collect::<Option<_>>()?,
             });
         }
+
         self.vertices.extend(lump.vertices);
         Some(())
     }
@@ -902,6 +913,7 @@ impl Solid {
         for (index, name) in names.iter().enumerate() {
             groups.entry(*name).or_default().push(index);
         }
+
         for members in groups.values().filter(|members| members.len() > 1) {
             let mut named: Vec<(usize, EdgeName, Point3)> = members
                 .iter()
@@ -928,9 +940,11 @@ impl Solid {
             for (_, name, _) in &named {
                 *counts.entry(*name).or_default() += 1;
             }
+
             named.sort_by_key(|(_, _, midpoint)| occurrence_order(*midpoint));
 
             let mut occurrences: BTreeMap<EdgeName, u32> = BTreeMap::new();
+
             for (index, name, _) in named {
                 let unique = if counts.get(&name).copied().unwrap_or(0) > 1 {
                     let occurrence = occurrences.entry(name).or_insert(0);
@@ -941,6 +955,7 @@ impl Solid {
                 } else {
                     name
                 };
+
                 if let Some(slot) = names.get_mut(index) {
                     *slot = unique;
                 }
@@ -1031,6 +1046,7 @@ fn torus_extremes(torus: &Torus) -> Vec<Point3> {
                 })
                 .collect(),
         };
+
         for radial in rings {
             for side in [direction, -direction] {
                 extremes.push(center + radial * major + side * minor);

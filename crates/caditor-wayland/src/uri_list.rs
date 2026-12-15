@@ -32,6 +32,7 @@ fn file_path(uri: &[u8], local_host: &[u8]) -> Option<PathBuf> {
                 || host.eq_ignore_ascii_case(local_host);
             local.then_some(path)?
         }
+
         None => rest.starts_with(b"/").then_some(rest)?,
     };
     let decoded = percent_decoded(path);
@@ -56,6 +57,7 @@ fn percent_decoded(text: &[u8]) -> Vec<u8> {
                 decoded.push((high << 4) | low);
                 rest = remaining;
             }
+
             _ => {
                 decoded.push(byte);
                 rest = after;

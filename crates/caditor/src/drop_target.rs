@@ -67,6 +67,7 @@ pub fn verdict(paths: &[PathBuf], situation: Situation) -> Verdict {
     if paths.is_empty() {
         return Verdict::info("Drop to open or import", ANYTHING);
     }
+
     if situation.blocked {
         return Verdict::warning("Not now", BLOCKED);
     }

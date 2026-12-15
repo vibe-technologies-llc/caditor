@@ -113,6 +113,7 @@ impl DiskWatch {
         if self.dismissed.as_ref() == Some(&change) || self.shown.as_ref() == Some(&change) {
             return;
         }
+
         self.dismissed = None;
         self.shown = Some(change);
     }
@@ -161,6 +162,7 @@ impl DiskWatch {
             self.shown = None;
             self.asking = false;
         }
+
         if self.dismissed.as_ref().is_some_and(|change| !about(change)) {
             self.dismissed = None;
         }

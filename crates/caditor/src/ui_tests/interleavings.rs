@@ -102,24 +102,30 @@ fn play(seed: u64) -> bool {
         changed_while_held |= held && matches!(step, Step::Undo | Step::Redo);
         match step {
             Step::Width(index) => harness.edit_width(WIDTHS[index]),
+
             Step::Plate => {
                 extruded_plate(&mut harness);
                 plate = true;
             }
+
             Step::Peg => {
                 add_peg(&mut harness);
                 peg = true;
             }
+
             Step::Undo => undo(&mut harness),
             Step::Redo => redo(&mut harness),
+
             Step::Hold => {
                 harness.model.hold_evaluations(true);
                 held = true;
             }
+
             Step::Release => {
                 harness.model.hold_evaluations(false);
                 held = false;
             }
+
             Step::Frames => {
                 for _ in 0..FRAMES_LET_THROUGH {
                     harness.frame();
@@ -141,6 +147,7 @@ fn play_share(share: u64) {
         let seed = share * CASES_PER_TEST + case;
         match std::panic::catch_unwind(|| play(seed)) {
             Ok(changed_while_held) => interleaved += usize::from(changed_while_held),
+
             Err(failure) => {
                 eprintln!("the interleaving of seed {seed} failed");
                 std::panic::resume_unwind(failure);

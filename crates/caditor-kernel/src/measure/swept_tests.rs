@@ -135,10 +135,12 @@ fn face_flux(face: &Face) -> f64 {
         Surface::BSpline(spline) => over_cells(spline, 1, |at| {
             (at.point - Point3::ZERO).dot(at.du.cross(at.dv))
         }),
+
         Surface::Plane(plane) => {
             let frame = plane.frame();
             (frame.origin() - Point3::ZERO).dot(frame.normal()) * SECTION_AREA
         }
+
         other => panic!("a pipe face on {other:?}"),
     };
     flux * face.sense().sign()

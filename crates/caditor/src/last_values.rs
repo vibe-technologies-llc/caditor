@@ -122,9 +122,11 @@ impl Remembered {
     fn dimension(self) -> Option<Dimension> {
         match self {
             Self::ChamferForm | Self::RevolveTurn => None,
+
             Self::ChamferAngle | Self::RevolveAngle | Self::DraftAngle | Self::CircularAngle => {
                 Some(Dimension::ANGLE)
             }
+
             Self::LinearCount | Self::CircularCount => Some(Dimension::NONE),
             Self::FilletSize
             | Self::ChamferSize
@@ -259,10 +261,12 @@ impl Starts {
             let accepted = parameters
                 .evaluate_expression(&expression)
                 .is_ok_and(|quantity| sign.accepts(quantity.value));
+
             if accepted {
                 starts.expressions.insert(*slot, expression);
             }
         }
+
         if starts.form(Remembered::RevolveTurn) == Some(FORM_FULL_TURN) {
             starts.expressions.remove(&Remembered::RevolveAngle);
         }
@@ -324,6 +328,7 @@ fn held(kind: &FeatureKind) -> Vec<(Remembered, Held)> {
             BlendKind::Fillet => value(Remembered::FilletSize, &blend.size),
             BlendKind::Chamfer => value(Remembered::ChamferSize, &blend.size),
         }
+
         if blend.kind == BlendKind::Chamfer {
             let (form, extra) = match &blend.form {
                 ChamferForm::Equal => (FORM_EQUAL, None),
@@ -331,12 +336,14 @@ fn held(kind: &FeatureKind) -> Vec<(Remembered, Held)> {
                     FORM_TWO_DISTANCES,
                     Some((Remembered::ChamferSecond, second)),
                 ),
+
                 ChamferForm::DistanceAngle { angle } => {
                     (FORM_DISTANCE_ANGLE, Some((Remembered::ChamferAngle, angle)))
                 }
             };
 
             held.push((Remembered::ChamferForm, Held::Form(form)));
+
             if let Some((slot, expression)) = extra {
                 held.push((slot, Held::Value(expression.clone())));
             }
@@ -345,6 +352,7 @@ fn held(kind: &FeatureKind) -> Vec<(Remembered, Held)> {
         value(Remembered::ShellThickness, &shell.thickness);
     } else if let Some(hole) = kind.hole() {
         value(Remembered::HoleDiameter, &hole.diameter);
+
         if let HoleDepth::Blind(depth) = &hole.depth {
             value(Remembered::HoleDepth, depth);
         }
@@ -359,14 +367,17 @@ fn held(kind: &FeatureKind) -> Vec<(Remembered, Held)> {
                     value(Remembered::ExtrudeDistance, distance);
                 }
             }
+
             SolidFeature::Revolve(revolve) => match &revolve.extent {
                 RevolveExtent::OneSide { angle, .. } => {
                     value(Remembered::RevolveAngle, angle);
                     held.push((Remembered::RevolveTurn, Held::Form(FORM_PARTIAL_TURN)));
                 }
+
                 RevolveExtent::Full => {
                     held.push((Remembered::RevolveTurn, Held::Form(FORM_FULL_TURN)));
                 }
+
                 RevolveExtent::Symmetric { .. }
                 | RevolveExtent::TwoSides { .. }
                 | RevolveExtent::UpTo { .. }
@@ -376,6 +387,7 @@ fn held(kind: &FeatureKind) -> Vec<(Remembered, Held)> {
             },
             SolidFeature::Sweep(_) => {}
         }
+
         if let Some(wall) = solid.wall() {
             held.push((
                 Remembered::WallThickness,
@@ -399,14 +411,17 @@ fn held(kind: &FeatureKind) -> Vec<(Remembered, Held)> {
         match &pattern.kind {
             PatternKind::Linear { first, .. } => {
                 value(Remembered::LinearCount, &first.count);
+
                 if first.measured == LinearSpacing::BetweenCopies {
                     value(Remembered::LinearSpacing, &first.spacing);
                 }
             }
+
             PatternKind::Circular(circular) => {
                 value(Remembered::CircularCount, &circular.count);
                 value(Remembered::CircularAngle, &circular.angle);
             }
+
             PatternKind::Curve(_) | PatternKind::Points(_) => {}
         }
     }
@@ -429,10 +444,12 @@ pub fn changes(document: &Document, transaction: &Transaction) -> Vec<Change> {
         let Some(before) = document.feature(*id).map(|feature| held(&feature.kind)) else {
             continue;
         };
+
         for (slot, now) in held(kind) {
             let unchanged = before
                 .iter()
                 .any(|(earlier, was)| *earlier == slot && *was == now);
+
             if !unchanged {
                 changes.push(Change { slot, held: now });
             }

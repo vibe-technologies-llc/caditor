@@ -126,6 +126,7 @@ fn value_row(ui: &mut Ui, model: &Model, value: &Value<'_>, expression: &Express
     };
 
     ui.end_row();
+
     if let Some(error) = field.error {
         widgets::error_row(ui, &error);
     } else if let Some(problem) = problem {
@@ -153,6 +154,7 @@ fn base_rows(ui: &mut Ui, context: &SectionContext<'_>, cut: &mut Cut) -> bool {
         cut.base = Pickable::Plane(*plane);
         changed = true;
     }
+
     ui.end_row();
 
     widgets::caption(ui, PLANE);
@@ -173,6 +175,7 @@ fn base_rows(ui: &mut Ui, context: &SectionContext<'_>, cut: &mut Cut) -> bool {
         cut.base = base;
         changed = true;
     }
+
     ui.end_row();
 
     ui.label("");
@@ -194,6 +197,7 @@ fn base_rows(ui: &mut Ui, context: &SectionContext<'_>, cut: &mut Cut) -> bool {
         cut.base = base;
         changed = true;
     }
+
     ui.end_row();
     changed
 }
@@ -231,17 +235,22 @@ fn cut_rows(ui: &mut Ui, context: &SectionContext<'_>, cut: &mut Cut) -> bool {
 
         match value_row(ui, model, &value, stored) {
             Edited::Untouched => {}
+
             Edited::Committed(parsed) => {
                 *stored = parsed;
+
                 if drafting_this {
                     cut.draft = None;
                 }
+
                 changed = true;
             }
+
             Edited::Drafted(parsed) => {
                 cut.draft = Some((which, parsed));
                 changed = true;
             }
+
             Edited::Left => {
                 if drafting_this {
                     cut.draft = None;
@@ -249,12 +258,15 @@ fn cut_rows(ui: &mut Ui, context: &SectionContext<'_>, cut: &mut Cut) -> bool {
             }
         }
     }
+
     if let Some(flipped) = feature_fields::reverse_row(ui, FLIP, cut.flipped) {
         if flipped != cut.flipped {
             cut.flip();
         }
+
         changed = true;
     }
+
     widgets::caption(ui, CUT_FACES);
 
     let choices: Vec<(&str, &str)> = CUT_FACE_STYLES
@@ -272,6 +284,7 @@ fn cut_rows(ui: &mut Ui, context: &SectionContext<'_>, cut: &mut Cut) -> bool {
         cut.cut_face = *style;
         changed = true;
     }
+
     ui.end_row();
     changed
 }
@@ -303,6 +316,7 @@ fn cut_card(
                         Label::new(widgets::section_title(&format!("Plane {}", index + 1)))
                             .selectable(false),
                     );
+
                     if current {
                         widgets::pill(ui, Tone::Info, CURRENT);
                     }
@@ -323,6 +337,7 @@ fn cut_card(
         if remove {
             return CardAction::Remove;
         }
+
         if reset {
             cut.reset();
             return CardAction::Changed;
@@ -346,6 +361,7 @@ fn cut_card(
 fn body(ui: &mut Ui, context: &SectionContext<'_>, tool: &mut SectionTool) {
     ui.label(widgets::muted(ABOUT, ui));
     ui.add_space(SPACE_S);
+
     if tool.cuts.is_empty() {
         widgets::callout(ui, Tone::Info, |ui| ui.label(NO_PLANES));
         ui.add_space(SPACE_S);
@@ -367,11 +383,14 @@ fn body(ui: &mut Ui, context: &SectionContext<'_>, tool: &mut SectionTool) {
             CardAction::Changed => tool.current = index,
             CardAction::Remove => removed = Some(index),
         }
+
         ui.add_space(SPACE_S);
     }
+
     if let Some(index) = removed {
         tool.remove(index);
     }
+
     ui.add_space(SPACE_M);
 
     let addable = tool.can_add();
@@ -380,6 +399,7 @@ fn body(ui: &mut Ui, context: &SectionContext<'_>, tool: &mut SectionTool) {
         Err(refusal) => refusal.to_string(),
     };
     let button = widgets::small_button(ui, icons::ADD_SECTION_PLANE, ADD);
+
     if ui
         .add_enabled(addable.is_ok(), button)
         .on_hover_text(&hover)
@@ -399,6 +419,7 @@ pub fn show(ui: &mut Ui, context: &SectionContext<'_>, tool: &mut SectionTool, r
         |_| {},
         |ui| body(ui, context, tool),
     );
+
     if shown.closed {
         tool.open = false;
     }

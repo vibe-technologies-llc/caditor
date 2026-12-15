@@ -183,11 +183,13 @@ impl Worker {
                     {
                         break;
                     }
+
                     wake();
                 }
             });
         match spawned {
             Ok(_) => Some(Self { jobs, done }),
+
             Err(error) => {
                 log::error!("could not start the drawing views worker: {error}");
                 None
@@ -236,9 +238,11 @@ impl SheetViews {
         self.finished()
             .filter_map(|(view, lines)| match (view, &lines.section) {
                 (DrawnView::Section(letter), Some(section)) => Some((letter, section.sheet_cut())),
+
                 (DrawnView::Auxiliary(letter), _) => {
                     self.faces.get(&letter).map(|face| (letter, (*face).into()))
                 }
+
                 _ => None,
             })
             .collect()
@@ -400,9 +404,11 @@ impl DrawingViews {
                 Some((_, outcome)) => {
                     details.push((detail, ParentLines::Done(Arc::clone(outcome))));
                 }
+
                 None => waiting.push(DrawnView::Detail(detail.letter)),
             }
         }
+
         wanted.extend(details.into_iter().map(|(detail, parent)| ViewKey {
             job: ViewJob::Detail {
                 detail: *detail,
@@ -437,10 +443,12 @@ impl DrawingViews {
                         whole: ParentLines::Done(Arc::clone(outcome)),
                     });
                 }
+
                 Some(_) => {}
                 None => waiting.push(*view),
             }
         }
+
         wanted.extend(crops.into_iter().map(|job| ViewKey {
             job,
             bodies: bodies.results.clone(),
@@ -463,6 +471,7 @@ impl DrawingViews {
         };
         match refused {
             None => self.in_flight.push(key),
+
             Some(job) => {
                 log::error!("no drawing views worker, so a view is worked out on the UI thread");
                 self.worker = None;
@@ -479,9 +488,11 @@ impl DrawingViews {
 
     fn arrive(&mut self, finished: Finished) {
         self.in_flight.retain(|key| *key != finished.key);
+
         if matches!(finished.outcome, Err(DrawingViewError::Cancelled)) {
             return;
         }
+
         if self.wanted.contains(&finished.key) {
             self.done.push((finished.key, Arc::new(finished.outcome)));
         }
@@ -492,6 +503,7 @@ impl DrawingViews {
             return;
         };
         let arrived: Vec<Finished> = worker.done.try_iter().collect();
+
         for finished in arrived {
             self.arrive(finished);
         }

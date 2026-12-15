@@ -50,9 +50,11 @@ impl From<ShellError> for OffsetError {
             | ShellError::InvalidFaceThickness(_)
             | ShellError::OpenedFaceThickness(_) => Self::InvalidDistance,
             ShellError::MissingFace(face) => Self::MissingFace(face),
+
             ShellError::UnsupportedFace(face) | ShellError::CurvedOpening(face) => {
                 Self::UnsupportedFace(face)
             }
+
             ShellError::UnsupportedEdge(edge) => Self::UnsupportedEdge(edge),
             ShellError::TooCurved(face) => Self::TooCurved(face),
             ShellError::Corner(vertex) => Self::Corner(vertex),
@@ -83,9 +85,11 @@ fn moved(solid: &Solid, faces: &[FaceId], distance: f64) -> Result<Solid, Offset
     if !distance.is_finite() || distance.abs() <= LINEAR_RESOLUTION {
         return Err(OffsetError::InvalidDistance);
     }
+
     if faces.is_empty() {
         return Err(OffsetError::NothingToMove);
     }
+
     for face in faces {
         solid.face(*face).ok_or(OffsetError::MissingFace(*face))?;
     }

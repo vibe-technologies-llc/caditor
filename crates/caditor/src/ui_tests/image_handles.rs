@@ -36,6 +36,7 @@ fn open_photo(dir: &TempDir) -> (Harness, FeatureId) {
     run_from_palette(&mut harness, "Fit view");
     harness.workspace.viewport.advance(CAMERA_SETTLE);
     harness.frame();
+
     for _ in 0..ZOOMS_OUT {
         harness.key(Key::PageDown, Modifiers::NONE);
         harness.workspace.viewport.advance(CAMERA_SETTLE);

@@ -83,6 +83,7 @@ impl LandingInputs {
                 values.take_readings(readings);
                 Cow::Owned(values)
             }
+
             None => Cow::Borrowed(outer),
         }
     }
@@ -172,6 +173,7 @@ impl Landing<'_> {
         match pattern_copies(tool, &[in_place], self.repeater.raw()) {
             Ok(Some(named)) => Ok(named),
             Err(PatternError::Cancelled(_)) => Err(Failure::Cancelled),
+
             Ok(None) | Err(PatternError::Placement { .. } | PatternError::Union { .. }) => {
                 Err(Failure::from(FeatureError::new(RepeatCause::CopyUnnamed)))
             }
@@ -210,6 +212,7 @@ impl<'a> Lander<'a> {
                     .any(|end| end.distance().is_none());
                 lands.then_some(Self::Extrude { solid, extrude })
             }
+
             SolidFeature::Revolve(revolve) => {
                 let lands = matches!(
                     revolve.extent,
@@ -219,6 +222,7 @@ impl<'a> Lander<'a> {
                 );
                 lands.then_some(Self::Revolve { solid, revolve })
             }
+
             SolidFeature::Sweep(_) => None,
         }
     }
@@ -265,9 +269,11 @@ impl Copies<'_> {
                 Lander::Extrude { solid, extrude } => {
                     solid::land_extruded(self.feature, solid, extrude, inputs, &landing)
                 }
+
                 Lander::Revolve { solid, revolve } => {
                     solid::land_turned(self.feature, solid, revolve, inputs, &landing)
                 }
+
                 Lander::Hole(definition) => {
                     hole::land(self.feature, definition, inputs, &landing, cancel)
                 }

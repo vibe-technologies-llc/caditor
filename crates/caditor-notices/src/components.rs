@@ -121,6 +121,7 @@ fn crate_component(package: &Package) -> Result<Component, NoticesError> {
 
         texts = standard_texts(&license, &holders);
     }
+
     if texts.is_empty() {
         return Err(NoticesError::NoLicenseText {
             package: name,
@@ -166,10 +167,12 @@ fn license_files(directory: &Path) -> Result<Vec<String>, NoticesError> {
         let is_license = LICENSE_FILE_PREFIXES
             .iter()
             .any(|prefix| upper.starts_with(prefix));
+
         if is_license && path.is_file() {
             paths.push(path);
         }
     }
+
     paths.sort();
     paths.iter().map(|path| read_text(path)).collect()
 }
@@ -217,12 +220,15 @@ fn standard_texts(license: &str, holders: &str) -> Vec<String> {
 
         texts.push(normalized(&mit));
     }
+
     if named("Apache-2.0") {
         texts.push(normalized(APACHE));
     }
+
     if named("BSL-1.0") {
         texts.push(normalized(BOOST));
     }
+
     if named("BSD-3-Clause") {
         let bsd = format!("Copyright (c) {holders}\n\n{BSD_THREE_CLAUSE_TERMS}");
 

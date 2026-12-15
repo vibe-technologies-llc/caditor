@@ -155,6 +155,7 @@ fn faceted_welded(
     if triangles.is_empty() {
         return Err(FacetedError::NoTriangles);
     }
+
     interrupt::check()?;
 
     let mut sources: Vec<Option<usize>> = cleaned
@@ -201,9 +202,11 @@ fn faceted_welded(
         spheres += built.spheres;
         tori += built.tori;
         unbuilt_rounds += built.unbuilt_rounds;
+
         if built.kept_triangles {
             repairs.kept_triangles += 1;
         }
+
         solids.push(built.solid);
         face_sources.push(built.sources);
     }
@@ -261,6 +264,7 @@ fn weld(
             renumbered.push(None);
             continue;
         }
+
         if sealed.get(index).copied().unwrap_or(false) {
             positions.push(*point);
             renumbered.push(Some(positions.len() - 1));
@@ -293,6 +297,7 @@ fn weld(
 
         renumbered.push(Some(index));
     }
+
     repairs.welded = given.saturating_sub(positions.len());
 
     let mut triangles = Vec::with_capacity(mesh.triangles.len());
@@ -305,6 +310,7 @@ fn weld(
                 triangles.push([a, b, c]);
                 sources.push(source);
             }
+
             _ => repairs.degenerate += 1,
         }
     }
@@ -352,6 +358,7 @@ fn collapsed_short_edges(
             }
         }
     }
+
     while !pending.is_empty() {
         interrupt::check()?;
 
@@ -387,12 +394,15 @@ fn collapsed_short_edges(
                     }
                 }
             }
+
             if let Some(list) = at.get_mut(kept) {
                 list.extend(moved);
             }
+
             if let Some(slot) = merged_into.get_mut(gone) {
                 *slot = kept;
             }
+
             collapses += 1;
             next.extend(
                 neighbours(&corners, &at, kept)
@@ -400,8 +410,10 @@ fn collapsed_short_edges(
                     .filter_map(|neighbour| short(kept, neighbour)),
             );
         }
+
         pending = next;
     }
+
     if collapses == 0 {
         return Ok(None);
     }
@@ -411,6 +423,7 @@ fn collapsed_short_edges(
             if into == vertex {
                 break;
             }
+
             vertex = into;
         }
         vertex
@@ -511,6 +524,7 @@ fn sealed_vertices(mesh: &TriangleMesh) -> Vec<bool> {
             if let Some(slot) = sealed.get_mut(vertex) {
                 *slot = true;
             }
+
             if count != 2
                 && let Some(slot) = open.get_mut(vertex)
             {
@@ -571,10 +585,12 @@ fn clean(
         let mut key = *triangle;
 
         key.sort_unstable();
+
         if !seen.insert(key) {
             repairs.duplicate += 1;
             continue;
         }
+
         kept.push(*triangle);
         kept_indices.push(index);
     }
@@ -621,6 +637,7 @@ fn fill_holes(triangles: &mut Vec<[usize; 3]>) -> usize {
 
     for ((from, to), count) in &directed {
         let reverse = directed.get(&(*to, *from)).copied().unwrap_or(0);
+
         if *count == 1 && reverse == 0 {
             needed.entry(*to).or_default().push(*from);
         }
@@ -646,9 +663,11 @@ fn fill_holes(triangles: &mut Vec<[usize; 3]>) -> usize {
             if *next == start {
                 break true;
             }
+
             if hole.contains(next) || hole.len() > MAX_FILLED_HOLE_EDGES {
                 break false;
             }
+
             hole.push(*next);
             at = *next;
         };
@@ -656,6 +675,7 @@ fn fill_holes(triangles: &mut Vec<[usize; 3]>) -> usize {
         if !closed || hole.len() < 3 {
             continue;
         }
+
         used.extend(hole.iter().copied());
 
         let Some((first, rest)) = hole.split_first() else {
@@ -667,6 +687,7 @@ fn fill_holes(triangles: &mut Vec<[usize; 3]>) -> usize {
                 triangles.push([*first, *b, *c]);
             }
         }
+
         filled += 1;
     }
     filled
@@ -702,6 +723,7 @@ fn shells(
         if component.get(seed) != Some(&usize::MAX) {
             continue;
         }
+
         interrupt::check()?;
 
         let id = shells.len();
@@ -719,6 +741,7 @@ fn shells(
             let Some(triangle) = oriented.get(current).copied() else {
                 continue;
             };
+
             for edge in half_edges(triangle) {
                 let Some(sharing) = users.get(&undirected(edge)) else {
                     continue;
@@ -727,6 +750,7 @@ fn shells(
                 if sharing.len() != 2 {
                     open = true;
                 }
+
                 for &other in sharing.iter().filter(|other| **other != current) {
                     let Some(neighbour) = oriented.get(other).copied() else {
                         continue;
@@ -738,9 +762,11 @@ fn shells(
                             slot.swap(1, 2);
                             repairs.flipped += 1;
                         }
+
                         if let Some(slot) = component.get_mut(other) {
                             *slot = id;
                         }
+
                         members.push(other);
                         queue.push_back(other);
                     } else if !agrees && sharing.len() == 2 {
@@ -749,6 +775,7 @@ fn shells(
                 }
             }
         }
+
         shells.push((members, open, tangled));
     }
 
@@ -759,6 +786,7 @@ fn shells(
             repairs.open_shells += 1;
             continue;
         }
+
         if tangled {
             repairs.tangled_shells += 1;
             continue;
@@ -927,6 +955,7 @@ impl Layout {
         for sharing in edge_users(triangles).values() {
             if let [first, second] = sharing.as_slice() {
                 let (a, b) = (self.region_at(*first), self.region_at(*second));
+
                 for (one, other) in [(a, b), (b, a)] {
                     if blamed.contains(&one) && is_round(other) {
                         near.insert(other);
@@ -968,6 +997,7 @@ fn shell_solid(
             {
                 rounded(positions, triangles, planar, &rejected, tolerance)?
             }
+
             _ => Rounded {
                 layout: planar,
                 unbuilt: 0,
@@ -982,6 +1012,7 @@ fn shell_solid(
 
         let mut snapped = match snap(positions, triangles, &layout) {
             Ok(snapped) => snapped,
+
             Err(unsnapped) => {
                 split.extend(unsnapped);
                 attempt += 1;
@@ -1021,6 +1052,7 @@ fn shell_solid(
                     unbuilt_rounds: unbuilt + refused_rounds,
                 });
             }
+
             Err(failure) => failure,
         };
 
@@ -1046,6 +1078,7 @@ fn shell_solid(
                 })
                 .collect();
         }
+
         if !near.is_empty() {
             for region in near {
                 if let Some(region) = layout.regions.get(region) {
@@ -1053,6 +1086,7 @@ fn shell_solid(
                     refused_rounds += 1;
                 }
             }
+
             continue;
         }
 
@@ -1061,12 +1095,16 @@ fn shell_solid(
                 if let Some(region) = layout.regions.get(region) {
                     split.extend(region.triangles.iter().copied());
                 }
+
                 attempt += 1;
             }
+
             Assembly::Build { .. } if !keeping_triangles => attempt = MERGE_ATTEMPTS,
+
             Assembly::Region(_) => {
                 return Err(FacetedError::Build(BuildError::EmptyLoop));
             }
+
             Assembly::Build { error, .. } => return Err(FacetedError::Build(error)),
         }
     }
@@ -1101,16 +1139,20 @@ fn layout(
         if let Some(slot) = region_of.get_mut(seed) {
             *slot = id;
         }
+
         if !split.contains(&seed) {
             let mut queue = VecDeque::from([seed]);
+
             while let Some(current) = queue.pop_front() {
                 let Some(triangle) = triangles.get(current).copied() else {
                     continue;
                 };
+
                 for edge in half_edges(triangle) {
                     let Some(sharing) = users.get(&undirected(edge)) else {
                         continue;
                     };
+
                     for &other in sharing {
                         if region_of.get(other) != Some(&usize::MAX) || split.contains(&other) {
                             continue;
@@ -1124,10 +1166,12 @@ fn layout(
                                 (point(positions, *corner) - anchor).dot(normal).abs() <= noise
                             })
                         });
+
                         if flat && on_plane {
                             if let Some(slot) = region_of.get_mut(other) {
                                 *slot = id;
                             }
+
                             members.push(other);
                             queue.push_back(other);
                         }
@@ -1181,6 +1225,7 @@ fn snap(
 
     for (index, triangle) in triangles.iter().enumerate() {
         let region = layout.region_at(index);
+
         if layout.regions.get(region).is_some_and(Region::merged) {
             for corner in triangle {
                 planes_at.entry(*corner).or_default().insert(region);
@@ -1342,6 +1387,7 @@ impl Assembler<'_> {
                         regions: vec![region],
                     })?
             }
+
             Some((round_region, round)) => {
                 let rim_region = if round_region == region {
                     other
@@ -1366,6 +1412,7 @@ impl Assembler<'_> {
 
         let meeting = match &self.layout.regions.get(rim_region)?.fit {
             Fit::Plane { normal, offset } => plane_meeting(round, (*normal, *offset), near)?,
+
             Fit::Round(other) => {
                 let (center, normal, radius) =
                     meeting_circle((&round.fit(), round.form), (&other.fit(), other.form), near)?;
@@ -1448,6 +1495,7 @@ fn assemble(
 
     for (index, triangle) in triangles.iter().enumerate() {
         let region = layout.region_at(index);
+
         for (from, to) in half_edges(*triangle) {
             let twin = owner
                 .get(&(to, from))
@@ -1457,9 +1505,11 @@ fn assemble(
             if twin == Some(region) {
                 continue;
             }
+
             if let Some(map) = boundary.get_mut(region) {
                 map.entry(from).or_default().push(to);
             }
+
             touching.entry(from).or_default().insert(region);
             *degree.entry(from).or_default() += 1;
         }
@@ -1487,6 +1537,7 @@ fn assemble(
         if regions.len() != 2 || degree.get(&vertex) != Some(&2) {
             return false;
         }
+
         if regions.iter().any(|region| {
             layout
                 .regions
@@ -1495,6 +1546,7 @@ fn assemble(
         }) {
             return !layout.seams.contains(&vertex);
         }
+
         if !regions
             .iter()
             .all(|region| layout.regions.get(*region).is_some_and(Region::merged))
@@ -1593,6 +1645,7 @@ fn assemble(
             .builder
             .face(shell, surface, Sense::Same)
             .map_err(Assembly::build)?;
+
         for (_, chains) in ordered {
             let coedges = chains
                 .iter()
@@ -1661,6 +1714,7 @@ fn round_face(
                 .chain([(seam, Sense::Reversed)])
                 .collect()
         }
+
         (Some(Seam::Pole { rim, pole }), [single]) => {
             let chains = from_vertex(single, rim).ok_or_else(failed)?;
 
@@ -1675,6 +1729,7 @@ fn round_face(
                 .chain([(seam, Sense::Same), (seam, Sense::Reversed)])
                 .collect()
         }
+
         (Some(Seam::Poles([south, north])), []) => {
             let from = assembler.builder.vertex(south).map_err(Assembly::build)?;
             let to = assembler.builder.vertex(north).map_err(Assembly::build)?;
@@ -1683,6 +1738,7 @@ fn round_face(
 
             vec![(seam, Sense::Same), (seam, Sense::Reversed)]
         }
+
         (None, [single]) => single
             .iter()
             .map(|chain| assembler.chain_edge(chain, index))
@@ -1758,19 +1814,24 @@ fn region_loops(
             let to = next(at)?;
 
             chain.push(to);
+
             if !removed.contains(&to) {
                 chains.push(Chain {
                     vertices: std::mem::replace(&mut chain, vec![to]),
                 });
             }
+
             if to == start {
                 break;
             }
+
             if !unused.contains(&to) {
                 return None;
             }
+
             at = to;
         }
+
         loops.push(chains);
     }
     if unused.is_empty() { Some(loops) } else { None }

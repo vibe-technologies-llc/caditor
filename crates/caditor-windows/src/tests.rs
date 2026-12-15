@@ -174,6 +174,7 @@ fn a_volume_without_block_cloning_reports_an_error_and_one_with_it_a_cluster_siz
 
     match cluster_size(&open) {
         Ok(size) => assert!(size.is_power_of_two() && size >= 4096),
+
         Err(_) => {
             let target = tempfile::tempfile().unwrap();
 

@@ -54,6 +54,7 @@ fn polyline_path(flags: i64, vertices: &[(f64, f64, f64)], sources: &[&str]) -> 
     for (x, y, bulge) in vertices {
         pairs.extend([pair(10, x), pair(20, y), pair(42, bulge)]);
     }
+
     pairs.push(pair(97, sources.len()));
     pairs.extend(sources.iter().map(|handle| pair(330, handle)));
     pairs
@@ -186,6 +187,7 @@ fn hatch_ellipse_and_spline_edges_follow_their_curves() {
     for knot in [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0] {
         spline.push(pair(40, knot));
     }
+
     for (x, y) in [(20.0, 0.0), (21.0, 3.0), (24.0, 3.0), (25.0, 0.0)] {
         spline.extend([pair(10, x), pair(20, y)]);
     }
@@ -225,6 +227,7 @@ fn an_associative_hatch_is_not_drawn_over_its_own_outline() {
                 let mut edge = line(square[index], square[(index + 1) % 4]);
 
                 edge.push(pair(5, format!("a{index}")));
+
                 if hidden_last && index == 3 {
                     edge[1] = pair(8, "Off");
                 }
@@ -400,6 +403,7 @@ fn mline(flags: i64, vertices: &[Joint]) -> Pairs {
             pair(23, miter.1),
             pair(33, 0.0),
         ]);
+
         for element_offset in [*offset, -*offset] {
             pairs.extend([
                 pair(74, 2),
@@ -543,6 +547,7 @@ fn fit_point_splines_honour_their_end_tangents() {
     for (x, y) in [(0.0, 0.0), (10.0, 0.0)] {
         arch.extend([pair(11, x), pair(21, y), pair(31, 0.0)]);
     }
+
     arch.extend([
         pair(12, 0.0),
         pair(22, 1.0),
@@ -565,6 +570,7 @@ fn fit_point_splines_honour_their_end_tangents() {
     for (x, y) in [(20.0, 0.0), (25.0, 2.0), (30.0, 0.0)] {
         edge.extend([pair(11, x), pair(21, y)]);
     }
+
     edge.extend([pair(12, 1.0), pair(22, 1.0), pair(13, 1.0), pair(23, -1.0)]);
 
     let drawing = millimetre_drawing(vec![arch, hatch(vec![edge_path(vec![edge])])]);
@@ -674,10 +680,12 @@ fn binary_with_code_page(page: &str, block_name: &[u8]) -> Vec<u8> {
     ] {
         binary_text(&mut bytes, code, text);
     }
+
     for (code, value) in [(10_i16, 0.0), (20, 0.0), (11, 1.0), (21, 0.0)] {
         bytes.extend(code.to_le_bytes());
         bytes.extend(f64::to_le_bytes(value));
     }
+
     binary_text(&mut bytes, 0, b"ENDSEC");
     binary_text(&mut bytes, 0, b"EOF");
     bytes

@@ -96,6 +96,7 @@ fn deleting_a_chamfer_restores_the_sharp_edge_of_the_box() {
                 let normal = plane.frame().normal();
                 normal.x.abs() < 1e-9 && normal.y.abs() > 0.1 && normal.z.abs() > 0.1
             }
+
             _ => false,
         })
         .map(|(id, _)| id)
@@ -286,6 +287,7 @@ fn slanted_or_round(solid: &Solid, top: FaceId) -> Vec<FaceId> {
                         let normal = plane.frame().normal();
                         normal.z.abs() > 0.1 && normal.z.abs() < 0.99
                     }
+
                     _ => true,
                 }
         })
@@ -297,6 +299,7 @@ fn slanted_or_round(solid: &Solid, top: FaceId) -> Vec<FaceId> {
 fn a_whole_rim_of_fillets_or_chamfers_goes_at_once() {
     let block = cuboid(Vector3::splat(10.0));
     let rim = top_rim(&block);
+
     for shape in [
         BlendShape::Fillet { radius: 2.0 },
         BlendShape::Chamfer { distance: 2.0 },
@@ -530,6 +533,7 @@ fn deleting_stops_wherever_it_is_cancelled() {
 fn every_blend_of_a_rounded_or_bevelled_box_goes_with_its_corners() {
     let block = cuboid(Vector3::splat(10.0));
     let every: Vec<EdgeId> = block.edges().map(|(id, _)| id).collect();
+
     for shape in [
         BlendShape::Fillet { radius: 1.0 },
         BlendShape::Chamfer { distance: 1.0 },
@@ -546,6 +550,7 @@ fn every_blend_of_a_rounded_or_bevelled_box_goes_with_its_corners() {
                         .count()
                         > 1
                 }
+
                 _ => true,
             })
             .map(|(id, _)| id)

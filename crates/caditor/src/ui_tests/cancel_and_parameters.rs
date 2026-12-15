@@ -415,9 +415,11 @@ fn a_refused_deletion_of_unused_parameters_leaves_the_refusal_showing() {
     let mut actions = Vec::new();
 
     deletion.perform(&document, &mut actions);
+
     for action in actions {
         harness.perform(action);
     }
+
     harness.settle();
 
     assert!(harness.document().parameter(rho).is_some());
@@ -762,6 +764,7 @@ fn a_kept_measurement_is_chosen_again_in_its_panel_and_leaves_its_last_reading_w
     for action in reference_picking::click(&harness.model, picking, beside) {
         harness.perform(action);
     }
+
     harness.settle();
     harness.frame();
 

@@ -184,6 +184,7 @@ impl Progress {
             };
 
             announced(ui, &label, false);
+
             if let Some((shown, total)) = self.count {
                 ui.label(muted(format!("{shown} of {total}"), ui));
             }
@@ -207,6 +208,7 @@ pub fn spinner(ui: &mut Ui) -> Response {
     let (rect, response) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
 
     response.widget_info(|| WidgetInfo::new(Role::ProgressIndicator));
+
     if ui.is_rect_visible(rect) {
         let still = ui.style().animation_time <= 0.0;
 
@@ -420,6 +422,7 @@ fn paint_swatch(
             Stroke::new(BORDER_WIDTH, outline),
             StrokeKind::Inside,
         );
+
         if let Some(glyph) = glyph {
             painter.text(
                 colour.center(),
@@ -429,6 +432,7 @@ fn paint_swatch(
                 tokens.text,
             );
         }
+
         if chosen {
             painter.rect_stroke(
                 colour,
@@ -437,6 +441,7 @@ fn paint_swatch(
                 StrokeKind::Outside,
             );
         }
+
         if response.has_focus() {
             paint_focus_ring(ui, rect);
         }
@@ -524,6 +529,7 @@ pub fn theme_card(
 
             paint_theme_sample(&painter.with_clip_rect(slice), sample, theme);
         }
+
         painter.rect_stroke(
             sample,
             CornerRadius::same(WIDGET_RADIUS),
@@ -565,10 +571,12 @@ pub fn theme_card(
         let galley = painter.layout_job(job);
 
         painter.galley(pos2(name_left, name_top), galley, colour);
+
         if response.has_focus() {
             paint_focus_ring(ui, rect);
         }
     }
+
     if response.hovered() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
@@ -597,6 +605,7 @@ fn paint_theme_sample(painter: &egui::Painter, rect: Rect, theme: &ThemeSample) 
         bar.bottom(),
         Stroke::new(BORDER_WIDTH, theme.border),
     );
+
     for step in 0..3 {
         let x = bar.left() + SAMPLE_INSET + step as f32 * (SAMPLE_LINE * 3.0);
 
@@ -749,6 +758,7 @@ pub fn balanced_label(ui: &mut Ui, text: RichText) -> Response {
     if rows > 1 {
         let mut narrow = widest / rows as f32;
         let mut wide = widest;
+
         for _ in 0..BALANCE_STEPS {
             let middle = (narrow + wide) / 2.0;
             let galley = lay_out(middle);
@@ -811,6 +821,7 @@ impl Emphasis {
                 filled(tokens.accent_hover),
                 filled(tokens.accent_pressed),
             ],
+
             Self::Danger => {
                 let edged = |fill| EmphasisLook {
                     edge: Stroke::new(BORDER_WIDTH, fill),
@@ -891,6 +902,7 @@ impl Widget for EmphasizedButton {
         if response.has_focus() {
             paint_focus_ring(ui, response.rect.expand(FOCUS_GAP));
         }
+
         if self.emphasis == Emphasis::Primary && ui.is_enabled() {
             ui.data_mut(|data| data.insert_temp(primary_action_key(), response.id));
         }
@@ -1022,6 +1034,7 @@ fn segmented_menu(ui: &mut Ui, segments: &[Segment<'_>], selected: usize) -> Opt
                     })
                     .inner;
                 let response = offered(response, segment);
+
                 if response.clicked() && index != selected {
                     chosen = Some(index);
                 }
@@ -1042,11 +1055,13 @@ fn segmented_row(ui: &mut Ui, segments: &[Segment<'_>], selected: usize) -> Opti
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = SPACE_XS;
+
                 if !appearance::is_high_contrast(ui) {
                     ui.visuals_mut().widgets.hovered.bg_stroke = Stroke::NONE;
                 }
 
                 let segment_height = CONTROL_HEIGHT - 2.0 * f32::from(SEGMENT_INSET);
+
                 for (index, segment) in segments.iter().enumerate() {
                     let current = index == selected;
                     let color = if current {
@@ -1067,6 +1082,7 @@ fn segmented_row(ui: &mut Ui, segments: &[Segment<'_>], selected: usize) -> Opti
                     let named = Named::new(button, segment.label).selected(current);
                     let response =
                         offered(ui.add_enabled(segment.refusal.is_none(), named), segment);
+
                     if response.clicked() && !current {
                         chosen = Some(index);
                     }
@@ -1102,6 +1118,7 @@ pub fn key_cap(ui: &mut Ui, keys: &str) -> Response {
         if backwards {
             keys.reverse();
         }
+
         for key in keys {
             Frame::new()
                 .fill(tokens.button)
@@ -1166,6 +1183,7 @@ pub fn stepper(
         {
             step = Some(-1);
         }
+
         ui.add(
             Label::new(RichText::new(value).family(fonts::medium()))
                 .selectable(false)
@@ -1173,6 +1191,7 @@ pub fn stepper(
         );
 
         let (larger_name, can_grow) = larger;
+
         if ui
             .add_enabled_ui(can_grow, |ui| icon_button(ui, icons::ADD, larger_name))
             .inner
@@ -1313,6 +1332,7 @@ pub fn follow_keyboard_focus(ui: &mut Ui) {
     }
 
     let within = ui.min_rect().contains(response.rect.center());
+
     if within && !ui.clip_rect().contains_rect(response.rect) {
         ui.scroll_to_rect(response.rect, None);
     }
@@ -1355,6 +1375,7 @@ fn primary_action_key() -> Id {
 fn focus_primary_action(ctx: &egui::Context) {
     let primary = ctx.data(|data| data.get_temp::<Id>(primary_action_key()));
     let nothing_focused = ctx.memory(|memory| memory.focused().is_none());
+
     if let Some(primary) = primary
         && nothing_focused
     {
@@ -1384,6 +1405,7 @@ fn link_from(ui: &mut Ui, text: &str, label: Label) -> Response {
     let response = ui.add(label.selectable(false).sense(Sense::click()));
 
     response.widget_info(|| WidgetInfo::labeled(Role::Link, true, text));
+
     if response.hovered() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
 
@@ -1392,6 +1414,7 @@ fn link_from(ui: &mut Ui, text: &str, label: Label) -> Response {
         ui.painter()
             .hline(response.rect.x_range(), response.rect.bottom(), stroke);
     }
+
     if response.has_focus() {
         paint_focus_ring(ui, response.rect);
     }
@@ -1527,6 +1550,7 @@ fn glyph_pill_sized(
                     decorative(ui, &glyph);
 
                     let label = ui.add(Label::new(text).selectable(false));
+
                     if hidden_text {
                         decorative(ui, &label);
                     }
@@ -1537,10 +1561,12 @@ fn glyph_pill_sized(
         .response;
     match role {
         PillRole::Shown => response,
+
         PillRole::Named(name) => {
             response.widget_info(|| WidgetInfo::labeled(Role::Label, true, name));
             response
         }
+
         PillRole::Button(name) => {
             let response = response
                 .interact(Sense::click())
@@ -1785,6 +1811,7 @@ pub fn properties<R>(
         Some(room) => {
             data.insert_temp(room_key, room);
         }
+
         None => data.remove::<f32>(room_key),
     });
     inner
@@ -1839,6 +1866,7 @@ pub fn reveal_section(ctx: &egui::Context, id: &str) {
 
 pub fn set_section_open(ctx: &egui::Context, id: &str, open: bool) {
     let mut state = CollapsingState::load_with_default_open(ctx, Id::unique(("section", id)), true);
+
     if state.is_open() != open {
         state.set_open(open);
         state.store(ctx);
@@ -1917,6 +1945,7 @@ fn section_with(
                     Some(_) => {
                         pill(ui, Tone::Neutral, count.to_string());
                     }
+
                     None => {
                         ui.add(
                             Label::new(
@@ -1954,15 +1983,18 @@ fn section_with(
                 })
                 .inner
         }
+
         None => row(ui),
     };
 
     if toggled {
         state.toggle(ui);
     }
+
     if acted {
         state.set_open(true);
     }
+
     state.show_body_unindented(ui, |ui| {
         body(ui);
     });
@@ -2177,6 +2209,7 @@ fn group_menu_trigger(ui: &Ui, response: &Response, rect: Rect, name: &str) -> b
         node.set_has_popup(HasPopup::Menu);
         node.set_expanded(open);
     });
+
     if ui.is_rect_visible(rect) {
         let fill = if response.is_pointer_button_down_on() {
             tokens.pressed
@@ -2281,6 +2314,7 @@ impl Widget for ToolButton<'_> {
         response.widget_info(|| {
             WidgetInfo::selected(Role::Button, ui.is_enabled(), self.selected, self.label)
         });
+
         if ui.is_rect_visible(rect) {
             let visuals = ui.style().interact_selectable(&response, self.selected);
             let pressed = response.is_pointer_button_down_on();
@@ -2325,6 +2359,7 @@ impl Widget for ToolButton<'_> {
                     ui.painter().galley(glyph_pos, glyph, color);
                     ui.painter().galley(label_pos, label, color);
                 }
+
                 None => {
                     let glyph_pos = rect.center() - glyph.size() / 2.0;
 
@@ -2377,6 +2412,7 @@ impl Widget for TabButton<'_> {
         });
         ui.ctx()
             .accesskit_node_builder(response.id, |node| node.set_role(Role::Tab));
+
         if ui.is_rect_visible(rect) {
             let fill = if self.selected && appearance::is_high_contrast(ui) {
                 tokens.accent_subtle
@@ -2491,6 +2527,7 @@ pub fn tabs(
 
     let row = ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = TAB_GAP;
+
         for (index, tab) in tabs.iter().enumerate() {
             let response = ui.add(TabButton {
                 id: tab_id(id, index),
@@ -2501,8 +2538,10 @@ pub fn tabs(
             if response.clicked() {
                 chosen = Some(index);
             }
+
             if response.has_focus() {
                 tab_focused = true;
+
                 if let Some(next) = arrow_step(ui, index, count) {
                     chosen = Some(next);
                     focus = Some(next);
@@ -2522,6 +2561,7 @@ pub fn tabs(
         row.response.rect.bottom(),
         Stroke::new(UNDERLINE_WIDTH, border),
     );
+
     if let Some(next) = focus {
         ui.memory_mut(|memory| {
             memory.move_focus(FocusDirection::None);
@@ -2587,6 +2627,7 @@ fn take_help_asked(ui: &Ui) -> bool {
 
 pub fn help_button(ui: &mut Ui, page: &dyn GuidePage) {
     let hover = format!("Open “{}” in the user guide", page.title());
+
     if icon_button(ui, icons::HELP, &hover).clicked() {
         page.ask(ui.ctx());
     }
@@ -2643,6 +2684,7 @@ fn closable_dialog<T>(
                 |ui| ui.heading(title),
                 |ui| {
                     closed = icon_button(ui, icons::CLOSE, CLOSE_DIALOG).clicked();
+
                     if let Some(page) = help {
                         let hover = dialog_help_hover(page);
 
@@ -2770,6 +2812,7 @@ fn dialog_placement(ctx: &egui::Context, id: Id) -> (Align2, Vec2) {
 
             (Align2::CENTER_TOP, vec2(0.0, top))
         }
+
         None => (Align2::CENTER_CENTER, vec2(0.0, below_controls / 2.0)),
     }
 }
@@ -2794,11 +2837,13 @@ fn arrange_dialog<T>(ui: &mut Ui, id: Id, add: impl FnOnce(&mut Ui) -> T) -> T {
     let finished = ui.data(|data| data.get_temp::<OpenDialog>(key));
 
     ui.data_mut(|data| data.remove::<OpenDialog>(key));
+
     if let Some(finished) = finished
         && let Some(body_end) = finished.body_end
     {
         let below = ui.cursor().min.y - body_end;
         let known = below_body(ui, id);
+
         if (known - below).abs() > BELOW_BODY_CHANGE {
             let shrink = (finished.body_height
                 - (finished.body_room - (below - known)).max(MIN_LIST_HEIGHT))
@@ -2830,6 +2875,7 @@ pub fn remembered_width(ui: &Ui, id: Id) -> f32 {
 
 pub fn remember_width(ui: &Ui, id: Id, width: f32) {
     let known = ui.data(|data| data.get_temp::<f32>(id));
+
     if known.is_none_or(|known| (known - width).abs() > WIDTH_CHANGE) {
         ui.data_mut(|data| data.insert_temp(id, width));
         ui.ctx()
@@ -2839,6 +2885,7 @@ pub fn remember_width(ui: &Ui, id: Id, width: f32) {
 
 pub fn remember_height(ui: &Ui, id: Id, height: f32) {
     let known = ui.data(|data| data.get_temp::<f32>(id));
+
     if known.is_none_or(|known| (known - height).abs() > WIDTH_CHANGE) {
         ui.data_mut(|data| data.insert_temp(id, height));
         ui.ctx().request_discard("a bar changed height");
@@ -3016,6 +3063,7 @@ pub fn footer_split<T>(
         let width = started.response.rect.width();
 
         ui.data_mut(|data| data.insert_temp(width_id, width));
+
         if (width <= room) != placed_beside {
             ui.ctx()
                 .request_discard("a footer's far-left buttons changed rows");
@@ -3033,6 +3081,7 @@ fn with_box_look<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
         widgets.inactive.bg_fill = tokens.sunken;
         widgets.inactive.bg_stroke = Stroke::new(BORDER_WIDTH, tokens.field_border);
         widgets.hovered.bg_stroke = Stroke::new(BORDER_WIDTH, tokens.text_muted);
+
         for state in [
             &mut widgets.inactive,
             &mut widgets.hovered,
@@ -3306,7 +3355,9 @@ mod tests {
         for _ in 0..3 {
             tab_frame(&context, 0, Vec::new());
         }
+
         context.memory_mut(|memory| memory.request_focus(tab_id("test", 0)));
+
         for _ in 0..2 {
             tab_frame(&context, 0, Vec::new());
         }

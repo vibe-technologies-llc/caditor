@@ -89,9 +89,11 @@ fn custom_colour(ui: &mut Ui, model: &Model, draft: &mut ConfigurationsDraft) ->
                 }
             },
         );
+
         if !colour_selector::is_open(ui, selector) {
             colour_selector::toggle(ui, selector, current);
         }
+
         if let Some(colour) = colour_selector::show(ui, selector, current)
             && colour != current
         {
@@ -106,6 +108,7 @@ fn custom_colour(ui: &mut Ui, model: &Model, draft: &mut ConfigurationsDraft) ->
             );
         }
     });
+
     if draft.custom_colour.is_none() && colour_selector::is_open(ui, selector) {
         colour_selector::toggle(ui, selector, current);
     }
@@ -211,6 +214,7 @@ fn applying(
             draft.problem = None;
             Some(Outcome::Apply(transaction))
         }
+
         Err(problem) => {
             draft.problem = Some(problem.to_string());
             None
@@ -300,6 +304,7 @@ fn body(ui: &mut Ui, model: &Model, draft: &mut ConfigurationsDraft) -> Option<O
             ui.label(widgets::muted(NO_VALUES, ui));
             ui.add_space(SPACE_S);
         }
+
         ScrollArea::horizontal()
             .id_salt((DIALOG_ID, "table"))
             .auto_shrink([false, true])
@@ -307,16 +312,21 @@ fn body(ui: &mut Ui, model: &Model, draft: &mut ConfigurationsDraft) -> Option<O
                 if let Some(chosen) = table(ui, model, draft, &values) {
                     outcome = Some(chosen);
                 }
+
                 widgets::follow_keyboard_focus(ui);
             });
     }
+
     if let Some(chosen) = custom_colour(ui, model, draft) {
         outcome = Some(chosen);
     }
+
     ui.add_space(SPACE_M);
+
     if let Some(added) = adding(ui, document, draft) {
         outcome = Some(added);
     }
+
     if let Some(problem) = &draft.problem {
         ui.add_space(SPACE_S);
         widgets::callout(ui, Tone::Error, |ui| ui.label(problem));
@@ -340,6 +350,7 @@ fn table(
             ui.label("");
             widgets::column_caption(ui, NAME_CAPTION);
             ui.label("");
+
             for value in values {
                 let name = value_name(document, *value);
 
@@ -347,17 +358,21 @@ fn table(
                     widgets::column_caption(ui, &name);
 
                     let hover = format!("Stop configuring {name}");
+
                     if widgets::icon_button(ui, icons::REMOVE, &hover).clicked() {
                         outcome =
                             applying(draft, checked(document, document.unconfiguring(*value)));
                     }
                 });
             }
+
             ui.end_row();
+
             for row in &document.configurations().rows {
                 if let Some(chosen) = table_row(ui, model, draft, values, row) {
                     outcome = Some(chosen);
                 }
+
                 ui.end_row();
             }
         });
@@ -385,6 +400,7 @@ fn table_row(
     if switch.clicked() && !active {
         outcome = applying(draft, switching(document, row.id));
     }
+
     if draft
         .renaming
         .as_ref()
@@ -419,6 +435,7 @@ fn table_row(
             outcome = applying(draft, switching(document, row.id));
         }
     }
+
     ui.horizontal(|ui| {
         let rename = widgets::icon_button_for(
             ui,
@@ -463,6 +480,7 @@ fn table_row(
             outcome = applying(draft, checked(document, built));
         }
     });
+
     for value in values {
         if let Some(changed) = cell(ui, model, draft, row, *value) {
             outcome = Some(changed);
@@ -537,6 +555,7 @@ fn cell(
             }
             committed.map(Outcome::Apply)
         }
+
         (ConfiguredValue::Suppressed(_), setting) => {
             let mut suppressed = matches!(setting, Some(Setting::Suppressed(true)));
 
@@ -552,6 +571,7 @@ fn cell(
             }
             None
         }
+
         (ConfiguredValue::Colour(_), setting) => {
             let current = match setting {
                 Some(Setting::Colour(colour)) => colour,
@@ -574,8 +594,10 @@ fn cell(
                     if widgets::menu_option(ui, custom, &label).clicked() {
                         draft.custom_colour = Some((row.id, value));
                     }
+
                     for swatch in &SWATCHES {
                         let picked = current == Some(swatch.colour);
+
                         if widgets::menu_option(ui, picked, swatch.name).clicked() {
                             chosen = Some(Some(swatch.colour));
                         }
@@ -623,10 +645,12 @@ fn renaming_cell(
         cancelled =
             widgets::icon_button(ui, icons::CLOSE, "Keep the name (Esc)").clicked() || escape;
     });
+
     if cancelled {
         draft.renaming = None;
         return None;
     }
+
     if !done {
         return None;
     }
@@ -647,6 +671,7 @@ fn adding(ui: &mut Ui, document: &Document, draft: &mut ConfigurationsDraft) -> 
 
             outcome = applying(draft, checked(document, Ok(transaction)));
         }
+
         if document.configurations().rows.is_empty() {
             return;
         }
@@ -667,6 +692,7 @@ fn adding(ui: &mut Ui, document: &Document, draft: &mut ConfigurationsDraft) -> 
                 .response
                 .on_disabled_hover_text(NOTHING_TO_CONFIGURE);
         });
+
         if let Some(value) = chosen {
             let built = document.configuring(value);
 

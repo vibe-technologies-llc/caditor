@@ -48,6 +48,7 @@ fn line(start: (f64, f64), end: (f64, f64)) -> DrawingCurve {
 
 fn assert_curves_close(actual: &[DrawingCurve], expected: &[DrawingCurve]) {
     assert_eq!(actual.len(), expected.len(), "{actual:?}");
+
     for (actual, expected) in actual.iter().zip(expected) {
         let matches = match (actual, expected) {
             (
@@ -64,6 +65,7 @@ fn assert_curves_close(actual: &[DrawingCurve], expected: &[DrawingCurve]) {
                     radius: other_radius,
                 },
             ) => close(*center, *other_center) && (radius - other_radius).abs() < 1e-9,
+
             (
                 DrawingCurve::Arc { center, start, end },
                 DrawingCurve::Arc {
@@ -76,6 +78,7 @@ fn assert_curves_close(actual: &[DrawingCurve], expected: &[DrawingCurve]) {
                     && close(*start, *other_start)
                     && close(*end, *other_end)
             }
+
             (
                 DrawingCurve::Spline { control_points },
                 DrawingCurve::Spline {
@@ -85,6 +88,7 @@ fn assert_curves_close(actual: &[DrawingCurve], expected: &[DrawingCurve]) {
                 control_points.len() == other.len()
                     && control_points.iter().zip(other).all(|(a, b)| close(*a, *b))
             }
+
             _ => false,
         };
 
@@ -635,6 +639,7 @@ fn what_cannot_be_imported_is_reported() {
     .unwrap();
 
     assert_eq!(drawing.curves.len(), 3);
+
     for expected in [
         "1 image and 2 texts were left out, because sketches hold only points, lines, arcs, circles and splines.",
         "1 element that caditor does not read was left out: video.",
@@ -944,6 +949,7 @@ fn hostile_drawings_are_refused_or_cut_short_without_panicking() {
             format!(r##"<use href="#g{}"/>"##, level - 1).repeat(4)
         ));
     }
+
     copies.push_str(r##"</defs><use href="#g14"/>"##);
 
     assert_eq!(parse_svg(&svg(&copies)), Err(ImportError::TooManyCopies));
@@ -1098,6 +1104,7 @@ fn style_sheets_hide_dash_and_unpaint_by_class_id_and_element() {
     );
 
     assert_eq!(drawing.construction, BTreeSet::from([0, 3]));
+
     for expected in [
         "2 hidden elements were left out.",
         "2 elements drawn with neither stroke nor fill were left out.",

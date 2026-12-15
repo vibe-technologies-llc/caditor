@@ -125,17 +125,22 @@ impl Rule {
             Self::ZeroOrMore if value < 0.0 => Err(RuleError::ZeroOrMore),
             Self::AboveZeroOrReverse if value <= 0.0 => Err(RuleError::AboveZeroOrReverse),
             Self::FlipWhenNegative if value == 0.0 => Err(RuleError::NotZeroOrReverse),
+
             Self::FlipTurnWhenNegative if value == 0.0 || value.abs() > FULL_TURN_DEGREES => {
                 Err(RuleError::Turn)
             }
+
             Self::Turn if value <= 0.0 || value > FULL_TURN_DEGREES => Err(RuleError::Turn),
+
             Self::TurnBeside(other) if value <= 0.0 || value + other > FULL_TURN_DEGREES => {
                 Err(RuleError::TurnsTogether)
             }
+
             Self::Count if fractional || value < 1.0 => Err(RuleError::WholeCount),
             Self::Count if value > f64::from(MAX_PATTERN_INSTANCES) => Err(RuleError::CountAbove {
                 most: MAX_PATTERN_INSTANCES,
             }),
+
             Self::Sides
                 if fractional
                     || value < f64::from(MIN_PRISM_SIDES)
@@ -146,45 +151,54 @@ impl Rule {
                     most: MAX_PRISM_SIDES,
                 })
             }
+
             Self::ConeAngle if value <= 0.0 || value > MAX_CONE_ANGLE => {
                 Err(RuleError::ConeAngleOutside {
                     most: MAX_CONE_ANGLE,
                 })
             }
+
             Self::ChamferAngle if value <= 0.0 || value >= HALF_TURN_DEGREES => {
                 Err(RuleError::ChamferAngleOutside {
                     below: HALF_TURN_DEGREES,
                 })
             }
+
             Self::Taper if value.abs() >= MAX_TAPER_DEGREES => Err(RuleError::TaperOutside {
                 limit: MAX_TAPER_DEGREES,
             }),
+
             Self::MateAngle if !(0.0..=MAX_MATE_ANGLE_DEGREES).contains(&value) => {
                 Err(RuleError::MateAngleOutside {
                     most: MAX_MATE_ANGLE_DEGREES,
                 })
             }
+
             Self::CoilTurns if !(LEAST_COIL_TURNS..=MAX_COIL_TURNS).contains(&value) => {
                 Err(RuleError::CoilTurnsOutside {
                     least: LEAST_COIL_TURNS,
                     most: MAX_COIL_TURNS,
                 })
             }
+
             Self::CoilTaper if value.abs() >= MAX_COIL_TAPER_DEGREES => {
                 Err(RuleError::CoilTaperOutside {
                     limit: MAX_COIL_TAPER_DEGREES,
                 })
             }
+
             Self::RibDraft if !(0.0..MAX_RIB_DRAFT_DEGREES).contains(&value) => {
                 Err(RuleError::RibDraftOutside {
                     below: MAX_RIB_DRAFT_DEGREES,
                 })
             }
+
             Self::EmbossDraft if !(0.0..MAX_EMBOSS_DRAFT_DEGREES).contains(&value) => {
                 Err(RuleError::EmbossDraftOutside {
                     below: MAX_EMBOSS_DRAFT_DEGREES,
                 })
             }
+
             Self::AboveZero
             | Self::ZeroOrMore
             | Self::AboveZeroOrReverse
@@ -472,6 +486,7 @@ fn expression_row_with<E: Display>(
             held = Some(HeldCommit { pass, ..current });
         }
     }
+
     match (&held, &before) {
         (Some(held), _) => ctx.data_mut(|data| {
             data.insert_temp(held_id, held.clone());
@@ -481,6 +496,7 @@ fn expression_row_with<E: Display>(
     }
 
     ui.end_row();
+
     if held.is_some() {
         ui.label("");
         widgets::note_text(ui, WAITING_FOR_VERDICT);
@@ -490,6 +506,7 @@ fn expression_row_with<E: Display>(
     } else if let Some(problem) = problem {
         problem.row(ui);
     }
+
     if ui.memory(|memory| memory.has_focus(quantity.id)) {
         draft_failure_row(ui, model, quantity.feature);
     }
@@ -540,12 +557,15 @@ pub fn feature_name(document: &Document, feature: FeatureId) -> Option<&str> {
 
 pub fn feature_row(ui: &mut Ui, document: &Document, caption: &str, feature: FeatureId) {
     widgets::caption(ui, caption);
+
     match document.body_label(feature) {
         Some(name) => {
             ui.label(name);
         }
+
         None => missing(ui, MISSING_BODY),
     }
+
     ui.end_row();
 }
 
@@ -601,6 +621,7 @@ pub fn frame_row<E: Display>(
 pub fn combo_text(ui: &mut Ui, name: Option<&str>, missing: &str) -> WidgetText {
     match name {
         Some(name) => name.into(),
+
         None => {
             let warning = appearance::tokens(ui).warn;
 
@@ -660,8 +681,10 @@ fn listing<T, E: Display>(
                 Err(reason) if !choice.selected => {
                     response.on_disabled_hover_text(reason.to_string())
                 }
+
                 Err(_) | Ok(_) => response,
             };
+
             if response.clicked()
                 && !choice.selected
                 && let Ok(action) = choice.change
@@ -919,13 +942,16 @@ pub fn reference_picker<E>(
     match picker.selected {
         Ok(transaction) => {
             let button = widgets::small_button(ui, icons::USE_SELECTED, USE_SELECTED);
+
             if ui.add(button).on_hover_text(picker.hover).clicked() {
                 actions.push(Action::Apply(transaction));
             }
         }
+
         Err(_) => {
             let picking = Picking::new(picker.feature, picker.slot);
             let hover = reference_picking::prompt(model, picking);
+
             if widgets::choose_in_view(ui, &hover) {
                 actions.push(Action::Editing(EditingCommand::Pick(picking)));
             }
@@ -990,11 +1016,14 @@ pub fn axis_row<E, L: Display>(
                     stop_picking_if_for(ui.ctx(), (feature, slot), actions);
                 }
             }
+
             (None, Some(text)) => {
                 ui.add(Label::new(text).wrap());
             }
+
             (None, None) => none_chosen(ui),
         }
+
         reference_picker(ui, model, row.picker, actions);
     });
     ui.end_row();
@@ -1050,10 +1079,12 @@ pub fn reference_row<E>(
                 (Shown::Named(text), Some(hover)) => {
                     widgets::removable_row(ui, RichText::new(text), hover)
                 }
+
                 (Shown::Named(text), None) => {
                     ui.add(Label::new(text).wrap());
                     false
                 }
+
                 (Shown::NoneChosen, _) => {
                     none_chosen(ui);
                     false

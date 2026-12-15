@@ -142,13 +142,16 @@ pub fn paint(ui: &Ui, placed: &[(FeatureId, Rect)], marks: &[(FeatureId, Mark)])
         [pos2(x, top), pos2(x, bottom)],
         Stroke::new(RAIL_WIDTH, tokens.text_muted),
     );
+
     for (rect, mark) in shown {
         let centre = pos2(x, rect.center().y);
         match mark {
             Mark::Focus => focus_tick(ui, centre, rect, tokens.text),
+
             Mark::Uses => {
                 painter.circle_filled(centre, MARK_RADIUS, tokens.text_muted);
             }
+
             Mark::UsedBy => {
                 painter.circle_stroke(
                     centre,

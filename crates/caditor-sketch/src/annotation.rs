@@ -99,9 +99,11 @@ impl SpanLayout {
 
         let (value_outside, value, line) = match (value_fits, value_side) {
             (true, _) => (None, length / 2.0, (-stub, length + stub)),
+
             (false, SpanEnd::Start) => {
                 (Some(SpanEnd::Start), -beyond, (-under_value, length + stub))
             }
+
             (false, SpanEnd::End) => (
                 Some(SpanEnd::End),
                 length + beyond,
@@ -182,6 +184,7 @@ impl LineSpan {
             Some(Reference::HorizontalAxis) => Some(infinite(Vector2::X)),
             Some(Reference::VerticalAxis) => Some(infinite(Vector2::Y)),
             Some(Reference::Origin) => None,
+
             None => {
                 let (start, end) = sketch.line_endpoints(id)?;
 
@@ -288,15 +291,18 @@ pub fn measured(sketch: &Sketch, constraint: &Constraint) -> Option<Measured> {
             (None, Some(point)) => point_to_curve(sketch, point, from),
             (None, None) => curve_to_curve(sketch, from, to),
         },
+
         Constraint::AxisDiameter { point, axis, .. } => {
             let point = sketch.point(point)?;
             let mirrored = 2.0 * LineSpan::of(sketch, axis)?.foot(point) - point;
             Some(Measured::Points(point, mirrored))
         }
+
         Constraint::HorizontalDistance { .. } | Constraint::VerticalDistance { .. } => {
             let (from, to, along) = sketch.axis_offset_ends(constraint)?;
             Some(Measured::Aligned { from, to, along })
         }
+
         Constraint::Angle {
             from, to, reversed, ..
         } => Some(Measured::Angle(
@@ -304,6 +310,7 @@ pub fn measured(sketch: &Sketch, constraint: &Constraint) -> Option<Measured> {
             LineSpan::along(sketch, to, from)?,
             reversed,
         )),
+
         Constraint::Radius { entity, .. } => {
             let (center, radius, toward) = leader(sketch, entity)?;
             Some(Measured::Radius {
@@ -312,6 +319,7 @@ pub fn measured(sketch: &Sketch, constraint: &Constraint) -> Option<Measured> {
                 toward,
             })
         }
+
         Constraint::Diameter { entity, .. } => {
             let (center, radius, toward) = leader(sketch, entity)?;
             Some(Measured::Diameter {
@@ -320,6 +328,7 @@ pub fn measured(sketch: &Sketch, constraint: &Constraint) -> Option<Measured> {
                 toward,
             })
         }
+
         Constraint::ArcLength { arc, .. } => Some(Measured::AlongArc {
             arc: sketch.arc(arc)?,
             from_centre: false,
@@ -328,6 +337,7 @@ pub fn measured(sketch: &Sketch, constraint: &Constraint) -> Option<Measured> {
             arc: sketch.arc(arc)?,
             from_centre: true,
         }),
+
         Constraint::MajorRadius { ellipse, .. } => {
             let shape = sketch.ellipse(ellipse)?;
             Some(Measured::Radius {
@@ -336,6 +346,7 @@ pub fn measured(sketch: &Sketch, constraint: &Constraint) -> Option<Measured> {
                 toward: shape.axis(),
             })
         }
+
         Constraint::MinorRadius { ellipse, .. } => {
             let shape = sketch.ellipse(ellipse)?;
             Some(Measured::Radius {
@@ -344,6 +355,7 @@ pub fn measured(sketch: &Sketch, constraint: &Constraint) -> Option<Measured> {
                 toward: shape.axis().perp(),
             })
         }
+
         Constraint::Rho { conic, .. } => {
             let (start, end) = sketch.entity(conic)?.spline_ends()?;
 
@@ -353,6 +365,7 @@ pub fn measured(sketch: &Sketch, constraint: &Constraint) -> Option<Measured> {
                 sketch.spline(conic)?.point_at(CONIC_SHOULDER),
             ))
         }
+
         Constraint::Coincident(..)
         | Constraint::Horizontal(_)
         | Constraint::Vertical(_)
@@ -382,9 +395,11 @@ fn point_to_curve(sketch: &Sketch, point: Point2, curve: EntityId) -> Option<Mea
             sketch.closest_on_ellipse(curve, point)?,
         ));
     }
+
     if let Some(line) = LineSpan::of(sketch, curve) {
         return Some(Measured::PointToLine(point, line));
     }
+
     if sketch.spline(curve).is_some() {
         return Some(Measured::Points(
             point,
@@ -435,8 +450,10 @@ fn curve_to_curve(sketch: &Sketch, from: EntityId, to: EntityId) -> Option<Measu
                 LineSpan::of(sketch, anchor)?,
             ))
         }
+
         (Some(circle), None) => circle_to_line(circle, LineSpan::of(sketch, to)?),
         (None, Some(circle)) => circle_to_line(circle, LineSpan::of(sketch, from)?),
+
         (Some((first, first_radius)), Some((second, second_radius))) => {
             let (center, radius, inner, inner_radius) = if first_radius >= second_radius {
                 (first, first_radius, second, second_radius)
@@ -564,6 +581,7 @@ pub fn lanes(measured: &[Option<Measured>], centre: Option<Point2>, extent: f64)
         if let Some(slot) = lanes.get_mut(index) {
             *slot = lane;
         }
+
         placed.push((track, lane));
     }
     lanes
@@ -629,6 +647,7 @@ impl Obstacles {
 
         self.footprints
             .push((footprint, self.first_cell(&footprint)));
+
         for cell in self.cells_under(&footprint) {
             let covered = footprint.overlap(&self.cell_footprint(cell));
             let entry = self.cells.entry(cell).or_default();
@@ -648,8 +667,10 @@ impl Obstacles {
                 .get(&cell)
                 .into_iter()
                 .flat_map(|cell| &cell.footprints);
+
             for (other, other_first) in near.filter_map(|index| self.footprints.get(*index)) {
                 let shared = (first.0.max(other_first.0), first.1.max(other_first.1));
+
                 if shared == cell {
                     total += footprint.overlap(other);
                 }

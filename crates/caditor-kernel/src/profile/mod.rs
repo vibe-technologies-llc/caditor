@@ -227,9 +227,11 @@ impl PieceBound {
 
         digest.byte(tag);
         digest.count(entities.len());
+
         for entity in entities {
             digest.u64(*entity);
         }
+
         digest.u32(*occurrence);
     }
 }
@@ -292,6 +294,7 @@ impl RegionKey {
         let mut digest = Digest::new(REGION_KEY);
 
         digest.count(sides.len());
+
         for (entity, side) in sides {
             digest.u64(entity);
             digest.byte(side.byte());
@@ -308,6 +311,7 @@ impl RegionKey {
 
         digest.u128(self.0);
         digest.count(identities.len());
+
         for (identity, side) in identities {
             digest.u128(identity);
             digest.byte(side.byte());
@@ -514,6 +518,7 @@ impl Profile {
                 interrupt::check()?;
                 return Err(ProfileError::Unresolved { entities });
             }
+
             built => built?,
         };
         let mut drafts = Vec::with_capacity(arrangement.face_count());

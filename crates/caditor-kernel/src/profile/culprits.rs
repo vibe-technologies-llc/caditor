@@ -40,6 +40,7 @@ pub(super) fn culprits(
             chunk = chunk.min(kept.len() / 2).max(1);
         }
     }
+
     if kept.len() > NAMED_AT_MOST {
         return Vec::new();
     }

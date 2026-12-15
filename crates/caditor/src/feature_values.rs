@@ -368,6 +368,7 @@ fn pipe_values(pipe: &Pipe) -> Vec<Found> {
             (Dimension::LENGTH, Rule::AboveZero),
         ));
     }
+
     values.push(found(
         ValueSlot::PipeBend,
         pipe_panel::BEND_RADIUS,
@@ -483,6 +484,7 @@ fn helix_values(helix: &Helix) -> Vec<Found> {
             (Dimension::ANGLE, Rule::CoilTaper),
         ));
     }
+
     values.extend(coil_length_values(
         &helix.length,
         [
@@ -496,6 +498,7 @@ fn helix_values(helix: &Helix) -> Vec<Found> {
             coil_panel::HEIGHT
         },
     ));
+
     if helix.start_point.is_none() {
         values.push(found(
             ValueSlot::HelixStart,
@@ -621,9 +624,11 @@ fn values_of(parameters: &ParameterValues, kind: &FeatureKind) -> Vec<Found> {
         FeatureKind::MoveFace(moving) => move_face_values(moving),
         FeatureKind::Draft(draft) => draft_values(draft),
         FeatureKind::Scale(scale) => scale_values(scale),
+
         FeatureKind::Loft(_) | FeatureKind::DeleteFace(_) | FeatureKind::ReplaceFace(_) => {
             Vec::new()
         }
+
         FeatureKind::Blend(blend) => blend_values(blend),
         FeatureKind::Shell(shell) => vec![found(
             ValueSlot::ShellThickness,
@@ -631,6 +636,7 @@ fn values_of(parameters: &ParameterValues, kind: &FeatureKind) -> Vec<Found> {
             &shell.thickness,
             length(Rule::AboveZero),
         )],
+
         FeatureKind::Hole(hole) => {
             let diameter = (!hole.sizing.by_circles()).then(|| {
                 found(
@@ -651,6 +657,7 @@ fn values_of(parameters: &ParameterValues, kind: &FeatureKind) -> Vec<Found> {
             };
             [diameter, depth].into_iter().flatten().collect()
         }
+
         FeatureKind::Pattern(pattern) => match &pattern.kind {
             PatternKind::Linear { first, second } => {
                 let mut values: Vec<Found> = direction_values(
@@ -670,6 +677,7 @@ fn values_of(parameters: &ParameterValues, kind: &FeatureKind) -> Vec<Found> {
                 }
                 values
             }
+
             PatternKind::Circular(circular) => vec![
                 found(
                     ValueSlot::Count,
@@ -888,6 +896,7 @@ fn set_end(end: &mut ExtrudeEnd, value: Expression) -> bool {
             *distance = value;
             true
         }
+
         ExtrudeEnd::ThroughAll
         | ExtrudeEnd::UpToNext { .. }
         | ExtrudeEnd::UpToFace { .. }
@@ -901,10 +910,12 @@ fn set_extrude(extent: &mut ExtrudeExtent, reach: Reach, value: Expression) -> b
         (ExtrudeExtent::OneSide { end, .. }, Reach::Only)
         | (ExtrudeExtent::TwoSides { forward: end, .. }, Reach::Forward)
         | (ExtrudeExtent::TwoSides { backward: end, .. }, Reach::Backward) => set_end(end, value),
+
         (ExtrudeExtent::Symmetric { distance }, Reach::Symmetric) => {
             *distance = value;
             true
         }
+
         _ => false,
     }
 }
@@ -968,11 +979,13 @@ fn set_coil_length(
         {
             turns
         }
+
         (CoilLength::TurnsAndPitch { pitch, .. } | CoilLength::HeightAndPitch { pitch, .. }, s)
             if s == pitch_slot =>
         {
             pitch
         }
+
         (
             CoilLength::HeightAndTurns { height, .. } | CoilLength::HeightAndPitch { height, .. },
             s,
@@ -997,6 +1010,7 @@ fn set_chamfer_second(blend: &mut Blend, slot: ValueSlot, value: Expression) -> 
             *target = value;
             true
         }
+
         None => false,
     }
 }
@@ -1011,6 +1025,7 @@ fn set_primitive(shape: &mut PrimitiveShape, size: PrimitiveSize, value: Express
             *target = value;
             true
         }
+
         None => false,
     }
 }
@@ -1022,44 +1037,55 @@ fn rebuilt(kind: &FeatureKind, slot: ValueSlot, value: Expression) -> Option<Fea
         (FeatureKind::Solid(SolidFeature::Extrude(extrude)), ValueSlot::Extrude(reach)) => {
             set_extrude(&mut extrude.extent, reach, value)
         }
+
         (FeatureKind::Solid(SolidFeature::Revolve(revolve)), _) => {
             set_revolve(&mut revolve.extent, slot, value)
         }
+
         (FeatureKind::Solid(SolidFeature::Sweep(sweep)), ValueSlot::SweepTwist) => {
             sweep.twist = value;
             true
         }
+
         (FeatureKind::Solid(SolidFeature::Sweep(sweep)), ValueSlot::SweepScale) => {
             sweep.scale = value;
             true
         }
+
         (FeatureKind::Pipe(pipe), ValueSlot::PipeSize) => {
             pipe.size = value;
             true
         }
+
         (FeatureKind::Pipe(pipe), ValueSlot::PipeWall) => match &mut pipe.wall {
             Some(wall) => {
                 *wall = value;
                 true
             }
+
             None => false,
         },
+
         (FeatureKind::Pipe(pipe), ValueSlot::PipeBend) => {
             pipe.bend = value;
             true
         }
+
         (FeatureKind::Coil(coil), ValueSlot::CoilDiameter) => {
             coil.diameter = value;
             true
         }
+
         (FeatureKind::Coil(coil), ValueSlot::CoilSection) => {
             coil.size = value;
             true
         }
+
         (FeatureKind::Coil(coil), ValueSlot::CoilTaper) => {
             coil.taper = value;
             true
         }
+
         (FeatureKind::Coil(coil), _) => set_coil_length(
             &mut coil.length,
             [
@@ -1070,18 +1096,22 @@ fn rebuilt(kind: &FeatureKind, slot: ValueSlot, value: Expression) -> Option<Fea
             slot,
             value,
         ),
+
         (FeatureKind::Helix(helix), ValueSlot::HelixDiameter) => {
             helix.diameter = value;
             true
         }
+
         (FeatureKind::Helix(helix), ValueSlot::HelixTaper) => {
             helix.taper = value;
             true
         }
+
         (FeatureKind::Helix(helix), ValueSlot::HelixStart) => {
             helix.start = value;
             true
         }
+
         (FeatureKind::Helix(helix), _) => set_coil_length(
             &mut helix.length,
             [
@@ -1092,85 +1122,106 @@ fn rebuilt(kind: &FeatureKind, slot: ValueSlot, value: Expression) -> Option<Fea
             slot,
             value,
         ),
+
         (FeatureKind::Rib(rib), ValueSlot::RibThickness) => {
             rib.thickness = value;
             true
         }
+
         (FeatureKind::Rib(rib), ValueSlot::RibDraft) => {
             rib.draft = value;
             true
         }
+
         (FeatureKind::Emboss(emboss), ValueSlot::EmbossDepth) => {
             emboss.depth = value;
             true
         }
+
         (FeatureKind::Emboss(emboss), ValueSlot::EmbossDraft) => {
             emboss.draft = value;
             true
         }
+
         (FeatureKind::MoveFace(moving), ValueSlot::MoveFaceDistance) => {
             moving.distance = value;
             true
         }
+
         (FeatureKind::MoveFace(moving), ValueSlot::MoveFaceAngle) => {
             moving.angle = value;
             true
         }
+
         (FeatureKind::Draft(draft), ValueSlot::DraftAngle) => {
             draft.angle = value;
             true
         }
+
         (FeatureKind::Draft(draft), ValueSlot::DraftBeyond) => match &mut draft.beyond {
             Some(beyond) => {
                 *beyond = value;
                 true
             }
+
             None => false,
         },
+
         (FeatureKind::Scale(scale), ValueSlot::ScaleFactor) => {
             scale.factor = value;
             true
         }
+
         (FeatureKind::Blend(blend), ValueSlot::BlendSize) => {
             blend.size = value;
             true
         }
+
         (FeatureKind::Shell(shell), ValueSlot::ShellThickness) => {
             shell.thickness = value;
             true
         }
+
         (FeatureKind::Hole(hole), ValueSlot::HoleDiameter) => {
             hole.diameter = value;
             hole.standard = None;
             true
         }
+
         (FeatureKind::Hole(hole), ValueSlot::HoleDepth) => match &mut hole.depth {
             HoleDepth::Blind(depth) => {
                 *depth = value;
                 true
             }
+
             _ => false,
         },
         (FeatureKind::Pattern(pattern), _) => set_pattern(&mut pattern.kind, slot, value),
+
         (FeatureKind::Blend(blend), ValueSlot::ChamferSecondDistance | ValueSlot::ChamferAngle) => {
             set_chamfer_second(blend, slot, value)
         }
+
         (FeatureKind::OffsetFace(offset), ValueSlot::OffsetDistance) => {
             offset.distance = value;
             true
         }
+
         (FeatureKind::Primitive(primitive), ValueSlot::Primitive(size)) => {
             set_primitive(&mut primitive.shape, size, value)
         }
+
         (FeatureKind::Move(movement), ValueSlot::MoveOffset(axis)) => {
             *axis.of_mut(&mut movement.offset) = value;
             true
         }
+
         (FeatureKind::Thread(thread), ValueSlot::ThreadDepth) => match &mut thread.length {
             ThreadLength::Depth(depth) => {
                 *depth = value;
                 true
             }
+
             ThreadLength::Full => false,
         },
         _ => false,

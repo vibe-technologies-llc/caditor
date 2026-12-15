@@ -159,6 +159,7 @@ impl Worker {
             .spawn(move || serve(&working, &sender, &wake));
         match spawned {
             Ok(_) => Some(Self { shared, done }),
+
             Err(error) => {
                 log::error!("could not start the sketch drag worker: {error}");
                 None
@@ -192,9 +193,11 @@ fn serve(shared: &Shared, sender: &Sender<Solution>, wake: &Waker) {
                 if slot.closed {
                     return;
                 }
+
                 if let Some(job) = slot.job.take() {
                     break job;
                 }
+
                 shared.ready.wait(&mut slot);
             }
         };
@@ -211,6 +214,7 @@ fn serve(shared: &Shared, sender: &Sender<Solution>, wake: &Waker) {
             }),
             Err(_) => continued,
         };
+
         if !wanted() {
             continue;
         }
@@ -225,6 +229,7 @@ fn serve(shared: &Shared, sender: &Sender<Solution>, wake: &Waker) {
         if sent.is_err() {
             return;
         }
+
         wake();
     }
 }
@@ -244,10 +249,12 @@ fn solve(
     }));
     match solved {
         Ok(Ok((geometry, memo))) => Ok((Arc::new(geometry), memo)),
+
         Ok(Err(error)) => {
             log::debug!("a dragged sketch did not solve: {error}");
             Err(limiting(&error))
         }
+
         Err(_) => {
             log::error!("solving a dragged sketch panicked");
             Err(Vec::new())
@@ -339,17 +346,21 @@ impl SketchDragging {
                 label,
                 drags,
             } => self.drag(feature, label, drags, start),
+
             DragCommand::Finish { join } if !self.queued.is_empty() => {
                 if let Some(held) = self.queued.back_mut().filter(|queued| queued.is_held()) {
                     held.finish = Some(join);
                 }
                 Polled::default()
             }
+
             DragCommand::Finish { join } => self.finish(join, start),
+
             DragCommand::Cancel if self.waits_for_finishing() => {
                 self.drop_queued_held();
                 Polled::default()
             }
+
             DragCommand::Cancel => {
                 self.cancel();
                 Polled::abandoned()
@@ -368,6 +379,7 @@ impl SketchDragging {
             let moved = self.move_active(queued.feature, queued.label, queued.drags, start);
 
             polled = polled.then(moved);
+
             if let Some(join) = queued.finish {
                 let finished = self.finish(join, start);
 
@@ -415,6 +427,7 @@ impl SketchDragging {
     fn queue(&mut self, feature: FeatureId, label: String, drags: Vec<Drag>) {
         match self.queued.back_mut().filter(|queued| queued.is_held()) {
             Some(held) if held.feature == feature => held.drags = drags,
+
             Some(held) => {
                 *held = Queued {
                     feature,
@@ -423,6 +436,7 @@ impl SketchDragging {
                     finish: None,
                 };
             }
+
             None => self.queued.push_back(Queued {
                 feature,
                 label,
@@ -461,9 +475,11 @@ impl SketchDragging {
                     active.posing = solution.posing;
                     polled.shown = Some((active.feature, solved));
                 }
+
                 Err(limits) => polled.blocked = Some(Blocking::By(limits)),
             }
         }
+
         if self
             .active
             .as_ref()
@@ -494,10 +510,12 @@ impl SketchDragging {
         };
 
         active.join = join;
+
         if active.revision != start.revision {
             self.drop_active();
             return Polled::abandoned();
         }
+
         if active.received < active.sent {
             active.finishing = true;
             return Polled::default();
@@ -544,6 +562,7 @@ impl SketchDragging {
                 posing: Vec::new(),
             });
         }
+
         if self.worker.is_none() {
             self.worker = Worker::spawn((start.wake)());
         }
@@ -567,6 +586,7 @@ impl SketchDragging {
                 worker.submit(job);
                 Polled::default()
             }
+
             None => {
                 let continued = active.previous.take();
                 let solution = solve(&job, continued.as_ref(), &|| false);
@@ -582,6 +602,7 @@ impl SketchDragging {
                             memo,
                         })
                     }
+
                     Err(_) => continued,
                 };
                 Polled {

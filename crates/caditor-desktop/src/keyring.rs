@@ -158,6 +158,7 @@ mod fake {
             if let Some(hold) = held {
                 hold.stop_here();
             }
+
             self.entries.lock().insert(service, secret.to_vec());
             Ok(())
         }

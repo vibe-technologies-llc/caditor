@@ -31,6 +31,7 @@ pub(crate) fn graded(
                 [low, high] if *deviation > tolerance && high - low > 2.0 * NARROWEST => {
                     Some(0.5 * (low + high))
                 }
+
                 _ => None,
             })
             .collect();
@@ -38,6 +39,7 @@ pub(crate) fn graded(
         if wide.is_empty() || nodes.len() + wide.len() > MAX_NODES {
             return nodes;
         }
+
         nodes.extend(wide);
         nodes.sort_by(f64::total_cmp);
     }

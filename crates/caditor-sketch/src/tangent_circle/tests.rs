@@ -152,6 +152,7 @@ fn circles_arcs_and_lines_mix_and_each_circle_found_touches_all_three() {
     }
 
     assert!(found.len() >= 2);
+
     for circle in found {
         let mut working = sketch.clone();
 

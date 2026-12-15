@@ -120,6 +120,7 @@ fn turn(solid: &Solid, drafted: DraftedFace, neutral: &Plane) -> Result<Option<T
     if !drafted.angle.is_finite() || drafted.angle.abs() > STEEPEST_DRAFT {
         return Err(DraftError::TooSteep(face));
     }
+
     check_draftable(solid, face, neutral)?;
 
     let drafting = match definition.surface() {
@@ -264,13 +265,16 @@ pub fn draft_faces(
         if turns.iter().any(|turn| turn.face == drafted.face) {
             continue;
         }
+
         if let Some(turn) = turn(solid, *drafted, neutral)? {
             turns.push(turn);
         }
     }
+
     if turns.is_empty() {
         return Err(DraftError::AlreadyDrafted);
     }
+
     interrupt::check()?;
 
     let groups = grouped(turns);

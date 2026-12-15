@@ -236,11 +236,13 @@ pub fn watch_desktop(mut changed: impl FnMut(DesktopSettings)) -> Result<(), Set
             .map_err(SettingError::Unavailable)?;
 
         changed(read_desktop_settings(&settings).await);
+
         while let Some(message) = next_message(&mut signals).await {
             let concerns_accessibility = message
                 .body()
                 .deserialize::<(String, String, OwnedVariant)>()
                 .is_ok_and(|(namespace, key, _)| SettingKey::named(&namespace, &key).is_some());
+
             if concerns_accessibility {
                 changed(read_desktop_settings(&settings).await);
             }
@@ -255,6 +257,7 @@ pub fn choose(request: &FileRequest) -> Result<Option<PathBuf>, DialogError> {
             log::warn!("no desktop portal for a file dialog ({error}); trying zenity");
             through_zenity(request).unwrap_or(Err(DialogError::NoPortal(error)))
         }
+
         chosen => chosen,
     }
 }
@@ -362,13 +365,17 @@ fn portal_options<'a>(
 
     options.insert("handle_token", Variant::from(token));
     options.insert("modal", Variant::from(true));
+
     if let Some(first) = filters.first().cloned() {
         options.insert("current_filter", Variant::from(first));
     }
+
     options.insert("filters", Variant::from(filters));
+
     if let Some(name) = &request.file_name {
         options.insert("current_name", Variant::from(name.as_str()));
     }
+
     if let Some(directory) = &request.directory {
         let mut bytes = directory.as_os_str().as_bytes().to_vec();
 
@@ -429,6 +436,7 @@ fn through_zenity(request: &FileRequest) -> Option<Result<Option<PathBuf>, Dialo
     command
         .arg("--file-selection")
         .arg(format!("--title={}", request.title));
+
     if request.mode == Mode::Save {
         command.arg("--save").arg("--confirm-overwrite");
     }
@@ -441,6 +449,7 @@ fn through_zenity(request: &FileRequest) -> Option<Result<Option<PathBuf>, Dialo
         argument.push(start);
         command.arg(argument);
     }
+
     for filter in &request.filters {
         command.arg(format!(
             "--file-filter={} | {}",
@@ -465,6 +474,7 @@ fn zenity_choice(status: ExitStatus, mut stdout: Vec<u8>) -> Result<Option<PathB
             }
             Ok((!stdout.is_empty()).then(|| PathBuf::from(OsString::from_vec(stdout))))
         }
+
         Some(ZENITY_CANCELLED) => Ok(None),
         Some(code) => Err(DialogError::ZenityFailed(code)),
         None => Err(DialogError::ZenityKilled(status.signal())),
@@ -474,12 +484,14 @@ fn zenity_choice(status: ExitStatus, mut stdout: Vec<u8>) -> Result<Option<PathB
 fn zenity_start(directory: Option<&Path>, file_name: Option<&str>) -> Option<PathBuf> {
     match (directory, file_name) {
         (Some(directory), Some(name)) => Some(directory.join(name)),
+
         (Some(directory), None) => {
             let mut start = directory.as_os_str().to_os_string();
 
             start.push("/");
             Some(PathBuf::from(start))
         }
+
         (None, Some(name)) => Some(PathBuf::from(name)),
         (None, None) => None,
     }

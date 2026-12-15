@@ -216,6 +216,7 @@ fn an_elliptical_arc_keeps_its_ends_on_its_ellipse_when_the_minor_radius_changes
     let (start, end) = arc_ends(&sketch, arc);
 
     assert_close(shape.minor_radius, 6.0);
+
     for point in [start, end] {
         assert!(level(&shape, solved.geometry.point(point).unwrap()).abs() < EXACT);
     }

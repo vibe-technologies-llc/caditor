@@ -169,6 +169,7 @@ pub fn create_actions(
             .chain(told)
             .collect()
         }
+
         Err(reason) => vec![queued::refused(Command::Draft, TITLE, &reason)],
     }
 }
@@ -185,6 +186,7 @@ fn finish_edit(
     if let Some(beyond) = &draft.beyond {
         owned.push((draft_panel::BEYOND.to_owned(), beyond));
     }
+
     for (index, own) in draft.own.iter().enumerate() {
         owned.push((draft_panel::own_angle_caption(index), &own.angle));
     }
@@ -237,6 +239,7 @@ pub fn neutral_change(
         (Some(plane), Some(input)) => {
             flipped_toward(&plane, &input.solid, &chosen(&input.solid, draft))
         }
+
         _ => draft.flipped,
     };
     change(
@@ -302,6 +305,7 @@ pub fn flipped_on_shown(
         (Some(plane), Some(shown)) => {
             flipped_toward(&plane, &shown.solid, &resolved(&shown.solid, faces))
         }
+
         _ => false,
     }
 }
@@ -428,12 +432,14 @@ fn own_angle_toggled(
 
     let label = if changed.own.len() == draft.own.len() {
         without_faces(&mut changed, solid, &clicked_only);
+
         if waits_for_its_first_face(draft, solid) {
             let (neutral, flipped) = default_neutral(draft.body, solid, &[clicked]);
 
             changed.neutral = neutral;
             changed.flipped = flipped;
         }
+
         changed.own.push(FaceAngle {
             face: FaceReference::capture(solid, clicked)
                 .ok_or(DraftToolError::NoShape { body: draft.body })?,

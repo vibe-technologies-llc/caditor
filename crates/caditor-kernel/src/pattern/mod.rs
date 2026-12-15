@@ -51,6 +51,7 @@ pub fn pattern(solid: &Solid, copies: &[PatternCopy], feature: u64) -> Result<So
         solid: solid.clone(),
         copies: vec![ORIGINAL],
     });
+
     for copy in copies {
         interrupt::check()?;
         parts.push(Part {
@@ -58,6 +59,7 @@ pub fn pattern(solid: &Solid, copies: &[PatternCopy], feature: u64) -> Result<So
             copies: vec![copy.index],
         });
     }
+
     while parts.len() > 1 {
         parts = joined_in_pairs(parts)?;
     }
@@ -78,6 +80,7 @@ pub fn pattern_copies(
             copies: vec![copy.index],
         });
     }
+
     while parts.len() > 1 {
         parts = joined_in_pairs(parts)?;
     }

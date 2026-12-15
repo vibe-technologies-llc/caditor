@@ -117,6 +117,7 @@ fn feature_folders(document: &Document) -> Vec<(String, FeatureId)> {
         {
             folders.push((name.to_owned(), feature.id()));
         }
+
         previous = group;
     }
     folders
@@ -169,23 +170,31 @@ impl Entry {
             (State::Unavailable(reason) | State::Waiting(reason), _) => {
                 format!("{} is not available: {reason}.", self.title)
             }
+
             (State::OutOfContext(reason), _) => {
                 format!("{} is not available here: it {reason}.", self.title)
             }
+
             (State::Ready, Choice::Command(_)) => "Press Enter to run it.".to_owned(),
+
             (State::Ready, Choice::Focus(Focus::ParameterValue(_))) => {
                 "Press Enter to edit its value in Parameters.".to_owned()
             }
+
             (State::Ready, Choice::Focus(_)) => {
                 "Press Enter to select it in the feature tree.".to_owned()
             }
+
             (State::Ready, Choice::Rows { .. }) => {
                 "Press Enter to choose it in the tree and light it in the view.".to_owned()
             }
+
             (State::Ready, Choice::View(_)) => "Press Enter to go to this saved view.".to_owned(),
+
             (State::Ready, Choice::SelectionSet(_)) => {
                 "Press Enter to select what this set holds.".to_owned()
             }
+
             (State::Ready, Choice::Configuration(_)) => {
                 "Press Enter to switch the model to this configuration.".to_owned()
             }
@@ -285,6 +294,7 @@ impl Palette {
                 self.recent.insert(0, command);
                 self.recent.truncate(RECENT_LIMIT);
             }
+
             Choice::Focus(focus) => self.focus = Some(focus),
             Choice::Rows { revealed, chosen } => self.rows = Some((revealed, chosen)),
             Choice::View(index) => self.view = Some(index),
@@ -368,6 +378,7 @@ impl Palette {
 
             ranked.push(((fit, entry.rank(), RECENT_LIMIT, length, order), entry));
         }
+
         if searching {
             for (order, feature) in document.features().enumerate() {
                 let kind = feature_tree::kind_words(&feature.kind);
@@ -387,6 +398,7 @@ impl Palette {
 
                 ranked.push(((fit, 0, RECENT_LIMIT, length, order), entry));
             }
+
             for (order, (body, name)) in renamed_bodies(document).into_iter().enumerate() {
                 let Some((fit, length)) = matches(&name, &name, &["body"]) else {
                     continue;
@@ -407,6 +419,7 @@ impl Palette {
 
                 ranked.push(((fit, 0, RECENT_LIMIT, length, order), entry));
             }
+
             for (order, (name, first)) in feature_folders(document).into_iter().enumerate() {
                 let Some((fit, length)) = matches(&name, &name, &["folder", "group"]) else {
                     continue;
@@ -427,6 +440,7 @@ impl Palette {
 
                 ranked.push(((fit, 0, RECENT_LIMIT, length, order), entry));
             }
+
             for (order, parameter) in document.parameters().iter().enumerate() {
                 let Some((fit, length)) = matches(&parameter.name, &parameter.name, &[]) else {
                     continue;
@@ -445,6 +459,7 @@ impl Palette {
                 ranked.push(((fit, 0, RECENT_LIMIT, length, order), entry));
             }
         }
+
         if searching {
             for (index, named) in document.saved_views().named.iter().enumerate() {
                 let Some((fit, length)) = matches(&named.name, &named.name, &[]) else {
@@ -463,6 +478,7 @@ impl Palette {
 
                 ranked.push(((fit, 0, RECENT_LIMIT, length, index), entry));
             }
+
             for (index, set) in document.selection_sets().sets.iter().enumerate() {
                 let Some((fit, length)) = matches(&set.name, &set.name, &[]) else {
                     continue;
@@ -482,6 +498,7 @@ impl Palette {
             }
 
             let configurations = document.configurations();
+
             for (index, row) in configurations.rows.iter().enumerate() {
                 let title = format!("Switch to {}", row.name);
                 let Some((fit, length)) = matches(&title, &row.name, &[]) else {
@@ -610,6 +627,7 @@ impl Palette {
             if field.changed() {
                 self.highlighted = 0;
             }
+
             field.request_focus();
 
             let moved =
@@ -620,6 +638,7 @@ impl Palette {
             if first {
                 self.highlighted = 0;
             }
+
             if last_entry {
                 self.highlighted = last;
             }
@@ -627,15 +646,19 @@ impl Palette {
             if down {
                 self.highlighted = (self.highlighted + 1).min(last);
             }
+
             if up {
                 self.highlighted = self.highlighted.saturating_sub(1);
             }
+
             if page_down {
                 self.highlighted = (self.highlighted + page).min(last);
             }
+
             if page_up {
                 self.highlighted = self.highlighted.saturating_sub(page);
             }
+
             self.highlighted = self.highlighted.min(last);
             ui.add_space(SPACE_S);
             ui.separator();
@@ -654,11 +677,13 @@ impl Palette {
                     .max_height(widgets::list_height(ui.ctx(), LIST_HEIGHT))
                     .show(ui, |ui| {
                         let mut group = None;
+
                         for (index, entry) in entries.iter().enumerate() {
                             if group != Some(entry.group) {
                                 if group.is_some() {
                                     ui.add_space(SPACE_S);
                                 }
+
                                 group = Some(entry.group);
                                 widgets::column_caption(ui, entry.group.heading());
                             }
@@ -669,14 +694,17 @@ impl Palette {
                             if highlighted && moved {
                                 row.scroll_to_me(None);
                             }
+
                             if row.clicked() {
                                 clicked = Some(index);
                             }
                         }
                     });
             }
+
             ui.separator();
             detail(ui, entries.get(self.highlighted));
+
             if let Some(index) = clicked {
                 self.highlighted = index;
             }
@@ -690,6 +718,7 @@ impl Palette {
             } else {
                 self.refuse(&entry);
             }
+
             ctx.request_repaint();
         } else if response.should_close() {
             self.open = false;
@@ -762,6 +791,7 @@ fn row(ui: &mut Ui, entry: &Entry, highlighted: bool) -> Response {
         if let Some(keys) = &entry.keys {
             widgets::key_cap(ui, keys);
         }
+
         if let Some(pill) = entry.shown.and_then(Shown::pill) {
             let tone = if entry.shown.is_some_and(Shown::is_on) {
                 Tone::Info
@@ -771,6 +801,7 @@ fn row(ui: &mut Ui, entry: &Entry, highlighted: bool) -> Response {
 
             widgets::pill(ui, tone, pill);
         }
+
         if let Some(note) = &entry.note {
             ui.add(
                 Label::new(
@@ -781,6 +812,7 @@ fn row(ui: &mut Ui, entry: &Entry, highlighted: bool) -> Response {
                 .selectable(false),
             );
         }
+
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
             ui.add(
                 Label::new(RichText::new(&entry.title).color(text))
@@ -851,6 +883,7 @@ fn fit(query: &str, title: &str, text: &str) -> Option<Fit> {
     if title.starts_with(query) {
         return Some(Fit::Start);
     }
+
     if text.starts_with(query) {
         return Some(Fit::CategoryStart);
     }
@@ -863,6 +896,7 @@ fn fit(query: &str, title: &str, text: &str) -> Option<Fit> {
     if words_fit {
         return Some(Fit::WordStart);
     }
+
     if text.contains(query) {
         return Some(Fit::Inside);
     }

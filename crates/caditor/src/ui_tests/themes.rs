@@ -32,6 +32,7 @@ fn with_themes(dir: &Path, themes: &[(&str, &str)]) -> Harness {
     let folder = themes_folder(dir);
 
     fs::create_dir_all(&folder).unwrap();
+
     for (name, text) in themes {
         fs::write(folder.join(name), text).unwrap();
     }
@@ -225,6 +226,7 @@ fn a_lighter_3d_view_and_a_grid_colour_are_chosen_in_preferences_and_an_unseen_g
             "{view:?}"
         );
     }
+
     harness.click_button(&preferences::view_name(studio));
     harness.frame();
     harness.frame();

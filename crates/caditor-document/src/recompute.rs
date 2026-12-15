@@ -227,47 +227,61 @@ impl MissingInput {
                 "Choose an axis, straight edge or round face for the copies to turn about."
                     .to_owned()
             }
+
             Self::Path => {
                 "Choose the curves of a sketch or the edges of a body to follow.".to_owned()
             }
+
             Self::Profiles => "Choose at least two sketch profiles to loft through, or one and a \
                                point to end at."
                 .to_owned(),
+
             Self::Regions { sketch } => {
                 format!("Choose at least one region of {} to sweep.", name(sketch))
             }
+
             Self::RegionsToEmboss { sketch } => {
                 format!("Choose at least one region of {} to emboss.", name(sketch))
             }
+
             Self::Edges { body } => {
                 format!("Choose at least one edge of the body of {}.", name(body))
             }
+
             Self::FacesToMove { body } => {
                 format!("Choose the faces of the body of {} to move.", name(body))
             }
+
             Self::FacesToDraft { body } => {
                 format!("Choose the faces of the body of {} to draft.", name(body))
             }
+
             Self::FacesToReplace { body } => {
                 format!("Choose the faces of the body of {} to replace.", name(body))
             }
+
             Self::TargetPlane { body } => format!(
                 "Choose the plane or face to replace the faces of the body of {} with.",
                 name(body)
             ),
+
             Self::FacesToDelete { body } => {
                 format!("Choose the faces of the body of {} to delete.", name(body))
             }
+
             Self::FacesToEmboss { body } => {
                 format!("Choose the faces of the body of {} to emboss.", name(body))
             }
+
             Self::SketchToEmboss { body } => format!(
                 "Choose the sketch of outlines or text to emboss onto the body of {}.",
                 name(body)
             ),
+
             Self::FacesToSplit { body } => {
                 format!("Choose the faces of the body of {} to split.", name(body))
             }
+
             Self::SplitAlong { body } => format!(
                 "Choose the plane, face, sketch curve or other body to split the body of {} \
                  along.",
@@ -367,7 +381,9 @@ impl SketchResult {
         if !previous.geometry.same_geometry(&self.geometry) {
             return self;
         }
+
         self.profile = Arc::clone(&previous.profile);
+
         if previous.cuts == self.cuts {
             self.cuts = Arc::clone(&previous.cuts);
             self.cut = Arc::clone(&previous.cut);
@@ -415,6 +431,7 @@ impl SketchResult {
         if self.cuts.is_empty() {
             return Ok(None);
         }
+
         if let Some(built) = self.cut.get() {
             return built.as_ref().as_ref().map(Some).map_err(Clone::clone);
         }
@@ -447,6 +464,7 @@ impl SketchResult {
         match self.cut() {
             Ok(cut) => Ok(cut.filter(|cut| cut.is_cut())),
             Err(cancelled @ ProfileError::Cancelled(_)) => Err(cancelled),
+
             Err(error) => {
                 log::warn!("the edges of the face could not divide a sketch's regions: {error}");
                 Ok(None)
@@ -470,6 +488,7 @@ impl SketchResult {
                 Err(ProfileError::unresolved())
             })
         });
+
         if !matches!(found, Err(ProfileError::Cancelled(_))) {
             self.regions.get_or_init(|| found);
         }
@@ -494,6 +513,7 @@ impl FeatureResult {
                 solid.take_landing();
                 Self::Solid(solid)
             }
+
             Self::Sketch(_)
             | Self::Datum(_)
             | Self::Thread(_)
@@ -508,6 +528,7 @@ impl FeatureResult {
             (Self::Sketch(own), Self::Sketch(theirs)) => {
                 own.geometry.same_geometry(&theirs.geometry) && own.cuts == theirs.cuts
             }
+
             (Self::Datum(own), Self::Datum(theirs)) => own == theirs,
             (Self::Solid(own), Self::Solid(theirs)) => own.same_shapes(theirs),
             (Self::Thread(own), Self::Thread(theirs)) => own == theirs,
@@ -637,6 +658,7 @@ impl<'a> Inputs<'a> {
                 })
                 .fixing(FixTarget::Feature(consumer.id()))
             }
+
             Some(consumer) => {
                 let kept = consumer
                     .kind
@@ -649,6 +671,7 @@ impl<'a> Inputs<'a> {
                 })
                 .fixing(FixTarget::Feature(consumer.id()))
             }
+
             None => FeatureError::new(Upstream::BodyShapeless { body: body_name })
                 .fixing(FixTarget::Feature(body.maker())),
         };
@@ -665,6 +688,7 @@ impl<'a> Inputs<'a> {
             FeatureKind::Move(movement) => {
                 return self.missing_moved_copy(maker, movement, made, body);
             }
+
             FeatureKind::Mirror(mirror) => return self.missing_image(maker, mirror, made, body),
             FeatureKind::Pattern(pattern) => return self.missing_copy(maker, pattern, made, body),
             _ => {}
@@ -1084,6 +1108,7 @@ impl CacheEntry {
             FeatureState::Failed(_) => {
                 self.names == key.names && self.suppressed_upstream == key.suppressed_upstream
             }
+
             FeatureState::UpToDate if self.healing.is_some() => self.names == key.names,
             FeatureState::UpToDate
             | FeatureState::Waiting(_)
@@ -1099,6 +1124,7 @@ impl CacheEntry {
                             (Some(result), Some(other)) => {
                                 Arc::ptr_eq(result, other) || result.same_for_dependents(other)
                             }
+
                             (None, None) => true,
                             (Some(_), None) | (None, Some(_)) => false,
                         }
@@ -1165,6 +1191,7 @@ impl Key {
             .collect();
 
         upstream.extend(consumers);
+
         for body in feature.kind.bodies_used() {
             if let Some((state, result)) = view.bodies.get(&body) {
                 upstream.push((*state, Some(Arc::clone(result))));
@@ -1526,6 +1553,7 @@ impl Recompute {
             if let Some(lookahead) = &mut lookahead {
                 self.advance(run, pool, lookahead, (&tree, &suppressed));
             }
+
             progress(index, features.len());
 
             let id = feature.id();
@@ -1574,21 +1602,25 @@ impl Recompute {
                 };
                 let outcome = match missing_upstream(document, feature, &key.upstream) {
                     Some(error) => Err(error.into()),
+
                     None if pool.parallel() => {
                         let lookahead = lookahead
                             .get_or_insert_with(|| walk.lookahead(features, bar, run.measured));
                         let names = (&tree, &suppressed);
                         self.outcome(run, pool, lookahead, names, (index, job))
                     }
+
                     None => compute(&run.context(), &job),
                 };
 
                 let (state, result, healing) = match outcome {
                     Ok((result, healing)) => (FeatureState::UpToDate, Some(result), healing),
                     Err(Failure::Error(error)) => (FeatureState::Failed(*error), last_good, None),
+
                     Err(Failure::Waiting(missing)) => {
                         (FeatureState::Waiting(missing), last_good, None)
                     }
+
                     Err(Failure::Cancelled) => {
                         cancelled = true;
                         cut_short.add(feature);
@@ -1626,11 +1658,14 @@ impl Recompute {
             if let Some(result) = &stood {
                 walk.stand(feature, result);
             }
+
             if let Some(lookahead) = &mut lookahead {
                 lookahead.settle(index, stood);
             }
+
             walk.statuses.insert(id, status);
         }
+
         progress(features.len(), features.len());
         walk
     }
@@ -1650,11 +1685,13 @@ impl Recompute {
                 Landed::Lost => {}
             }
         }
+
         if run.cancel.is_cancelled() {
             lookahead.halt();
         }
 
         let features = run.document.feature_handles();
+
         while let Some(index) = lookahead.next_ready() {
             let Some(feature) = features.get(index) else {
                 continue;
@@ -1668,6 +1705,7 @@ impl Recompute {
                 lookahead.settle(index, None);
                 continue;
             }
+
             if let Some(entry) = self.cache.peek(id, |entry| entry.matches(feature, &key)) {
                 let stood = match (&entry.state, &entry.result) {
                     (FeatureState::UpToDate, Some(result)) => Some(Arc::clone(result)),
@@ -1732,6 +1770,7 @@ impl Recompute {
             .collect();
 
         glimpsed.settled_before = reached;
+
         if walk.recomputed.len() == glimpsed.recomputed && settled.is_empty() {
             return;
         }
@@ -1745,8 +1784,10 @@ impl Recompute {
                     settled,
                 });
             }
+
             return;
         }
+
         glimpsed.recomputed = walk.recomputed.len();
 
         let evaluation = self.glimpse(run, walk, reached);
@@ -1772,6 +1813,7 @@ impl Recompute {
                     .insert(id, FeatureStatus::without_result(state));
                 continue;
             }
+
             pending.insert(id);
 
             let Some(entry) = self.cache.latest(id) else {
@@ -1781,6 +1823,7 @@ impl Recompute {
             if let (FeatureState::UpToDate, Some(result)) = (&entry.state, &entry.result) {
                 seen.stand(feature, result);
             }
+
             seen.statuses.insert(id, entry.status());
         }
         seen.into_evaluation(run, run.parameters.clone(), pending)
@@ -1819,8 +1862,10 @@ impl Recompute {
                 }),
             );
         }
+
         drop(meshes);
         self.find_regions(document, evaluation, pool.cancel());
+
         loop {
             let done = match meshed.try_recv() {
                 Ok(done) => done,
@@ -1831,11 +1876,13 @@ impl Recompute {
                     Err(mpsc::RecvError) => break,
                 },
             };
+
             if done && reported.elapsed() >= MESHES_REPORTED_EVERY {
                 report(evaluation);
                 reported = Instant::now();
             }
         }
+
         evaluation.meshed = evaluation.bodies.keys().all(|body| {
             evaluation
                 .body_result(*body)
@@ -1859,10 +1906,12 @@ impl Recompute {
             })
             .map(Feature::id)
             .collect();
+
         for sketch in swept.union(&small) {
             if cancel.is_cancelled() {
                 break;
             }
+
             if let Some(result) = evaluation
                 .features
                 .get(sketch)
@@ -1947,11 +1996,13 @@ impl Walk {
         let id = feature.id();
 
         self.current.insert(id, Arc::clone(result));
+
         for part in body_parts(result) {
             if let Some(solid) = part.solid() {
                 self.bodies.insert(solid.body, (id, Arc::clone(part)));
             }
         }
+
         for body in feature.kind.consumed_bodies() {
             self.bodies.remove(&body);
             self.consumed.insert(body);
@@ -1986,11 +2037,13 @@ impl Walk {
         for body in feature.kind.bodies_used() {
             if let Some((state, _)) = self.bodies.get(&body) {
                 seen.insert(body, *state);
+
                 if feature.kind.modifies_body() && feature.kind.body_input() == Some(body) {
                     self.inputs_before.insert(id, *state);
                 }
             }
         }
+
         if !seen.is_empty() {
             self.seen_bodies.insert(id, Arc::new(seen));
         }
@@ -2015,10 +2068,12 @@ impl Walk {
                 view.features.insert(used, Arc::clone(result));
             }
         }
+
         for body in feature.kind.bodies_used() {
             if let Some((state, result)) = self.bodies.get(&body) {
                 view.bodies.insert(body, (*state, Arc::clone(result)));
             }
+
             for consumer in self.consumers.get(&body).into_iter().flatten() {
                 if let Some(result) = self.current.get(consumer) {
                     view.features.insert(*consumer, Arc::clone(result));
@@ -2044,10 +2099,12 @@ impl Walk {
                 .filter(|status| status.state == FeatureState::UpToDate)
                 .and_then(|status| status.result.as_deref())
                 .and_then(FeatureResult::measurement);
+
             if let Some(reading) = reading {
                 parameters.set_measured(parameter, Ok(reading.value));
             }
         }
+
         measured.derive(&mut parameters);
 
         let mut shown: BTreeMap<FeatureId, FeatureId> = self
@@ -2126,6 +2183,7 @@ fn settling(features: &[Arc<Feature>], bar: usize) -> Settling {
         if feature.suppressed {
             continue;
         }
+
         for body in feature
             .bodies()
             .into_iter()
@@ -2207,6 +2265,7 @@ fn last_good_bodies(
         else {
             continue;
         };
+
         for solid in body_parts(last_good).filter_map(|part| part.solid()) {
             if made.contains(&solid.body.maker())
                 && !current.contains_key(&solid.body)
@@ -2353,67 +2412,90 @@ impl Evaluator for ModelEvaluator {
                             .sharing_display_with(inputs.previous.and_then(FeatureResult::sketch));
                         Ok(FeatureResult::Sketch(result))
                     }
+
                     Err(SketchError::Cancelled) => Err(Failure::Cancelled),
                     Err(error) => Err(sketch_error(feature.id(), sketch, &error).into()),
                 }
             }
+
             FeatureKind::Solid(solid) => solid::evaluate(feature, solid, inputs, cancel),
             FeatureKind::Blend(definition) => blend::evaluate(feature, definition, inputs, cancel),
             FeatureKind::Shell(definition) => shell::evaluate(feature, definition, inputs, cancel),
+
             FeatureKind::OffsetFace(definition) => {
                 offset_face::evaluate(feature, definition, inputs, cancel)
             }
+
             FeatureKind::DeleteFace(definition) => {
                 delete_face::evaluate(feature, definition, inputs, cancel)
             }
+
             FeatureKind::Emboss(definition) => {
                 emboss::evaluate(feature, definition, inputs, cancel)
             }
+
             FeatureKind::MoveFace(definition) => {
                 move_face::evaluate(feature, definition, inputs, cancel)
             }
+
             FeatureKind::Draft(definition) => draft::evaluate(feature, definition, inputs, cancel),
+
             FeatureKind::ReplaceFace(definition) => {
                 replace_face::evaluate(feature, definition, inputs, cancel)
             }
+
             FeatureKind::Hole(definition) => hole::evaluate(feature, definition, inputs, cancel),
+
             FeatureKind::Primitive(definition) => {
                 primitive::evaluate(feature, definition, inputs, cancel)
             }
+
             FeatureKind::Pipe(definition) => pipe::evaluate(feature, definition, inputs, cancel),
             FeatureKind::Loft(definition) => loft::evaluate(feature, definition, inputs, cancel),
             FeatureKind::Coil(definition) => coil::evaluate(feature, definition, inputs, cancel),
             FeatureKind::Helix(definition) => helix::evaluate(feature, definition, inputs, cancel),
             FeatureKind::Rib(definition) => rib::evaluate(feature, definition, inputs, cancel),
+
             FeatureKind::Thread(definition) => {
                 thread::evaluate(feature, definition, inputs, cancel)
             }
+
             FeatureKind::Move(definition) => {
                 movement::evaluate(feature, definition, inputs, cancel)
             }
+
             FeatureKind::Mate(definition) => mate::evaluate(feature, definition, inputs, cancel),
+
             FeatureKind::Mirror(definition) => {
                 mirror::evaluate(feature, definition, inputs, cancel)
             }
+
             FeatureKind::Split(definition) => split::evaluate(feature, definition, inputs, cancel),
+
             FeatureKind::SplitFace(definition) => {
                 split_face::evaluate(feature, definition, inputs, cancel)
             }
+
             FeatureKind::Scale(definition) => {
                 scaling::evaluate(feature, definition, inputs, cancel)
             }
+
             FeatureKind::Combine(definition) => {
                 combine::evaluate(feature, definition, inputs, cancel)
             }
+
             FeatureKind::Pattern(definition) => {
                 pattern::evaluate(feature, definition, inputs, cancel)
             }
+
             FeatureKind::Datum(definition) => datum::evaluate(feature, definition, inputs),
             FeatureKind::Import(definition) => import::evaluate(feature, definition, inputs),
             FeatureKind::Remove(definition) => removal::evaluate(feature, definition, inputs),
+
             FeatureKind::ReferenceImage(definition) => {
                 reference_image::evaluate(feature, definition, inputs)
             }
+
             FeatureKind::Measurement(definition) => {
                 measurement::evaluate(feature, definition, inputs, cancel)
             }
@@ -2426,21 +2508,25 @@ fn sketch_error(feature: FeatureId, sketch: &Sketch, error: &SketchError) -> Fea
         SketchError::Dimension { constraint, reason } => {
             dimension_error(feature, sketch, *constraint, reason)
         }
+
         SketchError::Conflict { constraints } => conflict_error(feature, sketch, constraints),
         SketchError::Several(parts) => several_errors(feature, sketch, parts),
         SketchError::NoLength { label, .. } => FeatureError::new(SketchCause::NoLength {
             label: label.clone(),
         })
         .fixing(FixTarget::Feature(feature)),
+
         SketchError::Unsolvable { entities, newest } => {
             unsolvable_error(feature, sketch, entities, *newest)
         }
+
         SketchError::Text { label, reason, .. } => {
             let fix = match reason {
                 TextError::Height(EvalError::ParameterFailed { id, .. })
                 | TextError::Angle(EvalError::ParameterFailed { id, .. }) => {
                     FixTarget::Parameter(*id)
                 }
+
                 _ => FixTarget::Feature(feature),
             };
             FeatureError::new(SketchCause::Text {
@@ -2449,6 +2535,7 @@ fn sketch_error(feature: FeatureId, sketch: &Sketch, error: &SketchError) -> Fea
             })
             .fixing(fix)
         }
+
         SketchError::Gear { label, reason, .. } => {
             let fix = match reason.failed_parameter() {
                 Some(id) => FixTarget::Parameter(id),
@@ -2460,6 +2547,7 @@ fn sketch_error(feature: FeatureId, sketch: &Sketch, error: &SketchError) -> Fea
             })
             .fixing(fix)
         }
+
         _ => FeatureError::new(SketchCause::Unevaluable {
             error: error.clone(),
         }),
@@ -2561,6 +2649,7 @@ fn dimension_error(
         DimensionError::Evaluation(EvalError::ParameterFailed { id, .. }) => {
             FixTarget::Parameter(*id)
         }
+
         _ => dimension,
     };
     FeatureError::new(SketchCause::Dimension {

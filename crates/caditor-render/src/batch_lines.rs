@@ -99,6 +99,7 @@ impl LinePoints {
     ) {
         match self {
             Self::Own { styles, .. } => styles.write_run(queue, staging, row, texels),
+
             Self::Packed(span) => {
                 span.contents()
                     .styles
@@ -223,15 +224,19 @@ impl<'a> LineBinding<'a> {
         {
             return;
         }
+
         if !self.set {
             pass.set_pipeline(self.pipeline);
             self.set = true;
         }
+
         if self.bound != Some(buffer) {
             pass.set_bind_group(1, points.styles(), &[]);
+
             for slot in 0..LINE_POINT_SLOTS {
                 pass.set_vertex_buffer(slot, buffer.slice(u64::from(slot) * LINE_POINT_STRIDE..));
             }
+
             self.bound = Some(buffer);
         }
 

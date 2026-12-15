@@ -200,6 +200,7 @@ fn assert_apart(figures: &[Figure], spacing: f64, width: f64) {
             "{bounds:?}"
         );
         assert!(bounds.max().x <= width + 1e-9, "{bounds:?}");
+
         for other in &figures[index + 1..] {
             let gap = segments(figure)
                 .into_iter()
@@ -295,6 +296,7 @@ fn a_small_part_nests_inside_a_ring_and_the_crook_of_an_l() {
             "{corner:?} is outside the hollow"
         );
     }
+
     assert_apart(&[ring_placed, square_placed], 2.0, 110.0);
 
     let l = outline(&[
@@ -373,6 +375,7 @@ fn a_turned_arc_keeps_its_points() {
         let moved_points = moved.outline_points();
 
         assert_eq!(points.len(), moved_points.len());
+
         for (point, moved) in points.iter().zip(&moved_points) {
             assert!(motion.point(*point).distance(*moved) < 1e-9);
         }
@@ -425,6 +428,7 @@ fn several_sketches_nest_into_one_dxf_that_reads_back_without_overlaps() {
     for (index, (low, high)) in parts.iter().enumerate() {
         assert!(low.x >= -1e-9 && low.y >= -1e-9, "{low:?}");
         assert!(high.x <= 120.0 + 1e-9, "{high:?}");
+
         for (other_low, other_high) in &parts[index + 1..] {
             let apart = high.x + 5.0 <= other_low.x + 1e-9
                 || other_high.x + 5.0 <= low.x + 1e-9
@@ -659,6 +663,7 @@ fn crowded() -> (Sketch, usize) {
             value: millimetres(1.5),
         });
     }
+
     for (index, point) in row.iter().enumerate().skip(2) {
         constraints.push(Constraint::HorizontalDistance {
             from: row[0],
@@ -666,6 +671,7 @@ fn crowded() -> (Sketch, usize) {
             value: millimetres(index as f64 * 1.5),
         });
     }
+
     for step in 0..6 {
         let radius = 3.0 + step as f64 * 0.5;
         let circle = sketch.add_circle(Point2::new(6.0, 12.0), radius);
@@ -728,6 +734,7 @@ fn a_crowded_sketch_places_every_dimension_label_clear_of_the_others() {
         .collect();
 
     assert_eq!(dimensions.len(), count);
+
     for (index, first) in boxes.iter().enumerate() {
         for second in boxes.iter().skip(index + 1) {
             let shared = first.1.min(second.1) - first.0.max(second.0);

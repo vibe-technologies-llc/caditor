@@ -168,6 +168,7 @@ fn the_import_options_scale_centre_and_place_a_drawing_before_it_is_added() {
     ] {
         harness.command(FileCommand::ImportOptions(command));
     }
+
     harness.frame();
 
     assert!(harness.shows("4 curves drawn, 600.000 mm wide and 600.000 mm high."));
@@ -221,6 +222,7 @@ fn the_next_drawing_starts_centred_and_on_the_plane_of_the_last_but_in_its_own_u
     harness.wait_until("the options are shown", |harness| {
         harness.shows("Import “bracket.dxf”")
     });
+
     for command in [
         ImportOptionsCommand::Scale(2.0),
         ImportOptionsCommand::Recentre(true),
@@ -228,6 +230,7 @@ fn the_next_drawing_starts_centred_and_on_the_plane_of_the_last_but_in_its_own_u
     ] {
         harness.command(FileCommand::ImportOptions(command));
     }
+
     harness.click("Import");
     harness.wait_until("the drawing is imported", |harness| {
         harness.document().features().len() == features + 1
@@ -257,6 +260,7 @@ fn the_next_drawing_starts_centred_and_on_the_plane_of_the_last_but_in_its_own_u
     assert_eq!(stored, placed);
     assert!(starts_unscaled);
     assert_eq!(imported.plane(), Plane::XZ);
+
     for position in sketch_positions(imported) {
         assert!((position.x.abs() - 15.0).abs() < 1e-9, "{position}");
         assert!((position.y.abs() - 15.0).abs() < 1e-9, "{position}");
@@ -442,6 +446,7 @@ fn the_import_options_count_the_drawing_again_only_when_an_option_changes_it() {
     let opened = harness.files.arranging().unwrap().walks();
 
     harness.hover("Walls (2 curves)");
+
     for _ in 0..10 {
         harness.frame();
     }

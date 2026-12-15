@@ -172,6 +172,7 @@ impl Home {
         }
 
         let moved_on = self.basis.is_some_and(|basis| basis != Basis::of(model));
+
         if moved_on || editing.active().is_some() || editing.is_choosing_plane() {
             self.basis = None;
         }
@@ -260,10 +261,12 @@ fn sections(ui: &mut Ui, view: &HomeView<'_>, choices: &mut Vec<Choice>) {
     starts(ui, choices);
     ui.add_space(SPACE_XL);
     recent(ui, view.files, choices);
+
     if view.cloud.shows_on_home() {
         ui.add_space(SPACE_XL);
         cloud(ui, view, choices);
     }
+
     ui.add_space(SPACE_XL);
     samples(ui, choices);
     ui.add_space(SPACE_XL);
@@ -288,6 +291,7 @@ fn header(ui: &mut Ui, choices: &mut Vec<Choice>) {
             |ui| widgets::icon_button(ui, icons::CLOSE, CLOSE).clicked(),
         )
         .1;
+
     if closed {
         choices.push(Choice::Close);
     }
@@ -307,6 +311,7 @@ fn starts(ui: &mut Ui, choices: &mut Vec<Choice>) {
         if ui.add(sketch).on_hover_text(START_HOVER).clicked() {
             choices.push(Choice::Start(Command::NewSketch));
         }
+
         for (command, label, hover) in [
             (
                 Command::NewBox,
@@ -320,12 +325,14 @@ fn starts(ui: &mut Ui, choices: &mut Vec<Choice>) {
             ),
         ] {
             let button = widgets::small_button(ui, icons::command(command), label);
+
             if ui.add(button).on_hover_text(hover).clicked() {
                 choices.push(Choice::Start(command));
             }
         }
 
         let open = widgets::small_button(ui, icons::command(Command::Open), &Command::Open.title());
+
         if ui.add(open).on_hover_text(OPEN_HOVER).clicked() {
             choices.push(Choice::Open);
         }
@@ -348,6 +355,7 @@ fn recent(ui: &mut Ui, files: &Files, choices: &mut Vec<Choice>) {
                 icons::command(Command::ClearRecent),
                 &Command::ClearRecent.title(),
             );
+
             if ui
                 .add(clear)
                 .on_hover_text("Forget these files; the files themselves stay where they are")
@@ -358,6 +366,7 @@ fn recent(ui: &mut Ui, files: &Files, choices: &mut Vec<Choice>) {
         },
     );
     ui.add_space(SPACE_S);
+
     if recent.is_empty() {
         ui.label(widgets::muted(NO_RECENT, ui));
         return;
@@ -407,12 +416,14 @@ fn recent(ui: &mut Ui, files: &Files, choices: &mut Vec<Choice>) {
             if widgets::menu_item(ui, icons::FILE, OPEN_RECENT, None).clicked() {
                 wanted.push(Choice::OpenRecent(path.clone()));
             }
+
             if widgets::menu_item(ui, icons::REMOVE, FORGET_RECENT, None)
                 .on_hover_text(FORGET_RECENT_HOVER)
                 .clicked()
             {
                 wanted.push(Choice::ForgetRecent(path.clone()));
             }
+
             if widgets::menu_item(ui, icons::COPY, COPY_LOCATION, None)
                 .on_hover_text(COPY_LOCATION_HOVER)
                 .clicked()
@@ -423,6 +434,7 @@ fn recent(ui: &mut Ui, files: &Files, choices: &mut Vec<Choice>) {
     });
 
     choices.append(&mut wanted);
+
     if let Some(path) = chosen.and_then(|at| recent.get(at)) {
         choices.push(Choice::OpenRecent(path.clone()));
     }
@@ -450,6 +462,7 @@ fn samples(ui: &mut Ui, choices: &mut Vec<Choice>) {
             },
         )
     });
+
     if let Some(sample) = chosen.and_then(|at| Sample::ALL.get(at)) {
         choices.push(Choice::Sample(*sample));
     }
@@ -476,6 +489,7 @@ fn footer(ui: &mut Ui, opens_at_start: bool, choices: &mut Vec<Choice>) {
         ui.label(widgets::muted(note, ui));
 
         let button = widgets::small_button(ui, glyph, label);
+
         if ui
             .add(button)
             .on_hover_text("Also in Preferences › General › Starting and recent files")
@@ -489,6 +503,7 @@ fn footer(ui: &mut Ui, opens_at_start: bool, choices: &mut Vec<Choice>) {
 fn cloud(ui: &mut Ui, view: &HomeView<'_>, choices: &mut Vec<Choice>) {
     let mut options_offered = false;
     let mut first = true;
+
     for service in Service::ALL {
         let Some(connection) = view.cloud.connection(service) else {
             continue;
@@ -497,6 +512,7 @@ fn cloud(ui: &mut Ui, view: &HomeView<'_>, choices: &mut Vec<Choice>) {
         if matches!(connection.link, Link::Off) {
             continue;
         }
+
         if !std::mem::take(&mut first) {
             ui.add_space(SPACE_XL);
         }
@@ -504,16 +520,19 @@ fn cloud(ui: &mut Ui, view: &HomeView<'_>, choices: &mut Vec<Choice>) {
         let words = wording(service);
         match &connection.link {
             Link::Off => {}
+
             Link::Starting => {
                 ui.label(widgets::section_title(words.title));
                 ui.add_space(SPACE_S);
                 widgets::progress(words.checking).show(ui);
             }
+
             Link::SignedOut => {
                 let with_options = !std::mem::replace(&mut options_offered, true);
 
                 advert(ui, view.cloud, service, with_options, choices);
             }
+
             Link::SigningIn(signing) => signing_in(ui, service, signing, choices),
             Link::Linked(linked) => linked_section(ui, view, service, linked, choices),
         }
@@ -538,23 +557,28 @@ fn advert(
         ui.add_space(SPACE_S);
         ui.add(Label::new(widgets::muted(words.advert_text, ui)).wrap());
         ui.add_space(SPACE_M);
+
         for point in words.advert_points {
             ui.horizontal_top(|ui| {
                 widgets::icon_label(ui, icons::UP_TO_DATE, tokens.success);
                 ui.add(Label::new(point).wrap());
             });
         }
+
         ui.add_space(SPACE_L);
+
         if let Err(refusal @ Refusal::NoClientId(_)) = cloud.can_sign_in(service) {
             widgets::callout(ui, Tone::Warning, |ui| {
                 ui.add(Label::new(refusal.to_string()).wrap());
 
                 let open = widgets::small_button(ui, icons::GENERAL, OPEN_PREFERENCES);
+
                 if ui.add(open).clicked() {
                     choices.push(Choice::Preferences);
                 }
             });
         }
+
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = SPACE_M;
 
@@ -581,6 +605,7 @@ fn advert(
             {
                 choices.push(Choice::Cloud(CloudCommand::SignIn(service)));
             }
+
             if !with_options {
                 return;
             }
@@ -592,6 +617,7 @@ fn advert(
             }
 
             let off = widgets::small_button(ui, icons::HIDE, TURN_OFF);
+
             if ui.add(off).on_hover_text(TURN_OFF_HOVER).clicked() {
                 choices.push(Choice::TurnOffCloud);
             }
@@ -627,6 +653,7 @@ fn signing_in(ui: &mut Ui, service: Service, signing: &SigningIn, choices: &mut 
         if cancelled {
             choices.push(Choice::Cloud(CloudCommand::CancelSignIn(service)));
         }
+
         ui.add_space(SPACE_S);
         ui.add(
             Label::new(widgets::muted(
@@ -635,8 +662,10 @@ fn signing_in(ui: &mut Ui, service: Service, signing: &SigningIn, choices: &mut 
             ))
             .wrap(),
         );
+
         if let Some(url) = &signing.url {
             let copy = widgets::small_button(ui, icons::COPY, COPY_LINK);
+
             if ui.add(copy).clicked() {
                 ui.ctx().copy_text(url.clone());
             }
@@ -653,10 +682,12 @@ fn linked_section(
 ) {
     cloud_header(ui, service, linked, choices);
     ui.add_space(SPACE_S);
+
     if let Some(command) = cloud_parts::import_status(ui, service, linked) {
         choices.push(Choice::Cloud(command));
         ui.add_space(SPACE_S);
     }
+
     if let Some(failure) = linked.workspaces.failure()
         && cloud_parts::failure_callout(
             ui,
@@ -672,6 +703,7 @@ fn linked_section(
         Load::Idle | Load::Loading => {
             widgets::progress(LOADING_PROJECTS).show(ui);
         }
+
         Load::Failed(failure) => {
             if cloud_parts::failure_callout(
                 ui,
@@ -682,16 +714,20 @@ fn linked_section(
                 choices.push(Choice::Cloud(CloudCommand::Refresh(service)));
             }
         }
+
         Load::Ready(projects) if projects.is_empty() => {
             ui.label(widgets::muted(wording(service).no_projects, ui));
         }
+
         Load::Ready(projects) => {
             for project in projects.iter().take(PROJECT_ROWS_ON_HOME) {
                 project_line(ui, view, service, linked, project, choices);
                 ui.add_space(SPACE_M);
             }
+
             if projects.len() > PROJECT_ROWS_ON_HOME {
                 let more = format!("Show all {} {}s…", projects.len(), service.project_name());
+
                 if widgets::link(ui, &more, None).clicked() {
                     choices.push(Choice::ManageCloud(None));
                 }
@@ -734,6 +770,7 @@ fn cloud_header(ui: &mut Ui, service: Service, linked: &Linked, choices: &mut Ve
         if ui.add(manage).clicked() {
             choices.push(Choice::ManageCloud(None));
         }
+
         if widgets::icon_button(ui, icons::command(Command::CloudRefresh), REFRESH).clicked() {
             choices.push(Choice::Cloud(CloudCommand::Refresh(service)));
         }
@@ -766,8 +803,10 @@ fn project_line(
             project.id.clone(),
         )));
     }
+
     ui.horizontal_wrapped(|ui| {
         ui.label(widgets::strong(&project.name));
+
         if let Some(folder) = root.ready() {
             let count = folder.designs.len();
             let plural = if count == 1 { "design" } else { "designs" };
@@ -779,6 +818,7 @@ fn project_line(
         Load::Idle | Load::Loading => {
             widgets::progress(LOADING_DESIGNS).show(ui);
         }
+
         Load::Failed(failure) => {
             if cloud_parts::failure_callout(
                 ui,
@@ -792,6 +832,7 @@ fn project_line(
                 )));
             }
         }
+
         Load::Ready(folder) if folder.designs.is_empty() => {
             let folders = folder.folders.len();
             let text = if folders == 0 {
@@ -802,11 +843,13 @@ fn project_line(
 
             ui.horizontal_wrapped(|ui| {
                 ui.label(widgets::muted(text, ui));
+
                 if folders > 0 && widgets::link(ui, "Browse them…", None).clicked() {
                     choices.push(Choice::ManageCloud(Some((service, project.id.clone()))));
                 }
             });
         }
+
         Load::Ready(folder) => {
             design_tiles(ui, view, service, linked, project, &folder.designs, choices);
         }
@@ -872,13 +915,16 @@ fn design_tiles(
     });
 
     choices.append(&mut wanted);
+
     if let Some(design) = chosen.and_then(|at| shown.get(at)) {
         choices.push(Choice::Cloud(CloudCommand::Import(service, design.clone())));
     }
 
     let hidden = designs.len().saturating_sub(shown.len());
+
     if hidden > 0 {
         let text = format!("{hidden} more in {}…", project.name);
+
         if widgets::link(ui, &text, None).clicked() {
             choices.push(Choice::ManageCloud(Some((service, project.id.clone()))));
         }

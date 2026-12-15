@@ -129,6 +129,7 @@ fn ordered_sides(
             return Err(unsupported(run.edge));
         }
     }
+
     for (candidates, own) in sides.candidates.iter_mut().zip(sides.faces) {
         candidates.retain(|face| *face != own);
         candidates.insert(0, own);
@@ -498,10 +499,12 @@ fn chord_segment(stations: &Stations, convex: bool, reach: Reach) -> Option<Segm
 
         if thinned {
             let coarse = every_nth(&every, stride);
+
             if holds_every_section(&coarse, &every) {
                 return Some(coarse);
             }
         }
+
         stride /= 2;
     }
     Some(every)
@@ -606,9 +609,11 @@ fn run_stations(
 
             middles.push((span * fraction, compute(fraction)?));
         }
+
         if fitted(&stations, &middles, convex) {
             return Ok(stations);
         }
+
         if count * 2 > MAX_STATIONS {
             let sections = crosses
                 .iter()
@@ -623,6 +628,7 @@ fn run_stations(
             doubled.push(*cross);
             doubled.push(*middle);
         }
+
         doubled.push(last);
         crosses = doubled;
         count *= 2;
@@ -692,11 +698,13 @@ fn pieces(
     let mut samples = Vec::with_capacity(SWITCH_SAMPLES + 1);
 
     samples.push((0.0, *ends[0]));
+
     for index in 1..SWITCH_SAMPLES {
         let fraction = index as f64 / SWITCH_SAMPLES as f64;
 
         samples.push((fraction, compute(fraction)?));
     }
+
     samples.push((1.0, *ends[1]));
 
     let mut breaks: Vec<f64> = Vec::new();
@@ -754,10 +762,12 @@ fn pieces(
 
     for fraction in breaks {
         let last = bounds.last().copied().unwrap_or(0.0);
+
         if fraction - last > closest && 1.0 - fraction > closest {
             bounds.push(fraction);
         }
     }
+
     bounds.push(1.0);
 
     let mut found = Vec::with_capacity(bounds.len());
@@ -824,9 +834,11 @@ fn onto_shared_edge(
     let signed = |fraction: f64| -> Result<Option<f64>, BlendError> {
         let found = match cross_at(fraction) {
             Ok(found) => found,
+
             Err(BlendError::Cancelled(interrupted)) => {
                 return Err(BlendError::Cancelled(interrupted));
             }
+
             Err(_) => return Ok(None),
         };
         Ok(found
@@ -850,12 +862,15 @@ fn onto_shared_edge(
         if beyond {
             break;
         }
+
         high = 0.5 * (switched + high);
         beyond = crossed(high)?;
     }
+
     if !beyond {
         return Ok(None);
     }
+
     for _ in 0..SWITCH_BISECTIONS {
         let middle = 0.5 * (low + high);
         let Some(value) = signed(middle)? else {
@@ -888,10 +903,12 @@ fn met(before: &Cross, after: &Cross) -> Option<Cross> {
     joined.point = before.point.midpoint(after.point);
     joined.bend = (before.bend + after.bend) * 0.5;
     joined.tangent = (before.tangent + after.tangent).try_normalize()?;
+
     for (foot, earlier) in joined.feet.iter_mut().zip(&before.feet) {
         foot.point = foot.point.midpoint(earlier.point);
         foot.normal = (foot.normal + earlier.normal).try_normalize()?;
     }
+
     joined.center = before.center.zip(after.center).map(|(a, b)| a.midpoint(b));
     Some(joined)
 }
@@ -923,8 +940,10 @@ fn join_runs(runs: &mut [Stations], closed: bool) -> Result<(), BlendError> {
             for (foot, earlier) in ending.feet.iter_mut().zip(&before.feet) {
                 foot.face = earlier.face;
             }
+
             *slot = ending;
         }
+
         if let Some(slot) = runs.get_mut(next).and_then(|run| run.crosses.first_mut()) {
             *slot = joined;
         }
@@ -968,8 +987,10 @@ fn joint_crosses(
                 .try_normalize()
                 .unwrap_or(station.tangent);
         }
+
         joints.push(station_cross(context, sides, previous, convex, &station)?);
     }
+
     if !chain.closed {
         let last = all_sides.last().ok_or(BlendError::NoEdges)?;
         let station = edge_station(solid, last, last.run.to).ok_or(unsupported(last.run.edge))?;
@@ -991,6 +1012,7 @@ pub(super) fn plan(context: &Context<'_>, chain: &Chain) -> Result<Planned, Blen
     }
     match (square, planned(&context.through_ball(), chain)) {
         (_, Err(BlendError::Cancelled(interrupted))) => Err(BlendError::Cancelled(interrupted)),
+
         (Ok((square, square_reach)), Ok((ball, ball_reach))) => {
             Ok(if ball_reach.overhang > square_reach.overhang {
                 ball
@@ -998,6 +1020,7 @@ pub(super) fn plan(context: &Context<'_>, chain: &Chain) -> Result<Planned, Blen
                 square
             })
         }
+
         (Err(_), Ok((ball, _))) => Ok(ball),
         (square, Err(_)) => square.map(|(planned, _)| planned),
     }
@@ -1058,6 +1081,7 @@ fn planned(context: &Context<'_>, chain: &Chain) -> Result<(Planned, Reach), Ble
             .collect();
         let first_cross = *joints.first().ok_or(BlendError::NoEdges)?;
         let last_cross = *joints.last().ok_or(BlendError::NoEdges)?;
+
         for (slot, (sides, vertex, cross)) in [
             (first_sides, end_vertices[0], first_cross),
             (last_sides, end_vertices[1], last_cross),
@@ -1081,6 +1105,7 @@ fn planned(context: &Context<'_>, chain: &Chain) -> Result<(Planned, Reach), Ble
             if matches!(end, End::Setback(_)) {
                 return Err(refused);
             }
+
             if let (Some(at), Some(faces), Some(beside), Some(length)) = (
                 ends.at.get_mut(slot),
                 ends.faces.get_mut(slot),
@@ -1106,6 +1131,7 @@ fn planned(context: &Context<'_>, chain: &Chain) -> Result<(Planned, Reach), Ble
 
         let split = pieces(context, sides, convex, [start, end])?;
         let piece_count = split.len();
+
         for (piece_index, (piece_sides, tangents)) in split.into_iter().enumerate() {
             let before = if index == 0 && piece_index == 0 {
                 extended[0]
@@ -1127,6 +1153,7 @@ fn planned(context: &Context<'_>, chain: &Chain) -> Result<(Planned, Reach), Ble
             runs.push(run_stations(context, &piece, convex, &past_ends)?);
         }
     }
+
     join_runs(&mut runs, chain.closed)?;
 
     let largest = runs

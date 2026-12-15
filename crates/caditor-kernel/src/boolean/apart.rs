@@ -84,6 +84,7 @@ fn joinable_edges(solid: &Solid) -> bool {
     for (_, edge) in solid.edges() {
         let faces = edge_faces(solid, edge);
         let open = edge.start() != edge.end();
+
         for vertex in [Some(edge.start()), open.then_some(edge.end())]
             .into_iter()
             .flatten()

@@ -24,6 +24,7 @@ impl Document {
             if reached.contains(&id) {
                 continue;
             }
+
             if measured
                 .dependencies_of(&feature.kind)
                 .iter()
@@ -48,6 +49,7 @@ impl Document {
                     .map_or(RollbackBar::AtEnd, RollbackBar::Before);
                 Some(Edit::SetRollbackBar { bar })
             }
+
             RollbackBar::Before(_) | RollbackBar::AtEnd => None,
         };
         let removals = self
@@ -132,6 +134,7 @@ impl Document {
             edits.push(Edit::MoveFeature { id, index });
             edits.extend(self.membership_edits(&order, &BTreeSet::from([id])));
         }
+
         if bar != self.rollback {
             edits.push(Edit::SetRollbackBar { bar });
         }
@@ -153,6 +156,7 @@ impl Document {
         if let [only] = features {
             return self.move_row(TreeRow::Feature(*only), gap, label);
         }
+
         if chosen.iter().any(|id| self.feature_index(*id).is_none()) {
             return Err(EditError::MissingFeature);
         }
@@ -233,6 +237,7 @@ impl Document {
             };
 
             current.insert(index, id);
+
             if old != Some(index) {
                 edits.push(Edit::MoveFeature { id, index });
             }
@@ -250,9 +255,11 @@ impl Document {
             place(&mut current, *id, Slot::Before(before));
             before = Some(*id);
         }
+
         if !edits.is_empty() {
             edits.extend(self.membership_edits(&order, &chosen));
         }
+
         if bar != self.rollback {
             edits.push(Edit::SetRollbackBar { bar });
         }

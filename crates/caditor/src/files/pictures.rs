@@ -78,6 +78,7 @@ impl Files {
         let name = display_name(Some(&path));
         let read = match result {
             Ok(read) => read,
+
             Err(error) => {
                 model.set_notice(Notice::failure(format!(
                     "Could not insert the picture “{name}”: {error}."
@@ -96,9 +97,11 @@ impl Files {
         let before = model.revision();
 
         model.perform(Action::Apply(transaction));
+
         if model.revision() == before {
             return;
         }
+
         if editing.feature().is_none() {
             editing.perform(EditingCommand::OpenSolid(feature), model);
         }

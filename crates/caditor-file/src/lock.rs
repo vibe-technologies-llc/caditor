@@ -46,6 +46,7 @@ pub(crate) fn lock_existing(path: &Path) -> io::Result<Option<File>> {
     let writable = OpenOptions::new().read(true).write(true).open(path);
     let (file, exclusive) = match writable {
         Ok(file) => (file, true),
+
         Err(error)
             if matches!(
                 error.kind(),
@@ -54,6 +55,7 @@ pub(crate) fn lock_existing(path: &Path) -> io::Result<Option<File>> {
         {
             (File::open(path)?, false)
         }
+
         Err(error) => return Err(error),
     };
 
@@ -84,16 +86,21 @@ pub(crate) fn install(temporary: &Path, path: &Path, own: Option<&File>) -> io::
     if own.is_some_and(|own| holds(own, path)) {
         return fs::rename(temporary, path);
     }
+
     match fs::hard_link(temporary, path) {
         Ok(()) => {
             if let Err(error) = fs::remove_file(temporary) {
                 log::warn!("could not remove {}: {error}", temporary.display());
             }
+
             return Ok(());
         }
+
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+
         Err(error) => {
             log::debug!("could not link {}: {error}", path.display());
+
             if fs::symlink_metadata(path).is_err() {
                 return fs::rename(temporary, path);
             }
@@ -112,6 +119,7 @@ pub(crate) fn remove_held(file: &File, path: &Path) {
     if !holds(file, path) {
         return;
     }
+
     remove(path);
 }
 
@@ -164,6 +172,7 @@ fn hold_update_lock(path: &Path) -> Option<File> {
     .open(path)
     {
         Ok(file) => file,
+
         Err(error) => {
             log::warn!("could not open {}: {error}", path.display());
             return None;
@@ -173,13 +182,16 @@ fn hold_update_lock(path: &Path) -> Option<File> {
     loop {
         match file.try_lock() {
             Ok(()) => return Some(file),
+
             Err(TryLockError::WouldBlock) if Instant::now() < giving_up => {
                 thread::sleep(UPDATE_LOCK_POLL);
             }
+
             Err(TryLockError::WouldBlock) => {
                 log::warn!("{} stayed locked, so it is updated anyway", path.display());
                 return None;
             }
+
             Err(TryLockError::Error(error)) => {
                 log::warn!("could not lock {}: {error}", path.display());
                 return None;

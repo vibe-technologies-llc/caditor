@@ -146,6 +146,7 @@ fn coverage(
 
     for loop_id in face.loops() {
         let found = solid.face_loop(*loop_id).ok_or(WrapError::Unassembled)?;
+
         for coedge in found.coedges() {
             let coedge = solid.coedge(*coedge).ok_or(WrapError::Unassembled)?;
 
@@ -169,12 +170,14 @@ fn coverage(
             heights = (heights.0.min(height), heights.1.max(height));
             angles.push(angle.rem_euclid(TAU));
         }
+
         if count > 1 {
             seam = samples
                 .get(samples.len() / 2)
                 .map(|sample| wrap.angle_of(sample.point).1.rem_euclid(TAU));
         }
     }
+
     angles.sort_by(f64::total_cmp);
 
     let wrapped_gap = match (angles.first(), angles.last()) {
@@ -245,6 +248,7 @@ fn window(coverages: &[Coverage]) -> Result<Window, WrapError> {
         if refused {
             return Err(WrapError::NoSeamPlace);
         }
+
         return Ok(full(*first));
     }
 
@@ -345,6 +349,7 @@ fn moved(
             start: map(*start),
             end: map(*end),
         },
+
         _ => {
             let (path, range) = curve.curve()?;
 
@@ -422,10 +427,13 @@ fn extension(
         let radius = wrap.radius_at(along);
         let angle = round / radius;
         let first = window.reach_start() + TAU * ((angle - window.reach_start()) / TAU).floor();
+
         for bound in [first, first + TAU] {
             let rate = turn - bound * rise * wrap.radius_slope();
+
             if rate.abs() > f64::EPSILON {
                 let length = (bound * radius - round) / rate;
+
                 if length > LINEAR_RESOLUTION {
                     reach = reach.min(length);
                 }
@@ -483,6 +491,7 @@ fn untouched(spans: &[(f64, f64)]) -> Option<f64> {
             pieces.push((start, end));
         }
     }
+
     pieces.sort_by(|one, other| one.0.total_cmp(&other.0));
 
     let (first, _) = *pieces.first()?;
@@ -499,8 +508,10 @@ fn untouched(spans: &[(f64, f64)]) -> Option<f64> {
                 length: start - reach,
             };
         }
+
         reach = reach.max(*end);
     }
+
     if first + TAU - reach > best.length {
         best = Span {
             start: reach,
@@ -578,6 +589,7 @@ fn sheet(
         for (curve, role) in curves {
             sheet.add(moved(curve, &map, rigid)?, *role);
         }
+
         turn += 1.0;
     }
 
@@ -619,6 +631,7 @@ fn colours(sheet: &Sheet, regions: &[&Region]) -> Result<Vec<bool>, WrapError> {
     if let Some(seed) = colour.first_mut() {
         *seed = Some(false);
     }
+
     while let Some(index) = queue.pop_front() {
         let own = colour
             .get(index)
@@ -628,6 +641,7 @@ fn colours(sheet: &Sheet, regions: &[&Region]) -> Result<Vec<bool>, WrapError> {
         let Some(region) = regions.get(index) else {
             continue;
         };
+
         for piece in region.pieces() {
             for other in sides.get(piece.id()).into_iter().flatten() {
                 if *other == index {
@@ -638,6 +652,7 @@ fn colours(sheet: &Sheet, regions: &[&Region]) -> Result<Vec<bool>, WrapError> {
                         *slot = Some(!own);
                         queue.push_back(*other);
                     }
+
                     Some(Some(found)) if *found == own => return Err(WrapError::CrossesItself),
                     _ => {}
                 }
@@ -714,6 +729,7 @@ fn attempt(
         let anchor = region.anchor().ok_or(WrapError::Unassembled)?;
         let along = wrap.unrolled(anchor).0;
         let angle = wrap.angle(anchor);
+
         if along > low && along < high && angle > start && angle < finish {
             inside.push(region);
         }
@@ -808,6 +824,7 @@ pub fn wrap_chain(
     for window in &windows {
         outcome =
             attempt(&wrap, &extended, &spans, window, &bounds).map(|regions| (regions, window));
+
         if !matches!(outcome, Err(WrapError::ClosesRound)) {
             break;
         }

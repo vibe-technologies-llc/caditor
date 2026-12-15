@@ -84,10 +84,12 @@ impl Fitting {
                     .work
                     .fetch_add(work, Ordering::Relaxed)
                     .saturating_add(work);
+
                 if total > MAX_FIT_WORK {
                     self.exhausted.store(true, Ordering::Relaxed);
                 }
             }
+
             Bound::Interrupt => {
                 if check_interrupt().is_err() {
                     self.cancelled.store(true, Ordering::Relaxed);
@@ -133,6 +135,7 @@ fn flatten_from(
         let Some(shape) = shapes.get(index) else {
             break;
         };
+
         if let Some(curve) = flatten_shape(shape, tolerance, &mut flattened.tally, fitting) {
             flattened.curves.push((index, curve));
         }
@@ -175,9 +178,11 @@ fn flatten_all(shapes: &[Shape], tolerance: f64, fitting: &Fitting) -> Flattened
                     flattened.curves.extend(helped.curves);
                     flattened.tally.absorb(helped.tally);
                 }
+
                 Err(payload) => panic::resume_unwind(payload),
             }
         }
+
         flattened.curves.sort_unstable_by_key(|(index, _)| *index);
         flattened
     })
@@ -220,10 +225,13 @@ pub(in crate::import) fn flatten(
         if dashed.contains(&index) && !matches!(curve, DrawingCurve::Point(_)) {
             construction.insert(curves.len());
         }
+
         curves.push(curve);
         curve_layers.push(layers.get(index).copied().unwrap_or_default());
     }
+
     flattened.tally.report(tolerance, &mut notes);
+
     if !construction.is_empty() {
         notes.push(format!(
             "{} with a dashed or centre linetype {} imported as construction geometry, which \
@@ -263,6 +271,7 @@ fn flatten_shape(
     let point2 = |point: Point3| Point2::new(point.x, point.y);
     match shape {
         Shape::Point(point) => Some(DrawingCurve::Point(point2(*point))),
+
         Shape::Line(start, end) => {
             let (start, end) = (point2(*start), point2(*end));
 
@@ -272,6 +281,7 @@ fn flatten_shape(
             }
             Some(DrawingCurve::Line { start, end })
         }
+
         Shape::Conic {
             center,
             major,
@@ -302,6 +312,7 @@ fn flatten_shape(
                     end: at(to),
                 });
             }
+
             if flat(*major).perp_dot(flat(*minor)).abs()
                 <= RELATIVE_FLATNESS
                     * flat(*major)
@@ -318,7 +329,9 @@ fn flatten_shape(
                 *sweep,
             ))
         }
+
         Shape::Spline(nurbs) => spline(nurbs, tolerance, tally, fitting),
+
         Shape::Interpolated(fit) => {
             if fit.has_tangents()
                 && let Some(nurbs) = fit.cubic()
@@ -331,6 +344,7 @@ fn flatten_shape(
             let mut points: Vec<Point2> = fit.points.iter().map(|point| point2(*point)).collect();
 
             points.dedup();
+
             if fit.closed && points.len() > MIN_CLOSED_FIT_POINTS && points.first() == points.last()
             {
                 points.pop();
@@ -342,10 +356,12 @@ fn flatten_shape(
                     tally.collapsed += 1;
                     None
                 }
+
                 [start, end] => Some(DrawingCurve::Line {
                     start: *start,
                     end: *end,
                 }),
+
                 _ if points.len() <= MAX_FIT_POINTS
                     && SplineKind::fit(closed).curve(&points).is_some() =>
                 {
@@ -355,6 +371,7 @@ fn flatten_shape(
                         closed,
                     })
                 }
+
                 _ => {
                     if !fitting.charge(BSpline::through_work(points.len(), MAX_FIT_CONTROL_POINTS))
                     {
@@ -521,6 +538,7 @@ impl Tally {
         if self.splines > 0 {
             converted.push(counted(self.splines, "spline", "splines"));
         }
+
         if !converted.is_empty() {
             let deviation = self.deviation.max(tolerance);
 
@@ -531,6 +549,7 @@ impl Tally {
                 millimetres(deviation)
             ));
         }
+
         if self.rebuilt > 0 {
             notes.push(format!(
                 "{} given only by points on the curve {} rebuilt through the same points.",
@@ -538,6 +557,7 @@ impl Tally {
                 were(self.rebuilt)
             ));
         }
+
         if self.fit_point_splines > 0 {
             notes.push(format!(
                 "{} given only by points on the curve {} drawn through the same points as \
@@ -546,6 +566,7 @@ impl Tally {
                 were(self.fit_point_splines)
             ));
         }
+
         if self.collapsed > 0 {
             notes.push(format!(
                 "{} that would shrink to a point or a line in the sketch plane {} left out.",

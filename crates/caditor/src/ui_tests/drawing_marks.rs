@@ -292,10 +292,12 @@ fn a_dimension_takes_an_iso_fit_from_its_panel_row_and_shows_its_deviations() {
     let fit_note = "H7 at 40 mm runs from +0.025 to 0 mm";
 
     harness.wheel_until_shown(over_the_panel, TEXT_OFFSET, Wheel::Down);
+
     for _ in 0..10 {
         if harness.shows_containing(fit_note) {
             break;
         }
+
         wheel_down(&mut harness, over_the_panel);
     }
 

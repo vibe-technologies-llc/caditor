@@ -132,6 +132,7 @@ fn assert_same(name: &str, first: &Solid, second: &Solid, operation: BooleanOper
     let rebuilt = full(first, second, operation);
     let (carried, rebuilt) = match (carried, rebuilt) {
         (Ok(carried), Ok(rebuilt)) => (carried, rebuilt),
+
         (carried, rebuilt) => {
             assert_eq!(
                 carried.as_ref().err(),
@@ -430,6 +431,7 @@ fn holes_drilled_one_by_one_and_blocks_joined_one_by_one_take_bounded_time() {
         let started = Instant::now();
 
         body = boolean(&body, &tool, BooleanOperation::Difference).unwrap();
+
         if matches!(index + 1, 1 | 12 | 36 | 72 | 144) {
             eprintln!(
                 "hole {}: {:.2} ms",
@@ -438,6 +440,7 @@ fn holes_drilled_one_by_one_and_blocks_joined_one_by_one_take_bounded_time() {
             );
         }
     }
+
     eprintln!(
         "{} holes: {:.0} ms",
         columns * columns,
@@ -454,6 +457,7 @@ fn holes_drilled_one_by_one_and_blocks_joined_one_by_one_take_bounded_time() {
         let started = Instant::now();
 
         joined = boolean(&joined, &block_at(index), BooleanOperation::Union).unwrap();
+
         if matches!(index + 1, 2 | 100 | 300) {
             eprintln!(
                 "union {}: {:.2} ms",
@@ -462,6 +466,7 @@ fn holes_drilled_one_by_one_and_blocks_joined_one_by_one_take_bounded_time() {
             );
         }
     }
+
     eprintln!("{count} unions: {:.0} ms", milliseconds(clock.elapsed()));
 
     assert_eq!(joined.shells().count(), count);

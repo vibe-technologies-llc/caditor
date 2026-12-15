@@ -323,6 +323,7 @@ pub fn export_drawing(
             label: named.name.to_owned(),
         });
     }
+
     if exported.sketches.drawn() == 0 && outlines.is_empty() {
         return Err(ExportError::NoCurves);
     }
@@ -343,15 +344,18 @@ pub fn export_drawing(
                 annotation::dimensions(named.sketch, sheet.construction, text_height, bounds);
 
             exported.sketches.dimensions += dimensions.len();
+
             for dimension in dimensions {
                 figure.push(Layer::Dimensions, Shape::Dimension(Box::new(dimension)));
             }
         }
+
         parts.push(Part {
             figure,
             label: named.name.to_owned(),
         });
     }
+
     parts.append(&mut outlines);
 
     let arranged = sheet::arranged(parts, sheet, text_height, cancel)?;
@@ -553,6 +557,7 @@ pub fn export_bodies(
     if bodies.is_empty() {
         return Err(ExportError::Empty);
     }
+
     if !format.is_mesh() {
         return export_step(path, bodies, properties, cancel);
     }
@@ -587,11 +592,13 @@ pub fn export_bodies(
         })?;
         return Ok(exported(moved));
     }
+
     if format == ExportFormat::ThreeMf {
         let thumbnail = options
             .thumbnail
             .and_then(|image| match image::encode_png(image) {
                 Ok(png) => Some(png),
+
                 Err(error) => {
                     log::warn!("the 3MF thumbnail was left out: {error}");
                     None
@@ -624,6 +631,7 @@ pub fn export_bodies(
     let previous = previous_contents(&library).map_err(writing)?;
 
     write_atomically(&library, &materials).map_err(writing)?;
+
     if let Err(error) = write_atomically(path, &contents) {
         restore_contents(&library, previous);
         return Err(writing(error));
@@ -644,6 +652,7 @@ fn restore_contents(path: &Path, previous: Option<Vec<u8>>) {
         Some(bytes) => write_atomically(path, &bytes),
         None => fs::remove_file(path),
     };
+
     if let Err(error) = restored {
         log::warn!(
             "the previous material library {} could not be put back: {error}",
@@ -666,6 +675,7 @@ fn write_streamed(
         let mut out = BufWriter::with_capacity(STREAM_BUFFER, file);
         match write(&mut out) {
             Ok(()) => out.flush(),
+
             Err(error) => {
                 failure = Some(error);
                 Err(io::Error::from(io::ErrorKind::Interrupted))
@@ -776,6 +786,7 @@ fn export_step(
         Ok(Ok(written)) => written,
         Ok(Err(WriteError::Empty)) => return Err(ExportError::Empty),
         Ok(Err(error)) => return Err(ExportError::Step(error)),
+
         Err(_) => {
             log::error!("writing STEP panicked");
             return Err(ExportError::Encoding);
@@ -785,6 +796,7 @@ fn export_step(
     if cancel.is_cancelled() {
         return Err(ExportError::Cancelled);
     }
+
     write_atomically(path, text.as_bytes())
         .map_err(|error| ExportError::Writing(WriteFailure::of(&error)))?;
     Ok(Exported {
@@ -808,6 +820,7 @@ fn encode(
         ExportFormat::Stl | ExportFormat::ThreeMf | ExportFormat::Step => {
             Err(ExportError::Encoding)
         }
+
         ExportFormat::Obj => obj::encode(bodies, library, properties),
         ExportFormat::Gltf => gltf::encode(bodies, properties),
     }
@@ -842,10 +855,12 @@ impl<'a> MeshBody<'a> {
                 .ok_or(meshing),
             Ok(Err(TessellationError::Cancelled(_))) => Err(ExportError::Cancelled),
             Ok(Err(TessellationError::TooLarge)) => Err(ExportError::TooFine(body.name.to_owned())),
+
             Ok(Err(error)) => {
                 log::warn!("exporting {} failed: {error}", body.name);
                 Err(meshing)
             }
+
             Err(_) => {
                 log::error!("meshing {} for export panicked", body.name);
                 Err(meshing)
@@ -872,6 +887,7 @@ impl<'a> MeshBody<'a> {
 
                 *slot = match *entry {
                     Some(existing) => existing,
+
                     None => {
                         let next = u32::try_from(positions.len()).ok()?;
 
@@ -881,6 +897,7 @@ impl<'a> MeshBody<'a> {
                     }
                 };
             }
+
             triangles.push(compacted);
         }
         Some(Self {

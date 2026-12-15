@@ -17,6 +17,7 @@ impl SseParser {
         if line.is_empty() {
             return self.flush();
         }
+
         if line.starts_with(':') {
             return None;
         }

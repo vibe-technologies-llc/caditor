@@ -327,6 +327,7 @@ pub(super) fn path(session: &Session, choice: &PathChoice) -> Result<SweepPath, 
                     }
                     .into());
                 }
+
                 curves.push(curve);
             }
             Ok(SweepPath::Curves {
@@ -334,6 +335,7 @@ pub(super) fn path(session: &Session, choice: &PathChoice) -> Result<SweepPath, 
                 curves,
             })
         }
+
         PathChoice::Edges(asked) => {
             if asked.edges.is_empty() {
                 return Err(SweepToolError::NoPathEdges.into());
@@ -345,6 +347,7 @@ pub(super) fn path(session: &Session, choice: &PathChoice) -> Result<SweepPath, 
                 edges: edge_references(session, body, &asked.edges)?,
             })
         }
+
         PathChoice::Helix(asked) => {
             let feature = references::feature(document, &asked.helix)?;
 
@@ -454,12 +457,15 @@ pub fn sweep_built(
             OrientationName::Parallel => SweepOrientation::Parallel,
         };
     }
+
     if let Some(twist) = twist {
         sweep.twist = twist;
     }
+
     if let Some(scale) = scale {
         sweep.scale = scale;
     }
+
     if let Some(law) = law {
         sweep.shape_law = law;
     }
@@ -513,6 +519,7 @@ pub fn pipe_built(
     if wall.is_some() && asked.hollow == Some(false) {
         return Err(SweepToolError::WallAndSolid.into());
     }
+
     session.evaluate(work)?;
 
     let unit = LengthUnit::Millimetre;
@@ -538,20 +545,26 @@ pub fn pipe_built(
             PipeShapeName::Triangle => PipeShape::Triangle,
         };
     }
+
     if let Some(size) = size {
         pipe.size = size;
     }
+
     if let Some(bend) = bend {
         pipe.bend = bend;
     }
+
     match (wall, asked.hollow) {
         (Some(wall), _) => pipe.wall = Some(wall),
         (None, Some(false)) => pipe.wall = None,
+
         (None, Some(true)) if pipe.wall.is_none() => {
             pipe = pipe_tools::hollowed(&pipe, true, unit);
         }
+
         (None, Some(true) | None) => {}
     }
+
     pipe.operation = operation_asked(
         session,
         (asked.operation, asked.body.as_ref()),
@@ -613,6 +626,7 @@ pub fn loft_built(
 
                 let region = match inside {
                     None => None,
+
                     Some(at) => {
                         let regions = sketch_regions_of(evaluation, (feature.id(), &feature.name))?;
                         Some(region_at(regions, &feature.name, at)?.reference())
@@ -632,6 +646,7 @@ pub fn loft_built(
             }
             profiles
         }
+
         (None, Some(base)) => base.profiles.clone(),
         (None, None) => return Err(FeatureError::Missing { field: "profiles" }.into()),
     };
@@ -650,13 +665,17 @@ pub fn loft_built(
             SkinName::Ruled => LoftSkin::Ruled,
         };
     }
+
     loft.end = end;
+
     if let Some(closed) = asked.closed {
         loft.closed = closed;
+
         if closed {
             loft.end = None;
         }
     }
+
     if matches!(asked.end, Some(LoftEnd::Point(_))) {
         loft.closed = false;
         loft.square_end = None;
@@ -667,9 +686,11 @@ pub fn loft_built(
     if let Some(weight) = start_weight {
         loft.square_start = squared(weight);
     }
+
     if let Some(weight) = end_weight {
         loft.square_end = squared(weight);
     }
+
     loft.operation = operation_asked(
         session,
         (asked.operation, asked.body.as_ref()),
@@ -700,9 +721,11 @@ pub(super) fn coil_length(
         CoilLength::TurnsAndPitch { turns, pitch } => {
             (Some(turns.clone()), Some(pitch.clone()), None)
         }
+
         CoilLength::HeightAndTurns { height, turns } => {
             (Some(turns.clone()), None, Some(height.clone()))
         }
+
         CoilLength::HeightAndPitch { height, pitch } => {
             (None, Some(pitch.clone()), Some(height.clone()))
         }
@@ -776,25 +799,32 @@ pub fn coil_built(
     if let Some(choice) = &asked.axis {
         coil.axis = places::axis(session.document(), session.evaluation(), choice)?;
     }
+
     if let Some(reversed) = asked.reversed {
         coil.reversed = reversed;
     }
+
     if let Some(diameter) = diameter {
         coil.diameter = diameter;
     }
+
     if let Some(section) = section {
         coil.size = section;
     }
+
     if let Some(taper) = taper {
         coil.taper = taper;
     }
+
     coil.length = coil_length(&coil.length, (turns, pitch, height))?;
+
     if let Some(shape) = asked.shape {
         coil.shape = match shape {
             CoilShapeName::Round => CoilShape::Round,
             CoilShapeName::Square => CoilShape::Square,
         };
     }
+
     if let Some(placement) = asked.placement {
         coil.placement = match placement {
             PlacementName::Inside => CoilPlacement::Inside,
@@ -802,6 +832,7 @@ pub fn coil_built(
             PlacementName::Outside => CoilPlacement::Outside,
         };
     }
+
     if let Some(clockwise) = asked.clockwise {
         coil.turning = if clockwise {
             CoilTurning::Clockwise
@@ -809,6 +840,7 @@ pub fn coil_built(
             CoilTurning::CounterClockwise
         };
     }
+
     coil.operation = operation_asked(
         session,
         (asked.operation, asked.body.as_ref()),
@@ -860,6 +892,7 @@ pub fn rib_built(
     let body = match (&asked.body, base) {
         (Some(named), _) => references::body(document, evaluation, named)?,
         (None, Some(base)) => base.body,
+
         (None, None) => {
             let standing = document.bodies_standing_in(evaluation);
             attached
@@ -892,6 +925,7 @@ pub fn rib_built(
     if let Some(thickness) = thickness {
         rib.thickness = thickness;
     }
+
     if let Some(side) = asked.side {
         rib.side = match side {
             RibSideName::Symmetric => RibSide::Symmetric,
@@ -899,15 +933,18 @@ pub fn rib_built(
             RibSideName::OtherSide => RibSide::OtherSide,
         };
     }
+
     if let Some(direction) = asked.direction {
         rib.direction = match direction {
             RibDirectionName::Parallel => RibDirection::Parallel,
             RibDirectionName::Square => RibDirection::Square,
         };
     }
+
     if let Some(draft) = draft {
         rib.draft = draft;
     }
+
     if let Some(ends) = asked.ends {
         rib.ends = match ends {
             RibEndsName::Straight => RibEnds::Straight,
@@ -1016,6 +1053,7 @@ pub fn thread_built(
                 sizes: sizes_words(family),
             })?
         }
+
         (None, Some(base)) if base.size.family() == family && face.is_none() => base.size,
         (None, _) => bore.as_ref().map_or_else(
             || family.sizes().first().copied().unwrap_or(ThreadSize::M8),
@@ -1037,6 +1075,7 @@ pub fn thread_built(
                         .join(", "),
                 })?
         }
+
         (None, Some(base)) => family
             .class_from_id(base.class.id())
             .unwrap_or_else(|| family.default_class(side)),

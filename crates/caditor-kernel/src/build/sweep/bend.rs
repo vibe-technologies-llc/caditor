@@ -115,6 +115,7 @@ impl Corner<'_> {
         if leg.curve.point(far).distance(self.point) < distance {
             return None;
         }
+
         for _ in 0..CHORD_STEPS {
             let middle = 0.5 * (near + far);
             if leg.curve.point(middle).distance(self.point) < distance {
@@ -191,6 +192,7 @@ impl Corner<'_> {
             if next_incoming == incoming && next_outgoing == outgoing {
                 return None;
             }
+
             (incoming, outgoing) = (next_incoming, next_outgoing);
         }
         None

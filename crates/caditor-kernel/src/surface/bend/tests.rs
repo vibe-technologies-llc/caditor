@@ -104,6 +104,7 @@ fn bent(
 fn every_side_follows_a_smooth_target_through_its_pins() {
     for weighted in [false, true] {
         let surface = rolling(weighted);
+
         for side in [
             SurfaceSide::VStart,
             SurfaceSide::VEnd,
@@ -121,6 +122,7 @@ fn every_side_follows_a_smooth_target_through_its_pins() {
                 worst_miss(&result, side, &target) <= 2.0 * TOLERANCE,
                 "{side:?} weighted {weighted}"
             );
+
             for (along, point) in pins {
                 assert!(on_side(&result, side, along).distance(point) <= 1e-12);
             }
@@ -138,6 +140,7 @@ fn bending_a_side_leaves_the_opposite_side_and_the_far_rows_alone() {
 
     for index in 0..=200 {
         let u = index as f64 / 200.0;
+
         for v in [first_span_end, 0.5, 0.9, 1.0] {
             assert!(result.point(u, v).distance(surface.point(u, v)) <= 1e-12);
         }
@@ -164,6 +167,7 @@ fn a_held_corner_stays_while_the_rest_of_the_side_moves() {
     let result = surface.bent_side(&bend, TOLERANCE).unwrap().surface;
 
     assert_eq!(on_side(&result, SurfaceSide::VEnd, 0.0), corner);
+
     for index in 0..=400 {
         let along = 0.2 + 0.8 * index as f64 / 400.0;
         let miss = on_side(&result, SurfaceSide::VEnd, along).distance(target(along).unwrap());
@@ -403,6 +407,7 @@ fn sides_restrictions_and_extensions_agree_with_the_surface() {
             SurfaceSide::UEnd,
         ] {
             let curve = surface.side(side).unwrap();
+
             for index in 0..=50 {
                 let along = index as f64 / 50.0;
 

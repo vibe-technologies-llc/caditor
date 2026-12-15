@@ -375,6 +375,7 @@ fn pasting_features_past_the_records_a_file_opens_is_refused_without_changing_an
     for index in 0..MAX_RECORDS - 4 {
         filling.add_parameter(format!("filler_{index}"), Expression::Number(1.0));
     }
+
     document.apply(filling.finish()).unwrap();
 
     let before = document.clone();

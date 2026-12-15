@@ -156,6 +156,7 @@ pub fn format_places(value: f64, decimals: usize) -> String {
         Some(magnitude) if magnitude.chars().all(|digit| matches!(digit, '0' | '.')) => {
             magnitude.to_owned()
         }
+
         Some(_) | None => fixed,
     }
 }

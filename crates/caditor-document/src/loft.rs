@@ -300,6 +300,7 @@ fn failure(
         LoftError::SquareOnRuled => failed(LoftCause::SquareOnRuled { feature: name }, own),
         LoftError::SquareOnClosed => failed(LoftCause::SquareOnClosed { feature: name }, own),
         LoftError::UnusableWeight => weightless(feature),
+
         LoftError::Geometry(_) | LoftError::Build(_) => {
             log::warn!("{name} could not be built: {error}");
             failed(LoftCause::Unbuilt { feature: name }, own)
@@ -342,6 +343,7 @@ pub(crate) fn evaluate(
     if definition.profiles.is_empty() || definition.rows() < 2 {
         return Err(Failure::Waiting(MissingInput::Profiles));
     }
+
     if definition.profiles.len() > MAX_LOFT_PROFILES {
         return Err(failure(
             feature,
@@ -355,6 +357,7 @@ pub(crate) fn evaluate(
 
     for section in &definition.profiles {
         profiles.push(profile_of(feature, inputs, section)?);
+
         if cancel.is_cancelled() {
             return Err(Failure::Cancelled);
         }
@@ -460,9 +463,11 @@ impl LoftCause {
             Self::ProfileUnavailable { sketch, .. } => {
                 format!("It needs the profile drawn in {sketch}, which is not available.")
             }
+
             Self::NoShape { sketch, feature } => {
                 format!("{sketch} has no closed shape for {feature} to pass through.")
             }
+
             Self::SeveralShapes {
                 sketch,
                 count,
@@ -487,12 +492,15 @@ impl LoftCause {
                 list_names(rows)
             ),
             Self::TooLarge { feature } => format!("{feature} reaches farther than caditor models."),
+
             Self::TooIntricate { feature } => {
                 format!("The profiles of {feature} have too many curves to loft through.")
             }
+
             Self::CrossesItself { feature } => {
                 format!("The sides of {feature} run into each other between its profiles.")
             }
+
             Self::ClosedWithApex { feature } => format!(
                 "{feature} closes back to its first profile, so it cannot also end at a point."
             ),
@@ -500,9 +508,11 @@ impl LoftCause {
                 "{feature} closes back to its first profile, which takes at least three \
                  profiles."
             ),
+
             Self::SquareAtApex { feature } => {
                 format!("{feature} ends at a point, which it cannot reach square to a profile.")
             }
+
             Self::SquareOnRuled { feature } => format!(
                 "A ruled loft runs straight between its profiles, so {feature} cannot leave its \
                  ends square."
@@ -510,9 +520,11 @@ impl LoftCause {
             Self::SquareOnClosed { feature } => format!(
                 "{feature} closes back to its first profile, so it has no ends to leave square."
             ),
+
             Self::Weightless { feature } => {
                 format!("The weight of a square end of {feature} must be more than zero.")
             }
+
             Self::Unbuilt { feature } => {
                 format!("{feature} cannot be built through these profiles.")
             }
@@ -524,50 +536,65 @@ impl LoftCause {
             Self::ProfileUnavailable { sketch, feature } => {
                 format!("Fix {sketch} first, or leave it out of {feature}.")
             }
+
             Self::NoShape { sketch, feature } => {
                 format!("Close an outline in {sketch}, or leave it out of {feature}.")
             }
+
             Self::SeveralShapes { sketch, .. } => format!(
                 "Choose one region of {sketch}: select it in the view and use Use selected under \
                  Profiles, or keep one shape in the sketch."
             ),
             Self::TooManyProfiles { .. } => "Leave some profiles out of the loft.".to_owned(),
+
             Self::Holes { .. } => {
                 "Choose a region without holes, or cut the hole after the loft.".to_owned()
             }
+
             Self::AlongProfile { .. } => {
                 "Place the profiles one after another, each across the way the loft runs, for \
                  example on parallel planes."
                     .to_owned()
             }
+
             Self::Coincident { .. } => {
                 "Move one of them away from the other, or leave one out of the loft.".to_owned()
             }
+
             Self::TooLarge { .. } => {
                 "Make the profiles smaller or bring them closer to the origin.".to_owned()
             }
+
             Self::TooIntricate { .. } => "Draw the profiles with fewer curves.".to_owned(),
+
             Self::CrossesItself { .. } => {
                 "Turn the profiles so their corners line up, space them further apart, or switch \
                  between Smooth and Ruled."
                     .to_owned()
             }
+
             Self::ClosedWithApex { .. } => {
                 "Leave out the end point, or stop closing the loft.".to_owned()
             }
+
             Self::TooFewToClose { .. } => {
                 "Add another profile, or stop closing the loft.".to_owned()
             }
+
             Self::SquareAtApex { .. } => "Set End to Free, or end at the last profile.".to_owned(),
+
             Self::SquareOnRuled { .. } => {
                 "Switch Sides to Smooth, or set Start and End to Free.".to_owned()
             }
+
             Self::SquareOnClosed { .. } => "Set Start and End to Free.".to_owned(),
+
             Self::Weightless { .. } => {
                 "Enter a weight above zero, such as 1 for a gentle turn or 2 to keep square \
                  longer."
                     .to_owned()
             }
+
             Self::Unbuilt { .. } => {
                 "Change a profile slightly, or switch between Smooth and Ruled.".to_owned()
             }

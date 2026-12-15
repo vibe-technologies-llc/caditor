@@ -334,6 +334,7 @@ fn each_scope_asks_for_its_documents_with_the_documented_filter() {
             "filter=9&owner=t1&sortColumn=modifiedAt&sortOrder=desc",
         ),
     ];
+
     for (scope, query) in cases {
         let url = format!("{API}/documents?{query}&limit={DOCUMENT_PAGE}");
         let net = ScriptedTransport::new().route(
@@ -428,6 +429,7 @@ fn a_next_link_to_a_look_alike_host_port_or_scheme_is_never_followed_with_the_to
         "https://cad.onshape.com:8443/api/v10/documents",
         "http://cad.onshape.com/api/v10/documents",
     ];
+
     for link in links {
         let net = ScriptedTransport::new().route(
             Method::Get,
@@ -1064,6 +1066,7 @@ fn a_refused_download_is_an_error_not_a_file() {
 #[test]
 fn the_status_codes_of_a_listing_map_to_typed_errors() {
     let url = first_page();
+
     for (status, expected) in [(401, "signed out"), (429, "rate limited"), (500, "refused")] {
         let net = ScriptedTransport::new().route(Method::Get, &url, status, "");
         let error = onshape()
@@ -1528,6 +1531,7 @@ fn a_model_sent_as_a_part_studio_is_uploaded_for_translation_and_the_translation
 
     assert_eq!(upload.file_name(), "plate.step");
     assert_eq!(upload.file_bytes(), b"ISO-10303-21;");
+
     for (name, value) in [
         ("translate", "true"),
         ("formatName", "STEP"),

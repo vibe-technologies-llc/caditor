@@ -101,6 +101,7 @@ impl<'a> Compound<'a> {
             compound.element = Some(name);
             rest = after;
         }
+
         while !rest.is_empty() {
             if let Some((class, after)) = rest.strip_prefix('.').and_then(identifier) {
                 compound.classes.push(class);
@@ -181,9 +182,11 @@ impl<'a> StyleSheet<'a> {
         let mut rest = text;
         loop {
             rest = rest.trim_start();
+
             if rest.is_empty() {
                 return sheet;
             }
+
             if let Some(after) = ["<!--", "-->"]
                 .into_iter()
                 .find_map(|marker| rest.strip_prefix(marker))
@@ -201,6 +204,7 @@ impl<'a> StyleSheet<'a> {
                 if !at_rule {
                     sheet.unread_selectors += 1;
                 }
+
                 rest = rest.get(open + 1..).unwrap_or_default();
                 continue;
             }
@@ -215,6 +219,7 @@ impl<'a> StyleSheet<'a> {
 
                 sheet.rule(prelude, block);
             }
+
             rest = close
                 .and_then(|close| rest.get(close + 1..))
                 .unwrap_or_default();
@@ -254,6 +259,7 @@ impl<'a> StyleSheet<'a> {
             });
             used = true;
         }
+
         if used {
             self.blocks.push(declarations(block));
         }
@@ -277,13 +283,16 @@ impl<'a> StyleSheet<'a> {
 
         add(id.and_then(|id| self.by_id.get(id)));
         add(self.by_element.get(node.name()));
+
         for class in classes(node) {
             add(self.by_class.get(class));
         }
+
         candidates.sort_unstable();
         candidates.dedup();
         self.work
             .set(self.work.get().saturating_add(candidates.len()));
+
         if self.exhausted() {
             return Vec::new();
         }
@@ -323,12 +332,15 @@ fn block_end(text: &str, open: usize) -> Option<usize> {
             (Some(_), _) => {}
             (None, '"' | '\'') => quote = Some(character),
             (None, '{') => depth += 1,
+
             (None, '}') => {
                 depth = depth.saturating_sub(1);
+
                 if depth == 0 {
                     return Some(at);
                 }
             }
+
             _ => {}
         }
     }
@@ -349,6 +361,7 @@ pub(super) fn without_comments(text: &str, sheet: &mut String) {
             None => return,
         };
     }
+
     sheet.push_str(rest);
     sheet.push('\n');
 }

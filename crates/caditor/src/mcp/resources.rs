@@ -63,6 +63,7 @@ pub fn read(session: &mut Session, work: &Work<'_>, uri: &str) -> Result<Value, 
             Value::Object(reading::parameters(session)).to_string(),
             JSON,
         ),
+
         other => {
             let page = other
                 .strip_prefix(GUIDE)
@@ -86,6 +87,7 @@ pub fn page_text(page: Page) -> String {
         if !(item && listing) {
             text.push('\n');
         }
+
         listing = item;
         match block {
             Block::Heading(heading) => text.push_str(&format!("## {heading}\n")),

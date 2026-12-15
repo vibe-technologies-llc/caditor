@@ -522,6 +522,7 @@ fn the_measure_panel_keeps_the_last_readout_until_the_next_one_arrives() {
         if !harness.shows("40.000, 40.000, 10.000 mm") {
             blank_frames += 1;
         }
+
         harness.frame();
     }
 

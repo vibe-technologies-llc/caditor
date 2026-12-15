@@ -68,6 +68,7 @@ fn turn_along(solid: &Solid, edge: EdgeId) -> Result<Turn, ChordError> {
     {
         return Err(ChordError::VaryingTurn(edge));
     }
+
     if std::f64::consts::PI - reference <= TANGENT_FACE_ANGLE {
         return Err(ChordError::BackToBack(edge));
     }
@@ -91,14 +92,17 @@ pub fn chord_fillet_radius(solid: &Solid, edges: &[EdgeId], chord: f64) -> Resul
             Turn::Smooth => {
                 first_smooth.get_or_insert(edge);
             }
+
             Turn::Constant(turn) => match found {
                 None => found = Some((edge, turn)),
+
                 Some((first, reference)) if (turn - reference).abs() > SAME_TURN => {
                     return Err(ChordError::DifferingTurns {
                         first,
                         second: edge,
                     });
                 }
+
                 Some(_) => {}
             },
         }

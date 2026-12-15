@@ -117,6 +117,7 @@ fn a_corner_menu_lists_the_tools_it_holds_on_hover() {
     }
 
     harness.hover_button(sketch_toolbar::ARC_WAYS_LABEL);
+
     for tool in sketch_toolbar::ARC_TOOLS {
         assert!(harness.shows_containing(tool.label()), "{tool:?}");
     }
@@ -190,6 +191,7 @@ fn every_ribbon_group_is_captioned_under_its_buttons() {
             "{caption}"
         );
     }
+
     harness.hover("Undo");
 
     assert_eq!(harness.count_shown("Undo"), 2);
@@ -240,9 +242,11 @@ fn the_arc_button_offers_each_way_to_draw_an_arc_and_keeps_the_last_chosen() {
     let bar = sketch_bar(&harness);
 
     harness.click_button(sketch_toolbar::ARC_WAYS_LABEL);
+
     for tool in sketch_toolbar::ARC_TOOLS {
         assert!(harness.shows(tool.label()), "{tool:?}");
     }
+
     harness.click("Tangent arc");
     harness.frame();
 

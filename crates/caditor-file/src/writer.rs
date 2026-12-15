@@ -121,6 +121,7 @@ fn kept_machine_id(dir: &Path) -> Option<String> {
 
     match keep_first(dir, &path, &fresh) {
         Ok(()) => {}
+
         Err(error) => {
             log::warn!("could not keep a machine id in {}: {error}", path.display());
             return None;
@@ -128,6 +129,7 @@ fn kept_machine_id(dir: &Path) -> Option<String> {
     }
     read_kept_id(&path).or_else(|| match write_privately(&path, fresh.as_bytes()) {
         Ok(()) => Some(fresh),
+
         Err(error) => {
             log::warn!("could not replace {}: {error}", path.display());
             None
@@ -216,6 +218,7 @@ fn judge(
         (Some(_), Some(_)) => return JournalWriter::AnotherComputer,
         _ => return JournalWriter::Unknown,
     }
+
     if let (Some(theirs), Some(mine)) = (&writer.boot, &here.boot)
         && theirs != mine
     {

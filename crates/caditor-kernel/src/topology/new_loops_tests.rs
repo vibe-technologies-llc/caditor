@@ -61,6 +61,7 @@ fn coedges(fixture: &mut Fixture, shape: &Shape, sense: Sense) -> Coedges {
             );
             vec![(edge, sense)]
         }
+
         Shape::Polygon(corners) => {
             let mut corners: Vec<_> = corners
                 .iter()
@@ -88,6 +89,7 @@ fn sheet(outer: &Shape, outer_carried: bool, carried: &[Shape], new: &[Shape]) -
     for hole in carried.iter().chain(new) {
         loops.push(coedges(&mut fixture, hole, Sense::Reversed));
     }
+
     fixture.face(PlaneSurface::new(Plane::XY).unwrap(), Sense::Same, &loops);
 
     let solid = fixture.build_unchecked();

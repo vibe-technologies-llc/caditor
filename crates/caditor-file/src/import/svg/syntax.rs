@@ -34,6 +34,7 @@ impl<'a> Scanner<'a> {
 
     pub fn skip_separator(&mut self) {
         self.skip_space();
+
         if self.peek() == Some(b',') {
             self.advance();
             self.skip_space();
@@ -65,13 +66,16 @@ impl<'a> Scanner<'a> {
 
         if self.byte(end) == Some(b'.') {
             fraction = self.digits(end + 1);
+
             if fraction > 0 || whole > 0 {
                 end += 1 + fraction;
             }
         }
+
         if whole == 0 && fraction == 0 {
             return None;
         }
+
         if matches!(self.byte(end), Some(b'e' | b'E')) {
             let mut exponent = end + 1;
 
@@ -80,6 +84,7 @@ impl<'a> Scanner<'a> {
             }
 
             let digits = self.digits(exponent);
+
             if digits > 0 {
                 end = exponent + digits;
             }
@@ -125,6 +130,7 @@ pub(super) fn numbers(text: &str) -> (Vec<f64>, bool) {
     let mut values = Vec::new();
 
     scanner.skip_space();
+
     while !scanner.at_end() {
         let Some(value) = scanner.number() else {
             return (values, false);
@@ -280,6 +286,7 @@ pub(super) fn transform_list(text: &str) -> Option<Matrix> {
     let mut matrix = Matrix::IDENTITY;
     loop {
         scanner.skip_separator();
+
         if scanner.at_end() {
             return Some(matrix);
         }
@@ -294,23 +301,29 @@ pub(super) fn transform_list(text: &str) -> Option<Matrix> {
         for _ in 0..name.len() {
             scanner.advance();
         }
+
         scanner.skip_space();
+
         if scanner.peek() != Some(b'(') {
             return None;
         }
+
         scanner.advance();
 
         let mut values = Vec::new();
 
         loop {
             scanner.skip_space();
+
             if scanner.peek() == Some(b')') {
                 scanner.advance();
                 break;
             }
+
             values.push(scanner.number()?);
             scanner.skip_separator();
         }
+
         matrix = transform(&name, &values)?.then(&matrix);
     }
 }

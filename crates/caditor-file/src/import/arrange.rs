@@ -138,14 +138,18 @@ impl Drawing {
                 on_left_out_layers += usize::from(!matches!(curve, DrawingCurve::Point(_)));
                 continue;
             }
+
             if chosen.curves.len() >= MAX_DRAWING_CURVES {
                 past_the_limit += 1;
                 continue;
             }
+
             if self.construction.contains(&index) {
                 chosen.construction.insert(chosen.curves.len());
             }
+
             chosen.curves.push(curve.clone());
+
             if let Some(layer) = self.curve_layers.get(index) {
                 chosen.curve_layers.push(*layer);
             }
@@ -173,23 +177,28 @@ impl Drawing {
                 "{many} curves on layers you left out were not imported."
             )),
         }
+
         if past_the_limit > 0 {
             notes.push(past_the_limit_note(past_the_limit));
         }
+
         if let Some(unit) = options.unit.millimetres().map(|_| options.unit.name()) {
             notes.push(format!(
                 "You chose to read the drawing's numbers as {unit}, so its lengths were \
                  converted from that unit to millimetres."
             ));
         }
+
         if options.scale != 1.0 {
             notes.push(format!("You scaled the drawing by {}.", options.scale));
         }
+
         if factor != 1.0 {
             for curve in &mut arranged.curves {
                 curve.map_points(|point| point * factor);
             }
         }
+
         if options.recentre
             && let Some((low, high)) = arranged.bounds()
         {
@@ -198,11 +207,13 @@ impl Drawing {
             for curve in &mut arranged.curves {
                 curve.map_points(|point| point - centre);
             }
+
             notes.push(
                 "The drawing was moved so that the centre of its outline sits on the origin."
                     .to_owned(),
             );
         }
+
         arranged.unit_scale = self.unit_scale * factor;
         arranged.notes.extend(notes);
         arranged
@@ -228,21 +239,25 @@ impl DrawingCurve {
     fn map_points(&mut self, change: impl Fn(Point2) -> Point2) {
         match self {
             Self::Point(point) => *point = change(*point),
+
             Self::Line { start, end } => {
                 *start = change(*start);
                 *end = change(*end);
             }
+
             Self::Circle { center, radius } => {
                 let moved = change(*center + Point2::X * *radius) - change(*center);
 
                 *center = change(*center);
                 *radius = moved.length();
             }
+
             Self::Arc { center, start, end } => {
                 *center = change(*center);
                 *start = change(*start);
                 *end = change(*end);
             }
+
             Self::Spline {
                 control_points: points,
             }
@@ -253,6 +268,7 @@ impl DrawingCurve {
                     *point = change(*point);
                 }
             }
+
             Self::Ellipse {
                 center,
                 major,
@@ -264,6 +280,7 @@ impl DrawingCurve {
                 *major = change(*center + *major) - change(*center);
                 *minor_radius *= scale;
                 *center = change(*center);
+
                 if let Some((start, end)) = ends {
                     *start = change(*start);
                     *end = change(*end);
@@ -287,6 +304,7 @@ fn curve_extremes(curve: &DrawingCurve) -> Vec<Point2> {
             );
             points
         }
+
         _ => curve.points(),
     }
 }

@@ -126,15 +126,18 @@ impl SolidBuilder {
         let end_point = self.point_of(end)?;
 
         check_interval(&curve, interval)?;
+
         for (vertex, point, parameter) in [
             (start, start_point, interval.start()),
             (end, end_point, interval.end()),
         ] {
             let distance = curve.point(parameter).distance(point);
+
             if distance.is_nan() || distance > LINEAR_RESOLUTION {
                 return Err(BuildError::VertexOffCurve { vertex, distance });
             }
         }
+
         if !curve.is_longer_than(interval, LINEAR_RESOLUTION) {
             return Err(BuildError::ZeroLengthEdge);
         }
@@ -276,9 +279,11 @@ impl SolidBuilder {
         if coedges.is_empty() {
             return Err(BuildError::EmptyLoop);
         }
+
         if self.solid.face(face).is_none() {
             return Err(BuildError::UnknownFace(face));
         }
+
         if let Some((edge, _, _)) = coedges
             .iter()
             .find(|(edge, _, _)| self.solid.edge(*edge).is_none())
@@ -297,6 +302,7 @@ impl SolidBuilder {
             if let Some(edge) = self.solid.edges.get_mut(edge.index()) {
                 edge.coedges.push(id);
             }
+
             self.solid.coedges.push(Coedge {
                 edge,
                 sense,
@@ -305,10 +311,12 @@ impl SolidBuilder {
             });
             members.push(id);
         }
+
         self.solid.loops.push(Loop {
             face,
             coedges: members,
         });
+
         if let Some(face) = self.solid.faces.get_mut(face.index()) {
             face.loops.push(loop_id);
         }
@@ -369,6 +377,7 @@ impl SolidBuilder {
                 .triangles()
                 .get(face.triangles.clone())
                 .unwrap_or_default();
+
             for triangle in corners {
                 if let Some(positions) = mesh.triangle_positions(*triangle) {
                     triangles.push(positions.map(|corner| corner as usize));
@@ -420,6 +429,7 @@ impl SolidBuilder {
                 uses.entry(data.edge).or_default().push(coedge);
             }
         }
+
         for pair in uses.into_values() {
             let [first, second] = pair.as_slice() else {
                 continue;
@@ -440,6 +450,7 @@ impl SolidBuilder {
                 continue;
             };
             let carried = self.folded_at_pole(&surface, *first, *second);
+
             for coedge in [*second].into_iter().chain(carried) {
                 if let Some(data) = self.solid.coedges.get_mut(coedge.index()) {
                     data.pcurve = data.pcurve.shifted(offset);
@@ -483,6 +494,7 @@ fn check_interval(curve: &Curve, interval: Interval) -> Result<(), BuildError> {
     let slack = INTERVAL_SLACK * (1.0 + interval.start().abs().max(interval.end().abs()));
     let inside = match curve.period() {
         Some(period) => interval.length() <= period + slack,
+
         None => {
             let domain = curve.domain();
             interval.start() >= domain.start() - slack && interval.end() <= domain.end() + slack
@@ -565,6 +577,7 @@ fn seam_offset(
 
         return (apart.x.abs() < 0.5 * period).then_some(Vector2::new(shift, 0.0));
     }
+
     if let Some(period) = surface.v_period()
         && travel.x.abs() > travel.y.abs()
     {

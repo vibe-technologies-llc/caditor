@@ -79,6 +79,7 @@ pub fn start_offset(
     match start {
         None => Some(0.0),
         Some(SolidStart::Distance(distance)) => length(model.shown_parameters(feature), distance),
+
         Some(SolidStart::Plane(target)) => {
             displayed_start_offset(model.evaluation(), feature, sketch_plane, target)
         }
@@ -95,6 +96,7 @@ fn reaches(parameters: &ParameterValues, extent: &ExtrudeExtent) -> [Option<(Rea
                 None,
             ]
         }
+
         ExtrudeExtent::Symmetric { distance } => [
             length(parameters, distance).map(|value| (Reach::Symmetric, 1.0, value / 2.0)),
             None,
@@ -187,6 +189,7 @@ fn base_of(model: &Model, feature: FeatureId, extrude: &Extrude) -> Option<(Poin
             }
             if dot < 0.0 { -along } else { along }
         }
+
         None => normal,
     };
     Some((plane.to_world(bounds.center()) + normal * start, direction))
@@ -424,6 +427,7 @@ impl ReachDrag {
 
         let (distance, snap) = match snapped {
             Some((distance, snap)) => (distance, Some(snap)),
+
             None => {
                 let Some(wanted) = pulled else {
                     return false;

@@ -130,6 +130,7 @@ impl ParameterList {
     fn enter(&mut self, id: ParameterId, used: BTreeSet<ParameterId>) {
         if let Some(users) = self.index.users.get_mut() {
             let users = Arc::make_mut(users);
+
             for used in used {
                 users.entry(used).or_default().insert(id);
             }
@@ -139,9 +140,11 @@ impl ParameterList {
     fn leave(&mut self, id: ParameterId, used: BTreeSet<ParameterId>) {
         if let Some(users) = self.index.users.get_mut() {
             let users = Arc::make_mut(users);
+
             for used in used {
                 if let Some(holders) = users.get_mut(&used) {
                     holders.remove(&id);
+
                     if holders.is_empty() {
                         users.remove(&used);
                     }

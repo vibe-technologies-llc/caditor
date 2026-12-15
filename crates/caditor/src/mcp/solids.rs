@@ -313,9 +313,11 @@ fn end_asked(
             (Some(distance), ..) => Some(End::Distance(distance)),
             (None, true, ..) => Some(End::ThroughAll),
             (None, false, Some(UpTo::Next(NextFace::Next)), ..) => Some(End::Next),
+
             (None, false, Some(UpTo::Plane(choice)), ..) => {
                 Some(End::Plane(places::plane(document, evaluation, choice)?))
             }
+
             (None, false, None, Some(on), _) => {
                 let (at, face) = places::face_at_bar(document, evaluation, on)?;
                 Some(End::Surface(FaceAttachment {
@@ -323,9 +325,11 @@ fn end_asked(
                     face,
                 }))
             }
+
             (None, false, None, None, Some(body)) => {
                 Some(End::Body(references::body(document, evaluation, body)?))
             }
+
             (None, false, None, None, None) => None,
         },
     )
@@ -371,6 +375,7 @@ impl ExtrudeSides {
                 true,
                 false,
             ),
+
             ExtrudeExtent::TwoSides { forward, backward } => {
                 (Some(forward.clone()), Some(backward.clone()), false, false)
             }
@@ -392,13 +397,17 @@ impl ExtrudeSides {
                 second: "second_distance",
             }
             .into()),
+
             (Some(ExtrudeEnd::Distance(distance)), None, true) => {
                 Ok(ExtrudeExtent::Symmetric { distance })
             }
+
             (Some(_), None, true) => Err(ModellingError::SymmetricThroughAll.into()),
+
             (Some(forward), Some(backward), false) => {
                 Ok(ExtrudeExtent::TwoSides { forward, backward })
             }
+
             (Some(end), None, false) => Ok(ExtrudeExtent::OneSide {
                 end,
                 reversed: self.reversed,
@@ -541,6 +550,7 @@ pub fn extrude_built(
     };
     let extent = match base {
         Some(base) if !asked.changes_extent() => base.extent.clone(),
+
         _ => {
             let kept = base.map_or(
                 ExtrudeSides {
@@ -602,6 +612,7 @@ pub fn extrude_built(
         direction: match &asked.direction {
             None => base.and_then(|base| base.direction.clone()),
             Some(DirectionAsk::Square(_)) => None,
+
             Some(DirectionAsk::Axis(choice)) => {
                 Some(Box::new(places::axis(document, evaluation, choice)?))
             }
@@ -626,6 +637,7 @@ pub fn extrude_built(
                 (None, kept) => kept,
                 (Some(body), BodyOperation::Remove(_)) => BodyOperation::Remove(body),
                 (Some(body), BodyOperation::Intersect(_)) => BodyOperation::Intersect(body),
+
                 (Some(body), BodyOperation::Add(_) | BodyOperation::NewBody) => {
                     BodyOperation::Add(body)
                 }
@@ -638,6 +650,7 @@ pub fn extrude_built(
                 None,
             )
         }
+
         (None, None) => {
             let detected = extrusion_detection::extrusion(
                 document,
@@ -660,6 +673,7 @@ pub fn extrude_built(
                 detected.told,
             )
         }
+
         (Some(name), _) => {
             let target = chosen
                 .or(standing_on)
@@ -722,31 +736,39 @@ fn headed(style: &mut HoleStyle, head: Head) -> Result<(), ModellingError> {
             if head.angle.is_some() {
                 return refused("head_angle", "countersink");
             }
+
             if let Some(given) = head.diameter {
                 *diameter = given;
             }
+
             if let Some(given) = head.depth {
                 *depth = given;
             }
         }
+
         HoleStyle::Countersink { diameter, angle } => {
             if head.depth.is_some() {
                 return refused("head_depth", "counterbore");
             }
+
             if let Some(given) = head.diameter {
                 *diameter = given;
             }
+
             if let Some(given) = head.angle {
                 *angle = given;
             }
         }
+
         HoleStyle::Plain | HoleStyle::Stepped(_) => {
             if head.diameter.is_some() {
                 return refused("head_diameter", "counterbore or countersink");
             }
+
             if head.depth.is_some() {
                 return refused("head_depth", "counterbore");
             }
+
             if head.angle.is_some() {
                 return refused("head_angle", "countersink");
             }
@@ -767,14 +789,17 @@ fn shaped(
         if sized {
             return Err(ModellingError::SlotSizeOnRound);
         }
+
         *shape = HoleShape::Round;
         return Ok(());
     }
+
     if name == Some(ShapeName::Slot) || sized {
         let base = match shape.clone() {
             slot @ HoleShape::Slot { .. } => slot,
             HoleShape::Round => hole_tools::default_slot(LengthUnit::Millimetre),
         };
+
         if let HoleShape::Slot {
             length: kept_length,
             angle: kept_angle,
@@ -798,9 +823,11 @@ fn bottomed(
         ((Some(BottomName::Flat), None), _) => HoleBottom::Flat,
         ((Some(BottomName::DrillPoint) | None, Some(angle)), _) => HoleBottom::DrillPoint(angle),
         ((Some(BottomName::DrillPoint), None), kept @ HoleBottom::DrillPoint(_)) => kept,
+
         ((Some(BottomName::DrillPoint), None), HoleBottom::Flat) => {
             hole_tools::default_drill_point()
         }
+
         ((None, None), kept) => kept,
     };
     Ok(())
@@ -831,10 +858,12 @@ fn standardised(
                 .unwrap_or(HoleFit::Normal);
             Some(HoleStandard::offered(size, fit))
         }
+
         (None, Some(fit)) => {
             let kept = kept.ok_or(ModellingError::FitWithoutStandard)?;
             Some(HoleStandard::offered(kept.size, fit.fit()))
         }
+
         (None, None) => None,
     };
 
@@ -965,24 +994,30 @@ pub fn drill_built(
         hole.sketch = sketch;
         hole.body = body;
         standardised(hole, asked.standard.as_deref(), asked.fit)?;
+
         if let Some(diameter) = diameter {
             hole.diameter = diameter;
             hole.standard = None;
         }
+
         if let Some(end) = end {
             hole.depth = end.drilled()?;
         }
+
         if let Some(offset) = end_offset {
             if !hole.depth.takes_offset() {
                 return Err(ModellingError::OffsetWithoutUpTo.into());
             }
+
             hole.depth = hole.depth.clone().with_offset(Some(offset));
         }
+
         if let Some(style) = asked.style {
             hole.style = style
                 .kind()
                 .style_for(hole.standard, LengthUnit::Millimetre);
         }
+
         if let Some(steps) = steps {
             if asked.style.is_some_and(|style| style != StyleName::Stepped) {
                 return Err(ModellingError::HeadWithoutStyle {
@@ -991,12 +1026,15 @@ pub fn drill_built(
                 }
                 .into());
             }
+
             hole.style = HoleStyle::Stepped(steps);
             hole.standard = None;
         }
+
         headed(&mut hole.style, head)?;
         shaped(&mut hole.shape, (asked.shape, slot_length, slot_angle))?;
         bottomed(&mut hole.bottom, (asked.bottom, point_angle))?;
+
         if let Some(sizing) = asked.sizing {
             hole.sizing = sizing.sizing();
         }
@@ -1008,16 +1046,20 @@ pub fn drill_built(
             if !hole.standard.is_some_and(HoleStandard::is_threaded) {
                 return Err(ModellingError::NotTapped.into());
             }
+
             if let Some(form) = asked.thread_form {
                 hole.thread.form = form.form();
             }
+
             if let Some(hand) = asked.thread_hand {
                 hole.thread.hand = hand.hand();
             }
+
             if thread_depth.is_some() {
                 hole.thread.depth = thread_depth;
             }
         }
+
         if let Some(reversed) = asked.reversed {
             hole.reversed = reversed;
         }

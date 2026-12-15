@@ -68,6 +68,7 @@ pub fn share_right_width(ctx: &egui::Context, width: Option<f32>) {
         Some(width) => {
             data.insert_temp(key, width);
         }
+
         None => data.remove::<f32>(key),
     });
 }
@@ -90,6 +91,7 @@ fn follow_resizing(ctx: &egui::Context, id: Id, widths: Rangef) {
     });
     let resized = seen.is_some_and(|seen| (seen - width).abs() > RESIZED_BY);
     let capped = width >= widths.max - CAPPED_SLACK;
+
     if resized && !capped {
         share_right_width(ctx, right_width(width));
     }
@@ -116,6 +118,7 @@ pub fn remember_controls_row(ctx: &egui::Context, rect: Option<Rect>) {
         Some(rect) => {
             data.insert_temp(key, rect);
         }
+
         None => data.remove::<Rect>(key),
     });
 }

@@ -113,12 +113,14 @@ pub(super) fn newton<const N: usize>(
             for (slot, delta) in trial.iter_mut().zip(&step) {
                 *slot += scale * delta;
             }
+
             if let Some(next) = residual(&trial)
                 && norm(&next.0) < norm(&values)
             {
                 accepted = Some((trial, next));
                 break;
             }
+
             scale *= 0.5;
         }
 
@@ -131,6 +133,7 @@ pub(super) fn newton<const N: usize>(
 
         current = trial;
         (values, jacobian) = next;
+
         if moved <= SMALLEST_STEP {
             break;
         }
@@ -181,6 +184,7 @@ fn held_residual(
             from_point.dot(tangent),
             [columns[0].dot(tangent), columns[1].dot(tangent), 0.0, 0.0],
         ),
+
         SectionPlane::ThroughBall => {
             let across = a.normal.cross(b.normal);
             (
@@ -439,6 +443,7 @@ fn solve_with(
                     .ok_or(Missed::Short)?;
             Ok((feet, Some(center)))
         }
+
         BlendShape::Chamfer { distance } => Ok((
             [
                 chamfer_contact(faces[0], starts[0], point, tangent, distance)
@@ -448,6 +453,7 @@ fn solve_with(
             ],
             None,
         )),
+
         BlendShape::TwoDistanceChamfer { first, second, .. } => {
             let distances = match measured_on {
                 Side::First => [first, second],
@@ -463,6 +469,7 @@ fn solve_with(
                 None,
             ))
         }
+
         BlendShape::AngledChamfer {
             distance, angle, ..
         } => {
@@ -638,11 +645,13 @@ pub(super) fn cross(sides: &Sides<'_>, request: &Request) -> Result<Cross, Misse
                 }
 
                 let score = strayed(&feet);
+
                 if found.as_ref().is_none_or(|(_, _, best)| score < *best) {
                     found = Some((feet, center, score));
                 }
             }
         }
+
         if let Some((feet, center, _)) = found {
             best = Some((feet, center, [true, true]));
         }
@@ -663,6 +672,7 @@ pub(super) fn cross(sides: &Sides<'_>, request: &Request) -> Result<Cross, Misse
         (SectionPlane::ThroughBall, BlendShape::Fillet { radius }, Some(center)) => {
             fanned_bend(sides, &feet, center, point, radius)?
         }
+
         _ => bend,
     };
     Ok(Cross {

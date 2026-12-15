@@ -44,6 +44,7 @@ fn parameter_near(curve: &Curve, point: Point3, near: f64, reach: f64) -> f64 {
 
     let window = match curve.period() {
         Some(_) => Interval::new(low, high),
+
         None => {
             let domain = curve.domain();
             Interval::new(domain.clamp(low), domain.clamp(high))
@@ -56,11 +57,13 @@ pub(super) fn reverses(edge: &Edge, from: Point3, to: Point3) -> bool {
     let interval = edge.interval();
     let advance = match edge.curve() {
         Curve::Line(line) => (to - from).dot(line.direction()),
+
         Curve::Circle(circle) => {
             let sweep = angle_about(circle, to, interval.end())
                 - angle_about(circle, from, interval.start());
             sweep * circle.radius()
         }
+
         curve => {
             let reach = interval.length();
             let (start, end) = (
@@ -87,6 +90,7 @@ fn rebuilt(
             let interval = Interval::new(0.0, from.distance(to)).ok_or_else(collapses)?;
             Ok(Some((line.into(), interval)))
         }
+
         Curve::Circle(circle) => {
             let axis = circle.frame().normal();
             let center = circle.center() + axis * (from - circle.center()).dot(axis);
@@ -114,6 +118,7 @@ fn rebuilt(
             let interval = Interval::new(0.0, sweep).ok_or_else(collapses)?;
             Ok(Some((circle.into(), interval)))
         }
+
         _ => Ok(None),
     }
 }
@@ -232,9 +237,11 @@ fn crossing(
 
     let found = match intersect_surfaces(&first_patch, &second_patch) {
         Ok(found) => found,
+
         Err(IntersectionError::Cancelled(interrupted)) => {
             return Err(ShellError::Cancelled(interrupted));
         }
+
         Err(_) => return Ok(None),
     };
     let along = edge.curve().evaluate(interval.start()).first;
@@ -313,9 +320,11 @@ pub(super) fn offset_edge(
     if !edge.is_closed() && reverses(edge, back_from, back_to) {
         return Err(ShellError::EdgeCollapses(source));
     }
+
     if untouched(offsets, edge, faces, (from, to)) {
         return Ok((edge.curve().clone(), edge.interval()));
     }
+
     if let Some(carried) = carried(offsets, edge, faces, (from, to)) {
         return Ok(carried);
     }

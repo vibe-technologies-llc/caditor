@@ -85,7 +85,9 @@ impl Centre {
             Self::Body => {
                 "Turn about axes through the centre of the body's box, so it turns in place"
             }
+
             Self::Origin => "Turn about the X, Y and Z axes through the origin",
+
             Self::Axis => {
                 "Turn by one angle about an axis, straight edge, round face or sketch line"
             }
@@ -145,6 +147,7 @@ impl Panel<'_> {
                             about: TurnCentre::Origin,
                             ..self.movement.clone()
                         },
+
                         Centre::Axis => {
                             let axis =
                                 move_tools::first_axis(self.model, self.selection, self.id())?;
@@ -175,6 +178,7 @@ impl Panel<'_> {
         });
 
         self.actions.extend(chosen);
+
         if self.movement.frame.is_some() {
             feature_fields::description_row(ui, FRAME_DESCRIPTION);
         }
@@ -330,6 +334,7 @@ impl Panel<'_> {
             } else {
                 ui.label("");
             }
+
             match document.body_label(*body) {
                 Some(name) => {
                     let hover = if only {
@@ -344,15 +349,19 @@ impl Panel<'_> {
                         }
                     });
                 }
+
                 None => feature_fields::missing(ui, feature_fields::MISSING_BODY),
             }
+
             ui.end_row();
         }
+
         if let Some(body) = dropped {
             let change = move_tools::without_body(self.model, self.id(), self.movement, body);
 
             self.apply(change);
         }
+
         ui.label("");
 
         let picker = Picker {
@@ -397,17 +406,21 @@ pub fn show(
         feature_fields::description_row(ui, centre.description(movement.copy));
         panel.centre_row(ui);
         panel.frame_row(ui);
+
         if let Some(turn) = movement.about.axis_turn() {
             panel.axis_rows(ui, turn);
         }
+
         for axis in MoveAxis::ALL {
             if centre != Centre::Axis || !is_zero(axis.of(&movement.turn)) {
                 panel.turn_row(ui, axis);
             }
         }
+
         for axis in MoveAxis::ALL {
             panel.distance_row(ui, axis);
         }
+
         panel.result_row(ui);
         panel.bodies_rows(ui);
     });

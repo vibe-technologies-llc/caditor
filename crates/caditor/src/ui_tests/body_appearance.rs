@@ -423,6 +423,7 @@ fn a_body_takes_a_colour_and_a_material_whose_density_gives_its_mass() {
     for _ in 0..4 {
         harness.perform(Action::Undo);
     }
+
     harness.settle();
 
     let unpainted = painted_faces(&mut harness, steel_blue);

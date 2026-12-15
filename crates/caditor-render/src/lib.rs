@@ -183,6 +183,7 @@ impl Reopening {
         .await;
         match reused {
             Ok(gpu) => Ok(Recovered { gpu, surface: None }),
+
             Err(error) => {
                 log::warn!(
                     "the window's surface could not be reused ({error}), creating a new one"
@@ -289,6 +290,7 @@ impl Gpu {
                 msaa.samples()
             );
         }
+
         self.info.msaa = msaa;
         msaa
     }
@@ -333,6 +335,7 @@ async fn configure(
     if let Some(format) = preferred_format(&surface.get_capabilities(adapter).formats) {
         config.format = format;
     }
+
     config.present_mode = present_mode;
     try_configure(device, surface, &config)
         .await
@@ -350,6 +353,7 @@ async fn try_configure(
     surface.configure(device, config);
     match scope.pop().await {
         None => Ok(()),
+
         Some(error) => {
             log::warn!(
                 "the drawing surface could not be configured as {:?}: {error}",
@@ -481,14 +485,17 @@ impl Renderer {
             self.gpu.present_with(graphics.vsync);
             self.needs_reconfigure = true;
         }
+
         if graphics.msaa != self.graphics.msaa {
             let msaa = self.gpu.msaa_for(graphics.msaa);
 
             self.viewport
                 .set_sample_count(&self.gpu.device, msaa.samples());
         }
+
         self.viewport.set_shading(graphics.shading);
         self.graphics = graphics;
+
         if adapter_changed && let Err(error) = self.start_recovery() {
             log::warn!("could not open the graphics adapter that was asked for: {error}");
         }
@@ -503,9 +510,11 @@ impl Renderer {
 
         self.gpu.config.width = size.width;
         self.gpu.config.height = size.height;
+
         if self.recovery.is_some() {
             return;
         }
+
         self.surface.configure(&self.gpu.device, &self.gpu.config);
         self.needs_reconfigure = false;
     }
@@ -519,12 +528,16 @@ impl Renderer {
             if !self.reopening_pace.may_start(Instant::now()) {
                 return Ok(FrameStart::Skipped);
             }
+
             self.start_recovery()?;
         }
+
         if !self.finish_recovery()? {
             return Ok(FrameStart::Skipped);
         }
+
         self.viewport.abandon_unsubmitted();
+
         if self.needs_reconfigure || clamp_size(window_size, self.gpu.largest_side()) != self.size()
         {
             self.resize(window_size);
@@ -535,26 +548,32 @@ impl Renderer {
                 self.ladder.settle();
                 texture
             }
+
             wgpu::CurrentSurfaceTexture::Suboptimal(texture) => {
                 self.ladder.settle();
                 self.needs_reconfigure = true;
                 texture
             }
+
             wgpu::CurrentSurfaceTexture::Timeout => {
                 log::debug!("acquiring the next surface texture timed out, skipping the frame");
                 return Ok(FrameStart::Skipped);
             }
+
             wgpu::CurrentSurfaceTexture::Occluded => {
                 return Ok(FrameStart::Hidden);
             }
+
             wgpu::CurrentSurfaceTexture::Outdated => {
                 self.needs_reconfigure = true;
                 return Ok(FrameStart::Skipped);
             }
+
             wgpu::CurrentSurfaceTexture::Lost => {
                 self.repair_surface(SurfaceFailure::Lost)?;
                 return Ok(FrameStart::Skipped);
             }
+
             wgpu::CurrentSurfaceTexture::Validation => {
                 self.repair_surface(SurfaceFailure::Validation)?;
                 return Err(RenderError::SurfaceValidation);
@@ -589,6 +608,7 @@ impl Renderer {
                 viewport,
             );
         }
+
         self.report(faults);
 
         Ok(FrameStart::Ready(Box::new(Frame {
@@ -651,6 +671,7 @@ impl Renderer {
             },
             || match ChannelOrder::of(viewport.format()) {
                 Some(_) => viewport.image_sibling(&gpu.device),
+
                 None => {
                     let mut image = gpu.image_viewport(shading);
 
@@ -671,6 +692,7 @@ impl Renderer {
     pub fn advance_image(&mut self) {
         if let Some(tiles) = self.image.as_mut() {
             tiles.advance();
+
             if tiles.is_finished() {
                 self.image = None;
             }
@@ -700,6 +722,7 @@ impl Renderer {
         if lower >= current {
             return false;
         }
+
         log::warn!(
             "lowering multisampling from {}x to {}x after the graphics device refused the viewport targets",
             current.samples(),
@@ -719,21 +742,26 @@ impl Renderer {
         if faults.targets {
             self.faults.push(RenderFault::ViewportRefused);
         }
+
         if faults.meshes > 0 || faults.batches > 0 {
             self.faults.push(RenderFault::GeometryRefused {
                 meshes: faults.meshes,
                 batches: faults.batches,
             });
         }
+
         if faults.light {
             self.faults.push(RenderFault::LightRefused);
         }
+
         if faults.occlusion {
             self.faults.push(RenderFault::OcclusionRefused);
         }
+
         if faults.environment {
             self.faults.push(RenderFault::EnvironmentRefused);
         }
+
         if faults.picking {
             self.faults.push(RenderFault::PickingRefused);
         }
@@ -767,6 +795,7 @@ impl Renderer {
         if self.recovery.is_some() {
             return Ok(());
         }
+
         log::warn!("opening a new graphics device to replace the lost one");
 
         let reopening = Reopening {
@@ -793,6 +822,7 @@ impl Renderer {
             self.reopening_pace.failed(Instant::now());
             return Err(RenderError::RecoveryThread(error));
         }
+
         self.recovery = Some(receiver);
         Ok(())
     }
@@ -811,6 +841,7 @@ impl Renderer {
 
         let recovered = match outcome {
             Ok(recovered) => recovered,
+
             Err(error) => {
                 self.reopening_pace.failed(Instant::now());
                 return Err(error);
@@ -853,6 +884,7 @@ impl Renderer {
             );
             return self.repair_surface(SurfaceFailure::ReplacementLacksFormat);
         }
+
         self.gpu.present_modes = capabilities.present_modes;
         self.gpu.present_with(self.graphics.vsync);
         self.resize(self.size());

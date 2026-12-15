@@ -164,6 +164,7 @@ pub fn convert(conversion: &Conversion) -> Result<Converted> {
                 configurations_left_out: 0,
             })
         }
+
         ConfigurationChoice::Named(name) => {
             let switched = switched_to(&document, name, model)?;
             let written = write(&switched, &settings, model, output)?;
@@ -181,6 +182,7 @@ pub fn convert(conversion: &Conversion) -> Result<Converted> {
                 configurations_left_out: 0,
             })
         }
+
         ConfigurationChoice::Every => {
             let mut converted = Converted {
                 summary: String::new(),
@@ -206,6 +208,7 @@ pub fn convert(conversion: &Conversion) -> Result<Converted> {
                         converted.failed_features += written.failed_features;
                         files.push(format!("“{}”", display_name(Some(&variant.output))));
                     }
+
                     Err(error) => {
                         converted.configurations_left_out += 1;
                         converted
@@ -214,12 +217,14 @@ pub fn convert(conversion: &Conversion) -> Result<Converted> {
                     }
                 }
             }
+
             if files.is_empty() {
                 bail!(
                     "no configuration of “{model_name}” was exported: {}",
                     converted.warnings.join("; ")
                 );
             }
+
             converted.summary = format!(
                 "Exported {} of “{model_name}” to {}.",
                 configurations_count(files.len()),
@@ -321,6 +326,7 @@ fn write(document: &Document, settings: &Settings, model: &Path, output: &Path) 
     let evaluation = match settings.target {
         Target::Mesh(format) if format != ExportFormat::ThreeMf => Recompute::default()
             .run_without_display(document, &ModelEvaluator, &CancelToken::never()),
+
         Target::Mesh(_) | Target::Image => {
             Recompute::default().run(document, &ModelEvaluator, &CancelToken::never(), &|_, _| {})
         }
@@ -411,6 +417,7 @@ pub fn deliver(
                 warnings,
             })
         }
+
         Target::Image => {
             draw_image(
                 document,
@@ -439,6 +446,7 @@ fn draw_thumbnail(document: &Document, evaluation: &Evaluation) -> Option<(Surfa
     });
     match drawn {
         Ok(bands) => export::read_thumbnail(Box::new(RenderedRows(bands))),
+
         Err(error) => {
             log::info!("the 3MF goes without a thumbnail: {error}");
             None
@@ -469,6 +477,7 @@ fn draw_image(
     export_png(output, &mut RenderedRows(bands), &CancelToken::never()).map_err(|error| match error
     {
         PngExportError::Pixels(error) => anyhow!("could not draw “{name}”: {error}"),
+
         PngExportError::Export(error) => {
             anyhow!(error).context(format!("could not export “{name}”"))
         }
@@ -481,6 +490,7 @@ fn open(model: &Path) -> Result<Opened> {
     if files::is_drawing_file(model) {
         bail!("“{name}” is a drawing, which holds sketches and no bodies to export");
     }
+
     if import::is_model(model) {
         let imported =
             import::read_model(model, &CancelToken::never(), &ReadingProgress::default())
@@ -558,6 +568,7 @@ pub fn run(conversion: &Conversion) -> Result<ExitCode> {
     for warning in &converted.warnings {
         eprintln!("warning: {warning}");
     }
+
     println!("{}", converted.summary);
     Ok(if converted.is_partial() {
         ExitCode::from(PARTIAL_EXIT_STATUS)
@@ -680,6 +691,7 @@ mod tests {
         );
         assert!(!converted.is_partial());
         assert!(!output.exists());
+
         for name in ["plate Thin.stp", "plate Thick-12.stp"] {
             assert!(
                 std::fs::read(folder.path().join(name))

@@ -252,6 +252,7 @@ impl Trials {
                         log::error!("checking a new constraint panicked");
                         Outcome::Unknown
                     });
+
                 if sender.send(outcome).is_ok() {
                     wake();
                 }
@@ -261,6 +262,7 @@ impl Trials {
             log::warn!("could not start checking a new constraint: {error}");
             return Some(checked.unchecked());
         }
+
         self.running = Some(Running {
             checked,
             label,
@@ -312,6 +314,7 @@ impl Trials {
         let running = self.running.take()?;
 
         running.cancelled.store(true, Ordering::Relaxed);
+
         if running.revision != revision {
             return Some(Verdict::Outdated {
                 label: running.label,
@@ -439,6 +442,7 @@ fn conflict_sentence(
                 }
             );
         }
+
         ([only], _) => only.clone(),
         ([first, second], 0) => format!("{first} and {second}"),
         (named, more) => format!("{} and {more} more", named.join(", ")),

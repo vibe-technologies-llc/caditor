@@ -1018,6 +1018,7 @@ fn a_crowded_entity_shows_a_few_glyphs_and_counts_the_rest() {
             .add_constraint(Constraint::Equal(base, other))
             .unwrap();
     }
+
     edit_free_sketch(&mut harness, sketch);
     harness.settle();
     harness.frame();

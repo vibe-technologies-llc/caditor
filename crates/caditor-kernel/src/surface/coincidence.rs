@@ -18,6 +18,7 @@ pub(crate) fn same_surface(a: &Surface, b: &Surface) -> Option<Sense> {
                 && first.signed_distance(second.origin()).abs() <= LINEAR_RESOLUTION)
                 .then(|| Sense::from_sign(first.normal().dot(second.normal())))
         }
+
         (Surface::Cylinder(first), Surface::Cylinder(second)) => {
             let coaxial = same_axis(
                 first.frame().origin(),
@@ -27,6 +28,7 @@ pub(crate) fn same_surface(a: &Surface, b: &Surface) -> Option<Sense> {
             );
             (coaxial && same_length(first.radius(), second.radius())).then_some(Sense::Same)
         }
+
         (Surface::Cone(first), Surface::Cone(second)) => {
             let matching = same_point(first.apex(), second.apex())
                 && same_direction(first.opening_direction(), second.opening_direction())
@@ -34,11 +36,13 @@ pub(crate) fn same_surface(a: &Surface, b: &Surface) -> Option<Sense> {
                     <= ANGULAR_RESOLUTION;
             matching.then_some(Sense::Same)
         }
+
         (Surface::Sphere(first), Surface::Sphere(second)) => {
             (same_point(first.center(), second.center())
                 && same_length(first.radius(), second.radius()))
             .then_some(Sense::Same)
         }
+
         (Surface::Torus(first), Surface::Torus(second)) => {
             let matching = same_point(first.frame().origin(), second.frame().origin())
                 && parallel(first.frame().normal(), second.frame().normal())
@@ -46,10 +50,12 @@ pub(crate) fn same_surface(a: &Surface, b: &Surface) -> Option<Sense> {
                 && same_length(first.minor_radius(), second.minor_radius());
             matching.then_some(Sense::Same)
         }
+
         (Surface::Extrusion(_) | Surface::Revolution(_) | Surface::BSpline(_), _)
         | (_, Surface::Extrusion(_) | Surface::Revolution(_) | Surface::BSpline(_)) => {
             sampled(a, b)
         }
+
         _ => None,
     }
 }

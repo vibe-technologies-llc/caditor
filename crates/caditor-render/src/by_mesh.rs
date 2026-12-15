@@ -66,12 +66,15 @@ impl<T: OfMesh> ByMesh<T> {
         if self.indexed {
             return;
         }
+
         self.index.clear();
+
         for (place, slot) in self.slots.iter().enumerate() {
             if let Some(item) = slot {
                 self.index.insert(mesh_key(item.mesh()), place);
             }
         }
+
         self.indexed = true;
     }
 
@@ -100,6 +103,7 @@ impl DrawnOrder {
                 .all(|(key, item)| *key == mesh_key(item.mesh()));
 
         self.changed = rewritten || !same;
+
         if !same {
             self.keys.clear();
             self.keys

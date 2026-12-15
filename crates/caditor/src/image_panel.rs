@@ -221,6 +221,7 @@ impl Panel<'_> {
                 ..image.clone()
             },
         );
+
         if let Some(flipped) = feature_fields::reverse_row(ui, FLIP, self.image.flipped) {
             self.apply(ReferenceImage {
                 flipped,
@@ -243,6 +244,7 @@ impl Panel<'_> {
                     ..image.clone()
                 },
             ),
+
             ImageSize::Calibrated(calibration) => {
                 let kept = calibration.clone();
 
@@ -261,6 +263,7 @@ impl Panel<'_> {
                 );
             }
         }
+
         ui.label("");
 
         let mut actions = Vec::new();
@@ -275,6 +278,7 @@ impl Panel<'_> {
             ) {
                 return;
             }
+
             ui.horizontal_wrapped(|ui| {
                 let label = match self.image.size {
                     ImageSize::Width(_) => CALIBRATE,
@@ -288,8 +292,10 @@ impl Panel<'_> {
                         Slot::ImageCalibration,
                     ))));
                 }
+
                 if self.image.size.calibration().is_some() {
                     let button = widgets::small_button(ui, icons::REFERENCE_IMAGE, USE_WIDTH);
+
                     if ui.add(button).on_hover_text(USE_WIDTH_HOVER).clicked() {
                         let width = image_tools::placed(self.model.evaluation(), self.id())
                             .map_or(image_tools::DEFAULT_WIDTH, |placed| placed.width);
@@ -358,6 +364,7 @@ impl Panel<'_> {
             .changed();
 
         ui.end_row();
+
         if changed {
             self.apply(ReferenceImage {
                 locked,

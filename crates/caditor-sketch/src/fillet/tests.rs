@@ -872,6 +872,7 @@ fn a_corner_of_two_elliptical_arcs_is_rounded_tangent_to_both() {
     for ellipse in [first, second] {
         assert!((gap_to_ellipse(&sketch, ellipse, fillet.center) - 1.0).abs() < 1e-6);
     }
+
     assert_clean(&solve(&sketch));
 }
 
@@ -1473,6 +1474,7 @@ fn two_elliptical_arcs_crossing_are_trimmed_to_their_crossing_and_chamfered() {
 
     assert_near(sketch.point(first_end).unwrap(), Point2::new(0.0, MINOR));
     assert_near(sketch.point(second_start).unwrap(), on_narrow(0.0));
+
     for (ellipse, touch) in [(first, first_start), (second, second_end)] {
         assert_on_ellipse(&sketch, ellipse, touch);
 
@@ -1943,6 +1945,7 @@ fn a_corner_of_two_splines_is_rounded_tangent_to_both() {
         assert!((gap_to_spline(&sketch, spline, fillet.center) - 1.0).abs() < 1e-6);
         assert!(has(&sketch, &Constraint::Tangent(spline, rounding)));
     }
+
     assert_clean(&solve(&sketch));
 }
 
@@ -1989,6 +1992,7 @@ fn upright_at(sketch: &mut Sketch, x: f64) -> EntityId {
 
 fn assert_on_old_curve(whole: &crate::curve::BSpline, sketch: &Sketch, spline: EntityId, to: f64) {
     let kept = sketch.spline(spline).unwrap();
+
     for index in 0..=32 {
         let point = kept.point_at(index as f64 / 32.0 * to);
         let off = crate::intersect::closest_spline_parameter(whole, point);
@@ -2121,6 +2125,7 @@ fn two_splines_that_would_meet_only_when_extended_are_joined_and_rounded() {
         assert!(ends.0 == corner.point || ends.1 == corner.point);
         assert!(sketch.spline(spline).unwrap().length() > 12.0);
     }
+
     assert_clean(&solve(&sketch));
 
     let rounding = sketch.fillet(&corner, 2.0, mm(2.0)).unwrap();
@@ -2131,6 +2136,7 @@ fn two_splines_that_would_meet_only_when_extended_are_joined_and_rounded() {
         assert!((gap_to_spline(&sketch, spline, fillet.center) - 2.0).abs() < 1e-6);
         assert!(has(&sketch, &Constraint::Tangent(spline, rounding)));
     }
+
     assert_clean(&solve(&sketch));
 }
 

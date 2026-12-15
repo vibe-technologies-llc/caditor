@@ -130,6 +130,7 @@ fn round_with_sense(
         {
             Ok((*first, convexity))
         }
+
         _ => Err(RoundFaceError::NotRound),
     }
 }
@@ -525,11 +526,13 @@ impl Placing<'_> {
                 let distance = self.distance(&faces.distance)?;
                 mate_placement::faces(&moving, &target, distance, flipped, centre)
             }
+
             MatePair::Axes(axes) => {
                 let moving = resolver.axis(&axes.axis)?;
                 let target = resolver.axis(&axes.target)?;
                 mate_placement::axes(moving, target, flipped, centre)
             }
+
             MatePair::FaceAxis(both) => {
                 let face = self.moving_plane(&both.faces.face)?;
                 let onto = resolver.plane(&both.faces.target)?;
@@ -546,6 +549,7 @@ impl Placing<'_> {
                 };
                 mate_placement::flush_and_concentric(&pair, flipped, centre)
             }
+
             MatePair::Angle(angle) => {
                 let radians = self.angle(&angle.angle)?;
                 match &angle.sides {
@@ -554,6 +558,7 @@ impl Placing<'_> {
                         let target = resolver.plane(&faces.target)?;
                         mate_placement::face_angle(&moving, &target, radians, centre)
                     }
+
                     AngleSides::Axes(axes) => {
                         let moving = resolver.axis(&axes.axis)?;
                         let target = resolver.axis(&axes.target)?;
@@ -561,22 +566,26 @@ impl Placing<'_> {
                     }
                 }
             }
+
             MatePair::Tangent(tangent) => {
                 let round = self.moving_round(&tangent.face)?;
                 let target = resolver.plane(&tangent.target)?;
                 mate_placement::tangent(round, &target, flipped, centre)
             }
+
             MatePair::FaceOnRound(resting) => {
                 let moving = self.moving_plane(&resting.face)?;
                 let (round, convexity) = self.target_round(&resting.round)?;
                 mate_placement::face_on_round(&moving, round, convexity, flipped, centre)
             }
+
             MatePair::Point(point) => {
                 let moving = resolver.point(&point.point)?;
                 match &point.target {
                     PointTarget::Point(target) => {
                         mate_placement::point_onto_point(moving, resolver.point(target)?)
                     }
+
                     PointTarget::Plane(plane) => {
                         mate_placement::point_onto_plane(moving, &resolver.plane(plane)?)
                     }
@@ -637,10 +646,12 @@ impl MateCause {
                 AttachmentError::Missing => {
                     format!("{described}, which it mates, is no longer part of {body}.")
                 }
+
                 AttachmentError::Ambiguous => format!(
                     "{described}, which it mates, was split into parts that no longer lie in one \
                      plane."
                 ),
+
                 AttachmentError::NotFlat => {
                     format!("{described}, which it mates, is no longer flat.")
                 }
@@ -653,6 +664,7 @@ impl MateCause {
                 RoundFaceError::Missing => {
                     format!("{described}, which it mates, is no longer part of {body}.")
                 }
+
                 RoundFaceError::NotRound => {
                     format!("{described}, which it mates, is no longer a whole cylinder or sphere.")
                 }
@@ -666,16 +678,20 @@ impl MateCause {
                 RoundFaceError::Missing => {
                     format!("{described}, which it rests on, is no longer part of {holder}.")
                 }
+
                 RoundFaceError::NotRound => format!(
                     "{described}, which it rests on, is no longer a whole cylinder or sphere."
                 ),
             },
+
             Self::AngleRange { degrees } => {
                 format!("The angle of the mate is {degrees} deg, outside 0 to 180 deg.")
             }
+
             Self::TooFar { body } => {
                 format!("The mate would take the body of {body} too far from the origin.")
             }
+
             Self::AxisAlongPlane { body } => format!(
                 "The axis it mates onto runs along the plane it mates onto, so sliding {body} \
                  along the axis never brings the face onto the plane."
@@ -689,21 +705,27 @@ impl MateCause {
             Self::MovingPlane { body, .. } => {
                 format!("Choose another flat face of {body} to mate.")
             }
+
             Self::MovingRound { body, .. } => {
                 format!("Choose a cylindrical or spherical face of {body} to rest on the plane.")
             }
+
             Self::TargetRound { body, .. } => {
                 format!("Choose a cylindrical or spherical face of another body to rest {body} on.")
             }
+
             Self::AngleRange { .. } => "Edit the angle to lie between 0 and 180 deg.".to_owned(),
+
             Self::TooFar { .. } => {
                 "Choose faces or axes nearer the body, or a smaller distance.".to_owned()
             }
+
             Self::AxisAlongPlane { .. } => {
                 "Choose a face and plane square to the axes, such as a shoulder and the face \
                  around a hole."
                     .to_owned()
             }
+
             Self::NoSize { body } => format!("Fix the features that make {body} first."),
         }
     }

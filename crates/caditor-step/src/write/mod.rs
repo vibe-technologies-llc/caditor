@@ -239,6 +239,7 @@ pub(crate) fn real(value: f64) -> String {
             };
             format!("{mantissa}E{exponent}")
         }
+
         None if shortest.contains('.') => shortest,
         None => format!("{shortest}."),
     }
@@ -252,12 +253,15 @@ pub(crate) fn text(value: &str) -> String {
             '\'' => quoted.push_str("''"),
             '\\' => quoted.push_str("\\\\"),
             ' '..='~' => quoted.push(character),
+
             other if other.len_utf16() == 1 => {
                 quoted.push_str(&format!("\\X2\\{:04X}\\X0\\", u32::from(other)));
             }
+
             other => quoted.push_str(&format!("\\X4\\{:08X}\\X0\\", u32::from(other))),
         }
     }
+
     quoted.push('\'');
     quoted
 }
@@ -371,6 +375,7 @@ pub fn write_step_detailed(
                     styled.extend(solids.iter().map(|solid| (*solid, style)));
                     styled.extend(face_styles(&shapes, body, style));
                 }
+
                 if let Some(layer) = body.layer.filter(|layer| !layer.trim().is_empty()) {
                     layered
                         .entry(layer)
@@ -392,12 +397,14 @@ pub fn write_step_detailed(
 
                 threaded.extend(body.threads.iter().map(|thread| (definition, thread)));
             }
+
             Err(error) => {
                 shapes.data().roll_back(checkpoint);
                 left_out.push((index, error));
             }
         }
     }
+
     if left_out.len() == bodies.len() {
         return Err(left_out.remove(0).1);
     }
@@ -414,6 +421,7 @@ pub fn write_step_detailed(
             "SHAPE_DEFINITION_REPRESENTATION({},{representation})",
             root.shape
         ));
+
         for (index, part) in parts.iter().enumerate() {
             place_part(&mut data, &root, part, representation, index, origin);
         }
@@ -428,8 +436,10 @@ pub fn write_step_detailed(
             root.shape
         ));
     }
+
     styles(&mut data, &styled, context);
     layers(&mut data, &layered);
+
     for (definition, thread) in threaded {
         thread_property(&mut data, definition, thread, contexts.representation);
     }
@@ -617,6 +627,7 @@ fn styles(data: &mut Data, items: &[(Ref, Style)], context: Ref) {
 
         styled.push(data.add(format!("STYLED_ITEM('color',({assignment}),{solid})")));
     }
+
     data.add(format!(
         "MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION('',{},{context})",
         list(styled)
@@ -689,6 +700,7 @@ fn style_assignment(data: &mut Data, Style { colour, opacity }: Style) -> Ref {
             elements.push(data.add(format!("SURFACE_STYLE_FILL_AREA({fill})")));
             rgb.to_string()
         }
+
         None => "$".to_owned(),
     };
 

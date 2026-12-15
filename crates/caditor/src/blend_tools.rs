@@ -187,6 +187,7 @@ fn edges_clicked_after(
                 left_out,
             })
         }
+
         Standing::Several => Err(BlendError::NothingToBlend),
         Standing::None => Err(BlendError::NoBodyShown),
     }
@@ -206,6 +207,7 @@ fn edges_of_selection(
     for pickable in selection.iter() {
         let owner = match pickable {
             Pickable::Edge { body, .. } | Pickable::Face { body, .. } => body,
+
             _ => {
                 left_out.push(pickable);
                 continue;
@@ -224,10 +226,12 @@ fn edges_of_selection(
                 let resolution = GroupResolution::Face(Resolution::One(found));
 
                 around.extend(edge_names(shown, &resolution.edges(&shown.solid)));
+
                 if !groups.contains(&GroupSource::Face(face)) {
                     groups.push(GroupSource::Face(face));
                 }
             }
+
             Pickable::Edge { edge, .. } => picked.push(edge),
             _ => {}
         }
@@ -293,6 +297,7 @@ pub fn create(
                 FaceReference::capture(&shown.solid, bodies::find_face(shown, *key)?)
                     .map(EdgeGroup::Face)
             }
+
             GroupSource::Body => Some(EdgeGroup::Body),
         })
         .collect();
@@ -301,9 +306,11 @@ pub fn create(
     if asked > 0 && located.is_empty() && groups.is_empty() {
         return Err(BlendError::EdgesGone);
     }
+
     if located.len() < source.picked.len() {
         return Err(BlendError::SomeEdgesGone);
     }
+
     if groups.len() < source.groups.len() {
         return Err(BlendError::FaceGone);
     }
@@ -350,6 +357,7 @@ pub fn create_actions(
             .chain(told)
             .collect()
         }
+
         Err(reason) => {
             let command = match kind {
                 BlendKind::Fillet => Command::Fillet,
@@ -417,6 +425,7 @@ impl FormChoice {
         match self {
             Self::Equal => "Bevel both faces by the same distance",
             Self::TwoDistances => "Bevel each face by its own distance",
+
             Self::DistanceAngle => {
                 "Bevel one face by a distance, the cut turned by an angle from it"
             }
@@ -426,19 +435,23 @@ impl FormChoice {
     pub fn applied_to(self, document: &Document, feature: FeatureId, blend: &Blend) -> Blend {
         let form = match (self, &blend.form) {
             (Self::Equal, _) => ChamferForm::Equal,
+
             (Self::TwoDistances, ChamferForm::TwoDistances { second }) => {
                 ChamferForm::TwoDistances {
                     second: second.clone(),
                 }
             }
+
             (Self::TwoDistances, _) => ChamferForm::TwoDistances {
                 second: field::copied_value(document, feature, &blend.size),
             },
+
             (Self::DistanceAngle, ChamferForm::DistanceAngle { angle }) => {
                 ChamferForm::DistanceAngle {
                     angle: angle.clone(),
                 }
             }
+
             (Self::DistanceAngle, _) => ChamferForm::DistanceAngle {
                 angle: Expression::measure(DEFAULT_ANGLE_DEGREES, Unit::Degree),
             },
@@ -729,6 +742,7 @@ fn selected_additions(
                 Some(found) => picked.push(found),
                 None => left_out.push(pickable),
             },
+
             Pickable::Face { face, .. } => {
                 let Some(found) = bodies::find_face(input, face) else {
                     left_out.push(pickable);
@@ -744,18 +758,22 @@ fn selected_additions(
                 if around.iter().all(|edge| taken.contains(edge)) {
                     continue;
                 }
+
                 changed
                     .groups
                     .push(EdgeGroup::Face(FaceReference::capture(solid, found)?));
                 taken.extend(blend_chain(solid, &around));
             }
+
             _ => {}
         }
     }
+
     for found in picked {
         if taken.contains(&found) {
             continue;
         }
+
         changed
             .edges
             .push(EdgeReference::capture_in(&naming, found)?);
@@ -884,12 +902,14 @@ pub fn made_by_selected(
         let maker = bodies::find_face(input, face)
             .and_then(|found| input.solid.face(found)?.origin())
             .map(origin_feature);
+
         if let Some(maker) = maker
             && !makers.contains(&maker)
         {
             makers.push(maker);
         }
     }
+
     if makers.is_empty() {
         return Err(BlendError::NoFaceOfFeature);
     }

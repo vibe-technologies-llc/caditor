@@ -137,6 +137,7 @@ impl AssistantPreferences {
         } else {
             settings.set_text(BACKEND_KEY, self.backend.id());
         }
+
         write_if_changed(
             settings,
             CLAUDE_MODEL_KEY,

@@ -109,6 +109,7 @@ pub(super) fn arcs(drawing: &Drawing) -> Vec<ArcGeometry> {
             DrawingCurve::Arc { center, start, end } => {
                 Some(ArcGeometry::from_points(*center, *start, *end))
             }
+
             _ => None,
         })
         .collect()
@@ -408,6 +409,7 @@ fn only_a_known_unit_the_header_names_is_named() {
             "{code}"
         );
     }
+
     for units in [None, Some(0), Some(99)] {
         assert_eq!(
             drawing(units, segment()).unit_source,
@@ -502,6 +504,7 @@ fn inserted_blocks_are_placed_rotated_scaled_and_repeated() {
     assert_eq!(found.len(), 4);
     assert!(near(found[0].0, Point2::new(10.0, 0.0)));
     assert!(near(found[0].1, Point2::new(10.0, 2.0)));
+
     for (index, (start, end)) in found[1..].iter().enumerate() {
         let x = 5.0 * index as f64;
 
@@ -616,6 +619,7 @@ fn uniform_cubic_splines_are_kept_exactly_and_others_are_fitted() {
     for knot in [0.0, 0.0, 0.0, 0.0, 5.0, 10.0, 10.0, 10.0, 10.0] {
         exact.push(pair(40, knot));
     }
+
     for (x, y) in control {
         exact.extend([pair(10, x), pair(20, y), pair(30, 0.0)]);
     }
@@ -626,9 +630,11 @@ fn uniform_cubic_splines_are_kept_exactly_and_others_are_fitted() {
     for knot in [0.0, 0.0, 0.0, 1.0, 1.0, 1.0] {
         rational.push(pair(40, knot));
     }
+
     for weight in [1.0, half, 1.0] {
         rational.push(pair(41, weight));
     }
+
     for (x, y) in [(10.0, 0.0), (10.0, 10.0), (0.0, 10.0)] {
         rational.extend([pair(10, x), pair(20, y)]);
     }
@@ -821,6 +827,7 @@ fn old_style_polylines_and_three_dimensional_ones_are_read() {
             pair(42, bulge),
         ]);
     }
+
     pairs.extend([pair(0, "SEQEND"), pair(8, "0")]);
 
     let mut three = vec![pair(0, "POLYLINE"), pair(8, "0"), pair(70, 8)];
@@ -835,6 +842,7 @@ fn old_style_polylines_and_three_dimensional_ones_are_read() {
             pair(70, 32),
         ]);
     }
+
     three.extend([pair(0, "SEQEND")]);
 
     let drawing = millimetre_drawing(vec![pairs, three]);
@@ -860,6 +868,7 @@ fn a_binary_drawing_reads_like_a_text_one() {
     string(&mut bytes, "LINE");
     code(&mut bytes, 8);
     string(&mut bytes, "0");
+
     for (group, value) in [
         (10, 1.0),
         (20, 2.0),
@@ -871,6 +880,7 @@ fn a_binary_drawing_reads_like_a_text_one() {
         code(&mut bytes, group);
         bytes.extend(f64::to_le_bytes(value));
     }
+
     code(&mut bytes, 0);
     string(&mut bytes, "ENDSEC");
     code(&mut bytes, 0);
@@ -1022,9 +1032,11 @@ fn a_binary_drawing_cut_short_keeps_its_complete_entities() {
     record(&mut bytes, 2, b"ENTITIES\0");
     record(&mut bytes, 0, b"LINE\0");
     record(&mut bytes, 8, b"0\0");
+
     for (code, value) in [(10, 0.0f64), (20, 0.0), (11, 3.0), (21, 4.0)] {
         record(&mut bytes, code, &value.to_le_bytes());
     }
+
     record(&mut bytes, 0, b"LINE\0");
     bytes.push(10);
     bytes.extend_from_slice(&[0, 0, 0]);
@@ -1131,12 +1143,14 @@ fn styled_tables(linetypes: Vec<Pairs>, layers: Vec<(&str, &str)>) -> Pairs {
     content.extend(linetypes);
     content.push(vec![pair(0, "ENDTAB")]);
     content.push(vec![pair(0, "TABLE"), pair(2, "LAYER")]);
+
     for (name, linetype) in layers {
         let mut record = layer(name, 7, 0);
 
         record.push(pair(6, linetype));
         content.push(record);
     }
+
     content.push(vec![pair(0, "ENDTAB")]);
     section("TABLES", content)
 }
@@ -1985,6 +1999,7 @@ mod step {
 
         assert!(import.notes.is_empty(), "{:?}", import.notes);
         assert_eq!(import.bodies.len(), 2);
+
         for body in &import.bodies {
             assert!((volume(&body.import.solid) - 4.0).abs() < 1e-6);
             assert_eq!(body.import.solid.shells().count(), 1);
@@ -2070,6 +2085,7 @@ mod step {
                 (tops[0].colour, tops[0].opacity),
                 (Some(Rgb::new(255, 0, 0)), None)
             );
+
             for face in body.faces.iter().filter(|face| tops[0] != *face) {
                 assert!(on_right);
                 assert!(is_cap(solid, face.face as usize, 0.0));
@@ -2603,6 +2619,7 @@ fn a_heavy_spline_repeated_in_a_large_array_is_refused_by_its_points() {
     let knots = (0..POINTS + 4).map(|index| index.saturating_sub(3).min(POINTS - 3));
 
     spline.extend(knots.map(|knot| pair(40, knot)));
+
     for index in 0..POINTS {
         let x = index as f64;
 
@@ -2670,9 +2687,11 @@ fn a_spline_with_bad_control_data_uses_its_fit_points_or_is_left_out() {
     for knot in [0.0, 0.0, 0.0, 1.0, 1.0, 1.0] {
         mismatched.push(pair(40, knot));
     }
+
     for weight in [1.0, 0.5] {
         mismatched.push(pair(41, weight));
     }
+
     for (x, y) in [(10.0, 0.0), (10.0, 10.0), (0.0, 10.0)] {
         mismatched.extend([pair(10, x), pair(20, y)]);
     }
@@ -2727,6 +2746,7 @@ fn splines_of_a_degree_above_the_kernel_limit_are_left_out() {
     for index in 0..count + degree + 1 {
         spline.push(pair(40, if index <= degree { 0.0 } else { 1.0 }));
     }
+
     for index in 0..count {
         spline.extend([pair(10, index as f64), pair(20, 0.0), pair(30, 0.0)]);
     }
@@ -3012,9 +3032,11 @@ fn wiggly_spline(frequency: f64, amplitude: f64) -> Pairs {
     for knot in knots {
         spline.push(pair(40, knot));
     }
+
     for index in 0..WIGGLY_CONTROL_POINTS {
         spline.push(pair(41, if index == 7 { 2.0 } else { 1.0 }));
     }
+
     for index in 0..WIGGLY_CONTROL_POINTS {
         let x = index as f64;
 
@@ -3099,6 +3121,7 @@ fn a_spline_repeated_in_a_rotated_mirrored_array_is_fitted_once() {
     assert_eq!(waves.len(), 900);
 
     let step = waves[1][0] - waves[0][0];
+
     for pair in waves.windows(2).take(29) {
         for (previous, next) in pair[0].iter().zip(pair[1].iter()) {
             assert!((*next - *previous - step).length() < 1e-6 * step.length());

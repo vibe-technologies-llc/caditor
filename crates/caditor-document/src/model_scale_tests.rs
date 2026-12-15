@@ -1033,6 +1033,7 @@ fn a_sketch_on_an_offset_datum_plane_lands_on_the_scaled_points_for_a_centre_off
     let after = evaluate(&model.document);
 
     assert_eq!(after.failed_count(), 0);
+
     for point in [corner, far] {
         let expected = image(centre, world(&before, point));
         let found = world(&after, point);

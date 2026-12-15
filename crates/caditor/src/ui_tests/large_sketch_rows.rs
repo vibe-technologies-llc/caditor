@@ -12,6 +12,7 @@ fn a_large_sketch_being_edited_shows_its_closed_regions_once_they_are_found() {
     let mut sketch = Sketch::new(Plane::XY);
 
     rectangle(&mut sketch, Point2::new(0.0, 0.0), Point2::new(40.0, 20.0));
+
     for index in 0..2_000 {
         sketch.add_point(Point2::new(
             60.0 + f64::from(index % 50),
@@ -60,6 +61,7 @@ fn feature_rows_far_out_of_view_are_not_laid_out_until_reached() {
             FeatureKind::from(Sketch::new(Plane::XY)),
         );
     }
+
     harness.perform(Action::Apply(transaction.finish()));
     harness.settle();
     harness.context.enable_accesskit();
@@ -73,6 +75,7 @@ fn feature_rows_far_out_of_view_are_not_laid_out_until_reached() {
     let far_laid_out = laid_out(&harness, "Far sketch 149");
 
     run_from_palette(&mut harness, "Far sketch 149");
+
     for _ in 0..REVEAL_FRAMES {
         harness.frame();
     }
@@ -153,6 +156,7 @@ fn redundant_constraint_rows_far_out_of_view_are_not_laid_out_once_measured() {
             Constraint::Parallel(EntityId::HORIZONTAL_AXIS, line),
         );
     }
+
     harness.perform(Action::Apply(transaction.finish()));
     harness.settle();
     harness.context.enable_accesskit();
@@ -203,6 +207,7 @@ fn the_redundant_pill_shows_at_the_top_of_the_card_however_many_constraints_repe
                 Constraint::Parallel(EntityId::HORIZONTAL_AXIS, line),
             );
         }
+
         harness.perform(Action::Apply(transaction.finish()));
         harness.settle();
         harness.edit(feature);

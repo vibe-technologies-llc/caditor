@@ -230,6 +230,7 @@ fn spans_within(curve: &Curve, range: Interval, reach: &Aabb) -> Vec<Interval> {
 
     while let Some((piece, depth)) = pending.pop() {
         visited += 1;
+
         if visited > MAX_SPAN_PIECES {
             return vec![range];
         }
@@ -250,10 +251,12 @@ fn spans_within(curve: &Curve, range: Interval, reach: &Aabb) -> Vec<Interval> {
                 pending.push((high, depth + 1));
                 pending.push((low, depth + 1));
             }
+
             _ => match spans.last_mut() {
                 Some(last) if last.end() == piece.start() => {
                     *last = Interval::new(last.start(), piece.end()).unwrap_or(*last);
                 }
+
                 _ => spans.push(piece),
             },
         }
@@ -318,6 +321,7 @@ fn finish(
         {
             continue;
         }
+
         points.push(IntersectionPoint {
             point: point.point,
             uv,

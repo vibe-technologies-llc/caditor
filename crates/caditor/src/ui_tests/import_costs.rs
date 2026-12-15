@@ -79,6 +79,7 @@ fn synthesised(dir: &Path) -> PathBuf {
         let (body, _) = evaluation.bodies().next().unwrap();
 
         let solid = &evaluation.body_result(body).unwrap().solid().unwrap().solid;
+
         for copy in 0..COPIES_PER_SAMPLE {
             let along = (copy % ROW) as f64 * SPACING;
             let across = (row * COPIES_PER_SAMPLE / ROW + copy / ROW) as f64 * SPACING;
@@ -187,6 +188,7 @@ fn stages(path: &Path) {
             triangles += mesh.triangles().len();
         }
     }
+
     report(
         "tessellated",
         started,
@@ -199,12 +201,14 @@ fn stages(path: &Path) {
     for result in &results {
         meshing.request(result, || Box::new(|| {}));
     }
+
     while meshing.is_pending() {
         assert!(within_timeout(started), "the import did not finish");
 
         meshing.poll();
         thread::sleep(Duration::from_millis(2));
     }
+
     report("converted for display (BodyMesh::build)", started, "");
 
     let started = Instant::now();
@@ -232,6 +236,7 @@ fn stages(path: &Path) {
         meshing.poll();
         thread::sleep(Duration::from_millis(2));
     }
+
     report("exact mass properties, asked of every body", started, "");
 
     let size = SurfaceSize {
@@ -323,6 +328,7 @@ fn in_app(path: &Path) {
         let shown = harness.workspace.viewport.bodies().iter().count();
 
         slow.push((started.elapsed(), took, shown));
+
         if shown > 0 && first_shown.is_none() {
             first_shown = Some(started.elapsed());
             report(
@@ -331,10 +337,12 @@ fn in_app(path: &Path) {
                 format!("{shown} shown"),
             );
         }
+
         if shown != previous_shown {
             steps += 1;
             previous_shown = shown;
         }
+
         if added.is_some() && !harness.computing() && shown > 0 {
             report(
                 "in the app: every body shown",
@@ -343,6 +351,7 @@ fn in_app(path: &Path) {
             );
             break;
         }
+
         thread::sleep(Duration::from_millis(1));
     }
 
@@ -350,12 +359,14 @@ fn in_app(path: &Path) {
     slow.truncate(LONGEST_FRAMES);
 
     eprintln!("{frames} frames, the {} longest:", slow.len());
+
     for (at, took, shown) in slow {
         eprintln!(
             "  at {:>8.3} s a frame of {took:?}, {shown} bodies shown",
             at.as_secs_f64()
         );
     }
+
     after_loading(&mut harness);
 }
 
@@ -600,9 +611,11 @@ fn timed_change(harness: &mut Harness, name: &str, change: impl FnOnce(&mut Harn
             harness.model.poll();
             thread::sleep(Duration::from_millis(1));
         }
+
         harness.pass();
         frames += 1;
     }
+
     eprintln!(
         "{name:<44} {changed:?} for the change, {:?} until settled over {frames} more frames",
         started.elapsed()
@@ -639,6 +652,7 @@ fn a_large_step_import_is_timed_stage_by_stage() {
     let dir = TempDir::new().unwrap();
     let path = match env::var_os(IMPORT_FILE) {
         Some(path) => PathBuf::from(path),
+
         None => {
             let started = Instant::now();
             let path = synthesised(dir.path());
@@ -652,6 +666,7 @@ fn a_large_step_import_is_timed_stage_by_stage() {
     if env::var_os(IN_THE_APP_ONLY).is_none() {
         stages(&path);
     }
+
     in_app(&path);
 
     report("the whole import", started, "");

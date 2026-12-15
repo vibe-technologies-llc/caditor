@@ -268,6 +268,7 @@ impl Fusion {
         if !progress(sent, Some(total)) {
             return Err(Error::Stopped);
         }
+
         for (part, link) in parts.iter().zip(signed.urls) {
             let request = Request::put(link, Body::Bytes(part.to_vec()));
             let response = net.send(&request)?;
@@ -275,7 +276,9 @@ impl Fusion {
             if !response.is_success() {
                 return Err(Error::UploadIncomplete { service: SERVICE });
             }
+
             sent = sent.saturating_add(u64::try_from(part.len()).unwrap_or(u64::MAX));
+
             if !progress(sent, Some(total)) {
                 return Err(Error::Stopped);
             }
@@ -405,12 +408,14 @@ impl Fusion {
         let response = net.send(&request)?;
         let response = match response.status {
             403 => return Err(Error::SendForbidden { service: SERVICE }),
+
             409 => {
                 return Err(Error::NameTaken {
                     service: SERVICE,
                     name: name.to_owned(),
                 });
             }
+
             _ => checked(SERVICE, response, subject)?,
         };
         rest::read(SERVICE, &response, subject)
@@ -447,6 +452,7 @@ impl Fusion {
                 Entry::Upload(upload) => contents.uploads.push(upload),
             }
         }
+
         contents.newest_first();
         Ok(contents)
     }
@@ -594,6 +600,7 @@ impl Provider for Fusion {
         })?;
         match <[FolderEntry; 1]>::try_from(top) {
             Ok([only]) => self.contents(net, session, &only.reference),
+
             Err(several) => {
                 let mut root = Folder {
                     folders: several,
@@ -1004,6 +1011,7 @@ impl Resource {
                 modified: self.modified(),
                 has_parts: false,
             })),
+
             "items" => {
                 let name = self.title();
                 UploadFormat::of_file_name(&name).map(|format| {
@@ -1016,6 +1024,7 @@ impl Resource {
                     })
                 })
             }
+
             _ => None,
         }
     }

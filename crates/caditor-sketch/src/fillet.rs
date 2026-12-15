@@ -177,8 +177,10 @@ fn first_root(span: f64, level: impl Fn(f64) -> f64) -> Option<f64> {
                     (low, at_low) = (middle, at_middle);
                 }
             }
+
             return Some(0.5 * (low + high));
         }
+
         (low, at_low) = (high, at_high);
     }
     None
@@ -198,6 +200,7 @@ impl Side {
                 through: corner + inside * radius,
                 direction: self.leaving,
             }),
+
             &Leg::Arc { arc, .. } => {
                 let toward_center = inside.dot(arc.center - corner) > 0.0;
                 let offset = if toward_center {
@@ -210,6 +213,7 @@ impl Side {
                     radius: offset,
                 })
             }
+
             &Leg::Ellipse { .. } | Leg::Spline { .. } => None,
         }
     }
@@ -217,6 +221,7 @@ impl Side {
     fn inward(&self, corner: Point2, inside: Vector2, at: Point2) -> Vector2 {
         match &self.leg {
             &Leg::Line { .. } => inside,
+
             &Leg::Arc { arc, .. } => {
                 let outward = (at - arc.center).try_normalize().unwrap_or(Vector2::X);
                 if inside.dot(arc.center - corner) > 0.0 {
@@ -225,6 +230,7 @@ impl Side {
                     outward
                 }
             }
+
             &Leg::Ellipse { ellipse, .. } => {
                 let normal = |point: Point2| {
                     ellipse
@@ -239,6 +245,7 @@ impl Side {
                     normal(at)
                 }
             }
+
             Leg::Spline { spline, .. } => {
                 let normal = |point: Point2| {
                     spline::tangent_at(spline, spline::parameter_of(spline, point))
@@ -264,9 +271,11 @@ impl Side {
             &Leg::Ellipse { ellipse, .. } => {
                 intersect::crossings(ray, &Shape::Ellipse(whole(&ellipse)), tolerance)
             }
+
             Leg::Spline { spline, .. } => {
                 intersect::crossings(ray, &Shape::Spline(spline.clone()), tolerance)
             }
+
             &Leg::Line { .. } | &Leg::Arc { .. } => {
                 centers(ray, self.carrier_through(corner), tolerance)
             }
@@ -276,10 +285,12 @@ impl Side {
     fn touch(&self, corner: Point2, center: Point2) -> Point2 {
         match &self.leg {
             &Leg::Line { .. } => corner + self.leaving * (center - corner).dot(self.leaving),
+
             &Leg::Arc { arc, .. } => {
                 arc.center
                     + (center - arc.center).try_normalize().unwrap_or(Vector2::X) * arc.radius
             }
+
             &Leg::Ellipse { ellipse, .. } => whole(&ellipse).closest_point(center),
             Leg::Spline { spline, .. } => spline::touch(spline, center),
         }
@@ -288,6 +299,7 @@ impl Side {
     fn at_distance(&self, corner: Point2, distance: f64) -> Option<Point2> {
         match &self.leg {
             &Leg::Line { .. } => Some(corner + self.leaving * distance),
+
             &Leg::Arc {
                 arc,
                 corner_at_start,
@@ -303,6 +315,7 @@ impl Side {
                 let along = if corner_at_start { turn } else { -turn };
                 Some(arc.point_at(from + along))
             }
+
             &Leg::Ellipse {
                 ellipse,
                 corner_at_start,
@@ -315,6 +328,7 @@ impl Side {
                 })?;
                 Some(at(turned))
             }
+
             Leg::Spline {
                 spline,
                 corner_at_start,
@@ -329,6 +343,7 @@ impl Side {
     fn heading_back(&self, at: Point2) -> Vector2 {
         match &self.leg {
             &Leg::Line { .. } => -self.leaving,
+
             &Leg::Arc {
                 arc,
                 corner_at_start,
@@ -340,6 +355,7 @@ impl Side {
                     radial.perp()
                 }
             }
+
             &Leg::Ellipse {
                 ellipse,
                 corner_at_start,
@@ -350,6 +366,7 @@ impl Side {
                     .unwrap_or(Vector2::X);
                 if corner_at_start { -tangent } else { tangent }
             }
+
             Leg::Spline {
                 spline,
                 corner_at_start,
@@ -384,6 +401,7 @@ impl Side {
                 let along = (touch - corner).dot(self.leaving);
                 along > tolerance && along < (far - corner).dot(self.leaving) - tolerance
             }
+
             &Leg::Arc {
                 arc,
                 corner_at_start,
@@ -403,6 +421,7 @@ impl Side {
                 };
                 turned > slack && turned < arc.sweep - slack
             }
+
             &Leg::Ellipse {
                 ellipse,
                 corner_at_start,
@@ -417,6 +436,7 @@ impl Side {
                 let slack = if reach > 0.0 { tolerance / reach } else { 0.0 };
                 turned > slack && turned < ellipse.sweep - slack
             }
+
             Leg::Spline {
                 spline,
                 corner_at_start,
@@ -465,6 +485,7 @@ impl Side {
             Leg::Spline { spline, .. } => {
                 (spline::touch(spline, center).distance(center) - radius).abs() <= tolerance
             }
+
             &Leg::Line { .. } | &Leg::Arc { .. } | &Leg::Ellipse { .. } => true,
         }
     }
@@ -524,10 +545,12 @@ impl Sketch {
                 curves: [first.0, second.0],
                 ends: [first.1, second.1],
             };
+
             if self.corner_sides(&corner).is_ok() {
                 corners.push(corner);
             }
         }
+
         corners.sort_by_key(|corner| corner.curves);
         corners
     }
@@ -558,6 +581,7 @@ impl Sketch {
                     label: label(),
                 });
             }
+
             ([(curve, _)], _) => {
                 return Err(FilletError::OneCurve {
                     point,
@@ -565,7 +589,9 @@ impl Sketch {
                     curve: self.entity_label(*curve),
                 });
             }
+
             ([first, second], 2) => (*first, *second),
+
             (_, count) => {
                 return Err(FilletError::TooManyCurves {
                     point,
@@ -658,10 +684,12 @@ impl Sketch {
                 rolled_center((&first, first_inside), (&second, second_inside), at, radius)
                     .ok_or_else(|| too_large(&first))?
             }
+
             (_, true) => {
                 rolled_center((&second, second_inside), (&first, first_inside), at, radius)
                     .ok_or_else(|| too_large(&second))?
             }
+
             _ => {
                 let first_carrier = first
                     .carrier_toward(at, first_inside, radius)
@@ -725,9 +753,11 @@ impl Sketch {
             ChamferSize::Equal(distance) => {
                 self.bevel_by_distances(corner, &sides, [distance.value; 2])
             }
+
             ChamferSize::Distances { first, second } => {
                 self.bevel_by_distances(corner, &sides, [first.value, second.value])
             }
+
             ChamferSize::DistanceAndAngle { distance, angle } => {
                 self.bevel_by_angle(corner, &sides, distance.value, angle.value)
             }
@@ -927,6 +957,7 @@ impl Sketch {
                         leaving,
                     })
                 }
+
                 Entity::Arc { start, .. } => {
                     let arc = self.arc(curve).ok_or_else(not_line_or_arc)?;
                     let corner_at_start = *start == end;
@@ -948,6 +979,7 @@ impl Sketch {
                         leaving,
                     })
                 }
+
                 Entity::EllipticalArc { start, .. } => {
                     let ellipse = self.ellipse(curve).ok_or_else(not_line_or_arc)?;
                     let corner_at_start = *start == end;
@@ -966,6 +998,7 @@ impl Sketch {
                         leaving: tangent.try_normalize().ok_or_else(not_line_or_arc)?,
                     })
                 }
+
                 Entity::Spline { .. } => {
                     let spline = self.spline(curve).ok_or_else(not_line_or_arc)?;
                     let (first, _) = self
@@ -985,6 +1018,7 @@ impl Sketch {
                         leaving,
                     })
                 }
+
                 Entity::Point(_) | Entity::Circle { .. } | Entity::Ellipse { .. } => {
                     Err(not_line_or_arc())
                 }
@@ -1026,10 +1060,12 @@ impl Sketch {
             },
         )
         .map_err(FilletError::Edit)?;
+
         if construction {
             self.set_construction(line, true)
                 .map_err(FilletError::Edit)?;
         }
+
         for curve in self.carried_curves(corner) {
             self.add_constraint(Constraint::Coincident(kept, curve))
                 .map_err(FilletError::Edit)?;
@@ -1047,15 +1083,18 @@ impl Sketch {
                 dimensions.push(held(first_touch, distance));
                 dimensions.push(held(second_touch, distance));
             }
+
             ChamferSize::Distances { first, second } => {
                 dimensions.push(held(first_touch, first));
                 dimensions.push(held(second_touch, second));
             }
+
             ChamferSize::DistanceAndAngle { distance, angle } => {
                 dimensions.push(held(first_touch, distance));
                 dimensions.push(self.cut_angle(corner.curves[0], line, angle)?);
             }
         }
+
         for dimension in dimensions {
             self.add_constraint(dimension).map_err(FilletError::Edit)?;
         }
@@ -1183,11 +1222,13 @@ impl Sketch {
             })?;
             *slot = moved;
         }
+
         for end in corner.ends {
             if end != kept {
                 self.merge_point(end, kept)?;
             }
         }
+
         self.restore_equal_lines(first, second, equal)?;
         Ok(shortened)
     }
@@ -1217,6 +1258,7 @@ impl Sketch {
                 end: last_end,
             },
         )?;
+
         if construction {
             self.set_construction(arc, true)?;
         }
@@ -1230,9 +1272,11 @@ impl Sketch {
 
         self.add_constraint(Constraint::Coincident(first_touch, on_first))?;
         self.add_constraint(Constraint::Coincident(second_touch, on_second))?;
+
         for curve in corner.curves {
             self.add_constraint(Constraint::Tangent(curve, arc))?;
         }
+
         self.add_constraint(Constraint::Radius { entity: arc, value })?;
 
         let carried = self.carried_curves(corner);
@@ -1244,6 +1288,7 @@ impl Sketch {
             self.remove_unused_entity(kept)?;
             return Ok(arc);
         }
+
         for curve in carried {
             self.add_constraint(Constraint::Coincident(kept, curve))?;
         }
@@ -1264,10 +1309,12 @@ impl Sketch {
             let duplicate = self
                 .active_constraints()
                 .any(|(_, existing)| *existing == moved.constraint);
+
             if !duplicate && self.check_constraint(&moved.constraint).is_ok() {
                 self.attach_constraint(id, moved)?;
             }
         }
+
         if self.entities_using(from).is_empty() {
             self.remove_unused_entity(from)?;
         }
@@ -1313,10 +1360,12 @@ pub(crate) fn centers(first: Carrier, second: Carrier, tolerance: f64) -> Vec<Po
             }
             vec![through + direction * ((other - through).perp_dot(other_direction) / turn)]
         }
+
         (line @ Carrier::Line { .. }, Carrier::Circle { center, radius })
         | (Carrier::Circle { center, radius }, line @ Carrier::Line { .. }) => {
             intersect::crossings(line, &Shape::Circle { center, radius }, tolerance)
         }
+
         (circle @ Carrier::Circle { .. }, Carrier::Circle { center, radius }) => {
             intersect::crossings(circle, &Shape::Circle { center, radius }, tolerance)
         }

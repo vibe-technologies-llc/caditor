@@ -240,6 +240,7 @@ pub(super) fn marked_drawings_of(base: FeatureId) -> Drawings {
         for (dimension, tolerance) in workshop.dimensions.iter_mut().zip(tolerances) {
             dimension.tolerance = Some(tolerance);
         }
+
         workshop.centres = vec![
             CentreMark {
                 id: AnnotationId::from_raw(7),
@@ -1979,6 +1980,7 @@ pub(super) fn half_sectioned_drawings_of(base: FeatureId) -> Drawings {
                 cut: CutHalf::Low,
             }),
         });
+
         if let Some(first) = workshop.sections.first_mut() {
             first.extent = SectionExtent::Half(HalfSection::default());
         }

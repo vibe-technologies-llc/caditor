@@ -50,6 +50,7 @@ fn the_interpolant_stays_on_both_surfaces() {
     let Curve::Intersection(intersection) = &curve else {
         panic!("expected an intersection curve");
     };
+
     for parameter in range.split(50) {
         let refined = intersection.refined_point(parameter);
 
@@ -219,11 +220,13 @@ fn an_intersection_curve_edge_gets_pcurves_on_both_surfaces() {
     let solid = builder.build_unchecked();
 
     assert_eq!(solid.coedges().count(), 2);
+
     for (id, coedge) in solid.coedges() {
         let surface = solid
             .face(solid.coedge_face(id).unwrap())
             .unwrap()
             .surface();
+
         for sample in coedge.pcurve().samples() {
             let expected = curve.point(sample.parameter);
 

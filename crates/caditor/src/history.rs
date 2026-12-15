@@ -95,8 +95,10 @@ impl VersionHistory {
                         && version.state == preview.saved
                 })
             }
+
             _ => false,
         };
+
         if !still_listed {
             self.stop_preview();
         }
@@ -145,6 +147,7 @@ impl VersionHistory {
 
     pub fn compare_preview(&mut self, model: &Model) {
         let same_file = self.path().map(PathBuf::as_path) == model.path();
+
         if let Some(preview) = &mut self.preview {
             preview.compare(
                 model.document(),
@@ -204,6 +207,7 @@ impl VersionHistory {
         if self.restoring == Some(restore) {
             self.restoring = None;
         }
+
         if let Err(LoadError::VersionUnavailable) = result
             && let Some((shown, Listing::Loaded(history))) = &mut self.shown
             && shown == path
@@ -213,6 +217,7 @@ impl VersionHistory {
             for version in &mut history.versions {
                 version.available &= version.index != index;
             }
+
             if self
                 .preview
                 .as_ref()
@@ -282,11 +287,13 @@ pub fn dialog(
                         ui.label("Reading the saved versions…");
                     });
                 }
+
                 Listing::Failed(error) => {
                     widgets::callout(ui, Tone::Error, |ui| {
                         ui.label(format!("The versions could not be read: {error}."));
                     });
                 }
+
                 Listing::Loaded(listed) => {
                     command = versions(ui, model, history, listed);
                 }
@@ -310,11 +317,13 @@ fn versions(
             describe(current)
         )));
     }
+
     if model.is_dirty() {
         widgets::callout(ui, Tone::Info, |ui| {
             ui.label("Your unsaved changes stay in the undo history when you restore a version.");
         });
     }
+
     if listed.versions.is_empty() {
         ui.label(widgets::muted(
             "There are no earlier versions yet. Each time you save a change, the state before \
@@ -344,6 +353,7 @@ fn versions(
 
                             widgets::icon_label(ui, glyph, muted);
                             ui.label(describe(&version.state));
+
                             if version.kept {
                                 ui.label(widgets::strong("Kept"));
                             }
@@ -389,6 +399,7 @@ fn versions(
                                 {
                                     command = Some(wanted);
                                 }
+
                                 if ui
                                     .add_enabled(idle, widgets::button("Restore"))
                                     .on_hover_text(
@@ -413,6 +424,7 @@ fn versions(
                                          out",
                                     )
                                 };
+
                                 if ui
                                     .add_enabled(idle, widgets::button(label))
                                     .on_hover_text(hover)
@@ -428,9 +440,11 @@ fn versions(
                         },
                     );
                 }
+
                 widgets::follow_keyboard_focus(ui);
             });
     });
+
     if let Some(preview) = &history.preview
         && let Some(chosen) = version_preview::show(ui, preview, history.is_idle())
     {

@@ -78,6 +78,7 @@ pub(super) fn construction(
 
     let change = match asked.construction {
         None => ConstructionChange::of(shown, &items),
+
         Some(construction) => {
             let curves: Vec<EntityId> = items
                 .iter()

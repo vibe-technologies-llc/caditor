@@ -1181,6 +1181,7 @@ mod tests {
             let high = index >= Canvas::ALL.len();
 
             assert_eq!(palette.troubled_edges_dashed, high, "{canvas:?}");
+
             for (other, other_canvas) in every.iter().skip(index + 1) {
                 assert!(
                     !std::ptr::eq(*palette, *other),
@@ -1188,8 +1189,10 @@ mod tests {
                 );
             }
         }
+
         for (index, canvas) in Canvas::ALL.iter().enumerate() {
             assert_eq!(Canvas::from_key(canvas.key()), Some(*canvas));
+
             for other in Canvas::ALL.iter().skip(index + 1) {
                 assert_ne!(canvas.colour(), other.colour(), "{canvas:?} and {other:?}");
             }
@@ -1229,6 +1232,7 @@ mod tests {
     #[test]
     fn the_new_canvases_are_lighter_than_the_dark_one() {
         let darkest = appearance::contrast_ratio(Canvas::Dark.colour(), Color32::BLACK);
+
         for canvas in Canvas::ALL
             .into_iter()
             .filter(|canvas| *canvas != Canvas::Dark)
@@ -1283,6 +1287,7 @@ mod tests {
                 );
             }
         }
+
         for canvas in Canvas::ALL {
             let same = canvas.colour();
 
@@ -1384,10 +1389,12 @@ mod tests {
                 drawn_over_bodies.push(("sketch curve", look.curve));
                 drawn_over_bodies.push(("sketch point", look.point));
             }
+
             for (what, color) in drawn_over_bodies {
                 assert_visible(what, color, canvas);
                 assert_visible(what, color, dimmed);
             }
+
             for (what, color) in [
                 ("grid", palette.grid),
                 ("x axis", palette.axes[0]),
@@ -1402,6 +1409,7 @@ mod tests {
             ] {
                 assert_visible(what, color, canvas);
             }
+
             assert_visible("dimmed body edge", palette.background_body_edge, dimmed);
         }
     }
@@ -1417,6 +1425,7 @@ mod tests {
             {
                 assert_visible("sketch curve", palette.look(state).curve, canvas);
             }
+
             for (what, color) in [
                 ("hovered", palette.lines.hovered),
                 ("selected", palette.lines.selected),
@@ -1453,10 +1462,12 @@ mod tests {
                     ],
                     Contrast::High => vec![canvas.colour()],
                 };
+
                 for (name, axis) in AXIS_NAMES.into_iter().zip(palette.axes) {
                     assert_visible(name, axis, canvas.colour());
 
                     let letter = color32(axis);
+
                     for below in &below {
                         let ratio = contrast_ratio(letter, below.blend(backdrop));
 
@@ -1486,6 +1497,7 @@ mod tests {
             ] {
                 assert_visible(what, color, outline);
             }
+
             assert_visible("centre of mass outline", palette.outline, body());
         }
     }
@@ -1494,6 +1506,7 @@ mod tests {
     fn the_axis_triad_lines_stand_out_from_their_halo() {
         for (palette, _) in every_palette() {
             let halo = opaque32(palette.axis_halo);
+
             for axis in palette.axes {
                 assert_visible("axis triad line", axis, halo);
             }
@@ -1517,6 +1530,7 @@ mod tests {
             if !high || canvas.is_dark() {
                 required.push(("dimmed body", dimmed, canvas_colour, DIMMED_BODY_SEEN));
             }
+
             for (what, above, below, wanted) in required {
                 let ratio = contrast_ratio(above, below);
 
@@ -1543,6 +1557,7 @@ mod tests {
             for (what, color) in all {
                 assert_visible(what, color, canvas.colour());
             }
+
             for (index, (what, color)) in all.iter().enumerate() {
                 for (other, against) in all.iter().skip(index + 1) {
                     assert_ne!(color, against, "{what} and {other}");
@@ -1555,8 +1570,10 @@ mod tests {
     fn the_curvature_map_steps_stand_out_from_the_canvas_and_from_each_other() {
         for (palette, canvas) in every_palette() {
             let steps = palette.bands.curvature;
+
             for (index, color) in steps.iter().enumerate() {
                 assert_visible("curvature step", *color, canvas.colour());
+
                 for other in steps.iter().skip(index + 1) {
                     assert_ne!(color, other);
                 }
@@ -1577,6 +1594,7 @@ mod tests {
                 assert_visible(what, color, outline);
                 assert_visible(what, color, canvas.colour());
             }
+
             assert_visible("comb outline", palette.outline, body());
 
             assert!(palette.comb.envelope_width > palette.comb.tooth_width);

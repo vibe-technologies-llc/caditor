@@ -143,6 +143,7 @@ pub fn tool_title(name: &str) -> String {
     if name == LIST_RESOURCES_TOOL {
         return "List resources".to_owned();
     }
+
     if name == READ_RESOURCE_TOOL {
         return "Read resource".to_owned();
     }
@@ -276,6 +277,7 @@ impl LiveMcpExecutor {
                 is_error: false,
             };
         }
+
         if name == READ_RESOURCE_TOOL {
             let uri = arguments
                 .get("uri")
@@ -306,6 +308,7 @@ impl LiveMcpExecutor {
                         is_error: false,
                     }
                 }
+
                 Err(error) => {
                     let text = error.to_string();
 
@@ -336,6 +339,7 @@ impl LiveMcpExecutor {
                     is_error: false,
                 }
             }
+
             Err(error) => ToolResult {
                 call_id: call_id.to_owned(),
                 name: name.to_owned(),
@@ -378,6 +382,7 @@ impl LiveMcpExecutor {
                     preview,
                 });
             }
+
             Err(error) => {
                 self.emit(ExecutorEvent::Finished {
                     id: activity_id,
@@ -457,6 +462,7 @@ impl LiveMcpExecutor {
                     *self.exported.lock() = exported_after;
                     return Ok(answer);
                 }
+
                 CommitOutcome::ModelChanged => return Err(BridgeError::ModelChanged),
                 CommitOutcome::Stale if attempt < MAX_STALE_RETRIES => continue,
                 CommitOutcome::Stale => return Err(BridgeError::ModelChanged),
@@ -521,26 +527,34 @@ fn summarize_answer(name: &str, data: &Map<String, Value>) -> String {
         if failing > 0 {
             return format!("{change} ({failing} failing)");
         }
+
         return change.to_owned();
     }
+
     if let Some(saved) = data.get("saved").and_then(Value::as_str) {
         return format!("Saved to {saved}");
     }
+
     if let Some(exported) = data.get("exported").and_then(Value::as_str) {
         return format!("Exported {exported}");
     }
+
     if let Some(bodies) = data.get("bodies").and_then(Value::as_array) {
         return format!("{} bodies", bodies.len());
     }
+
     if let Some(features) = data.get("features").and_then(Value::as_array) {
         return format!("{} features", features.len());
     }
+
     if let Some(faces) = data.get("faces").and_then(Value::as_array) {
         return format!("{} faces", faces.len());
     }
+
     if let Some(edges) = data.get("edges").and_then(Value::as_array) {
         return format!("{} edges", edges.len());
     }
+
     if name == "render_view" {
         return "Rendered model view".to_owned();
     }

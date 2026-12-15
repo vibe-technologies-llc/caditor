@@ -58,24 +58,29 @@ impl Guide {
         let showing = self.open && self.query.is_empty();
         match page {
             Some(page) if !(showing && self.shown == Shown::Page(page)) => self.open_at(page),
+
             None if !self.open => {
                 self.open = true;
                 self.focus_search = true;
             }
+
             Some(_) | None => self.open = false,
         }
     }
 
     fn go(&mut self, shown: Shown) {
         self.query.clear();
+
         if self.open && self.shown != shown {
             self.back.push(self.shown);
         }
+
         self.shown = shown;
     }
 
     fn go_back(&mut self) {
         self.query.clear();
+
         if let Some(previous) = self.back.pop() {
             self.shown = previous;
         }
@@ -161,6 +166,7 @@ fn search_field(ui: &mut Ui, state: &mut Guide) {
                 SEARCH_HINT,
             )
         });
+
         if std::mem::take(&mut state.focus_search) {
             field.request_focus();
         }
@@ -181,14 +187,17 @@ fn contents(ui: &mut Ui) -> Option<Page> {
     for chapter in Chapter::ALL {
         ui.add(Label::new(widgets::section_title(chapter.title())).selectable(false));
         ui.add_space(SPACE_S);
+
         for page in chapter.pages() {
             ui.horizontal(|ui| {
                 ui.add_space(SPACE_M);
+
                 if page_link(ui, page) {
                     chosen = Some(page);
                 }
             });
         }
+
         ui.add_space(SPACE_L);
     }
     chosen
@@ -214,6 +223,7 @@ fn hits(ui: &mut Ui, query: &str, hits: &[Hit]) -> Option<Page> {
         if page_link(ui, hit.page) {
             chosen = Some(hit.page);
         }
+
         ui.add(Label::new(widgets::muted(&hit.snippet, ui)).wrap());
         ui.add_space(SPACE_M);
     }
@@ -234,6 +244,7 @@ fn page_body(ui: &mut Ui, page: Page, keymap: &Keymap) -> Option<Page> {
         .wrap(),
     );
     ui.add_space(SPACE_M);
+
     for block in page.blocks() {
         let clicked = match block {
             Block::Heading(text) => {
@@ -241,7 +252,9 @@ fn page_body(ui: &mut Ui, page: Page, keymap: &Keymap) -> Option<Page> {
                 ui.add(Label::new(widgets::section_title(text)).wrap());
                 None
             }
+
             Block::Paragraph(spans) => paragraph(ui, spans, keymap),
+
             Block::Item(spans) => {
                 ui.horizontal_top(|ui| {
                     widgets::icon_label(ui, icons::BULLET, bullet);
@@ -254,12 +267,14 @@ fn page_body(ui: &mut Ui, page: Page, keymap: &Keymap) -> Option<Page> {
         chosen = chosen.or(clicked);
         ui.add_space(SPACE_S);
     }
+
     if let Some(next) = next_page(page) {
         ui.add_space(SPACE_M);
         ui.separator();
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
             ui.add(Label::new(widgets::muted(NEXT, ui)).selectable(false));
             ui.add_space(SPACE_S);
+
             if page_link(ui, next) {
                 chosen = Some(next);
             }
@@ -286,18 +301,23 @@ fn paragraph(ui: &mut Ui, spans: &[Span], keymap: &Keymap) -> Option<Page> {
                 Span::Text(text) => {
                     ui.add(Label::new(text.as_str()));
                 }
+
                 Span::Strong(text) => {
                     ui.add(Label::new(widgets::strong(text.as_str())));
                 }
+
                 Span::Code(text) => {
                     ui.add(Label::new(RichText::new(text.as_str()).monospace()));
                 }
+
                 Span::Link { text, target } => {
                     let clicked = link(ui, text, None).clicked();
+
                     if clicked && let Target::Page(page) = target {
                         chosen = Some(*page);
                     }
                 }
+
                 Span::Command(named) => {
                     ui.add(Label::new(widgets::strong(command_text(named, keymap))));
                 }

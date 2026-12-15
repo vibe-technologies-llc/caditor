@@ -38,6 +38,7 @@ pub(crate) fn edge_where(lines: &ViewLines, wanted: impl Fn(Point2, Point2) -> b
                 let end = piece.curve.point(piece.range.end());
                 wanted(start, end).then_some(name)
             }
+
             _ => None,
         })
         .expect("an edge like that is in the view")
@@ -384,6 +385,7 @@ fn taller(document: &mut Document, plate: FeatureId, height: &str) {
     if let FeatureKind::Solid(SolidFeature::Extrude(extrude)) = &mut kind {
         extrude.extent = ExtrudeExtent::one_side(Expression::parse_stored(height).unwrap(), false);
     }
+
     document
         .apply(Transaction::single(
             "Taller",
@@ -992,9 +994,11 @@ fn moving_a_dimension_or_note_keeps_it_by_its_view_and_scaling_the_model_carries
 fn written(lines: &ValueLines) -> Vec<String> {
     match lines {
         ValueLines::One(main) => vec![main.clone()],
+
         ValueLines::Stacked { main, upper, lower } => {
             vec![main.clone(), upper.clone(), lower.clone()]
         }
+
         ValueLines::Limits { upper, lower } => vec![upper.clone(), lower.clone()],
     }
 }
@@ -1374,6 +1378,7 @@ fn dimensions_dodge_in_the_order_of_their_ids_whatever_the_list_order() {
     let turned_round = annotated(&reversed, &lines);
 
     assert_eq!(plan.annotations, again.annotations);
+
     for id in [0, 1] {
         assert_eq!(laid_of(&plan, id), laid_of(&turned_round, id));
     }

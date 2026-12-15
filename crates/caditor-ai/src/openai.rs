@@ -127,6 +127,7 @@ fn build_payload(config: &RequestConfig, messages: &[Message], tools: &[ToolDefi
             "content": config.system_prompt,
         }));
     }
+
     for message in messages {
         match message {
             Message::User { text } => {
@@ -135,15 +136,18 @@ fn build_payload(config: &RequestConfig, messages: &[Message], tools: &[ToolDefi
                     "content": text,
                 }));
             }
+
             Message::Assistant { text, tool_calls } => {
                 let mut item = Map::new();
 
                 item.insert("role".to_owned(), json!("assistant"));
+
                 if text.is_empty() && !tool_calls.is_empty() {
                     item.insert("content".to_owned(), Value::Null);
                 } else {
                     item.insert("content".to_owned(), json!(text));
                 }
+
                 if !tool_calls.is_empty() {
                     let calls: Vec<Value> = tool_calls
                         .iter()
@@ -163,8 +167,10 @@ fn build_payload(config: &RequestConfig, messages: &[Message], tools: &[ToolDefi
 
                     item.insert("tool_calls".to_owned(), Value::Array(calls));
                 }
+
                 encoded.push(Value::Object(item));
             }
+
             Message::ToolResults(results) => {
                 let mut images = Vec::new();
 
@@ -174,10 +180,12 @@ fn build_payload(config: &RequestConfig, messages: &[Message], tools: &[ToolDefi
                         "tool_call_id": result.call_id,
                         "content": result.content,
                     }));
+
                     if let Some(png) = &result.image_png {
                         images.push((result.name.clone(), png));
                     }
                 }
+
                 if !images.is_empty() {
                     let mut parts = vec![json!({
                         "type": "text",
@@ -192,6 +200,7 @@ fn build_payload(config: &RequestConfig, messages: &[Message], tools: &[ToolDefi
                             }
                         }));
                     }
+
                     encoded.push(json!({
                         "role": "user",
                         "content": parts,
@@ -207,6 +216,7 @@ fn build_payload(config: &RequestConfig, messages: &[Message], tools: &[ToolDefi
     payload.insert("stream".to_owned(), json!(true));
     payload.insert("max_completion_tokens".to_owned(), json!(config.max_tokens));
     payload.insert("messages".to_owned(), Value::Array(encoded));
+
     if !tools.is_empty() {
         let encoded_tools: Vec<Value> = tools
             .iter()
@@ -266,6 +276,7 @@ fn handle_chunk(
             text.push_str(chunk);
             on_event(StreamEvent::TextDelta(chunk.to_owned()));
         }
+
         if let Some(calls) = delta.get("tool_calls").and_then(Value::as_array) {
             for call in calls {
                 let index = call
@@ -280,12 +291,14 @@ fn handle_chunk(
                 {
                     entry.id = id.to_owned();
                 }
+
                 if let Some(function) = call.get("function") {
                     if let Some(name) = function.get("name").and_then(Value::as_str)
                         && !name.is_empty()
                     {
                         entry.name.push_str(name);
                     }
+
                     if let Some(arguments) = function.get("arguments").and_then(Value::as_str) {
                         entry.arguments.push_str(arguments);
                     }
@@ -293,6 +306,7 @@ fn handle_chunk(
             }
         }
     }
+
     if let Some(reason) = choice.get("finish_reason").and_then(Value::as_str) {
         *stop_reason = match reason {
             "stop" => StopReason::EndTurn,

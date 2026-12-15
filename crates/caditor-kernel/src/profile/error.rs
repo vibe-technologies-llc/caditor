@@ -62,6 +62,7 @@ impl ProfileError {
             | Self::SelfOverlap { entity } => vec![*entity],
             Self::Overlap { first, second } => vec![*first, *second],
             Self::TooIntricate { entities } | Self::Unresolved { entities } => entities.clone(),
+
             Self::NoClosedProfile { open_ends } => {
                 let mut entities: Vec<u64> = open_ends
                     .iter()
@@ -73,6 +74,7 @@ impl ProfileError {
                 entities.dedup();
                 entities
             }
+
             Self::EmptySelection
             | Self::MissingRegion(_)
             | Self::AmbiguousRegion { .. }

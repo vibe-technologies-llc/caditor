@@ -326,10 +326,12 @@ fn edit_the_gear(harness: &mut Harness, highlighting: bool) {
 
     harness.key(Key::Escape, Modifiers::NONE);
     harness.frame();
+
     if highlighting {
         run_from_palette(harness, "Highlight the next item in the view");
         harness.settle();
     }
+
     harness.select([Pickable::SketchEntity {
         feature,
         entity: gear,

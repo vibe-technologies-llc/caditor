@@ -69,6 +69,7 @@ impl Sketch {
                 classes.join(start, end);
             }
         }
+
         flaws.extend(self.nearly_joined(&classes, &short, tolerance));
         flaws.extend(self.overlaps(&short, tolerance));
         flaws
@@ -81,6 +82,7 @@ impl Sketch {
                 remove: Vec::new(),
                 add: vec![Constraint::Coincident(first, second)],
             },
+
             Flaw::NoLength { curve } => {
                 let mut fix = self.removal(curve);
 
@@ -99,6 +101,7 @@ impl Sketch {
                 }
                 fix
             }
+
             Flaw::LiesOn { curve, on } => {
                 let mut fix = self.removal(curve);
                 let on_ends: Vec<EntityId> = self
@@ -120,12 +123,14 @@ impl Sketch {
 
                 for end in kept_ends {
                     let held = Constraint::Coincident(end, on);
+
                     if self.check_constraint(&held).is_ok() {
                         fix.add.push(held);
                     }
                 }
                 fix
             }
+
             Flaw::Overlaps { .. } => Fix::default(),
         }
     }
@@ -171,6 +176,7 @@ impl Sketch {
             Some(Entity::Arc { .. }) => self
                 .arc(curve)
                 .is_some_and(|arc| arc.radius <= tiny || arc.radius * arc.sweep <= tiny),
+
             Some(Entity::Spline { points, .. }) => {
                 let points: Vec<Point2> = points
                     .iter()
@@ -180,6 +186,7 @@ impl Sketch {
                     .first()
                     .is_some_and(|first| points.iter().all(|point| point.distance(*first) <= tiny))
             }
+
             _ => false,
         }
     }
@@ -190,6 +197,7 @@ impl Sketch {
         for point in self.entity(curve).map(Entity::points).unwrap_or_default() {
             let used_elsewhere = self.entities_using(point).iter().any(|user| *user != curve)
                 || !self.constraints_using(point).is_empty();
+
             if !used_elsewhere && !remove.contains(&point) {
                 remove.push(point);
             }
@@ -212,6 +220,7 @@ impl Sketch {
             if short.contains(&curve) {
                 continue;
             }
+
             for end in self.entity(curve).map(Entity::ends).unwrap_or_default() {
                 ends.push((end, curve));
             }
@@ -243,6 +252,7 @@ impl Sketch {
                 {
                     continue;
                 }
+
                 flaws.push(Flaw::NearlyJoined {
                     first: end,
                     second: neighbour,
@@ -273,6 +283,7 @@ impl Sketch {
                 if other_low.x > high.x + tolerance.distance {
                     break;
                 }
+
                 if other_low.y > high.y + tolerance.distance
                     || other_high.y < low.y - tolerance.distance
                 {
@@ -316,10 +327,12 @@ impl Sketch {
                 let (start, end) = self.line_endpoints(curve)?;
                 (start.min(end), start.max(end))
             }
+
             Entity::Circle { .. } | Entity::Arc { .. } => {
                 let (centre, radius) = self.circle(curve)?;
                 (centre - radius, centre + radius)
             }
+
             _ => return None,
         };
         Some((low, high))
@@ -346,6 +359,7 @@ impl Sketch {
                 let (start, end) = self.line_endpoints(curve)?;
                 Some(fractions.map(|share| start.lerp(end, share)).collect())
             }
+
             Entity::Circle { .. } => {
                 let (centre, radius) = self.circle(curve)?;
 
@@ -356,6 +370,7 @@ impl Sketch {
                         .collect(),
                 )
             }
+
             Entity::Arc { .. } => {
                 let arc = self.arc(curve)?;
                 Some(
@@ -364,6 +379,7 @@ impl Sketch {
                         .collect(),
                 )
             }
+
             _ => None,
         }
     }

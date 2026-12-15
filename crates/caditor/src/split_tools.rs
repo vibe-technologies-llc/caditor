@@ -130,6 +130,7 @@ fn chosen_sketch(
     }
     match sketches.as_slice() {
         [] => Ok(None),
+
         [sketch]
             if document
                 .feature_index(*sketch)
@@ -137,6 +138,7 @@ fn chosen_sketch(
         {
             Ok(Some(SplitAlong::Sketch(*sketch)))
         }
+
         [sketch] => Err(SplitError::SketchMadeLater { sketch: *sketch }),
         [_, _, ..] => Err(SplitError::SeveralSketches),
     }
@@ -170,6 +172,7 @@ pub fn chosen_along(
     {
         return Ok(Some((SplitAlong::Plane(chosen.plane), chosen.face)));
     }
+
     if let Some(along) = chosen_sketch(model, selection, index)? {
         return Ok(Some((along, None)));
     }
@@ -279,6 +282,7 @@ pub fn along_change(
 
     let along = match chosen_along(model, selection, index)? {
         Some((along, _)) => along,
+
         None => {
             let earlier = document.bodies_before_in(feature, model.evaluation());
             let tools: Vec<FeatureId> = body_selection::bodies_in(selection)

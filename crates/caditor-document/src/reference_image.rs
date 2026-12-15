@@ -182,6 +182,7 @@ impl ReferenceImage {
         self.opacity = self
             .opacity
             .clamp(MIN_IMAGE_OPACITY_PERCENT, IMAGE_OPAQUE_PERCENT);
+
         if let ImageSize::Calibrated(calibration) = &mut self.size {
             calibration.from = calibration.from.settled();
             calibration.to = calibration.to.settled();
@@ -321,6 +322,7 @@ fn image_width(resolver: &Resolver<'_>, size: &ImageSize, aspect: f64) -> Result
             }
             width
         }
+
         ImageSize::Calibrated(calibration) => {
             let distance = resolver.value(
                 &calibration.distance,
@@ -389,12 +391,15 @@ impl ImageCause {
         match self {
             Self::AngleNotANumber => "The angle of the image is not a number.".to_owned(),
             Self::WidthNotPositive => "The width of the image must be more than zero.".to_owned(),
+
             Self::CalibrationDistance => {
                 "The distance between the calibration points must be more than zero.".to_owned()
             }
+
             Self::CalibrationPoints => {
                 "The two calibration points are at the same place on the image.".to_owned()
             }
+
             Self::TooWide => format!(
                 "The image would be more than {} m across.",
                 MAX_SIZE / 1_000.0
@@ -411,12 +416,15 @@ impl ImageCause {
         match self {
             Self::AngleNotANumber => "Type an angle, such as 30 deg.".to_owned(),
             Self::WidthNotPositive => "Type a width above zero, such as 100 mm.".to_owned(),
+
             Self::CalibrationDistance => {
                 "Type the real distance between the two points, such as 50 mm.".to_owned()
             }
+
             Self::CalibrationPoints => {
                 "Calibrate again, picking two points far apart on the image.".to_owned()
             }
+
             Self::TooWide => "Make the image smaller.".to_owned(),
             Self::TooFar { .. } => "Bring the image nearer the plane's origin.".to_owned(),
             Self::SketchFailed { name } => format!("Fix {name} first."),

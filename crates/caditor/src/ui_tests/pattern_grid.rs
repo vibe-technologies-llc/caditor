@@ -43,14 +43,17 @@ fn open_grid(harness: &mut Harness, (reversed_first, reversed_second): (bool, bo
         "48 mm",
     );
     harness.settle();
+
     if reversed_first {
         harness.click_lowest(crate::feature_fields::REVERSE_DIRECTION);
         harness.settle();
     }
+
     if reversed_second {
         harness.click_lowest("Reverse second direction");
         harness.settle();
     }
+
     run_from_palette(harness, "top view");
     harness.workspace.viewport.advance(CAMERA_SETTLE);
     harness.frame();
@@ -140,6 +143,7 @@ fn assert_grid_matches_view(harness: &mut Harness, grid: &Grid) {
                     "{first:?} and {second:?} run the same way across"
                 );
             }
+
             if horizontal(view_a.y, view_b.y) {
                 assert_eq!(
                     box_a.y < box_b.y,

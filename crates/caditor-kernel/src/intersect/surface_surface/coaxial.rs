@@ -64,20 +64,24 @@ fn common_axis(first: AxisKind, second: AxisKind) -> Option<(Point3, Vector3)> {
         ) => (parallel(direction, other_direction)
             && off_axis(other_origin, origin, direction) <= TOLERANCE)
             .then_some((origin, direction)),
+
         (AxisKind::Fixed { origin, direction }, AxisKind::Center(center))
         | (AxisKind::Center(center), AxisKind::Fixed { origin, direction }) => {
             (off_axis(center, origin, direction) <= TOLERANCE).then_some((origin, direction))
         }
+
         (AxisKind::Fixed { origin, direction }, AxisKind::Normal(normal))
         | (AxisKind::Normal(normal), AxisKind::Fixed { origin, direction }) => {
             parallel(direction, normal).then_some((origin, direction))
         }
+
         (AxisKind::Center(first), AxisKind::Center(second)) => {
             Some(match (second - first).try_normalize() {
                 Some(direction) if first.distance(second) > TOLERANCE => (first, direction),
                 _ => (first, Vector3::Z),
             })
         }
+
         (AxisKind::Center(center), AxisKind::Normal(normal))
         | (AxisKind::Normal(normal), AxisKind::Center(center)) => Some((center, normal)),
         (AxisKind::Normal(_), AxisKind::Normal(_)) => None,
@@ -148,6 +152,7 @@ fn meridian_of_profile(
         Curve::Line(line) => Curve2::Line(
             Line2::new(to_meridian(line.origin()), to_direction(line.direction())).ok()?,
         ),
+
         Curve::Circle(circle) => {
             let own = circle.frame();
             let x_axis = to_direction(own.x_axis());
@@ -162,6 +167,7 @@ fn meridian_of_profile(
                 .ok()?,
             )
         }
+
         Curve::BSpline(spline) => Curve2::BSpline(spline.map_points(to_meridian).ok()?),
         _ => return None,
     };
@@ -185,12 +191,14 @@ fn meridian(
                 Interval::new(0.0, window.reach)?,
             ))
         }
+
         Surface::Cylinder(cylinder) => Some((
             Line2::new(Point2::new(cylinder.radius(), 0.0), Vector2::Y)
                 .ok()?
                 .into(),
             span,
         )),
+
         Surface::Cone(cone) => {
             let apex = axis.height(cone.apex());
             let (sine, cosine) = cone.half_angle().abs().sin_cos_libm();
@@ -203,6 +211,7 @@ fn meridian(
                 Interval::new(0.0, length)?,
             ))
         }
+
         Surface::Sphere(sphere) => Some((
             Circle2::new(
                 Point2::new(0.0, axis.height(sphere.center())),
@@ -221,6 +230,7 @@ fn meridian(
             .into(),
             Interval::FULL_TURN,
         )),
+
         Surface::Revolution(revolution) => {
             let range = match revolution.profile().period() {
                 Some(period) => Interval::new(0.0, period)?,
@@ -228,6 +238,7 @@ fn meridian(
             };
             meridian_of_profile(revolution.profile(), axis, range)
         }
+
         Surface::Extrusion(_) | Surface::BSpline(_) => None,
     }
 }
@@ -239,6 +250,7 @@ fn reference_of(surface: &Surface, direction: Vector3) -> Option<Vector3> {
         Surface::Cone(cone) => cone.frame().x_axis(),
         Surface::Sphere(sphere) => sphere.frame().x_axis(),
         Surface::Torus(torus) => torus.frame().x_axis(),
+
         Surface::Revolution(_) | Surface::Extrusion(_) | Surface::BSpline(_) => {
             direction.any_orthonormal_vector()
         }
@@ -280,6 +292,7 @@ pub(crate) fn intersect(first: &SurfacePatch, second: &SurfacePatch, bounds: &Aa
 
         let circle = Plane::from_frame(center, axis.direction, axis.reference)
             .and_then(|frame| Circle::new(frame, radius).ok());
+
         if let Some(circle) = circle {
             raw.curves.push(RawCurve {
                 curve: circle.into(),
@@ -293,11 +306,14 @@ pub(crate) fn intersect(first: &SurfacePatch, second: &SurfacePatch, bounds: &Aa
         if point.point.x < -TOLERANCE {
             continue;
         }
+
         ring(point.point.x, point.point.y, point.tangent, &mut raw);
     }
+
     for overlap in &found.overlaps {
         for parameter in [overlap.first.start(), overlap.first.end()] {
             let at = first_meridian.point(parameter);
+
             if at.x >= -TOLERANCE {
                 ring(at.x, at.y, true, &mut raw);
             }

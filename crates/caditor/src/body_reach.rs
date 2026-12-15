@@ -305,7 +305,9 @@ impl Swept {
                     },
                 }
             }
+
             SolidFeature::Sweep(_) => return None,
+
             SolidFeature::Revolve(revolve) => {
                 if revolve.side.is_some() {
                     return None;
@@ -313,6 +315,7 @@ impl Swept {
 
                 let extent = match &revolve.extent {
                     RevolveExtent::Full => AngularExtent::full(),
+
                     RevolveExtent::OneSide {
                         angle: value,
                         reversed,
@@ -320,12 +323,15 @@ impl Swept {
                         let radians = angle(value)?;
                         AngularExtent::one_side(if *reversed { -radians } else { radians }).ok()?
                     }
+
                     RevolveExtent::Symmetric { angle: value } => {
                         AngularExtent::symmetric(angle(value)?).ok()?
                     }
+
                     RevolveExtent::TwoSides { forward, backward } => {
                         AngularExtent::new(-angle(backward)?, angle(forward)?).ok()?
                     }
+
                     RevolveExtent::UpTo { .. }
                     | RevolveExtent::UpToNext { .. }
                     | RevolveExtent::UpToSurface { .. }
@@ -375,6 +381,7 @@ impl Swept {
                     [start, end].map(|height| at + self.plane.normal() * height)
                 }))
             }
+
             Motion::About { axis, .. } => {
                 let radius = corners
                     .iter()
@@ -419,8 +426,10 @@ impl Swept {
                     .collect();
                 wall_regions(&curves, thickness, wall.side).ok()?
             }
+
             _ => match result.and_then(|result| result.chosen_regions(solid.regions())) {
                 Some(regions) => regions,
+
                 None => {
                     let curves: Vec<ProfileCurve> = sketch
                         .entities()
@@ -443,6 +452,7 @@ impl Swept {
                 feature,
             )
             .ok(),
+
             Motion::About { axis, extent } => {
                 revolve(&self.plane, regions, axis, extent, feature).ok()
             }
@@ -595,6 +605,7 @@ fn chosen_regions(curves: &[ProfileCurve], choice: &RegionChoice) -> Option<Vec<
     let profile = Profile::new(curves).ok()?;
     let selection = match choice {
         RegionChoice::All => Selection::EvenDepth,
+
         RegionChoice::Chosen(references) => {
             Selection::Regions(resolve_regions(references, profile.regions()).ok()?.keys)
         }
@@ -618,6 +629,7 @@ fn revolution_axis(
                 .line_endpoints(*line)
                 .and_then(|(start, end)| Axis2::through(start, end).ok()),
         },
+
         RevolveAxis::Model(reference) => {
             let ray = displayed_axis(evaluation, sketch_feature, reference)?;
             Axis2::through(

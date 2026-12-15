@@ -75,6 +75,7 @@ fn decode(render: Render) -> Result<Logo, LogoError> {
     if (color, depth) != (ColorType::Rgba, BitDepth::Eight) {
         return Err(LogoError::NotRgba { size, color, depth });
     }
+
     if (width, height) != (size, size) {
         return Err(LogoError::WrongSize {
             size,
@@ -130,6 +131,7 @@ fn texture(ui: &Ui, render: Render) -> Option<TextureHandle> {
                     .load_texture(texture_name(render.size), image, TextureOptions::LINEAR),
             )
         }
+
         Err(error) => {
             log::warn!("showing no logo: {error}");
             None

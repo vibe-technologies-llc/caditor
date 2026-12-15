@@ -51,23 +51,29 @@ pub fn dialog(ctx: &egui::Context, model: &Model) -> Option<Jump> {
                     if !undone.is_empty() {
                         ui.label(widgets::muted(UNDONE, ui));
                     }
+
                     for (index, step) in undone.iter().enumerate().rev() {
                         if step_button(ui, document, step).clicked() {
                             jump = Some(Jump::Redo(index + 1));
                         }
                     }
+
                     ui.separator();
                     current_marker(ui, document, done.first().copied());
+
                     if done.is_empty() && undone.is_empty() {
                         ui.label(widgets::muted(NOTHING_YET, ui));
                     }
+
                     for (index, step) in done.iter().enumerate().skip(1) {
                         if step_button(ui, document, step).clicked() {
                             jump = Some(Jump::Undo(index));
                         }
                     }
+
                     if !done.is_empty() {
                         let before = ui.add(widgets::button(BEFORE)).on_hover_text(BEFORE_HOVER);
+
                         if before.clicked() {
                             jump = Some(Jump::Undo(done.len()));
                         }
@@ -137,6 +143,7 @@ pub fn summary(document: &Document, step: &Transaction) -> String {
             "curves and points",
         ));
     }
+
     if !touched.constraints.is_empty() {
         sketch.push(count(
             touched.constraints.len(),
@@ -144,6 +151,7 @@ pub fn summary(document: &Document, step: &Transaction) -> String {
             "constraints and dimensions",
         ));
     }
+
     if !sketch.is_empty() {
         lines.push(format!("Sketch: {}", sketch.join(", ")));
     }
@@ -163,24 +171,31 @@ pub fn summary(document: &Document, step: &Transaction) -> String {
     if !parameters.is_empty() {
         lines.push(format!("Parameters: {}", named_list(&parameters)));
     }
+
     if touched.rollback {
         lines.push("The rollback bar".to_owned());
     }
+
     if touched.principal {
         lines.push("The principal planes, axes or origin".to_owned());
     }
+
     if touched.properties {
         lines.push("The model's properties".to_owned());
     }
+
     if touched.views {
         lines.push("The model's saved views".to_owned());
     }
+
     if touched.selection_sets {
         lines.push("The model's selection sets".to_owned());
     }
+
     if touched.drawings {
         lines.push("The model's drawings".to_owned());
     }
+
     if touched.configurations {
         lines.push("The model's configurations".to_owned());
     }

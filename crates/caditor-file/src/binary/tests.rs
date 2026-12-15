@@ -771,6 +771,7 @@ fn longest_delta_run(bytes: &[u8]) -> usize {
                 run += 1;
                 longest = longest.max(run);
             }
+
             (Some(ChunkKind::VersionData), _) => run = 0,
             _ => {}
         }
@@ -883,6 +884,7 @@ fn the_replaced_version_is_a_delta_exactly_while_it_fits_the_budget_beside_the_n
     });
 
     assert_eq!(over_budget, Err(NotReadBack::Version { index: 0 }));
+
     for (budget, delta) in [(pair, true), (pair - 1, false)] {
         decompressing_at_most(budget, || {
             let encoded = encode_over(&next, Some(&bytes), later(2), Some("Step 2")).unwrap();
@@ -1077,6 +1079,7 @@ fn bulky() -> Document {
 
         transaction.add_parameter(format!("extra{index}"), transaction.parse(&text).unwrap());
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }
@@ -1115,6 +1118,7 @@ fn unchanged_versions_are_placed_where_the_previous_file_can_share_them() {
                     bytes[range.from..range.from + range.length]
                 );
             }
+
             shared += encoded
                 .shared
                 .iter()
@@ -1234,11 +1238,13 @@ fn with_version_data_replaced(bytes: &[u8], index: usize, content: &[u8]) -> Vec
             replaced.extend_from_slice(chunk.whole);
             continue;
         }
+
         if versions == index {
             push_packed(&mut replaced, ChunkKind::VersionData, content).unwrap();
         } else {
             replaced.extend_from_slice(chunk.whole);
         }
+
         versions += 1;
     }
     replaced
@@ -1264,8 +1270,10 @@ fn first_save_rewriting_a_delta() -> (Encoded, FreshVersion) {
         if let Some(rewritten) = rewritten {
             return (encoded, rewritten);
         }
+
         bytes = encoded.bytes;
     }
+
     panic!("thinning rewrote no delta in an hour of saves");
 }
 
@@ -1340,6 +1348,7 @@ fn info_chunks(bytes: &[u8]) -> Vec<Vec<u8>> {
             Piece::Chunk(chunk) if chunk.kind == Some(ChunkKind::VersionInfo) => {
                 chunk.unpack(None).ok()
             }
+
             _ => None,
         })
         .collect()
@@ -1364,6 +1373,7 @@ fn with_info_field(bytes: &[u8], position: usize, name: &str, field: serde_json:
 
         if chunk.kind == Some(ChunkKind::VersionInfo) {
             infos += 1;
+
             if infos - 1 == position {
                 let mut fields: serde_json::Map<String, serde_json::Value> =
                     from_bytes(&chunk.unpack(None).unwrap()).unwrap();
@@ -1378,6 +1388,7 @@ fn with_info_field(bytes: &[u8], position: usize, name: &str, field: serde_json:
                 continue;
             }
         }
+
         rewritten.extend_from_slice(chunk.whole);
     }
     rewritten
@@ -1416,6 +1427,7 @@ fn marking_a_version_kept_changes_only_that_version_and_round_trips() {
         assert_eq!(later.state, earlier.state);
         assert_eq!(later.available, earlier.available);
     }
+
     check_listed_versions(&marked.bytes, &documents);
 
     assert_eq!(
@@ -1883,6 +1895,7 @@ fn a_save_that_runs_out_of_memory_anywhere_in_gathering_the_model_says_so() {
         });
         match saved {
             Ok(_) => break,
+
             Err(error) => {
                 assert_eq!(error, EncodeError::Pack(PackError::OutOfMemory));
 
@@ -1906,6 +1919,7 @@ fn a_first_save_that_runs_out_of_memory_anywhere_says_so() {
             refusing_memory_after(allowed, || encode_over(&document, None, at(1_000), None));
         match saved {
             Ok(_) => break,
+
             Err(error) => {
                 assert_eq!(error, EncodeError::Pack(PackError::OutOfMemory));
 

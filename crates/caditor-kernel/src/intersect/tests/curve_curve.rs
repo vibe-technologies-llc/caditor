@@ -48,9 +48,11 @@ fn check2(
             "{point:?}"
         );
     }
+
     for pair in found.points.windows(2) {
         assert!(pair[1].first > pair[0].first);
     }
+
     for overlap in &found.overlaps {
         for parameter in overlap.first.split(8) {
             let point = first.point(parameter);
@@ -84,6 +86,7 @@ fn brute2(
 
             let t = (q - p).perp_dot(s) / denominator;
             let u = (q - p).perp_dot(r) / denominator;
+
             if (0.0..1.0).contains(&t) && (0.0..1.0).contains(&u) {
                 crossings.push(p + r * t);
             }
@@ -204,10 +207,12 @@ fn splines_meet_lines_circles_and_each_other_like_brute_force() {
                 Interval::UNIT,
             ),
         ];
+
         for (second, second_range) in &others {
             let found = intersect_curves2(&first, Interval::UNIT, second, *second_range).unwrap();
 
             check2(&first, Interval::UNIT, second, *second_range, &found);
+
             for crossing in brute2(&first, Interval::UNIT, second, *second_range) {
                 assert!(
                     found
@@ -334,6 +339,7 @@ fn circles_crossing_at_a_grazing_angle_meet_where_they_cross() {
     let found = intersect_curves(&plug, Interval::FULL_TURN, &bore, Interval::FULL_TURN).unwrap();
 
     assert_eq!(found.points.len(), 2, "{found:?}");
+
     for point in &found.points {
         assert!((point.point.x - 0.5 * offset).abs() < 1e-9, "{point:?}");
     }

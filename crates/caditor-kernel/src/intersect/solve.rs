@@ -120,6 +120,7 @@ pub(crate) fn nearest_turn(value: f64, reference: f64, period: Option<f64>) -> f
         Some(period) if period > 0.0 && value.is_finite() && reference.is_finite() => {
             value - ((value - reference) / period).round() * period
         }
+
         _ => value,
     }
 }
@@ -187,6 +188,7 @@ fn system(surfaces: [&Surface; 2], state: [f64; 4], constraint: Constraint) -> S
     let gap = first.point - second.point;
     let (constraint_row, constraint_value) = match constraint {
         Constraint::Free => ([0.0; 4], 0.0),
+
         Constraint::Plane { point, normal } => {
             let middle = first.point.lerp(second.point, 0.5);
             (
@@ -199,6 +201,7 @@ fn system(surfaces: [&Surface; 2], state: [f64; 4], constraint: Constraint) -> S
                 (middle - point).dot(normal),
             )
         }
+
         Constraint::Parameter { coordinate, value } => {
             let speed = speed_of(coordinate, &first, &second);
             (
@@ -294,6 +297,7 @@ pub(crate) fn refine_contact(
                 accepted = Some((candidate, next));
                 break;
             }
+
             scale *= 0.5;
         }
 
@@ -310,6 +314,7 @@ pub(crate) fn refine_contact(
 
         state = next_state;
         current = next;
+
         if moved <= STEP_EPSILON || stagnant {
             break;
         }
@@ -398,6 +403,7 @@ fn carried(
                 accepted = Some((candidate, next));
                 break;
             }
+
             factor *= 0.5;
         }
 
@@ -474,6 +480,7 @@ pub(crate) fn closest_approach(surfaces: [&Surface; 2], start: [Point2; 2]) -> (
                 accepted = Some((candidate, next));
                 break;
             }
+
             scale *= 0.5;
         }
 
@@ -485,6 +492,7 @@ pub(crate) fn closest_approach(surfaces: [&Surface; 2], start: [Point2; 2]) -> (
 
         state = next_state;
         current = next;
+
         if stagnant {
             break;
         }
@@ -604,6 +612,7 @@ pub(crate) fn parallel_normals(surfaces: [&Surface; 2], start: [Point2; 2]) -> O
                 accepted = Some((candidate, next));
                 break;
             }
+
             scale *= 0.5;
         }
 
@@ -618,6 +627,7 @@ pub(crate) fn parallel_normals(surfaces: [&Surface; 2], start: [Point2; 2]) -> O
 
         state = next_state;
         current = next;
+
         if moved <= STEP_EPSILON {
             break;
         }
@@ -828,9 +838,11 @@ pub(crate) fn bracket_reachable_root(
         if low_value == 0.0 {
             return Some(low);
         }
+
         if high_value == 0.0 {
             return Some(high);
         }
+
         if !reachable([low, high], [low_value, high_value]) {
             return None;
         }
@@ -955,6 +967,7 @@ pub(crate) fn minimize_bracket(
             step = numerator / denominator;
 
             let landing = best.at + step;
+
             if landing - lower < 2.0 * tolerance || upper - landing < 2.0 * tolerance {
                 step = tolerance.copysign(middle - best.at);
             }
@@ -979,6 +992,7 @@ pub(crate) fn minimize_bracket(
             } else {
                 upper = best.at;
             }
+
             (third, second, best) = (second, best, next);
         } else {
             if next.at < best.at {
@@ -1049,6 +1063,7 @@ pub(crate) fn polynomial_roots(coefficients: &[f64], low: f64, high: f64) -> Pol
 fn roots_between(coefficients: &[f64], low: f64, high: f64) -> Vec<f64> {
     match coefficients {
         [] | [_] => Vec::new(),
+
         [constant, slope] => {
             let root = -constant / slope;
             if root >= low && root <= high {
@@ -1057,6 +1072,7 @@ fn roots_between(coefficients: &[f64], low: f64, high: f64) -> Vec<f64> {
                 Vec::new()
             }
         }
+
         _ => {
             let mut knots = vec![low];
 
@@ -1082,9 +1098,11 @@ fn roots_between(coefficients: &[f64], low: f64, high: f64) -> Vec<f64> {
                     roots.push(bracket_root(value, *start, *end, start_value, end_value));
                 }
             }
+
             if value(high) == 0.0 {
                 roots.push(high);
             }
+
             roots.dedup();
             roots
         }

@@ -159,6 +159,7 @@ fn brute_crossings(curve: &Curve, range: Interval, surface: &Surface) -> Vec<f64
         }
 
         let root = 0.5 * (low + high);
+
         if signed(surface, curve.point(root)).1 <= 1e-7 {
             crossings.push(root);
         }
@@ -189,6 +190,7 @@ fn check_result(
             point.uv
         );
     }
+
     if let (Some(first), Some(last)) = (found.points.first(), found.points.last())
         && found.points.len() > 1
         && curve.period().is_some()
@@ -198,6 +200,7 @@ fn check_result(
             "{name}: wrapped twice"
         );
     }
+
     for pair in found.points.windows(2) {
         assert!(pair[1].parameter > pair[0].parameter, "{name}: unsorted");
         assert!(
@@ -205,6 +208,7 @@ fn check_result(
             "{name}: duplicated point"
         );
     }
+
     for overlap in &found.overlaps {
         for parameter in overlap.range.split(16) {
             assert!(
@@ -218,8 +222,10 @@ fn check_result(
 #[test]
 fn every_curve_against_every_surface_matches_brute_force() {
     let mut random = Random::new(21);
+
     for round in 0..3 {
         let curves = random_curves(&mut random);
+
         for (surface_name, surface) in surfaces() {
             for (index, (curve, range)) in curves.iter().enumerate() {
                 let name = format!("round {round} curve {index} on {surface_name}");
@@ -228,6 +234,7 @@ fn every_curve_against_every_surface_matches_brute_force() {
                 let brute = brute_crossings(curve, *range, &surface);
 
                 check_result(&name, curve, *range, &surface, &found);
+
                 for crossing in brute {
                     let point = curve.point(crossing);
                     let matched = found
@@ -275,6 +282,7 @@ fn intersection_curves_meet_other_surfaces_and_lie_on_their_own() {
 
     assert_eq!(found.points.len(), 2);
     assert!(found.points.iter().all(|point| !point.tangent));
+
     for crossing in brute_crossings(&branch.curve, branch.range, &floor) {
         assert!(
             found
@@ -602,6 +610,7 @@ fn a_circle_crossing_a_cylinder_at_a_grazing_angle_is_met_at_its_roots() {
         intersect_curve_surface(&bore, crate::interval::Interval::FULL_TURN, &plug, None).unwrap();
 
     assert_eq!(found.points.len(), 2, "{found:?}");
+
     for point in &found.points {
         assert!(!point.tangent, "{point:?}");
         assert!((point.point.x - 0.5 * offset).abs() < 1e-9, "{point:?}");
@@ -648,6 +657,7 @@ fn a_circle_poking_out_of_a_torus_by_less_than_the_resolution_is_met_at_both_cro
     let found = intersect_curve_surface(&circle, Interval::FULL_TURN, &ring, None).unwrap();
 
     assert_eq!(found.points.len(), 2, "{found:?}");
+
     for point in &found.points {
         assert!(!point.tangent, "{point:?}");
         assert!(ring.distance(point.point) < 1e-9, "{point:?}");

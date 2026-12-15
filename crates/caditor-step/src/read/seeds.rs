@@ -225,6 +225,7 @@ fn styles_fanned() -> String {
             "STYLED_ITEM('',(#{unreachable},#{reached}),#{face})"
         )));
     }
+
     data.add(&format!(
         "MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION('',({}),#{context})",
         references(&styled)
@@ -262,6 +263,7 @@ fn assembly_layered() -> String {
                 data.placed(*child, *parent, moves[side * 2 + index]);
             }
         }
+
         layer = parents;
     }
     data.exchange()
@@ -279,6 +281,7 @@ fn assembly_mapped() -> String {
     for _ in 1..JOINED_REPRESENTATIONS {
         members.push(data.add(&format!("SHAPE_REPRESENTATION('',(#{origin}),#{context})")));
     }
+
     for pair in members.windows(2) {
         data.add(&format!(
             "REPRESENTATION_RELATIONSHIP('','',#{},#{})",
@@ -325,6 +328,7 @@ fn assembly_deep() -> String {
         data.placed(child, parent, step);
         child = parent;
     }
+
     data.add(&format!(
         "DESCRIPTIVE_REPRESENTATION_ITEM('nested',{})",
         nested_list(LIST_NESTING)
@@ -429,6 +433,7 @@ fn write_step_fuzz_seeds() {
     let dir = seeds_dir();
 
     fs::create_dir_all(&dir).unwrap();
+
     for (name, text) in generated() {
         fs::write(dir.join(name), text).unwrap();
     }
@@ -450,6 +455,7 @@ fn step_seeds_are_read_within_their_work_bound() {
     seeds.sort();
 
     assert!(!seeds.is_empty());
+
     for path in seeds {
         let text = fs::read_to_string(&path).unwrap();
 
@@ -470,6 +476,7 @@ fn step_seeds_are_read_within_their_work_bound() {
                     read_through
                 }
             }
+
             Err(error) => {
                 assert!(refused, "{}: {error}", path.display());
                 assert!(!error.to_string().is_empty(), "{}", path.display());

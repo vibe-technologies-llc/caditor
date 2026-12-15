@@ -153,6 +153,7 @@ fn groups_deep() -> Vec<u8> {
         )
         .unwrap();
     }
+
     body.push_str(&"</g>".repeat(DRAWN_GROUP_LEVELS));
     body.push_str(&"<g transform=\"scale(1.001)\">".repeat(HIDDEN_GROUP_LEVELS));
     body.push_str("<circle cx=\"10\" cy=\"10\" r=\"1\"/>");
@@ -165,6 +166,7 @@ fn fanned_uses(leaf: &str, levels: usize) -> Vec<u8> {
 
     for level in 1..=levels {
         write!(body, "<g id=\"u{level}\">").unwrap();
+
         for copy in 0..USE_FAN_OUT {
             write!(
                 body,
@@ -175,8 +177,10 @@ fn fanned_uses(leaf: &str, levels: usize) -> Vec<u8> {
             )
             .unwrap();
         }
+
         body.push_str("</g>");
     }
+
     write!(body, "</defs><use href=\"#u{levels}\"/>").unwrap();
     svg(&body)
 }
@@ -207,6 +211,7 @@ fn text_paths() -> Vec<u8> {
         )
         .unwrap();
     }
+
     for copy in 0..LABEL_USES {
         write!(
             body,
@@ -215,6 +220,7 @@ fn text_paths() -> Vec<u8> {
         )
         .unwrap();
     }
+
     body.push_str(
         "<text x=\"5\" y=\"190\" font-size=\"4\" transform=\"rotate(5)\">Plain \
          <tspan font-weight=\"700\" font-style=\"italic\">bold</tspan> text</text>",
@@ -303,6 +309,7 @@ fn placed_elements(format: MeshFormat, file: &[u8]) -> usize {
         MeshFormat::ThreeMf => {
             read_three_mf(file).map_or(0, |mesh| mesh.positions.len() + mesh.triangles.len())
         }
+
         MeshFormat::Stl | MeshFormat::Obj => 0,
     }
 }
@@ -324,6 +331,7 @@ fn mesh_seeds_are_read_within_their_work_bound() {
                 assert!(!import.bodies.is_empty(), "{}", path.display());
                 MESH_WORK_PER_BYTE * read_through
             }
+
             Err(error) => {
                 assert!(is_refused(&path), "{}: {error}", path.display());
                 assert!(!error.to_string().is_empty(), "{}", path.display());
@@ -351,6 +359,7 @@ fn svg_seeds_are_read_within_their_work_bound() {
                 assert!(!drawing.curves.is_empty(), "{}", path.display());
                 SVG_WORK_PER_BYTE * (bytes.len() + drawing.curves.len())
             }
+
             Err(error) => {
                 assert!(is_refused(&path), "{}: {error}", path.display());
                 assert!(!error.to_string().is_empty(), "{}", path.display());

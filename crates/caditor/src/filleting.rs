@@ -355,6 +355,7 @@ impl Filleting {
             .pending
             .filter(|pick| sketch.entity(pick.curve).is_some());
         self.more.retain(aim_still);
+
         if self.chosen.is_none() && !self.more.is_empty() {
             self.chosen = Some(self.more.remove(0));
         }
@@ -385,6 +386,7 @@ impl Filleting {
 
         let outcome = match kept {
             Some(joined) => joined.outcome.clone(),
+
             None => {
                 #[cfg(test)]
                 {
@@ -426,6 +428,7 @@ impl Filleting {
                 let found = self.joined(sketch, version, &[aim]).map(|_| aim);
                 (Some(found), None)
             }
+
             (Some(pick), _) => (None, Some(pick)),
             (None, Some(_)) => (None, None),
             (None, None) => (corner.map(|found| found.map(Aim::Corner)), None),
@@ -455,6 +458,7 @@ impl Filleting {
         let aims = self.aims();
         let (working, corners) = match self.joined(sketch, version, &aims) {
             Ok(prepared) => prepared,
+
             Err(error) => {
                 self.rounding = self.chosen.map(|_| Err(error));
                 return;
@@ -492,6 +496,7 @@ impl Filleting {
                 })
                 .collect()
         });
+
         if let Some(Ok(cuts)) = &self.rounding {
             self.stubs = corners
                 .iter()
@@ -505,6 +510,7 @@ impl Filleting {
         self.pointer = None;
         self.hover = None;
         self.add_hover = None;
+
         if self.typed.is_none() && self.typed_chamfer.is_none() {
             self.rounding = None;
             self.stubs.clear();
@@ -526,6 +532,7 @@ impl Filleting {
                     .and_then(|text| Value::typed(model, &text).ok())
                     .map(|value| value.millimetres);
             }
+
             CornerCut::Chamfer => {
                 self.typed_chamfer = text
                     .filter(|text| !text.is_empty())
@@ -565,6 +572,7 @@ impl Filleting {
                 preview.curves.push(cut.faceted(faceting));
                 preview.points.extend(cut.touches());
             }
+
             preview.removed = self
                 .stubs
                 .iter()
@@ -599,6 +607,7 @@ impl Filleting {
 
         let subject = match (aims.as_slice(), &self.hover) {
             ([], Some(Err(error))) => return Some(capitalized(&error.to_string())),
+
             ([], _) => {
                 return match (self.pending, self.under) {
                     (Some(first), _) => Some(format!(
@@ -613,14 +622,17 @@ impl Filleting {
                     (None, None) => left_out.map(|words| capitalized(&words)),
                 };
             }
+
             ([Aim::Corner(corner)], _) => {
                 let [first, second] = corner.curves.map(|curve| sketch.entity_label(curve));
                 format!("{verb} the corner of {first} and {second}")
             }
+
             ([Aim::Crossing(picks)], _) => {
                 let [first, second] = picks.map(|pick| sketch.entity_label(pick.curve));
                 format!("{verb} where {first} and {second} meet")
             }
+
             (many, _) => format!("{verb} {}", count(many.len(), "corner", "corners")),
         };
         let said = match &self.rounding {
@@ -637,6 +649,7 @@ impl Filleting {
                 Some(Err(reason)) if self.cut == CornerCut::Chamfer => {
                     capitalized(&reason.to_string())
                 }
+
                 _ => subject,
             },
         };
@@ -689,6 +702,7 @@ impl Filleting {
                 self.choose(Aim::Corner(corner));
                 return Outcome::Nothing;
             }
+
             return self.round_at_pointer(model, feature);
         }
         match (self.hover.clone(), self.under) {
@@ -698,10 +712,12 @@ impl Filleting {
                 self.pending = None;
                 Outcome::Nothing
             }
+
             (Some(Err(error)), _) => Outcome::Refused(Refusal::Fillet {
                 tool: self.cut.tool(),
                 source: error,
             }),
+
             (None, Some(pick)) => {
                 self.pending = match self.pending {
                     Some(first) if first.curve == pick.curve => None,
@@ -710,6 +726,7 @@ impl Filleting {
                 self.under = None;
                 Outcome::Nothing
             }
+
             (None, None) => Outcome::Nothing,
         }
     }
@@ -722,6 +739,7 @@ impl Filleting {
                 self.more.clear();
                 self.left_out = None;
             }
+
             Some(chosen) if known(&chosen) => {}
             Some(_) if self.more.iter().any(known) => {}
             Some(_) => self.more.push(aim),
@@ -742,6 +760,7 @@ impl Filleting {
             self.choose(Aim::Corner(corner));
             return Outcome::Nothing;
         }
+
         if self.chosen.is_none() {
             return Outcome::Nothing;
         }
@@ -756,12 +775,14 @@ impl Filleting {
     fn round_at_pointer(&mut self, model: &Model, feature: FeatureId) -> Outcome {
         let size = match &self.rounding {
             Some(Ok(cuts)) => cuts.first().map(|cut| cut.size()),
+
             Some(Err(error)) => {
                 return Outcome::Refused(Refusal::Fillet {
                     tool: self.cut.tool(),
                     source: error.clone(),
                 });
             }
+
             None => None,
         };
         let Some(value) = size.and_then(|size| Value::pointed(model, size)) else {
@@ -804,9 +825,11 @@ impl Filleting {
                     (CornerCut::Round, Size::Radius(value)) => sketch
                         .fillet(&current, value.millimetres, value.expression.clone())
                         .map(|_| ()),
+
                     (CornerCut::Chamfer, Size::Radius(value)) => {
                         sketch.chamfer(&current, &equal(value)).map(|_| ())
                     }
+
                     (_, Size::Chamfer(size)) => sketch.chamfer(&current, size).map(|_| ()),
                 }
                 .map_err(refused)?;
@@ -913,6 +936,7 @@ fn corner_stubs(sketch: &Sketch, corner: &Corner, touches: [Point2; 2]) -> Vec<S
             if touch.distance(corner.position) <= SAME_CORNER {
                 return None;
             }
+
             if let Some(Entity::Arc { center, .. }) = sketch.entity(curve)
                 && let Some(center) = sketch.point(*center)
             {
@@ -944,6 +968,7 @@ fn same_corner(first: &Corner, second: &Corner) -> bool {
 fn same_aim(first: &Aim, second: &Aim) -> bool {
     match (first, second) {
         (Aim::Corner(one), Aim::Corner(other)) => same_corner(one, other),
+
         (Aim::Crossing(_), Aim::Crossing(_)) => {
             let mut one = first.curves();
             let mut other = second.curves();
@@ -952,6 +977,7 @@ fn same_aim(first: &Aim, second: &Aim) -> bool {
             other.sort();
             one == other
         }
+
         (Aim::Corner(_), Aim::Crossing(_)) | (Aim::Crossing(_), Aim::Corner(_)) => false,
     }
 }
@@ -1010,6 +1036,7 @@ fn gathered(sketch: &Sketch, selected: &[EntityId]) -> (Vec<Aim>, Option<LeftOut
             Err(error) => refused.push(error.into()),
         }
     }
+
     sketch
         .fillet_corners()
         .into_iter()
@@ -1027,6 +1054,7 @@ fn gathered(sketch: &Sketch, selected: &[EntityId]) -> (Vec<Aim>, Option<LeftOut
             Ok(aim) => aims.push(aim),
             Err(error) => refused.push(error.into()),
         },
+
         _ => {
             for curve in lonely {
                 refused.push(LeftOutReason::Alone {
@@ -1110,6 +1138,7 @@ fn parse_chamfer(model: &Model, text: &str) -> Result<ChamferSize, ChamferError>
             }),
             _ => Err(ChamferError::Forms),
         },
+
         [first, second] => {
             let plain = |term: &&str| typed_point::polar(term).len() == 1;
 
@@ -1121,6 +1150,7 @@ fn parse_chamfer(model: &Model, text: &str) -> Result<ChamferSize, ChamferError>
                 second: distance(second)?,
             })
         }
+
         _ => Err(ChamferError::Forms),
     }
 }

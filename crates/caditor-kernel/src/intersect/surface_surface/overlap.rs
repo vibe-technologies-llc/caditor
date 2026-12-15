@@ -41,8 +41,10 @@ fn shared_signs(from: &SurfacePatch, onto: &SurfacePatch) -> Result<Vec<Option<f
             if beside > BESIDE * distance {
                 continue;
             }
+
             return Err(Apart);
         }
+
         shared.push(from.surface().normal(uv.x, uv.y).map(|own| own.dot(normal)));
     }
     Ok(shared)

@@ -171,6 +171,7 @@ mod tests {
             for (index, first) in TONES.iter().enumerate() {
                 for second in TONES.iter().skip(index + 1) {
                     let (a, b) = (first.color(&tokens), second.color(&tokens));
+
                     for deficiency in Deficiency::ALL {
                         if separation(deficiency, a, b) < HARD_TO_TELL_APART {
                             alike += 1;

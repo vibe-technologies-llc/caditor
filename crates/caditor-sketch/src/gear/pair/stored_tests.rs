@@ -416,6 +416,7 @@ fn a_pair_with_backlash_rocks_that_far_along_the_pitch_circle_before_the_teeth_t
     };
 
     assert_eq!(loose.partner().backlash, 0.4);
+
     for along_pitch in [-0.18, 0.18] {
         assert!(
             overlap_rocked(&loose, along_pitch) < 5e-3,

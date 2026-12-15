@@ -481,6 +481,7 @@ fn a_drafted_wall_along_a_spline_or_an_ellipse_arc_widens_with_its_height() {
             spline(4, &[(8.0, 0.0), (11.0, 5.0), (16.0, 6.0)]),
         ],
     ];
+
     for chain in chains {
         let length: f64 = chain.iter().map(drawn_length).sum();
         let wall = wall_regions(&chain, 1.0, WallSide::Centred).unwrap();

@@ -198,6 +198,7 @@ pub fn sweep_source_with_rows(
             selected.push(feature);
         }
     }
+
     if selected.is_empty() {
         let bar = document.bar_index();
 
@@ -237,6 +238,7 @@ pub fn sweep_source_with_rows(
             };
             is_axis.then_some(RevolveAxis::Sketch(entity))
         }
+
         _ => None,
     });
     let body = match body_selection::bodies_in(selection).as_slice() {
@@ -309,9 +311,11 @@ pub fn has_unswept_regions(
     let regions = match result.and_then(SketchResult::regions) {
         None => return users.is_empty(),
         Some(Err(_)) => return false,
+
         Some(Ok(regions)) if regions.is_empty() => {
             return users.is_empty() && is_open_profile(document, sketch);
         }
+
         Some(Ok(regions)) => regions,
     };
     let Some(result) = result else {
@@ -337,6 +341,7 @@ fn swept_regions(
             FeatureKind::Solid(solid) if solid.sketch() == sketch => {
                 swept.extend(result.chosen_keys(solid.regions()));
             }
+
             FeatureKind::Hole(hole) if hole.sketch == sketch => return None,
             _ => {}
         }
@@ -359,6 +364,7 @@ fn regions_left(document: &Document, evaluation: &Evaluation, sketch: FeatureId)
                 .collect();
             RegionChoice::Chosen(scene::region_references(&left, regions))
         }
+
         Some(_) | None => RegionChoice::All,
     }
 }
@@ -484,6 +490,7 @@ fn face_profile(
     {
         return Err(FaceSweepError::NotInOnePlane);
     }
+
     if sweep == Sweep::Revolve && axis.is_none() {
         return Err(FaceSweepError::NoAxis);
     }
@@ -536,6 +543,7 @@ pub fn create_on_faces(
         id: sketch,
         hidden: true,
     });
+
     for (source, edges) in &outline {
         transaction.add_projection(sketch, source.clone(), edges);
     }
@@ -610,6 +618,7 @@ pub fn with_model_axis(
         (Pickable::SketchEntity { feature, entity }, Some(RevolveAxis::Sketch(line))) => {
             feature == source.sketch && entity == *line
         }
+
         _ => false,
     };
     let latest = selection
@@ -647,6 +656,7 @@ pub fn with_selected_outline(
     let mut chosen = selected_regions(selection, source.sketch);
 
     chosen.extend(enclosed_regions(model, sweep, &source, selection, regions));
+
     if chosen.is_empty() {
         return source;
     }
@@ -692,6 +702,7 @@ fn enclosed_regions(
             {
                 displayed.polyline(entity, OUTLINE_SEGMENT_ANGLE)
             }
+
             _ => None,
         })
         .collect();
@@ -735,6 +746,7 @@ fn encloses(outline: &[Vec<Point2>], point: Point2) -> bool {
                     && point.x
                         < start.x + (point.y - start.y) / (end.y - start.y) * (end.x - start.x)
             }
+
             _ => false,
         })
         .count();
@@ -822,6 +834,7 @@ fn sketch_samples(sketch: &Sketch, regions: &RegionChoice) -> Vec<Point3> {
         RegionChoice::Chosen(chosen) => {
             chosen.iter().filter_map(|region| region.anchor()).collect()
         }
+
         RegionChoice::All => Vec::new(),
     };
     let in_plane = if anchors.is_empty() {
@@ -963,6 +976,7 @@ pub fn create(
                 ..template
             })
         }
+
         Sweep::Revolve => {
             let solid = SolidFeature::Revolve(Revolve {
                 sketch: source.sketch,
@@ -994,6 +1008,7 @@ pub fn create(
             pieces: Pieces::BodyEach,
         });
     }
+
     if visibility::is_shown(document, source.sketch) {
         transaction.edit(Edit::SetFeatureHidden {
             id: source.sketch,
@@ -1097,12 +1112,15 @@ pub fn with_wall(solid: &SolidFeature, wall: Option<Wall>) -> SolidFeature {
 
     match &mut changed {
         SolidFeature::Extrude(extrude) => extrude.wall = wall,
+
         SolidFeature::Revolve(revolve) => {
             if wall.is_some() {
                 revolve.side = None;
             }
+
             revolve.wall = wall;
         }
+
         SolidFeature::Sweep(_) => {}
     }
     changed
@@ -1122,6 +1140,7 @@ pub fn with_operation(solid: &SolidFeature, operation: BodyOperation) -> SolidFe
 
     match operation {
         BodyOperation::Remove(_) => others.retain(|other| Some(*other) != target),
+
         BodyOperation::NewBody | BodyOperation::Add(_) | BodyOperation::Intersect(_) => {
             others.clear();
         }
@@ -1224,6 +1243,7 @@ pub fn select_all_regions(model: &Model, feature: &Feature) -> Result<Transactio
             name: feature.name.clone(),
         });
     }
+
     if matches!(solid.regions(), RegionChoice::All) {
         return Err(RegionError::AlreadyEvery {
             name: feature.name.clone(),

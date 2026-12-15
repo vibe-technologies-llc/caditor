@@ -477,6 +477,7 @@ fn assert_matches_a_fresh_recompute(
             feature.name
         );
     }
+
     assert_volume(volume(incremental, plate), volume(&fresh, plate));
 }
 

@@ -165,6 +165,7 @@ impl Grading {
         let (low, high) = self.bounds();
 
         let most = MAX_SEGMENTS as f64 / (high - low);
+
         for need in &mut self.needs {
             *need = if need.is_nan() { most } else { need.min(most) };
         }
@@ -212,6 +213,7 @@ impl Grading {
 
         for line in 1..segments {
             let target = total * line as f64 / segments as f64;
+
             while let Some(((start, end), need)) = spans.peek().copied() {
                 let measure = need * (end - start);
 
@@ -221,12 +223,15 @@ impl Grading {
                     lines.push(at.clamp(start, end));
                     break;
                 }
+
                 reached += measure;
                 spans.next();
             }
         }
+
         lines.push(high);
         lines.dedup();
+
         if lines.len() < 2 {
             return Spacing::uniform(low, high, 1, self.speed);
         }
@@ -241,12 +246,14 @@ impl Grading {
 
         for ((low, high), need) in spans.into_iter().zip(self.needs.iter_mut()) {
             let width = high - low;
+
             if width > 0.0 {
                 let present = (current.index(high) - current.index(low)) / width;
 
                 *need = need.max(present) * factor;
             }
         }
+
         self.bound_needs();
     }
 }
@@ -283,6 +290,7 @@ fn lattice(low: f64, high: f64, knots: &[f64]) -> Vec<f64> {
             );
         }
     }
+
     values.push(high);
     values.sort_by(f64::total_cmp);
     values.dedup();
@@ -551,6 +559,7 @@ fn sampled(surface: &Surface, bounds: Aabb2, tolerance: &SamplingTolerance) -> S
             if !u_speed.is_finite() || !v_speed.is_finite() {
                 continue;
             }
+
             u_speeds += u_speed;
             v_speeds += v_speed;
             count += 1.0;
@@ -571,6 +580,7 @@ fn sampled(surface: &Surface, bounds: Aabb2, tolerance: &SamplingTolerance) -> S
 
                 *u_need = u_need.max(u_speed / step_for(curvature.max(twist), tolerance));
             }
+
             if v_speed > 0.0
                 && let Some(v_need) = needs.v.get_mut(node)
             {
@@ -580,6 +590,7 @@ fn sampled(surface: &Surface, bounds: Aabb2, tolerance: &SamplingTolerance) -> S
             }
         }
     }
+
     needs.bound();
     Sampled {
         needs,
@@ -624,6 +635,7 @@ fn planned(
     if u.is_flat() && v_segments > 1 {
         u_segments = FLAT_SEGMENTS;
     }
+
     if v.is_flat() && u_segments > 1 {
         v_segments = FLAT_SEGMENTS;
     }
@@ -641,6 +653,7 @@ fn planned(
         if growth.u <= 1.0 && growth.v <= 1.0 {
             break;
         }
+
         u.refine(&found.u, growth.u);
         v.refine(&found.v, growth.v);
         found = Density {
@@ -661,9 +674,11 @@ fn planned(
             refined: Vec::new(),
         });
     }
+
     if !measured || !found.u.has_extent() || !found.v.has_extent() {
         return Ok(found);
     }
+
     if found.gridded() {
         found.refined = refinement::refine(surface, &found, needs, allowed)?;
         return Ok(found);
@@ -741,6 +756,7 @@ fn checked_cells(spacing: &Spacing) -> BTreeSet<usize> {
         for place in 0..PLACED_CHECKS {
             let at = low + (high - low) * (place as f64 + 0.5) / PLACED_CHECKS as f64;
             let index = spacing.index(at).floor();
+
             if index.is_finite() && index >= 0.0 {
                 cells.insert((index as usize).min(count.saturating_sub(1)));
             }
@@ -868,6 +884,7 @@ pub(super) fn deviation_from(
     if !low_collapsed {
         along_u = along_u.max(middle(Middle::Low).bow(&[(a, b)]));
     }
+
     if !high_collapsed {
         along_u = along_u.max(middle(Middle::High).bow(&[(c, d)]));
     }
@@ -1084,6 +1101,7 @@ mod tests {
         );
         assert!(spacing.cell(15).unwrap().1 - spacing.cell(15).unwrap().0 > 4.0);
         assert!(spacing.index(-1.0) < 0.0 && spacing.index(11.0) > 16.0);
+
         for value in [-1.0, 0.3, 1.5, 1.9, 7.0, 11.0] {
             assert!((spacing.at(spacing.index(value)) - value).abs() < 1e-12);
         }

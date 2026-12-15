@@ -426,6 +426,7 @@ fn measure_reads_a_body_s_centroid_in_the_chosen_coordinate_system_and_keeps_it_
         harness.settle();
         harness.click_button("More for Centroid");
     }
+
     harness.click(&keep_along_x);
     harness.settle();
 

@@ -26,27 +26,35 @@ pub(crate) fn intersect(first: &SurfacePatch, second: &SurfacePatch, window: &Aa
     let (a_patch, b_patch) = (first, second);
     match (a, b) {
         (Surface::Plane(one), Surface::Plane(other)) => Some(plane_plane(one, other, window)),
+
         (Surface::Plane(plane), Surface::Cylinder(cylinder))
         | (Surface::Cylinder(cylinder), Surface::Plane(plane)) => {
             plane_cylinder(plane, cylinder, window)
         }
+
         (Surface::Plane(plane), Surface::Cone(cone))
         | (Surface::Cone(cone), Surface::Plane(plane)) => plane_cone(plane, cone, window),
         (Surface::Plane(plane), Surface::Torus(torus))
         | (Surface::Torus(torus), Surface::Plane(plane)) => plane_torus(plane, torus, window),
+
         (Surface::Plane(plane), Surface::Extrusion(extrusion)) => {
             plane_extrusion(plane, extrusion, b_patch, window)
         }
+
         (Surface::Extrusion(extrusion), Surface::Plane(plane)) => {
             plane_extrusion(plane, extrusion, a_patch, window)
         }
+
         (Surface::Cylinder(one), Surface::Cylinder(other)) => cylinder_cylinder(one, other, window),
+
         (Surface::Cylinder(cylinder), Surface::BSpline(flank)) => {
             ruled::cylinder_flank(cylinder, flank, b_patch)
         }
+
         (Surface::BSpline(flank), Surface::Cylinder(cylinder)) => {
             ruled::cylinder_flank(cylinder, flank, a_patch)
         }
+
         _ => None,
     }
 }
@@ -64,6 +72,7 @@ pub(crate) fn line_window(origin: Point3, direction: Vector3, bounds: &Aabb) -> 
             if start < min || start > max {
                 return None;
             }
+
             continue;
         }
 
@@ -190,8 +199,10 @@ fn plane_cylinder(plane: &PlaneSurface, cylinder: &Cylinder, window: &Aabb) -> O
             raw.curves
                 .extend(line(foot - across * half, axis, window, false));
         }
+
         return Some(raw);
     }
+
     raw.curves
         .push(closed(plane_cylinder_ellipse(frame, origin, axis, radius)?));
     Some(raw)
@@ -245,6 +256,7 @@ fn plane_cone(plane: &PlaneSurface, cone: &Cone, window: &Aabb) -> Option<Raw> {
                     tangent: true,
                 });
             }
+
             return Some(raw);
         }
 
@@ -257,8 +269,10 @@ fn plane_cone(plane: &PlaneSurface, cone: &Cone, window: &Aabb) -> Option<Raw> {
             raw.curves
                 .extend(ray(apex, ruling(-opening), window, false));
         }
+
         return Some(raw);
     }
+
     if along.abs() <= sine {
         return None;
     }
@@ -376,12 +390,14 @@ fn plane_extrusion(
             raw.curves
                 .extend(line(point.point, direction, window, point.tangent));
         }
+
         for overlap in &found.overlaps {
             for parameter in [overlap.range.start(), overlap.range.end()] {
                 raw.curves
                     .extend(line(profile.point(parameter), direction, window, true));
             }
         }
+
         return Some(raw);
     }
 
@@ -396,6 +412,7 @@ fn plane_extrusion(
                 .extend(line(map(profile_line.origin()), mapped, window, false));
             return Some(raw);
         }
+
         Curve::Circle(circle) => {
             let own = circle.frame();
             conjugate_ellipse(
@@ -404,6 +421,7 @@ fn plane_extrusion(
                 map_vector(own.y_axis() * circle.radius()),
             )?
         }
+
         Curve::Ellipse(ellipse) => {
             let own = ellipse.frame();
             conjugate_ellipse(
@@ -412,6 +430,7 @@ fn plane_extrusion(
                 map_vector(own.y_axis() * ellipse.minor_radius()),
             )?
         }
+
         Curve::BSpline(spline) => {
             let mapped = spline.map_points(map).ok()?;
             let domain = mapped.domain();
@@ -426,6 +445,7 @@ fn plane_extrusion(
             });
             return Some(raw);
         }
+
         _ => return None,
     };
 
@@ -504,6 +524,7 @@ fn cylinder_cylinder(first: &Cylinder, second: &Cylinder, window: &Aabb) -> Opti
             raw.curves
                 .extend(line(base - side * half, a1, window, false));
         }
+
         return Some(raw);
     }
 
@@ -520,6 +541,7 @@ fn cylinder_cylinder(first: &Cylinder, second: &Cylinder, window: &Aabb) -> Opti
     if axes_apart > r1 + r2 + TOLERANCE {
         return Some(raw);
     }
+
     if axes_apart >= r1 + r2 - TOLERANCE {
         raw.points.push(RawPoint {
             point: p1.lerp(p2, r1 / (r1 + r2)),
@@ -527,6 +549,7 @@ fn cylinder_cylinder(first: &Cylinder, second: &Cylinder, window: &Aabb) -> Opti
         });
         return Some(raw);
     }
+
     if (r1 - r2).abs() > TOLERANCE || axes_apart > TOLERANCE {
         return None;
     }

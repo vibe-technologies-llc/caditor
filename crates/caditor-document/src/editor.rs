@@ -63,6 +63,7 @@ impl Steps {
             size,
             serial,
         });
+
         while self.steps.len() > MAX_UNDO_STEPS || (self.bytes > budget && self.steps.len() > 1) {
             self.pop_front();
         }
@@ -212,6 +213,7 @@ impl Editor {
             match older.next() {
                 Some((serial, transaction)) if serial >= mark.next => since.push(transaction),
                 Some((serial, _)) => return (Some(serial) == mark.newest).then_some(since),
+
                 None => {
                     let whole = mark.newest.is_none() && self.undo.dropped == mark.dropped;
 
@@ -242,6 +244,7 @@ impl Editor {
         if applied.same_content(&self.document) {
             return Ok(false);
         }
+
         self.document = applied;
         self.push_undo(inverse);
         Ok(true)
@@ -259,6 +262,7 @@ impl Editor {
         if followed.apply(transaction).is_err() {
             return false;
         }
+
         self.document = followed;
         self.revision += 1;
         true
@@ -275,9 +279,11 @@ impl Editor {
         if prepared.revision != self.revision {
             return Err(Stale);
         }
+
         if prepared.transaction.is_empty() || !prepared.changes_content {
             return Ok(Transaction::new(prepared.transaction.label(), Vec::new()));
         }
+
         self.document = prepared.document;
         self.push_undo(prepared.inverse);
         Ok(prepared.transaction)
@@ -314,6 +320,7 @@ impl Editor {
                 to.push(inverse, serial);
                 Ok(Some(label))
             }
+
             Err(error) => {
                 from.push(transaction, serial);
                 Err(error)
@@ -456,6 +463,7 @@ mod tests {
             transaction.add_parameter(name.to_owned(), Expression::number(1.0));
             editor.apply(transaction.finish()).unwrap();
         }
+
         editor.undo().unwrap();
         editor.undo().unwrap();
 

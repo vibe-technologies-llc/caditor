@@ -80,6 +80,7 @@ impl ViewHistory {
             Some(moving) if moving.gesture == gesture && gesture.goes_on(now - moving.last) => {
                 moving.last = now;
             }
+
             _ => {
                 self.settle();
                 self.moving = Some(Moving {
@@ -102,6 +103,7 @@ impl ViewHistory {
 
     pub fn back(&mut self, current: Viewpoint) -> Option<Viewpoint> {
         self.settle();
+
         while let Some(view) = self.views.pop_back() {
             if !same(&view, &current) {
                 self.keep_ahead(current);
@@ -113,6 +115,7 @@ impl ViewHistory {
 
     pub fn forward(&mut self, current: Viewpoint) -> Option<Viewpoint> {
         self.settle();
+
         while let Some(view) = self.ahead.pop() {
             if !same(&view, &current) {
                 self.keep(current);
@@ -160,6 +163,7 @@ impl ViewHistory {
         if self.ahead.last().is_some_and(|last| same(last, &view)) {
             return;
         }
+
         self.ahead.push(view);
     }
 
@@ -167,7 +171,9 @@ impl ViewHistory {
         if self.views.back().is_some_and(|last| same(last, &view)) {
             return;
         }
+
         self.views.push_back(view);
+
         while self.views.len() > KEPT_VIEWS {
             self.views.pop_front();
         }

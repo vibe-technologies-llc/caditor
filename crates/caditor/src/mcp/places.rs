@@ -272,9 +272,11 @@ pub fn plane(
 ) -> Result<PlaneReference, ToolError> {
     match choice {
         PlaneChoice::Principal(name) => Ok(PlaneReference::Principal(principal_plane(*name))),
+
         PlaneChoice::Datum(named) => {
             datum(document, &named.datum, DatumKind::Plane, "plane").map(PlaneReference::Datum)
         }
+
         PlaneChoice::Face(on) => on_face(document, evaluation, on).map(|placed| placed.reference),
         PlaneChoice::Frame(on) => Ok(PlaneReference::Frame {
             frame: frame(document, &on.frame)?,
@@ -345,9 +347,11 @@ pub fn axis(
     let index = document.bar_index();
     match choice {
         AxisChoice::Principal(name) => Ok(AxisReference::Principal(name.principal())),
+
         AxisChoice::Datum(named) => {
             datum(document, &named.datum, DatumKind::Axis, "axis").map(AxisReference::Datum)
         }
+
         AxisChoice::Edge(on) => {
             let body = references::body(document, evaluation, &on.body)?;
             let (_, found, shown) = edge(document, evaluation, body, &on.edge)?;
@@ -362,6 +366,7 @@ pub fn axis(
             let there = reference.resolve(state).map_err(|_| no_axis())?;
             Ok(AxisReference::capture_edge(body, state, there).ok_or_else(no_axis)?)
         }
+
         AxisChoice::Face(on) => {
             let body = references::body(document, evaluation, &on.body)?;
             let (_, found, shown) = references::face(document, evaluation, body, &on.face)?;
@@ -376,6 +381,7 @@ pub fn axis(
             let there = reference.resolve(state).map_err(|_| no_axis())?;
             Ok(AxisReference::capture_face(body, state, there).ok_or_else(no_axis)?)
         }
+
         AxisChoice::Sketch(line) => {
             let (feature, sketch) = references::sketch(document, &line.sketch)?;
 
@@ -392,6 +398,7 @@ pub fn axis(
                 entity,
             })
         }
+
         AxisChoice::Frame(on) => Ok(AxisReference::Frame {
             frame: frame(document, &on.frame)?,
             axis: on.axis.principal(),
@@ -531,6 +538,7 @@ pub fn point(
             (feature, _) => Ok(PointReference::Datum(feature)),
         },
         PointChoice::Corner(on) => corner(document, evaluation, on),
+
         PointChoice::Edge(on) => {
             let (at, edge) = edge_at_bar(document, evaluation, on)?;
             PointReference::capture_centre(at.body, at.state, edge).ok_or_else(|| {
@@ -540,6 +548,7 @@ pub fn point(
                 .into()
             })
         }
+
         PointChoice::Face(on) => {
             let (at, face) = face_at_bar(document, evaluation, on)?;
             let no_centre = || PlaceError::NoCentre {
@@ -550,6 +559,7 @@ pub fn point(
             PointReference::capture_surface_centre(at.body, at.state, there)
                 .ok_or_else(|| no_centre().into())
         }
+
         PointChoice::Sketch(on) => {
             let (feature, sketch) = references::sketch(document, &on.sketch)?;
 
@@ -562,6 +572,7 @@ pub fn point(
                 }
                 .into());
             }
+
             before_the_bar(document, feature.id(), &feature.name)?;
             Ok(PointReference::Sketch {
                 sketch: feature.id(),

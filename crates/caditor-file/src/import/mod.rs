@@ -102,9 +102,11 @@ impl DrawingCurve {
         match self {
             Self::Point(_) | Self::Circle { .. } => None,
             Self::Line { start, end } | Self::Arc { start, end, .. } => Some((*start, *end)),
+
             Self::Spline { control_points } => {
                 Some((*control_points.first()?, *control_points.last()?))
             }
+
             Self::FitSpline {
                 fit_points,
                 closed: false,
@@ -122,6 +124,7 @@ impl DrawingCurve {
                 *center - Point2::splat(*radius),
                 *center + Point2::splat(*radius),
             ],
+
             Self::Arc { center, start, end } => {
                 let radius = start.distance(*center);
                 vec![
@@ -130,13 +133,16 @@ impl DrawingCurve {
                     *end,
                 ]
             }
+
             Self::Spline { control_points } => control_points.clone(),
+
             Self::FitSpline { fit_points, closed } => {
                 SplineKind::fit(*closed).curve(fit_points).map_or_else(
                     || fit_points.clone(),
                     |curve| curve.control_points().to_vec(),
                 )
             }
+
             Self::Ellipse {
                 center,
                 major,

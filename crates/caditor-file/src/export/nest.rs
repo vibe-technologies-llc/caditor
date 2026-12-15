@@ -67,6 +67,7 @@ pub(super) fn nest(
         if cancel.is_cancelled() {
             return Err(ExportError::Cancelled);
         }
+
         masks.push(orientations(item, nesting.turns(), cell, margin));
     }
 
@@ -107,6 +108,7 @@ pub(super) fn nest(
                 (spot.y, spot.x, spot.y + mask.height())
                     < (chosen.y, chosen.x, chosen.y + chosen_mask.height())
             });
+
             if better {
                 best = Some((spot, mask));
             }
@@ -114,6 +116,7 @@ pub(super) fn nest(
 
         let placed = match best {
             Some(found) => Some(found),
+
             None => {
                 too_wide += 1;
                 choices
@@ -127,6 +130,7 @@ pub(super) fn nest(
         };
 
         sheet.occupy(mask, spot);
+
         if let Some(motion) = motions.get_mut(index) {
             let corner = Vector2::new(spot.x as f64, spot.y as f64) * cell;
 
@@ -174,9 +178,11 @@ fn orientations(item: &Item<'_>, turns: bool, cell: f64, margin: i64) -> Vec<Mas
             })
             .min_by(|first, second| first.1.total_cmp(&second.1))
             .map_or(0, |(step, _)| step % STEPS_PER_QUARTER);
+
         for start in [0, boxed] {
             for quarter in 0..4 {
                 let step = start + quarter * STEPS_PER_QUARTER;
+
                 if !steps.contains(&step) {
                     steps.push(step);
                 }
@@ -262,12 +268,14 @@ fn raster(lines: &[Vec<Point2>], low: Point2, cell: f64, height: usize) -> Vec<V
 
         if let [point] = points.as_slice() {
             let row = point.y.floor().clamp(0.0, last_row) as usize;
+
             if let Some(runs) = covered.get_mut(row) {
                 let column = point.x.floor() as i64;
 
                 runs.push((column, column + 1));
             }
         }
+
         for pair in points.windows(2) {
             let &[from, to] = pair else {
                 continue;
@@ -282,6 +290,7 @@ fn raster(lines: &[Vec<Point2>], low: Point2, cell: f64, height: usize) -> Vec<V
         .zip(crossings)
         .map(|(mut runs, mut crossings)| {
             crossings.sort_by(f64::total_cmp);
+
             for [enter, leave] in crossings.as_chunks::<2>().0 {
                 runs.push((enter.floor() as i64, leave.floor() as i64 + 1));
             }
@@ -294,6 +303,7 @@ fn cover(covered: &mut [Vec<Run>], from: Vector2, to: Vector2, last_row: f64) {
     let first = from.y.min(to.y).floor().clamp(0.0, last_row) as usize;
     let last = from.y.max(to.y).floor().clamp(0.0, last_row) as usize;
     let rise = to.y - from.y;
+
     for row in first..=last {
         let (bottom, top) = (row as f64, row as f64 + 1.0);
 
@@ -307,6 +317,7 @@ fn cover(covered: &mut [Vec<Run>], from: Vector2, to: Vector2, last_row: f64) {
         let x = |t: f64| from.x + (to.x - from.x) * t;
 
         let (left, right) = (x(start).min(x(end)), x(start).max(x(end)));
+
         if let Some(runs) = covered.get_mut(row) {
             runs.push((left.floor() as i64, right.floor() as i64 + 1));
         }
@@ -321,9 +332,11 @@ fn cross(crossings: &mut [Vec<f64>], from: Vector2, to: Vector2, last_row: f64) 
     };
     let first = (lower.y - 0.5).ceil().clamp(0.0, last_row + 1.0) as usize;
     let last = (upper.y - 0.5).ceil().clamp(0.0, last_row + 1.0) as usize;
+
     for row in first..last {
         let middle = row as f64 + 0.5;
         let x = lower.x + (upper.x - lower.x) * (middle - lower.y) / (upper.y - lower.y);
+
         if let Some(row) = crossings.get_mut(row) {
             row.push(x);
         }
@@ -427,6 +440,7 @@ impl Sheet {
                 None => break,
             }
         }
+
         for (index, runs) in mask.grown.iter().enumerate() {
             let row = first_row + i64::try_from(index).ok()?;
             let Ok(row) = usize::try_from(row) else {
@@ -435,12 +449,14 @@ impl Sheet {
             let Some(taken) = self.rows.get(row) else {
                 break;
             };
+
             for (start, end) in taken {
                 for (from, to) in runs {
                     blocked.push((start - to + 1, end - from));
                 }
             }
         }
+
         blocked.sort_unstable();
 
         let mut x = 0;
@@ -449,6 +465,7 @@ impl Sheet {
             if *start > x {
                 break;
             }
+
             x = x.max(*end);
         }
         (x <= last_x).then_some(x)
@@ -475,6 +492,7 @@ impl Sheet {
             if self.rows.len() <= row {
                 self.rows.resize(row + 1, Vec::new());
             }
+
             if let Some(taken) = self.rows.get_mut(row) {
                 taken.extend(
                     runs.iter()
@@ -487,6 +505,7 @@ impl Sheet {
                 if self.widest.len() <= row {
                     self.widest.resize(row + 1, self.right - self.left);
                 }
+
                 if let Some(slot) = self.widest.get_mut(row) {
                     *slot = widest;
                 }

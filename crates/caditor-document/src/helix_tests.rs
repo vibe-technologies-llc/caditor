@@ -591,6 +591,7 @@ fn a_table_sizes_the_helix_by_its_height_and_by_its_turns() {
     let evaluation = evaluate(&document);
 
     assert_eq!(evaluation.failed_count(), 0);
+
     for feature in [first, second] {
         let result = evaluation.feature(feature).unwrap().result.clone().unwrap();
         let end = result.helix().unwrap().end().unwrap();

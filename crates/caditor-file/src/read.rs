@@ -27,6 +27,7 @@ pub(crate) fn read_open(file: &File) -> io::Result<Vec<u8>> {
     let metadata = file.metadata()?;
 
     ensure_regular(&metadata)?;
+
     if metadata.len() > MAX_FILE_SIZE {
         return Err(too_large());
     }
@@ -39,6 +40,7 @@ pub(crate) fn read_open(file: &File) -> io::Result<Vec<u8>> {
         .map_err(|_| io::Error::from(io::ErrorKind::OutOfMemory))?;
     file.take(MAX_FILE_SIZE.saturating_add(1))
         .read_to_end(&mut bytes)?;
+
     if u64::try_from(bytes.len()).map_or(true, |length| length > MAX_FILE_SIZE) {
         return Err(too_large());
     }

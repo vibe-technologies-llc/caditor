@@ -571,6 +571,7 @@ fn read_previous(path: &Path) -> Result<Option<Previous>, SaveError> {
     match Previous::open(path) {
         Ok(previous) => Ok(Some(previous)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+
         Err(error) => {
             log::warn!(
                 "could not read the earlier versions in {}: {error}",
@@ -620,10 +621,13 @@ fn write_sharing(
         write_range(file, bytes, position, range.at)?;
         position = range.at + range.length;
     }
+
     write_range(file, bytes, position, bytes.len())?;
     file.set_len(bytes.len() as u64)?;
+
     if source.changed_since_read() {
         log::warn!("the previous file changed while saving, so its versions are written again");
+
         for range in cloned {
             write_range(file, bytes, range.at, range.at + range.length)?;
         }
@@ -738,6 +742,7 @@ fn replace_checked_with(
 
         return Err(error);
     }
+
     (moves.replace)(&temporary, &target)
         .or_else(|error| after_failed_replace(&temporary, &target, error, moves.rescue))?;
 
@@ -747,6 +752,7 @@ fn replace_checked_with(
             target.display()
         );
     }
+
     remove_orphaned_temporaries(&target);
     Ok(())
 }
@@ -762,7 +768,9 @@ fn after_failed_replace(
             let _ = fs::remove_file(temporary);
             Err(error)
         }
+
         Err(_) if fs::symlink_metadata(temporary).is_err() => Err(error),
+
         Err(state) => {
             log::warn!(
                 "{} is not there after a failed replace ({error}), so the saved copy is put in \
@@ -792,6 +800,7 @@ fn after_failed_replace(
 fn keep_under_kept_name(temporary: &Path, target: &Path) -> PathBuf {
     match move_aside(temporary, &marked_siblings(target, KEPT_MARKER)) {
         Ok(Some(kept)) => kept,
+
         Ok(None) => {
             log::warn!(
                 "every name for keeping {} is taken, so it keeps its own",
@@ -799,6 +808,7 @@ fn keep_under_kept_name(temporary: &Path, target: &Path) -> PathBuf {
             );
             temporary.to_path_buf()
         }
+
         Err(error) => {
             log::warn!(
                 "could not give {} a name of its own: {error}",
@@ -820,7 +830,9 @@ fn move_aside(temporary: &Path, candidates: &[PathBuf]) -> io::Result<Option<Pat
             }
             Ok(Some(kept))
         }
+
         Ok(None) => Ok(None),
+
         Err(error) => {
             log::warn!("could not rename {}: {error}", temporary.display());
 
@@ -840,21 +852,25 @@ fn put_in_place(temporary: &Path, target: &Path) -> io::Result<()> {
     loop {
         match fs::rename(temporary, target) {
             Ok(()) => return Ok(()),
+
             Err(_) if attempt < RENAME_ATTEMPTS => {
                 attempt += 1;
                 thread::sleep(RENAME_PAUSE);
             }
+
             Err(error) => {
                 log::warn!("could not rename {}: {error}", temporary.display());
                 break;
             }
         }
     }
+
     match fs::hard_link(temporary, target) {
         Ok(()) => {
             remove_placed(temporary);
             return Ok(());
         }
+
         Err(error) => log::warn!("could not link {}: {error}", temporary.display()),
     }
     copy_into_place(temporary, target)
@@ -871,6 +887,7 @@ fn copy_into_place(temporary: &Path, target: &Path) -> io::Result<()> {
     if copied.is_err() {
         let _ = fs::remove_file(target);
     }
+
     copied?;
     remove_placed(temporary);
     Ok(())
@@ -896,6 +913,7 @@ fn ensure_replaceable(target: &Path) -> io::Result<()> {
                 Err(io::Error::new(io::ErrorKind::PermissionDenied, ReadOnly))
             }
         }
+
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(error),
     }
@@ -985,6 +1003,7 @@ fn remove_orphans_in(dir: &Path, prefix: Option<&[u8]>) {
         return;
     };
     let ours = std::process::id();
+
     for entry in entries.filter_map(Result::ok) {
         let file_name = entry.file_name();
         let name = file_name.as_encoded_bytes();
@@ -992,6 +1011,7 @@ fn remove_orphans_in(dir: &Path, prefix: Option<&[u8]>) {
 
         let orphaned = named_as_wanted
             && temporary_tag(name).is_some_and(|tag| host.orphaned(tag, ours, os::process_running));
+
         if orphaned {
             let orphan = entry.path();
             match fs::remove_file(&orphan) {
@@ -1066,15 +1086,18 @@ fn write_and_sync(
                 .open(temporary)?;
 
             os::take_ownership_and_attributes(&file, target, &existing);
+
             if privacy == Privacy::AsTheTargetWas {
                 file.set_permissions(existing.permissions())?;
             }
             file
         }
+
         Err(_) => {
             let mut options = OpenOptions::new();
 
             options.read(true).write(true).create_new(true);
+
             if privacy == Privacy::OwnerOnly {
                 os::private(&mut options);
             }
@@ -1167,6 +1190,7 @@ fn marked_siblings(path: &Path, marker: &str) -> Vec<PathBuf> {
                 1 => format!(".{marker}"),
                 _ => format!(".{marker}-{attempt}"),
             });
+
             if let Some(extension) = &extension {
                 name.push(".");
                 name.push(extension);
@@ -1198,7 +1222,9 @@ pub(crate) fn keep_copy(source: &Path, candidates: Vec<PathBuf>) -> io::Result<O
                 sync_parent(candidate)?;
                 return Ok(Some(candidate.clone()));
             }
+
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+
             Err(error) => {
                 log::debug!("could not link {}: {error}", candidate.display());
                 return keep_by_copying(source, candidates.get(index..).unwrap_or_default());
@@ -1242,13 +1268,16 @@ fn rename_to_first_free(source: &Path, candidates: &[PathBuf]) -> io::Result<Opt
         match File::create_new(candidate) {
             Ok(placeholder) => {
                 drop(placeholder);
+
                 if let Err(error) = fs::rename(source, candidate) {
                     let _ = fs::remove_file(candidate);
 
                     return Err(error);
                 }
+
                 return Ok(Some(candidate.clone()));
             }
+
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             Err(error) => return Err(error),
         }

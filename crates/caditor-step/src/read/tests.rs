@@ -52,6 +52,7 @@ fn assert_same_shape(name: &str, original: &caditor_kernel::Solid, read: &cadito
         (before - after).abs() < 1e-5 * before,
         "{name}: {before} vs {after}"
     );
+
     for (index, face) in mesh.faces().iter().enumerate() {
         let surface = surfaces[index];
         let corners: std::collections::BTreeSet<u32> = mesh.triangles()[face.triangles.clone()]
@@ -59,6 +60,7 @@ fn assert_same_shape(name: &str, original: &caditor_kernel::Solid, read: &cadito
             .flat_map(|triangle| mesh.triangle_positions(*triangle).unwrap())
             .collect();
         let mut hint = None;
+
         for corner in corners {
             let point = mesh.position(corner).unwrap();
             let gap_from = |foot| surface.point_at(foot).distance(point);
@@ -224,6 +226,7 @@ fn files_from_opencascade_import_with_their_volumes() {
 
     assert_volume(&pair.solids[0].solid, 1000.0);
     assert_volume(&pair.solids[1].solid, std::f64::consts::PI * 9.0 * 10.0);
+
     for model in [&tee, &loft, &sphere, &cavity, &torus, &pair] {
         assert!(model.notes.is_empty(), "{:?}", model.notes);
     }
@@ -313,8 +316,10 @@ fn screws_and_a_bed(screws: usize) -> String {
                 Some(index) => out.push_str(&format!("#{}", 1_000_000 + copy * 5 + index)),
                 None => out.push_str(reference),
             }
+
             rest = &rest[digits..];
         }
+
         out.push_str(rest);
         out
     };
@@ -401,6 +406,7 @@ fn assembly_parts_placed_by_scaling_or_mirroring_operators_are_scaled_or_mirrore
     for model in [&doubled, &mirrored] {
         assert!(model.notes.is_empty(), "{:?}", model.notes);
         assert_eq!(model.solids.len(), 2);
+
         for solid in &model.solids {
             assert_eq!(solid.solid.validate(), Ok(()), "{}", solid.name);
         }
@@ -602,6 +608,7 @@ fn bezier_and_uniform_curves_and_surfaces_are_read_with_the_standard_knots() {
 
         assert!(joint.distance(point(3)) < 1e-12, "#{id}: {joint}");
     }
+
     for id in [21, 22] {
         assert!(matches!(geometry.curve(id), Ok(Curve::BSpline(_))), "#{id}");
     }
@@ -995,6 +1002,7 @@ fn spindle_tori_are_read_as_the_apple_or_the_lemon() {
     let lemon = sample(&spindle(major, minor, false));
 
     assert_volume(&lemon.solids[0].solid, 2.0 * PI * segment * (reach - major));
+
     for (name, model) in [("apple", &apple), ("lemon", &lemon)] {
         let solid = &model.solids[0].solid;
         let read = round_trip(name, solid);
@@ -1088,6 +1096,7 @@ fn offset_of(
                 assert!(basis.ends_with(&format!(",{});", radii.0)), "{basis}");
                 line.replace(&format!(",{});", radii.0), &format!(",{});", radii.1))
             }
+
             None => line.to_owned(),
         })
         .collect::<Vec<_>>()
@@ -1894,6 +1903,7 @@ fn renumbered(text: &str, by: u64) -> String {
         out.push_str(&(number.parse::<u64>().unwrap() + by).to_string());
         rest = tail;
     }
+
     out.push_str(rest);
     out
 }
@@ -1970,6 +1980,7 @@ fn a_curved_face_off_its_neighbour_is_continued_to_meet_it_with_a_note_beyond_th
         "{:?}",
         beyond.notes
     );
+
     for model in [&within, &beyond] {
         assert_eq!(model.solids.len(), 1);
 
@@ -2222,6 +2233,7 @@ fn a_body_whose_faces_all_share_one_colour_takes_it_and_mixed_faces_the_most_sha
         extra.push_str("#900015=SURFACE_SIDE_STYLE('',(#900014));\n");
         extra.push_str("#900016=SURFACE_STYLE_USAGE(.BOTH.,#900015);\n");
         extra.push_str("#900017=PRESENTATION_STYLE_ASSIGNMENT((#900016));\n");
+
         for (index, face) in faces.iter().enumerate() {
             let assignment = colours
                 .get(index % colours.len())
@@ -2306,8 +2318,10 @@ fn styled_faces(
 
         extra.push_str(&format!("#900030=STYLED_ITEM('',({style}),{solid});\n"));
     }
+
     for (index, face) in faces.iter().enumerate() {
         let style = if *face == top { Some(top_style) } else { rest };
+
         if let Some(style) = style {
             extra.push_str(&format!(
                 "#{}=STYLED_ITEM('',({style}),{face});\n",
@@ -2710,6 +2724,7 @@ fn thousands_of_fins_folded_around_a_loop_are_all_left_out() {
         outward.push(format!("#{}", edge + 1));
         back.push(format!("#{}", edge + 2));
     }
+
     back.reverse();
     fin.push_str("ENDSEC;\nEND-ISO-10303-21;");
 
@@ -3584,6 +3599,7 @@ fn polyhedron(
             let key = (*from.min(&to), *from.max(&to));
             let edge = match edges.get(&key) {
                 Some(edge) => *edge,
+
                 None => {
                     let curve = curve_of(key, &mut entities).unwrap_or_else(|| {
                         let (start, end) = (corner(key.0), corner(key.1));
@@ -4022,10 +4038,12 @@ fn vertices_sliding_past_each_other_along_a_near_tangency_keep_their_order_and_i
             };
             match face {
                 2 => Some(flat(entities, -1.0)),
+
                 3 => {
                     let placement = frame(entities, Point3::ZERO, Vector3::Z, Vector3::X);
                     Some(entities.add(format!("CYLINDRICAL_SURFACE('',#{placement},1.0)")))
                 }
+
                 4 => Some(flat(entities, 1.0)),
                 _ => None,
             }
@@ -4174,6 +4192,7 @@ fn every_file_of_a_corpus_is_read_and_reported() {
     paths.sort();
 
     let only = std::env::var("STEP_CORPUS_ONLY").unwrap_or_default();
+
     for path in paths {
         if !path.to_string_lossy().contains(&only) {
             continue;
@@ -4205,11 +4224,14 @@ fn every_file_of_a_corpus_is_read_and_reported() {
                         .map(|volume| (volume * 1e4).round() / 1e4)
                         .collect::<Vec<_>>()
                 );
+
                 for note in &model.notes {
                     println!("    note: {note}");
                 }
+
                 if std::env::var_os("STEP_CORPUS_BODIES").is_some() {
                     let mut seen = std::collections::BTreeSet::new();
+
                     for copy in &model.copies {
                         if seen.insert(std::sync::Arc::as_ptr(&copy.solid) as usize) {
                             println!(
@@ -4222,6 +4244,7 @@ fn every_file_of_a_corpus_is_read_and_reported() {
                     }
                 }
             }
+
             Err(error) => println!("ERR {} {:.2}s: {error}", path.display(), elapsed),
         }
     }
@@ -4323,6 +4346,7 @@ fn a_cylinder_just_off_the_cylinder_it_is_tangent_to_is_moved_onto_it_and_import
             caditor_kernel::Surface::Cylinder(cylinder) if cylinder.radius() < 3.0 => {
                 Some(*cylinder)
             }
+
             _ => None,
         })
         .unwrap();

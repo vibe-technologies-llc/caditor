@@ -140,8 +140,10 @@ fn relative_row(ui: &mut Ui, model: &Model, relative_to: &mut Option<FeatureId>)
                     if world.clicked() {
                         *relative_to = None;
                     }
+
                     for frame in frames {
                         let chosen = *relative_to == Some(frame);
+
                         if widgets::menu_option(ui, chosen, &name(frame)).clicked() {
                             *relative_to = Some(frame);
                         }
@@ -501,6 +503,7 @@ fn mass_card(
         Some(Ok(density)) => {
             inertia_rows(&properties.second_moment, density, unit, approximate).to_vec()
         }
+
         None | Some(Err(_)) => Vec::new(),
     };
     let notes = problem
@@ -600,6 +603,7 @@ fn total_card(
 
         for ((mass, _), density) in parts.iter().zip(densities) {
             let about = mass.properties.second_moment_about(centroid);
+
             for (row, part_row) in second.iter_mut().zip(about) {
                 for (entry, part) in row.iter_mut().zip(part_row) {
                     *entry += part * density;
@@ -925,6 +929,7 @@ pub fn show(
             ui.ctx().copy_text(text);
             copied = Some(everything.len());
         }
+
         if measuring && !context.selection.is_empty() {
             widgets::progress(MEASURING).show(ui);
         }
@@ -932,10 +937,12 @@ pub fn show(
 
     let panel = widgets::side_panel_parts(ui, room, PANEL, &HEADER, header_actions, |ui| {
         relative_row(ui, context.model, &mut relative_to);
+
         if let Err(problem) = &relative {
             widgets::callout(ui, Tone::Warning, |ui| ui.label(problem.to_string()));
             ui.add_space(SPACE_M);
         }
+
         widgets::panel_scroll(ui, PANEL.id, |ui| {
             if context.selection.is_empty() {
                 widgets::callout(ui, Tone::Info, |ui| ui.label(EMPTY_HINT));
@@ -947,6 +954,7 @@ pub fn show(
                     if !live {
                         ui.multiply_opacity(STALE_OPACITY);
                     }
+
                     chosen = readings(ui, readout, cards, frame, live);
                 });
             }
@@ -960,15 +968,19 @@ pub fn show(
     });
 
     tool.relative_to = relative_to;
+
     if let Some(count) = copied {
         actions.push(Action::Inform(Notice::success(copied_cards(count))));
     }
+
     if let Some(work) = mass_commands(&masses, commands).or(mass_work) {
         steer_masses(context, &masses, work);
     }
+
     if panel.closed {
         tool.toggle();
     }
+
     if let Some(choice) = chosen {
         perform(ui, context.model, state, actions, choice);
     }
@@ -989,6 +1001,7 @@ fn perform(
                 label.to_lowercase()
             ))));
         }
+
         RowChoice::Parameter { label, value } => {
             let Some(expression) = parameter_expression(value, model.units()) else {
                 return;
@@ -1008,6 +1021,7 @@ fn perform(
                 label.to_lowercase()
             ))));
         }
+
         RowChoice::Keep {
             label,
             value,
@@ -1034,6 +1048,7 @@ fn perform(
                         kept.name
                     ))));
                 }
+
                 Err(error) => actions.push(Action::Inform(Notice::warning(error.to_string()))),
             }
         }
@@ -1045,9 +1060,11 @@ fn parameter_expression(value: Value, units: Units) -> Option<caditor_expression
         Value::Length(millimetres) => Some(units.measured(millimetres)),
         Value::Angle(radians) => Some(units.angle.measured(radians.to_degrees())),
         Value::Area(square_millimetres) => Some(units.measured_area_expression(square_millimetres)),
+
         Value::Volume(cubic_millimetres) => {
             Some(units.measured_volume_expression(cubic_millimetres))
         }
+
         Value::Mass(grams) => Some(caditor_expression::Expression::number(
             (grams * MILLIGRAMS_PER_GRAM).round() / MILLIGRAMS_PER_GRAM,
         )),
@@ -1140,12 +1157,14 @@ fn mass_section(ui: &mut Ui, masses: &Masses, live: bool) -> (Option<RowChoice>,
             {
                 work = Some(MassWork::Stop);
             }
+
             if masses.stopped > 0 {
                 widgets::callout(ui, Tone::Info, |ui| {
                     ui.add(
                         Label::new(stopped_masses_text(masses.stopped))
                             .wrap_mode(TextWrapMode::Wrap),
                     );
+
                     if ui
                         .add(widgets::button(WORK_OUT_MASSES))
                         .on_hover_text(WORK_OUT_MASSES_HOVER)
@@ -1156,21 +1175,26 @@ fn mass_section(ui: &mut Ui, masses: &Masses, live: bool) -> (Option<RowChoice>,
                 });
                 ui.add_space(SPACE_S);
             }
+
             if let Some((tone, note)) = &masses.total_note {
                 widgets::callout(ui, *tone, |ui| ui.label(note));
                 ui.add_space(SPACE_S);
             }
+
             if masses.cards.is_empty() {
                 ui.label(widgets::muted("There are no bodies yet.", ui));
             }
+
             ui.scope(|ui| {
                 if !live {
                     ui.multiply_opacity(STALE_OPACITY);
                 }
+
                 if let Some(total) = &masses.total {
                     chosen = card_with_menus(ui, ("mass-total", 0), total, &[], live);
                     ui.add_space(SPACE_S);
                 }
+
                 for (index, card) in masses.cards.iter().enumerate() {
                     let offers = masses.offers.get(index).map_or(&[][..], Vec::as_slice);
 
@@ -1181,6 +1205,7 @@ fn mass_section(ui: &mut Ui, masses: &Masses, live: bool) -> (Option<RowChoice>,
             });
 
             let unlisted = masses.bodies.saturating_sub(masses.cards.len());
+
             if unlisted > 0 {
                 ui.label(widgets::muted(
                     format!("{unlisted} more not listed. Select bodies to see theirs."),
@@ -1226,6 +1251,7 @@ fn card_rows(
                 .wrap_mode(TextWrapMode::Wrap)
                 .selectable(false),
         );
+
         if !card.rows.is_empty() {
             widgets::properties(ui, id, |ui| {
                 for (index, row) in card.rows.iter().enumerate() {
@@ -1236,6 +1262,7 @@ fn card_rows(
             });
         }
     });
+
     for (tone, note) in &card.notes {
         widgets::callout(ui, *tone, |ui| ui.label(note));
     }
@@ -1283,6 +1310,7 @@ fn kept_value(value: Value, keepable: Keepable) -> Option<Value> {
         (Keepable::Position { axis, .. }, Value::Position(point)) => {
             Some(Value::Length(point.dot(axis.direction())))
         }
+
         (Keepable::Position { .. }, _) => None,
         (_, value) => parameterisable(value).then_some(value),
     }
@@ -1299,6 +1327,7 @@ fn row_menu(ui: &mut Ui, row: &Row, offer: &RowOffer) -> Option<RowChoice> {
         });
         ui.close();
     }
+
     if let Some(value) = value.filter(|value| parameterisable(*value))
         && widgets::menu_item(ui, icons::PARAMETERS, NEW_PARAMETER, None).clicked()
     {
@@ -1318,6 +1347,7 @@ fn row_menu(ui: &mut Ui, row: &Row, offer: &RowOffer) -> Option<RowChoice> {
         else {
             continue;
         };
+
         if widgets::menu_item(ui, icons::MEASURE, &keepable.menu_label(), None)
             .on_hover_text(KEEP_HOVER)
             .clicked()

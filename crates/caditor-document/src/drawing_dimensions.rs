@@ -137,11 +137,13 @@ impl SeenEdge {
     pub fn round(&self) -> Option<(Point2, f64)> {
         match &self.curve {
             Curve2::Circle(circle) => Some((circle.center(), circle.radius())),
+
             Curve2::Ellipse(ellipse) => {
                 let (major, minor) = (ellipse.major_radius(), ellipse.minor_radius());
                 ((major - minor).abs() <= ROUND_SHARE * major)
                     .then(|| (ellipse.center(), 0.5 * (major + minor)))
             }
+
             _ => None,
         }
     }
@@ -222,12 +224,14 @@ pub fn seen_edge(lines: &ViewLines, name: EdgeName) -> Result<SeenEdge, Annotati
         let (start, end) = (piece.range.start(), piece.range.end());
         match &mut found {
             None => found = Some((solid, edge, &piece.curve, start, end)),
+
             Some((kept_solid, kept_edge, _, low, high))
                 if *kept_solid == solid && *kept_edge == edge =>
             {
                 *low = low.min(start);
                 *high = high.max(end);
             }
+
             Some(_) => return Err(AnnotationProblem::EdgeAmbiguous),
         }
     }
@@ -342,6 +346,7 @@ impl DimensionGeometry {
     pub fn value(&self) -> f64 {
         match *self {
             Self::Linear { value, .. } => value,
+
             Self::Radial {
                 radius, diameter, ..
             } => {
@@ -351,6 +356,7 @@ impl DimensionGeometry {
                     radius
                 }
             }
+
             Self::Angle { sweep, .. } => sweep.to_degrees(),
         }
     }
@@ -489,11 +495,13 @@ pub fn dimension_geometry(
                 value,
             })
         }
+
         DimensionMeasure::Parallel { first, second } => parallel(
             straight_of(&seen_edge(lines, first)?)?,
             straight_of(&seen_edge(lines, second)?)?,
             place,
         ),
+
         DimensionMeasure::Radius(edge) | DimensionMeasure::Diameter(edge) => {
             let seen = seen_edge(lines, edge)?;
             let (centre, radius) = seen.round().ok_or(AnnotationProblem::NotRound)?;
@@ -504,6 +512,7 @@ pub fn dimension_geometry(
                 arc: seen.seen_arc(centre),
             })
         }
+
         DimensionMeasure::Angle { first, second } => angle(
             straight_of(&seen_edge(lines, first)?)?,
             straight_of(&seen_edge(lines, second)?)?,
@@ -693,6 +702,7 @@ pub fn dimension_from_picks(
     if first.view != second.view {
         return Err(DimensionRefusal::DifferentViews);
     }
+
     if !is_measured_view(drawing, first.view) {
         return Err(DimensionRefusal::Isometric);
     }
@@ -894,6 +904,7 @@ fn mark_distance(mark: &SheetMark, point: Point2) -> f64 {
     match *mark {
         SheetMark::Line(from, to) => segment_distance(from, to, point),
         SheetMark::Circle { center, radius } => ((point - center).length() - radius).abs(),
+
         SheetMark::Arc {
             center,
             radius,
@@ -918,12 +929,14 @@ fn mark_distance(mark: &SheetMark, point: Point2) -> f64 {
 fn mark_points(mark: &SheetMark) -> Vec<Point2> {
     match *mark {
         SheetMark::Line(from, to) => vec![from, to],
+
         SheetMark::Circle { center, radius } => {
             vec![
                 center - Vector2::splat(radius),
                 center + Vector2::splat(radius),
             ]
         }
+
         SheetMark::Arc {
             center,
             radius,
@@ -967,10 +980,13 @@ fn affixes(measure: &DimensionMeasure) -> (String, String) {
         DimensionMeasure::Linear { .. } | DimensionMeasure::Parallel { .. } => {
             (String::new(), String::new())
         }
+
         DimensionMeasure::Radius(_) => (RADIUS_PREFIX.to_string(), String::new()),
+
         DimensionMeasure::Diameter(_) | DimensionMeasure::CylinderDiameter(_) => {
             (DIAMETER_SIGN.to_string(), String::new())
         }
+
         DimensionMeasure::Angle { .. } => (String::new(), DEGREE_SIGN.to_string()),
     }
 }
@@ -1027,6 +1043,7 @@ pub fn value_lines(
             upper: deviation_text(upper, &suffix),
             lower: deviation_text(lower, &suffix),
         },
+
         Some(DimensionTolerance::Limits { upper, lower }) => {
             let places = usize::from(decimals).max(DEVIATION_DECIMALS);
             ValueLines::Limits {
@@ -1034,6 +1051,7 @@ pub fn value_lines(
                 lower: written(value + lower, places),
             }
         }
+
         Some(DimensionTolerance::Fit { fit, deviations }) => {
             let main = format!("{main} {}", fit.code());
 
@@ -1054,12 +1072,14 @@ impl ValueLines {
         let height = DIMENSION_TEXT_HEIGHT;
         match self {
             Self::One(main) => text_width(main, height),
+
             Self::Stacked { main, upper, lower } => {
                 text_width(main, height)
                     + STACK_GAP
                     + text_width(upper, DEVIATION_TEXT_HEIGHT)
                         .max(text_width(lower, DEVIATION_TEXT_HEIGHT))
             }
+
             Self::Limits { upper, lower } => {
                 text_width(upper, height).max(text_width(lower, height))
             }
@@ -1073,6 +1093,7 @@ impl ValueLines {
 
         match self {
             Self::One(main) => vec![dimension_text(at, angle, main.clone())],
+
             Self::Stacked { main, upper, lower } => {
                 let main_width = text_width(main, height);
                 let left = at - along * (self.width() / 2.0);
@@ -1098,6 +1119,7 @@ impl ValueLines {
                     stacked(lower, lower_middle),
                 ]
             }
+
             Self::Limits { upper, lower } => vec![
                 dimension_text(at + up * (height + STACK_GAP), angle, upper.clone()),
                 dimension_text(at, angle, lower.clone()),
@@ -1393,6 +1415,7 @@ fn on_sheet_of(placed: &PlacedView, geometry: DimensionGeometry) -> DimensionGeo
             diameter,
             arc,
         },
+
         DimensionGeometry::Angle {
             vertex,
             first,
@@ -1546,6 +1569,7 @@ pub fn dimension_problem(
     if !drawing.has_view(dimension.view) {
         return Some(Err(AnnotationProblem::ViewGone));
     }
+
     if !is_measured_view(drawing, dimension.view) {
         return Some(Err(AnnotationProblem::Isometric));
     }
@@ -1603,6 +1627,7 @@ impl<'a> MeasuredDimension<'a> {
                     .map(|laid| laid.arrows)
                     .unwrap_or_default()
             }
+
             Ok(_) | Err(_) => Vec::new(),
         }
     }
@@ -1634,6 +1659,7 @@ fn sheet_dimension(
             },
             dodge,
         },
+
         Err(problem) => {
             let laid = broken_dimension(dimension, placed, problem);
             LaidDimension {
@@ -1702,11 +1728,13 @@ fn sheet_note(note: &DrawingNote, plan: &SheetPlan, lines: &DrawnLines<'_>) -> S
             let elbow = shoulder + Vector2::new(side * LEADER_SHOULDER * height, 0.0);
 
             marks.push(SheetMark::Line(shoulder, elbow));
+
             if let Some(pointing) = (target - elbow).try_normalize() {
                 marks.push(SheetMark::Line(elbow, target));
                 marks.extend(lines_of(arrowhead(target, pointing, height)));
             }
         }
+
         Some(Err(found)) => problem = Some(found),
         None => {}
     }
@@ -1795,12 +1823,15 @@ impl SheetPlan {
                 sheet_dimension(dimension, (&clearance, held.held(id)));
 
             clearance.add_dimension(&laid, lines);
+
             if dimension.arrows_move() {
                 clearance.add_arrows(laid.annotation, laid.marks.get(lines..).unwrap_or_default());
             }
+
             if dodge != Dodge::Kept {
                 chosen.0.insert(id, dodge);
             }
+
             breakable.insert(id, lines);
             laid_dimensions.insert(id, laid);
         }
@@ -1884,6 +1915,7 @@ impl SheetPlan {
                     dimension.place = moved;
                 }
             }
+
             Annotation::Note(id) => {
                 let Some(note) = drawing.note(id) else {
                     return;
@@ -1894,6 +1926,7 @@ impl SheetPlan {
                     note.at = moved;
                 }
             }
+
             Annotation::Callout(id) => {
                 let Some(callout) = drawing.callout(id) else {
                     return;
@@ -1904,6 +1937,7 @@ impl SheetPlan {
                     callout.at = moved;
                 }
             }
+
             Annotation::DimensionSet(id) => {
                 let Some(set) = drawing.dimension_set(id) else {
                     return;
@@ -1918,6 +1952,7 @@ impl SheetPlan {
                     set.place = moved;
                 }
             }
+
             Annotation::Centre(_) => {}
         }
     }

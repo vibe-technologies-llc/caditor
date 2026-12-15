@@ -686,6 +686,7 @@ fn cut_on(document: &mut Document, body: FeatureId, datum: FeatureId) -> Feature
     for curve in section_curves(body, &solid, plane, sketch).unwrap() {
         transaction.add_projection(sketch, curve.source, &curve.outline);
     }
+
     document.apply(transaction.finish()).unwrap();
     sketch
 }

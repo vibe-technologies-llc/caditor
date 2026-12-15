@@ -59,10 +59,12 @@ impl SurfaceCause {
             Self::Gone { face, holder } => {
                 format!("{face}, which it splits along, is no longer part of {holder}.")
             }
+
             Self::Divided { face } => format!(
                 "{face}, which it splits along, was split into parts that no longer lie on one \
                  surface."
             ),
+
             Self::Freeform { face, .. } => {
                 format!("{face} is a freeform surface, which cannot be carried on past its edges.")
             }
@@ -72,9 +74,11 @@ impl SurfaceCause {
     pub(crate) fn remedy(&self) -> String {
         match self {
             Self::Gone { .. } => "Choose another face to split along.".to_owned(),
+
             Self::Divided { .. } => {
                 "Choose one of its parts, or another face to split along.".to_owned()
             }
+
             Self::Freeform { holder, .. } => format!(
                 "Choose a flat, cylindrical, conical, spherical or toroidal face, or split along \
                  the whole body of {holder}."
@@ -176,6 +180,7 @@ pub(crate) fn surface_tool(
                 keep_inside: true,
             });
         }
+
         Surface::Cylinder(cylinder) => {
             let frame = cylinder.frame();
             let along = frame.normal();
@@ -199,6 +204,7 @@ pub(crate) fn surface_tool(
                 .map_err(SurfaceToolError::Sweep)?;
             extrude(&base, profile.regions(), extent, feature).map_err(SurfaceToolError::Sweep)?
         }
+
         Surface::Cone(cone) => {
             let apex = cone.apex();
             let up = cone
@@ -224,6 +230,7 @@ pub(crate) fn surface_tool(
             ];
             revolved(apex, cone.frame().x_axis(), up, &curves, feature)?
         }
+
         Surface::Sphere(sphere) => {
             let radius = sphere.radius();
             let frame = sphere.frame();
@@ -248,6 +255,7 @@ pub(crate) fn surface_tool(
                 feature,
             )?
         }
+
         Surface::Torus(torus) => {
             let frame = torus.frame();
             let curves = [ProfileCurve::circle(
@@ -263,6 +271,7 @@ pub(crate) fn surface_tool(
                 feature,
             )?
         }
+
         _ => return Err(SurfaceToolError::Freeform),
     };
     Ok(SurfaceTool {

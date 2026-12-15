@@ -70,6 +70,7 @@ impl FaceReference {
 
         if let [only] = named.as_slice() {
             let found = neighbour_names(solid, *only);
+
             if self.neighbours.is_empty() || !self.neighbours.is_disjoint(&found) {
                 return Ok(*only);
             }
@@ -95,6 +96,7 @@ impl FaceReference {
     ) -> Result<FaceId, ReferenceError<FaceId>> {
         match named {
             [] => Err(ReferenceError::Missing),
+
             [only] => {
                 let found = neighbour_names(solid, *only);
                 if self.neighbours.is_empty() || !self.neighbours.is_disjoint(&found) {
@@ -103,6 +105,7 @@ impl FaceReference {
                     Err(ReferenceError::Missing)
                 }
             }
+
             many => self.best_by_neighbours(solid, many, 0),
         }
     }
@@ -277,6 +280,7 @@ impl EdgeReference {
         match named {
             [] => Err(ReferenceError::Missing),
             [only] => Ok(*only),
+
             many => {
                 let scored: Vec<(EdgeId, usize)> = many
                     .iter()
@@ -316,6 +320,7 @@ impl EdgeReference {
         if let [only] = candidates {
             return Ok(*only);
         }
+
         if candidates.is_empty() {
             return match fallback {
                 Fallback::Origins => self.resolve_by_origins(naming),
@@ -487,6 +492,7 @@ impl EdgeNaming {
                 },
             );
             naming.by_name.entry(edge.name()).or_default().push(id);
+
             if let Some(sides) = sides {
                 naming
                     .by_faces
@@ -495,6 +501,7 @@ impl EdgeNaming {
                     .push(id);
             }
         }
+
         naming.rank_alike(solid, &vertex_name);
         naming
     }
@@ -527,6 +534,7 @@ impl EdgeNaming {
                 ranked.extend(ranks(solid, &group, vertex_name));
             }
         }
+
         for (id, rank) in ranked {
             if let Some(edge) = self.edges.get_mut(&id) {
                 edge.rank = Some(rank);
@@ -628,6 +636,7 @@ pub fn faces_around_vertices(solid: &Solid) -> BTreeMap<VertexId, BTreeSet<FaceN
             .into_iter()
             .filter_map(|face| solid.face(face).map(|face| face.name()))
             .collect();
+
         for vertex in [edge.start(), edge.end()] {
             around
                 .entry(vertex)

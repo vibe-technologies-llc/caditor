@@ -245,6 +245,7 @@ fn measure_record(measure: &DimensionMeasure) -> MeasureRecord {
             first: name(first),
             second: name(second),
         },
+
         DimensionMeasure::CylinderDiameter(face) => {
             MeasureRecord::CylinderDiameter(hex(face.digest()))
         }
@@ -254,9 +255,11 @@ fn measure_record(measure: &DimensionMeasure) -> MeasureRecord {
 fn tolerance_record(tolerance: DimensionTolerance) -> ToleranceRecord {
     match tolerance {
         DimensionTolerance::Symmetric(deviation) => ToleranceRecord::Symmetric(deviation),
+
         DimensionTolerance::Deviations { upper, lower } => {
             ToleranceRecord::Deviations { upper, lower }
         }
+
         DimensionTolerance::Limits { upper, lower } => ToleranceRecord::Limits { upper, lower },
         DimensionTolerance::Fit { fit, deviations } => ToleranceRecord::Fit {
             fit: fit.code(),
@@ -718,6 +721,7 @@ fn fitting_name(name: &str, taken: &Drawings, issues: &mut Vec<String>) -> Strin
         ));
         return numbered;
     }
+
     if name.chars().count() > MAX_DRAWING_NAME_CHARS {
         name = name
             .chars()
@@ -730,6 +734,7 @@ fn fitting_name(name: &str, taken: &Drawings, issues: &mut Vec<String>) -> Strin
              characters, so its end was cut off."
         ));
     }
+
     if !taken.is_taken(&name, None) {
         return name;
     }
@@ -774,6 +779,7 @@ fn restored_scale(
     let ratio = match record {
         Lenient::Read(ScaleRecord::Fit) => return DrawingScale::Fit,
         Lenient::Read(ScaleRecord::Ratio { sheet, model }) => ScaleRatio::new(*sheet, *model),
+
         Lenient::Unreadable(_) => {
             issues.push(format!(
                 "The scale of the drawing “{name}” was not understood, so it fits the sheet."
@@ -785,6 +791,7 @@ fn restored_scale(
     if ratio.is_usable() {
         return DrawingScale::Ratio(ratio);
     }
+
     issues.push(format!(
         "The scale {} of the drawing “{name}” cannot be used, so it fits the sheet.",
         ratio.label()
@@ -822,6 +829,7 @@ fn restored_bodies(raws: &[u64], name: &str, issues: &mut Vec<String>) -> Vec<Fe
             "Some bodies chosen for the drawing “{name}” could not be read, so they were left out."
         ));
     }
+
     if bodies.len() > MAX_DRAWING_BODIES {
         bodies.truncate(MAX_DRAWING_BODIES);
         issues.push(format!(
@@ -851,17 +859,20 @@ fn restored_place(
 ) -> SectionPlace {
     match record {
         Lenient::Read(PlaceRecord::Centre) => SectionPlace::Centre,
+
         Lenient::Read(PlaceRecord::Offset(offset))
             if offset.is_finite() && offset.abs() <= MAX_SECTION_OFFSET =>
         {
             SectionPlace::offset(*offset)
         }
+
         Lenient::Read(PlaceRecord::Expression(text)) => {
             match Expression::parse_stored(text)
                 .ok()
                 .filter(|offset| offset.parameters().into_iter().all(exists))
             {
                 Some(offset) => SectionPlace::Offset(offset),
+
                 None => {
                     issues.push(format!(
                         "Where section {label} cuts could not be read or names a parameter the \
@@ -871,6 +882,7 @@ fn restored_place(
                 }
             }
         }
+
         _ => {
             issues.push(format!(
                 "Where section {label} cuts was not understood, so it cuts through the middle of \
@@ -891,6 +903,7 @@ fn restored_offset(
         {
             Some(Expression::number(*offset))
         }
+
         Lenient::Read(PlaceRecord::Expression(text)) => Expression::parse_stored(text)
             .ok()
             .filter(|offset| offset.parameters().into_iter().all(exists)),
@@ -938,6 +951,7 @@ fn restored_steps(
             None => lost += 1,
         }
     }
+
     match lost {
         0 => {}
         1 => issues.push(format!(
@@ -949,6 +963,7 @@ fn restored_steps(
              before, so they were left out."
         )),
     }
+
     if steps.is_empty() {
         issues.push(format!(
             "Section {label} has no step left, so it is a full section."
@@ -1011,6 +1026,7 @@ fn restored_aligned(
     let through = match record.at.map(AxisPlace::At) {
         None => AxisPlace::Centre,
         Some(at) if at.is_usable() => at,
+
         Some(_) => {
             issues.push(format!(
                 "The axis of aligned section {label} lay too far out, so it runs through the \
@@ -1045,11 +1061,13 @@ fn restored_extent(
         if record.half.is_none() && record.steps.is_empty() {
             return restored_aligned(aligned, label, exists, issues);
         }
+
         issues.push(format!(
             "Section {label} was aligned and also a half or stepped section, which cannot be, so \
              it is no longer aligned."
         ));
     }
+
     if record.half.is_some() && !record.steps.is_empty() {
         issues.push(format!(
             "Section {label} was both a half section and stepped, which cannot be, so its steps \
@@ -1062,6 +1080,7 @@ fn restored_extent(
     let record = match record.half.as_ref() {
         None => return SectionExtent::Full,
         Some(Lenient::Read(record)) => record,
+
         Some(Lenient::Unreadable(_)) => {
             issues.push(format!(
                 "The half section of section {label} could not be read, so it is a full section."
@@ -1088,6 +1107,7 @@ fn restored_extent(
     let through = match record.at.map(AxisPlace::At) {
         None => AxisPlace::Centre,
         Some(at) if at.is_usable() => at,
+
         Some(_) => {
             issues.push(format!(
                 "The symmetry line of half section {label} lay too far out, so it runs through \
@@ -1188,6 +1208,7 @@ fn restored_sections(
             ));
             break;
         }
+
         if let Some(section) = restored_section(record, &sections, name, exists, issues) {
             sections.push(section);
         }
@@ -1203,6 +1224,7 @@ fn restored_scale_of_detail(
     let ratio = match record {
         Lenient::Read(DetailScaleRecord::Enlarged) => return DetailScale::Enlarged,
         Lenient::Read(DetailScaleRecord::Ratio { sheet, model }) => ScaleRatio::new(*sheet, *model),
+
         Lenient::Unreadable(_) => {
             issues.push(format!(
                 "The scale of detail view {label} was not understood, so it is twice the scale \
@@ -1215,6 +1237,7 @@ fn restored_scale_of_detail(
     if ratio.is_usable() {
         return DetailScale::Ratio(ratio);
     }
+
     issues.push(format!(
         "The scale {} of detail view {label} cannot be used, so it is twice the scale of the \
          sheet.",
@@ -1231,6 +1254,7 @@ fn restored_parent(
         Lenient::Read(ParentRecord::Standard(key)) => {
             StandardView::from_key(key).map(DetailParent::Standard)
         }
+
         Lenient::Read(ParentRecord::Section(letter)) => {
             let mut characters = letter.chars();
 
@@ -1240,6 +1264,7 @@ fn restored_parent(
                 .filter(|letter| sections.iter().any(|section| section.letter == *letter))?;
             Some(DetailParent::Section(letter))
         }
+
         Lenient::Unreadable(_) => None,
     }
 }
@@ -1323,6 +1348,7 @@ fn restored_details(
             ));
             break;
         }
+
         if let Some(detail) = restored_detail(record, sections, &details, name, issues) {
             details.push(detail);
         }
@@ -1364,6 +1390,7 @@ fn restored_auxiliary(
         Lenient::Read(face) => {
             restore_attachment(face).filter(|face| face.body.maker().raw() < FIRST_UNSTORABLE_ID)
         }
+
         Lenient::Unreadable(_) => None,
     };
     let Some(face) = face else {
@@ -1432,15 +1459,19 @@ fn restored_view_key(record: &Lenient<ViewKeyRecord>) -> Option<DrawnView> {
         Lenient::Read(ViewKeyRecord::Standard(key)) => {
             StandardView::from_key(key).map(DrawnView::Standard)
         }
+
         Lenient::Read(ViewKeyRecord::Section(letter)) => {
             single_letter(letter).map(DrawnView::Section)
         }
+
         Lenient::Read(ViewKeyRecord::Detail(letter)) => {
             single_letter(letter).map(DrawnView::Detail)
         }
+
         Lenient::Read(ViewKeyRecord::Auxiliary(letter)) => {
             single_letter(letter).map(DrawnView::Auxiliary)
         }
+
         Lenient::Unreadable(_) => None,
     }
 }
@@ -1467,6 +1498,7 @@ fn restored_positions(
             Some(view) if usable && drawing.has_view(view) && !positions.contains_key(&view) => {
                 positions.insert(view, at);
             }
+
             _ => lost += 1,
         }
     }
@@ -1514,6 +1546,7 @@ fn restored_crops(
             {
                 crops.insert(view, crop);
             }
+
             _ => lost += 1,
         }
     }
@@ -1583,6 +1616,7 @@ fn restored_measure(
             first: restored_edge(first)?,
             second: restored_edge(second)?,
         },
+
         MeasureRecord::CylinderDiameter(face) => {
             DimensionMeasure::CylinderDiameter(FaceName::from_digest(restore_digest(face)?))
         }
@@ -1634,24 +1668,28 @@ fn restored_tolerance(
         Lenient::Read(ToleranceRecord::Symmetric(deviation)) => {
             Some(DimensionTolerance::Symmetric(*deviation))
         }
+
         Lenient::Read(ToleranceRecord::Deviations { upper, lower }) => {
             Some(DimensionTolerance::Deviations {
                 upper: *upper,
                 lower: *lower,
             })
         }
+
         Lenient::Read(ToleranceRecord::Limits { upper, lower }) => {
             Some(DimensionTolerance::Limits {
                 upper: *upper,
                 lower: *lower,
             })
         }
+
         Lenient::Read(ToleranceRecord::Fit { fit, deviations }) => {
             IsoFit::from_code(fit).map(|fit| DimensionTolerance::Fit {
                 fit,
                 deviations: *deviations,
             })
         }
+
         Lenient::Unreadable(_) => None,
     }
     .filter(|tolerance| tolerance.is_usable_on(measure));
@@ -1670,9 +1708,11 @@ fn restored_centre(record: &CentreRecord) -> Option<CentreMark> {
         Lenient::Read(CentreTargetRecord::Circle(edge)) => {
             CentreTarget::Circle(restored_edge(edge)?)
         }
+
         Lenient::Read(CentreTargetRecord::Cylinder(face)) => {
             CentreTarget::Cylinder(FaceName::from_digest(restore_digest(face)?))
         }
+
         Lenient::Unreadable(_) => return None,
     };
     Some(CentreMark {
@@ -1737,11 +1777,13 @@ fn restored_dimension_set(
                 Some(point) if point != origin && !members.contains(&point) => {
                     members.push(point);
                 }
+
                 Some(_) | None => unread += 1,
             },
             Lenient::Unreadable(_) => unread += 1,
         }
     }
+
     match unread {
         0 => {}
         1 => issues.push(format!(
@@ -1753,6 +1795,7 @@ fn restored_dimension_set(
              so the set measures the rest."
         )),
     }
+
     if members.len() > MAX_DIMENSION_SET_MEMBERS {
         members.truncate(MAX_DIMENSION_SET_MEMBERS);
         issues.push(format!(
@@ -1761,9 +1804,11 @@ fn restored_dimension_set(
              {MAX_DIMENSION_SET_MEMBERS}."
         ));
     }
+
     if members.is_empty() {
         return None;
     }
+
     if record.decimals > MAX_DIMENSION_DECIMALS {
         issues.push(format!(
             "A set of dimensions of the drawing “{name}” asked for more than \
@@ -1801,6 +1846,7 @@ fn restored_note(record: &NoteRecord, issues: &mut Vec<String>, name: &str) -> O
     if text.is_empty() || !at.is_finite() || x.abs() > MAX_VIEW_PLACE || y.abs() > MAX_VIEW_PLACE {
         return None;
     }
+
     if text.chars().count() > MAX_NOTE_CHARS {
         text = text.chars().take(MAX_NOTE_CHARS).collect();
         text = note_text(&text);
@@ -1812,6 +1858,7 @@ fn restored_note(record: &NoteRecord, issues: &mut Vec<String>, name: &str) -> O
 
     let leader = match &record.leader {
         None => None,
+
         Some(leader) => {
             let restored = restored_leader(leader);
 
@@ -1943,12 +1990,14 @@ fn restored_annotations(record: &DrawingRecord, drawing: &mut Drawing, issues: &
         ("set of dimensions", "sets of dimensions"),
         &name,
     );
+
     if taken.beyond {
         reported.push(format!(
             "A drawing holds at most {MAX_ANNOTATIONS} annotations, so the rest of those of \
              “{name}” were left out."
         ));
     }
+
     issues.append(&mut reported);
 }
 
@@ -1968,6 +2017,7 @@ fn restored_revision(
     if revision.mark.is_empty() {
         return None;
     }
+
     for field in RevisionField::ALL {
         let most = field.max_chars();
         let text = revision.get_mut(field);
@@ -2017,6 +2067,7 @@ fn restored_revisions(
             None => lost += 1,
         }
     }
+
     left_out(issues, lost, ("revision", "revisions"), name);
     revisions
 }
@@ -2115,6 +2166,7 @@ pub(crate) fn restore_drawings(
             .max(restored.first_free_annotation());
         drawings.drawings.push(restored);
     }
+
     drawings.next_id = drawings.first_free_id();
     drawings
 }

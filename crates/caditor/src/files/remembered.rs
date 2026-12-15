@@ -213,6 +213,7 @@ impl RememberedExports {
             background_key(image.background),
             background_key(defaults.image.background),
         );
+
         for (key, folder) in [
             (MODEL_FOLDER_KEY, &self.folders.model),
             (DRAWING_FOLDER_KEY, &self.folders.drawing),

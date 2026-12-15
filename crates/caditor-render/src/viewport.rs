@@ -688,10 +688,12 @@ impl GpuBatch {
         self.lines = lines;
 
         self.line_count = line_instances(uploaded_points.min(full_points));
+
         #[cfg(test)]
         {
             self.line_segments = strips.segments();
         }
+
         self.levels = vec![LineLevel::of(&strips, (0, self.line_count), 0.0)];
 
         let mut first = full_points;
@@ -705,8 +707,10 @@ impl GpuBatch {
                 self.levels
                     .push(LineLevel::of(coarse, (count(first), instances), *share));
             }
+
             first = end;
         }
+
         self.level = 0;
 
         let (shown_markers, markers) = shown_first(&batch.markers, |marker| marker.color);
@@ -829,6 +833,7 @@ impl GpuBatch {
                     .map(|fill| (fill.row, restyled_fill_texel(fill.texel, lit))),
             );
         }
+
         rows.sort_unstable_by_key(|(row, _)| *row);
         markers.sort_unstable_by_key(|(slot, _)| *slot);
         fills.sort_unstable_by_key(|(row, _)| *row);
@@ -842,6 +847,7 @@ impl GpuBatch {
                 }
             }
         }
+
         if let (Some(buffer), Some(batch)) = (&self.markers, &self.shown) {
             for run in markers.chunk_by(|before, after| after.0 == before.0 + 1) {
                 let Some((slot, _)) = run.first() else {
@@ -877,6 +883,7 @@ impl GpuBatch {
         }
 
         restyle.applied = wanted.to_vec();
+
         if let Some(bounds) = &mut self.bounds {
             bounds.reach_points = restyle.reach_points + f64::from(widest(wanted)) * 0.5;
         }
@@ -917,6 +924,7 @@ impl GpuBatch {
         let (Some(level), Some(points)) = (self.drawn_level(), &self.lines) else {
             return;
         };
+
         for run in &level.hidden_runs {
             lines.draw(pass, points, level.first + run.start..level.first + run.end);
         }
@@ -931,6 +939,7 @@ impl GpuBatch {
                     .rposition(|level| level.share * pixels <= COARSER_LINES_ERROR_PIXELS)
                     .unwrap_or(0)
             }
+
             (Some(_) | None, _) => 0,
         };
     }
@@ -974,7 +983,9 @@ impl GpuBatch {
         if vertices.is_empty() || self.fills.is_none() {
             return;
         }
+
         pipeline.set(pass);
+
         if self.bind_fills(pass, vertices.end) {
             pass.draw(vertices, 0..1);
         }
@@ -1393,12 +1404,14 @@ fn coarser_lines(strips: &LineStrips<'_>, size: f64) -> Vec<(f64, Vec<Line>)> {
     if segments < FEWEST_SEGMENTS_MADE_COARSER || size.is_nan() || size <= 0.0 {
         return coarser;
     }
+
     for share in COARSER_LINE_SHARES {
         let lines = strips.simplified(size * share);
 
         if lines.len() as f64 > segments as f64 * COARSER_LINES_MOST_KEPT {
             continue;
         }
+
         segments = lines.len();
         coarser.push((share, lines));
     }
@@ -1675,6 +1688,7 @@ impl ViewportRenderer {
 
     pub fn after_submit(&mut self, device: &wgpu::Device, wake: &Wake) {
         self.picking.after_submit(device, wake);
+
         if let Some(targets) = self.targets.as_mut() {
             targets.kept.holding.after_submit();
         }
@@ -1682,6 +1696,7 @@ impl ViewportRenderer {
 
     pub fn abandon_unsubmitted(&mut self) {
         self.picking.abandon_unsubmitted();
+
         if let Some(targets) = self.targets.as_mut() {
             targets.kept.holding.abandon_unsubmitted();
         }
@@ -1718,6 +1733,7 @@ impl ViewportRenderer {
                 self.upload_stopped &= self.left_out_of_upload() > 0;
                 prepared
             }
+
             None => Prepared::default(),
         };
 
@@ -1759,9 +1775,12 @@ impl ViewportRenderer {
 
                 self.draw_occlusion(encoder, &self.view_uniform.bind_group, area);
             }
+
             self.draw_view(encoder, targets, drawn, surface);
         }
+
         self.copy.draw(encoder, &targets.kept, surface.view);
+
         if fresh {
             self.note_drawn(shown);
         }
@@ -1830,6 +1849,7 @@ impl ViewportRenderer {
                 ),
             );
         }
+
         drop(pass);
         attachment.resolve(encoder);
     }
@@ -1975,6 +1995,7 @@ impl ViewportRenderer {
         {
             return None;
         }
+
         if faults.occlusion {
             log::warn!(
                 "the graphics device refused the exported image's ambient occlusion, so the image is drawn without it"
@@ -2042,6 +2063,7 @@ impl ViewportRenderer {
             (transform, Strokes::Finished),
         );
         self.view_uniform.write(queue, &self.staging);
+
         if plan.light.bounces() {
             view_uniform(
                 &mut self.staging,
@@ -2072,6 +2094,7 @@ impl ViewportRenderer {
             );
             self.slope_view_uniform.write(queue, &self.staging);
         }
+
         if plan.occluded.occludes() {
             let margined = image::margined_tile_transform(tile, plan.size, MOST_PIXELS);
 
@@ -2090,6 +2113,7 @@ impl ViewportRenderer {
         });
 
         self.draw_light_pass(&mut encoder);
+
         if plan.occluded.occludes() {
             let (across, down) = (margined_side(tile.width), margined_side(tile.height));
 
@@ -2147,9 +2171,11 @@ impl ViewportRenderer {
         pass.set_bind_group(0, &self.view_uniform.bind_group, &[]);
         self.meshes.draw_all(&mut pass, &self.pipelines.shadows);
         drop(pass);
+
         if !self.light.bounces() {
             return;
         }
+
         for layer in 0..PEEL_LAYERS {
             let Some((mut pass, previous)) = self.light_pass.begin_peel_pass(encoder, layer) else {
                 return;
@@ -2195,6 +2221,7 @@ impl ViewportRenderer {
 
         self.occlusion.draw(encoder, &passes, |pass| {
             self.meshes.draw_all(pass, &self.pipelines.surfaces);
+
             if self.light.shows_floor() {
                 pass.set_pipeline(&self.pipelines.floor_surfaces);
                 pass.draw(0..3, 0..1);
@@ -2211,6 +2238,7 @@ impl ViewportRenderer {
         pass.set_bind_group(0, &self.view_uniform.bind_group, &[]);
         pass.set_bind_group(2, self.light_pass.bind_group(), &[]);
         pass.set_bind_group(3, self.occlusion.bind_group(), &[]);
+
         if sky && self.light.lit() {
             pass.set_pipeline(&self.pipelines.sky);
             pass.draw(0..3, 0..1);
@@ -2262,6 +2290,7 @@ impl ViewportRenderer {
         for batch in &seen {
             batch.draw_hidden_lines(pass, &mut hidden_lines);
         }
+
         self.silhouettes
             .draw_hidden(pass, &self.pipelines.hidden_silhouettes, window);
 
@@ -2270,17 +2299,20 @@ impl ViewportRenderer {
         for batch in &seen {
             batch.draw_markers(pass, &mut markers, batch.shown_markers);
         }
+
         if grid {
             pass.set_pipeline(&self.pipelines.grid);
             pass.set_bind_group(1, &self.grid_uniform.bind_group, &[]);
             pass.draw_indexed(0..gpu::QUAD_INDEX_COUNT, 0, 0..1);
         }
+
         self.draw_fills(pass, window);
     }
 
     fn draw_fills(&self, pass: &mut wgpu::RenderPass<'_>, window: &ClipWindow) {
         let mut bound = None;
         let mut behind = None;
+
         for draw in &self.fill_order.draws {
             let Some(batch) = self
                 .batches
@@ -2298,12 +2330,15 @@ impl ViewportRenderer {
                 });
                 behind = Some(draw.behind_faces);
             }
+
             if bound != Some(draw.slot) {
                 if !batch.bind_fills(pass, batch.fill_vertices) {
                     continue;
                 }
+
                 bound = Some(draw.slot);
             }
+
             pass.draw(draw.vertices.clone(), 0..1);
         }
     }
@@ -2330,6 +2365,7 @@ impl ViewportRenderer {
                 batch.reference_pick_fills(),
             );
         }
+
         self.pictures
             .draw_pick(&mut behind, &self.pipelines.pick.pictures);
         drop(behind);
@@ -2355,6 +2391,7 @@ impl ViewportRenderer {
         for batch in &seen {
             batch.draw_pick_fills(&mut pass, &mut fills, batch.nearer_pick_fills());
         }
+
         self.quad_indices.bind(&mut pass);
 
         let mut lines = LineBinding::of(&self.pipelines.pick.lines);
@@ -2368,6 +2405,7 @@ impl ViewportRenderer {
         for batch in &seen {
             batch.draw_markers(&mut pass, &mut markers, batch.marker_count);
         }
+
         drop(pass);
         self.picking.encode_readback(encoder, *view, cursor);
     }
@@ -2394,6 +2432,7 @@ impl ViewportRenderer {
                 self.targets_refused = None;
                 false
             }
+
             Some(error) => {
                 log::warn!(
                     "the graphics device refused {width}x{height} viewport targets at {}x multisampling: {error}",
@@ -2493,6 +2532,7 @@ impl ViewportRenderer {
             (WHOLE_VIEW, Strokes::Finished),
         );
         changed |= self.view_uniform.write(queue, &self.staging);
+
         if self.light.bounces() {
             view_uniform(
                 &mut self.staging,
@@ -2536,6 +2576,7 @@ impl ViewportRenderer {
         faults.picking = refused && !self.pick_refused;
         self.pick_refused = refused;
         self.pick_window = None;
+
         if let Some((cursor, PickPrepared::Ready(window))) = prepared {
             let transform = picking::pick_transform(cursor, view.size(), window);
 
@@ -2615,6 +2656,7 @@ impl ViewportRenderer {
                 let slope = LightFrame::sloping(toward_light, view.eye(), casters.iter().copied());
                 (frame, cross, slope)
             }
+
             LightPassReady::Refused | LightPassReady::NewlyRefused => (None, None, None),
         };
         let environment = scene.backdrop.as_ref().map_or([0.0; 4], |backdrop| {
@@ -2688,6 +2730,7 @@ impl ViewportRenderer {
         if unchanged {
             return (false, 0);
         }
+
         if self
             .batches
             .iter()
@@ -2710,6 +2753,7 @@ impl ViewportRenderer {
                         spare.push(twin);
                     }
                 }
+
                 Some(_) | None => spare.push(gpu),
             }
         }
@@ -2719,11 +2763,13 @@ impl ViewportRenderer {
 
         self.batches_waiting = 0;
         self.batches_left_out = 0;
+
         for batch in batches {
             if let Some(gpu) = kept.remove(&batch_key(batch)) {
                 self.batches.push(gpu);
                 continue;
             }
+
             if stopped {
                 self.batches_left_out += 1;
                 continue;
@@ -2735,9 +2781,11 @@ impl ViewportRenderer {
                 self.batches_waiting += 1;
                 continue;
             }
+
             if !affordable {
                 budget = UploadBudget::of(0);
             }
+
             uploaded_any = true;
 
             let mut gpu = spare.pop().unwrap_or_else(GpuBatch::empty);
@@ -2769,6 +2817,7 @@ impl ViewportRenderer {
                 self.line_slabs.release_unused();
                 refused += 1;
             }
+
             self.batches.push(gpu);
             #[cfg(test)]
             {
@@ -2790,6 +2839,7 @@ impl ViewportRenderer {
         if !uploaded && self.lit.is(lit) {
             return false;
         }
+
         self.lit = lit.clone();
 
         let mut restyled = false;
@@ -2821,6 +2871,7 @@ impl ViewportRenderer {
         if !changed && order.sorted_for == Some(facing) {
             return false;
         }
+
         order.spans.clear();
         order
             .spans
@@ -2833,6 +2884,7 @@ impl ViewportRenderer {
         sort_back_to_front(&mut order.spans, facing);
         coalesce(&order.spans, &mut order.draws);
         order.sorted_for = Some(facing);
+
         #[cfg(test)]
         {
             self.work.sorts += 1;
@@ -2990,6 +3042,7 @@ fn sort_back_to_front(spans: &mut [FillSpan], facing: Facing) {
 
 fn coalesce(spans: &[FillSpan], draws: &mut Vec<FillDraw>) {
     draws.clear();
+
     for span in spans {
         match draws.last_mut() {
             Some(draw)
@@ -2999,6 +3052,7 @@ fn coalesce(spans: &[FillSpan], draws: &mut Vec<FillDraw>) {
             {
                 draw.vertices.end = span.vertices.end;
             }
+
             _ => draws.push(FillDraw {
                 slot: span.slot,
                 vertices: span.vertices.clone(),
@@ -3141,9 +3195,11 @@ impl Pipelines {
         let bias_of = |label: &str, vertex: &str| match (label, vertex) {
             (_, "vs_mesh") if label.starts_with(SECTIONED_LABEL) => wgpu::DepthBiasState::default(),
             (_, "vs_mesh") => FACE_DEPTH_BIAS,
+
             ("reference fills" | "pick reference fills", _) | (_, "vs_grid") => {
                 BEHIND_FACES_DEPTH_BIAS
             }
+
             _ => wgpu::DepthBiasState::default(),
         };
 
@@ -3662,6 +3718,7 @@ fn section_uniform(
         0.0,
         0.0,
     ]);
+
     for index in 0..MAX_SECTION_PLANES {
         match planes.get(index) {
             Some(section) => {
@@ -3672,11 +3729,13 @@ fn section_uniform(
                     normal.dot(section.plane.origin() - eye) as f32,
                 );
             }
+
             None => {
                 bytes.floats(&[0.0; 4]);
             }
         }
     }
+
     for index in 0..MAX_SECTION_PLANES {
         match planes
             .get(index)
@@ -3691,6 +3750,7 @@ fn section_uniform(
 
                 bytes.vec4(across.as_vec3(), phase as f32);
             }
+
             None => {
                 bytes.floats(&[0.0; 4]);
             }

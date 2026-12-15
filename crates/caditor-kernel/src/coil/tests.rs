@@ -245,6 +245,7 @@ fn a_helix_is_one_curve_a_turn_on_its_cylinder_rising_a_pitch_each_turn() {
 
     for (index, turn) in turns.iter().enumerate() {
         let range = turn.range();
+
         for step in 0..=40 {
             let point = turn.curve().point(range.at(f64::from(step) / 40.0));
             let along = (index as f64 + f64::from(step) / 40.0) * 2.5 / 3.0;
@@ -374,6 +375,7 @@ fn closed_ends_wind_at_their_own_pitch_and_change_to_the_body_pitch_smoothly() {
                 "{tangent} then {first}"
             );
         }
+
         for step in 0..=64 {
             let point = turn.curve().point(range.at(f64::from(step) / 64.0));
 
@@ -382,6 +384,7 @@ fn closed_ends_wind_at_their_own_pitch_and_change_to_the_body_pitch_smoothly() {
 
                 unwrapped += (turned + PI).rem_euclid(2.0 * PI) - PI;
             }
+
             previous = Some(point);
 
             let expected = spec.point_at(unwrapped).unwrap();
@@ -392,6 +395,7 @@ fn closed_ends_wind_at_their_own_pitch_and_change_to_the_body_pitch_smoothly() {
                 "{point} against {expected}"
             );
         }
+
         last_tangent = Some(turn.curve().evaluate(range.end()).first.normalize());
     }
 
@@ -474,6 +478,7 @@ fn assert_follows_the_law(spec: &HelixSpec) {
                 "{tangent} then {first}"
             );
         }
+
         for step in 0..=64 {
             let point = turn.curve().point(range.at(f64::from(step) / 64.0));
 
@@ -482,6 +487,7 @@ fn assert_follows_the_law(spec: &HelixSpec) {
 
                 unwrapped += (turned + PI).rem_euclid(2.0 * PI) - PI;
             }
+
             previous = Some(point);
 
             let expected = spec.point_at(unwrapped).unwrap();
@@ -492,6 +498,7 @@ fn assert_follows_the_law(spec: &HelixSpec) {
                 "{point} against {expected}"
             );
         }
+
         last_tangent = Some(turn.curve().evaluate(range.end()).first.normalize());
     }
 

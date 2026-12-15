@@ -416,6 +416,7 @@ fn shape_of(
             scale,
         }));
     }
+
     if definition.shape_law.len() > MAX_SHAPE_ROWS {
         return Err(context.error(SweepCause::ShapeLawLong {
             name: context.feature.name.clone(),
@@ -537,6 +538,7 @@ fn path_cause(
         }),
         PathSweepError::ClosedPathTwists { .. } => in_path(SweepCause::ClosedTwists),
         PathSweepError::CrossesItself => failed(SweepCause::CrossesItself { name, follower }, own),
+
         PathSweepError::Sweep(_)
         | PathSweepError::StartsAlongProfile
         | PathSweepError::TurnsAlongProfile { .. }
@@ -572,12 +574,14 @@ fn failure(context: &Context<'_>, path: &Path, error: &PathSweepError, twist: f6
             },
             path.fix,
         ),
+
         PathSweepError::TurnsAlongProfile { segment } => {
             context.error(SweepCause::TurnsAlongProfile {
                 label: path.label(*segment),
                 owner,
             })
         }
+
         PathSweepError::Corner { segments } => in_path(SweepCause::Corner {
             at: at(segments),
             name,
@@ -588,6 +592,7 @@ fn failure(context: &Context<'_>, path: &Path, error: &PathSweepError, twist: f6
             name,
             follower: Follower::Sweep,
         }),
+
         PathSweepError::ProfileTooLarge { segment } => {
             context.error_in_sketch(SweepCause::ProfileTooLarge {
                 name,
@@ -596,6 +601,7 @@ fn failure(context: &Context<'_>, path: &Path, error: &PathSweepError, twist: f6
                 sketch: Some(context.sketch_name.clone()),
             })
         }
+
         PathSweepError::ClosedPathMissesProfile => in_path(SweepCause::ClosedMissesProfile {
             sketch: context.sketch_name.clone(),
         }),

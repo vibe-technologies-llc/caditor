@@ -81,9 +81,11 @@ impl Files {
         if self.fusion_app.sending.is_some() {
             return Err(FusionAppRefusal::Sending);
         }
+
         if self.exporter.is_running() {
             return Err(FusionAppRefusal::ExportRunning);
         }
+
         if matches!(model.status(), RecomputeStatus::Running { .. }) {
             return Err(FusionAppRefusal::WaitingForRecompute);
         }
@@ -134,6 +136,7 @@ impl Files {
 
         let folder = match result {
             Ok(folder) => folder,
+
             Err(error) => {
                 model.set_notice(Notice::failure(format!("{error}.")));
                 return;
@@ -168,6 +171,7 @@ impl Files {
     pub(super) fn sent_to_fusion_app(&mut self, path: &Path) -> bool {
         match self.fusion_app.sending.take() {
             Some(Sending::Exporting { path: sent }) if sent == path => true,
+
             other => {
                 self.fusion_app.sending = other;
                 false

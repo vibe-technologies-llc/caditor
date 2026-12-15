@@ -235,9 +235,11 @@ pub fn meshed(evaluation: &Evaluation, cancel: &CancelToken) -> Result<BodyMeshe
         if cancel.is_cancelled() {
             return Err(Unmeshed::Cancelled);
         }
+
         if Instant::now() >= deadline {
             return Err(Unmeshed::TimedOut);
         }
+
         meshing.poll();
         thread::sleep(MESHING_POLL);
     }

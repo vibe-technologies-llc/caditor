@@ -29,9 +29,11 @@ impl TargetFor {
             Self::Start { .. } => {
                 "Select a flat face or plane and use it as the start, or enter a distance."
             }
+
             Self::ExtrusionEnd => {
                 "Select a flat face or plane and use it for this end, or choose another end."
             }
+
             Self::RevolutionEnd => {
                 "Select a face, or a plane through the axis, and use it for the end, or enter an \
                  angle."
@@ -84,11 +86,14 @@ impl Unstopped {
         match self {
             Self::AddsInside => "Choose Remove from body, or place the sketch outside the body.",
             Self::RemovesEntering => "Place the sketch on or inside the body, or turn by an angle.",
+
             Self::PassesBeside => {
                 "Keep the whole profile in the way of the body, or turn up to a plane through the \
                  axis or by an angle."
             }
+
             Self::Straddles => "Turn by an angle, or move the sketch.",
+
             Self::Enclosed | Self::Unbuilt => {
                 "Turn by an angle, or up to a plane through the axis."
             }
@@ -129,14 +134,17 @@ impl Unpassed {
     fn remedy(self) -> &'static str {
         match self {
             Self::Missed => "Choose a body the profile turns into, or move the sketch or the axis.",
+
             Self::PassesBeside => {
                 "Keep the whole profile in the way of the body, or turn up to a plane through the \
                  axis or by an angle."
             }
+
             Self::EndsWithin => {
                 "Move the sketch out of the body, or turn by an angle or up to a plane through \
                  the axis."
             }
+
             Self::Unbuilt => {
                 "Choose another body, or turn by an angle or up to a plane through the axis."
             }
@@ -474,9 +482,11 @@ impl SolidCause {
                  revolution axis."
                     .to_owned()
             }
+
             Self::OnlyRemovalCutsSeveral => {
                 "Only a removal cuts several bodies at once.".to_owned()
             }
+
             Self::Target {
                 error,
                 body,
@@ -487,15 +497,18 @@ impl SolidCause {
                     AttachmentError::Missing => {
                         format!("The face {subject} is no longer part of the body of {body}.")
                     }
+
                     AttachmentError::Ambiguous => format!(
                         "The face of {body} {subject} was split into parts that no longer lie in \
                          one plane."
                     ),
+
                     AttachmentError::NotFlat => {
                         format!("The face of {body} {subject} is no longer flat.")
                     }
                 }
             }
+
             Self::StartNotParallel {
                 plane,
                 sketch,
@@ -504,28 +517,36 @@ impl SolidCause {
                 "{plane} is not parallel to the plane of {sketch}, so the {shape} cannot start \
                  from it."
             ),
+
             Self::StartUnplaceable { shape, sketch } => {
                 format!("The {shape} cannot start from the plane of {sketch}.")
             }
+
             Self::OffsetUnapplicable { sketch } => {
                 format!("The start offset cannot be applied to the plane of {sketch}.")
             }
+
             Self::NotPositive { what } => format!("The {what} must be more than zero."),
+
             Self::SteepTaper { feature } => {
                 format!("The taper of {feature} is {MAX_TAPER_DEGREES}° or steeper.")
             }
+
             Self::WallNoCurves { sketch } => {
                 format!("{sketch} has no curves for the thin wall to follow.")
             }
+
             Self::WallNotPositive => "The wall thickness must be more than zero.".to_owned(),
             Self::WallTooBig => format!("The wall thickness cannot be more than {most} m."),
             Self::WallBranches { sketch, curves } => format!(
                 "In {sketch}, {curves} meet at one point, so the thin wall cannot tell which way \
                  to follow."
             ),
+
             Self::WallFolds { sketch, curves } => {
                 format!("In {sketch}, {curves} turn straight back on each other.")
             }
+
             Self::WallTooThick {
                 feature,
                 sketch,
@@ -534,12 +555,15 @@ impl SolidCause {
             Self::WallApart {
                 feature, curves, ..
             } => format!("The sides of the wall of {feature} do not meet where {curves} meet."),
+
             Self::WallCrosses { feature, .. } => {
                 format!("The wall of {feature} runs into itself.")
             }
+
             Self::WallUnbuilt { sketch } => {
                 format!("The thin wall of {sketch} could not be built.")
             }
+
             Self::NoClosedShape {
                 sketch,
                 gaps,
@@ -548,9 +572,11 @@ impl SolidCause {
                 Some(gaps) => format!("{sketch} has no closed shape to sweep: {gaps}."),
                 None => format!("{sketch} has no closed shape to sweep."),
             },
+
             Self::RegionGone { sketch } => {
                 format!("A chosen region of {sketch} no longer exists, because the sketch changed.")
             }
+
             Self::RegionEdgesGone { sketch } => format!(
                 "The chosen regions of {sketch} were bounded by edges of the face it lies on, \
                  and those edges are gone."
@@ -559,9 +585,11 @@ impl SolidCause {
                 "A chosen region of {sketch} was divided, and {candidates} of the new regions \
                  match it equally."
             ),
+
             Self::CurvesUndivided { sketch } => {
                 format!("The curves of {sketch} could not be divided into closed regions.")
             }
+
             Self::CurvesProblem {
                 sketch,
                 curves,
@@ -572,18 +600,22 @@ impl SolidCause {
             Self::TooLong { shape } => format!("The {shape} reaches farther than {most} m."),
             Self::NoAngle => "The revolution has no angle.".to_owned(),
             Self::TurnsTwice => "The revolution turns more than once.".to_owned(),
+
             Self::DirectionAlongSketch { shape, sketch } => {
                 format!("The direction of the {shape} runs along the plane of {sketch}.")
             }
+
             Self::EndAlongDirection => {
                 "An end of the extrusion runs along its direction, so the extrusion never reaches \
                  it."
                 .to_owned()
             }
+
             Self::EndsCross { sketch } => format!(
                 "The two ends of the extrusion meet or cross within the profile of {sketch}."
             ),
             Self::AxisWithoutDirection => "The revolution axis has no direction.".to_owned(),
+
             Self::BothSides {
                 sketch,
                 curves,
@@ -595,12 +627,15 @@ impl SolidCause {
                      the rest of the profile."
                 )
             }
+
             Self::CrossesAxis { sketch, curves } => {
                 format!("In {sketch}, {curves} would cut through the revolution axis.")
             }
+
             Self::OnAxis { sketch } => {
                 format!("The profile of {sketch} lies on the revolution axis.")
             }
+
             Self::RegionUnbuilt {
                 shape,
                 sketch,
@@ -622,6 +657,7 @@ impl SolidCause {
                 "A tapered {shape} must end on faces or planes parallel to {sketch}, and an end \
                  of {feature} is slanted."
             ),
+
             Self::TaperCloses {
                 feature,
                 sketch,
@@ -637,19 +673,24 @@ impl SolidCause {
                      {shape} ends."
                 )
             }
+
             Self::Unbuilt { shape, sketch } => {
                 format!("The {shape} of {sketch} could not be built.")
             }
+
             Self::Vanishes {
                 body,
                 intersecting: true,
             } => {
                 format!("The shape does not overlap the body of {body}, so nothing would be left.")
             }
+
             Self::Vanishes { body, .. } => format!("This removes all of the body of {body}."),
+
             Self::Edgewise { body } => {
                 format!("The body of {body} would be left with parts that meet only along an edge.")
             }
+
             Self::Uncombined { body, trouble } => trouble.reason(format!(
                 "The shape could not be combined with the body of {body}."
             )),
@@ -679,27 +720,33 @@ impl SolidCause {
                 "The face of {body} this extrusion runs up to was split, and several parts match \
                  it equally."
             ),
+
             Self::EndNotMoved { name, .. } => {
                 format!("The end cannot be moved from {name} by its offset.")
             }
+
             Self::EndOffsetShort { offset, name, .. } => format!(
                 "Stopping {} short of {name} would end the extrusion before it starts in places.",
                 Quantity::length(-offset)
             ),
+
             Self::ThroughAllAdds => {
                 "Through all only cuts into a body or intersects with it, so it cannot add \
                  material."
                     .to_owned()
             }
+
             Self::NothingToGoThrough { body, side } => format!(
                 "No part of the body of {body} lies {}, so there is nothing to go through.",
                 side.ahead()
             ),
+
             Self::NextNeedsBody => {
                 "Up to next stops at the body this extrusion changes, and it makes a new body \
                  instead."
                     .to_owned()
             }
+
             Self::AddInside { sketch, body } => format!(
                 "The profile of {sketch} starts inside the body of {body}, so extruding it up to \
                  the next face adds nothing."
@@ -770,9 +817,11 @@ impl SolidCause {
                 "The body of {body} lies wholly within the extrusion, so it has no next face to \
                  stop at."
             ),
+
             Self::StopUnbuilt { body } => {
                 format!("The extrusion could not be stopped where it meets the body of {body}.")
             }
+
             Self::StopBeforeFace {
                 sketch,
                 others,
@@ -785,14 +834,17 @@ impl SolidCause {
             Self::NotThroughAxis { name } => format!(
                 "{name} does not hold the revolution axis, so the revolution cannot end on it."
             ),
+
             Self::WouldNotTurn { name, sketch } => {
                 format!("{name} holds the profile of {sketch}, so the revolution would not turn.")
             }
+
             Self::TurnNextNeedsBody => {
                 "Up to next stops at the body this revolution changes, and it makes a new body \
                  instead."
                     .to_owned()
             }
+
             Self::TurnSurfaceFace { body, split: false } => format!(
                 "The face this revolution turns up to is no longer part of the body of {body}."
             ),
@@ -813,6 +865,7 @@ impl SolidCause {
                 "No part of the profile of {sketch} lies on the {} side of the revolution axis.",
                 side.name()
             ),
+
             Self::NotALine { axis, sketch } => {
                 format!("The revolution axis, {axis}, is not a line of {sketch}.")
             }
@@ -822,24 +875,32 @@ impl SolidCause {
     pub(crate) fn remedy(&self) -> String {
         match self {
             Self::WallWithSide => "Turn the whole profile, or turn off the thin wall.".to_owned(),
+
             Self::OnlyRemovalCutsSeveral => {
                 "Choose Remove from body, or leave out the other bodies.".to_owned()
             }
+
             Self::Target { target, .. } => target.remedy().to_owned(),
+
             Self::StartNotParallel { .. } => {
                 "Choose a face or plane parallel to the sketch, or enter a distance.".to_owned()
             }
+
             Self::StartUnplaceable { .. } => "Choose another face or plane.".to_owned(),
             Self::OffsetUnapplicable { .. } => "Enter another start offset.".to_owned(),
+
             Self::NotPositive { what } => {
                 format!("Enter a {what} above zero, or flip the direction instead.")
             }
+
             Self::SteepTaper { .. } => format!(
                 "Enter a taper angle between -{MAX_TAPER_DEGREES}° and {MAX_TAPER_DEGREES}°."
             ),
+
             Self::WallNoCurves { sketch } => {
                 format!("Draw the lines and arcs of the wall in {sketch}.")
             }
+
             Self::WallNotPositive => "Enter a wall thickness above zero.".to_owned(),
             Self::WallTooBig => "Enter a thinner wall.".to_owned(),
             Self::WallBranches { sketch, .. } => format!(
@@ -847,193 +908,248 @@ impl SolidCause {
                  construction geometry."
             ),
             Self::WallFolds { sketch, .. } => format!("Open up that corner in {sketch}."),
+
             Self::WallTooThick { .. } => {
                 "Enter a thinner wall, or place it on the other side of the curves.".to_owned()
             }
+
             Self::WallApart { sketch, .. } => {
                 format!("Enter a thinner wall, or change that corner in {sketch}.")
             }
+
             Self::WallCrosses { sketch, .. } => format!(
                 "Enter a thinner wall, place it on the other side, or move the curves of \
                  {sketch} apart."
             ),
+
             Self::WallUnbuilt { sketch } => {
                 format!("Undo the last change, or simplify the curves of {sketch}.")
             }
+
             Self::NoClosedShape { sketch, .. } => format!(
                 "Close the outline in {sketch}, for example by joining the ends of its lines."
             ),
             Self::RegionGone { .. }
             | Self::RegionEdgesGone { .. }
             | Self::RegionAmbiguous { .. } => "Choose the regions again.".to_owned(),
+
             Self::CurvesUndivided { sketch } => {
                 format!("Simplify where curves meet or cross in {sketch}.")
             }
+
             Self::CurvesProblem {
                 sketch, several, ..
             } => {
                 let which = if *several { "one of them" } else { "it" };
                 format!("Change or delete {which} in {sketch}.")
             }
+
             Self::NoLength { .. } => "Enter a distance other than zero.".to_owned(),
             Self::TooLong { .. } => "Enter a shorter distance.".to_owned(),
             Self::NoAngle => "Enter an angle other than zero.".to_owned(),
             Self::TurnsTwice => "Enter an angle of at most 360°.".to_owned(),
+
             Self::DirectionAlongSketch { .. } => {
                 "Choose an edge, axis or line that leaves the sketch plane.".to_owned()
             }
+
             Self::EndAlongDirection | Self::EndAlong { .. } => {
                 "Choose a face or plane that faces the sketch, or enter a distance.".to_owned()
             }
+
             Self::EndsCross { .. } => {
                 "Choose ends that stay apart across the whole profile.".to_owned()
             }
+
             Self::AxisWithoutDirection => "Choose a line as the axis.".to_owned(),
+
             Self::BothSides { .. } => {
                 "Keep one side of the axis, choose only the regions on one side, or choose \
                  another axis."
                     .to_owned()
             }
+
             Self::CrossesAxis { sketch, .. } => format!(
                 "Keep one side of the axis, keep the profile on one side of it in {sketch}, or \
                  choose another axis."
             ),
             Self::OnAxis { .. } => "Choose another axis.".to_owned(),
+
             Self::RegionUnbuilt {
                 sketch, several, ..
             } => {
                 let which = if *several { "one of them" } else { "it" };
                 format!("Change {which} in {sketch}, or leave that region out.")
             }
+
             Self::TaperUnsupported { sketch, .. } => {
                 format!(
                     "Split it in {sketch} or close an outline of other curves, or set the taper to 0°."
                 )
             }
+
             Self::TaperTilted { .. } => {
                 "Enter a distance, choose a parallel face or plane, or set the taper to 0°."
                     .to_owned()
             }
+
             Self::TaperCloses { shape, .. } => {
                 format!("Make the taper angle smaller or the {shape} shorter.")
             }
+
             Self::Unbuilt { sketch, .. } => {
                 format!("Undo the last change, or simplify the regions of {sketch}.")
             }
+
             Self::Vanishes { .. } => {
                 "Change the distance or the sketch so that part of the body stays.".to_owned()
             }
+
             Self::Edgewise { .. } => {
                 "Move or resize the shape so it overlaps more or stays clear.".to_owned()
             }
+
             Self::Uncombined { trouble, .. } => trouble.remedy(),
             Self::ExtrusionEmpty => "Enter distances that do not cancel each other out.".to_owned(),
+
             Self::StopOffset { .. } => {
                 "Enter a smaller end offset, or use Up to face or a distance.".to_owned()
             }
+
             Self::TurnOffsetShort { .. } => {
                 "Enter a smaller end offset, or choose a face or plane farther around.".to_owned()
             }
+
             Self::StopOffsetTapered { .. } => {
                 "Clear the end offset or the taper, or use Up to face with a flat face or plane."
                     .to_owned()
             }
+
             Self::SurfaceFace { .. } => {
                 "Select a face and use it for this end, or choose another end.".to_owned()
             }
+
             Self::EndNotMoved { offset, .. } => format!("Enter another {offset}."),
             Self::EndOffsetShort { label, .. } => format!(
                 "Enter a smaller {label}, or choose a face or plane farther from the sketch."
             ),
+
             Self::ThroughAllAdds => {
                 "Choose Remove from body or Intersect with body, or use Up to next or a distance."
                     .to_owned()
             }
+
             Self::NothingToGoThrough { side, .. } | Self::ReachNothing { side, .. } => {
                 format!("{}, or enter a distance.", side.other_way())
             }
+
             Self::NextNeedsBody => {
                 "Choose Add, Remove or Intersect with a body, or enter a distance.".to_owned()
             }
+
             Self::AddInside { .. } => {
                 "Choose Remove from body, or place the sketch outside the body.".to_owned()
             }
+
             Self::RemoveEntering { .. } => {
                 "Place the sketch on or inside the body, or use Through all or Up to face."
                     .to_owned()
             }
+
             Self::ReachPartly { .. } => {
                 "Use Up to face to choose where it stops, or keep the profile within the outline \
                  of the body."
                     .to_owned()
             }
+
             Self::ReachSeveral { .. } => {
                 "Use Up to face to choose which one it stops at.".to_owned()
             }
+
             Self::ReachCurved { .. } => {
                 "Use Up to face with a flat face or plane, or enter a distance.".to_owned()
             }
+
             Self::ReachUndecided { .. } => {
                 "Use Up to face to choose where it stops, or enter a distance.".to_owned()
             }
+
             Self::EndNotAhead { side, .. } => format!(
                 "{}, or choose a face or plane beyond the sketch.",
                 side.other_way()
             ),
+
             Self::EndCuts { .. } => {
                 "Choose a face or plane that lies wholly beyond the profile.".to_owned()
             }
+
             Self::StopStraddles { .. } => {
                 "Use Up to face or a distance, or move the sketch.".to_owned()
             }
+
             Self::PassMissed { side, .. } => format!(
                 "{}, or choose a body the profile runs into.",
                 side.other_way()
             ),
+
             Self::PassBeside { .. } => {
                 "Keep the profile within the outline of the body, or choose a body it passes \
                  through wholly."
                     .to_owned()
             }
+
             Self::PassUnbuilt { .. } => {
                 "Choose another body, or use Up to face or a distance.".to_owned()
             }
+
             Self::PassOffsetTapered { .. } => {
                 "Clear the end offset or the taper, or use Up to face with a flat face or plane."
                     .to_owned()
             }
+
             Self::StopEnclosed { .. } | Self::StopUnbuilt { .. } => {
                 "Use Up to face or enter a distance.".to_owned()
             }
+
             Self::StopBeforeFace { .. } => {
                 "Choose the face the profile meets first, or use Up to next.".to_owned()
             }
+
             Self::NotThroughAxis { .. } => {
                 "Choose a face, or a plane through the axis, or enter an angle.".to_owned()
             }
+
             Self::TurnNextNeedsBody => {
                 "Choose Add, Remove or Intersect with a body, or enter an angle.".to_owned()
             }
+
             Self::TurnSurfaceFace { .. } => {
                 "Select a face and turn up to it, or enter an angle.".to_owned()
             }
+
             Self::TurnUnstopped { why, .. } => why.remedy().to_owned(),
             Self::TurnUnpassed { why, .. } => why.remedy().to_owned(),
+
             Self::WouldNotTurn { .. } => {
                 "Choose another face or plane through the axis, or enter an angle.".to_owned()
             }
+
             Self::AnglesOverflow => "Enter angles that add up to at most 360°.".to_owned(),
+
             Self::DirectionAlong { .. } => {
                 "Choose an edge, axis or line that leaves the sketch plane, or run the extrusion \
                  square to the sketch."
                     .to_owned()
             }
+
             Self::AxisOffPlane { .. } => {
                 "Choose an axis that lies in the sketch plane, or a line of the sketch.".to_owned()
             }
+
             Self::NoSideLeft { .. } => {
                 "Keep the other side, or choose regions on this side of the axis.".to_owned()
             }
+
             Self::NotALine { .. } => {
                 "Choose a line or one of the sketch axes as the revolution axis.".to_owned()
             }

@@ -65,9 +65,11 @@ impl ImportItem {
     pub fn name(&self) -> String {
         match self {
             Self::Design(design) => design.name.clone(),
+
             Self::Version(design, version) => {
                 format!("{} (version {})", design.name, version.number)
             }
+
             Self::Part(design, part) => format!("{} in {}", part.name, design.name),
             Self::Upload(upload) => upload.name.clone(),
         }
@@ -94,6 +96,7 @@ impl ImportItem {
             Self::Design(design) | Self::Version(design, _) | Self::Part(design, _) => {
                 &design.project
             }
+
             Self::Upload(upload) => &upload.project,
         }
     }
@@ -101,12 +104,15 @@ impl ImportItem {
     pub fn key(&self) -> String {
         match self {
             Self::Design(design) => design.id.as_str().to_owned(),
+
             Self::Version(design, version) => {
                 format!("{}\0{}", design.id.as_str(), version.id.as_str())
             }
+
             Self::Part(design, part) => {
                 format!("{}\0part\0{}", design.id.as_str(), part.id.as_str())
             }
+
             Self::Upload(upload) => upload.id.as_str().to_owned(),
         }
     }
@@ -118,12 +124,15 @@ impl ImportItem {
     pub fn command(&self, service: Service) -> CloudCommand {
         match self {
             Self::Design(design) => CloudCommand::Import(service, design.clone()),
+
             Self::Version(design, version) => {
                 CloudCommand::ImportVersion(service, design.clone(), version.clone())
             }
+
             Self::Part(design, part) => {
                 CloudCommand::ImportPart(service, design.clone(), part.clone())
             }
+
             Self::Upload(upload) => CloudCommand::ImportUpload(service, upload.clone()),
         }
     }

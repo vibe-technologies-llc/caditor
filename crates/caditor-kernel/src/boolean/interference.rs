@@ -29,9 +29,11 @@ pub fn interference(first: &Solid, second: &Solid) -> Result<Interference, Boole
     }
     match boolean(first, second, BooleanOperation::Intersection) {
         Ok(overlap) => Ok(Interference::Overlapping(overlap)),
+
         Err(BooleanError::Empty) => {
             Ok(touching(first, second)?.map_or(Interference::Apart, Interference::Touching))
         }
+
         Err(error) => Err(error),
     }
 }
@@ -59,6 +61,7 @@ fn touching(first: &Solid, second: &Solid) -> Result<Option<Point3>, Interrupted
 
     for face in input.faces(Operand::First) {
         let reach = face.bounds.expanded(TOUCHING);
+
         for other in input.faces_near(Operand::Second, &reach) {
             interrupt::check()?;
 
@@ -89,6 +92,7 @@ fn touching(first: &Solid, second: &Solid) -> Result<Option<Point3>, Interrupted
                 reach: 0.0,
                 off_centre: f64::INFINITY,
             });
+
             if best.is_none_or(|best| contact.better_than(&best)) {
                 best = Some(contact);
             }

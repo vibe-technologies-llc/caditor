@@ -188,6 +188,7 @@ pub fn revolve(
             low_loops.push(low_loop);
             high_loops.push(high_loop);
         }
+
         if !full {
             let normal = plane.normal();
             let x_axis = plane.x_axis();
@@ -246,15 +247,19 @@ fn side_of_axis(
             (true, true) => {
                 crossing.insert(piece.entity());
             }
+
             (true, false) => {
                 left.insert(piece.entity());
             }
+
             (false, true) => {
                 right.insert(piece.entity());
             }
+
             (false, false) => {}
         }
     }
+
     if !crossing.is_empty() {
         return Err(SweepError::CrossesAxis {
             entities: crossing.into_iter().collect(),
@@ -316,6 +321,7 @@ pub(super) fn prepare(frame: &Frame, piece: &Piece) -> Result<Prepared, SweepErr
                 kind,
             })
         }
+
         Curve2::Circle(circle) => {
             let center_distance = axis.signed_distance(circle.center());
             if center_distance.abs() <= frame.tolerance
@@ -335,10 +341,12 @@ pub(super) fn prepare(frame: &Frame, piece: &Piece) -> Result<Prepared, SweepErr
                 })
             }
         }
+
         Curve2::BSpline(_) => Ok(Prepared {
             piece: piece.clone(),
             kind: Kind::Curved { mapped: true },
         }),
+
         Curve2::Ellipse(ellipse) => {
             let spline = ellipse_spline(ellipse, piece.range())?;
             let domain = spline.domain();
@@ -391,12 +399,14 @@ pub(super) fn arc_spline(
 
         points.push(circle.center() + (middle - circle.center()) / weight);
         weights.push(weight);
+
         if index > 0 {
             let knot = index as f64 / pieces as f64;
 
             knots.extend([knot, knot]);
         }
     }
+
     points.push(curve.point(range.end()));
     weights.push(1.0);
     knots.extend([1.0; 3]);
@@ -414,6 +424,7 @@ pub(super) fn surface_of(frame: &Frame, prepared: &Prepared) -> Result<Surface, 
                 .transformed(&frame.low)?;
             Revolution::new(profile, frame.origin, frame.direction)?.into()
         }
+
         (Curve2::Line(_), kind) => {
             let (from, to) = (piece.start(), piece.end());
 
@@ -438,6 +449,7 @@ pub(super) fn surface_of(frame: &Frame, prepared: &Prepared) -> Result<Surface, 
                 Cone::new(frame.meridian(low_height)?, low_radius.max(0.0), half_angle)?.into()
             }
         }
+
         (Curve2::Circle(circle), _) => {
             let center_distance = axis.signed_distance(circle.center());
             let height = axis.along(circle.center());
@@ -447,6 +459,7 @@ pub(super) fn surface_of(frame: &Frame, prepared: &Prepared) -> Result<Surface, 
                 Torus::new(frame.meridian(height)?, center_distance, circle.radius())?.into()
             }
         }
+
         (Curve2::BSpline(_) | Curve2::Ellipse(_), _) => {
             let profile = piece
                 .curve()
@@ -585,6 +598,7 @@ fn revolve_loop(
                 low_loop.push(PlanCoedge::new(edge, travel.reversed()));
                 high_loop.push(PlanCoedge::new(edge, travel));
             }
+
             continue;
         }
 
@@ -675,12 +689,14 @@ fn revolve_loop(
                 Point2::new(sweep, height),
             ));
         }
+
         coedges.push(coedge(
             high_edge,
             travel.reversed(),
             Point2::new(sweep, range.start()),
             Point2::new(sweep, range.end()),
         ));
+
         if let Some(edge) = swept_at(index) {
             let height = piece.start_parameter();
 
@@ -694,6 +710,7 @@ fn revolve_loop(
                 ),
             );
         }
+
         plan.face(PlanFace {
             surface,
             sense,
@@ -702,6 +719,7 @@ fn revolve_loop(
             loops: vec![coedges],
         });
     }
+
     low_loop.reverse();
     Ok((low_loop, high_loop))
 }

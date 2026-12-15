@@ -399,6 +399,7 @@ fn a_face_colour_opacity_and_finish_follow_the_face_into_every_fragment_a_later_
             Surface::Plane(plane) => {
                 (plane.frame().normal() * face.sense().sign()).distance(Vector3::Z) < 1e-9
             }
+
             _ => false,
         })
         .map(|(id, _)| id)

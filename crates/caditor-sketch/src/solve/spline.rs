@@ -198,6 +198,7 @@ impl System {
                     value,
                 }])
             }
+
             Some(Role::Circular) => {
                 let circle = self.circle(sketch, other)?;
                 let center = circle.center.at(values);
@@ -214,6 +215,7 @@ impl System {
                     value,
                 }])
             }
+
             _ => {
                 let point = self.point(other)?;
                 Ok(vec![Form::PointDistance {
@@ -255,22 +257,27 @@ impl System {
                     (Some(Role::Point), Some(Role::Spline)) => {
                         Ok(along(b, self.closest_start(sketch, a, b)?))
                     }
+
                     (Some(Role::Spline), Some(Role::Point)) => {
                         Ok(along(a, self.closest_start(sketch, b, a)?))
                     }
+
                     (Some(Role::Spline), Some(Role::Line | Role::Circular))
                         if matches!(constraint, Constraint::Distance { .. }) =>
                     {
                         Ok(vec![(a, self.touching_start(sketch, a, b)?)])
                     }
+
                     (Some(Role::Line | Role::Circular), Some(Role::Spline))
                         if matches!(constraint, Constraint::Distance { .. }) =>
                     {
                         Ok(vec![(b, self.touching_start(sketch, b, a)?)])
                     }
+
                     _ => Ok(Vec::new()),
                 }
             }
+
             Constraint::Tangent(a, b) => {
                 let joints = joints.get_or_init(|| Joints::of(sketch));
                 match (role(a), role(b)) {
@@ -285,15 +292,19 @@ impl System {
                             closest_pair(&Course::Spline(first), &Course::Spline(second));
                         Ok(vec![(a, one), (b, other)])
                     }
+
                     (Some(Role::Spline), Some(Role::Line | Role::Circular)) => {
                         Ok(along(a, self.tangent_start(sketch, joints, a, b)?))
                     }
+
                     (Some(Role::Line | Role::Circular), Some(Role::Spline)) => {
                         Ok(along(b, self.tangent_start(sketch, joints, b, a)?))
                     }
+
                     _ => Ok(Vec::new()),
                 }
             }
+
             _ => Ok(Vec::new()),
         }
     }
@@ -546,6 +557,7 @@ impl System {
                 HeldContact::Coincidence(holder) => {
                     ParameterHandle::Variable(self.parameter_of(holder)?)
                 }
+
                 HeldContact::FitPoint(parameter) => ParameterHandle::Fixed(parameter),
             };
             let curve = self.curve(sketch, spline)?;
@@ -701,9 +713,11 @@ impl System {
 
             let handle = match kind {
                 SplineKind::Control { closed: false } => clamped_handle(handles),
+
                 SplineKind::Control { closed: true } => {
                     periodic_handle(&handles, MAX_SPLINE_DEGREE, periodic_knots(handles.len()).1)
                 }
+
                 SplineKind::Conic { rho } => {
                     let driven = self.rhos.get(&id).copied().unwrap_or(*rho);
                     let weight = conic_weight(driven).ok_or(SketchError::InvalidRho)?;
@@ -715,13 +729,16 @@ impl System {
                         periodic: false,
                     }
                 }
+
                 SplineKind::Fit { closed, spacing } if !sketch.spline_handles(id).is_empty() => {
                     self.handled_fit(sketch, id, &handles, (*closed, *spacing))
                         .unwrap_or_else(|| self.fit_handle(id, &handles, *closed, *spacing))
                 }
+
                 SplineKind::Fit { closed, spacing } => {
                     self.fit_handle(id, &handles, *closed, *spacing)
                 }
+
                 SplineKind::Piece { lead, trail } => piece_handle(handles, *lead, *trail),
                 SplineKind::Knotted {
                     spans,
@@ -787,10 +804,12 @@ impl System {
 
             self.values.extend([start.x, start.y]);
             hidden.push(variable);
+
             if let Some(slot) = controls.get_mut(index) {
                 *slot = PointHandle::Variable(variable);
             }
         }
+
         self.hidden.insert(id, hidden);
         self.fit_parameters.insert(id, layout.parameters.clone());
 
@@ -819,6 +838,7 @@ impl System {
                 .filter(|(weight, _)| **weight != 0.0)
                 .map(|(weight, point)| (*point, *weight))
                 .collect();
+
             for along in [Vector2::X, Vector2::Y] {
                 let form = Form::Through {
                     point: *fit,
@@ -884,6 +904,7 @@ impl System {
             hidden.push(variable);
             controls.push(PointHandle::Variable(variable));
         }
+
         self.hidden.insert(id, hidden);
         self.fit_parameters.insert(id, layout.parameters.clone());
 
@@ -909,9 +930,11 @@ impl System {
         for row in &layout.rows {
             match *row {
                 Row::Point(index) if !closed && (index == 0 || index + 1 == fits.len()) => {}
+
                 Row::Point(index) => {
                     let fit = *fits.get(index)?;
                     let terms: Arc<[(PointHandle, f64)]> = terms_of(*row)?.into();
+
                     for along in [Vector2::X, Vector2::Y] {
                         let form = Form::Through {
                             point: fit,
@@ -922,6 +945,7 @@ impl System {
                         self.equations.push(Equation { owner: None, form });
                     }
                 }
+
                 Row::Slope(index) => {
                     let Some((handle, anchor, end)) =
                         anchored.iter().find(|(handle, ..)| handle.index == index)
@@ -1007,6 +1031,7 @@ fn corners_apart<T: Copy + PartialEq>(points: &[T], knots: &[f64]) -> Option<(Ve
                     *kept = *knot;
                 }
             }
+
             _ => corners.push((*point, *knot)),
         }
     }
@@ -1658,11 +1683,14 @@ impl Multiplicity {
                 self.order = None;
                 step
             }
+
             (Some(order), _) => order * step,
+
             (None, Some(last)) => {
                 self.order = root_order(step / last);
                 step * self.order.unwrap_or(1.0)
             }
+
             (None, None) => step,
         }
     }
@@ -1725,6 +1753,7 @@ fn refine(
 
             return (parameter, inside || step.abs() <= SETTLED_AT_END);
         }
+
         last_move = moved;
     }
     (parameter, false)

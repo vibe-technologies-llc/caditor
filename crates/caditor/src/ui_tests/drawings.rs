@@ -856,6 +856,7 @@ fn renaming_selects_the_name_keeps_a_refused_one_and_the_sheet_reads_its_zoom() 
 
         harness.perform(Action::Apply(transaction));
     }
+
     harness.frame();
     harness.read_screen();
 
@@ -923,6 +924,7 @@ fn scroll_to_the_preview(harness: &mut Harness) {
 
     harness.events.push(Event::PointerMoved(over_the_panel));
     harness.frame();
+
     for _ in 0..40 {
         harness.events.push(Event::MouseWheel {
             source: egui::MouseWheelSource::Unknown,
@@ -933,7 +935,9 @@ fn scroll_to_the_preview(harness: &mut Harness) {
         });
         harness.frame();
     }
+
     harness.settle();
+
     if !harness.workspace.drawings.sheet_in_view() {
         harness.wheel_until_shown(over_the_panel, SHEET_TO_VIEW, Wheel::Up);
         harness.settle();
@@ -943,6 +947,7 @@ fn scroll_to_the_preview(harness: &mut Harness) {
 pub(super) fn press_with(harness: &mut Harness, at: Pos2, button: PointerButton) {
     harness.events.push(Event::PointerMoved(at));
     harness.frame();
+
     for pressed in [true, false] {
         harness.events.push(Event::PointerButton {
             pos: at,
@@ -952,6 +957,7 @@ pub(super) fn press_with(harness: &mut Harness, at: Pos2, button: PointerButton)
         });
         harness.frame();
     }
+
     harness.frame();
 }
 
@@ -1499,6 +1505,7 @@ fn two_drawings_each_with_a_note() -> (Harness, DrawingId, DrawingId) {
 
         harness.perform(Action::Apply(change));
     }
+
     harness.frame();
     (harness, ids[0], ids[1])
 }

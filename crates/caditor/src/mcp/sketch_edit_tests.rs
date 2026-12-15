@@ -440,6 +440,7 @@ fn offsetting_runs_a_chain_inward_or_round_both_sides_of_a_line() {
 
     for line in new_lines {
         let (from, to) = ends(&shown, &line["id"]);
+
         for [x, y] in [from, to] {
             assert!(close(x, 12.0) || close(x, 28.0), "{x}");
             assert!(close(y, 12.0) || close(y, 18.0), "{y}");
@@ -459,6 +460,7 @@ fn offsetting_runs_a_chain_inward_or_round_both_sides_of_a_line() {
         .into_iter()
         .map(|line| ends(&pair_shown, &line["id"]).0[1])
         .collect();
+
     for expected in [0.0, 3.0, 27.0, 30.0] {
         assert!(heights.iter().any(|y| close(*y, expected)), "{heights:?}");
     }

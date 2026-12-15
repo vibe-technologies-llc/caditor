@@ -23,14 +23,18 @@ fn binary_stl(positions: &[Point3], triangles: &[[usize; 3]]) -> Vec<u8> {
     let mut bytes = vec![0u8; 80];
 
     bytes.extend((triangles.len() as u32).to_le_bytes());
+
     for triangle in triangles {
         bytes.extend([0u8; 12]);
+
         for corner in triangle {
             let placed = positions[*corner] + PLACED;
+
             for value in placed.to_array() {
                 bytes.extend((value as f32).to_le_bytes());
             }
         }
+
         bytes.extend([0u8; 2]);
     }
     bytes
@@ -45,6 +49,7 @@ fn plate_with_hole(side: f64, thickness: f64, radius: f64, sides: usize) -> Vec<
 
             positions.push(Point3::new(radius * cos, radius * sin, height));
         }
+
         for index in 0..sides {
             let (sin, cos) = around(sides, index);
 
@@ -79,6 +84,7 @@ fn plate_with_bore(side: f64, bore: &[(f64, f64)], sides: usize) -> Vec<u8> {
 
     for (radius, height) in bore {
         rings.push(positions.len());
+
         for index in 0..sides {
             let (sin, cos) = around(sides, index);
 
@@ -90,6 +96,7 @@ fn plate_with_bore(side: f64, bore: &[(f64, f64)], sides: usize) -> Vec<u8> {
 
     for height in [bore[0].1, bore[bore.len() - 1].1] {
         outer.push(positions.len());
+
         for index in 0..sides {
             let (sin, cos) = around(sides, index);
 
@@ -113,6 +120,7 @@ fn plate_with_bore(side: f64, bore: &[(f64, f64)], sides: usize) -> Vec<u8> {
         triangles.push([at(first, index), at(first, next), at(under, next)]);
         triangles.push([at(under, index), at(under, next), at(over, next)]);
         triangles.push([at(under, index), at(over, next), at(over, index)]);
+
         for pair in rings.windows(2) {
             let (low, high) = (pair[0], pair[1]);
 
@@ -141,6 +149,7 @@ fn lathe(profile: &[(f64, f64)], sides: usize) -> Vec<u8> {
 
             positions.push(Point3::new(radius * cos, radius * sin, *height));
         }
+
         rings.push((start..start + sides).collect::<Vec<_>>());
     }
 
@@ -148,6 +157,7 @@ fn lathe(profile: &[(f64, f64)], sides: usize) -> Vec<u8> {
 
     for (index, low) in rings.iter().enumerate() {
         let high = &rings[(index + 1) % rings.len()];
+
         for side in 0..sides {
             let next = (side + 1) % sides;
             let (a, b, c, d) = (low[side], low[next], high[next], high[side]);
@@ -155,6 +165,7 @@ fn lathe(profile: &[(f64, f64)], sides: usize) -> Vec<u8> {
             if a != b {
                 triangles.push([a, b, c]);
             }
+
             if c != d {
                 triangles.push([a, c, d]);
             }

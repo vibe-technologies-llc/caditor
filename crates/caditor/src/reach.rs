@@ -119,6 +119,7 @@ impl Shadow {
             if signed <= slack * edge.length() {
                 return None;
             }
+
             *weight = signed;
         }
 
@@ -201,6 +202,7 @@ impl Grid {
             };
             let (first_column, first_row) = grid.cell_of(shadow.lowest);
             let (last_column, last_row) = grid.cell_of(shadow.highest);
+
             for row in first_row..=last_row {
                 for column in first_column..=last_column {
                     if let Some(cell) = grid.cells.get_mut(row * columns + column) {
@@ -209,6 +211,7 @@ impl Grid {
                 }
             }
         }
+
         grid.shadows = shadows;
         grid
     }

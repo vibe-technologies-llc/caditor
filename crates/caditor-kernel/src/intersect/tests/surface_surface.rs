@@ -97,10 +97,12 @@ fn a_plane_cuts_a_cylinder_in_circles_ellipses_and_lines() {
                 assert_eq!(angle, 0.0);
                 assert!((circle.radius() - radius).abs() < 1e-12);
             }
+
             Curve::Ellipse(ellipse) => {
                 assert!((ellipse.major_radius() - radius / angle.cos_libm()).abs() < 1e-9);
                 assert!((ellipse.minor_radius() - radius).abs() < 1e-12);
             }
+
             other => panic!("unexpected {other:?}"),
         }
     }
@@ -178,6 +180,7 @@ fn cylinder_patches_clip_the_intersection() {
 
     assert!(!branch.closed);
     assert!((branch.range.length() - PI).abs() < 1e-9);
+
     for uv in [branch.start_uv[1], branch.end_uv[1]] {
         assert!((uv.x.abs() - FRAC_PI_2).abs() < 1e-9, "{uv:?}");
     }
@@ -814,6 +817,7 @@ fn spline_patches_that_share_only_part_of_their_extent_are_coincident() {
     let [branch] = branches.as_slice() else {
         panic!("expected one crossing line, found {branches:?}");
     };
+
     for fraction in [0.0, 0.5, 1.0] {
         let point = branch.curve.point(branch.range.at(fraction));
 

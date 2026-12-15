@@ -158,6 +158,7 @@ impl std::fmt::Display for Held {
         if !contents.is_empty() {
             found.push(format!("it holds {}", contents.join(", ")));
         }
+
         if found.is_empty() {
             return Ok(());
         }
@@ -222,6 +223,7 @@ impl Misplacement {
             Self::InsideItself => {
                 format!("“{name}” was left out, because the assembly places it inside itself.")
             }
+
             Self::Unreadable => format!(
                 "“{name}” was left out, because its placement in the assembly could not be read."
             ),
@@ -433,6 +435,7 @@ fn read_placed<T>(
 
     for (index, entity) in solids.iter().enumerate() {
         check_interrupt().map_err(|_| ReadError::Cancelled)?;
+
         if budget == 0 {
             structure.truncated = true;
             continue;
@@ -444,6 +447,7 @@ fn read_placed<T>(
             .unwrap_or_default();
 
         unnamed_units |= !units.named;
+
         if units.named && (units.length - 1.0).abs() > UNIT_SLACK {
             converted.push(units.length);
         }
@@ -466,12 +470,15 @@ fn read_placed<T>(
             unplaced.push((name, reason.into()));
             continue;
         }
+
         if placements.left_out {
             unplaced.push((name.clone(), Misplacement::SomeCopiesUnreadable));
         }
+
         if placements.transforms.len() > budget {
             structure.truncated = true;
         }
+
         if placements.transforms.is_empty() {
             continue;
         }
@@ -492,23 +499,29 @@ fn read_placed<T>(
                 if let Some(rebuilt) = rebuilt {
                     rebuilt_notes.push(rebuilt_note(&name, &rebuilt));
                 }
+
                 match lost {
                     Some(lost) => lost_notes.push(lost_note(&name, &lost)),
+
                     None => {
                         if let Some(faceting) = faceted {
                             faceted_bodies.push((name.clone(), faceting, units.precision));
                         }
                     }
                 }
+
                 if faceted.is_none() {
                     repaired += healed;
                 }
+
                 if snapped.faces() > 0 {
                     snapped_bodies.push((name.clone(), snapped, units.precision));
                 }
+
                 if let Some(bending) = bent.filter(|bending| bending.faces > 0) {
                     bent_bodies.push((name.clone(), bending, units.precision));
                 }
+
                 if let Some(faces) = unchecked {
                     unchecked_notes.push(unchecked_note(&name, faces));
                 }
@@ -545,21 +558,25 @@ fn read_placed<T>(
                     budget = budget.saturating_sub(1);
                     model.solids.push((name, look, placed));
                 }
+
                 if misplaced {
                     unplaced.push((name.clone(), Misplacement::CopyUnplaceable));
                 }
             }
+
             Err(problem) => {
                 log::warn!("could not import solid #{}: {problem}", entity.id);
                 failures.push((name, problem));
             }
         }
     }
+
     for (name, problem) in &failures {
         model.notes.push(format!(
             "“{name}” could not be imported, because its entity {problem}."
         ));
     }
+
     model.notes.extend(rebuilt_notes);
     model.notes.extend(lost_notes);
     model.notes.extend(
@@ -585,6 +602,7 @@ fn read_placed<T>(
     model.notes.extend(unchecked_notes);
     model.notes.extend(presentation.note(&consulted));
     model.notes.extend(damage_notes(&exchange));
+
     if structure.truncated {
         model.notes.push(format!(
             "The file places parts more than {} times in all; only the first {} copies were \
@@ -592,6 +610,7 @@ fn read_placed<T>(
             reading.copies, reading.copies
         ));
     }
+
     if skipped > 0 {
         model.notes.push(format!(
             "{} that {} not closed solids {} left out.",
@@ -604,6 +623,7 @@ fn read_placed<T>(
             if skipped == 1 { "was" } else { "were" }
         ));
     }
+
     if repaired > 0 {
         model.notes.push(format!(
             "{} that did not quite meet {} moved onto {} faces.",
@@ -620,8 +640,10 @@ fn read_placed<T>(
             if repaired == 1 { "its" } else { "their" }
         ));
     }
+
     converted.sort_by(f64::total_cmp);
     converted.dedup_by(|a, b| (*a - *b).abs() <= UNIT_SLACK * b.abs());
+
     if !model.solids.is_empty() {
         for scale in converted {
             model.notes.push(format!(
@@ -630,12 +652,14 @@ fn read_placed<T>(
             ));
         }
     }
+
     if unnamed_units && !model.solids.is_empty() {
         model.notes.push(
             "The file does not say which unit it uses, so its numbers were read as millimetres."
                 .to_owned(),
         );
     }
+
     if model.solids.is_empty() {
         return Err(
             match (failures.into_iter().next(), unplaced.into_iter().next()) {
@@ -671,9 +695,11 @@ fn damage_notes(exchange: &Exchange) -> Vec<String> {
             ),
         });
     }
+
     if exchange.header_damaged {
         notes.push("The header of the file is damaged and was ignored.".to_owned());
     }
+
     if exchange.cut_short {
         notes.push(
             "The file ends in the middle of its data, so it is cut short (an interrupted download \
@@ -687,6 +713,7 @@ fn damage_notes(exchange: &Exchange) -> Vec<String> {
                 .to_owned(),
         );
     }
+
     if let Some(first) = exchange.repeated.first() {
         notes.push(match exchange.repeated.len() {
             1 => format!(
@@ -899,6 +926,7 @@ impl Builds {
                     shells: key.0.clone(),
                 });
             }
+
             keyed.push((*id, key));
         }
 
@@ -1030,6 +1058,7 @@ fn built_together(
                             if check_interrupt().is_err() {
                                 break;
                             }
+
                             done.push((
                                 at,
                                 build_one(graph, (work, crossings), &mut geometries, job),
@@ -1045,10 +1074,12 @@ fn built_together(
                 })
             })
             .collect();
+
         for worker in workers {
             let done = worker
                 .join()
                 .unwrap_or_else(|panic| panic::resume_unwind(panic));
+
             for (at, result) in done {
                 if let Some(slot) = built.get_mut(at) {
                     *slot = Some(result);
@@ -1076,6 +1107,7 @@ fn build_one<'a>(
         .position(|geometry| geometry.units == job.units)
     {
         Some(position) => position,
+
         None => {
             geometries
                 .push(Geometry::new(graph, job.units, work.clone()).with_crossings(crossings));
@@ -1098,6 +1130,7 @@ fn healed(geometry: &Geometry<'_>, id: u64, shells: &SolidShells) -> Result<Buil
             if check_interrupt().is_err() {
                 return Err(problem);
             }
+
             if let Ok(rebuilt) = Topology::new(geometry, Healing::Exact)
                 .turning(turned)
                 .solid(id, shells)
@@ -1120,6 +1153,7 @@ fn healed(geometry: &Geometry<'_>, id: u64, shells: &SolidShells) -> Result<Buil
             if check_interrupt().is_err() {
                 break;
             }
+
             if let Ok(rebuilt) = built(*healing) {
                 return Ok(rebuilt);
             }

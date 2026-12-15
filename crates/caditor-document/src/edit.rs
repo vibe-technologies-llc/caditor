@@ -281,6 +281,7 @@ impl Transaction {
                         .named_parameters
                         .insert(parameter.id(), parameter.name.clone());
                 }
+
                 Edit::RemoveParameter { id }
                 | Edit::RenameParameter { id, .. }
                 | Edit::SetParameterExpression { id, .. }
@@ -289,12 +290,14 @@ impl Transaction {
                 | Edit::SetParameterOwner { id, .. } => {
                     touched.parameters.insert(*id);
                 }
+
                 Edit::InsertFeature { feature, .. } => {
                     touched.features.insert(feature.id());
                     touched
                         .named_features
                         .insert(feature.id(), feature.name.clone());
                 }
+
                 Edit::RemoveFeature { id }
                 | Edit::RenameFeature { id, .. }
                 | Edit::MoveFeature { id, .. }
@@ -307,9 +310,11 @@ impl Transaction {
                 | Edit::SetFeatureKind { id, .. } => {
                     touched.features.insert(id.maker());
                 }
+
                 Edit::SetSketchPlacement { feature, .. } => {
                     touched.features.insert(*feature);
                 }
+
                 Edit::AddSketchEntity { feature, id, .. }
                 | Edit::RemoveSketchEntity { feature, id }
                 | Edit::SetSketchEntity { feature, id, .. }
@@ -324,6 +329,7 @@ impl Transaction {
                     touched.features.insert(*feature);
                     touched.entities.insert((*feature, *id));
                 }
+
                 Edit::SetDimension {
                     feature,
                     constraint: id,
@@ -336,12 +342,14 @@ impl Transaction {
                     touched.features.insert(*feature);
                     touched.constraints.insert((*feature, *id));
                 }
+
                 Edit::SetRollbackBar { .. } => touched.rollback = true,
                 Edit::SetPrincipalShowing { .. } => touched.principal = true,
                 Edit::SetModelProperties { .. } => touched.properties = true,
                 Edit::SetSavedViews { .. } => touched.views = true,
                 Edit::SetSelectionSets { .. } => touched.selection_sets = true,
                 Edit::SetDrawings { .. } => touched.drawings = true,
+
                 Edit::SetConfigurations { .. } | Edit::SetActiveConfiguration { .. } => {
                     touched.configurations = true;
                 }
@@ -358,6 +366,7 @@ impl Transaction {
                 Edit::InsertFeature { feature, .. } => feature.heap_size(),
                 Edit::SetBodyAppearance { appearance, .. } => appearance.heap_size(),
                 Edit::SetFeatureKind { kind, .. } => kind.approximate_size(),
+
                 Edit::InsertParameter { parameter, .. } => {
                     parameter.name.len()
                         + parameter.note.len()
@@ -367,36 +376,47 @@ impl Transaction {
                             .as_ref()
                             .map_or(0, ParameterOwner::heap_size)
                 }
+
                 Edit::SetParameterOwner { owner, .. } => {
                     owner.as_ref().map_or(0, ParameterOwner::heap_size)
                 }
+
                 Edit::RenameParameter { name, .. } | Edit::RenameFeature { name, .. } => name.len(),
                 Edit::SetParameterNote { note, .. } => note.len(),
                 Edit::SetFeatureGroup { group, .. } => group.as_ref().map_or(0, String::len),
                 Edit::SetPieceStandIns { stand_ins, .. } => stand_ins.heap_size(),
+
                 Edit::SetModelProperties { properties } => {
                     size_of::<ModelProperties>() + properties.heap_size()
                 }
+
                 Edit::SetSavedViews { views } => size_of::<SavedViews>() + views.heap_size(),
                 Edit::SetSelectionSets { sets } => size_of::<SelectionSets>() + sets.heap_size(),
                 Edit::SetDrawings { drawings } => size_of::<Drawings>() + drawings.heap_size(),
+
                 Edit::SetConfigurations { configurations } => {
                     size_of::<Configurations>() + configurations.heap_size()
                 }
+
                 Edit::SetParameterExpression { expression, .. }
                 | Edit::SetDimension {
                     value: expression, ..
                 } => expression.heap_size(),
+
                 Edit::AddSketchEntity { entity, .. } | Edit::SetSketchEntity { entity, .. } => {
                     entity.heap_size()
                 }
+
                 Edit::AddSketchConstraint { constraint, .. } => constraint.heap_size(),
+
                 Edit::AddSketchText { text, .. } | Edit::SetSketchText { text, .. } => {
                     text.heap_size()
                 }
+
                 Edit::AddSketchGear { gear, .. } | Edit::SetSketchGear { gear, .. } => {
                     gear.heap_size()
                 }
+
                 Edit::RemoveParameter { .. }
                 | Edit::MoveParameter { .. }
                 | Edit::RemoveFeature { .. }
@@ -813,13 +833,16 @@ fn settled_kind(mut kind: FeatureKind) -> FeatureKind {
             pattern.settle_skipped();
             keep_once(&mut pattern.repeated);
         }
+
         FeatureKind::Move(movement) => movement.settle(),
         FeatureKind::Mirror(mirror) => mirror.settle(),
         FeatureKind::Mate(mate) => mate.flipped &= mate.flips(),
         FeatureKind::Blend(blend) => blend.flipped &= blend.form != ChamferForm::Equal,
+
         FeatureKind::SplitFace(split) if split.along.sketch().is_none() => {
             split.carry = SplitCarry::Square;
         }
+
         FeatureKind::ReferenceImage(image) => image.settle(),
         _ => {}
     }
@@ -837,6 +860,7 @@ fn check_reach(source: &ProjectionSource) -> Result<(), EditError> {
         Some(reach) if !(reach.is_finite() && reach > 0.0) => {
             Err(EditError::ProjectionReach(reach))
         }
+
         _ => Ok(()),
     }
 }
@@ -844,21 +868,27 @@ fn check_reach(source: &ProjectionSource) -> Result<(), EditError> {
 fn check_appearance(appearance: &BodyAppearance) -> Result<(), EditError> {
     if let Some(material) = &appearance.material {
         let length = material.chars().count();
+
         if length > MAX_MATERIAL_NAME_CHARS {
             return Err(EditError::MaterialNameTooLong(length));
         }
     }
+
     if let Some(name) = &appearance.name {
         let length = name.chars().count();
+
         if length > MAX_BODY_NAME_CHARS {
             return Err(EditError::BodyNameTooLong(length));
         }
     }
+
     if appearance.folder.len() > MAX_BODY_FOLDER_DEPTH {
         return Err(EditError::BodyFolderTooDeep(appearance.folder.len()));
     }
+
     for name in &appearance.folder {
         let length = name.chars().count();
+
         if length > MAX_GROUP_NAME_CHARS {
             return Err(EditError::GroupNameTooLong(length));
         }
@@ -979,6 +1009,7 @@ impl ParameterGraph {
 
     fn inserted(&mut self, id: ParameterId, expression: &Expression) {
         self.rows_changed();
+
         if let Some(graph) = &mut self.live {
             graph.set(id, expression);
         }
@@ -986,6 +1017,7 @@ impl ParameterGraph {
 
     fn removed(&mut self, id: ParameterId) {
         self.rows_changed();
+
         if let Some(graph) = &mut self.live {
             graph.forget(id);
         }
@@ -1098,9 +1130,11 @@ impl TransactionBuilder<'_> {
 
         self.next_feature_id = self.next_feature_id.saturating_add(1);
         feature.set_id(id);
+
         if self.inserted_group.is_some() {
             feature.group.clone_from(&self.inserted_group);
         }
+
         self.edits.push(Edit::InsertFeature {
             index: self.next_feature_index,
             feature: Arc::new(feature),
@@ -1154,6 +1188,7 @@ impl Document {
         for edit in transaction.edits {
             match self.apply_edit(edit, &mut graph) {
                 Ok(undo) => inverse.push(undo),
+
                 Err(error) => {
                     *self = before;
                     return Err(error);
@@ -1197,6 +1232,7 @@ impl Document {
             if let Edit::MoveFeature { id, index } = edit {
                 document.check_move_order(*id, *index, &mut graph.readings)?;
             }
+
             document.apply_edit(edit.clone(), &mut graph)?;
         }
         document.check_records(self)
@@ -1210,6 +1246,7 @@ impl Document {
         if rereads {
             graph.readings.changed();
         }
+
         if let Some(value) = followed {
             self.follow_active_configuration(value);
         }
@@ -1239,47 +1276,60 @@ impl Document {
             Edit::InsertParameter { index, parameter } => {
                 self.insert_parameter(index, parameter, graph)
             }
+
             Edit::RemoveParameter { id } => self.remove_parameter(id, graph),
             Edit::RenameParameter { id, name } => self.rename_parameter(id, name),
+
             Edit::SetParameterExpression { id, expression } => {
                 self.set_parameter_expression(id, expression, graph)
             }
+
             Edit::MoveParameter { id, index } => self.move_parameter(id, index),
             Edit::SetParameterNote { id, note } => self.set_parameter_note(id, note),
             Edit::SetParameterOwner { id, owner } => self.set_parameter_owner(id, owner),
+
             Edit::InsertFeature { index, feature } => {
                 self.insert_feature(index, feature, &mut graph.readings)
             }
+
             Edit::RemoveFeature { id } => self.remove_feature(id),
             Edit::RenameFeature { id, name } => self.rename_feature(id, name),
             Edit::MoveFeature { id, index } => self.move_feature(id, index, &mut graph.readings),
             Edit::SetFeatureHidden { id, hidden } => self.set_feature_hidden(id, hidden),
+
             Edit::SetFeatureSuppressed { id, suppressed } => {
                 self.set_feature_suppressed(id, suppressed)
             }
+
             Edit::SetFeatureGroup { id, group } => self.set_feature_group(id, group),
             Edit::SetBodyAppearance { id, appearance } => self.set_body_appearance(id, appearance),
             Edit::SetFeaturePieces { id, pieces } => self.set_feature_pieces(id, pieces),
             Edit::SetPieceStandIns { id, stand_ins } => self.set_piece_stand_ins(id, stand_ins),
             Edit::SetRollbackBar { bar } => self.set_rollback_bar(bar),
+
             Edit::SetPrincipalShowing { geometry, showing } => {
                 Ok(self.set_principal_showing(geometry, showing))
             }
+
             Edit::SetModelProperties { properties } => self.set_model_properties(*properties),
             Edit::SetSavedViews { views } => self.set_saved_views(*views),
             Edit::SetSelectionSets { sets } => self.set_selection_sets(*sets),
             Edit::SetDrawings { drawings } => self.set_drawings(*drawings),
+
             Edit::SetConfigurations { configurations } => {
                 graph.rows_changed();
                 self.set_configurations(*configurations)
             }
+
             Edit::SetActiveConfiguration { active } => {
                 graph.rows_changed();
                 self.set_active_configuration(active)
             }
+
             Edit::SetFeatureKind { id, kind } => {
                 self.set_feature_kind(id, kind, &mut graph.readings)
             }
+
             Edit::SetSketchPlacement {
                 feature,
                 plane,
@@ -1320,9 +1370,11 @@ impl Document {
                 inactive,
                 label,
             } => self.add_sketch_constraint(feature, id, constraint, inactive, label),
+
             Edit::RemoveSketchConstraint { feature, id } => {
                 self.remove_sketch_constraint(feature, id)
             }
+
             Edit::SetSketchConstraintActive {
                 feature,
                 id,
@@ -1352,6 +1404,7 @@ impl Document {
             Some(existing) if Some(existing.id()) != renaming => {
                 Err(EditError::DuplicateName(name.to_owned()))
             }
+
             _ => Ok(()),
         }
     }
@@ -1373,8 +1426,10 @@ impl Document {
 
     fn check_feature_references(&self, kind: &FeatureKind, index: usize) -> Result<(), EditError> {
         self.check_parameters_exist(kind.parameters())?;
+
         for used in kind.features() {
             check_storable(used.raw())?;
+
             if self
                 .feature_index(used)
                 .is_some_and(|position| position >= index)
@@ -1382,6 +1437,7 @@ impl Document {
                 return Err(EditError::MissingFeature);
             }
         }
+
         for body in kind
             .bodies_used()
             .into_iter()
@@ -1391,10 +1447,12 @@ impl Document {
                 return Err(EditError::NotABody(body.name.clone()));
             }
         }
+
         if let FeatureKind::Sketch(sketch) = kind {
             for source in sketch.projections.values() {
                 check_reach(source)?;
             }
+
             for source in sketch
                 .projected_sketches()
                 .filter_map(|id| self.feature(id))
@@ -1404,6 +1462,7 @@ impl Document {
                 }
             }
         }
+
         for plane in kind
             .planes_used()
             .into_iter()
@@ -1413,6 +1472,7 @@ impl Document {
                 return Err(EditError::NotAPlane(plane.name.clone()));
             }
         }
+
         for axis in kind
             .axes_used()
             .into_iter()
@@ -1422,6 +1482,7 @@ impl Document {
                 return Err(EditError::NotAnAxis(axis.name.clone()));
             }
         }
+
         for frame in kind
             .frames_used()
             .into_iter()
@@ -1431,6 +1492,7 @@ impl Document {
                 return Err(EditError::NotACoordinateSystem(frame.name.clone()));
             }
         }
+
         for point in kind
             .points_used()
             .into_iter()
@@ -1440,6 +1502,7 @@ impl Document {
                 return Err(EditError::NotAPoint(point.name.clone()));
             }
         }
+
         for sketch in kind
             .reference_sketches()
             .into_iter()
@@ -1528,8 +1591,10 @@ impl Document {
             readings,
         )?;
         self.reserve_past_references(&kind);
+
         if !changed.makes_body() {
             let users = self.users_of_bodies_made_by(id);
+
             if !users.is_empty() {
                 return Err(EditError::BodyInUse {
                     name,
@@ -1537,6 +1602,7 @@ impl Document {
                 });
             }
         }
+
         if changed.separates_pieces() != separated {
             self.check_pieces_unused(&changed)?;
         }
@@ -1576,6 +1642,7 @@ impl Document {
         let mut changed = existing.clone();
 
         changed.pieces = pieces;
+
         if changed.separates_pieces() != existing.separates_pieces() {
             self.check_pieces_unused(existing)?;
         }
@@ -1664,13 +1731,17 @@ impl Document {
         graph: &mut ParameterGraph,
     ) -> Result<Edit, EditError> {
         parameter.owner = parameter.owner.map(ParameterOwner::checked).transpose()?;
+
         if self.parameter(parameter.id()).is_some() {
             return Err(EditError::DuplicateId);
         }
+
         check_storable(parameter.id().raw())?;
+
         if index > self.parameters.len() {
             return Err(EditError::OutOfRange(index));
         }
+
         self.check_parameter_name(&parameter.name, None)?;
         check_note(&parameter.note)?;
         self.check_references(&parameter.expression)?;
@@ -1704,6 +1775,7 @@ impl Document {
         if used {
             self.can_remove_parameter(id)?;
         }
+
         graph.removed(id);
 
         let parameter = self
@@ -1776,15 +1848,18 @@ impl Document {
         self.parameter_position(id)?;
         self.check_references(&expression)?;
         self.check_reading_order(id, &expression, &mut graph.readings)?;
+
         if let Some(cycle) = graph.of(self).cycle(id, &expression) {
             return Err(EditError::Cycle {
                 name: self.parameter_name(id).unwrap_or_default().to_owned(),
                 path: self.cycle_path(&cycle),
             });
         }
+
         if let Some((row, cycle)) = graph.row_cycle(self, id, &expression) {
             return Err(self.configuration_cycle(row, &cycle));
         }
+
         graph.of(self).set(id, &expression);
 
         let previous = self
@@ -1820,7 +1895,9 @@ impl Document {
         if self.feature(feature.id()).is_some() {
             return Err(EditError::DuplicateId);
         }
+
         check_storable(feature.id().raw())?;
+
         if index > self.features.len() {
             return Err(EditError::OutOfRange(index));
         }
@@ -1830,15 +1907,19 @@ impl Document {
         if trimmed.is_empty() {
             return Err(EditError::EmptyFeatureName);
         }
+
         if trimmed.len() != feature.name.len() {
             let trimmed = trimmed.to_owned();
 
             Arc::make_mut(&mut feature).name = trimmed;
         }
+
         self.check_feature_name(&feature.name, feature.id())?;
+
         if feature.kind.features().contains(&feature.id()) {
             return Err(EditError::MissingFeature);
         }
+
         self.check_feature_references(&feature.kind, index)?;
         self.check_users_below(&feature, index)?;
         self.check_measurement_order(&feature, index, readings)?;
@@ -1848,6 +1929,7 @@ impl Document {
         if appearance != feature.appearance {
             Arc::make_mut(&mut feature).appearance = appearance;
         }
+
         if matches!(
             feature.kind,
             FeatureKind::Pattern(_)
@@ -1859,6 +1941,7 @@ impl Document {
                 | FeatureKind::ReferenceImage(_)
         ) {
             let kind = settled_kind(feature.kind.clone());
+
             if kind != feature.kind {
                 Arc::make_mut(&mut feature).kind = kind;
             }
@@ -1869,10 +1952,13 @@ impl Document {
         if piece_looks != feature.piece_looks {
             Arc::make_mut(&mut feature).piece_looks = piece_looks;
         }
+
         check_appearance(&feature.appearance)?;
+
         for (_, appearance) in feature.piece_looks.appearances() {
             check_appearance(appearance)?;
         }
+
         self.check_parameters_exist(feature.parameters())?;
 
         let id = feature.id();
@@ -1932,6 +2018,7 @@ impl Document {
         if name.is_empty() {
             return Err(EditError::EmptyFeatureName);
         }
+
         self.check_feature_name(&name, id)?;
 
         let feature = self.feature_mut(id)?;
@@ -1973,6 +2060,7 @@ impl Document {
 
         if let Some(name) = &group {
             let length = name.chars().count();
+
             if length > MAX_GROUP_NAME_CHARS {
                 return Err(EditError::GroupNameTooLong(length));
             }
@@ -1997,6 +2085,7 @@ impl Document {
         if !existing.makes_body() {
             return Err(EditError::NotABody(existing.name.clone()));
         }
+
         check_appearance(&appearance)?;
         self.check_parameters_exist(appearance.parameters())?;
 
@@ -2010,6 +2099,7 @@ impl Document {
                     .piece_looks
                     .set_appearance(key, appearance, &inherited)
             }
+
             None => std::mem::replace(self.unindexed_mut(id.maker())?.appearance, appearance),
         };
         Ok(Edit::SetBodyAppearance {
@@ -2046,12 +2136,14 @@ impl Document {
         if views.named.len() > MAX_SAVED_VIEWS {
             return Err(EditError::TooManyViews);
         }
+
         for (index, named) in views.named.iter().enumerate() {
             let length = named.name.chars().count();
 
             if length == 0 {
                 return Err(EditError::ViewNameEmpty);
             }
+
             if length > MAX_VIEW_NAME_CHARS {
                 return Err(EditError::ViewNameTooLong { length });
             }
@@ -2061,10 +2153,12 @@ impl Document {
                 .iter()
                 .take(index)
                 .any(|other| other.name.to_lowercase() == named.name.to_lowercase());
+
             if repeated {
                 return Err(EditError::ViewNameTaken(named.name.clone()));
             }
         }
+
         if let Some(name) = views.unusable() {
             return Err(EditError::ViewNotUsable(name.to_owned()));
         }
@@ -2079,6 +2173,7 @@ impl Document {
         if sets.sets.len() > MAX_SELECTION_SETS {
             return Err(EditError::TooManySets);
         }
+
         if let Some(set) = sets
             .sets
             .iter()
@@ -2098,6 +2193,7 @@ impl Document {
             if length == 0 {
                 return Err(EditError::SetNameEmpty);
             }
+
             if length > MAX_SET_NAME_CHARS {
                 return Err(EditError::SetNameTooLong { length });
             }
@@ -2111,10 +2207,12 @@ impl Document {
             if repeated {
                 return Err(EditError::SetNameTaken(set.name.clone()));
             }
+
             if set.members.is_empty() {
                 return Err(EditError::SetEmpty(set.name.clone()));
             }
         }
+
         for body in sets.bodies() {
             check_storable(body.maker().raw())?;
         }
@@ -2139,6 +2237,7 @@ impl Document {
         for body in drawings.bodies() {
             check_storable(body.maker().raw())?;
         }
+
         for feature in drawings
             .callout_features()
             .chain(drawings.section_datums())
@@ -2160,6 +2259,7 @@ impl Document {
 
         self.next_feature_id = self.next_feature_id.max(beyond);
         drawings.next_id = drawings.first_free_id().max(self.drawings.first_free_id());
+
         for drawing in &mut drawings.drawings {
             let current = self
                 .drawings
@@ -2186,12 +2286,15 @@ impl Document {
             row.settings.retain(|value, _| live.contains_key(value));
             row.settings.extend(live);
         }
+
         for id in configurations.parameters_named() {
             check_storable(id.raw())?;
         }
+
         for id in configurations.features_named() {
             check_storable(id.maker().raw())?;
         }
+
         check_storable(configurations.next_id)?;
 
         let parameters_beyond = configurations
@@ -2224,6 +2327,7 @@ impl Document {
                 .configurations
                 .row(id)
                 .ok_or(EditError::MissingConfiguration)?;
+
             if self.out_of_step(row).is_some() {
                 return Err(EditError::ConfigurationOutOfStep(row.name.clone()));
             }
@@ -2275,6 +2379,7 @@ impl Document {
             if held == live.as_ref() {
                 continue;
             }
+
             if let Some(row) = Arc::make_mut(&mut self.configurations)
                 .rows
                 .iter_mut()
@@ -2284,6 +2389,7 @@ impl Document {
                     Some(live) => row.settings.insert(*column, live),
                     None => row.settings.remove(column),
                 };
+
                 settled = true;
             }
         }
@@ -2297,6 +2403,7 @@ impl Document {
     ) -> Edit {
         let previous = match showing {
             PrincipalShowing::WhenNeeded => self.principal_showing.remove(&geometry),
+
             PrincipalShowing::Shown | PrincipalShowing::Hidden => {
                 self.principal_showing.insert(geometry, showing)
             }
@@ -2325,6 +2432,7 @@ impl Document {
         if index >= self.features.len() {
             return Err(EditError::OutOfRange(index));
         }
+
         self.check_passing(id, index, Tie::Use, readings)?;
         self.features.move_to(from, index);
         Ok(Edit::MoveFeature { id, index: from })
@@ -2383,12 +2491,14 @@ impl Document {
         if read.is_empty() {
             return Ok(());
         }
+
         for user in self.reading_users(parameter) {
             let at = self.feature_index(user.id()).unwrap_or(usize::MAX);
             let below = read.iter().find(|(_, measurement)| {
                 self.feature_index(*measurement)
                     .is_none_or(|position| position >= at)
             });
+
             if let Some((used, measurement)) = below {
                 let mut through: Vec<String> = user
                     .kind
@@ -2415,6 +2525,7 @@ impl Document {
         if self.features.measures_nothing() {
             return Ok(());
         }
+
         for parameter in used {
             let below = readings
                 .of(self, parameter)
@@ -2424,6 +2535,7 @@ impl Document {
                     self.feature_index(*measurement)
                         .is_some_and(|position| position >= index)
                 });
+
             if let Some(measurement) = below {
                 let through = self.reading_path(parameter, measurement);
 

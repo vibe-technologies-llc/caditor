@@ -26,9 +26,11 @@ fn extruded_from_the_top_face(
     harness.workspace.viewport.advance(CAMERA_SETTLE);
     harness.frame();
     harness.use_tool(Key::R);
+
     for (x, y) in corners {
         harness.click_at(Point2::new(x, y));
     }
+
     harness.settle();
     harness.click("Extrude");
     harness.settle();
@@ -319,9 +321,11 @@ fn pocket_sketch_on_a_hidden_plate(harness: &mut Harness) -> (FeatureId, Feature
     harness.workspace.viewport.advance(CAMERA_SETTLE);
     harness.frame();
     harness.use_tool(Key::R);
+
     for (x, y) in [(10.0, 10.0), (20.0, 30.0)] {
         harness.click_at(Point2::new(x, y));
     }
+
     harness.settle();
 
     let pocket_sketch = harness.editing().expect("the sketch is edited");

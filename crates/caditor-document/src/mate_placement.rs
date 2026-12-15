@@ -29,6 +29,7 @@ impl Round {
                         <= DISTINCT_SINE
                     && (offset - along * offset.dot(along)).length() <= tolerance
             }
+
             (
                 Self::Sphere { centre, radius },
                 Self::Sphere {
@@ -39,6 +40,7 @@ impl Round {
                 (radius - other_radius).abs() <= tolerance
                     && centre.distance(*other_centre) <= tolerance
             }
+
             (Self::Cylinder { .. }, Self::Sphere { .. })
             | (Self::Sphere { .. }, Self::Cylinder { .. }) => false,
         }
@@ -288,6 +290,7 @@ fn tangent_placement(
             let turned = turning(along, lying, pivot, along.any_orthonormal_vector())?;
             (turned, pivot, radius)
         }
+
         Round::Sphere { centre, radius } => (RigidTransform::IDENTITY, centre, radius),
     };
     let side = if flipped { -radius } else { radius };
@@ -326,6 +329,7 @@ fn face_on_round_placement(
             let turned = turning(normal, lying, centre, moving.x_axis())?;
             (turned, axis.origin(), radius)
         }
+
         Round::Sphere { centre, radius } => (RigidTransform::IDENTITY, centre, radius),
     };
 

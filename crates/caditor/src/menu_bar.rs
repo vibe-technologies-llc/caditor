@@ -250,6 +250,7 @@ pub fn show(
                 for command in chosen {
                     commands.trigger_showing_state(command);
                 }
+
                 actions.extend(
                     visited
                         .into_iter()
@@ -264,6 +265,7 @@ pub fn show(
                     let built_in = context.chrome.built_in();
 
                     layout::remember_controls_row(ui.ctx(), built_in.then(|| ui.max_rect()));
+
                     if built_in {
                         window_frame::controls(ui, context.chrome.state, commands, actions);
                         ui.add_space(SPACE_S);
@@ -277,6 +279,7 @@ pub fn show(
                     }
                 });
             });
+
             if wrapped {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     trailing(ui, model, context, commands, actions, trailing_id);
@@ -370,9 +373,11 @@ fn model_title(
                 .truncate()
                 .selectable(false),
             );
+
             if model.is_dirty() {
                 widgets::pill(ui, Tone::Neutral, "Unsaved");
             }
+
             if let Some(sketch) = edited_sketch(model, context.editing) {
                 widgets::icon_label(ui, icons::BREADCRUMB, tokens.text_muted);
                 widgets::icon_label(ui, icons::SKETCH, tokens.text_muted);
@@ -386,6 +391,7 @@ fn model_title(
                     .selectable(false),
                 );
             }
+
             ui.add_space(TITLE_PADDING);
         })
         .response;
@@ -411,9 +417,11 @@ fn model_title(
             egui::epaint::RectShape::filled(group.rect, CornerRadius::same(WIDGET_RADIUS), fill),
         );
     }
+
     if response.has_focus() {
         widgets::paint_focus_ring(ui, group.rect);
     }
+
     if context.chrome.built_in() && response.drag_started_by(egui::PointerButton::Primary) {
         ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
     }
@@ -446,10 +454,12 @@ fn model_details(
 ) {
     ui.set_min_width(DETAILS_WIDTH);
     ui.label(widgets::section_title(&model.display_name()));
+
     match model.path() {
         Some(path) => ui.label(widgets::muted(path.display().to_string(), ui)),
         None => ui.label(widgets::muted("Not saved to a file yet", ui)),
     };
+
     ui.horizontal_wrapped(|ui| match (model.is_dirty(), model.path()) {
         (true, _) => widgets::status_pill(ui, Tone::Warning, "Unsaved changes"),
         (false, Some(_)) => widgets::status_pill(ui, Tone::Success, "All changes saved"),
@@ -469,6 +479,7 @@ fn model_details(
     if item(ui, Command::Save).clicked() {
         actions.push(Action::File(FileCommand::Save));
     }
+
     if item(ui, Command::SaveAs).clicked() {
         actions.push(Action::File(FileCommand::SaveAs));
     }
@@ -482,12 +493,15 @@ fn model_details(
     if history.clicked() {
         actions.push(Action::File(FileCommand::History(HistoryCommand::Show)));
     }
+
     if item(ui, Command::ModelProperties).clicked() {
         actions.push(Action::Preferences(PreferencesCommand::ShowModelProperties));
     }
+
     if let Some(path) = model.path() {
         let copy = widgets::menu_item(ui, icons::COPY_PATH, COPY_PATH, None)
             .on_hover_text("Copy the model's full path to the clipboard");
+
         if copy.clicked() {
             ui.ctx().copy_text(path.display().to_string());
         }
@@ -689,10 +703,12 @@ impl<'a> MenuEntries<'a> {
             (Err(reason), _) if waits => {
                 response.on_hover_text(format!("{reason}. {QUEUE_ON_CLICK}"))
             }
+
             (Err(reason), _) => response.on_disabled_hover_text(reason.as_ref()),
             (Ok(()), Some(hint)) => response.on_hover_text(hint),
             (Ok(()), None) => response,
         };
+
         if response.clicked() {
             self.chosen.push(command);
         }
@@ -787,9 +803,11 @@ impl Menus<'_> {
                         "Selection sets",
                         |ui| {
                             self.items(ui, [Command::SaveSelectionSet, Command::SelectionSets]);
+
                             if !self.sets.sets.is_empty() {
                                 ui.separator();
                             }
+
                             for (index, set) in self.sets.sets.iter().enumerate() {
                                 let picked = widgets::menu_item(
                                     ui,
@@ -797,6 +815,7 @@ impl Menus<'_> {
                                     &set.name,
                                     None,
                                 );
+
                                 if picked.clicked() {
                                     self.picked_sets.push(index);
                                 }
@@ -838,9 +857,11 @@ impl Menus<'_> {
                 "Saved views",
                 |ui| {
                     self.items(ui, [Command::SaveView, Command::SavedViews]);
+
                     if !self.views.named.is_empty() {
                         ui.separator();
                     }
+
                     for (index, named) in self.views.named.iter().enumerate() {
                         let shown = widgets::menu_item(
                             ui,
@@ -848,10 +869,12 @@ impl Menus<'_> {
                             &named.name,
                             None,
                         );
+
                         if shown.clicked() {
                             self.visited.push(index);
                         }
                     }
+
                     ui.separator();
                     self.items(ui, [Command::SetHomeView, Command::ResetHomeView]);
                 },
@@ -874,6 +897,7 @@ impl Menus<'_> {
                     for filter in SelectionFilter::ALL {
                         self.choice(ui, Command::Filter(filter));
                     }
+
                     ui.separator();
                     self.item(ui, Command::CycleSelectionPriority);
                 },
@@ -886,6 +910,7 @@ impl Menus<'_> {
                     for style in DisplayStyle::ALL {
                         self.choice(ui, Command::Style(style));
                     }
+
                     ui.separator();
                     self.item(ui, Command::Lighting);
                 },
@@ -1057,6 +1082,7 @@ impl Menus<'_> {
                 if index > 0 {
                     ui.separator();
                 }
+
                 self.items(ui, section.iter().copied());
             }
         });
@@ -1091,6 +1117,7 @@ impl Menus<'_> {
                         if tool != Tool::Line {
                             ui.separator();
                         }
+
                         self.items(ui, ShapeMode::of_tool(tool).map(Command::ShapeMode));
                     }
                 });
@@ -1319,6 +1346,7 @@ fn search(ui: &mut Ui, commands: &mut CommandFrame<'_>) -> Response {
         Stroke::new(BORDER_WIDTH, outline),
         StrokeKind::Inside,
     );
+
     if response.has_focus() {
         widgets::paint_focus_ring(ui, rect);
     }
@@ -1366,7 +1394,9 @@ fn search(ui: &mut Ui, commands: &mut CommandFrame<'_>) -> Response {
         widgets::remember_width(ui, height_id, caps.rect.height());
         needed += SPACE_M + caps.rect.width();
     }
+
     widgets::remember_width(ui, content_id, needed);
+
     if response.clicked() {
         commands.trigger(Command::Palette);
     }

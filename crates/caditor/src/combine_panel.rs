@@ -219,11 +219,14 @@ fn more_tool_rows(
                 Some(name) => {
                     ui.label(name);
                 }
+
                 None => feature_fields::missing(ui, feature_fields::MISSING_BODY),
             }
+
             dropped = widgets::icon_button(ui, icons::REMOVE, &hover).clicked();
         });
         ui.end_row();
+
         if dropped {
             let mut kept = combine.clone();
 
@@ -244,6 +247,7 @@ fn more_tool_rows(
     if candidates.is_empty() {
         return;
     }
+
     if combine.more_tools.is_empty() {
         widgets::caption(ui, ALSO_COMBINES);
     } else {
@@ -305,6 +309,7 @@ fn swap_row(
             change(model, feature.id(), swapped(combine)),
         ));
     }
+
     ui.end_row();
 }
 
@@ -371,6 +376,7 @@ pub fn show_choosing(
 
             actions.extend(chosen);
             ui.end_row();
+
             if let Some(target) = combining.target {
                 widgets::caption(ui, Role::Tool.caption());
 
@@ -385,6 +391,7 @@ pub fn show_choosing(
                 ui.end_row();
             }
         });
+
         if ui
             .add(widgets::button(CANCEL))
             .on_hover_text(CANCEL_HOVER)

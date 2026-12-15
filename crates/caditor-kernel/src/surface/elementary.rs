@@ -152,12 +152,15 @@ impl Cone {
         if !radius.is_finite() || !half_angle.is_finite() {
             return Err(GeometryError::NonFinite);
         }
+
         if radius < 0.0 {
             return Err(GeometryError::NonPositive(radius));
         }
+
         if radius > MAX_SIZE {
             return Err(GeometryError::BeyondMaximum(radius));
         }
+
         if half_angle.abs() < MIN_CONE_ANGLE || half_angle.abs() > FRAC_PI_2 - MIN_FLAT_ANGLE {
             return Err(GeometryError::ConeAngle(half_angle));
         }

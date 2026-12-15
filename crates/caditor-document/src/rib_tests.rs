@@ -821,6 +821,7 @@ fn a_rib_parallel_to_its_sketch_thickens_toward_the_body_by_its_draft() {
 
     let solid = evaluation.body(model.body).unwrap();
     let half = 2.0 + HYPOTENUSE_DISTANCE_AT_X10 * angle.tan();
+
     for side in [-1.0, 1.0] {
         assert_eq!(
             solid.classify_point(Point3::new(10.0, 30.0 + side * (half - 0.1), 6.0)),
@@ -1039,6 +1040,7 @@ fn a_drafted_rib_along_a_spline_is_thicker_than_the_same_rib_without_a_draft() {
     if flat.failed_count() != 0 {
         panic!("flat {}", failure(&flat, straight.rib).reason());
     }
+
     if leaning.failed_count() != 0 {
         panic!("leaning {}", failure(&leaning, drafted.rib).reason());
     }

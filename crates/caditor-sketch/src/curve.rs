@@ -348,6 +348,7 @@ impl BSpline {
 
         for end in [0.0, 1.0] {
             let present = knots.iter().filter(|knot| **knot == end).count();
+
             for _ in present..degree {
                 (knots, points) = inserted(degree, &knots, &points, end)?;
             }
@@ -590,6 +591,7 @@ impl BSpline {
                 [a, b] => {
                     Some(scaled(*a, *b, lower, knot(index + degree + 1) - knot(index + 2)).length())
                 }
+
                 _ => None,
             })
             .fold(0.0, larger)
@@ -1031,6 +1033,7 @@ fn local_basis(degree: usize, knots: &[f64], span: usize, parameter: f64) -> Vec
     if let Some(first) = values.first_mut() {
         *first = 1.0;
     }
+
     for level in 1..=degree {
         if let (Some(slot_left), Some(slot_right)) = (left.get_mut(level), right.get_mut(level)) {
             *slot_left = parameter - knot((span + 1).saturating_sub(level));
@@ -1051,8 +1054,10 @@ fn local_basis(degree: usize, knots: &[f64], span: usize, parameter: f64) -> Vec
             if let Some(slot) = values.get_mut(index) {
                 *slot = saved + low * share;
             }
+
             saved = high * share;
         }
+
         if let Some(slot) = values.get_mut(level) {
             *slot = saved;
         }
@@ -1137,6 +1142,7 @@ mod tests {
                 let within_bounds = (12..=1024).contains(&segments);
 
                 assert!(within_bounds, "{radius} at {chord}: {segments}");
+
                 if segments > 12 && segments < 1024 {
                     assert!(sagitta(radius, segments) <= chord * (1.0 + 1e-9));
                     assert!(sagitta(radius, segments - 1) > chord);
@@ -1243,6 +1249,7 @@ mod tests {
 
         assert_eq!(collapsed.radius, 0.0);
         assert_eq!(collapsed.sweep, TAU);
+
         for angle in [0.0, -1.0, f64::NAN, f64::INFINITY] {
             let points = collapsed.polyline(angle);
 
@@ -1254,6 +1261,7 @@ mod tests {
     #[test]
     fn spline_derivatives_match_finite_differences() {
         let step = 1e-5;
+
         for count in 2..=6 {
             let control: Vec<Point2> = (0..count)
                 .map(|index| {
@@ -1262,6 +1270,7 @@ mod tests {
                 })
                 .collect();
             let spline = BSpline::clamped(control).unwrap();
+
             for parameter in [0.05, 0.3, 0.5, 0.71, 0.95] {
                 let [tangent, bend] = spline.derivatives(parameter);
                 let ahead = spline.point_at(parameter + step);

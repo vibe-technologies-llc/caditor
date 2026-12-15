@@ -307,14 +307,17 @@ pub fn run() -> Result<ExitCode> {
         Invocation::Convert(conversion) => return headless::run(&conversion),
         Invocation::Serve(serving) => return mcp::run(&serving),
         Invocation::ConnectMcp { port } => return mcp::bridge::connect_stdio(port),
+
         Invocation::Version => {
             println!("{}", about::version_line());
             return Ok(ExitCode::SUCCESS);
         }
+
         Invocation::Help => {
             print!("{}", cli::usage());
             return Ok(ExitCode::SUCCESS);
         }
+
         Invocation::Refused(reason) => return Ok(refused(&reason)),
     };
     let state_dir = caditor_file::state_dir();
@@ -326,6 +329,7 @@ pub fn run() -> Result<ExitCode> {
         log::error!("{error:#}");
         logging::show_failure(&logging::failure_text(error, logging.path()));
     }
+
     logging.end();
     result.map(|()| ExitCode::SUCCESS)
 }
@@ -346,6 +350,7 @@ fn run_session(open: Option<PathBuf>, state_dir: Option<PathBuf>, logging: &Logg
 
     match &state_dir {
         Some(dir) => caditor_file::remember_checked_imports(dir),
+
         None => {
             log::warn!("no state directory, so unsaved work cannot be protected against a crash");
         }
@@ -370,6 +375,7 @@ fn run_session(open: Option<PathBuf>, state_dir: Option<PathBuf>, logging: &Logg
     );
 
     model.draw_previews_on_save();
+
     if let Some(log) = &stopped_before {
         model.set_notice(Notice::warning(logging::unexpected_end_notice(log)));
     }

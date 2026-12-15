@@ -449,6 +449,7 @@ fn a_stepped_hole_shows_a_diameter_and_a_depth_arrow_on_each_step() {
         "{second_floor:?}"
     );
     assert!((bore - at(3.0, 5.0, 1.0)).length() < 1e-9, "{bore:?}");
+
     for foot in [first_mouth, first_floor, second_mouth, second_floor] {
         assert!(on_an_edge(result, foot), "{foot:?}");
     }

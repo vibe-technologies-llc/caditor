@@ -119,17 +119,21 @@ impl SketchSelectionFilter {
     pub fn allows(self, sketch: &Sketch, pickable: Pickable) -> bool {
         match (self, pickable) {
             (Self::Everything, _) => true,
+
             (Self::Points, Pickable::SketchEntity { entity, .. }) => {
                 entity == EntityId::ORIGIN || sketch.point(entity).is_some()
             }
+
             (Self::Curves, Pickable::SketchEntity { entity, .. }) => {
                 !entity.is_reference()
                     && sketch.point(entity).is_none()
                     && !sketch.is_construction(entity)
             }
+
             (Self::Construction, Pickable::SketchEntity { entity, .. }) => {
                 sketch.is_construction(entity)
             }
+
             (Self::Constraints, Pickable::SketchConstraint { .. }) => true,
             _ => false,
         }
@@ -354,6 +358,7 @@ impl Pickable {
             Self::Face { body, .. } | Self::Edge { body, .. } | Self::Vertex { body, .. } => {
                 Some(body)
             }
+
             _ => None,
         }
     }
@@ -386,6 +391,7 @@ impl Pickable {
             Self::Origin => "Origin".to_owned(),
             Self::Axis(axis) => axis.name().to_owned(),
             Self::Plane(plane) => plane.name().to_owned(),
+
             Self::SketchEntity { feature, entity } => {
                 let Some(owner) = document.feature(feature) else {
                     return format!("Missing entity {entity}");
@@ -395,6 +401,7 @@ impl Pickable {
                 };
                 format!("{} › {}", owner.name, sketch.entity_label(entity))
             }
+
             Self::SketchConstraint {
                 feature,
                 constraint,
@@ -411,24 +418,29 @@ impl Pickable {
                     sketch.describe_constraint(constraint)
                 )
             }
+
             Self::Face { body, face } => {
                 let name = body_name(document, body);
                 match bodies::shown(evaluation, body) {
                     Some(solid) => {
                         format!("{name} › {}", bodies::describe_face(document, solid, face))
                     }
+
                     None => format!("{name} › Face"),
                 }
             }
+
             Self::Edge { body, edge } => {
                 let name = body_name(document, body);
                 match bodies::shown(evaluation, body) {
                     Some(solid) => {
                         format!("{name} › {}", bodies::describe_edge(document, solid, edge))
                     }
+
                     None => format!("{name} › Edge"),
                 }
             }
+
             Self::Vertex { body, vertex } => {
                 let name = body_name(document, body);
                 match bodies::shown(evaluation, body) {
@@ -438,21 +450,25 @@ impl Pickable {
                             bodies::describe_vertex(document, solid, vertex)
                         )
                     }
+
                     None => format!("{name} › Vertex"),
                 }
             }
+
             Self::SketchRegion { feature, .. } => {
                 let sketch = document
                     .feature(feature)
                     .map_or("the sketch", |sketch| sketch.name.as_str());
                 format!("{sketch} › Region")
             }
+
             Self::Region { feature, .. } => {
                 let sketch = region_sketch(document, feature)
                     .and_then(|sketch| document.feature(sketch))
                     .map_or("the sketch", |sketch| sketch.name.as_str());
                 format!("Region of {sketch}: click to choose or leave out")
             }
+
             Self::BlendEdge { feature, edge } => {
                 let owner = document
                     .feature(feature)
@@ -463,23 +479,29 @@ impl Pickable {
                 );
                 format!("{described}: click to add to {owner} or leave it out")
             }
+
             Self::Datum(feature) => document
                 .feature(feature)
                 .map_or_else(|| "A deleted datum".to_owned(), |datum| datum.name.clone()),
+
             Self::FrameAxis { feature, axis } => {
                 format!("{} › {}", frame_name(document, feature), axis.name())
             }
+
             Self::FramePlane { feature, plane } => {
                 format!("{} › {}", frame_name(document, feature), plane.name())
             }
+
             Self::CentreOfMass(body) => format!("Centre of mass of {}", body_name(document, body)),
             Self::BodyItem { body, item, .. } => item.words(&body_name(document, body)),
+
             Self::FeatureValue { feature, value } => {
                 let owner = document
                     .feature(feature)
                     .map_or("A deleted feature", |owner| owner.name.as_str());
                 format!("{owner} › {}", value.words())
             }
+
             Self::ShellFace { feature, face } => {
                 let owner = document
                     .feature(feature)
@@ -556,6 +578,7 @@ impl Pickable {
                     || (visibility::is_shown(document, feature) && document.is_active(feature));
                 in_context && exists && shown
             }
+
             Self::SketchConstraint {
                 feature,
                 constraint,
@@ -566,38 +589,45 @@ impl Pickable {
                         .and_then(|owner| owner.kind.sketch())
                         .is_some_and(|sketch| sketch.constraint(constraint).is_some())
             }
+
             Self::Plane(plane) => {
                 (editing.is_none() || context.intersecting)
                     && context
                         .principal
                         .shows(document, PrincipalGeometry::Plane(plane))
             }
+
             Self::Origin | Self::Axis(_) => {
                 (editing.is_none() || (context.projecting && !context.intersecting))
                     && visibility::principal(self)
                         .is_some_and(|geometry| context.principal.shows(document, geometry))
             }
+
             Self::Face { body, face } => {
                 outside_sketch
                     && drawn.body(body)
                     && bodies::shown(evaluation, body)
                         .is_some_and(|solid| bodies::find_face(solid, face).is_some())
             }
+
             Self::Edge { body, edge } => {
                 outside_sketch
                     && drawn.body(body)
                     && bodies::shown(evaluation, body)
                         .is_some_and(|solid| bodies::find_edge(solid, edge).is_some())
             }
+
             Self::Vertex { body, vertex } => {
                 outside_sketch
                     && drawn.body(body)
                     && bodies::shown(evaluation, body)
                         .is_some_and(|solid| bodies::find_vertex(solid, vertex).is_some())
             }
+
             Self::SketchRegion { feature, region } => {
                 let in_context = match editing {
                     Some(edited) => edited == feature && context.selecting,
+
                     None => {
                         context.picks_shown_regions()
                             && visibility::is_shown(document, feature)
@@ -611,6 +641,7 @@ impl Pickable {
                             .any(|candidate| candidate.region.key() == region)
                     })
             }
+
             Self::Region { feature, region } => {
                 context.solid == Some(feature)
                     && swept_regions(document, evaluation, feature).is_some_and(|offered| {
@@ -620,21 +651,25 @@ impl Pickable {
                             .any(|candidate| candidate.region.key() == region)
                     })
             }
+
             Self::BlendEdge { feature, edge } => {
                 context.solid == Some(feature)
                     && bodies::input(evaluation, feature)
                         .is_some_and(|solid| bodies::find_edge(solid, edge).is_some())
             }
+
             Self::Datum(feature) if helix_tools::is_helix(document, feature) => {
                 editing.is_none()
                     && (context.solid == Some(feature) || visibility::is_shown(document, feature))
                     && helix_tools::is_built(evaluation, feature)
             }
+
             Self::Datum(feature) if image_tools::is_image(document, feature) => {
                 editing.is_none()
                     && (context.solid == Some(feature) || visibility::is_shown(document, feature))
                     && image_tools::placed(evaluation, feature).is_some()
             }
+
             Self::Datum(feature) => {
                 (editing.is_none() || context.projecting)
                     && document
@@ -643,6 +678,7 @@ impl Pickable {
                     && (context.solid == Some(feature) || visibility::is_shown(document, feature))
                     && datum_tools::result(evaluation, feature).is_some()
             }
+
             Self::FrameAxis { feature, .. } => {
                 (editing.is_none() || (context.projecting && !context.intersecting))
                     && (context.solid == Some(feature) || visibility::is_shown(document, feature))
@@ -650,6 +686,7 @@ impl Pickable {
                         .and_then(|result| result.frame())
                         .is_some()
             }
+
             Self::FramePlane { feature, .. } => {
                 (editing.is_none() || context.intersecting)
                     && (context.solid == Some(feature) || visibility::is_shown(document, feature))
@@ -657,15 +694,19 @@ impl Pickable {
                         .and_then(|result| result.frame())
                         .is_some()
             }
+
             Self::ShellFace { feature, face } => {
                 context.solid == Some(feature)
                     && bodies::input(evaluation, feature)
                         .is_some_and(|solid| bodies::find_face(solid, face).is_some())
             }
+
             Self::CentreOfMass(body) => {
                 editing.is_none() && drawn.body(body) && bodies::shown(evaluation, body).is_some()
             }
+
             Self::FeatureValue { .. } => false,
+
             Self::BodyItem { sketch, body, .. } => {
                 editing == Some(sketch) && !context.projecting && drawn.body(body)
             }
@@ -750,9 +791,11 @@ impl Selection {
 
     pub fn replace_with_all(&mut self, pickables: impl IntoIterator<Item = Pickable>) {
         self.items.clear();
+
         for pickable in pickables {
             self.insert(pickable);
         }
+
         self.changed();
     }
 
@@ -760,6 +803,7 @@ impl Selection {
         for pickable in pickables {
             self.insert(pickable);
         }
+
         self.changed();
     }
 
@@ -767,6 +811,7 @@ impl Selection {
         if self.items.remove(&pickable).is_none() {
             self.insert(pickable);
         }
+
         self.changed();
     }
 
@@ -774,6 +819,7 @@ impl Selection {
         let before = self.items.len();
 
         self.items.retain(|pickable, _| keep(*pickable));
+
         if self.items.len() != before {
             self.changed();
         }
@@ -789,6 +835,7 @@ impl Selection {
 
         self.items
             .retain(|pickable, _| pickable.is_available(drawn, evaluation, context));
+
         if self.items.len() != before {
             self.changed();
         }

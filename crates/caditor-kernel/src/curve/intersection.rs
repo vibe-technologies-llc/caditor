@@ -166,9 +166,11 @@ impl IntersectionCurve {
             &self.surfaces,
             size_of_val(&*self.surfaces),
         ));
+
         for surface in self.surfaces.iter() {
             surface.shared_buffers(found);
         }
+
         found(SharedBuffer::slice(&self.nodes));
         found(SharedBuffer::of(&self.index, self.index.heap_size()));
     }
@@ -184,15 +186,18 @@ impl IntersectionCurve {
                 points: nodes.len(),
             });
         }
+
         if !nodes.iter().all(finite_node) {
             return Err(GeometryError::NonFinite);
         }
+
         if nodes
             .windows(2)
             .any(|pair| matches!(pair, [a, b] if b.parameter <= a.parameter))
         {
             return Err(GeometryError::Knots);
         }
+
         if closed
             && let (Some(first), Some(last)) = (nodes.first(), nodes.last())
             && first.point.distance(last.point) > LINEAR_RESOLUTION
@@ -253,6 +258,7 @@ impl IntersectionCurve {
                     tangent,
                 });
             }
+
             traced.dedup_by(|b, a| a.contact.point.distance(b.contact.point) <= 1e-12);
             refine_traced(pair, &traced, touching)?
         };
@@ -268,6 +274,7 @@ impl IntersectionCurve {
                     item.tangent,
                 );
             }
+
             nodes.push(IntersectionNode {
                 parameter,
                 point: item.contact.point,
@@ -275,6 +282,7 @@ impl IntersectionCurve {
                 uv: item.contact.uv,
             });
         }
+
         nodes.dedup_by(|b, a| b.parameter <= a.parameter);
         Ok(Self::new(surfaces, nodes, closed)?)
     }
@@ -294,9 +302,11 @@ impl IntersectionCurve {
         if let (Some(contact), Some(end)) = (contacts.first_mut(), points.first()) {
             pin_within_reach(&surfaces, contact, *end);
         }
+
         if let (Some(contact), Some(end)) = (contacts.last_mut(), points.last()) {
             pin_within_reach(&surfaces, contact, *end);
         }
+
         if closed
             && let (Some(first), Some(last)) = (contacts.first().copied(), contacts.last_mut())
         {
@@ -333,6 +343,7 @@ impl IntersectionCurve {
             Some(period) if period > 0.0 && parameter.is_finite() => {
                 domain.start() + (parameter - domain.start()).rem_euclid(period)
             }
+
             _ => domain.clamp(parameter),
         }
     }
@@ -456,6 +467,7 @@ impl IntersectionCurve {
 
         for window in &windows {
             let offset = window.turn as f64 * period;
+
             for (start, end) in nearest
                 .iter()
                 .filter(|index| window.segments.contains(index))
@@ -472,10 +484,12 @@ impl IntersectionCurve {
                     Some(last) if last.end() == piece.start() => {
                         *last = Interval::new(last.start(), piece.end()).unwrap_or(*last);
                     }
+
                     _ => runs.push(piece),
                 }
             }
         }
+
         if runs.is_empty() {
             tally::add(segments);
             return vec![range];
@@ -493,6 +507,7 @@ impl IntersectionCurve {
                 let high = if high.is_finite() { high as i64 } else { 0 };
                 low..=high.min(low + MAX_UNROLLED_PERIODS)
             }
+
             None => 0..=0,
         };
         let range = if self.closed {
@@ -599,6 +614,7 @@ impl IntersectionCurve {
                     ..*node
                 }
             };
+
             for (a, b) in window.segments.filter_map(|index| self.segment(index)) {
                 let (a, b) = (shift(a), shift(b));
 
@@ -672,6 +688,7 @@ impl IntersectionCurve {
             if nodes.is_empty() {
                 nodes.push(a);
             }
+
             if nodes.last().is_none_or(|last| b.parameter > last.parameter) {
                 nodes.push(b);
             }
@@ -782,6 +799,7 @@ fn rough_contacts(
         hints = Some(contact.uv);
         contacts.push(contact);
     }
+
     if closed && let (Some(first), Some(last)) = (contacts.first().copied(), contacts.last_mut()) {
         *last = first;
     }
@@ -801,6 +819,7 @@ fn pin_within_reach(surfaces: &[Surface; 2], contact: &mut Contact, end: Point3)
         .point_at(first_uv)
         .distance(end)
         .max(second.point_at(second_uv).distance(end));
+
     if reached <= PIN_REACH {
         *contact = Contact {
             uv: [first_uv, second_uv],
@@ -825,6 +844,7 @@ fn touching_contact(surfaces: [&Surface; 2], start: [Point2; 2], point: Point3) 
         let gap = on_first.distance(on_second);
 
         current = on_first.lerp(on_second, 0.5);
+
         if gap <= TOUCHING_GAP {
             return Some(Contact {
                 uv: [
@@ -854,6 +874,7 @@ fn refine_traced(
         };
 
         let mut pending = vec![(*start, *end, 0usize)];
+
         while let Some((low, high, depth)) = pending.pop() {
             interrupt::check()?;
 
@@ -862,17 +883,21 @@ fn refine_traced(
                     refined.push(high);
                     continue;
                 }
+
                 Assessment::Split { probes, .. } if depth >= MAX_REFINE_DEPTH => {
                     (probes, RefineStop::TooDeep(MAX_REFINE_DEPTH))
                 }
+
                 Assessment::Split { probes, .. } if refined.len() + pending.len() >= MAX_NODES => {
                     (probes, RefineStop::TooManyNodes(MAX_NODES))
                 }
+
                 Assessment::Split { middle, .. } => {
                     pending.push((middle, high, depth + 1));
                     pending.push((low, middle, depth + 1));
                     continue;
                 }
+
                 Assessment::Stuck { probes, cause } => (probes, cause),
             };
             let (point, distance) = farthest_stray(surfaces, &probes);
@@ -884,6 +909,7 @@ fn refine_traced(
                     cause,
                 });
             }
+
             refined.push(high);
         }
     }
@@ -914,6 +940,7 @@ impl Probe {
         let solved = refine_on_plane(surfaces, self.hint, self.guess, normal);
         match touching {
             Touching::Refuse => solved,
+
             Touching::Follow => {
                 solved.or_else(|| touching_contact(surfaces, self.hint, self.guess))
             }

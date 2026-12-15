@@ -492,6 +492,7 @@ fn a_plane_s_arrow_dragged_over_holes_follows_the_pointer_instead_of_their_rims(
             Point2::new(-20.0, -20.0),
             Point2::new(20.0, 20.0),
         );
+
         for column in 0..6 {
             for row in 0..6 {
                 let centre = Point2::new(
@@ -502,6 +503,7 @@ fn a_plane_s_arrow_dragged_over_holes_follows_the_pointer_instead_of_their_rims(
                 holed.add_circle(centre, 2.0);
             }
         }
+
         harness.add_sketch(holed);
         harness.select([]);
         harness.click_tool("Extrude");
@@ -1078,6 +1080,7 @@ fn a_revolve_starting_off_its_sketch_plane_shows_and_drags_its_angle_arrows_ther
             caditor_document::RevolveExtent::TwoSides { forward, .. } => {
                 length_or_angle(harness, forward)
             }
+
             other => panic!("expected two angles, not {other:?}"),
         },
         SolidFeature::Extrude(_) | SolidFeature::Sweep(_) => panic!("expected a revolve"),
@@ -1167,6 +1170,7 @@ fn dragging_a_one_sided_revolve_s_arrow_back_past_its_sketch_reverses_it() {
             caditor_document::RevolveExtent::OneSide { angle, reversed } => {
                 (*reversed, length_or_angle(harness, angle))
             }
+
             other => panic!("expected one angle, not {other:?}"),
         },
         SolidFeature::Extrude(_) | SolidFeature::Sweep(_) => panic!("expected a revolve"),
@@ -1193,6 +1197,7 @@ fn dragging_a_one_sided_revolve_s_arrow_back_past_its_sketch_reverses_it() {
         modifiers: Modifiers::NONE,
     });
     harness.frame();
+
     for position in &path[1..] {
         harness.events.push(Event::PointerMoved(*position));
         harness.frame();

@@ -111,6 +111,7 @@ fn chained(solid: &Solid, boundary: Vec<Walked>) -> Option<Vec<Vec<Walked>>> {
 
     for walked in boundary {
         let (start, _) = ends(solid, &walked)?;
+
         if leaving.insert(start, walked).is_some() {
             return None;
         }
@@ -128,6 +129,7 @@ fn chained(solid: &Solid, boundary: Vec<Walked>) -> Option<Vec<Vec<Walked>>> {
             (_, at) = ends(solid, &next)?;
             chain.push(next);
         }
+
         chains.push(chain);
     }
     Some(chains)
@@ -143,6 +145,7 @@ fn enclosed_area(solid: &Solid, surface: &Surface, sense: Sense, chain: &[Walked
         if !walked.sense.is_same() {
             stations.reverse();
         }
+
         outline.extend(
             stations
                 .into_iter()
@@ -242,6 +245,7 @@ impl Merging {
         self.drawn.insert(first, joined);
         self.drawn.remove(&second);
         self.joined.insert(first);
+
         for chain in self.loops.values_mut().flatten() {
             chain.retain(|walked| walked.edge != second);
         }
@@ -291,6 +295,7 @@ fn joined_edge(solid: &Solid, keep: &Drawn, gone: &Drawn, vertex: VertexId) -> O
             }
             (Curve::from(line), Interval::new(0.0, from.distance(to))?)
         }
+
         (Curve::Circle(circle), Curve::Circle(other)) => {
             let same_circle = circle.center().distance(other.center()) <= LINEAR_RESOLUTION
                 && (circle.radius() - other.radius()).abs() <= LINEAR_RESOLUTION
@@ -323,6 +328,7 @@ fn joined_edge(solid: &Solid, keep: &Drawn, gone: &Drawn, vertex: VertexId) -> O
             }
             (keep.curve.clone(), interval)
         }
+
         _ => return None,
     };
     let name = if keep.borders_keeper || !gone.borders_keeper {
@@ -391,6 +397,7 @@ fn into_plan(solid: &Solid, merging: &Merging) -> Option<Plan> {
             plan.edge(edge.curve.clone(), edge.interval, ends, edge.name),
         );
     }
+
     for (id, loops) in &merging.loops {
         let face = solid.face(*id)?;
         let planned = loops
@@ -407,6 +414,7 @@ fn into_plan(solid: &Solid, merging: &Merging) -> Option<Plan> {
                             (Some(pcurve), true) => {
                                 PlanCoedge::settled(edge, walked.sense, pcurve.clone())
                             }
+
                             _ => PlanCoedge::new(edge, walked.sense),
                         })
                     })
@@ -431,6 +439,7 @@ pub(super) fn merged_faces(solid: &Solid, groups: &[MergedFaces]) -> Result<Soli
 
     for (id, _) in solid.faces() {
         interrupt::check()?;
+
         if groups.iter().any(|group| group.absorbs(id)) {
             continue;
         }
@@ -440,6 +449,7 @@ pub(super) fn merged_faces(solid: &Solid, groups: &[MergedFaces]) -> Result<Soli
                 internal.extend(internal_edges(solid, group));
                 merged_loops(solid, group)
             }
+
             None => walked_from(solid, id, true),
         };
 

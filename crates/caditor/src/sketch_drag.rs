@@ -213,6 +213,7 @@ impl Grab {
             .flatten()
             .filter(|point| !moving.contains(point))
             .collect();
+
         for point in neighbours.into_iter().rev() {
             self.acquired.point(point);
         }
@@ -264,9 +265,11 @@ impl Grab {
                 Target::Centre { .. } | Target::Centroid(_) => {
                     self.outlines.show(target, &mut shown);
                 }
+
                 _ => shown.extend(target.involved()),
             }
         }
+
         shown.retain(|entity| !moving.contains(entity));
         shown.sort_unstable();
         shown.dedup();
@@ -312,17 +315,21 @@ impl Grab {
                 self.acquired
                     .note_body(&self.bodies.0, body, landing.position);
             }
+
             Some((looked_up, target, landing)) => {
                 self.acquired.note(looked_up, target, landing.position);
             }
+
             None => {}
         }
+
         self.guides = landed
             .map(|((sketch, _), (_, _, landing))| landing.guides(sketch))
             .unwrap_or_default();
         self.joins = landed
             .map(|((sketch, _), (point, _, landing))| landing.joins(sketch, point))
             .unwrap_or_default();
+
         match landed {
             Some(((sketch, _), (_, _, landing))) => self.outlines.keep(
                 sketch,
@@ -330,6 +337,7 @@ impl Grab {
             ),
             None => self.outlines.keep_none(),
         }
+
         self.landing = landed.map(|(_, (_, _, landing))| landing);
         self.landed = landed.map(|(_, (point, original, _))| (point, original));
 
@@ -494,6 +502,7 @@ impl Grab {
                     _ => None,
                 })
             }
+
             Handles::Points(_) => self
                 .landed
                 .zip(self.landing)
@@ -503,9 +512,11 @@ impl Grab {
                     constraints: self.joins.clone(),
                     body: match landing.target {
                         Some(Target::Body(target)) => self.body_join(target).map(Box::new),
+
                         Some(Target::BodyMidway(first, second)) => {
                             self.midway_join((first, second)).map(Box::new)
                         }
+
                         _ => None,
                     },
                     tracks: landing
@@ -518,6 +529,7 @@ impl Grab {
                                     body: self.body_join(target)?,
                                 })
                             }
+
                             _ => None,
                         })
                         .collect(),
@@ -555,6 +567,7 @@ impl Grab {
                 let drags = translated(points, cursor - self.from);
                 self.send(drags)
             }
+
             Handles::Radius { centre, radius, .. } => {
                 self.radius_to(self.cursor_radius(*centre, *radius, cursor))
             }
@@ -581,6 +594,7 @@ impl Grab {
         if self.sent.as_ref() == Some(&drags) {
             return None;
         }
+
         self.sent = Some(drags.clone());
         Some(DragCommand::Move {
             feature: self.feature,
@@ -798,9 +812,11 @@ impl Transforming {
 
         let pivot = match pivot_point.and_then(|point| sketch.point(point)) {
             Some(pivot) => pivot,
+
             None if points.len() == 1 && circles.is_empty() && poses.is_empty() => {
                 return Err(TransformError::NeedsPivot { transform });
             }
+
             None => match points.as_slice() {
                 [(_, only)] if circles.is_empty() => *only,
                 _ => extent_centre(sketch, &moved),
@@ -900,9 +916,11 @@ impl Placement {
     pub(crate) fn point(self, at: Point2) -> Point2 {
         match self {
             Self::Shift(offset) => at + offset,
+
             Self::Turn { pivot, degrees } => {
                 pivot + Vector2::from_angle(degrees.to_radians()).rotate(at - pivot)
             }
+
             Self::Scale { pivot, factor } => pivot + (at - pivot) * factor,
         }
     }
@@ -992,9 +1010,11 @@ pub(crate) fn within_limits(drags: &[Drag]) -> bool {
     drags.iter().all(|drag| match drag {
         Drag::Point { to, .. } => to.is_finite() && to.abs().max_element() <= MAX_LENGTH,
         Drag::Radius { to, .. } => to.is_finite() && *to > 0.0 && *to <= MAX_LENGTH,
+
         Drag::Text { to, .. } => {
             to.height.is_finite() && to.height > 0.0 && to.height <= MAX_LENGTH
         }
+
         Drag::Gear { to, .. } => {
             to.pitch_radius.is_finite() && to.pitch_radius > 0.0 && to.pitch_radius <= MAX_LENGTH
         }
@@ -1083,6 +1103,7 @@ fn kept_of_text(solved: &Sketch, text: EntityId, to: TextSize) -> Vec<String> {
     if differs(size.height, to.height) {
         kept.push(format!("the height of {label}, which a parameter sets"));
     }
+
     if wrapped(to.angle - size.angle).abs() > KEPT_TOLERANCE {
         kept.push(format!("the angle of {label}, which a parameter sets"));
     }
@@ -1105,6 +1126,7 @@ fn kept_of_gear(solved: &Sketch, gear: EntityId, to: GearPose) -> Vec<String> {
         Some(meshing) if meshing.direction.parameters().is_empty() => {
             "the gear it meshes with sets"
         }
+
         Some(_) | None => "a parameter sets",
     };
     let mut kept = Vec::new();
@@ -1112,6 +1134,7 @@ fn kept_of_gear(solved: &Sketch, gear: EntityId, to: GearPose) -> Vec<String> {
     if differs(values.shape.pitch_radius(), to.pitch_radius) {
         kept.push(format!("the size of {label}, which {size_reason}"));
     }
+
     if wrapped(to.turn - values.turn).abs() > KEPT_TOLERANCE {
         kept.push(format!("the turn of {label}, which {turn_reason}"));
     }
@@ -1133,6 +1156,7 @@ fn held_coincident(sketch: &Sketch, points: &[EntityId]) -> Vec<EntityId> {
             {
                 Some((*first, *second))
             }
+
             _ => None,
         })
         .collect();
@@ -1148,6 +1172,7 @@ fn held_coincident(sketch: &Sketch, points: &[EntityId]) -> Vec<EntityId> {
                 _ => {}
             }
         }
+
         if reached.len() == before {
             break;
         }
@@ -1193,6 +1218,7 @@ pub(crate) fn extent_centre(sketch: &Sketch, entities: &[EntityId]) -> Point2 {
                 Some(Entity::Circle { center, .. }) => {
                     (sketch.point(*center)?, Vector2::splat(radius))
                 }
+
                 Some(
                     Entity::Ellipse { center, major, .. }
                     | Entity::EllipticalArc { center, major, .. },
@@ -1201,6 +1227,7 @@ pub(crate) fn extent_centre(sketch: &Sketch, entities: &[EntityId]) -> Point2 {
                     let reach = sketch.point(*major)? - centre;
                     (centre, ellipse_half_extent(reach, radius))
                 }
+
                 _ => return None,
             };
             Some([centre - half, centre + half])
@@ -1370,6 +1397,7 @@ impl ScreenArea {
     pub fn reach(&mut self, point: Vector2) {
         match self {
             Self::Box(area) => area.to = point,
+
             Self::Lasso(points) => {
                 if points
                     .last()
@@ -1409,6 +1437,7 @@ impl ScreenArea {
     pub fn contains(&self, point: Vector2) -> bool {
         match self {
             Self::Box(area) => area.contains(point),
+
             Self::Lasso(points) => {
                 let mut inside = false;
 
@@ -1417,10 +1446,12 @@ impl ScreenArea {
                         .get(index.checked_sub(1).unwrap_or(points.len() - 1))
                         .copied()
                         .unwrap_or(*current);
+
                     if (current.y > point.y) != (previous.y > point.y) {
                         let across = previous.x
                             + (point.y - previous.y) / (current.y - previous.y)
                                 * (current.x - previous.x);
+
                         if point.x < across {
                             inside = !inside;
                         }
@@ -1434,6 +1465,7 @@ impl ScreenArea {
     pub fn crosses(&self, from: Vector2, to: Vector2) -> bool {
         match self {
             Self::Box(area) => area.crosses(from, to),
+
             Self::Lasso(points) => {
                 self.contains(from)
                     || self.contains(to)
@@ -1505,6 +1537,7 @@ pub fn within(
                         .to_screen(*position)
                         .is_some_and(|point| area.contains(point))
             }
+
             _ => {
                 let outline = sketch.faceted(*id, faceting).unwrap_or_default();
                 let pieces = kept_pieces(&outline, screen);
@@ -1515,6 +1548,7 @@ pub fn within(
                                 .iter()
                                 .all(|(from, to)| area.contains(*from) && area.contains(*to))
                     }
+
                     BoxMode::Crossing => pieces.iter().any(|(from, to)| area.crosses(*from, *to)),
                 })
             }

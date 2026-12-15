@@ -165,6 +165,7 @@ impl Transport for ScriptedTransport {
                 bytes: 0,
             });
         }
+
         sink.write_all(&body)
             .map_err(|error| TransportError::Io(error.kind()))?;
 
@@ -226,6 +227,7 @@ impl Hold {
             .send(())
             .is_ok()
             .then(|| self.released.lock().recv_timeout(HOLD_PATIENCE));
+
         if let Some(Err(error)) = waited {
             log::debug!("a held call went on without being released: {error}");
         }
@@ -643,6 +645,7 @@ impl Provider for FakeProvider {
         translation: &Translation,
     ) -> Result<Conversion, Error> {
         self.enter(Step::Conversion, "poll".to_owned())?;
+
         if self.polled.fetch_add(1, Ordering::Relaxed) < self.working_polls {
             return Ok(Conversion::Working { percent: Some(40) });
         }
@@ -716,9 +719,11 @@ impl Provider for FakeProvider {
                 if !progress(0, Some(total)) {
                     return Err(Error::Stopped);
                 }
+
                 thread::sleep(Duration::from_millis(2));
             }
         }
+
         for sent in [0, total / 2, total] {
             if !progress(sent, Some(total)) {
                 return Err(Error::Stopped);
@@ -787,6 +792,7 @@ impl Provider for FakeProvider {
                 return Err(Error::Stopped);
             }
         }
+
         self.placed.store(0, Ordering::Relaxed);
         self.received.lock().push(Received {
             folder: outgoing.folder.clone(),
@@ -806,6 +812,7 @@ impl Provider for FakeProvider {
         _translation: &Translation,
     ) -> Result<Placement, Error> {
         self.enter(Step::Placement, "poll part studio".to_owned())?;
+
         if self.placed.fetch_add(1, Ordering::Relaxed) < self.working_polls {
             return Ok(Placement::Working);
         }

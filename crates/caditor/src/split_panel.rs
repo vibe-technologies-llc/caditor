@@ -62,6 +62,7 @@ impl Panel<'_> {
         );
 
         ui.end_row();
+
         if let Some(action) = chosen {
             self.actions.push(action);
             feature_fields::stop_picking_if_for(
@@ -70,6 +71,7 @@ impl Panel<'_> {
                 self.actions,
             );
         }
+
         ui.label("");
 
         let picker = Picker {

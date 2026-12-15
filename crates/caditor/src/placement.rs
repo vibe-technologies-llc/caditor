@@ -116,10 +116,12 @@ impl WindowPlacement {
             settings.set_number(WIDTH_KEY, size.width);
             settings.set_number(HEIGHT_KEY, size.height);
         }
+
         if let Some(position) = self.position {
             settings.set_number(X_KEY, f64::from(position.x));
             settings.set_number(Y_KEY, f64::from(position.y));
         }
+
         settings.set_flag(MAXIMIZED_KEY, self.maximized);
     }
 
@@ -180,9 +182,11 @@ impl PanelLayout {
 
     pub fn write(&self, settings: &mut Settings) {
         settings.set_number(SIDE_WIDTH_KEY, f64::from(self.side_width));
+
         if let Some(width) = self.right_width {
             settings.set_number(RIGHT_WIDTH_KEY, f64::from(width));
         }
+
         settings.set_flag(FEATURES_OPEN_KEY, self.features_open);
         settings.set_flag(PARAMETERS_OPEN_KEY, self.parameters_open);
     }

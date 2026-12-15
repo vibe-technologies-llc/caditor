@@ -201,6 +201,7 @@ fn the_revision_table_stands_above_the_title_block_newest_on_top() {
     assert_eq!(plan.view_area, bare.view_area);
     assert_eq!(bare.layout_area, bare.view_area);
     assert_eq!(plan.marks.len(), bare.marks.len() + 3 + 2 + 3);
+
     for placed in &plan.views {
         assert!(placed.extent.min().y >= table.max().y);
     }

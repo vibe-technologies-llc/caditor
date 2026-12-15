@@ -118,6 +118,7 @@ pub fn finished(
             );
             match failed_views.split_last() {
                 None => Notice::success(text),
+
                 Some((last, rest)) => {
                     let (named, pronoun) = match rest {
                         [] => (last.clone(), "it"),
@@ -130,6 +131,7 @@ pub fn finished(
                 }
             }
         }
+
         Err(ExportError::Cancelled) => Notice::info("The export was cancelled."),
         Err(error) => Notice::failure(format!("Could not export “{name}”: {error}.")),
     }

@@ -68,6 +68,7 @@ impl Extrusion {
 
     pub(crate) fn shared_buffers(&self, found: &mut dyn FnMut(SharedBuffer)) {
         self.profile.shared_buffers(found);
+
         if let Some(spans) = &self.spans {
             found(SharedBuffer::of(spans, spans.heap_size()));
         }
@@ -96,6 +97,7 @@ impl Extrusion {
                 let sideways = across(line.direction());
                 across(point - line.origin()).dot(sideways) / sideways.length_squared()
             }
+
             profile => {
                 let range = profile_search_range(profile, hint.map(|hint| hint.x));
                 let samples = || {
@@ -187,6 +189,7 @@ impl Revolution {
 
     pub(crate) fn shared_buffers(&self, found: &mut dyn FnMut(SharedBuffer)) {
         self.profile.shared_buffers(found);
+
         if let Some(spans) = &self.spans {
             found(SharedBuffer::of(spans, spans.heap_size()));
         }
@@ -268,6 +271,7 @@ pub(crate) fn profile_search_range(profile: &Curve, hint: Option<f64>) -> Interv
         (Some(period), Some(hint)) => {
             Interval::new(hint - 0.5 * period, hint + 0.5 * period).unwrap_or(Interval::FULL_TURN)
         }
+
         _ => profile.domain().clipped(UNBOUNDED_REACH),
     }
 }
@@ -280,11 +284,13 @@ fn closest_on_profile(
 ) -> f64 {
     match profile {
         Curve::Line(line) => line.parameter_of(point),
+
         Curve::Circle(_) => {
             let range = profile_search_range(profile, hint);
             let found = profile.closest_parameter(point, range);
             periodic_near(found, TAU, hint)
         }
+
         profile => {
             let range = profile_search_range(profile, hint);
             let found = closest_parameter_among(profile, point, range, hint, || match spans {

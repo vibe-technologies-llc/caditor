@@ -46,6 +46,7 @@ pub(crate) fn assert_cancelled_anywhere<T, E: Debug>(
             Err(error) => panic!("{name} stopped after {allowed} of {total} polls: {error:?}"),
             Ok(_) => panic!("{name} finished after {allowed} of {total} polls"),
         }
+
         allowed = allowed * 5 / 4 + 1;
     }
     total
@@ -142,12 +143,14 @@ pub(crate) fn assert_watertight(name: &str, mesh: &Mesh) {
 
     for [a, b, c] in mesh.position_triangles() {
         assert!(a != b && b != c && a != c, "{name}: degenerate triangle");
+
         for edge in [(a, b), (b, c), (c, a)] {
             *directed.entry(edge).or_default() += 1;
         }
     }
 
     assert!(!directed.is_empty(), "{name}: no triangles");
+
     for ((from, to), count) in &directed {
         assert_eq!(*count, 1, "{name}: edge {from}->{to} used {count} times");
         assert_eq!(
@@ -235,6 +238,7 @@ impl Helix {
         for quarter in 1..quarters {
             knots.extend([quarter as f64; 2]);
         }
+
         knots.extend([quarters as f64; 3]);
 
         let indices = 0..2 * quarters + 1;

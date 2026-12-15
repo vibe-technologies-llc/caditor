@@ -109,6 +109,7 @@ fn detect(
                         label(body)
                     ));
                 }
+
                 Verdict::Overlaps(reached) => {
                     let through = reaches.clears(&reached);
                     let told = through.then(|| {
@@ -120,7 +121,9 @@ fn detect(
 
                     return cut(through, told);
                 }
+
                 Verdict::Unknown => return cut(false, unsure()),
+
                 Verdict::Misses => {
                     told = Some(format!(
                         "The sketch lies off {}, so the extrusion does not cut into it.",
@@ -161,6 +164,7 @@ fn detect(
                     .reduce(|first, second| format!("{first} {second}")),
             };
         }
+
         Some((body, Meeting::OnlyAlongAnEdge)) => Some(body),
         None => None,
     };
@@ -243,6 +247,7 @@ mod tests {
                 FeatureKind::Solid(SolidFeature::Extrude(extrude)) => {
                     Some((feature.id(), extrude.clone()))
                 }
+
                 _ => None,
             })
             .unwrap();

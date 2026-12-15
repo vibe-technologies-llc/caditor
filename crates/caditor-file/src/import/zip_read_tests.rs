@@ -47,13 +47,16 @@ pub(super) fn deflated_zeros(length: usize) -> Vec<u8> {
     let repeated = length.saturating_sub(1);
 
     bits.code(FIXED_LITERAL_ZERO);
+
     for _ in 0..repeated / MATCH_LENGTH {
         bits.code(FIXED_LONGEST_MATCH);
         bits.code(FIXED_NEAREST_DISTANCE);
     }
+
     for _ in 0..repeated % MATCH_LENGTH {
         bits.code(FIXED_LITERAL_ZERO);
     }
+
     bits.code(FIXED_END_OF_BLOCK);
     bits.bytes
 }

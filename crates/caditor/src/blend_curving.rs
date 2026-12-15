@@ -53,6 +53,7 @@ impl BlendCurving {
             self.continuity = continuity;
             self.blend = None;
         }
+
         self.first = self.first.filter(|end| is_end(sketch, *end));
         self.highlight = self.highlight.filter(|end| is_end(sketch, *end));
         self.refresh(sketch);
@@ -72,6 +73,7 @@ impl BlendCurving {
 
     pub fn leave(&mut self) {
         self.hover = None;
+
         if self.highlight.is_none() {
             self.blend = None;
         }
@@ -96,6 +98,7 @@ impl BlendCurving {
         if fresh {
             return;
         }
+
         self.blend = pair.map(|(first, second)| {
             let found = sketch.blend_curve(first, second, self.continuity);
             (first, second, found)
@@ -176,7 +179,9 @@ impl BlendCurving {
                 self.blend = None;
                 Outcome::Nothing
             }
+
             Some(first) => self.draw(model, feature, first, end).into(),
+
             None => {
                 self.first = Some(end);
                 self.blend = None;
@@ -259,6 +264,7 @@ impl BlendCurving {
         if self.highlight.take().is_none() {
             self.first = None;
         }
+
         self.blend = None;
     }
 }

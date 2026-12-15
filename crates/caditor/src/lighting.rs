@@ -62,6 +62,7 @@ impl Choice for LightFrame {
             Self::View => {
                 "The light turns with the camera, so the side you look at stays lit as you orbit"
             }
+
             Self::Model => {
                 "The light stays put like the sun, Z up, so orbiting shows the model's shaded side"
             }
@@ -150,10 +151,12 @@ impl Lighting {
         settings.set_flag(SHADOWS_KEY, self.shadows);
         settings.set_number(BACKDROP_TURN_KEY, self.backdrop_turn);
         settings.set_number(BACKDROP_EXPOSURE_KEY, self.backdrop_exposure);
+
         match self.backdrop_colour {
             Some(colour) => settings.set_text(BACKDROP_COLOUR_KEY, &colour.hex()),
             None => settings.remove(BACKDROP_COLOUR_KEY),
         }
+
         settings.set_flag(FLOOR_KEY, self.floor);
     }
 
@@ -346,6 +349,7 @@ mod tests {
         for channel in daylight {
             assert!((channel - 1.0).abs() < 0.1, "{daylight:?}");
         }
+
         for colour in [warm, daylight, cool] {
             assert!((luminance(colour) - 1.0).abs() < 1e-9, "{colour:?}");
         }

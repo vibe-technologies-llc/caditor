@@ -110,6 +110,7 @@ pub fn source(
                 Some(known) if known != owner => return Err(SplitFaceError::OneBody),
                 _ => body = Some(owner),
             }
+
             faces.push(face);
         }
     }
@@ -119,6 +120,7 @@ pub fn source(
             bodies::shown(model.evaluation(), body).ok_or(SplitFaceError::NoShape { body })?;
             body
         }
+
         None => only_body(model, drawn, tree)?,
     };
 
@@ -158,6 +160,7 @@ fn only_body(
             bodies::shown(model.evaluation(), body).ok_or(SplitFaceError::NoShape { body })?;
             Ok(body)
         }
+
         Standing::Several => Err(SplitFaceError::ChooseFacesOfSeveral),
         Standing::None => Err(SplitFaceError::NoBodyShown),
     }
@@ -223,6 +226,7 @@ pub fn create_actions(
             .chain(told)
             .collect()
         }
+
         Err(reason) => vec![queued::refused(Command::SplitFace, TITLE, &reason)],
     }
 }
@@ -281,6 +285,7 @@ pub fn along_change(
 
     let along = match split_tools::chosen_along(model, selection, index)? {
         Some((along, _)) => along,
+
         None => {
             let earlier = document.bodies_before_in(feature, model.evaluation());
             let tools: Vec<FeatureId> = body_selection::bodies_in(selection)
@@ -346,9 +351,11 @@ pub fn wrapped_change(
     if split.along.sketch().is_none() {
         return Err(SplitFaceError::NotAlongSketch);
     }
+
     if split.is_wrapped() {
         return Err(SplitFaceError::AlreadyWrapped);
     }
+
     if !on_one_unrolled(model, feature, split) {
         return Err(SplitFaceError::NotOneSurface);
     }

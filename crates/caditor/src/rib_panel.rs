@@ -41,13 +41,17 @@ fn side_hover(direction: RibDirection, side: RibSide) -> &'static str {
         (RibDirection::Parallel, RibSide::OneSide) => {
             "All the thickness in front of the sketch, the way its normal points"
         }
+
         (RibDirection::Parallel, RibSide::OtherSide) => "All the thickness behind the sketch",
+
         (RibDirection::Square, RibSide::OneSide) => {
             "All the thickness to the left of the curves, walked from their first end"
         }
+
         (RibDirection::Square, RibSide::OtherSide) => {
             "All the thickness to the right of the curves, walked from their first end"
         }
+
         (_, RibSide::Symmetric) => "Half the thickness on each side of the curves",
     }
 }
@@ -57,6 +61,7 @@ fn ends_hover(ends: RibEnds) -> &'static str {
         RibEnds::Straight => {
             "Free ends run on straight along their last direction until they meet the body"
         }
+
         RibEnds::RoundArcs => {
             "A free end of an arc runs on round the arc's circle until it meets the body; a line \
              still runs on straight"
@@ -134,6 +139,7 @@ impl Panel<'_> {
 
         ui.end_row();
         self.actions.extend(chosen);
+
         if edit_sketch {
             self.actions
                 .push(Action::Editing(EditingCommand::Enter(current)));
@@ -280,6 +286,7 @@ impl Panel<'_> {
             RibDirection::Parallel => REVERSE_FILL,
             RibDirection::Square => REVERSE_DIRECTION,
         };
+
         if feature_fields::reverse_row(ui, label, self.rib.reversed).is_some() {
             let change = self.change(rib_tools::reversed(self.rib));
 

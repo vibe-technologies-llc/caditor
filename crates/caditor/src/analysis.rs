@@ -169,10 +169,12 @@ impl Measure {
                 "The product of the two principal curvatures: zero on flat, cylindrical and \
                  conical faces, positive on domes and bowls, negative on saddles"
             }
+
             Self::Largest => {
                 "The larger principal curvature, positive where the surface bulges out and \
                  negative where it is hollow"
             }
+
             Self::Smallest => {
                 "The smaller principal curvature, negative where the surface is hollow in any \
                  direction"
@@ -275,55 +277,71 @@ impl Band {
     pub fn meaning(self) -> &'static str {
         match self {
             Self::Drafted => "These faces lean away from the pull by at least the limit",
+
             Self::TooLittleDraft => {
                 "These faces are nearly parallel to the pull, so the part may stick; a parting \
                  line lies in this band"
             }
+
             Self::Undercut => {
                 "These faces turn from the pull and cannot be pulled out this way; reverse the \
                  pull to check the other half of the mould"
             }
+
             Self::TooTight => {
                 "These concave faces curve tighter than the radius, so a cutter or nozzle that \
                  size cannot reach into them"
             }
+
             Self::Reachable => {
                 "These faces look toward the tool and nothing lies between them and it, so a \
                  three-axis machine reaches them from this direction"
             }
+
             Self::Blocked => {
                 "These faces look toward the tool, but another part of the bodies lies over them \
                  along the direction, so the tool cannot get to them from this side"
             }
+
             Self::FacesAway => {
                 "These faces turn from the tool and are undercuts from this direction; reverse it \
                  or choose another setup to reach them"
             }
+
             Self::TightConcave => {
                 "The surface is hollow along this direction with a radius under the reference \
                  radius"
             }
+
             Self::Concave => {
                 "The surface is hollow along this direction, gentler than the reference radius"
             }
+
             Self::Flat => "The surface does not bend along this direction",
+
             Self::Convex => {
                 "The surface bulges out along this direction, gentler than the reference radius"
             }
+
             Self::TightConvex => {
                 "The surface bulges out along this direction with a radius under the reference \
                  radius"
             }
+
             Self::TightSaddle => {
                 "The surface bends opposite ways in two directions, as a saddle, and more \
                  tightly than a sphere of the reference radius"
             }
+
             Self::Saddle => "The surface bends opposite ways in two directions, as a saddle",
+
             Self::Developable => {
                 "The surface is flat or bends in one direction only, as a cylinder or a cone, \
                  so it unrolls flat; sheet metal can be bent to it"
             }
+
             Self::Dome => "The surface bends the same way in every direction, as a dome or a bowl",
+
             Self::TightDome => {
                 "The surface bends the same way in every direction more tightly than a sphere \
                  of the reference radius"
@@ -363,9 +381,11 @@ impl FaceAnalysis {
         match self {
             Self::Draft { pull, limit } => draft_class(pull, limit, corners),
             Self::Radius { limit } => radius_class(limit, corners),
+
             Self::Reach { reach, .. } => {
                 grid.map_or(0, |grid| reach_class(reach, grid, origin, corners))
             }
+
             Self::Curvature { measure, radius } => curvature_class(measure, radius, corners),
         }
     }
@@ -403,10 +423,12 @@ impl ShapeOperator {
             let turn = to.1 - from.1;
             let (x, y) = (step.dot(first), step.dot(second));
             let (u, v) = (turn.dot(first), turn.dot(second));
+
             for (row, value) in [(Vector3::new(x, y, 0.0), u), (Vector3::new(0.0, x, y), v)] {
                 for (column, weight) in columns.iter_mut().zip(row.to_array()) {
                     *column += row * weight;
                 }
+
                 target += row * value;
             }
         }
@@ -610,6 +632,7 @@ impl State {
         match worked_out {
             Ok(Ok(analysed)) => Self::Ready(Arc::new(analysed)),
             Ok(Err(Interrupted)) => Self::Stopped,
+
             Err(_) => {
                 log::error!("analysing the faces of a body panicked");
                 Self::Failed
@@ -723,6 +746,7 @@ impl Shared {
 
             #[cfg(test)]
             self.endings.lock().record(state.as_ref());
+
             if let Some(state) = state {
                 self.land(&job, state);
             }
@@ -735,9 +759,11 @@ impl Shared {
             if queue.closed {
                 return None;
             }
+
             if let Some(job) = queue.jobs.pop_front() {
                 return Some(job);
             }
+
             queue.idle += 1;
             self.ready.wait(&mut queue);
             queue.idle -= 1;
@@ -747,13 +773,16 @@ impl Shared {
     fn land(&self, job: &Job, state: State) {
         {
             let mut entries = self.entries.lock();
+
             if let Some(entry) = entries.get_mut(&key_of(&job.mesh)).filter(|entry| {
                 matches!(&entry.state, State::Working(ticket) if ticket.is_for(&job.cancelled))
             }) {
                 entry.state = state;
             }
         }
+
         self.finished.fetch_add(1, Ordering::Release);
+
         if let Some(wake) = self.wake.lock().as_ref() {
             wake();
         }
@@ -832,6 +861,7 @@ impl Analyses {
 
     pub fn wake_with(&self, make: impl FnOnce() -> Waker) {
         let mut wake = self.shared.wake.lock();
+
         if wake.is_none() {
             *wake = Some(make());
         }
@@ -854,6 +884,7 @@ impl Analyses {
                 entry.state = State::Stopped;
             }
         }
+
         drop(entries);
         self.shared.finished.fetch_add(1, Ordering::Release);
     }
@@ -935,6 +966,7 @@ impl Analyses {
         if let Some(entry) = entries.get(&key).filter(|entry| entry.analysis == analysis) {
             return entry.state.outcome();
         }
+
         entries.remove(&key);
 
         let work = mesh.triangle_count()
@@ -993,8 +1025,10 @@ impl Analyses {
         if start {
             queue.started += 1;
         }
+
         drop(queue);
         self.shared.ready.notify_one();
+
         if start {
             self.start_worker();
         }
@@ -1017,6 +1051,7 @@ impl Analyses {
             queue.started = queue.started.saturating_sub(1);
             (queue.started == 0).then(|| std::mem::take(&mut queue.jobs))
         };
+
         if unserved.is_some() {
             self.shared.fail_waiting();
         }
@@ -1062,6 +1097,7 @@ impl Tally {
         for band in analysis.bands() {
             tally.areas.insert(*band, 0.0);
         }
+
         for mesh in meshes {
             match analyses.of(mesh, analysis) {
                 Outcome::Ready(analysed) => {
@@ -1073,6 +1109,7 @@ impl Tally {
                         }
                     }
                 }
+
                 Outcome::Working => tally.working = true,
                 Outcome::Stopped => tally.stopped = true,
                 Outcome::Failed => tally.failed = true,
@@ -1270,6 +1307,7 @@ impl AnalysisTool {
                     limit,
                 }
             }
+
             Kind::Radius => {
                 let limit = self.limit(
                     model,
@@ -1280,6 +1318,7 @@ impl AnalysisTool {
                 check_radius_limit(limit)?;
                 FaceAnalysis::Radius { limit }
             }
+
             Kind::Reach => {
                 let reach = self.direction(model)?;
                 FaceAnalysis::Reach {
@@ -1287,6 +1326,7 @@ impl AnalysisTool {
                     occluders: 0,
                 }
             }
+
             Kind::Curvature => {
                 let radius = self.limit(
                     model,
@@ -1302,12 +1342,14 @@ impl AnalysisTool {
                     radius,
                 }
             }
+
             Kind::Zebra => {
                 return Ok(Analysis::Reflection(Reflection::Zebra {
                     along: self.stripes_along.direction(),
                     stripes: self.stripes.clamp(MIN_STRIPES, MAX_STRIPES),
                 }));
             }
+
             Kind::Chrome => return Ok(Analysis::Reflection(Reflection::Chrome)),
         };
         Ok(Analysis::Faces(faces))
@@ -1461,6 +1503,7 @@ mod tests {
     #[test]
     fn classes_round_trip_through_their_bands_and_zero_is_no_band() {
         assert_eq!(Band::of_class(0), None);
+
         for band in Band::ALL {
             assert_eq!(Band::of_class(band.class()), Some(band));
         }
@@ -1942,6 +1985,7 @@ mod tests {
 
         analyses.of(taken, first);
         wait_for("the first job beginning", || analyses.begun() == 1);
+
         for mesh in rest {
             analyses.of(mesh, first);
         }

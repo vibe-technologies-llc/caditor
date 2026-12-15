@@ -146,6 +146,7 @@ impl ShownBodies {
             Some(placement) => {
                 Aabb::from_points(bounds.corners().map(|corner| placement.apply_point(corner)))
             }
+
             None => Some(bounds),
         }
     }
@@ -254,6 +255,7 @@ pub fn describe(model: &Model, drawn: Drawn<'_>, edited: Option<FeatureId>) -> S
     if hidden_bodies > 0 {
         parts.push(format!("{} hidden", count(hidden_bodies, "body", "bodies")));
     }
+
     if parts.is_empty() {
         let words = if visibility::any_principal_shown(document, model.principal_view()) {
             "Empty: nothing is drawn yet besides the principal planes and axes."
@@ -269,14 +271,17 @@ pub fn describe(model: &Model, drawn: Drawn<'_>, edited: Option<FeatureId>) -> S
 fn datum_words(result: DatumResult, unit: Units) -> String {
     match result {
         DatumResult::Plane(plane) => plane_words(plane, unit),
+
         DatumResult::Axis(ray) => {
             let origin = ray.origin();
             let through = unit.spoken_position([origin.x, origin.y, origin.z]);
             format!("{} through {through}", direction_words(ray.direction()))
         }
+
         DatumResult::Point(point) => {
             format!("at {}", unit.spoken_position([point.x, point.y, point.z]))
         }
+
         DatumResult::Frame(frame) => {
             let origin = frame.origin();
             format!(
@@ -294,6 +299,7 @@ fn direction_words(direction: Vector3) -> String {
 
     for (axis, name) in axes {
         let along = direction.dot(axis);
+
         if (along.abs() - 1.0).abs() <= SQUARE {
             return format!("along {name}");
         }
@@ -377,6 +383,7 @@ fn items(model: &Model, drawn: Drawn<'_>, edited: Option<FeatureId>) -> Vec<Item
             ));
             part_picks.push(None);
         }
+
         items.push(Item {
             name: format!(
                 "Body {name}{place}, {}",
@@ -387,6 +394,7 @@ fn items(model: &Model, drawn: Drawn<'_>, edited: Option<FeatureId>) -> Vec<Item
             part_picks,
         });
     }
+
     for feature in document.active_features() {
         if feature.hidden {
             continue;
@@ -423,6 +431,7 @@ fn items(model: &Model, drawn: Drawn<'_>, edited: Option<FeatureId>) -> Vec<Item
             );
         }
     }
+
     items.extend(not_listed(left_out, ("more item", "more items")));
     items
 }
@@ -450,6 +459,7 @@ fn sketch_items(model: &Model, feature: FeatureId) -> Vec<Item> {
         .map(|(id, entity)| {
             let shape = match *entity {
                 Entity::Point(_) => format!("at {}", point(id)),
+
                 Entity::Line { start, end } => {
                     let length = sketch
                         .line_endpoints(id)
@@ -457,6 +467,7 @@ fn sketch_items(model: &Model, feature: FeatureId) -> Vec<Item> {
                         .unwrap_or_default();
                     format!("from {} to {}, {length} long", point(start), point(end))
                 }
+
                 Entity::Circle { center, .. } => {
                     let radius = sketch.circle(id).map_or(0.0, |(_, radius)| radius);
                     format!(
@@ -465,6 +476,7 @@ fn sketch_items(model: &Model, feature: FeatureId) -> Vec<Item> {
                         unit.spoken_length(radius)
                     )
                 }
+
                 Entity::Arc { center, start, end } => {
                     let (radius, sweep) = sketch
                         .arc(id)
@@ -478,6 +490,7 @@ fn sketch_items(model: &Model, feature: FeatureId) -> Vec<Item> {
                         sweep
                     )
                 }
+
                 Entity::Ellipse { center, .. } | Entity::EllipticalArc { center, .. } => {
                     let shape = sketch.ellipse(id);
                     let (major, minor) = shape.map_or((0.0, 0.0), |shape| {
@@ -499,6 +512,7 @@ fn sketch_items(model: &Model, feature: FeatureId) -> Vec<Item> {
                         unit.spoken_length(minor)
                     )
                 }
+
                 Entity::Spline {
                     ref points,
                     ref kind,
@@ -509,9 +523,11 @@ fn sketch_items(model: &Model, feature: FeatureId) -> Vec<Item> {
                         .unwrap_or_default();
                     match kind {
                         SplineKind::Conic { rho } => format!("rho {rho:.2}{ends}"),
+
                         SplineKind::Fit { .. } => {
                             format!("{}{ends}", count(points.len(), "fit point", "fit points"))
                         }
+
                         SplineKind::Control { .. }
                         | SplineKind::Piece { .. }
                         | SplineKind::Knotted { .. } => format!(
@@ -570,6 +586,7 @@ fn plane_words(plane: Plane, unit: Units) -> String {
 
     for (axis, name, offset) in axes {
         let along = normal.dot(axis);
+
         if (along.abs() - 1.0).abs() <= SQUARE {
             let sign = if along > 0.0 { "+" } else { "-" };
 
@@ -596,6 +613,7 @@ fn edited_sketch(model: &Model, feature: FeatureId) -> Option<String> {
         }
         match entity {
             Entity::Point(_) => points += 1,
+
             Entity::Line { .. }
             | Entity::Circle { .. }
             | Entity::Arc { .. }

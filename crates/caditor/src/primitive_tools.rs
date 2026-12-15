@@ -105,6 +105,7 @@ pub fn default_shape(kind: PrimitiveKind, unit: LengthUnit) -> PrimitiveShape {
                 height: length(high),
             }
         }
+
         PrimitiveKind::Cylinder => {
             let [diameter, height] = DEFAULT_CYLINDER;
             PrimitiveShape::Cylinder {
@@ -112,9 +113,11 @@ pub fn default_shape(kind: PrimitiveKind, unit: LengthUnit) -> PrimitiveShape {
                 height: length(height),
             }
         }
+
         PrimitiveKind::Sphere => PrimitiveShape::Sphere {
             diameter: length(DEFAULT_SPHERE),
         },
+
         PrimitiveKind::Torus => {
             let [diameter, tube] = DEFAULT_TORUS;
             PrimitiveShape::Torus {
@@ -122,6 +125,7 @@ pub fn default_shape(kind: PrimitiveKind, unit: LengthUnit) -> PrimitiveShape {
                 tube: length(tube),
             }
         }
+
         PrimitiveKind::Cone => {
             let [bottom, top, height] = DEFAULT_CONE;
             PrimitiveShape::Cone {
@@ -130,6 +134,7 @@ pub fn default_shape(kind: PrimitiveKind, unit: LengthUnit) -> PrimitiveShape {
                 height: length(height),
             }
         }
+
         PrimitiveKind::Wedge => {
             let [long, wide, high, top] = DEFAULT_WEDGE;
             PrimitiveShape::Wedge {
@@ -139,6 +144,7 @@ pub fn default_shape(kind: PrimitiveKind, unit: LengthUnit) -> PrimitiveShape {
                 top: length(top),
             }
         }
+
         PrimitiveKind::Prism => {
             let [diameter, height] = DEFAULT_PRISM;
             PrimitiveShape::Prism {
@@ -174,6 +180,7 @@ fn place_of(model: &Model, pickable: Pickable, index: usize) -> Result<Place, Pr
             frame: plane.plane(),
             face: None,
         }),
+
         Pickable::Datum(datum) => {
             let plane = datum_tools::plane_reference(model, pickable, index).ok_or_else(|| {
                 if datum_tools::is_plane(model.document(), datum) {
@@ -191,6 +198,7 @@ fn place_of(model: &Model, pickable: Pickable, index: usize) -> Result<Place, Pr
                 face: None,
             })
         }
+
         Pickable::FramePlane { feature, plane } => {
             let reference = datum_tools::plane_reference(model, pickable, index)
                 .ok_or(PrimitiveError::DatumMadeLater)?;
@@ -203,6 +211,7 @@ fn place_of(model: &Model, pickable: Pickable, index: usize) -> Result<Place, Pr
                 face: None,
             })
         }
+
         pickable => {
             let choice = FaceChoice::of(pickable).ok_or(PrimitiveError::NotAPlace)?;
             let (attachment, frame) = sketch_placement::attachment_at(model, choice, index)
@@ -331,6 +340,7 @@ pub fn create_actions(model: &Model, kind: PrimitiveKind, source: &PrimitiveSour
             }
             actions
         }
+
         Err(reason) => vec![Action::Inform(Notice::warning(format!(
             "{}: {reason}.",
             kind.name()
@@ -387,6 +397,7 @@ pub fn with_operation(primitive: &Primitive, operation: BodyOperation) -> Primit
         PlaneReference::Face(_) if cutting(operation) != cutting(primitive.operation) => {
             cutting(operation)
         }
+
         _ => primitive.reversed,
     };
     Primitive {

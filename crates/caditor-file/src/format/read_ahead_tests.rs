@@ -15,6 +15,7 @@ fn imported(texts: &[&str]) -> Document {
             FeatureKind::Import(Import::new("block.step", Solid::default(), *text)),
         );
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }

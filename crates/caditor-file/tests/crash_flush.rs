@@ -96,10 +96,12 @@ fn crash_child() {
 
     match ending {
         Ending::Panic => panic!("crashing with unflushed changes"),
+
         Ending::Terminate => {
             #[cfg(unix)]
             signal_hook::low_level::raise(signal_hook::consts::SIGTERM).unwrap();
         }
+
         Ending::Kill => {
             assert!(storage.flusher().flush(FLUSH_TIMEOUT));
 

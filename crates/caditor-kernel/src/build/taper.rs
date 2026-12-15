@@ -123,6 +123,7 @@ impl Sweep<'_> {
     ) -> Result<Surface, SweepError> {
         match course {
             Course::Plain(strand) => self.strand_surface(strand, going, segment),
+
             Course::Bent { bend, .. } => {
                 let rung = |index: usize| {
                     let height = self.levels.get(index).copied().unwrap_or_default();
@@ -137,6 +138,7 @@ impl Sweep<'_> {
                 let overrun = [low[0].max(high[0]), low[1].max(high[1])];
                 offset_surface(self.rise(), bend, rungs, overrun)
             }
+
             Course::Trimmed(_) => Err(SweepError::Unassembled),
         }
     }
@@ -164,6 +166,7 @@ impl Sweep<'_> {
                 .ok_or(zero_direction)?;
                 Ok(PlaneSurface::new(frame)?.into())
             }
+
             Strand::Arc {
                 center,
                 radius,
@@ -189,6 +192,7 @@ impl Sweep<'_> {
                     [ring(segment), ring(segment + 1)],
                 )
             }
+
             Strand::Arc {
                 center,
                 radius,
@@ -279,6 +283,7 @@ fn levels(start: f64, end: f64) -> (Vec<f64>, f64) {
     if reference > low && reference < high {
         levels.push(reference);
     }
+
     levels.push(high);
     (levels, reference)
 }
@@ -293,9 +298,11 @@ pub fn extrude_tapered(
     if !angle.is_finite() {
         return Err(SweepError::NonFinite);
     }
+
     if angle.abs() < STRAIGHT_TAPER {
         return extrude(plane, regions, extent, feature);
     }
+
     if angle.abs().to_degrees() >= MAX_TAPER_DEGREES {
         return Err(SweepError::TaperTooSteep);
     }
@@ -320,9 +327,11 @@ pub fn extrude_tapered_along(
     if !angle.is_finite() {
         return Err(SweepError::NonFinite);
     }
+
     if angle.abs() < STRAIGHT_TAPER {
         return extrude_along(plane, regions, extent, direction, feature);
     }
+
     if angle.abs().to_degrees() >= MAX_TAPER_DEGREES {
         return Err(SweepError::TaperTooSteep);
     }
@@ -348,6 +357,7 @@ pub fn extrude_flared(
     if !flank.is_finite() {
         return Err(SweepError::NonFinite);
     }
+
     if flank.to_degrees() < MIN_FLANK_DEGREES || flank >= FRAC_PI_2 {
         return Err(SweepError::FlankOutOfRange);
     }
@@ -383,6 +393,7 @@ fn tapered(
     if start.abs().max(end.abs()) > MAX_SIZE {
         return Err(SweepError::TooLong);
     }
+
     if (end - start).abs() <= LINEAR_RESOLUTION {
         return Err(SweepError::ZeroLength);
     }
@@ -510,9 +521,11 @@ fn check_caps(
                         entities: profile_loop.entities(),
                     });
                 }
+
                 polygons.push(moved);
             }
         }
+
         if polygons_cross(&polygons) {
             return Err(SweepError::TaperCloses {
                 entities: Vec::new(),
@@ -605,6 +618,7 @@ fn tapered_loop(
                 },
             ));
         }
+
         rings.push(ring);
     }
 
@@ -686,6 +700,7 @@ fn tapered_loop(
             sweep.levels.get(segment).copied().unwrap_or_default(),
             sweep.levels.get(segment + 1).copied().unwrap_or_default(),
         );
+
         for (index, (piece, surface)) in profile_loop.pieces.iter().zip(surfaces).enumerate() {
             let (bottom, travel) = ring(segment, index)?;
             let (top, top_travel) = ring(segment + 1, index)?;
@@ -759,6 +774,7 @@ fn joint_samples(
                     && !is_smooth(leaving, entering)
                     && !(leaving.is_line() && entering.is_line())
             }
+
             _ => false,
         }
     });
@@ -778,6 +794,7 @@ fn joint_samples(
     let mut samples = Vec::with_capacity(JOINT_SAMPLES + 1);
 
     samples.push((low, first.clone()));
+
     for step in 1..JOINT_SAMPLES {
         let height = low + (high - low) * step as f64 / JOINT_SAMPLES as f64;
         let aims = samples.last().map(|(_, courses)| courses.as_slice());
@@ -786,6 +803,7 @@ fn joint_samples(
 
         samples.push((height, courses));
     }
+
     samples.push((high, last.clone()));
     Ok(samples)
 }

@@ -113,8 +113,10 @@ fn each_face_lists_the_triangles_it_was_made_of() {
     every.sort_unstable();
 
     assert_eq!(every, (1..13).collect::<Vec<_>>());
+
     for ((_, face), made_of) in solid.faces().zip(sources) {
         assert_eq!(made_of.len(), 2);
+
         for source in made_of {
             for corner in mesh.triangles[*source] {
                 let point = mesh.positions[corner];
@@ -393,6 +395,7 @@ fn prism(sides: usize, radius: f64, height: f64, offset: Vector3) -> TriangleMes
         triangles.push([side, next, sides + next]);
         triangles.push([side, sides + next, sides + side]);
     }
+
     for side in 1..sides - 1 {
         triangles.push([0, side + 1, side]);
         triangles.push([sides, sides + side, sides + side + 1]);

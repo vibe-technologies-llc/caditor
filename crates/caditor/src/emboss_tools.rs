@@ -85,6 +85,7 @@ fn chosen_sketch(
             sketches.push(feature);
         }
     }
+
     if sketches.is_empty() {
         for row in rows {
             if document
@@ -98,6 +99,7 @@ fn chosen_sketch(
     }
     match sketches.as_slice() {
         [] => Ok(None),
+
         [sketch]
             if document
                 .feature_index(*sketch)
@@ -105,6 +107,7 @@ fn chosen_sketch(
         {
             Ok(Some(*sketch))
         }
+
         [sketch] => Err(EmbossError::SketchMadeLater { sketch: *sketch }),
         [_, _, ..] => Err(EmbossError::SeveralSketches),
     }
@@ -127,8 +130,10 @@ pub fn source(
                     Some(known) if known != owner => return Err(EmbossError::SeveralBodies),
                     _ => body = Some(owner),
                 }
+
                 faces.push(face);
             }
+
             Pickable::SketchEntity { .. } | Pickable::SketchRegion { .. } => {}
             other => left_out.push(other),
         }
@@ -210,6 +215,7 @@ pub fn create(
     if faces.len() < source.faces.len() {
         return Err(EmbossError::FacesGone);
     }
+
     faces.extend(source.attached.clone());
 
     let name = editing::next_feature_name(document, TITLE);
@@ -255,9 +261,11 @@ pub fn create_actions(
                     Slot::EmbossSketch,
                 ))));
             }
+
             actions.extend(told);
             actions
         }
+
         Err(reason) => vec![queued::refused(Command::Emboss, TITLE, &reason)],
     }
 }

@@ -135,10 +135,12 @@ pub fn selected_bodies(
                 if bodies::shown(model.evaluation(), *extra).is_none() {
                     return Err(CombineError::NoShape);
                 }
+
                 bodies.more_tools.push(*extra);
             }
             Ok(CombineStart::Pair(bodies))
         }
+
         [target] => {
             let others = choosable(model, drawn)
                 .into_iter()
@@ -151,6 +153,7 @@ pub fn selected_bodies(
                 Err(CombineError::NoOtherBody)
             }
         }
+
         [] if choosable(model, drawn).len() >= 2 => Ok(CombineStart::Choose(None)),
         [] => Err(CombineError::NeedTwo),
     }
@@ -159,6 +162,7 @@ pub fn selected_bodies(
 pub fn start_actions(model: &Model, start: CombineStart) -> Vec<Action> {
     match start {
         CombineStart::Pair(pair) => create_actions(model, pair),
+
         CombineStart::Choose(target) => {
             vec![Action::Editing(EditingCommand::ChooseCombined(target))]
         }

@@ -81,6 +81,7 @@ fn many_sketches() -> Document {
             )),
         );
     }
+
     document.apply(transaction.finish()).unwrap();
     document
 }

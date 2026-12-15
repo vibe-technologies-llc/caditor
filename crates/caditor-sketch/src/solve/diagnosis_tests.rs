@@ -75,13 +75,16 @@ impl Chain {
                 Some(previous) => {
                     joins.push(add(&mut sketch, Constraint::Coincident(previous, start)))
                 }
+
                 None => {
                     add(&mut sketch, Constraint::Coincident(start, EntityId::ORIGIN));
                 }
             }
+
             if level {
                 add(&mut sketch, Constraint::Horizontal(line));
             }
+
             lengths.push(distance(&mut sketch, start, end, 1.0));
             previous_end = Some(end);
             lines.push(line);
@@ -134,6 +137,7 @@ const HELD: f64 = 1e-6;
 
 fn assert_every_constraint_holds(solved: &Solved) {
     let geometry = &solved.geometry;
+
     for (id, constraint) in geometry.constraints() {
         match *constraint {
             Constraint::Coincident(a, b) => {
@@ -141,6 +145,7 @@ fn assert_every_constraint_holds(solved: &Solved) {
 
                 assert!(a.distance(b) < HELD, "{id:?} leaves {a} apart from {b}");
             }
+
             Constraint::Distance { .. } => {
                 let measured = geometry.measured(constraint).unwrap();
                 let wanted = solved.solution.dimension(id).unwrap();
@@ -150,6 +155,7 @@ fn assert_every_constraint_holds(solved: &Solved) {
                     "{id:?}: {measured} is not {wanted}"
                 );
             }
+
             Constraint::Horizontal(line) => {
                 let (start, end) = ends(geometry, line);
 
@@ -157,6 +163,7 @@ fn assert_every_constraint_holds(solved: &Solved) {
 
                 assert!(rise.abs() < HELD, "{id:?} rises by {rise}");
             }
+
             ref other => panic!("no check for {other:?}"),
         }
     }
@@ -654,6 +661,7 @@ fn trimming_a_conflict_through_three_hundred_lines_costs_work_in_proportion_to_i
 #[ignore = "names a conflict across hundreds of entities, best run in release"]
 fn a_conflict_across_hundreds_of_entities_is_named_within_its_work_bound() {
     const WORK_PER_SQUARED_LINE: usize = 6_000;
+
     for count in [100, 150] {
         let chain = out_of_reach(count);
 
@@ -685,6 +693,7 @@ fn diagnosis_gives_the_same_answer_every_time() {
         (Chain::along(&level_steps(6), true, 4.0).sketch, true),
         (triangle([3.0, 4.0, 10.0]).0, false),
     ];
+
     for (sketch, holds) in sketches {
         let first = solve(&sketch);
         let again = solve(&sketch.clone());

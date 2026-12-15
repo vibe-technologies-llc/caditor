@@ -161,6 +161,7 @@ fn values_using_each_other_swap_without_a_passing_cycle() {
     let mut editor = Editor::new(document);
 
     add(&mut editor, "Plain");
+
     for value in [a, b] {
         let configure = editor
             .document()
@@ -205,6 +206,7 @@ fn a_cell_making_a_parameter_depend_on_itself_in_its_row_is_refused() {
     let mut editor = Editor::new(document);
 
     add(&mut editor, "Plain");
+
     for value in [a, b] {
         let configure = editor
             .document()
@@ -751,6 +753,7 @@ fn configurations_suppress_features_and_colour_bodies() {
     let mut editor = Editor::new(document);
 
     add(&mut editor, "Plain");
+
     for value in [
         ConfiguredValue::Suppressed(plate),
         ConfiguredValue::Colour(plate),

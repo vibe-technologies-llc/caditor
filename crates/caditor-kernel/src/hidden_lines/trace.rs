@@ -57,6 +57,7 @@ fn axis_values(low: f64, high: f64, cells: usize) -> Vec<f64> {
 fn axis_range(low: f64, high: f64, period: Option<f64>, domain: Domain) -> (f64, f64, bool) {
     match period {
         Some(period) if high - low + CLOSING_SLACK >= period => (low, low + period, true),
+
         _ => {
             let margin = (high - low) * BOX_MARGIN_SHARE;
             (
@@ -89,6 +90,7 @@ fn cell_counts(surface: &Surface, low: Point2, high: Point2) -> (usize, usize) {
             cells_for(spans_within(spline.u_knots(), low.x, high.x)),
             cells_for(spans_within(spline.v_knots(), low.y, high.y)),
         ),
+
         Surface::Revolution(revolution) => {
             let around = ((high.x - low.x) / TAU * CELLS_PER_TURN).ceil() as usize;
             let along = match revolution.profile() {
@@ -97,6 +99,7 @@ fn cell_counts(surface: &Surface, low: Point2, high: Point2) -> (usize, usize) {
             };
             (around.clamp(MIN_CELLS_AROUND, MAX_CELLS), along)
         }
+
         _ => (MIN_CELLS, MIN_CELLS),
     }
 }
@@ -111,10 +114,12 @@ fn with_lines(values: &[f64], extra: impl IntoIterator<Item = f64>) -> Vec<f64> 
 
     for value in extra {
         let inside = value > first + apart && value < last - apart;
+
         if inside && merged.iter().all(|known| (known - value).abs() > apart) {
             merged.push(value);
         }
     }
+
     merged.sort_by(f64::total_cmp);
     merged
 }
@@ -161,6 +166,7 @@ impl<'a> Grid<'a> {
 
         for v in &vs {
             interrupt::check()?;
+
             for u in &us {
                 tally::add(1);
                 positive.push(is_positive(surface, Point2::new(*u, *v), toward));
@@ -208,6 +214,7 @@ impl<'a> Grid<'a> {
             interrupt::check()?;
 
             let known_row = index_of(&self.vs, *v);
+
             for u in &us {
                 let known = known_row
                     .zip(index_of(&self.us, *u))
@@ -219,6 +226,7 @@ impl<'a> Grid<'a> {
                 }));
             }
         }
+
         self.us = us;
         self.vs = vs;
         self.positive = positive;
@@ -298,6 +306,7 @@ impl<'a> Grid<'a> {
 
         for row in 0..rows {
             interrupt::check()?;
+
             for column in 0..columns {
                 let corners = [
                     self.sign(column, row),
@@ -305,6 +314,7 @@ impl<'a> Grid<'a> {
                     self.sign(column + 1, row + 1),
                     self.sign(column, row + 1),
                 ];
+
                 for (from, to) in self.cell_pairs(column, row, corners) {
                     links.entry(from).or_default().push(to);
                     links.entry(to).or_default().push(from);
@@ -334,6 +344,7 @@ impl<'a> Grid<'a> {
             .collect();
         match sides.as_slice() {
             [first, second] => vec![(*first, *second)],
+
             [_, _, _, _] => {
                 let centre = self
                     .node(column, row)
@@ -345,6 +356,7 @@ impl<'a> Grid<'a> {
                     vec![(bottom, left), (right, top)]
                 }
             }
+
             _ => Vec::new(),
         }
     }
@@ -387,6 +399,7 @@ fn chains(links: &BTreeMap<Key, Vec<Key>>) -> Vec<Vec<Key>> {
         if closes {
             chain.push(start);
         }
+
         found.push(chain);
     }
     found
@@ -427,10 +440,12 @@ pub(super) fn on_contour(surface: &Surface, start: Point2, toward: Vector3) -> O
         if slope <= 0.0 {
             return None;
         }
+
         uv = Point2::new(
             uv.x - value * along_u / slope,
             uv.y - value * along_v / slope,
         );
+
         if !uv.is_finite() {
             return None;
         }
@@ -450,6 +465,7 @@ fn refined(
     let mut points: Vec<Point2> = Vec::with_capacity(seeds.len());
 
     points.extend(seeds.first());
+
     for pair in seeds.windows(2) {
         let [from, to] = pair else {
             continue;
@@ -458,6 +474,7 @@ fn refined(
         interrupt::check()?;
 
         let mut pending = vec![(*from, *to, 0_usize)];
+
         while let Some((start, end, depth)) = pending.pop() {
             let halfway = start.lerp(end, 0.5);
             let bowed = (depth < REFINE_DEPTH && points.len() + pending.len() < MAX_CHAIN_POINTS)
@@ -476,6 +493,7 @@ fn refined(
                     pending.push((middle, end, depth + 1));
                     pending.push((start, middle, depth + 1));
                 }
+
                 None => points.push(end),
             }
         }
@@ -519,6 +537,7 @@ pub(super) fn traced_contours(
 
         let path = refined(surface, &seeds, toward, tolerance)?;
         let points: Vec<Point3> = path.iter().map(|uv| surface.point_at(*uv)).collect();
+
         if let Some((curve, range)) = polyline_curve(&points)? {
             contours.push(Contour {
                 curve,

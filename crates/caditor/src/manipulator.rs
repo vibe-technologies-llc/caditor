@@ -159,6 +159,7 @@ impl Manipulator {
         if let Some(handles) = MoveHandles::of(model, open, view, pixels_per_point) {
             return Some(Self::Move(handles));
         }
+
         if let Some(handles) = ImageHandles::of(model, feature, view, pixels_per_point) {
             return Some(Self::Image(handles));
         }
@@ -171,12 +172,15 @@ impl Manipulator {
         if let Some(handles) = ReachHandles::of(model, feature, view, pixels_per_point) {
             return Some(Self::Reach(handles, clear_of(&handles.segments())));
         }
+
         if let Some(handles) = TurnHandles::of(model, feature, view, pixels_per_point) {
             return Some(Self::Revolve(handles, clear_of(&handles.segments())));
         }
+
         if let Some(handles) = PlaceHandles::of(model, feature, view, pixels_per_point) {
             return Some(Self::Place(handles, clear_of(&handles.segments())));
         }
+
         if let Some(handles) = HoleHandles::of(model, feature, view, pixels_per_point) {
             let values = clear_of(&handles.segments());
 
@@ -309,25 +313,32 @@ impl Manipulator {
                 values?;
                 return value_typing(model, feature, measured);
             }
+
             (Handle::Reach(reach), Some(Primary::Reach(_))) => {
                 return Some(reach_typing(feature, reach));
             }
+
             (Handle::Revolve(end), Some(Primary::Revolve(_))) => {
                 return Some(turn_typing(model, feature, end));
             }
+
             (Handle::Place(grip), Some(Primary::Place(handles))) => {
                 let (label, count) = handles.typing(grip)?;
                 (label, Dimension::LENGTH, vec![Rule::Any; count])
             }
+
             (Handle::Hole(grip), Some(Primary::Holes(handles))) => {
                 let (label, rules) = handles.typing(grip)?;
                 (label, Dimension::LENGTH, rules)
             }
+
             (Handle::Image(grip), Some(Primary::Image(handles))) => handles.typing(grip),
+
             (_, Some(Primary::Move(_))) => {
                 let (label, dimension, count) = move_manipulator::typing(handle)?;
                 (label, dimension, vec![Rule::Any; count])
             }
+
             _ => return None,
         };
         Some(Typing {
@@ -461,15 +472,19 @@ impl Typing {
             Handle::Value(measured) => {
                 first.and_then(|value| value_handles::written(model, feature, measured, value))
             }
+
             Handle::Reach(reach) => {
                 first.and_then(|value| reach_handles::typed(model, feature, reach, value))
             }
+
             Handle::Revolve(end) => {
                 first.and_then(|value| turn_handles::typed(model, feature, end, value))
             }
+
             Handle::Place(grip) => place_handles::typed(model, feature, grip, &values),
             Handle::Hole(grip) => hole_handles::typed(model, feature, grip, &values),
             Handle::Image(grip) => image_handles::typed(model, feature, grip, &values),
+
             Handle::Along(_) | Handle::Across(_) | Handle::Turn(_) | Handle::TurnAbout => {
                 move_manipulator::typed(model, feature, self.handle, &values)
             }
@@ -501,6 +516,7 @@ impl Drawn {
             Some(Primary::Image(handles)) => handles.add_to(batch, palette, highlighted),
             None => {}
         }
+
         if let Some(values) = values {
             values.add_to(batch, palette, highlighted);
         }
@@ -544,24 +560,31 @@ impl Manipulating {
             (_, Handle::Value(measured)) => {
                 Drag::Value(Box::new(ValueDrag::begin(model, values?, measured, ray)?))
             }
+
             (Some(Primary::Reach(handles)), Handle::Reach(reach)) => {
                 Drag::Reach(ReachDrag::begin(model, handles, reach, ray)?)
             }
+
             (Some(Primary::Move(handles)), _) => {
                 Drag::Move(MoveDrag::begin(model, handles, handle, ray)?)
             }
+
             (Some(Primary::Place(handles)), Handle::Place(grip)) => {
                 Drag::Place(PlaceDrag::begin(model, handles, grip, ray)?)
             }
+
             (Some(Primary::Holes(handles)), Handle::Hole(grip)) => {
                 Drag::Hole(HoleDrag::begin(handles, grip, ray)?)
             }
+
             (Some(Primary::Revolve(handles)), Handle::Revolve(end)) => {
                 Drag::Revolve(TurnDrag::begin(model, handles, end, ray)?)
             }
+
             (Some(Primary::Image(handles)), Handle::Image(grip)) => {
                 Drag::Image(ImageDrag::begin(model, handles, grip, ray)?)
             }
+
             _ => return None,
         };
         Some(Self {
@@ -584,6 +607,7 @@ impl Manipulating {
 
     pub fn follow(&mut self, ray: Ray, free: bool, snap: Option<Snap>) -> bool {
         self.pulled = self.pulled || ray != self.grabbed;
+
         if !self.pulled {
             return false;
         }

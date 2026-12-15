@@ -96,12 +96,14 @@ fn build_payload(config: &RequestConfig, messages: &[Message], tools: &[ToolDefi
                     "parts": [{ "text": text }],
                 }));
             }
+
             Message::Assistant { text, tool_calls } => {
                 let mut parts = Vec::new();
 
                 if !text.is_empty() {
                     parts.push(json!({ "text": text }));
                 }
+
                 for call in tool_calls {
                     parts.push(json!({
                         "functionCall": {
@@ -110,6 +112,7 @@ fn build_payload(config: &RequestConfig, messages: &[Message], tools: &[ToolDefi
                         }
                     }));
                 }
+
                 if !parts.is_empty() {
                     contents.push(json!({
                         "role": "model",
@@ -117,6 +120,7 @@ fn build_payload(config: &RequestConfig, messages: &[Message], tools: &[ToolDefi
                     }));
                 }
             }
+
             Message::ToolResults(results) => {
                 let mut parts = Vec::new();
 
@@ -138,6 +142,7 @@ fn build_payload(config: &RequestConfig, messages: &[Message], tools: &[ToolDefi
                             "response": parsed_response,
                         }
                     }));
+
                     if let Some(png) = &result.image_png {
                         parts.push(json!({
                             "inlineData": {
@@ -147,6 +152,7 @@ fn build_payload(config: &RequestConfig, messages: &[Message], tools: &[ToolDefi
                         }));
                     }
                 }
+
                 if !parts.is_empty() {
                     contents.push(json!({
                         "role": "user",
@@ -160,16 +166,19 @@ fn build_payload(config: &RequestConfig, messages: &[Message], tools: &[ToolDefi
     let mut payload = Map::new();
 
     payload.insert("contents".to_owned(), Value::Array(contents));
+
     if !config.system_prompt.is_empty() {
         payload.insert(
             "systemInstruction".to_owned(),
             json!({ "parts": [{ "text": config.system_prompt }] }),
         );
     }
+
     payload.insert(
         "generationConfig".to_owned(),
         json!({ "maxOutputTokens": config.max_tokens }),
     );
+
     if !tools.is_empty() {
         let declarations: Vec<Value> = tools
             .iter()
@@ -203,6 +212,7 @@ pub fn normalize_schema(schema: &Value) -> Value {
                 if key == "additionalProperties" {
                     continue;
                 }
+
                 if key == "type"
                     && let Value::Array(types) = value
                 {
@@ -215,12 +225,15 @@ pub fn normalize_schema(schema: &Value) -> Value {
                     if !variants.is_empty() {
                         out.insert("anyOf".to_owned(), Value::Array(variants));
                     }
+
                     continue;
                 }
+
                 out.insert(key.clone(), normalize_schema(value));
             }
             Value::Object(out)
         }
+
         Value::Array(items) => Value::Array(items.iter().map(normalize_schema).collect()),
         other => other.clone(),
     }
@@ -276,6 +289,7 @@ fn handle_chunk(
                 text.push_str(chunk);
                 on_event(StreamEvent::TextDelta(chunk.to_owned()));
             }
+
             if let Some(call) = part.get("functionCall")
                 && let Some(name) = call.get("name").and_then(Value::as_str)
             {
@@ -305,6 +319,7 @@ fn handle_chunk(
             }
         }
     }
+
     if let Some(reason) = candidate.get("finishReason").and_then(Value::as_str) {
         *stop_reason = match reason {
             "STOP" => StopReason::EndTurn,

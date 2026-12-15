@@ -76,9 +76,11 @@ fn tab_to(harness: &mut Harness, label: &str) {
         if focused_label(harness).as_deref() == Some(label) {
             return;
         }
+
         harness.key(Key::Tab, Modifiers::NONE);
         harness.frame();
     }
+
     panic!("Tab never reached {label}");
 }
 

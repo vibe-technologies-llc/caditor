@@ -127,18 +127,23 @@ impl Unread {
     fn describe(self, entity: u64) -> String {
         match self {
             Self::Colour => format!("#{entity}, a colour caditor cannot read"),
+
             Self::NamedColour => {
                 format!("#{entity}, a colour named in a way caditor does not know")
             }
+
             Self::Transparency => {
                 format!("#{entity}, a transparency that is not between 0 and 1")
             }
+
             Self::Hatching => format!("#{entity}, a hatched or tiled fill"),
             Self::Style => format!("#{entity}, a kind of style caditor does not know"),
             Self::Missing => format!("#{entity}, a style the file does not hold"),
+
             Self::UnmatchedCopy => {
                 format!("#{entity}, a style for one copy in the assembly that matches none of them")
             }
+
             Self::TooIntricate => format!("#{entity}, a style too intricate to read"),
         }
     }
@@ -206,6 +211,7 @@ impl SolidParts {
             {
                 ids.push(inner);
             }
+
             for face in shell_faces(*graph, shell).unwrap_or_default() {
                 parts.faces.push(face);
                 parts
@@ -214,6 +220,7 @@ impl SolidParts {
                     .or_default()
                     .extend(ids.iter().copied());
             }
+
             parts.shells.extend(ids);
         }
         parts
@@ -311,6 +318,7 @@ impl Presentation {
                     let mut sides = Sides::default();
 
                     reading.style(*style, Side::Both, &mut sides, MAX_STYLE_DEPTH);
+
                     if reading.cancelled {
                         return Err(Interrupted);
                     }
@@ -337,6 +345,7 @@ impl Presentation {
                     None => general.merge(read.sides),
                 }
             }
+
             if !problems.is_empty() {
                 presentation
                     .troubles
@@ -354,11 +363,13 @@ impl Presentation {
                     Some(context) => {
                         presentation.instance(item, entity.id, Arc::clone(context), None, stated);
                     }
+
                     None if styling.overriding => {
                         let earlier = presentation.overrides.entry(item).or_default();
 
                         *earlier = earlier.under(stated);
                     }
+
                     None => {
                         let earlier = presentation.styles.entry(item).or_default();
 
@@ -366,8 +377,10 @@ impl Presentation {
                     }
                 }
             }
+
             for (context, sides) in by_context {
                 let stated = sides.stated();
+
                 if stated.states_anything() {
                     presentation.instance(
                         item,
@@ -379,6 +392,7 @@ impl Presentation {
                 }
             }
         }
+
         for entity in graph.entities() {
             let Some(fields) = entity.find(LAYER_KIND) else {
                 continue;
@@ -387,6 +401,7 @@ impl Presentation {
                 continue;
             };
             let name: Arc<str> = Arc::from(name);
+
             for item in items {
                 let item = styled_items.get(&item).copied().unwrap_or(item);
 
@@ -396,6 +411,7 @@ impl Presentation {
                     .or_insert_with(|| Arc::clone(&name));
             }
         }
+
         presentation.containers = presentation.containers_by_class(classes);
         Ok(presentation)
     }
@@ -472,6 +488,7 @@ impl Presentation {
                 consulted.matched.insert(instance.styled);
                 stated.under(instance.stated)
             }
+
             None => stated,
         }
     }
@@ -488,6 +505,7 @@ impl Presentation {
         for shell in &parts.shells {
             above.push(self.stated(*shell, path, consulted));
         }
+
         for container in self.stating_containers(path) {
             above.push(self.stated(container, path, consulted));
         }
@@ -563,6 +581,7 @@ impl Presentation {
         if let Some(layer) = self.layers.get(&parts.id) {
             return Some(layer.to_string());
         }
+
         if let Some(layer) = parts.shells.iter().find_map(|shell| self.layers.get(shell)) {
             return Some(layer.to_string());
         }
@@ -588,6 +607,7 @@ impl Presentation {
                     problems.insert(*entity, *unread);
                 }
             }
+
             for instance in self.instanced.get(item).into_iter().flatten() {
                 if !consulted.matched.contains(&instance.styled) {
                     problems.insert(instance.styled, Unread::UnmatchedCopy);
@@ -726,6 +746,7 @@ impl Sides {
         if side != Side::Inside {
             change(&mut self.outside);
         }
+
         if side != Side::Outside {
             change(&mut self.inside);
         }
@@ -786,6 +807,7 @@ impl<'g, 'a> Reading<'g, 'a> {
             self.cancelled = true;
             return;
         }
+
         if self
             .visited
             .get(&(id, side))
@@ -793,7 +815,9 @@ impl<'g, 'a> Reading<'g, 'a> {
         {
             return;
         }
+
         self.visited.insert((id, side), depth);
+
         if self.work.charge(id).is_err() {
             self.problems.insert(id, Unread::TooIntricate);
             return;
@@ -819,6 +843,7 @@ impl<'g, 'a> Reading<'g, 'a> {
                     self.problems.insert(id, Unread::Style);
                     return;
                 };
+
                 for style in styles.iter() {
                     if let Some(reference) = style.reference() {
                         self.style(reference, side, found, depth);
@@ -829,6 +854,7 @@ impl<'g, 'a> Reading<'g, 'a> {
                     }
                 }
             }
+
             "SURFACE_STYLE_USAGE" => {
                 let side = match fields.get(0).ok().and_then(|value| value.enumeration()) {
                     Some("POSITIVE") => Side::Outside,
@@ -837,23 +863,27 @@ impl<'g, 'a> Reading<'g, 'a> {
                 };
                 match fields.reference(1) {
                     Ok(style) => self.style(style, side, found, depth),
+
                     Err(_) => {
                         self.problems.insert(id, Unread::Style);
                     }
                 }
             }
+
             "SURFACE_SIDE_STYLE" => match fields.references(1) {
                 Ok(elements) => {
                     for element in elements {
                         self.style(element, side, found, depth);
                     }
                 }
+
                 Err(_) => {
                     self.problems.insert(id, Unread::Style);
                 }
             },
             "SURFACE_STYLE_FILL_AREA" => match fields.reference(0) {
                 Ok(fill) => self.style(fill, side, found, depth),
+
                 Err(_) => {
                     self.problems.insert(id, Unread::Style);
                 }
@@ -864,10 +894,12 @@ impl<'g, 'a> Reading<'g, 'a> {
                         self.style(fill, side, found, depth);
                     }
                 }
+
                 Err(_) => {
                     self.problems.insert(id, Unread::Style);
                 }
             },
+
             "FILL_AREA_STYLE_COLOUR" => {
                 if let Some(paint) = fields
                     .reference(1)
@@ -879,12 +911,14 @@ impl<'g, 'a> Reading<'g, 'a> {
                     });
                 }
             }
+
             "FILL_AREA_STYLE_HATCHING"
             | "FILL_AREA_STYLE_TILES"
             | "EXTERNALLY_DEFINED_HATCH_STYLE"
             | "EXTERNALLY_DEFINED_TILE_STYLE" => {
                 self.problems.insert(id, Unread::Hatching);
             }
+
             "SURFACE_STYLE_RENDERING" | "SURFACE_STYLE_RENDERING_WITH_PROPERTIES" => {
                 if let Some(paint) = fields
                     .optional_reference(1)
@@ -894,12 +928,14 @@ impl<'g, 'a> Reading<'g, 'a> {
                         found.rendering.get_or_insert(paint);
                     });
                 }
+
                 if kind == "SURFACE_STYLE_RENDERING_WITH_PROPERTIES" {
                     for property in fields.references(2).unwrap_or_default() {
                         self.style(property, side, found, depth);
                     }
                 }
             }
+
             "SURFACE_STYLE_TRANSPARENT" => match fields.real(0) {
                 Ok(transparency)
                     if (-CHANNEL_SLACK..=1.0 + CHANNEL_SLACK).contains(&transparency) =>
@@ -910,10 +946,12 @@ impl<'g, 'a> Reading<'g, 'a> {
                         found.opacity.get_or_insert(opacity);
                     });
                 }
+
                 _ => {
                     self.problems.insert(id, Unread::Transparency);
                 }
             },
+
             _ => {
                 self.problems.insert(id, Unread::Style);
             }
@@ -947,6 +985,7 @@ impl<'g, 'a> Reading<'g, 'a> {
                     })
                     .ok_or(Unread::Colour)
             }
+
             "DRAUGHTING_PRE_DEFINED_COLOUR" | "PRE_DEFINED_COLOUR" => {
                 let name = entity
                     .fields()
@@ -965,10 +1004,12 @@ impl<'g, 'a> Reading<'g, 'a> {
                 })
                 .ok_or(Unread::NamedColour)
             }
+
             _ => Err(Unread::Colour),
         };
         match read {
             Ok(paint) => Some(paint),
+
             Err(unread) => {
                 self.problems.insert(id, unread);
                 None
@@ -1020,6 +1061,7 @@ mod tests {
                 10 + level
             ));
         }
+
         for styled in 0..STYLED_ITEMS {
             data.push(format!("#{}=STYLED_ITEM('',(#10),#1);", 100 + styled));
         }

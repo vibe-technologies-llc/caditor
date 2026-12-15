@@ -71,6 +71,7 @@ impl ProjectedPieces {
             id: self.entity,
             source: Some(self.source(self.first)),
         });
+
         for (edge, outline) in &self.rest {
             transaction.add_projection(self.feature, self.source(*edge), outline);
         }

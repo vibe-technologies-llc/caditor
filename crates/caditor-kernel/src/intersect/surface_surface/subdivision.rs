@@ -89,6 +89,7 @@ impl<'a> Piece<'a> {
     fn apart_from(&mut self, other: &Surface) -> bool {
         match other {
             Surface::BSpline(spline) => spline.hulls_miss(&self.bounds.expanded(TOLERANCE)),
+
             _ => {
                 other.distance(self.bounds.center())
                     > self.bounds.half_extent().length() + TOLERANCE

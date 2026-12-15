@@ -147,6 +147,7 @@ impl Courier {
 
                 courier.send(on_thread(result));
             });
+
         if let Err(error) = spawned {
             log::warn!("could not start a cloud job: {error}");
             self.send(event(Err(Failure::Spawn(error.kind()))));
@@ -190,6 +191,7 @@ impl SignInJob {
             attempt: self.attempt,
             url: sign_in.url.clone(),
         });
+
         if let Err(error) = (self.opener)(&sign_in.url) {
             log::warn!("the browser did not open by itself: {error}");
         }
@@ -203,9 +205,11 @@ impl SignInJob {
                 revoke_late(&*self.provider, &*self.transport, &session);
                 return Err(Error::Stopped.into());
             }
+
             Some(Err(error)) => {
                 log::warn!("the sign-in could not be kept for the next start: {error}");
             }
+
             Some(Ok(Kept::Saved)) | None => {}
         }
         Ok(session)
@@ -239,17 +243,21 @@ pub fn sign_out(client: &Client, store: Option<&SessionStore>, through: Ticket) 
     if let Err(error) = client.revoke() {
         log::info!("the sign-in could not be revoked at the service: {error}");
     }
+
     forget(store, through);
+
     if let Some(store) = store
         && let Err(error) = store.forget_hub()
     {
         log::warn!("the remembered hub could not be removed: {error}");
     }
+
     if let Some(store) = store
         && let Err(error) = store.forget_destinations()
     {
         log::warn!("the remembered destination could not be removed: {error}");
     }
+
     if let Some(store) = store
         && let Err(error) = thumbnails::forget(store.thumbnails_dir())
     {
@@ -333,7 +341,9 @@ impl ImportJob {
         if outcome.is_err() {
             let _ = fs::remove_file(&temporary);
         }
+
         outcome?;
+
         if let Err(error) = downloads::prune(&self.dir, KEPT_DESIGNS) {
             log::warn!("old downloaded designs could not be tidied: {error}");
         }
@@ -352,13 +362,16 @@ impl ImportJob {
 
         let download = loop {
             self.check_stopped()?;
+
             match self.client.poll_conversion(&translation)? {
                 Conversion::Ready(download) => break download,
                 Conversion::Working { percent } => self.report(Stage::Converting(percent)),
             }
+
             if Instant::now() >= deadline {
                 return Err(Error::ConversionTimedOut { service }.into());
             }
+
             self.pause(POLL_EVERY)?;
         };
         self.write(temporary, target, |writer, progress| {
@@ -433,6 +446,7 @@ fn pause(stop: &AtomicBool, total: Duration) -> Result<(), Failure> {
         if stop.load(Ordering::Relaxed) {
             return Err(Error::Stopped.into());
         }
+
         thread::sleep(STOP_CHECK);
     }
     Ok(())
@@ -482,6 +496,7 @@ impl SendJob {
         };
         match self.shipment.destination.how {
             SendAs::File => Ok(self.client.send(&outgoing, &mut progress)?),
+
             SendAs::PartStudio => {
                 let translation = self.client.send_part_studio(&outgoing, &mut progress)?;
 
@@ -496,12 +511,15 @@ impl SendJob {
         let deadline = Instant::now() + CONVERSION_PATIENCE;
         loop {
             self.report(SendStage::Translating);
+
             if self.client.poll_part_studio(translation)? == Placement::Done {
                 return Ok(());
             }
+
             if Instant::now() >= deadline {
                 return Err(Error::PartStudioTimedOut { service }.into());
             }
+
             pause(&self.stop, POLL_EVERY)?;
         }
     }

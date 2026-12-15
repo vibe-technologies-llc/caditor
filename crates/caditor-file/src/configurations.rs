@@ -114,9 +114,11 @@ fn restore_value(record: ConfiguredValueRecord) -> Option<ConfiguredValue> {
         ConfiguredValueRecord::Parameter(raw) => {
             ConfiguredValue::Parameter(ParameterId::from_raw(storable(raw)?))
         }
+
         ConfiguredValueRecord::Suppressed(raw) => {
             ConfiguredValue::Suppressed(FeatureId::from_raw(storable(raw)?))
         }
+
         ConfiguredValueRecord::Colour(raw) => {
             let body = FeatureId::from_raw(raw);
 
@@ -132,6 +134,7 @@ fn restore_setting(record: &SettingRecord) -> Option<(ConfiguredValue, Setting)>
         ConfiguredValue::Parameter(_) => {
             Setting::Expression(Expression::parse_stored(record.expression.as_deref()?).ok()?)
         }
+
         ConfiguredValue::Suppressed(_) => Setting::Suppressed(record.suppressed?),
         ConfiguredValue::Colour(_) => Setting::Colour(match &record.colour {
             Some(hex) => Some(Rgb::from_hex(hex)?),
@@ -152,6 +155,7 @@ fn fitting_name(name: &str, taken: &Configurations, issues: &mut Vec<String>) ->
         ));
         return numbered;
     }
+
     if name.chars().count() > MAX_CONFIGURATION_NAME_CHARS {
         name = name
             .chars()
@@ -164,6 +168,7 @@ fn fitting_name(name: &str, taken: &Configurations, issues: &mut Vec<String>) ->
              {MAX_CONFIGURATION_NAME_CHARS} characters, so its end was cut off."
         ));
     }
+
     if !taken.is_taken(&name) {
         return name;
     }
@@ -199,6 +204,7 @@ fn restore_values(
             Lenient::Unreadable(_) => unreadable += 1,
         }
     }
+
     match unreadable {
         0 => {}
         1 => issues.push(
@@ -211,6 +217,7 @@ fn restore_values(
              configured."
         )),
     }
+
     if values.len() > MAX_CONFIGURED_VALUES {
         values.truncate(MAX_CONFIGURED_VALUES);
         issues.push(format!(
@@ -238,6 +245,7 @@ fn restore_settings(
             Some((value, setting)) if values.contains(&value) => {
                 settings.insert(value, setting);
             }
+
             Some(_) => {}
             None => unreadable += 1,
         }
@@ -301,10 +309,12 @@ pub(crate) fn restore_configurations(
             .rows
             .push(Configuration { id, name, settings });
     }
+
     configurations.active = record
         .active
         .map(ConfigurationId::from_raw)
         .filter(|active| configurations.row(*active).is_some());
+
     if record.active.is_some() && configurations.active.is_none() {
         issues.push(
             "Which configuration was active could not be read, so none is active; the model keeps \

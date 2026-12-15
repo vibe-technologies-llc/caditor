@@ -28,6 +28,7 @@ fn extruded_step(harness: &mut Harness) -> FeatureId {
     for (index, corner) in corners.iter().enumerate() {
         sketch.add_line(*corner, corners[(index + 1) % corners.len()]);
     }
+
     harness.add_sketch(sketch);
     harness.select([]);
     harness.click_tool("Extrude");

@@ -15,6 +15,7 @@ fn swap_rows(matrix: &mut [f64], size: usize, first: usize, second: usize) {
         if let Some(slot) = matrix.get_mut(first * size + column) {
             *slot = b;
         }
+
         if let Some(slot) = matrix.get_mut(second * size + column) {
             *slot = a;
         }
@@ -29,6 +30,7 @@ pub(crate) fn solve_dense(
     if matrix.len() != size * size || rhs.len() != size {
         return None;
     }
+
     for pivot in 0..size {
         let (best, magnitude) = (pivot..size)
             .map(|row| (row, entry(&matrix, size, row, pivot).abs()))
@@ -37,6 +39,7 @@ pub(crate) fn solve_dense(
         if magnitude.is_nan() || magnitude <= PIVOT_FLOOR {
             return None;
         }
+
         if best != pivot {
             swap_rows(&mut matrix, size, best, pivot);
 
@@ -48,6 +51,7 @@ pub(crate) fn solve_dense(
             if let Some(slot) = rhs.get_mut(best) {
                 *slot = b;
             }
+
             if let Some(slot) = rhs.get_mut(pivot) {
                 *slot = a;
             }
@@ -55,19 +59,23 @@ pub(crate) fn solve_dense(
 
         let diagonal = entry(&matrix, size, pivot, pivot);
         let pivot_value = rhs.get(pivot).copied().unwrap_or(0.0);
+
         for row in pivot + 1..size {
             let factor = entry(&matrix, size, row, pivot) / diagonal;
 
             if factor == 0.0 {
                 continue;
             }
+
             for column in pivot..size {
                 let value = entry(&matrix, size, row, column)
                     - factor * entry(&matrix, size, pivot, column);
+
                 if let Some(slot) = matrix.get_mut(row * size + column) {
                     *slot = value;
                 }
             }
+
             if let Some(slot) = rhs.get_mut(row) {
                 *slot -= factor * pivot_value;
             }
@@ -83,6 +91,7 @@ pub(crate) fn solve_dense(
             })
             .sum();
         let value = (rhs.get(row).copied().unwrap_or(0.0) - known) / entry(&matrix, size, row, row);
+
         if let Some(slot) = solution.get_mut(row) {
             *slot = value;
         }
@@ -122,6 +131,7 @@ pub(crate) fn damped_least_squares(rows: &[Vec<f64>], values: &[f64]) -> Option<
             if let Some(slot) = gradient.get_mut(i) {
                 *slot -= a * value;
             }
+
             for j in 0..width {
                 if let Some(slot) = normal.get_mut(i * width + j) {
                     *slot += a * scaled(row, j);

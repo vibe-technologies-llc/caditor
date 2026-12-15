@@ -43,6 +43,7 @@ fn datum_plane_made(harness: &mut Harness) -> FeatureId {
         harness.frame();
         harness.frame();
     }
+
     harness.perform(Action::Apply(Transaction::single(
         "Rename Plane 1",
         Edit::RenameFeature {

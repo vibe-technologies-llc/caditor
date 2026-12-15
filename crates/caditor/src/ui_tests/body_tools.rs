@@ -383,6 +383,7 @@ fn a_body_is_mirrored_across_a_plane_as_a_new_body_joined_or_in_its_place_from_t
     for _ in 0..4 {
         harness.perform(Action::Undo);
     }
+
     harness.settle();
 
     assert!(volume_about(&harness, plate, 16000.0));
@@ -598,6 +599,7 @@ fn a_body_is_mated_face_to_face_from_the_palette_and_its_panel_sets_the_distance
     for _ in 0..3 {
         harness.perform(Action::Undo);
     }
+
     harness.settle();
 
     let (low, _) = plate_bounds(&harness, peg);
@@ -1364,6 +1366,7 @@ fn a_body_is_scaled_by_a_factor_about_a_centre_typed_in_the_panel() {
     for _ in 0..4 {
         harness.perform(Action::Undo);
     }
+
     harness.settle();
 
     assert!(volume_about(&harness, plate, 16000.0));

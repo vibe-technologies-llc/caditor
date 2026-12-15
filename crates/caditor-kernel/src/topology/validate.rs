@@ -125,12 +125,14 @@ impl ValidationError {
             | Self::EmptyVolume(shell)
             | Self::VoidOutside(shell)
             | Self::EulerPoincare { shell, .. } => of_shell(*shell),
+
             Self::LumpsOverlap { shell, other } | Self::LumpsCoincide { shell, other } => {
                 let mut faces = of_shell(*shell);
 
                 faces.extend(of_shell(*other));
                 faces
             }
+
             Self::FaceWithoutLoops(face)
             | Self::ShellDisconnected { face, .. }
             | Self::EdgeOffSurface { face, .. }
@@ -201,6 +203,7 @@ pub(crate) fn validate_vouched(solid: &Solid, vouched: &Vouched) -> Checked<()> 
     seams(solid)?;
     face_domains(solid, &vouched.loops)?;
     shells(solid)?;
+
     if vouched.outward_shell(solid) {
         return new_faces_mesh(solid, &vouched.loops);
     }
@@ -241,12 +244,14 @@ pub(super) fn new_faces_mesh(solid: &Solid, carried: &BTreeSet<LoopId>) -> Check
         if neighbourhood.len() == face.loops().len() {
             whole += 1;
         }
+
         meshed.extend(neighbourhood);
     }
 
     if meshed.is_empty() {
         return Ok(());
     }
+
     tally::add_meshed_faces(whole);
     tally::add_meshed_loops(meshed.len());
 
@@ -330,15 +335,18 @@ fn structure(solid: &Solid) -> Checked<()> {
     if solid.shells().next().is_none() {
         return Err(ValidationError::NoShells);
     }
+
     for (id, shell) in solid.shells() {
         if shell.faces().is_empty() {
             return Err(ValidationError::EmptyShell(id));
         }
     }
+
     for (id, face) in solid.faces() {
         if face.loops().is_empty() {
             return Err(ValidationError::FaceWithoutLoops(id));
         }
+
         for loop_id in face.loops() {
             let face_loop = solid
                 .face_loop(*loop_id)
@@ -347,6 +355,7 @@ fn structure(solid: &Solid) -> Checked<()> {
             if face_loop.coedges().is_empty() {
                 return Err(ValidationError::EmptyLoop(*loop_id));
             }
+
             if face_loop
                 .coedges()
                 .iter()
@@ -373,12 +382,14 @@ fn vertices_used(solid: &Solid) -> Checked<()> {
 fn edges(solid: &Solid) -> Checked<()> {
     for (id, edge) in solid.edges() {
         interrupt::check()?;
+
         if !edge
             .curve()
             .is_longer_than(edge.interval(), LINEAR_RESOLUTION)
         {
             return Err(ValidationError::ZeroLengthEdge(id));
         }
+
         for (vertex, parameter) in [
             (edge.start(), edge.interval().start()),
             (edge.end(), edge.interval().end()),
@@ -388,6 +399,7 @@ fn edges(solid: &Solid) -> Checked<()> {
                 .ok_or(ValidationError::MissingEntity)?
                 .point();
             let distance = edge.curve().point(parameter).distance(point);
+
             if distance.is_nan() || distance > LINEAR_RESOLUTION {
                 return Err(ValidationError::VertexOffEdge {
                     edge: id,
@@ -424,6 +436,7 @@ fn edge_uses(solid: &Solid) -> Checked<()> {
                 .face();
             Ok(face_of(solid, face)?.shell())
         };
+
         if shell_of(first.owner())? != shell_of(second.owner())? {
             return Err(ValidationError::EdgeAcrossShells(id));
         }
@@ -434,6 +447,7 @@ fn edge_uses(solid: &Solid) -> Checked<()> {
 fn loop_chains(solid: &Solid) -> Checked<()> {
     for (id, face_loop) in solid.loops() {
         let coedges = face_loop.coedges();
+
         for (index, coedge) in coedges.iter().enumerate() {
             let Some(next) = coedges.get((index + 1) % coedges.len()) else {
                 continue;
@@ -444,6 +458,7 @@ fn loop_chains(solid: &Solid) -> Checked<()> {
             let (start, _) = solid
                 .coedge_vertices(*next)
                 .ok_or(ValidationError::MissingEntity)?;
+
             if end != start {
                 return Err(ValidationError::LoopBreak {
                     face_loop: id,
@@ -489,6 +504,7 @@ fn coedge_geometry(solid: &Solid, settled: &BTreeSet<CoedgeId>) -> Checked<()> {
 
             let uv = surface.project(point, Some(pcurve.uv_at(parameter)));
             let distance = surface.point_at(uv).distance(point);
+
             if distance.is_nan() || distance > LINEAR_RESOLUTION {
                 return Err(ValidationError::EdgeOffSurface {
                     edge: coedge.edge(),
@@ -516,8 +532,10 @@ fn coedge_geometry(solid: &Solid, settled: &BTreeSet<CoedgeId>) -> Checked<()> {
                     pcurve.tolerance() + LINEAR_RESOLUTION,
                 ))
             }
+
             _ => None,
         });
+
         if let Some((distance, _)) = at_samples
             .chain(between_samples)
             .find(|(distance, allowed)| distance.is_nan() || distance > allowed)
@@ -560,6 +578,7 @@ fn seams(solid: &Solid) -> Checked<()> {
                 second.pcurve().uv_at(parameter),
             )
         });
+
         if !apart {
             return Err(ValidationError::DanglingEdge { edge: id, face });
         }
@@ -651,6 +670,7 @@ fn face_domains(solid: &Solid, vouched: &BTreeSet<LoopId>) -> Checked<()> {
             if vouched.contains(loop_id) {
                 continue;
             }
+
             tally::add(1);
 
             let face_loop = solid
@@ -666,6 +686,7 @@ fn face_domains(solid: &Solid, vouched: &BTreeSet<LoopId>) -> Checked<()> {
                 else {
                     return Err(ValidationError::MissingEntity);
                 };
+
                 if !continues(surface, current.pcurve().end(), following.pcurve().start()) {
                     return Err(ValidationError::PcurveGap(*next));
                 }
@@ -678,6 +699,7 @@ fn face_domains(solid: &Solid, vouched: &BTreeSet<LoopId>) -> Checked<()> {
                 Sense::Reversed
             };
             let expected = outer.combined(face.sense()).sign();
+
             if area.is_nan() || area * expected <= 0.0 {
                 return Err(ValidationError::LoopOrientation {
                     face_loop: *loop_id,
@@ -701,6 +723,7 @@ fn face_domains(solid: &Solid, vouched: &BTreeSet<LoopId>) -> Checked<()> {
         }
 
         let outer = loop_polygon(solid, outer_loop)?;
+
         for inner in &inners {
             let probe = loop_polygon(solid, *inner)?
                 .first()
@@ -716,6 +739,7 @@ fn face_domains(solid: &Solid, vouched: &BTreeSet<LoopId>) -> Checked<()> {
                     .into_iter()
                     .any(|dv| inside_polygon(&outer, probe + Vector2::new(du, dv)))
             });
+
             if !inside {
                 return Err(ValidationError::InnerLoopOutside(*inner));
             }
@@ -731,6 +755,7 @@ pub(super) fn face_edges(solid: &Solid, face: &Face) -> Checked<Vec<EdgeId>> {
         let face_loop = solid
             .face_loop(*loop_id)
             .ok_or(ValidationError::MissingEntity)?;
+
         for coedge in face_loop.coedges() {
             edges.push(
                 solid
@@ -753,18 +778,22 @@ fn shells(solid: &Solid) -> Checked<()> {
             if !reached.insert(face_id) {
                 continue;
             }
+
             for edge in face_edges(solid, face_of(solid, face_id)?)? {
                 let edge = solid.edge(edge).ok_or(ValidationError::MissingEntity)?;
+
                 for coedge in edge.coedges() {
                     let neighbour = solid
                         .coedge_face(*coedge)
                         .ok_or(ValidationError::MissingEntity)?;
+
                     if !reached.contains(&neighbour) {
                         pending.push_back(neighbour);
                     }
                 }
             }
         }
+
         if let Some(face) = faces.iter().find(|face| !reached.contains(face)) {
             return Err(ValidationError::ShellDisconnected {
                 shell: shell_id,
@@ -784,6 +813,7 @@ fn shells(solid: &Solid) -> Checked<()> {
 
         let characteristic =
             vertex_fans(solid, faces)? - edges.len() as i64 + faces.len() as i64 - rings;
+
         if characteristic % 2 != 0 || characteristic > 2 {
             return Err(ValidationError::EulerPoincare {
                 shell: shell_id,
@@ -804,6 +834,7 @@ fn vertex_fans(solid: &Solid, faces: &[FaceId]) -> Checked<i64> {
                 .face_loop(*loop_id)
                 .ok_or(ValidationError::MissingEntity)?
                 .coedges();
+
             for (index, arriving) in coedges.iter().enumerate() {
                 let next = coedges
                     .get((index + 1) % coedges.len())
@@ -824,7 +855,9 @@ fn vertex_fans(solid: &Solid, faces: &[FaceId]) -> Checked<i64> {
         if visited.get(corner).copied().unwrap_or(true) {
             continue;
         }
+
         fans += 1;
+
         while let Some(seen) = visited.get_mut(corner)
             && !*seen
         {
@@ -864,6 +897,7 @@ fn volumes(solid: &Solid) -> Checked<()> {
         };
 
         result = volumes_at(solid, &tolerance, undecided_depth);
+
         if !matches!(
             result,
             Err(ValidationError::VoidOutside(_)
@@ -906,6 +940,7 @@ fn shell_meshes(
                 .triangles()
                 .get(face.triangles.clone())
                 .unwrap_or_default();
+
             for triangle in triangles {
                 let (Some(points), Some(positions)) = (
                     mesh.corner_points(*triangle),
@@ -916,6 +951,7 @@ fn shell_meshes(
 
                 shell_mesh.triangles.push(points);
                 shell_mesh.faces.push(face.face);
+
                 for (position, point) in positions.into_iter().zip(points) {
                     if let Some(seen) = cornered.get_mut(position as usize)
                         && !*seen
@@ -927,11 +963,13 @@ fn shell_meshes(
                 }
             }
         }
+
         for position in corner_positions {
             if let Some(seen) = cornered.get_mut(position as usize) {
                 *seen = false;
             }
         }
+
         by_shell.insert(shell, shell_mesh);
     }
     Ok(by_shell)

@@ -79,6 +79,7 @@ impl CoilFace {
         if entity == parts.start {
             return Some(Self::Start);
         }
+
         if entity == parts.end {
             return Some(Self::End);
         }
@@ -280,6 +281,7 @@ fn section(shape: CoilShape, centre: Point2, half: f64) -> [SectionPiece; SECTIO
                 SectionPiece::line(fourth, first),
             ]
         }
+
         CoilShape::Round => [
             SectionPiece::quarter(at(0.0, -1.0), at(1.0, -1.0), at(1.0, 0.0)),
             SectionPiece::quarter(at(1.0, 0.0), at(1.0, 1.0), at(0.0, 1.0)),
@@ -312,21 +314,27 @@ fn layout(spec: &CoilSpec) -> Result<Layout, CoilError> {
     if !spec.values().into_iter().all(f64::is_finite) {
         return Err(CoilError::NonFinite);
     }
+
     if spec.radius <= LINEAR_RESOLUTION {
         return Err(CoilError::NoRadius);
     }
+
     if spec.size <= LINEAR_RESOLUTION {
         return Err(CoilError::NoSection);
     }
+
     if spec.pitch <= LINEAR_RESOLUTION {
         return Err(CoilError::NoPitch);
     }
+
     if spec.turns < LEAST_COIL_TURNS {
         return Err(CoilError::TooFewTurns { turns: spec.turns });
     }
+
     if spec.turns > MAX_COIL_TURNS {
         return Err(CoilError::TooManyTurns { turns: spec.turns });
     }
+
     if spec.taper.abs() >= MAX_COIL_TAPER_DEGREES.to_radians() {
         return Err(CoilError::TaperTooSteep);
     }
@@ -349,6 +357,7 @@ fn layout(spec: &CoilSpec) -> Result<Layout, CoilError> {
     if innermost <= AXIS_CLEARANCE {
         return Err(CoilError::ReachesAxis);
     }
+
     if !turns_apart(spec) {
         return Err(CoilError::TurnsOverlap {
             pitch: spec.pitch,

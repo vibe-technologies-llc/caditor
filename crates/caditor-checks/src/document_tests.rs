@@ -68,12 +68,14 @@ fn same_result(own: &FeatureResult, theirs: &FeatureResult) -> bool {
                 && (!own.solution.is_fully_constrained()
                     || largest_shift(&own.geometry, &theirs.geometry) <= LARGEST_SHIFT)
         }
+
         (FeatureResult::Solid(own), FeatureResult::Solid(theirs)) => {
             own.body == theirs.body
                 && own.solid == theirs.solid
                 && own.cuts().len() == theirs.cuts().len()
                 && own.joins().len() == theirs.joins().len()
         }
+
         (own, theirs) => own == theirs,
     }
 }
@@ -95,6 +97,7 @@ fn same_state(own: &FeatureState, theirs: &FeatureState) -> bool {
                 && own.reason() == theirs.reason()
                 && own.remedy() == theirs.remedy()
         }
+
         (own, theirs) => own == theirs,
     }
 }
@@ -117,6 +120,7 @@ fn assert_same_evaluation(document: &Document, incremental: &Evaluation, fresh: 
             kept.state,
             rebuilt.state
         );
+
         if kept.state == FeatureState::UpToDate {
             assert!(
                 same_results(kept.result.as_ref(), rebuilt.result.as_ref()),

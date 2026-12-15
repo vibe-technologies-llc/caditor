@@ -131,6 +131,7 @@ impl Kind {
             SelectionFilter::Edges => Some(Self::Edges),
             SelectionFilter::Vertices => Some(Self::Vertices),
             SelectionFilter::SketchGeometry => None,
+
             SelectionFilter::Everything => {
                 let mut kinds = selection.iter().map(Self::of);
 
@@ -308,6 +309,7 @@ fn selected_edges(model: &Model, selection: &Selection) -> Vec<(FeatureId, EdgeI
                 let result = bodies::shown(model.evaluation(), body)?;
                 Some((body, bodies::find_edge(result, edge)?))
             }
+
             _ => None,
         })
         .collect()
@@ -599,16 +601,19 @@ pub fn similar_to(model: &Model, drawn: Drawn<'_>, selection: &Selection) -> Sim
             for (face, key) in bodies::face_keys(&result.solid) {
                 let like = Shape::of_face(model, body, &result.solid, face)
                     .is_some_and(|shape| similar::any_matches(&face_shapes, &shape));
+
                 if like {
                     faces += 1;
                     matching.push(Pickable::Face { body, face: key });
                 }
             }
         }
+
         if !edge_shapes.is_empty() {
             for (edge, _) in result.solid.edges() {
                 let like = Shape::of_edge(&result.solid, edge)
                     .is_some_and(|shape| similar::any_matches(&edge_shapes, &shape));
+
                 if like {
                     let named = pickable_edges(body, result, [edge]);
 

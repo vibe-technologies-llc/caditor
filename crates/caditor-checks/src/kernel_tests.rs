@@ -114,6 +114,7 @@ fn combines_soundly_with_the_volume_identities(input: &mut Unstructured) -> bool
             "intersection plus difference against the first volume",
         );
     }
+
     if let (Some(union), Some(reversed)) = (&union, &reversed)
         && let (Some(union), Some(reversed)) = (volume(union), volume(reversed))
     {

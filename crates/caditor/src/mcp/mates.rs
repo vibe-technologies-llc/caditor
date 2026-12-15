@@ -100,6 +100,7 @@ fn parts_of(pair: &MatePair) -> MateParts {
             to_axis: Some(both.axes.target.clone()),
             ..MateParts::default()
         },
+
         MatePair::Angle(angle) => {
             let sides = match &angle.sides {
                 AngleSides::Faces(faces) => MateParts {
@@ -118,11 +119,13 @@ fn parts_of(pair: &MatePair) -> MateParts {
                 ..sides
             }
         }
+
         MatePair::Tangent(resting) => MateParts {
             face: Some(MovingFace::Round(resting.face.clone())),
             to_plane: Some(resting.target.clone()),
             ..MateParts::default()
         },
+
         MatePair::Point(point) => {
             let target = match &point.target {
                 PointTarget::Point(target) => MateParts {
@@ -139,6 +142,7 @@ fn parts_of(pair: &MatePair) -> MateParts {
                 ..target
             }
         }
+
         MatePair::FaceOnRound(resting) => MateParts {
             face: Some(MovingFace::Flat(resting.face.clone())),
             to_round: Some(resting.round.clone()),
@@ -271,6 +275,7 @@ fn moving_face(session: &Session, body: FeatureId, key: &str) -> Result<MovingFa
             | PlaneReference::Frame { .. } => Err(MateError::NoPair.into()),
         };
     }
+
     if round_face(at.state, &face).is_ok() {
         return Ok(MovingFace::Round(face));
     }
@@ -338,36 +343,42 @@ fn asked_parts(
     if let Some(key) = &asked.face {
         parts.face = Some(moving_face(session, body, key)?);
     }
+
     if let Some(choice) = &asked.axis {
         let axis = places::axis(document, evaluation, choice)?;
 
         on_body(session, body, "axis", axis.body())?;
         parts.axis = Some(axis);
     }
+
     if let Some(choice) = &asked.point {
         let point = places::point(document, evaluation, choice)?;
 
         on_body(session, body, "point", point.body())?;
         parts.point = Some(point);
     }
+
     if let Some(choice) = &asked.to_plane {
         let target = places::plane(document, evaluation, choice)?;
 
         off_body(session, body, target.body())?;
         parts.to_plane = Some(target);
     }
+
     if let Some(choice) = &asked.to_axis {
         let target = places::axis(document, evaluation, choice)?;
 
         off_body(session, body, target.body())?;
         parts.to_axis = Some(target);
     }
+
     if let Some(choice) = &asked.to_point {
         let target = places::point(document, evaluation, choice)?;
 
         off_body(session, body, target.body())?;
         parts.to_point = Some(target);
     }
+
     if let Some(on) = &asked.to_round {
         let target = round_target(session, on)?;
 
@@ -403,6 +414,7 @@ pub fn mate_built(
     if distance.is_some() {
         parts.distance = distance;
     }
+
     if angle.is_some() {
         parts.angle = angle;
     }

@@ -87,6 +87,7 @@ fn mass_properties_meshing<'a>(
                 moments.add(&found);
                 face_areas.insert(face, found.area);
             }
+
             (None, Some(mesh)) => {
                 let triangles: Vec<[Point3; 3]> =
                     mesh.face_triangles(|candidate| candidate == face).collect();
@@ -94,6 +95,7 @@ fn mass_properties_meshing<'a>(
                 moments.add(&Moments::of_triangles(&triangles, frame.reference));
                 meshed_faces.push(face);
             }
+
             (None, None) => meshed_faces.push(face),
         }
     }
@@ -240,6 +242,7 @@ fn face_moments(
         if !found.converged {
             return Ok(None);
         }
+
         quadrature::add(&mut total, &found.values, 1.0);
     }
 
@@ -257,6 +260,7 @@ fn face_moments(
             if !found.converged {
                 return Ok(None);
             }
+
             quadrature::add(&mut total, &found.values, 1.0);
         }
     }
@@ -475,8 +479,10 @@ fn kink_crossings(domain: &Domain<'_>, coedge: &Coedge, uv_at: &dyn Fn(f64) -> P
         let [(start, start_uv), (end, end_uv)] = pair else {
             continue;
         };
+
         for (parameter, kinks) in lines {
             let (from, to) = (parameter.of(*start_uv), parameter.of(*end_uv));
+
             for kink in kinks {
                 if crossings.len() >= MAX_CROSSINGS {
                     return crossings;
@@ -604,12 +610,14 @@ fn strip(domain: &Domain<'_>, uv: Point2, reference: Point3, budget: &Budget) ->
                 converged: true,
             })
         }
+
         StripRule::Gauss { rule, fallback } => {
             quadrature::integrate_pieces(pieces, rule.len(), budget, |piece| {
                 let fallback = fallback.shared(piece.length() / range.length());
                 polynomial_piece(piece, rule, &fallback, budget, integrand)
             })
         }
+
         StripRule::Adaptive(tolerance) => {
             quadrature::integrate(pieces, tolerance, budget, integrand)
         }
@@ -739,19 +747,25 @@ fn degrees_across(surface: &Surface, across: Parameter) -> Option<Degrees> {
         (Surface::Plane(_), _) | (Surface::Cylinder(_) | Surface::Extrusion(_), Parameter::V) => {
             Some(Degrees::FLAT)
         }
+
         (Surface::Cone(_), Parameter::V) => Some(Degrees::swept(1)),
+
         (Surface::Extrusion(extrusion), Parameter::U) => {
             polynomial_degree(extrusion.profile()).map(Degrees::extruded)
         }
+
         (Surface::Revolution(revolution), Parameter::V) => {
             polynomial_degree(revolution.profile()).map(Degrees::swept)
         }
+
         (Surface::BSpline(spline), Parameter::U) if !is_rational_across(spline, across) => {
             Some(Degrees::swept(spline.u_degree()))
         }
+
         (Surface::BSpline(spline), Parameter::V) if !is_rational_across(spline, across) => {
             Some(Degrees::swept(spline.v_degree()))
         }
+
         _ => None,
     }
 }
@@ -814,6 +828,7 @@ fn ruled_piece(
             weight * half,
         );
     }
+
     if let Some(area) = values.first_mut() {
         *area = quadrature::mean_length(normal.at(-1.0), normal.at(1.0)) * piece.length();
     }
@@ -979,6 +994,7 @@ fn knot_breaks(knots: &[f64], domain: Interval, period: Option<f64>, range: Inte
             };
             inside.into_iter().flat_map(shifts).collect()
         }
+
         None => inside,
     }
 }

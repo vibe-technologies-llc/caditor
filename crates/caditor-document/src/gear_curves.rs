@@ -4,6 +4,7 @@ use caditor_sketch::{BORE_TOOTH, GearPiece, Sketch, ToothedOutline, gear_curve};
 fn piece_curve(name: u64, piece: &GearPiece) -> Option<ProfileCurve> {
     Some(match piece {
         GearPiece::Line { from, to } => ProfileCurve::line(name, *from, *to),
+
         GearPiece::Arc {
             center,
             from,
@@ -17,6 +18,7 @@ fn piece_curve(name: u64, piece: &GearPiece) -> Option<ProfileCurve> {
                 ProfileCurve::arc(name, *center, *to, *from)
             }
         }
+
         GearPiece::Flank { .. } => {
             let spline = piece.spline()?;
             ProfileCurve::spline(

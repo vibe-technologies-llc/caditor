@@ -156,10 +156,12 @@ impl Fit {
 
             *wanted.entry(snapped.to_bits()).or_default() += 1;
         }
+
         for (parameter, point) in &bend.pins {
             if !(parameter.is_finite() && point.is_finite()) {
                 return Err(BendError::NoTarget(*parameter));
             }
+
             if domain.start() < *parameter && *parameter < domain.end() {
                 wanted.insert(parameter.to_bits(), degree);
             }
@@ -221,6 +223,7 @@ impl Fit {
             if failing.is_empty() {
                 return Ok((self.current, worst));
             }
+
             if round == MAX_REFINEMENTS {
                 return Err(BendError::FallsShort(worst));
             }
@@ -237,6 +240,7 @@ impl Fit {
                 .ok_or(BendError::Geometry(GeometryError::Knots))?;
 
             let count = self.reference.control_points().len();
+
             if count > MAX_SIDE_CONTROL_POINTS {
                 return Err(BendError::TooDetailed(count));
             }
@@ -254,9 +258,11 @@ impl Fit {
         if let Some(slot) = fixed.first_mut() {
             *slot = self.held[0];
         }
+
         if let Some(slot) = fixed.get_mut(last) {
             *slot = self.held[1];
         }
+
         for (parameter, point) in &self.pins {
             let index = if *parameter <= domain.start() {
                 Some(0)
@@ -268,6 +274,7 @@ impl Fit {
                     .position(|knot| *knot == *parameter)
                     .and_then(|first| first.checked_sub(1))
             };
+
             if let Some(slot) = index.and_then(|index| fixed.get_mut(index)) {
                 *slot = Some(*point);
             }
@@ -306,6 +313,7 @@ impl Fit {
                 let Some(overlap) = overlap(*span, target.range) else {
                     continue;
                 };
+
                 for step in 0..per_span {
                     let parameter = overlap.at((step as f64 + 0.5) / per_span as f64);
 
@@ -329,7 +337,9 @@ impl Fit {
             if !target.strict {
                 continue;
             }
+
             interrupt::check().map_err(|_| BendError::Cancelled)?;
+
             for span in &spans {
                 let Some(overlap) = overlap(*span, target.range) else {
                     continue;
@@ -342,7 +352,9 @@ impl Fit {
 
                     span_worst = span_worst.max(self.current.point(parameter).distance(wanted));
                 }
+
                 worst = worst.max(span_worst);
+
                 if span_worst > tolerance && !failing.contains(span) {
                     failing.push(*span);
                 }
@@ -453,6 +465,7 @@ fn solved(
         for (offset, value) in values.iter().enumerate().take(degree + 1) {
             residual -= shift(first + offset) * *value;
         }
+
         for (a_offset, a) in values.iter().enumerate().take(degree + 1) {
             let Some(row) = compact.get(first + a_offset).copied().flatten() else {
                 continue;
@@ -463,6 +476,7 @@ fn solved(
                     band.add(row, column, a * b);
                 }
             }
+
             if let Some(entry) = right.get_mut(row) {
                 *entry += residual * *a;
             }
@@ -478,6 +492,7 @@ fn solved(
             .filter(|(index, _)| compact.get(*index).copied().flatten().is_none())
             .map(|(index, weight)| shift(*index) * *weight)
             .sum();
+
         for (a_index, a) in &stencil {
             let Some(row) = compact.get(*a_index).copied().flatten() else {
                 continue;
@@ -488,11 +503,13 @@ fn solved(
                     band.add(row, column, SMOOTHING * scale * a * b);
                 }
             }
+
             if let Some(entry) = right.get_mut(row) {
                 *entry -= known * (SMOOTHING * scale * a);
             }
         }
     }
+
     for row in 0..free {
         band.add(row, row, RIDGE * scale);
     }
@@ -506,6 +523,7 @@ fn solved(
         .enumerate()
         .map(|(index, start)| match fixed.get(index).copied().flatten() {
             Some(pinned) => pinned,
+
             None => {
                 let step = compact
                     .get(index)

@@ -243,6 +243,7 @@ fn the_interference_report_is_rebuilt_only_when_its_inputs_or_findings_change() 
         assert!(Instant::now() < deadline, "the check never finished");
 
         std::thread::sleep(Duration::from_millis(2));
+
         if let Some(newer) = interference.refresh(
             &harness.model,
             Drawn::new(harness.model.document(), None),

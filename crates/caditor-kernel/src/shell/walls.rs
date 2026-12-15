@@ -62,11 +62,14 @@ impl Walls {
         if !usable(self.thickness) {
             return Err(ShellError::InvalidThickness);
         }
+
         for (face, thickness) in &self.faces {
             solid.face(*face).ok_or(ShellError::MissingFace(*face))?;
+
             if open.contains(face) {
                 return Err(ShellError::OpenedFaceThickness(*face));
             }
+
             if !usable(*thickness) {
                 return Err(ShellError::InvalidFaceThickness(*face));
             }

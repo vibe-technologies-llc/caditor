@@ -221,6 +221,7 @@ impl HoleHandles {
                     away: None,
                     driving: driving_names(document, placed),
                 }),
+
                 Anchor::Edges(edges) => {
                     if let [only] = edges.as_slice()
                         && let Some(direction) = running(solved, &only.held)
@@ -237,6 +238,7 @@ impl HoleHandles {
                             driving: Vec::new(),
                         });
                     }
+
                     for distance in edges {
                         if let Some(away) = leaving(solved, &distance.held, at) {
                             stands.push(Stand {
@@ -250,6 +252,7 @@ impl HoleHandles {
                         }
                     }
                 }
+
                 Anchor::Concentric(_) | Anchor::At(_) => {}
             }
         }
@@ -328,10 +331,12 @@ impl HoleHandles {
         let stand = self.stand(grip)?;
         match grip {
             HoleGrip::Square(point) => along_words(document, stand.number, &placement, point),
+
             HoleGrip::Distance(constraint) => {
                 let distance = placement.edge_distance(constraint)?;
                 Held::of(document, self.feature, EDGE_DISTANCE, &distance.value).driven()
             }
+
             HoleGrip::Along(_) => None,
         }
     }
@@ -348,10 +353,12 @@ impl HoleHandles {
             HoleGrip::Square(_) if stand.driving.is_empty() => {
                 format!("Drag to move {noun} on its face")
             }
+
             HoleGrip::Square(_) => {
                 let names = feature_tree::in_words(&stand.driving);
                 format!("Drag to move {noun} on its face by changing {names}")
             }
+
             HoleGrip::Distance(_) => format!("Drag to change {noun}'s distance from its edge"),
             HoleGrip::Along(_) => format!("Drag to slide {noun} along its edge"),
         }
@@ -414,6 +421,7 @@ impl HoleHandles {
             if let Some(corners) = self.square(stand) {
                 place_handles::draw_square(batch, &corners, colour);
             }
+
             if let Some((from, tip, direction)) = self.arrow(stand) {
                 Arrow {
                     from,
@@ -478,6 +486,7 @@ impl HoleDrag {
                 ];
                 hole_placement::positioned(model, feature, hole, point, typed).ok()
             }
+
             HoleGrip::Distance(constraint) => {
                 let placement = hole_placement::read(document, hole)?;
                 let distance = placement.edge_distance(constraint)?;
@@ -499,6 +508,7 @@ impl HoleDrag {
                 );
                 field::checked::<field::CheckError>(document, transaction).ok()
             }
+
             HoleGrip::Along(point) => {
                 hole_placement::slid(model, feature, hole, point, self.slide.at()).ok()
             }
@@ -510,9 +520,11 @@ impl HoleDrag {
             (HoleGrip::Distance(_), Some(value)) => {
                 format!("{EDGE_DISTANCE} {}", units.readout_text(value))
             }
+
             (HoleGrip::Along(_), Some(value)) => {
                 format!("{ALONG_EDGE} {}", units.readout_text(value))
             }
+
             _ => {
                 let [x, y] = POSITION_CAPTIONS;
                 let at = self.slide.at();
@@ -543,10 +555,12 @@ pub fn typed(
             hole_placement::positioned(model, feature, hole, point, [values.first(), values.get(1)])
                 .ok()
         }
+
         HoleGrip::Distance(constraint) => {
             let value = values.first()?.clone();
             hole_placement::distance_change(document, feature, hole, constraint, value).ok()
         }
+
         HoleGrip::Along(point) => {
             let length = model
                 .parameters()

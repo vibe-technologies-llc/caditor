@@ -93,6 +93,7 @@ pub fn place_drawing(
     let file = display_name(Some(path));
     let plan = match result {
         Ok(plan) => plan,
+
         Err(error @ ImportError::Empty { .. }) => {
             let reason = error.to_string();
             let ImportError::Empty { left_out } = error else {
@@ -101,6 +102,7 @@ pub fn place_drawing(
 
             return Placement::Done(nothing_imported(model, &file, &reason, left_out));
         }
+
         Err(error) => {
             model.set_notice(Notice::failure(format!(
                 "Could not import “{file}”: {error}."
@@ -124,6 +126,7 @@ pub fn place_drawing(
 
     let prepared = match prepared {
         Ok(prepared) => prepared,
+
         Err(error) => {
             model.set_notice(Notice::failure(format!(
                 "Could not import “{file}”: {error}."
@@ -318,6 +321,7 @@ pub fn place_bodies(
     let file = display_name(Some(path));
     let imported = match result {
         Ok(imported) => imported,
+
         Err(error) => {
             model.set_notice(Notice::failure(format!(
                 "Could not import “{file}”: {error}."
@@ -342,6 +346,7 @@ pub fn place_bodies(
         )));
         return None;
     }
+
     if outnumbers(model.document(), &transaction, MAX_RECORDS) {
         model.set_notice(Notice::failure(format!(
             "“{file}” was not imported: with its {} the model would hold more than the {} \
@@ -356,9 +361,11 @@ pub fn place_bodies(
     let revision = model.revision();
 
     model.perform(Action::Apply(transaction));
+
     if model.revision() == revision {
         return None;
     }
+
     model.set_notice(Notice::success(format!(
         "Imported {} from “{file}”.",
         count(imported.bodies.len(), "body", "bodies")
@@ -390,6 +397,7 @@ pub fn replace_body(
         .unwrap_or_default();
     let imported = match result {
         Ok(imported) => imported,
+
         Err(error) => {
             model.set_notice(Notice::failure(format!(
                 "Could not replace {name} from “{file}”: {error}."
@@ -400,6 +408,7 @@ pub fn replace_body(
 
     let body = match replacement(&imported.bodies, &name) {
         Ok(body) => body,
+
         Err(refusal) => {
             model.set_notice(Notice::failure(format!(
                 "{name} was not replaced from “{file}”: {refusal}."
@@ -428,9 +437,11 @@ pub fn replace_body(
     let revision = model.revision();
 
     model.perform(Action::Apply(transaction));
+
     if model.revision() == revision {
         return None;
     }
+
     model.set_notice(Notice::success(format!(
         "Replaced {name} with the body in “{file}”. Features using its faces and edges find them \
          again, and any that cannot say so in the tree."
@@ -511,6 +522,7 @@ fn stored_len<'a>(kinds: impl Iterator<Item = &'a FeatureKind>) -> usize {
             Some(import) if !texts.insert(import.step.address()) => {
                 import.source.len() + import.path_len()
             }
+
             _ => kind.stored_text_len(),
         })
         .fold(0, usize::saturating_add)
@@ -543,6 +555,7 @@ pub fn new_sketch_name(document: &Document, path: &Path) -> String {
     if stem.is_empty() {
         return editing::next_sketch_name(document);
     }
+
     if document.features().all(|feature| feature.name != stem) {
         return stem;
     }

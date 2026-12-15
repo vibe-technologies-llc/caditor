@@ -221,27 +221,32 @@ fn subject_of(model: &Model, pickable: Pickable) -> Option<Subject> {
     let evaluation = model.evaluation();
     Some(match pickable {
         Pickable::Origin => Subject::Point(Point3::ZERO),
+
         Pickable::Vertex { body, vertex } => {
             let shown = bodies::shown(evaluation, body)?;
             let id = bodies::find_vertex(shown, vertex)?;
             Subject::Point(shown.solid.vertex(id)?.point())
         }
+
         Pickable::Edge { body, edge } => {
             let result = body_result(model, body)?;
             let edge = bodies::find_edge(result.solid()?, edge)?;
             Subject::Edge { result, edge }
         }
+
         Pickable::Face { body, face } => {
             let result = body_result(model, body)?;
             let face = bodies::find_face(result.solid()?, face)?;
             Subject::Face { result, face }
         }
+
         Pickable::SketchEntity { feature, entity } => {
             let owner = model.document().feature(feature)?;
             let sketch = model.displayed_sketch(owner)?;
             let plane = scene::sketch_plane(model.document(), evaluation, feature)?;
             match sketch.point(entity) {
                 Some(point) => Subject::Point(plane.to_world(point)),
+
                 None => {
                     let (curve, interval) = profile_curve(&sketch, entity)?.curve().ok()?;
                     Subject::Curve {
@@ -251,6 +256,7 @@ fn subject_of(model: &Model, pickable: Pickable) -> Option<Subject> {
                 }
             }
         }
+
         Pickable::Axis(axis) => {
             let ray = axis.principal().ray()?;
             Subject::Axis(Axis {
@@ -258,6 +264,7 @@ fn subject_of(model: &Model, pickable: Pickable) -> Option<Subject> {
                 direction: ray.direction(),
             })
         }
+
         Pickable::Plane(plane) => {
             let plane = plane.plane();
             Subject::Plane {
@@ -265,6 +272,7 @@ fn subject_of(model: &Model, pickable: Pickable) -> Option<Subject> {
                 normal: plane.normal(),
             }
         }
+
         Pickable::Datum(feature) => match datum_tools::result(evaluation, feature)? {
             DatumResult::Plane(plane) => Subject::Plane {
                 origin: plane.origin(),
@@ -277,6 +285,7 @@ fn subject_of(model: &Model, pickable: Pickable) -> Option<Subject> {
             DatumResult::Point(point) => Subject::Point(point),
             DatumResult::Frame(frame) => Subject::Point(frame.origin()),
         },
+
         Pickable::FrameAxis { feature, axis } => {
             let ray = axis.in_frame(&displayed_frame(evaluation, feature)?)?;
             Subject::Axis(Axis {
@@ -284,6 +293,7 @@ fn subject_of(model: &Model, pickable: Pickable) -> Option<Subject> {
                 direction: ray.direction(),
             })
         }
+
         Pickable::FramePlane { feature, plane } => {
             let plane = plane.in_frame(&displayed_frame(evaluation, feature)?)?;
             Subject::Plane {
@@ -291,9 +301,11 @@ fn subject_of(model: &Model, pickable: Pickable) -> Option<Subject> {
                 normal: plane.normal(),
             }
         }
+
         Pickable::CentreOfMass(body) => {
             Subject::CentreOfMass(body_mass(model, body)?.properties.centroid)
         }
+
         Pickable::SketchRegion { feature, region } => {
             let found = selection::sketch_regions(evaluation, feature)?
                 .iter()
@@ -304,6 +316,7 @@ fn subject_of(model: &Model, pickable: Pickable) -> Option<Subject> {
                 regions: vec![found.region.clone()],
             }
         }
+
         Pickable::SketchConstraint { .. }
         | Pickable::FeatureValue { .. }
         | Pickable::Region { .. }
@@ -339,6 +352,7 @@ pub fn direction_of(model: &Model, pickable: Pickable) -> Option<Vector3> {
     {
         return Some((end - start).normalize_or_zero());
     }
+
     if let Some(axis) = axis_of(element).ok().flatten() {
         return Some(axis.direction);
     }
@@ -355,10 +369,13 @@ pub fn size_text(model: &Model, pickable: Pickable) -> Option<String> {
             let area = shown_face_area(model, result, *face)?;
             face_parts(model, solid, *face, &area)
         }
+
         Subject::Edge { result, edge } => {
             curve_parts(model, edge_measure(&result.solid()?.solid, *edge).ok()?)
         }
+
         Subject::Curve { curve, interval } => curve_parts(model, curve_measure(curve, *interval)),
+
         Subject::Regions { regions, .. } => {
             let section = section_of(regions)?;
             let approximately = approximately(section.accuracy);
@@ -387,6 +404,7 @@ pub fn size_text(model: &Model, pickable: Pickable) -> Option<String> {
                 ],
             }
         }
+
         _ => return None,
     };
     (!parts.is_empty()).then(|| parts.join(SIZE_SEPARATOR))
@@ -430,6 +448,7 @@ fn curve_parts(model: &Model, measured: EdgeMeasure) -> Vec<String> {
         EdgeForm::Circle { radius, sweep, .. } if sweep >= TAU - FULL_TURN_SLACK => {
             circle_parts(model, radius)
         }
+
         EdgeForm::Circle { radius, sweep, .. } => vec![
             format!("R {}", unit.measured_length(radius)),
             length,
@@ -457,6 +476,7 @@ fn outline_parts(model: &Model, sides: &[OutlineSide]) -> Option<Vec<String>> {
         [OutlineSide::Arc { radius, sweep }] if *sweep >= TAU - FULL_TURN_SLACK => {
             Some(circle_parts(model, *radius))
         }
+
         [first, second, third, fourth] => {
             let directions: Option<Vec<(Vector3, f64)>> = [first, second, third, fourth]
                 .into_iter()
@@ -465,6 +485,7 @@ fn outline_parts(model: &Model, sides: &[OutlineSide]) -> Option<Vec<String>> {
                         let along = *end - *start;
                         Some((along.try_normalize()?, along.length()))
                     }
+
                     OutlineSide::Arc { .. } | OutlineSide::Other => None,
                 })
                 .collect();
@@ -484,6 +505,7 @@ fn outline_parts(model: &Model, sides: &[OutlineSide]) -> Option<Vec<String>> {
                 )]
             })
         }
+
         _ => None,
     }
 }
@@ -568,6 +590,7 @@ fn face_parts(model: &Model, solid: &Solid, face: FaceId, area: &Reading) -> Vec
             format!("Ring R {}", unit.measured_length(major_radius)),
             format!("Tube R {}", unit.measured_length(minor_radius)),
         ],
+
         Ok(FaceForm::Plane { .. }) => {
             let sides = face_sides(solid, face);
             outline_parts(model, &sides).unwrap_or_else(|| {
@@ -577,6 +600,7 @@ fn face_parts(model: &Model, solid: &Solid, face: FaceId, area: &Reading) -> Vec
                     .unwrap_or_default()
             })
         }
+
         Ok(FaceForm::Surface) | Err(_) => Vec::new(),
     };
 
@@ -649,6 +673,7 @@ fn items_of(model: &Model, selection: &Selection) -> Vec<Item> {
             }),
         }
     }
+
     for item in &mut items {
         if let Subject::Regions {
             sketch, regions, ..
@@ -782,6 +807,7 @@ fn read_between(
             readout.line = between.line;
             readout.midpoint = between.midpoint;
         }
+
         Err(error) => {
             log::warn!("measuring between two items failed: {error}");
             readout.problem = Some(FAILED);
@@ -800,6 +826,7 @@ fn describe(item: &Item) -> Group {
     let (readings, problem) = match (&item.subject, item.element()) {
         (Subject::Regions { plane, regions, .. }, _) => match section_readings(plane, regions) {
             Some(readings) => (readings, None),
+
             None => {
                 log::warn!("measuring {} found no area", item.name);
                 (Vec::new(), Some(FAILED.to_owned()))
@@ -810,6 +837,7 @@ fn describe(item: &Item) -> Group {
         (Subject::Missing, _) | (_, None) => (Vec::new(), Some(MISSING.to_owned())),
         (_, Some(element)) => match readings_of(item, element) {
             Ok(readings) => (readings, None),
+
             Err(error) => {
                 log::warn!("measuring {} failed: {error}", item.name);
                 (Vec::new(), Some(FAILED.to_owned()))
@@ -836,11 +864,13 @@ fn readings_of(item: &Item, element: Element<'_>) -> Result<Vec<Reading>, Measur
             Reading::exact("Through", Value::Position(origin)),
             Reading::exact("Normal", Value::Direction(normal)),
         ],
+
         Element::Face { solid, face } => {
             let mut readings = Vec::new();
 
             match face_area(solid, face)? {
                 Some(area) => readings.push(Reading::exact("Area", Value::Area(area))),
+
                 None => {
                     if let Some(area) = mesh_area(item, face) {
                         readings.push(Reading::with(
@@ -851,9 +881,11 @@ fn readings_of(item: &Item, element: Element<'_>) -> Result<Vec<Reading>, Measur
                     }
                 }
             }
+
             if let Some((length, accuracy)) = face_perimeter(solid, face) {
                 readings.push(Reading::with("Perimeter", Value::Length(length), accuracy));
             }
+
             match face_form(solid, face)? {
                 FaceForm::Cylinder { radius, .. } => readings.extend([
                     Reading::exact("Radius", Value::Length(radius)),
@@ -948,13 +980,16 @@ fn curve_readings(measured: EdgeMeasure) -> Vec<Reading> {
                 Reading::exact("Diameter", Value::Length(2.0 * radius)),
                 Reading::exact("Centre", Value::Position(center)),
             ]);
+
             if sweep < TAU - FULL_TURN_SLACK {
                 readings.push(Reading::exact("Sweep", Value::Angle(sweep)));
             }
         }
+
         EdgeForm::Ellipse { center, .. } => {
             readings.push(Reading::exact("Centre", Value::Position(center)));
         }
+
         EdgeForm::Line { .. } | EdgeForm::Curve => {}
     }
     readings
@@ -1012,7 +1047,9 @@ fn between(
             Value::Position(relative.position(midpoint)),
         ));
     }
+
     readings.extend(plane_gap(first, second)?);
+
     if let Some(found) = angle(first, second)? {
         let label = match found.kind {
             AngleKind::Corner => "Angle at the corner",
@@ -1056,6 +1093,7 @@ fn circle_center(element: Element<'_>) -> Result<Option<Point3>, MeasureError> {
     let measured = match element {
         Element::Edge { solid, edge } => edge_measure(solid, edge)?,
         Element::Curve { curve, interval } => curve_measure(curve, interval),
+
         Element::Point(_) | Element::Face { .. } | Element::Axis(_) | Element::Plane { .. } => {
             return Ok(None);
         }
@@ -1175,14 +1213,17 @@ impl Worker {
                     while let Ok(newer) = queue.try_recv() {
                         job = newer;
                     }
+
                     if sender.send(job.run()).is_err() {
                         break;
                     }
+
                     wake();
                 }
             });
         match spawned {
             Ok(_) => Some(Self { jobs, done }),
+
             Err(error) => {
                 log::error!("could not start the measure worker: {error}");
                 None
@@ -1218,6 +1259,7 @@ impl Measurements {
         };
 
         self.behind = !model.evaluation_is_current();
+
         if self.basis.as_ref() != Some(&basis) {
             self.basis = Some(basis);
             self.restart();
@@ -1231,11 +1273,13 @@ impl Measurements {
                 _ => self.arrive(self.ticket, too_many()),
             }
         }
+
         self.poll();
     }
 
     fn restart(&mut self) {
         self.ticket = self.ticket.wrapping_add(1);
+
         if let Some(current) = self.readout.take() {
             self.previous = Some(current);
         }
@@ -1268,6 +1312,7 @@ impl Measurements {
             Some(worker) => worker.jobs.send(job).err().map(|refused| refused.0),
             None => Some(job),
         };
+
         if let Some(job) = refused {
             log::error!("no measure worker, so the selection is measured on the UI thread");
             self.worker = None;
@@ -1283,6 +1328,7 @@ impl Measurements {
             return;
         };
         let arrived: Vec<(u64, Readout)> = worker.done.try_iter().collect();
+
         for (ticket, readout) in arrived {
             self.arrive(ticket, readout);
         }
@@ -1331,6 +1377,7 @@ pub struct MeasureTool {
 impl MeasureTool {
     pub fn toggle(&mut self) {
         self.open = !self.open;
+
         if !self.open {
             self.measurements.forget();
         }

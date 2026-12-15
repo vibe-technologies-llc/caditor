@@ -100,9 +100,11 @@ fn bracket_profile(harness: &mut Harness) -> FeatureId {
     let session = harness.model.session();
 
     harness.command(FileCommand::OpenSample(crate::samples::Sample::Bracket));
+
     if harness.shows("Continue Without Saving") {
         harness.click("Continue Without Saving");
     }
+
     harness.wait_until("the sample opens", |harness| {
         harness.model.session() != session
     });
@@ -145,6 +147,7 @@ fn constraint_glyphs_keep_clear_of_dimension_labels_in_the_bracket_profile() {
 
     assert_eq!(labels.len(), 4);
     assert!(glyphs.len() >= 5);
+
     for glyph in &glyphs {
         for label in &labels {
             assert!(!glyph.intersects(*label), "{glyph:?} overlaps {label:?}");
@@ -229,8 +232,10 @@ fn the_cursor_readout_keeps_clear_of_dimension_labels_and_inside_the_view_at_twi
         .collect();
 
     assert!(!labels.is_empty());
+
     for readout in &readouts {
         assert!(view.contains_rect(*readout), "{readout:?} leaves {view:?}");
+
         for label in &labels {
             assert!(!readout.intersects(*label), "{readout:?} covers {label:?}");
         }
@@ -250,11 +255,13 @@ fn crowded_sketch_marks_show_a_canvas_button_that_reveals_them_and_toggles_back(
             lines.push(sketch.add_line(at, at + Vector2::new(10.0, 0.0)));
         }
     }
+
     for [first, second] in lines.as_chunks::<2>().0 {
         sketch
             .add_constraint(Constraint::Parallel(*first, *second))
             .unwrap();
     }
+
     for line in &lines {
         let Some(&Entity::Line { start, end }) = sketch.entity(*line) else {
             panic!("expected a line");
@@ -314,6 +321,7 @@ fn framed_circle_with_a_radius() -> Sketch {
     ] {
         sketch.add_point(corner);
     }
+
     sketch
         .add_constraint(Constraint::Radius {
             entity: circle,

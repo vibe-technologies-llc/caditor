@@ -36,12 +36,15 @@ pub fn choose(request: &FileRequest) -> Result<Option<PathBuf>, DialogError> {
     if let Some(directory) = &request.directory {
         dialog = dialog.set_directory(directory);
     }
+
     if let Some(name) = &request.file_name {
         dialog = dialog.set_file_name(name.as_str());
     }
+
     for filter in &request.filters {
         dialog = dialog.add_filter(filter.name.as_str(), &filter.extensions);
     }
+
     if let Some(owner) = &owner {
         dialog = dialog.set_parent(owner.as_ref());
     }

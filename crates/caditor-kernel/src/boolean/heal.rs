@@ -130,6 +130,7 @@ fn part_seams(arrangement: &Arrangement, faces: &mut [KeptFace]) -> Result<(), B
         if !seam_of_each_operand(faces, &list) {
             continue;
         }
+
         for operand in Operand::BOTH {
             let Some(own) = arrangement.own_piece(merged, operand) else {
                 continue;
@@ -143,6 +144,7 @@ fn part_seams(arrangement: &Arrangement, faces: &mut [KeptFace]) -> Result<(), B
                         .is_some_and(|face| face.key.operand == operand)
                 })
                 .collect();
+
             for index in users {
                 if let Some(face) = faces.get_mut(index) {
                     moved_onto_own_piece(arrangement, face, merged, own)?;
@@ -174,6 +176,7 @@ pub(super) fn heal(
 
 fn join_shells(parents: &mut [usize], first: usize, second: usize) {
     let (a, b) = (root(parents, first), root(parents, second));
+
     if let Some(slot) = parents.get_mut(a.max(b)) {
         *slot = a.min(b);
     }
@@ -240,6 +243,7 @@ fn is_speck(arrangement: &Arrangement, faces: &[KeptFace], members: &[usize]) ->
         if grown.diagonal() > SPECK {
             return false;
         }
+
         bounds = Some(grown);
     }
     bounds.is_some()
@@ -264,6 +268,7 @@ fn root(parents: &[usize], mut item: usize) -> usize {
         if parent == item {
             break;
         }
+
         item = parent;
     }
     item
@@ -287,11 +292,13 @@ fn merge_faces(
         let (Some(a), Some(b)) = (faces.get(*first), faces.get(*second)) else {
             continue;
         };
+
         if continuous(a, b) {
             let (low, high) = {
                 let (a, b) = (root(&parents, *first), root(&parents, *second));
                 (a.min(b), a.max(b))
             };
+
             if let Some(slot) = parents.get_mut(high) {
                 *slot = low;
             }
@@ -355,6 +362,7 @@ fn merge_group(
 
     for member in members {
         let face = faces.get(*member)?;
+
         for coedge in face.fragment.loops.iter().flat_map(|l| &l.coedges) {
             let internal = owners
                 .get(&coedge.half_edge.piece)
@@ -488,6 +496,7 @@ impl Joints {
             for piece in joint.pieces {
                 pieces.remove(&piece);
             }
+
             pieces.insert(joint.merged);
             if pieces.len() == 2 {
                 self.candidates.insert(vertex);
@@ -531,6 +540,7 @@ fn heal_edges(arrangement: &mut Arrangement, faces: &mut [KeptFace]) -> Result<(
                 continue;
             };
             let key = face.key;
+
             for traced in &mut face.fragment.loops {
                 let mut replaced = false;
 
@@ -541,12 +551,14 @@ fn heal_edges(arrangement: &mut Arrangement, faces: &mut [KeptFace]) -> Result<(
                 })? {
                     replaced = true;
                 }
+
                 if replaced {
                     snap_ends(arrangement, &face.surface, &mut traced.coedges);
                     traced.area = signed_area(&traced.polygon());
                 }
             }
         }
+
         joints.joined(arrangement, &joint);
     }
     Ok(())
@@ -636,11 +648,13 @@ fn replace_pair(
 
     if following == 0 {
         traced.coedges.remove(position);
+
         if let Some(slot) = traced.coedges.first_mut() {
             *slot = coedge;
         }
     } else {
         traced.coedges.remove(following);
+
         if let Some(slot) = traced.coedges.get_mut(position) {
             *slot = coedge;
         }

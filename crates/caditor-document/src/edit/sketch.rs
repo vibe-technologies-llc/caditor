@@ -143,6 +143,7 @@ impl TransactionBuilder<'_> {
                     .chain(removal.edits(feature))
                     .collect()
             }
+
             None => Removal {
                 constraints: constraints.into_iter().collect(),
                 texts: Vec::new(),
@@ -157,6 +158,7 @@ impl TransactionBuilder<'_> {
                 Edit::RemoveSketchConstraint { feature: owner, id } if *owner == feature => {
                     Some(*id)
                 }
+
                 _ => None,
             })
             .collect();
@@ -198,12 +200,14 @@ impl TransactionBuilder<'_> {
         {
             self.settle_sketch(feature, solved);
         }
+
         self.edits
             .extend(unfollowed.into_iter().map(|id| Edit::SetSketchProjection {
                 feature,
                 id,
                 source: None,
             }));
+
         if attached {
             self.edits.push(Edit::SetSketchPlacement {
                 feature,
@@ -368,6 +372,7 @@ impl TransactionBuilder<'_> {
                 Edit::InsertFeature { feature: added, .. } if added.id() == feature => {
                     sketch_of(&added.kind)
                 }
+
                 _ => None,
             }),
         }
@@ -587,6 +592,7 @@ impl Reshape {
             if users.is_empty() {
                 break;
             }
+
             replaced.extend(users);
         }
 
@@ -937,6 +943,7 @@ impl Document {
                 .feature(sketch)
                 .and_then(|feature| feature.kind.sketch())
                 .is_some_and(|named| !curve.is_reference() && named.next_id() < beyond);
+
             if behind && let Ok((_, named)) = self.sketch_mut(sketch) {
                 named.reserve_ids_below(beyond);
             }

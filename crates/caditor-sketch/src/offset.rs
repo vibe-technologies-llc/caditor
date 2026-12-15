@@ -148,6 +148,7 @@ impl Course {
     fn end_tangent(&self) -> Vector2 {
         match *self {
             Self::Line { .. } | Self::Circle { .. } => self.start_tangent(),
+
             Self::Arc { from, sweep, .. } => {
                 Vector2::from_angle(from + sweep).perp() * sweep.signum()
             }
@@ -178,6 +179,7 @@ impl Course {
                     end: end + normal,
                 })
             }
+
             Self::Arc {
                 center,
                 radius,
@@ -220,6 +222,7 @@ impl Course {
     fn with_start(self, point: Point2) -> Self {
         match self {
             Self::Line { end, .. } => Self::Line { start: point, end },
+
             Self::Arc {
                 center,
                 radius,
@@ -234,6 +237,7 @@ impl Course {
                     sweep: from + sweep - moved,
                 }
             }
+
             Self::Circle { .. } => self,
         }
     }
@@ -241,6 +245,7 @@ impl Course {
     fn with_end(self, point: Point2) -> Self {
         match self {
             Self::Line { start, .. } => Self::Line { start, end: point },
+
             Self::Arc {
                 center,
                 radius,
@@ -256,6 +261,7 @@ impl Course {
                     sweep: moved - from,
                 }
             }
+
             Self::Circle { .. } => self,
         }
     }
@@ -265,9 +271,11 @@ impl Course {
             (Self::Line { start, end }, Self::Line { .. }) => {
                 (end - start).dot(untrimmed.start_tangent())
             }
+
             (Self::Arc { radius, sweep, .. }, Self::Arc { sweep: whole, .. }) => {
                 sweep * whole.signum() * radius
             }
+
             _ => f64::INFINITY,
         }
     }
@@ -278,6 +286,7 @@ impl Course {
                 through: start,
                 direction: (end - start).try_normalize()?,
             }),
+
             Self::Arc { center, radius, .. } | Self::Circle { center, radius } => {
                 Some(Carrier::Circle { center, radius })
             }
@@ -335,6 +344,7 @@ impl Course {
                 let slack = tolerance / length;
                 along >= -slack && along <= 1.0 + slack
             }
+
             Self::Arc { .. } => self
                 .arc_geometry()
                 .is_some_and(|arc| intersect::on_arc(&arc, point, tolerance)),
@@ -345,9 +355,11 @@ impl Course {
     fn closest(&self, point: Point2) -> Point2 {
         match *self {
             Self::Line { start, end } => intersect::closest_on_segment(start, end, point),
+
             Self::Circle { center, radius } => {
                 center + (point - center).try_normalize().unwrap_or(Vector2::X) * radius
             }
+
             Self::Arc { center, radius, .. } => {
                 let on_circle =
                     center + (point - center).try_normalize().unwrap_or(Vector2::X) * radius;
@@ -369,9 +381,11 @@ impl Course {
     fn tangent_at(&self, point: Point2) -> Vector2 {
         match *self {
             Self::Line { .. } => self.start_tangent(),
+
             Self::Arc { center, sweep, .. } => {
                 (point - center).normalize_or_zero().perp() * sweep.signum()
             }
+
             Self::Circle { center, .. } => (point - center).normalize_or_zero().perp(),
         }
     }
@@ -379,9 +393,11 @@ impl Course {
     fn points(&self, max_segment_angle: f64) -> Vec<Point2> {
         match *self {
             Self::Line { start, end } => vec![start, end],
+
             Self::Circle { center, radius } => {
                 ArcGeometry::full_circle(center, radius).polyline(max_segment_angle)
             }
+
             Self::Arc {
                 center,
                 radius,
@@ -402,9 +418,11 @@ impl Course {
     fn faceted(&self, faceting: Faceting) -> Vec<Point2> {
         match *self {
             Self::Line { start, end } => vec![start, end],
+
             Self::Circle { center, radius } => {
                 ArcGeometry::full_circle(center, radius).faceted(faceting)
             }
+
             Self::Arc { .. } => self
                 .arc_geometry()
                 .map(|arc| arc.faceted(faceting))
@@ -615,6 +633,7 @@ impl Chain {
                 Side::Right
             };
         }
+
         if let Some(around) = &self.around {
             let (on, normal) = around.left_normal_near(point);
 
@@ -676,6 +695,7 @@ impl Chain {
             if !points.is_empty() && !course.is_empty() {
                 course.remove(0);
             }
+
             points.extend(course);
         }
         points
@@ -700,6 +720,7 @@ impl Chain {
         for (a, b) in points.iter().zip(following) {
             if (a.y > point.y) != (b.y > point.y) {
                 let crossing = a.x + (point.y - a.y) / (b.y - a.y) * (b.x - a.x);
+
                 if point.x < crossing {
                     inside = !inside;
                 }
@@ -730,6 +751,7 @@ impl Chain {
                 fitted: Some(points),
             });
         }
+
         if !(distance.is_finite() && distance > 0.0) {
             return Err(OffsetError::NotPositive);
         }
@@ -764,8 +786,10 @@ impl Chain {
                     if outline.crosses_itself(tolerance) {
                         return Err(OffsetError::CrossesItself);
                     }
+
                     return Ok(outline);
                 }
+
                 Settled::Closes(elements) => {
                     losses.extend(elements.into_iter().map(|element| Loss {
                         element,
@@ -887,6 +911,7 @@ impl Chain {
                     });
                     joints.push(Joint::Tangent);
                 }
+
                 Some(Junction::Step(step, course)) => {
                     joints.push(Joint::Sharp);
                     parts.push(Part {
@@ -895,6 +920,7 @@ impl Chain {
                     });
                     joints.push(Joint::Sharp);
                 }
+
                 Some(Junction::Meet(joint)) => joints.push(joint),
                 Some(Junction::Merge) | None => {}
             }
@@ -916,6 +942,7 @@ impl Chain {
         if self.closed {
             return Ok(sides.into());
         }
+
         if let Some(around) = &self.around {
             return Err(OffsetError::CapsOnSpline {
                 entity: around.curve,
@@ -1071,6 +1098,7 @@ impl Chain {
             meet_at(courses, index, next, crossing);
             return Ok(Junction::Meet(Joint::Sharp));
         }
+
         if convex {
             let from = direction_angle(before.end() - corner);
             let to = direction_angle(after.start() - corner);
@@ -1119,6 +1147,7 @@ impl Chain {
                     meet_at(courses, index, next, crossing);
                     Bridge::Meets(Junction::Meet(Joint::Sharp))
                 }
+
                 None => Bridge::Apart,
             };
         }
@@ -1186,6 +1215,7 @@ impl Chain {
         if let Some(course) = courses.get_mut(index) {
             *course = course.with_end(top);
         }
+
         if let Some(course) = courses.get_mut(next) {
             *course = course.with_start(bottom);
         }
@@ -1243,6 +1273,7 @@ fn meet_at(courses: &mut [Course], index: usize, next: usize, point: Point2) {
     if let Some(course) = courses.get_mut(index) {
         *course = course.with_end(point);
     }
+
     if let Some(course) = courses.get_mut(next) {
         *course = course.with_start(point);
     }
@@ -1276,13 +1307,16 @@ fn stretches(kept: &[usize], courses: &[Course], junctions: &[Junction]) -> Opti
                     end: course.end(),
                 };
             }
+
             _ => stretches.push(Stretch {
                 elements: vec![element],
                 course,
                 after: None,
             }),
         }
+
         continuing = junction == Some(Junction::Merge);
+
         if let Some(stretch) = stretches.last_mut()
             && !continuing
         {
@@ -1299,9 +1333,11 @@ fn meeting_point(before: &Course, after: &Course, tolerance: f64) -> Option<Poin
         | (Carrier::Circle { center, radius }, line @ Carrier::Line { .. }) => {
             intersect::crossings(line, &Shape::Circle { center, radius }, tolerance)
         }
+
         (circle @ Carrier::Circle { .. }, Carrier::Circle { center, radius }) => {
             intersect::crossings(circle, &Shape::Circle { center, radius }, tolerance)
         }
+
         (Carrier::Line { .. }, Carrier::Line { .. }) => Vec::new(),
     };
     candidates
@@ -1325,6 +1361,7 @@ impl Outline {
             .collect();
 
         order.sort_by(|a, b| a.1.0.x.total_cmp(&b.1.0.x));
+
         for (position, (first, (low, high))) in order.iter().enumerate() {
             for (second, (other_low, other_high)) in order.iter().skip(position + 1) {
                 if other_low.x > high.x + tolerance {
@@ -1341,6 +1378,7 @@ impl Outline {
                 let (Some(a), Some(b)) = (self.parts.get(*first), self.parts.get(*second)) else {
                     continue;
                 };
+
                 if touches(&a.course, &b.course, tolerance) {
                     return true;
                 }
@@ -1402,6 +1440,7 @@ impl Sketch {
                 None => elements.push(self.offset_element(*curve)?),
             }
         }
+
         self.refuse_joined(&elements, &free)?;
 
         let mut chains: Vec<Chain> = free
@@ -1434,6 +1473,7 @@ impl Sketch {
 
             chains.push(self.walk(members, &member_links)?);
         }
+
         chains.sort_by_key(|chain| chain.curves().into_iter().min());
         Ok(chains)
     }
@@ -1457,6 +1497,7 @@ impl Sketch {
                 .ends()
                 .into_iter()
                 .any(|end| others.iter().any(|other| other.distance(end) <= tolerance));
+
             if joined {
                 return Err(OffsetError::NotInChain {
                     entity: around.curve,
@@ -1500,6 +1541,7 @@ impl Sketch {
                 let Some(partners) = partners.get(slot) else {
                     continue;
                 };
+
                 if let [only] = partners.as_slice()
                     && let Some(end) = ends.get(*only)
                     && taken.insert(end.element)
@@ -1543,6 +1585,7 @@ impl Sketch {
 
             added.extend(made);
         }
+
         *self = working;
         Ok(added)
     }
@@ -1567,11 +1610,13 @@ impl Sketch {
                 added.extend(made);
             }
         }
+
         for curve in &added {
             working
                 .set_construction(*curve, false)
                 .map_err(OffsetError::Edit)?;
         }
+
         *self = working;
         Ok(added)
     }
@@ -1613,6 +1658,7 @@ impl Sketch {
                     },
                 )
             }
+
             Entity::Arc { center, start, end } => {
                 let arc = self.arc(curve).ok_or_else(no_length)?;
 
@@ -1631,6 +1677,7 @@ impl Sketch {
                     },
                 )
             }
+
             Entity::Circle { center, .. } => {
                 let (at, radius) = self.circle(curve).ok_or_else(no_length)?;
                 (
@@ -1640,12 +1687,14 @@ impl Sketch {
                     Course::Circle { center: at, radius },
                 )
             }
+
             Entity::Spline { .. } | Entity::Ellipse { .. } | Entity::EllipticalArc { .. } => {
                 return Err(OffsetError::NotInChain {
                     entity: curve,
                     label: label(),
                 });
             }
+
             Entity::Point(_) => return Err(no_length()),
         };
         Ok(Element {
@@ -1736,6 +1785,7 @@ impl Sketch {
         for part in &outline.parts {
             made.push(self.add_offset_part(chain, part)?);
         }
+
         for (index, (part, piece)) in outline.parts.iter().zip(&made).enumerate() {
             let Made::Offset(element) = part.made else {
                 continue;
@@ -1752,6 +1802,7 @@ impl Sketch {
                 if original.course.is_line() {
                     self.add_constraint(Constraint::Parallel(original.curve, piece.curve))?;
                 }
+
                 if joint_before == Some(Joint::Straight)
                     && let Some(start) = piece.first
                 {
@@ -1761,6 +1812,7 @@ impl Sketch {
                 self.hold_offset(original, piece, value.clone())?;
             }
         }
+
         for (part, piece) in outline.parts.iter().zip(&made) {
             if let Made::Cap(end) = part.made
                 && part.course.is_line()
@@ -1769,6 +1821,7 @@ impl Sketch {
                 self.add_constraint(Constraint::Coincident(point, piece.curve))?;
                 self.add_constraint(Constraint::Perpendicular(piece.curve, element.curve))?;
             }
+
             if let Made::Step(step) = part.made
                 && let Some((corner, element)) = step.corner(&chain.elements)
             {
@@ -1780,6 +1833,7 @@ impl Sketch {
                 })?;
             }
         }
+
         if !chain.closed && !outline.closed {
             self.hold_free_ends(chain, &made)?;
         }
@@ -1791,8 +1845,10 @@ impl Sketch {
             if Some(index) == closing {
                 continue;
             }
+
             self.join_offset_parts(&made, index, (index + 1) % count, *joint)?;
         }
+
         if let Some(index) = closing
             && let Some(joint) = outline.joints.get(index)
         {
@@ -1814,6 +1870,7 @@ impl Sketch {
                     element.is_some_and(|element| self.is_construction(element.curve)),
                 )
             }
+
             Made::Corner(index) => {
                 let element = chain.elements.get(index);
                 let next = chain.elements.get((index + 1) % chain.elements.len());
@@ -1823,6 +1880,7 @@ impl Sketch {
                     .all(|element| self.is_construction(element.curve));
                 (element.map(|element| element.end), construction)
             }
+
             Made::Cap(end) => {
                 let point = chain.end_point(end);
                 (
@@ -1830,6 +1888,7 @@ impl Sketch {
                     point.is_some_and(|(_, element)| self.is_construction(element.curve)),
                 )
             }
+
             Made::Step(step) => {
                 let construction = [step.before, step.after]
                     .into_iter()
@@ -1850,6 +1909,7 @@ impl Sketch {
                     last: Some(end),
                 }
             }
+
             Course::Arc { sweep, .. } => {
                 let center = center.ok_or(SketchError::MissingEntity(EntityId::ORIGIN))?;
                 let first = self.try_add_point(part.course.start())?;
@@ -1868,6 +1928,7 @@ impl Sketch {
                     last: Some(last),
                 }
             }
+
             Course::Circle { radius, .. } => {
                 let center = center.ok_or(SketchError::MissingEntity(EntityId::ORIGIN))?;
                 let curve = self.add_entity(Entity::Circle { center, radius })?;
@@ -1906,6 +1967,7 @@ impl Sketch {
                     value,
                 })?;
             }
+
             Course::Arc { .. } => {
                 let start = match self.entity(piece.curve) {
                     Some(Entity::Arc { start, .. }) => *start,
@@ -1918,6 +1980,7 @@ impl Sketch {
                     value,
                 })?;
             }
+
             Course::Circle { .. } => {
                 let (center, radius) = self
                     .circle(piece.curve)
@@ -1969,6 +2032,7 @@ impl Sketch {
                     square: true,
                 })?;
             }
+
             Course::Arc { .. } => {
                 let center = element
                     .center
@@ -1986,6 +2050,7 @@ impl Sketch {
                     square: false,
                 })?;
             }
+
             Course::Circle { .. } => {}
         }
         Ok(())
@@ -2005,6 +2070,7 @@ impl Sketch {
         if joint == Joint::Tangent {
             self.add_constraint(Constraint::Tangent(before.curve, after.curve))?;
         }
+
         if let (Some(end), Some(start)) = (before.last, after.first) {
             self.add_constraint(Constraint::Coincident(end, start))?;
         }
@@ -2060,6 +2126,7 @@ fn all_links(ends: &[End], scale: f64) -> Vec<Vec<usize>> {
         let Some(a) = ends.get(*first) else {
             continue;
         };
+
         for second in order.iter().skip(position + 1) {
             let Some(b) = ends.get(*second) else {
                 continue;
@@ -2068,16 +2135,19 @@ fn all_links(ends: &[End], scale: f64) -> Vec<Vec<usize>> {
             if b.position.x - a.position.x > tolerance {
                 break;
             }
+
             if a.element != b.element && a.position.distance(b.position) <= tolerance {
                 if let Some(list) = partners.get_mut(*first) {
                     list.push(*second);
                 }
+
                 if let Some(list) = partners.get_mut(*second) {
                     list.push(*first);
                 }
             }
         }
     }
+
     for list in &mut partners {
         list.sort_unstable();
     }
@@ -2112,13 +2182,16 @@ fn groups(count: usize, links: &[Option<usize>]) -> Vec<Vec<usize>> {
                 Some(visited) if !*visited => *visited = true,
                 _ => continue,
             }
+
             group.push(element);
+
             for slot in [2 * element, 2 * element + 1] {
                 if let Some(Some(partner)) = links.get(slot) {
                     pending.push(partner / 2);
                 }
             }
         }
+
         group.sort_unstable();
         groups.push(group);
     }

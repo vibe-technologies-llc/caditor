@@ -223,10 +223,12 @@ impl TurnKind {
     pub fn about(self) -> &'static str {
         match self {
             Self::FullTurn => "The copies are spaced evenly over a whole turn",
+
             Self::Angle => {
                 "The total angle runs from the original to the last copy; a negative angle turns \
                  clockwise"
             }
+
             Self::Symmetric => {
                 "The copies turn both ways from the original, Count on each side, the angle \
                  running from the original to the last copy each way"
@@ -255,9 +257,11 @@ impl Wording {
             (PatternField::Spacing(_), Distribution::Extent, _) => {
                 "How far from the original the last copy along this direction is"
             }
+
             (PatternField::TotalAngle, _, TurnKind::Symmetric) => {
                 "How far each way the last copy turns from the original"
             }
+
             _ => field.about(),
         }
     }
@@ -304,6 +308,7 @@ impl PatternField {
             Self::Count(direction) | Self::Spacing(direction) | Self::Angle(direction) => {
                 Some(direction)
             }
+
             Self::Copies | Self::TotalAngle => None,
         }
     }
@@ -314,17 +319,22 @@ impl PatternField {
                 "How many along this direction, the original included; on each side when both \
                  sides are chosen"
             }
+
             Self::Spacing(_) => "How far apart the copies along this direction are",
+
             Self::Angle(Direction(0)) => {
                 "Which way the copies run, from the sketch's horizontal axis"
             }
+
             Self::Angle(_) => {
                 "Which way this direction runs, from the sketch's horizontal axis; left empty, \
                  square to direction 1"
             }
+
             Self::Copies => {
                 "How many, the original included; on each side when the copies turn both ways"
             }
+
             Self::TotalAngle => "How far the last copy turns from the original",
         }
     }
@@ -539,6 +549,7 @@ impl PatternSettings {
                     direction.spacing = spacing.clone();
                 }
             }
+
             self.unit_seeded = true;
         }
 
@@ -622,9 +633,11 @@ impl PatternSettings {
                     line,
                     square: false,
                 }),
+
                 (None, true, Some(Heading::Angle(first)), 1..) => {
                     Some(Heading::Angle(square_to(first)))
                 }
+
                 (None, true, Some(Heading::Along { line, .. }), 1..) => Some(Heading::Along {
                     line: *line,
                     square: true,
@@ -645,6 +658,7 @@ impl PatternSettings {
             if index == 0 {
                 first_heading.clone_from(&heading);
             }
+
             rows.push(
                 count
                     .zip(spacing)
@@ -679,6 +693,7 @@ impl PatternSettings {
         );
         let spread = match self.turn {
             TurnKind::FullTurn => Some(Spread::FullTurn),
+
             TurnKind::Angle | TurnKind::Symmetric => {
                 let angle = noted(
                     problems,
@@ -770,6 +785,7 @@ impl Spec {
                     })
                     .collect();
             }
+
             Self::Circular(pattern) => {
                 pattern.left_out = within
                     .filter_map(|copy| match copy {
@@ -852,6 +868,7 @@ impl Patterning {
         if copy.is_original() {
             return;
         }
+
         if !self.left_out.remove(copy) {
             self.left_out.insert(copy.clone());
         }
@@ -878,6 +895,7 @@ impl Patterning {
                     steps.push(0);
                     PatternCopy::Steps(steps)
                 }
+
                 PatternCopy::Turn(turn) => PatternCopy::Turn(turn),
             })
             .collect();
@@ -895,9 +913,11 @@ impl Patterning {
         if direction == Direction::FIRST {
             return;
         }
+
         if direction.index() < self.directions.len() {
             self.directions.remove(direction.index());
         }
+
         self.left_out = std::mem::take(&mut self.left_out)
             .into_iter()
             .filter_map(|copy| match copy {
@@ -906,6 +926,7 @@ impl Patterning {
                         .then(|| steps.remove(direction.index()))?;
                     (removed == 0).then_some(PatternCopy::Steps(steps))
                 }
+
                 PatternCopy::Turn(turn) => Some(PatternCopy::Turn(turn)),
             })
             .filter(|copy| !copy.is_original())
@@ -937,6 +958,7 @@ impl Patterning {
         if let Some(line) = self.directions.get_mut(direction.index()) {
             *line = None;
         }
+
         if self.picking == Some(direction) {
             self.stop_picking();
         }
@@ -947,10 +969,12 @@ impl Patterning {
             if self.directions.len() <= direction.index() {
                 self.directions.resize(direction.index() + 1, None);
             }
+
             if let Some(kept) = self.directions.get_mut(direction.index()) {
                 *kept = Some(line);
             }
         }
+
         self.highlight = None;
         self.hover = None;
     }
@@ -1011,10 +1035,12 @@ impl Patterning {
         if self.selected != selected {
             self.selected = selected.to_vec();
         }
+
         if selected.is_empty() {
             self.gathering = true;
             self.gathered = true;
         }
+
         self.selected_centre = match self.kind {
             PatternKind::Rectangular => None,
             PatternKind::Circular => lone_point(sketch, selected),
@@ -1023,9 +1049,11 @@ impl Patterning {
         let exists = |point: &EntityId| is_centre(sketch, *point);
 
         self.chosen = self.chosen.filter(exists);
+
         for line in &mut self.directions {
             *line = line.filter(|line| mirroring::is_mirror(sketch, *line));
         }
+
         self.highlight = match self.picking {
             Some(_) => self
                 .highlight
@@ -1045,8 +1073,10 @@ impl Patterning {
             PatternKind::Rectangular if self.picking.is_some() => {
                 pointer.and_then(|pointer| mirroring::line_under(sketch, screen, pointer))
             }
+
             PatternKind::Rectangular => None,
             PatternKind::Circular if self.gathering => None,
+
             PatternKind::Circular => {
                 pointer.and_then(|pointer| point_under(sketch, screen, pointer))
             }
@@ -1059,6 +1089,7 @@ impl Patterning {
                 Spec::Rectangular(pattern) => {
                     Some(sketch.rectangular_image(&self.selected, pattern, faceting))
                 }
+
                 Spec::Circular(pattern) => {
                     Some(sketch.circular_image(&self.selected, self.centre()?, pattern, faceting))
                 }
@@ -1072,6 +1103,7 @@ impl Patterning {
     pub fn leave(&mut self) {
         self.hover = None;
         self.aimed = None;
+
         if self.kind == PatternKind::Circular && self.centre().is_none() {
             self.image = None;
         }
@@ -1086,6 +1118,7 @@ impl Patterning {
     fn aims_at_copies(&self) -> bool {
         match self.kind {
             PatternKind::Rectangular => self.picking.is_none(),
+
             PatternKind::Circular => {
                 !self.gathering
                     && self.hover.is_none()
@@ -1128,12 +1161,14 @@ impl Patterning {
 
                 curves.extend(copy.curves.iter().cloned());
                 points.extend(copy.points.iter().copied());
+
                 if highlighted == Some(&copy.copy) {
                     preview.aimed.extend(copy.curves.iter().cloned());
                     preview.aimed_points.extend(copy.points.iter().copied());
                 }
             }
         }
+
         if self.picking.is_some()
             && let Some(axis) = self.highlight.or(self.hover).filter(|id| id.is_reference())
         {
@@ -1191,6 +1226,7 @@ impl Patterning {
         let items = self.repeated();
         match (self.applied()?, &self.image) {
             (Spec::Circular(_), None) if centre.is_none() => Some(capitalized(CENTRE_PROMPT)),
+
             (spec, Some(Ok(_))) => {
                 let about = centre
                     .filter(|_| self.kind == PatternKind::Circular)
@@ -1202,6 +1238,7 @@ impl Patterning {
                     count(spec.extra_instances(), "more time", "more times"),
                 ))
             }
+
             (_, Some(Err(error))) => Some(capitalized(&error.to_string())),
             (_, None) => None,
         }
@@ -1217,14 +1254,18 @@ impl Patterning {
 
         let (text, keys) = match (self.kind, self.selected.is_empty()) {
             (PatternKind::Rectangular, true) => (RECTANGULAR_SELECT_FIRST, RECTANGULAR_GATHER_KEYS),
+
             (PatternKind::Rectangular, false) if self.gathered => {
                 (RECTANGULAR_PROMPT, RECTANGULAR_GATHERED_KEYS)
             }
+
             (PatternKind::Rectangular, false) => (RECTANGULAR_PROMPT, RECTANGULAR_KEYS),
             (PatternKind::Circular, true) => (CIRCULAR_SELECT_FIRST, CIRCULAR_GATHER_KEYS),
+
             (PatternKind::Circular, false) if self.gathering => {
                 (CIRCULAR_SELECT_MORE, CIRCULAR_GATHERED_KEYS)
             }
+
             (PatternKind::Circular, false) => match self.centre() {
                 None => (CENTRE_PROMPT, GATHERED_CENTRE_KEYS),
                 Some(_) => (CIRCULAR_PROMPT, CIRCULAR_KEYS),
@@ -1241,8 +1282,10 @@ impl Patterning {
             if let Some(line) = self.hover {
                 self.choose_line(line);
             }
+
             return Outcome::Nothing;
         }
+
         if let Some(point) = self.hover.filter(|_| self.kind == PatternKind::Circular) {
             self.chosen = Some(point);
             self.highlight = None;
@@ -1255,17 +1298,21 @@ impl Patterning {
             if let Some(line) = self.highlight {
                 self.choose_line(line);
             }
+
             return Outcome::Nothing;
         }
+
         if self.selected.is_empty() {
             return Outcome::Refused(Refusal::NothingToRepeat {
                 tool: self.kind.tool(),
             });
         }
+
         if self.kind == PatternKind::Circular && self.gathering {
             self.gathering = false;
             return Outcome::Nothing;
         }
+
         if let Some(point) = self.highlight.take() {
             self.chosen = Some(point);
             return Outcome::Nothing;
@@ -1278,8 +1325,10 @@ impl Patterning {
             if let Some(line) = self.highlight {
                 self.choose_line(line);
             }
+
             return Outcome::Nothing;
         }
+
         if let Some(point) = self.highlight.take() {
             self.chosen = Some(point);
         }
@@ -1383,6 +1432,7 @@ impl Patterning {
         if self.highlight.take().is_some() || self.picking.take().is_some() {
             return;
         }
+
         if self.chosen.take().is_none() && self.regathers() {
             self.gathering = true;
             self.gathered = true;

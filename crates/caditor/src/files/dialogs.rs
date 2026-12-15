@@ -123,10 +123,12 @@ pub(super) fn closing(ctx: &egui::Context, since: Instant) -> Option<FileCommand
             widgets::progress("Finishing writing to disk…")
                 .wrapping()
                 .show(ui);
+
             if slow {
                 ui.label("This is taking longer than usual, for example because the disk is slow.");
             }
         });
+
         if !slow {
             return None;
         }
@@ -174,9 +176,11 @@ pub(super) fn finishing_exports(
 
                 let explanation = match (cancellable, waiting.stopping) {
                     (false, _) => "caditor closes as soon as the file is written.",
+
                     (true, true) => {
                         "Stopping the export. caditor closes as soon as it has stopped."
                     }
+
                     (true, false) => {
                         "caditor closes when the export is done. Cancelling it writes no file."
                     }
@@ -359,15 +363,18 @@ pub(super) fn show_report(ctx: &egui::Context, report: &Report) -> Option<FileCo
             if let Some(intro) = report.intro {
                 ui.label(intro);
             }
+
             widgets::card(ui, |ui| {
                 DialogBody::default()
                     .list(ui.ctx(), REPORT_HEIGHT)
                     .show(ui, |ui| {
                         let tokens = appearance::tokens(ui);
+
                         for (index, issue) in report.issues.iter().enumerate() {
                             if index > 0 {
                                 ui.add_space(SPACE_S);
                             }
+
                             ui.horizontal_top(|ui| {
                                 widgets::icon_label(
                                     ui,
@@ -511,14 +518,17 @@ fn recovery_row(ui: &mut Ui, files: &Files, recovered: &Recovered) -> Option<Fil
         .unwrap_or_default();
 
     ui.label(widgets::muted(format!("{changes}{when}"), ui));
+
     if let Some(file) = &recovered.file {
         ui.label(widgets::muted(file.display().to_string(), ui));
     }
+
     if let Some(note) = written_elsewhere(recovered.writer) {
         widgets::callout(ui, Tone::Warning, |ui| {
             ui.label(note);
         });
     }
+
     for issue in &recovered.issues {
         widgets::callout(ui, Tone::Warning, |ui| {
             ui.label(issue);
@@ -529,6 +539,7 @@ fn recovery_row(ui: &mut Ui, files: &Files, recovered: &Recovered) -> Option<Fil
     let here = recovered.writer.is_ended_here();
 
     ui.add_space(SPACE_S);
+
     if files.confirm_discard.as_ref() == Some(&DiscardPrompt::One(journal.clone())) {
         ui.label(if here {
             "Discard these changes permanently?"
@@ -560,6 +571,7 @@ fn recovery_row(ui: &mut Ui, files: &Files, recovered: &Recovered) -> Option<Fil
         if ui.add(widgets::primary_button(ui, restore)).clicked() {
             return Some(FileCommand::Restore(journal));
         }
+
         if ui
             .add(widgets::button("Restore suppressed"))
             .on_hover_text(RESTORE_SUPPRESSED_HINT)
@@ -567,6 +579,7 @@ fn recovery_row(ui: &mut Ui, files: &Files, recovered: &Recovered) -> Option<Fil
         {
             return Some(FileCommand::RestoreSuppressed(journal));
         }
+
         if !here
             && recovered.file.is_some()
             && ui

@@ -57,9 +57,11 @@ impl Stage {
     fn text(self) -> String {
         match self {
             Self::Reading => "Reading the version…".to_owned(),
+
             Self::Recomputing { done, total } => {
                 format!("Recomputing the version: {done} of {total} features…")
             }
+
             Self::Meshing => "Meshing its bodies…".to_owned(),
         }
     }
@@ -419,6 +421,7 @@ impl Preview {
             ready.compared = None;
             return;
         }
+
         if ready.compared != Some(stamp) {
             ready.changes = Some(Changes::between(&ready.document, now));
             ready.compared = Some(stamp);
@@ -504,18 +507,21 @@ pub fn show(ui: &mut Ui, preview: &Preview, idle: bool) -> Option<HistoryCommand
                     command = Some(HistoryCommand::StopPreview);
                 }
             }
+
             State::Failed(failure) => {
                 widgets::callout(ui, Tone::Error, |ui| {
                     ui.label(failure.to_string());
                     ui.label("Restoring it would fail the same way; the other versions are not affected.");
                 });
             }
+
             State::Ready(ready) => {
                 ui.horizontal_wrapped(|ui| {
                     ui.vertical(|ui| picture(ui, &ready.picture, preview.ticket));
                     ui.vertical(|ui| {
                         ui.set_max_width(ui.available_width().max(SHOWN_PICTURE.x));
                         details(ui, ready);
+
                         if ui
                             .add_enabled(idle, widgets::button("Restore this version"))
                             .on_hover_text("Bring the model back to this version; Undo reverses it")
@@ -534,6 +540,7 @@ pub fn show(ui: &mut Ui, preview: &Preview, idle: bool) -> Option<HistoryCommand
 
 fn details(ui: &mut Ui, ready: &Ready) {
     ui.label(ready.summary.headline());
+
     if !ready.summary.failed.is_empty() {
         widgets::callout(ui, Tone::Warning, |ui| {
             ui.label(format!(
@@ -543,6 +550,7 @@ fn details(ui: &mut Ui, ready: &Ready) {
             ));
         });
     }
+
     if !ready.summary.issues.is_empty() {
         widgets::callout(ui, Tone::Warning, |ui| {
             ui.label(format!(
@@ -555,12 +563,15 @@ fn details(ui: &mut Ui, ready: &Ready) {
         Some(changes) if changes.is_empty() => {
             ui.label(SAME_AS_NOW);
         }
+
         Some(changes) => {
             ui.label(widgets::muted("Compared with the model now:", ui));
+
             for line in changes.lines() {
                 ui.label(line);
             }
         }
+
         None => {
             ui.label(widgets::muted(
                 "Another model is open, so this version is not compared with it.",
@@ -579,6 +590,7 @@ fn picture(ui: &mut Ui, picture: &Picture, ticket: u64) {
                 Image::new(SizedTexture::new(texture.id(), SHOWN_PICTURE)).alt_text(PICTURE_NAME),
             );
         }
+
         Picture::Waiting(_) | Picture::Drawing => placeholder(ui, |ui| {
             widgets::progress("Drawing…").show(ui);
         }),

@@ -110,6 +110,7 @@ pub(crate) fn each_in_order<T: Send>(
             if index >= count {
                 return made;
             }
+
             made.push((index, make(index)));
         }
     };

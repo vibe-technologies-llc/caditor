@@ -71,6 +71,7 @@ fn write_pieces(make_target: impl Fn(usize) -> String, secret: &[u8]) -> Result<
     if pieces.len() > MOST_PIECES {
         return Err(KeyringError::TooManyPieces);
     }
+
     for (piece, bytes) in pieces.iter().enumerate() {
         write_credential(&make_target(piece), USER, bytes).map_err(KeyringError::Credential)?;
     }
@@ -80,6 +81,7 @@ fn write_pieces(make_target: impl Fn(usize) -> String, secret: &[u8]) -> Result<
 fn remove_from(make_target: impl Fn(usize) -> String, first: usize) -> Result<(), KeyringError> {
     for piece in first..MOST_PIECES {
         let deleted = delete_credential(&make_target(piece)).map_err(KeyringError::Credential)?;
+
         if !deleted {
             break;
         }

@@ -63,10 +63,13 @@ pub(super) fn encode(figure: &Figure) -> String {
     if !dimensions.is_empty() {
         writer.blocks(&dimensions);
     }
+
     writer.entities();
+
     for (layer, shape) in &figure.shapes {
         writer.shape(*layer, shape);
     }
+
     writer.finish();
     writer.text
 }
@@ -115,12 +118,15 @@ impl Writer {
                 Layer::Construction => Some((*layer, GREY, DASHED, None)),
                 Layer::Visible => Some((*layer, BY_INDEX_BLACK, CONTINUOUS, Some(VISIBLE_WEIGHT))),
                 Layer::Hidden => Some((*layer, BY_INDEX_BLACK, DASHED, Some(HIDDEN_WEIGHT))),
+
                 Layer::Hatching | Layer::Break | Layer::Annotation => {
                     Some((*layer, BY_INDEX_BLACK, CONTINUOUS, Some(THIN_WEIGHT)))
                 }
+
                 Layer::Cutting | Layer::Centre => {
                     Some((*layer, BY_INDEX_BLACK, DASH_DOT, Some(THIN_WEIGHT)))
                 }
+
                 Layer::Frame => Some((*layer, BY_INDEX_BLACK, CONTINUOUS, Some(FRAME_WEIGHT))),
                 _ => None,
             })
@@ -129,16 +135,19 @@ impl Writer {
         self.pair(0, "TABLE");
         self.pair(2, "LAYER");
         self.pair(70, described.len());
+
         for (layer, colour, linetype, weight) in described {
             self.pair(0, "LAYER");
             self.pair(2, layer.name());
             self.pair(70, 0);
             self.pair(62, colour);
             self.pair(6, linetype);
+
             if let Some(weight) = weight {
                 self.pair(370, weight);
             }
         }
+
         self.pair(0, "ENDTAB");
         self.pair(0, "ENDSEC");
     }
@@ -163,6 +172,7 @@ impl Writer {
         self.real(40, dash + gap);
         self.real(49, dash);
         self.real(49, -gap);
+
         if chain {
             self.pair(0, "LTYPE");
             self.pair(2, DASH_DOT);
@@ -171,10 +181,12 @@ impl Writer {
             self.pair(72, ALIGNED_PATTERN);
             self.pair(73, CHAIN.len());
             self.real(40, CHAIN.iter().map(|length| length.abs()).sum());
+
             for length in CHAIN {
                 self.real(49, length);
             }
         }
+
         self.pair(0, "ENDTAB");
     }
 
@@ -215,16 +227,19 @@ impl Writer {
                 self.entity("POINT", layer);
                 self.location(10, *position);
             }
+
             Shape::Line(start, end) => {
                 self.entity("LINE", layer);
                 self.location(10, *start);
                 self.location(11, *end);
             }
+
             Shape::Circle { center, radius } => {
                 self.entity("CIRCLE", layer);
                 self.location(10, *center);
                 self.real(40, *radius);
             }
+
             Shape::Arc {
                 center,
                 radius,
@@ -237,6 +252,7 @@ impl Writer {
                 self.real(50, start.to_degrees().rem_euclid(360.0));
                 self.real(51, end.to_degrees().rem_euclid(360.0));
             }
+
             Shape::Ellipse(ellipse) => self.ellipse(layer, ellipse),
             Shape::Spline(spline) => self.spline(layer, spline),
             Shape::Polyline(points) => self.polyline(layer, points),
@@ -251,6 +267,7 @@ impl Writer {
         self.real(40, text.height);
         self.pair(1, escaped(&text.content));
         self.real(50, text.upright_angle().to_degrees());
+
         if text.anchor == Anchor::Middle {
             self.pair(72, CENTRED);
             self.location(11, text.at);
@@ -261,6 +278,7 @@ impl Writer {
     fn blocks(&mut self, dimensions: &[&Dimension]) {
         self.pair(0, "SECTION");
         self.pair(2, "BLOCKS");
+
         for (index, dimension) in dimensions.iter().enumerate() {
             let name = block_name(index + 1);
 
@@ -270,16 +288,21 @@ impl Writer {
             self.pair(70, ANONYMOUS_BLOCK);
             self.location(10, Point2::ZERO);
             self.pair(3, &name);
+
             for mark in &dimension.marks {
                 self.shape(Layer::Sketch, mark);
             }
+
             self.label(Layer::Sketch, &dimension.text);
+
             for more in &dimension.more {
                 self.label(Layer::Sketch, more);
             }
+
             self.pair(0, "ENDBLK");
             self.pair(8, Layer::Sketch.name());
         }
+
         self.pair(0, "ENDSEC");
     }
 
@@ -322,6 +345,7 @@ impl Writer {
                 self.real(50, angle.to_degrees());
                 self.pair(100, "AcDbRotatedDimension");
             }
+
             Measure::Angular {
                 vertex,
                 first,
@@ -333,11 +357,13 @@ impl Writer {
                 self.location(14, second);
                 self.location(15, vertex);
             }
+
             Measure::Radius { on_curve, .. } => {
                 self.pair(100, "AcDbRadialDimension");
                 self.location(15, on_curve);
                 self.real(40, 0.0);
             }
+
             Measure::Diameter { near, .. } => {
                 self.pair(100, "AcDbDiametricDimension");
                 self.location(15, near);
@@ -373,12 +399,15 @@ impl Writer {
         self.pair(72, spline.knots.len());
         self.pair(73, spline.control_points.len());
         self.pair(74, 0);
+
         for knot in &spline.knots {
             self.real(40, *knot);
         }
+
         for weight in spline.weights.iter().flatten() {
             self.real(41, *weight);
         }
+
         for point in &spline.control_points {
             self.location(10, *point);
         }
@@ -388,6 +417,7 @@ impl Writer {
         self.entity("LWPOLYLINE", layer);
         self.pair(90, points.len());
         self.pair(70, OPEN_POLYLINE);
+
         for point in points {
             self.real(10, point.x);
             self.real(20, point.y);
@@ -414,9 +444,11 @@ fn escaped(content: &str) -> String {
             DEGREE_SIGN => escaped.push_str("%%d"),
             character if character.is_control() => escaped.push(' '),
             character if character.is_ascii() => escaped.push(character),
+
             character if u32::from(character) <= LARGEST_ESCAPED => {
                 let _ = write!(escaped, "\\U+{:04X}", u32::from(character));
             }
+
             _ => escaped.push('?'),
         }
     }

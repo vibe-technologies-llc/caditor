@@ -52,23 +52,29 @@ impl Acquired {
     ) {
         match target {
             Target::Pending(_) | Target::Body(_) | Target::BodyMidway(..) => {}
+
             Target::Point(point) => {
                 self.anchor(target, at);
+
                 for line in EndingAt::lines(index, sketch, point).ids(sketch) {
                     self.line(line);
                 }
             }
+
             Target::Quadrant { centre, .. } | Target::AxisEnd { centre, .. } => {
                 self.point(centre);
                 self.anchor(target, at);
             }
+
             Target::Midpoint(curve) => {
                 self.centre_of(sketch, curve);
                 self.anchor(target, at);
             }
+
             Target::Intersection(..) | Target::Centre { .. } | Target::Centroid(_) => {
                 self.anchor(target, at);
             }
+
             Target::Curve(curve) | Target::Extension(curve) | Target::Tangent(curve) => {
                 self.centre_of(sketch, curve);
             }
@@ -79,6 +85,7 @@ impl Acquired {
         if let Some(centre) = bodies.centre_of(target).filter(|centre| *centre != target) {
             self.anchor(Target::Body(centre), Point2::ZERO);
         }
+
         if target.part.is_point_like() {
             self.anchor(Target::Body(target), at);
         }
@@ -212,6 +219,7 @@ impl Track {
         match self.axis {
             Axis::Level => Point2::new(at.x, self.from.y),
             Axis::Upright => Point2::new(self.from.x, at.y),
+
             Axis::Slanted { along, .. } => {
                 let fraction = (at - self.from).dot(along) / along.length_squared();
                 self.from + along * fraction
@@ -261,6 +269,7 @@ impl Track {
                     sketch.entity_label(line)
                 )
             }
+
             (Target::Body(body), axis) => format!(
                 "{} {}",
                 axis.words(sketch),
@@ -352,12 +361,15 @@ impl Tracks {
     fn position(self, at: Point2) -> Option<Point2> {
         match (self.level, self.upright, self.slanted) {
             (Some(level), Some(upright), _) => Some(Point2::new(upright.from.x, level.from.y)),
+
             (Some(track), None, Some(slanted)) | (None, Some(track), Some(slanted)) => {
                 Some(track.meeting(slanted).unwrap_or_else(|| track.project(at)))
             }
+
             (Some(track), None, None) | (None, Some(track), None) | (None, None, Some(track)) => {
                 Some(track.project(at))
             }
+
             (None, None, None) => None,
         }
     }
@@ -404,6 +416,7 @@ pub fn nearby(
                 .chain(bisector(sketch, anchor.target))
                 .map(|axis| (2, axis)),
         );
+
         for (slot, axis) in axes {
             let track = Track {
                 anchor: anchor.target,
@@ -417,6 +430,7 @@ pub fn nearby(
             let Some(kept) = best.get_mut(slot) else {
                 continue;
             };
+
             if offset <= TRACK_TOLERANCE
                 && kept.is_none_or(|kept| prefers(sketch, (offset, track), kept))
             {
@@ -520,9 +534,11 @@ fn anchor_words(sketch: &Sketch, anchor: Target) -> String {
             "the far end of the major axis of {}",
             sketch.entity_label(curve)
         ),
+
         Target::AxisEnd { curve, .. } => {
             format!("an end of the minor axis of {}", sketch.entity_label(curve))
         }
+
         Target::Intersection(first, second) => format!(
             "the crossing of {} and {}",
             sketch.entity_label(first),
@@ -549,6 +565,7 @@ impl ShownOutlines {
         let wanted: Vec<EntityId> = targets.into_iter().filter_map(outline_of).collect();
 
         self.0.retain(|(outline, _)| wanted.contains(outline));
+
         for outline in wanted {
             if !self.0.iter().any(|(kept, _)| *kept == outline) {
                 let pieces =
@@ -579,7 +596,9 @@ impl ShownOutlines {
                 self.add_pieces(outline, shown);
                 shown.extend([first, second]);
             }
+
             Target::Centroid(outline) => self.add_pieces(outline, shown),
+
             Target::Pending(_)
             | Target::Point(_)
             | Target::Curve(_)
@@ -650,6 +669,7 @@ impl Landing {
             (Target::Body(body), Some(bodies)) => {
                 bodies.label(body).unwrap_or_else(|| target.label(sketch))
             }
+
             (Target::BodyMidway(first, second), Some(bodies)) => bodies
                 .midway_label((first, second))
                 .unwrap_or_else(|| target.label(sketch)),
@@ -910,6 +930,7 @@ pub fn on_curve(
                     Target::Body(body) => {
                         bodies?.crossing_along(body, track.from, along, pointer.sketch)?
                     }
+
                     target => {
                         snap::crossing_along(sketch, target, track.from, along, pointer.sketch)?
                     }
@@ -983,6 +1004,7 @@ mod tests {
         for point in &points {
             acquired.note((&sketch, None), Target::Point(*point), Point2::ZERO);
         }
+
         acquired.note((&sketch, None), Target::Point(points[3]), Point2::ZERO);
 
         assert_eq!(acquired.targets().len(), MAX_ACQUIRED_POINTS);

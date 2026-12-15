@@ -95,6 +95,7 @@ fn write_document(text: &mut String, figure: &Figure, page: Page) -> std::fmt::R
         r##"<g fill="none" stroke="#000000" stroke-width="{}" stroke-linecap="round" stroke-linejoin="round">"##,
         Real(STROKE_WIDTH)
     )?;
+
     for layer in figure.layers() {
         let grouped = layer != Layer::Sketch;
 
@@ -107,9 +108,11 @@ fn write_document(text: &mut String, figure: &Figure, page: Page) -> std::fmt::R
                 Real(DASH),
                 Real(GAP)
             )?,
+
             Layer::Outline | Layer::Holes | Layer::Dimensions | Layer::Labels => {
                 writeln!(text, r#"<g id="{}">"#, layer.name())?;
             }
+
             Layer::Visible => writeln!(
                 text,
                 r#"<g id="{}" stroke-width="{}">"#,
@@ -153,10 +156,12 @@ fn write_document(text: &mut String, figure: &Figure, page: Page) -> std::fmt::R
         for (_, shape) in figure.shapes.iter().filter(|(on, _)| *on == layer) {
             write_shape(text, shape, font_scale)?;
         }
+
         if grouped {
             writeln!(text, "</g>")?;
         }
     }
+
     writeln!(text, "</g>")?;
     writeln!(text, "</svg>")
 }
@@ -185,6 +190,7 @@ fn write_shape(text: &mut String, shape: &Shape, font_scale: f64) -> std::fmt::R
             Real(-center.y),
             Real(*radius)
         ),
+
         Shape::Arc {
             center,
             radius,
@@ -205,15 +211,19 @@ fn write_shape(text: &mut String, shape: &Shape, font_scale: f64) -> std::fmt::R
                 Real(-to.y)
             )
         }
+
         Shape::Ellipse(ellipse) => write_ellipse(text, ellipse),
         Shape::Spline(spline) => write_polyline(text, &spline.polyline),
         Shape::Polyline(points) => write_polyline(text, points),
         Shape::Text(label) => write_text(text, label, font_scale),
+
         Shape::Dimension(dimension) => {
             for mark in &dimension.marks {
                 write_shape(text, mark, font_scale)?;
             }
+
             write_text(text, &dimension.text, font_scale)?;
+
             for more in &dimension.more {
                 write_text(text, more, font_scale)?;
             }
@@ -236,6 +246,7 @@ fn write_text(text: &mut String, label: &Text, font_scale: f64) -> std::fmt::Res
         x = Real(label.at.x),
         y = Real(-label.at.y),
     )?;
+
     if rotation.abs() > 0.0 {
         write!(
             text,
@@ -245,7 +256,9 @@ fn write_text(text: &mut String, label: &Text, font_scale: f64) -> std::fmt::Res
             Real(-label.at.y)
         )?;
     }
+
     write!(text, ">")?;
+
     for character in label.content.chars() {
         match character {
             '&' => text.push_str("&amp;"),
@@ -276,6 +289,7 @@ fn write_ellipse(text: &mut String, ellipse: &Ellipse) -> std::fmt::Result {
     let from = ellipse.point_at(start);
 
     write!(text, r#"<path d="M {} {}"#, Real(from.x), Real(-from.y))?;
+
     for (piece_start, piece_end) in pieces {
         let to = ellipse.point_at(*piece_end);
 
@@ -295,6 +309,7 @@ fn write_ellipse(text: &mut String, ellipse: &Ellipse) -> std::fmt::Result {
 
 fn write_polyline(text: &mut String, points: &[Point2]) -> std::fmt::Result {
     write!(text, r#"<polyline points=""#)?;
+
     for (index, point) in points.iter().enumerate() {
         let separator = if index == 0 { "" } else { " " };
 

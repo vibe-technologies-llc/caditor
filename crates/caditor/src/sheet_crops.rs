@@ -118,6 +118,7 @@ impl CropLimit {
             Self::Smallest => {
                 format!("The crop's sides stay at least {MIN_CROP_SIZE} mm apart in the view")
             }
+
             Self::Farthest => format!(
                 "The crop reaches no farther than {MAX_DETAIL_EXTENT} mm from the view's origin"
             ),
@@ -171,10 +172,12 @@ fn held_side(wanted: f64, nearest: f64, farthest: f64) -> (f64, Option<CropLimit
 fn moved_span(low: f64, high: f64, end: Option<End>, by: f64) -> (f64, f64, Option<CropLimit>) {
     match end {
         None => (low, high, None),
+
         Some(End::Low) => {
             let (low, limit) = held_side(low + by, apart_below(high), -MAX_DETAIL_EXTENT);
             (low, high, limit)
         }
+
         Some(End::High) => {
             let (high, limit) = held_side(high + by, apart_above(low), MAX_DETAIL_EXTENT);
             (low, high, limit)

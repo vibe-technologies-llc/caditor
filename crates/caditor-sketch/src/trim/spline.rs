@@ -220,6 +220,7 @@ impl Knotted {
 
         for level in 1..=degree {
             let argument = *arguments.get(level - 1)?;
+
             for local in (level..=degree).rev() {
                 let index = first + local;
                 let low = *self.knots.get(index)?;
@@ -253,6 +254,7 @@ impl Knotted {
                 if index < first {
                     return self.points.get(index).copied();
                 }
+
                 if index > span {
                     return self.points.get(index.checked_sub(1)?).copied();
                 }
@@ -436,12 +438,15 @@ impl Part {
             return (SplineKind::rho_is_valid(rho) && conic_weight(rho).is_some())
                 .then_some(SplineKind::Conic { rho });
         }
+
         if count == self.degree + 1 && self.degree == MAX_SPLINE_DEGREE.min(count - 1) {
             return Some(SplineKind::OPEN);
         }
+
         if self.degree != MAX_SPLINE_DEGREE {
             return self.graded_kind();
         }
+
         if count < MIN_PIECE_POINTS {
             return None;
         }
@@ -530,6 +535,7 @@ impl Reshape {
         } else {
             self.slots.first_mut()
         };
+
         if let Some(end) = end {
             *end = slot;
         }
@@ -616,11 +622,13 @@ impl Sketch {
                 Knotted::periodic(&positions, degree, spans, CLOSED_TURNS)?,
                 None,
             ),
+
             SplineKind::Control { closed: false } => {
                 let spline = BSpline::clamped(positions)?;
                 let spans = count.saturating_sub(spline.degree()).max(1);
                 (Knotted::of(&spline), Some(1.0 / spans as f64))
             }
+
             SplineKind::Piece { lead, trail } => {
                 let spans = lead + count.checked_sub(MIN_PIECE_POINTS)? as f64 + trail;
                 (
@@ -628,6 +636,7 @@ impl Sketch {
                     Some(1.0 / spans),
                 )
             }
+
             SplineKind::Fit { closed: true, .. } => (
                 Knotted::unrolled(&self.closed_fit_periodic(curve)?, CLOSED_TURNS)?,
                 None,
@@ -693,6 +702,7 @@ impl Sketch {
         if !closed && kept.from <= 0.0 {
             reshape.set_end(false, Slot::Kept(*source.points.first()?));
         }
+
         if !closed && kept.to >= 1.0 {
             reshape.set_end(true, Slot::Kept(*source.points.last()?));
         }
@@ -733,6 +743,7 @@ impl Sketch {
                 Some(Constraint::SplineHandle { line, .. }) => {
                     Some((*line, self.handle_anchor(curve, *line)?))
                 }
+
                 _ => None,
             })
             .collect();
@@ -770,6 +781,7 @@ impl Sketch {
             if inside && held {
                 holds.push(Hold::On(*point));
             }
+
             holds.extend(lines.into_iter().map(Hold::Tangent));
         }
         Some(holds)
@@ -865,8 +877,10 @@ impl Sketch {
                 self.drop_released(&points, &held)?;
                 Ok(Trimmed::Opened)
             }
+
             (None, Some(cut)) => self.shorten_spline(curve, &points, cut, false),
             (Some(cut), None) => self.shorten_spline(curve, &points, cut, true),
+
             (Some(first), Some(second)) => {
                 let near = Stretch {
                     from: 0.0,
@@ -894,6 +908,7 @@ impl Sketch {
                 self.drop_released(&points, &held)?;
                 Ok(Trimmed::Split { piece: split })
             }
+
             (None, None) => {
                 self.delete_curve(curve)?;
                 Ok(Trimmed::Deleted)
@@ -1077,10 +1092,12 @@ impl Sketch {
         for slot in slots {
             let point = match *slot {
                 Slot::Kept(point) if !placed.contains(&point) => point,
+
                 Slot::Kept(point) => {
                     let position = self.point(point).unwrap_or(Point2::ZERO);
                     self.try_add_point(position)?
                 }
+
                 Slot::At(position) => self.try_add_point(position)?,
             };
 
@@ -1166,11 +1183,13 @@ impl Sketch {
             if !seen.insert(*point) || !loose.contains(point) || self.entity(*point).is_none() {
                 continue;
             }
+
             for id in constraints_on.get(point).into_iter().flatten() {
                 if self.constraint(*id).is_some() {
                     self.remove_constraint(*id)?;
                 }
             }
+
             self.remove_unused_entity(*point)?;
         }
         Ok(())
@@ -1240,6 +1259,7 @@ impl Sketch {
                 Constraint::Distance { from, to, .. } => self
                     .measured_on_spline(curve, &spline, other(from, to))
                     .map_or(Fate::Kept, fate_at),
+
                 Constraint::Tangent(a, b)
                 | Constraint::Curvature(a, b)
                 | Constraint::Angle { from: a, to: b, .. } => {
@@ -1258,9 +1278,11 @@ impl Sketch {
                                 Fate::Dropped
                             }
                         }
+
                         None => Fate::Kept,
                     }
                 }
+
                 Constraint::SplineHandle { line, .. } => self
                     .handle_anchor(curve, line)
                     .and_then(|anchor| self.point(anchor))
@@ -1363,6 +1385,7 @@ impl SplineSource {
             } else {
                 slots.insert(1.min(slots.len()), inner);
             }
+
             return Some(Reshape::unheld(self.kind.clone(), slots));
         }
 
@@ -1431,6 +1454,7 @@ impl Sketch {
                     });
                 match onward {
                     Some(point) => previous = point,
+
                     None => {
                         limit = reached + step * (index - 1) as f64;
                         last = true;
@@ -1438,6 +1462,7 @@ impl Sketch {
                     }
                 }
             }
+
             if limit > reached {
                 let window = window_of(reached, limit)?;
                 let nearest = self
@@ -1455,6 +1480,7 @@ impl Sketch {
                         (reached + (limit - reached) * share, point, target)
                     })
                     .min_by(|a, b| a.0.total_cmp(&b.0));
+
                 if let Some((along, to, target)) = nearest {
                     let shape = source.extended(at_end, beyond(along), end, from)?;
                     let continuation = window_of(0.0, along)?;
@@ -1469,9 +1495,11 @@ impl Sketch {
                     ));
                 }
             }
+
             if last {
                 return None;
             }
+
             reached = limit;
         }
         None
@@ -1499,6 +1527,7 @@ impl Sketch {
             .ok_or_else(no_piece)?;
 
         shape.set_end(at_end, Slot::Kept(shared));
+
         for id in self.constraints_using(replaced) {
             self.remove_constraint(id)?;
         }

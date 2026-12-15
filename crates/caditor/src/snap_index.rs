@@ -50,6 +50,7 @@ impl SnapIndex {
                 | Entity::EllipticalArc { .. } => {}
             }
         }
+
         for ends in [&mut line_ends, &mut arc_ends] {
             ends.sort_unstable();
             ends.dedup();
@@ -93,6 +94,7 @@ impl SnapIndex {
                 return None;
             }
         }
+
         entities.sort_unstable();
         entities.dedup();
         centres.sort_unstable();
@@ -293,15 +295,18 @@ pub fn reach_through_corners(
 fn entity_bounds(sketch: &Sketch, id: EntityId, entity: &Entity) -> Option<Bounds> {
     let (low, high) = match entity {
         Entity::Point(at) => (*at, *at),
+
         Entity::Line { .. } => {
             let (start, end) = sketch.line_endpoints(id)?;
             (start.min(end), start.max(end))
         }
+
         Entity::Circle { .. } | Entity::Arc { .. } => {
             let (centre, radius) = sketch.circle(id)?;
             let reach = Vector2::splat(radius.abs());
             (centre - reach, centre + reach)
         }
+
         Entity::Ellipse { .. } | Entity::EllipticalArc { .. } => {
             let ellipse = sketch.ellipse(id)?;
             let (along, across) = (ellipse.major, ellipse.axis().perp() * ellipse.minor_radius);
@@ -309,6 +314,7 @@ fn entity_bounds(sketch: &Sketch, id: EntityId, entity: &Entity) -> Option<Bound
             let reach = Vector2::new(along.x.hypot(across.x), along.y.hypot(across.y));
             (ellipse.center - reach, ellipse.center + reach)
         }
+
         Entity::Spline { .. } => {
             let spline = sketch.spline(id)?;
 
@@ -402,6 +408,7 @@ impl Cells {
                 cells.wide.push(item);
                 continue;
             };
+
             for cell in cells.cells_in(columns, rows) {
                 if let Some(count) = counts.get_mut(cell + 1) {
                     *count += 1;
@@ -423,6 +430,7 @@ impl Cells {
             let Some((columns, rows)) = place else {
                 continue;
             };
+
             for cell in cells.cells_in(columns, rows) {
                 if let Some(next) = filled.get_mut(cell)
                     && let Some(slot) = members.get_mut(*next)
@@ -432,6 +440,7 @@ impl Cells {
                 }
             }
         }
+
         cells.starts = counts;
         cells.members = members;
         cells
@@ -483,6 +492,7 @@ impl Cells {
         {
             return None;
         }
+
         for cell in self.cells_in(&columns, &rows) {
             let members = self
                 .starts
@@ -573,11 +583,13 @@ pub mod tests {
 
             sketch.add_line(from, from + random.point(-12.0, 12.0));
         }
+
         for _ in 0..25 {
             let centre = random.point(0.0, 100.0);
 
             sketch.add_circle(centre, random.next(0.5, 9.0));
         }
+
         for _ in 0..25 {
             let centre = random.point(0.0, 100.0);
             let radius = random.next(1.0, 9.0);
@@ -589,6 +601,7 @@ pub mod tests {
                 centre + Vector2::from_angle(end) * radius,
             );
         }
+
         for index in 0..8 {
             let from = random.point(0.0, 90.0);
             let points: Vec<Point2> = (0..5)
@@ -605,6 +618,7 @@ pub mod tests {
 
             sketch.add_spline_of(&points, kind);
         }
+
         for index in 0..16 {
             let centre = random.point(0.0, 100.0);
             let major =
@@ -619,9 +633,11 @@ pub mod tests {
                 sketch.add_elliptical_arc(centre, major, minor, centre + start, centre + end);
             }
         }
+
         for _ in 0..40 {
             sketch.add_point(random.point(-5.0, 105.0));
         }
+
         for _ in 0..8 {
             let corner = random.point(0.0, 90.0);
             let (width, height) = (random.next(2.0, 30.0), random.next(2.0, 30.0));
@@ -637,6 +653,7 @@ pub mod tests {
                 sketch.add_line(*from, *to);
             }
         }
+
         for _ in 0..4 {
             let corners = [
                 random.point(0.0, 100.0),
@@ -648,6 +665,7 @@ pub mod tests {
                 sketch.add_line(*from, *to);
             }
         }
+
         sketch.add_line(Point2::new(-40.0, -30.0), Point2::new(140.0, 130.0));
         sketch.add_circle(Point2::new(50.0, 50.0), 70.0);
         sketch
@@ -757,6 +775,7 @@ pub mod tests {
                 resolve_inferring(sketch, screen, pointer, lookup(indexed, accept)),
                 resolve_inferring(sketch, screen, pointer, lookup(None, accept)),
             );
+
             for grid in [None, Some(5.0)] {
                 assert_eq!(
                     held(sketch, screen, pointer, lookup(indexed, accept), grid),
@@ -867,12 +886,14 @@ pub mod tests {
         let mut far = Sketch::new(Plane::XY);
 
         lone.add_point(Point2::new(3.0, 4.0));
+
         for step in 0..30 {
             let y = f64::from(step) * 2.5;
 
             upright.add_point(Point2::new(10.0, y));
             upright.add_line(Point2::new(10.0, y), Point2::new(10.0, y + 1.0));
         }
+
         far.add_line(Point2::new(0.0, 0.0), Point2::new(5.0, 5.0));
         far.add_point(Point2::new(4.0e5, -3.0e5));
         far.add_circle(Point2::new(20.0, 20.0), 1.0e5);
@@ -1111,6 +1132,7 @@ pub mod tests {
                 Entity::Point(at) if at.distance(Point2::new(300.0, 200.0)) < 60.0 => {
                     Some((id, *at))
                 }
+
                 _ => None,
             })
             .step_by(7)

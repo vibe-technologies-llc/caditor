@@ -83,6 +83,7 @@ fn values(model: &Model, feature: FeatureId, image: &ReferenceImage) -> Option<V
     let size = evaluate(image.size.expression(), Dimension::LENGTH)?;
     let width = match &image.size {
         ImageSize::Width(_) => size,
+
         ImageSize::Calibrated(calibration) => {
             let gap = calibration.spot_gap(image.picture.size().aspect());
             (gap > LEAST_SPOT_GAP).then(|| size / gap)?
@@ -118,6 +119,7 @@ fn held_position(model: &Model, feature: FeatureId, image: &ReferenceImage, inde
         (Some(caption), Some(expression)) => {
             Held::of(model.document(), feature, caption, expression)
         }
+
         _ => Held::Typed,
     }
 }
@@ -250,6 +252,7 @@ impl ImageHandles {
                 Dimension::ANGLE,
                 vec![Rule::Any],
             ),
+
             ImageGrip::Scale => {
                 let caption = if self.calibrated {
                     image_panel::DISTANCE
@@ -307,6 +310,7 @@ impl ImageHandles {
                 draw_square(batch, &corners, colour(grip));
             }
         }
+
         if self.turns() {
             let turning = colour(ImageGrip::Turn);
 
@@ -390,6 +394,7 @@ impl ImageDrag {
                 self.slide.follow(ray, free, snap);
                 self.now.at = self.slide.at();
             }
+
             ImageGrip::Turn => self.follow_turn(ray, free, snap),
             ImageGrip::Scale => self.follow_scale(ray, free, snap),
         }
@@ -459,10 +464,12 @@ impl ImageDrag {
                     (self.from.at.x, self.now.at.x),
                     (self.from.at.y, self.now.at.y),
                 ];
+
                 for (index, (from, to)) in positions.into_iter().enumerate() {
                     if from == to {
                         continue;
                     }
+
                     if let Some(slot) = moved.at.get_mut(index) {
                         held_position(model, feature, &self.start, index).set(
                             slot,
@@ -472,6 +479,7 @@ impl ImageDrag {
                     }
                 }
             }
+
             ImageGrip::Turn => held_turn(model, feature, &self.start).set(
                 &mut moved.turn,
                 model.units().angle.measured(self.now.turn),
@@ -505,6 +513,7 @@ impl ImageDrag {
                     None => shown,
                 }
             }
+
             ImageGrip::Turn => format!(
                 "{} {}",
                 image_panel::ANGLE,
@@ -541,6 +550,7 @@ pub fn typed(
                 }
             }
         }
+
         ImageGrip::Turn => held_turn(model, feature, image).set(
             &mut moved.turn,
             values.first()?.clone(),

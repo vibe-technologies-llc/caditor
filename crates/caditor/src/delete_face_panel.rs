@@ -93,6 +93,7 @@ fn faces_row(ui: &mut Ui, row: &FacesRow<'_>, cache: &mut RowCache, actions: &mu
         } else {
             ui.label(&listed.summary);
         }
+
         for (index, text) in listed.rows.iter().enumerate() {
             let text = widgets::muted(text, ui);
             let row = widgets::removable_row_hovered(ui, text, "Keep this face");
@@ -108,6 +109,7 @@ fn faces_row(ui: &mut Ui, row: &FacesRow<'_>, cache: &mut RowCache, actions: &mu
                     })
                     .unwrap_or_default();
             }
+
             if row.removed {
                 actions.push(leave_out(model, feature, deletion, index));
             }
@@ -126,15 +128,19 @@ fn faces_row(ui: &mut Ui, row: &FacesRow<'_>, cache: &mut RowCache, actions: &mu
                 {
                     actions.push(Action::Apply(transaction));
                 }
+
                 actions.push(Action::Editing(EditingCommand::OpenSolid(id)));
             }
+
             Some(ListChoosing::Stop) => actions.push(Action::Editing(EditingCommand::CloseSolid)),
             None => {}
         }
     });
+
     if !previewed.is_empty() {
         cache.preview(previewed);
     }
+
     ui.end_row();
 }
 

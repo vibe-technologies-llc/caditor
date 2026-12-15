@@ -139,12 +139,15 @@ impl PickList {
                                 response.request_focus();
                                 focused = Some(0);
                             }
+
                             if response.hovered() {
                                 pointed = Some(index);
                             }
+
                             if response.has_focus() {
                                 focused = Some(index);
                             }
+
                             if response.clicked() {
                                 chosen = Some(row.pickable);
                             }
@@ -163,6 +166,7 @@ impl PickList {
         self.focus_first = false;
         self.pointed = pointed;
         self.focused = focused;
+
         if let Some(pickable) = chosen {
             return Outcome::Chosen { pickable, toggle };
         }

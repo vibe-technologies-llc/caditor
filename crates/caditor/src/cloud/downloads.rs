@@ -129,6 +129,7 @@ pub fn prune(dir: &Path, keep: usize) -> io::Result<()> {
     let mut designs = design_folders(dir)?;
 
     designs.sort_by_key(|design| std::cmp::Reverse(design.modified));
+
     for stale in designs.into_iter().skip(keep) {
         fs::remove_dir_all(&stale.path)?;
     }
@@ -353,6 +354,7 @@ mod tests {
         ] {
             assert_eq!(stem(device), format!("_{}", device.trim_end()), "{device}");
         }
+
         for fine in ["CONSOLE", "COM0", "COM10", "LPT", "NULL", "my CON"] {
             assert_eq!(stem(fine), fine, "{fine}");
         }

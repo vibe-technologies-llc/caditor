@@ -65,6 +65,7 @@ impl Sketch {
             Some(Entity::Line { start, end }) if *start != point && *end != point => self
                 .line_endpoints(curve)
                 .is_some_and(|(start, end)| beyond_segment(at, start, end)),
+
             Some(Entity::Arc { start, end, .. }) if *start != point && *end != point => {
                 self.arc(curve).is_some_and(|arc| {
                     let past_start =
@@ -74,6 +75,7 @@ impl Sketch {
                     outside > 0.0 && outside.min(back_to_start) * arc.radius > BEYOND_TOLERANCE
                 })
             }
+
             Some(Entity::EllipticalArc { start, end, .. }) if *start != point && *end != point => {
                 self.ellipse(curve).is_some_and(|ellipse| {
                     let past_start = (ellipse.parameter_of(at) - ellipse.start).rem_euclid(TAU);
@@ -83,6 +85,7 @@ impl Sketch {
                     outside > 0.0 && outside.min(back_to_start) * reach > BEYOND_TOLERANCE
                 })
             }
+
             _ => false,
         }
     }

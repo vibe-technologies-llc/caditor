@@ -75,6 +75,7 @@ fn as_received(error: ToolError, feature: &str) -> ToolError {
             }
             .into()
         }
+
         ToolError::Place(PlaceError::NoEdge { body, edge }) => FeatureEditError::NoEdgeBefore {
             feature: feature.to_owned(),
             body,
@@ -166,35 +167,45 @@ fn rebuilt(
         FeatureKind::Solid(SolidFeature::Extrude(base)) => {
             solids::extrude_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Solid(SolidFeature::Revolve(base)) => {
             features::revolve_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Solid(SolidFeature::Sweep(base)) => {
             sweeps::sweep_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Hole(base) => {
             solids::drill_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Blend(base) => match base.kind {
             BlendKind::Fillet => {
                 features::fillet_built(session, work, decoded(tool, values)?, Some(base))?
             }
+
             BlendKind::Chamfer => {
                 features::chamfer_built(session, work, decoded(tool, values)?, Some(base))?
             }
         },
+
         FeatureKind::Shell(base) => {
             features::shell_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::OffsetFace(base) => {
             features::offset_face_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Primitive(base) => {
             features::primitive_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Mirror(base) => {
             features::mirror_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Pattern(base) => match base.kind {
             PatternKind::Circular(_) => features::circular_pattern_built(
                 session,
@@ -202,12 +213,15 @@ fn rebuilt(
                 decoded(tool, values)?,
                 Some(&**base),
             )?,
+
             PatternKind::Curve(_) => {
                 curves::curve_pattern_built(session, work, decoded(tool, values)?, Some(&**base))?
             }
+
             PatternKind::Points(_) => {
                 curves::point_pattern_built(session, work, decoded(tool, values)?, Some(&**base))?
             }
+
             PatternKind::Linear { .. } => features::linear_pattern_built(
                 session,
                 work,
@@ -215,69 +229,91 @@ fn rebuilt(
                 Some(&**base),
             )?,
         },
+
         FeatureKind::Combine(base) => {
             features::combine_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Move(base) => {
             features::move_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Datum(base @ (Datum::Plane(_) | Datum::PlaneThrough(_))) => {
             datums::datum_plane_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Datum(Datum::Axis(base)) => {
             datums::datum_axis_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Datum(base @ (Datum::Point(_) | Datum::PointBy(_))) => {
             datums::datum_point_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Datum(Datum::Frame(base)) => {
             datums::coordinate_system_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Mate(base) => {
             mates::mate_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Helix(base) => {
             curves::helix_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Pipe(base) => {
             sweeps::pipe_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Loft(base) => {
             sweeps::loft_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Coil(base) => {
             sweeps::coil_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Rib(base) => {
             sweeps::rib_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Thread(base) => {
             sweeps::thread_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::SplitFace(base) => {
             reshaping::split_face_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Emboss(base) => {
             reshaping::emboss_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::DeleteFace(base) => {
             reshaping::delete_face_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::MoveFace(base) => {
             reshaping::move_face_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Draft(base) => {
             reshaping::draft_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::ReplaceFace(base) => {
             reshaping::replace_face_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Split(base) => {
             reshaping::split_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Scale(base) => {
             reshaping::scale_built(session, work, decoded(tool, values)?, Some(base))?
         }
+
         FeatureKind::Sketch(_)
         | FeatureKind::Import(_)
         | FeatureKind::Remove(_)
@@ -318,6 +354,7 @@ fn edit_transaction(
         FeatureKind::Scale(scale) => scale_tools::edit(document, feature, scale),
         FeatureKind::Mate(mate) => mate_tools::edit(document, feature, mate),
         FeatureKind::Helix(helix) => helix_tools::edit(document, feature, helix),
+
         other => {
             let name = &document.feature(feature)?.name;
             Some(Transaction::single(
@@ -352,6 +389,7 @@ pub fn edit(session: &mut Session, work: &Work<'_>, asked: Editing) -> Result<An
         }
         .into());
     }
+
     session.evaluate(work)?;
 
     let rebuilding = |session: &mut Session| rebuilt(session, work, (tool, &kind), &asked.values);

@@ -239,17 +239,21 @@ fn walk_tab_order(harness: &mut Harness) -> (usize, Vec<String>) {
         if seen.contains(&id) {
             return (seen.len(), problems);
         }
+
         seen.push(id);
         match rect {
             Some(rect) if !screen.intersects(rect) => {
                 problems.push(format!("focus left the screen at {rect:?}"));
             }
+
             Some(rect) if rect.width() < 1.0 || rect.height() < 1.0 => {
                 problems.push(format!("focus on an empty target at {rect:?}"));
             }
+
             _ => {}
         }
     }
+
     problems.push(format!(
         "tab did not come round within {MOST_TAB_STOPS} stops"
     ));
@@ -310,6 +314,7 @@ fn the_crop_handles_of_a_picked_view_are_named_and_24_points_either_way() {
     for handle in &handles {
         assert!(!is_undersized(handle.rect), "{handle:#?}");
     }
+
     for scale in [1.0, 2.0] {
         harness.perform(Action::Preferences(PreferencesCommand::Change(
             PreferenceChange::Scale(scale),
@@ -347,9 +352,11 @@ fn opened_by(command: Command) -> Harness {
 
     harness.context.enable_accesskit();
     harness.workspace.queue_command(command);
+
     for _ in 0..SETTLE_FRAMES {
         harness.frame();
     }
+
     harness.settle();
     harness
 }
@@ -369,6 +376,7 @@ fn every_window_is_named_and_sized(share: usize) {
                 undersized_with_others_near(&harness),
             )
         }));
+
         if let Ok((count, unnamed, small)) = outcome {
             checked += count;
 

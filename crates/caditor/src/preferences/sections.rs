@@ -81,9 +81,11 @@ impl Section {
             | Self::InTheView
             | Self::RenderedView => PreferencesTab::Appearance,
             Self::NavigationView | Self::Input | Self::Movement => PreferencesTab::Navigation,
+
             Self::SketchEditing | Self::SketchInference | Self::SketchStart => {
                 PreferencesTab::Sketching
             }
+
             Self::GraphicsDisplay | Self::GraphicsQuality | Self::GraphicsAdapter => {
                 PreferencesTab::Graphics
             }
@@ -416,9 +418,11 @@ impl Section {
                             card shown on empty models and Home shown when caditor starts"
                 .to_owned(),
             Self::NewModels => "new models starting empty".to_owned(),
+
             Self::FeatureTree => {
                 "double-click editing a feature and one body made of separate pieces".to_owned()
             }
+
             Self::VersionHistory => "the standard version history".to_owned(),
             Self::Exports => "export choices remembered between sessions and the slicer program \
                               found automatically"
@@ -436,19 +440,24 @@ impl Section {
             Self::InTheView => "standard edges with outlines, the view cube shown at its standard \
                                 size at the top right and principal planes shown only when needed"
                 .to_owned(),
+
             Self::RenderedView => {
                 "the rendered view's first lighting and no sky picture".to_owned()
             }
+
             Self::NavigationView => {
                 "perspective with the standard field of view and view changes".to_owned()
             }
+
             Self::Input => "the caditor input mode".to_owned(),
             Self::Movement => "normal orbit and zoom speeds, zooming and orbiting about the \
                                pointer, scrolling up to zoom in and orbiting not inverted"
                 .to_owned(),
+
             Self::SketchEditing => {
                 "looking at a sketch when it opens and Escape finishing it".to_owned()
             }
+
             Self::SketchInference => "every kind of constraint inferred while drawing".to_owned(),
             Self::SketchStart => "constraint glyphs, snapping, size rounding, typed dimensions \
                                   and auto-hiding crowded marks on, and grid snapping and model \
@@ -488,29 +497,38 @@ impl Section {
                 to.unit = from.unit;
                 to.angle = from.angle;
             }
+
             Self::Numbers => to.numbers = from.numbers,
+
             Self::Files => {
                 to.startup = from.startup;
                 to.recent_listed = from.recent_listed;
                 to.onboarding.start_card = from.onboarding.start_card;
                 to.onboarding.home = from.onboarding.home;
             }
+
             Self::NewModels => to.default_template.clone_from(&from.default_template),
+
             Self::FeatureTree => {
                 to.double_click = from.double_click;
                 to.new_bodies = from.new_bodies;
             }
+
             Self::VersionHistory => to.retention = from.retention,
+
             Self::Exports => {
                 to.slicer_program.clone_from(&from.slicer_program);
                 to.export_memory = from.export_memory;
+
                 if to.export_memory == ExportMemory::SessionOnly {
                     to.exports.clone_from(&from.exports);
                 }
             }
+
             Self::Cloud | Self::Keyboard | Self::Tips | Self::SavingOnWindows => {}
             Self::Assistant => to.assistant.clone_from(&from.assistant),
             Self::Theme => to.appearance.theme = from.appearance.theme.clone(),
+
             Self::Colours => {
                 to.appearance.accent = from.appearance.accent;
                 to.appearance.view = from.appearance.view;
@@ -519,23 +537,29 @@ impl Section {
                 to.appearance.high_contrast = from.appearance.high_contrast;
                 to.appearance.follows_system_contrast = from.appearance.follows_system_contrast;
             }
+
             Self::Interface => {
                 to.appearance.scale = from.appearance.scale;
                 to.title_bar = from.title_bar;
                 to.tooltip_delay = from.tooltip_delay;
                 to.notice_time = from.notice_time;
             }
+
             Self::InTheView => to.view_details = from.view_details,
+
             Self::RenderedView => {
                 to.lighting = from.lighting;
                 to.backdrop.clone_from(&from.backdrop);
             }
+
             Self::NavigationView => {
                 to.navigation.projection = from.navigation.projection;
                 to.navigation.field_of_view = from.navigation.field_of_view;
                 to.navigation.transitions = from.navigation.transitions;
             }
+
             Self::Input => to.navigation.input_mode = from.navigation.input_mode,
+
             Self::Movement => {
                 to.navigation.orbit_speed = from.navigation.orbit_speed;
                 to.navigation.zoom_speed = from.navigation.zoom_speed;
@@ -545,21 +569,26 @@ impl Section {
                 to.navigation.invert_orbit_x = from.navigation.invert_orbit_x;
                 to.navigation.invert_orbit_y = from.navigation.invert_orbit_y;
             }
+
             Self::SketchEditing => {
                 to.sketching.look_at_on_entering = from.sketching.look_at_on_entering;
                 to.sketching.escape_finishes = from.sketching.escape_finishes;
             }
+
             Self::SketchInference => to.sketching.inferred = from.sketching.inferred,
             Self::SketchStart => to.sketching.at_start = from.sketching.at_start,
+
             Self::GraphicsDisplay => {
                 to.graphics.vsync = from.graphics.vsync;
                 to.graphics.frame_limit = from.graphics.frame_limit;
             }
+
             Self::GraphicsQuality => {
                 to.graphics.msaa = from.graphics.msaa;
                 to.graphics.shading = from.graphics.shading;
                 to.graphics.curves = from.graphics.curves;
             }
+
             Self::GraphicsAdapter => to.graphics.adapter = from.graphics.adapter,
         }
     }
@@ -622,6 +651,7 @@ mod tests {
                     section.is_resettable(),
                     "{section:?}"
                 );
+
                 if let Some(named) = section.restored_words() {
                     assert!(words.contains(&named), "{tab:?} does not name {section:?}");
                 }

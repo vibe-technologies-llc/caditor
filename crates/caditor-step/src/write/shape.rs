@@ -190,11 +190,13 @@ impl<'a> Shapes<'a> {
                 let vector = self.data.add(format!("VECTOR('',{direction},1.)"));
                 self.data.add(format!("LINE('',{origin},{vector})"))
             }
+
             Curve::Circle(circle) => {
                 let frame = frame_placement(self.data, circle.frame());
                 let radius = self.data.real(circle.radius());
                 self.data.add(format!("CIRCLE('',{frame},{radius})"))
             }
+
             Curve::Ellipse(ellipse) => {
                 let frame = frame_placement(self.data, ellipse.frame());
                 let major = self.data.real(ellipse.major_radius());
@@ -202,13 +204,16 @@ impl<'a> Shapes<'a> {
                 self.data
                     .add(format!("ELLIPSE('',{frame},{major},{minor})"))
             }
+
             Curve::BSpline(spline) => self.spline(spline),
+
             Curve::Intersection(intersection) => {
                 let range = interval.unwrap_or_else(|| intersection.domain());
                 let trimmed = intersection.trimmed(range).ok_or(Unsupported::Geometry)?;
                 let spline = hermite_spline(&trimmed, ends).ok_or(Unsupported::Geometry)?;
                 self.spline(&spline)
             }
+
             _ => return Err(Unsupported::Geometry),
         })
     }
@@ -228,6 +233,7 @@ impl<'a> Shapes<'a> {
             None => self.data.add(format!(
                 "B_SPLINE_CURVE_WITH_KNOTS('',{degree},{points},.UNSPECIFIED.,.F.,.F.,{multiplicities},{knots},.UNSPECIFIED.)"
             )),
+
             Some(weights) => {
                 let weights = self.data.reals(weights.iter().copied());
                 self.data.add(format!(
@@ -257,6 +263,7 @@ impl<'a> Shapes<'a> {
                         .unwrap_or(1.0),
                 );
             }
+
             grid.push(list(row));
             weights.push(self.data.reals(row_weights));
         }
@@ -290,12 +297,14 @@ impl<'a> Shapes<'a> {
                 let frame = frame_placement(self.data, plane.frame());
                 self.data.add(format!("PLANE('',{frame})"))
             }
+
             Surface::Cylinder(cylinder) => {
                 let frame = frame_placement(self.data, cylinder.frame());
                 let radius = self.data.real(cylinder.radius());
                 self.data
                     .add(format!("CYLINDRICAL_SURFACE('',{frame},{radius})"))
             }
+
             Surface::Cone(cone) => {
                 let source = cone.frame();
                 let opening = cone.half_angle();
@@ -311,12 +320,14 @@ impl<'a> Shapes<'a> {
                 self.data
                     .add(format!("CONICAL_SURFACE('',{frame},{radius},{angle})"))
             }
+
             Surface::Sphere(sphere) => {
                 let frame = frame_placement(self.data, sphere.frame());
                 let radius = self.data.real(sphere.radius());
                 self.data
                     .add(format!("SPHERICAL_SURFACE('',{frame},{radius})"))
             }
+
             Surface::Torus(torus) => {
                 let frame = frame_placement(self.data, torus.frame());
                 let major = self.data.real(torus.major_radius());
@@ -330,6 +341,7 @@ impl<'a> Shapes<'a> {
                     ))
                 }
             }
+
             Surface::Extrusion(extrusion) => {
                 let profile = self.curve(extrusion.profile(), None, None)?;
                 let direction = self.data.direction(extrusion.direction());
@@ -338,7 +350,9 @@ impl<'a> Shapes<'a> {
                     "SURFACE_OF_LINEAR_EXTRUSION('',{profile},{vector})"
                 ))
             }
+
             Surface::BSpline(spline) => self.spline_surface(spline),
+
             Surface::Revolution(revolution) => {
                 let profile = self.curve(revolution.profile(), None, None)?;
                 let origin = self.data.point(revolution.axis_origin());
@@ -349,6 +363,7 @@ impl<'a> Shapes<'a> {
                 self.data
                     .add(format!("SURFACE_OF_REVOLUTION('',{profile},{placement})"))
             }
+
             _ => return Err(Unsupported::Geometry),
         })
     }
@@ -365,6 +380,7 @@ fn knot_runs(knots: &[f64]) -> (Vec<usize>, Vec<f64>) {
     for knot in knots {
         match (distinct.last(), multiplicities.last_mut()) {
             (Some(last), Some(count)) if last == knot => *count += 1,
+
             _ => {
                 distinct.push(*knot);
                 multiplicities.push(1);
@@ -397,11 +413,14 @@ fn hermite_spline(
         ]);
         knots.extend([end.parameter; 3]);
     }
+
     knots.push(nodes.last()?.parameter);
+
     if let Some((start, end)) = ends {
         if let Some(first) = points.first_mut() {
             *first = start;
         }
+
         if let Some(last) = points.last_mut() {
             *last = end;
         }
@@ -440,6 +459,7 @@ fn written_nodes(curve: &IntersectionCurve) -> Option<Vec<WrittenNode>> {
         };
         let mut pending = vec![(*end, MAX_WRITTEN_SPLITS)];
         let mut from = *start;
+
         while let Some((to, splits_left)) = pending.pop() {
             let farthest = SPLIT_PROBES
                 .iter()
@@ -513,6 +533,7 @@ pub(crate) fn lump_faces(solid: &Solid) -> Result<Vec<Vec<usize>>, Unsupported> 
                 faces.push(*positions.get(face).ok_or(Unsupported::Geometry)?);
             }
         }
+
         written.push(faces);
     }
     Ok(written)

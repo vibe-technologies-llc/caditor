@@ -30,6 +30,7 @@ fn tracked(constraint: &Constraint) -> Option<(EntityId, &PointTarget)> {
 fn across(sketch: &Sketch, constraint: &Constraint) -> Vector2 {
     match *constraint {
         Constraint::VerticalPoints(..) => Vector2::X,
+
         Constraint::OnDirection { line, square, .. } => {
             let along = sketch
                 .line_direction(line)
@@ -37,6 +38,7 @@ fn across(sketch: &Sketch, constraint: &Constraint) -> Vector2 {
                 .unwrap_or(Vector2::X);
             if square { along } else { along.perp() }
         }
+
         _ => Vector2::Y,
     }
 }
@@ -93,6 +95,7 @@ impl System {
         let members = match (constraint, tracked(constraint)) {
             (Constraint::Centroid { corners, .. }, _)
             | (_, Some((_, PointTarget::Centroid(corners)))) => corners,
+
             _ => {
                 return self
                     .hidden_target_start(sketch, constraint)
@@ -135,9 +138,11 @@ impl System {
             Constraint::HorizontalPoints(point, PointTarget::Point(other)) => {
                 Ok(vec![Form::SameY(self.point(*point)?, self.point(*other)?)])
             }
+
             Constraint::VerticalPoints(point, PointTarget::Point(other)) => {
                 Ok(vec![Form::SameX(self.point(*point)?, self.point(*other)?)])
             }
+
             Constraint::HorizontalPoints(point, target)
             | Constraint::VerticalPoints(point, target) => {
                 let (target, mut forms) = self.target_handle(sketch, id, target)?;
@@ -149,6 +154,7 @@ impl System {
                 });
                 Ok(forms)
             }
+
             Constraint::OnDirection {
                 point,
                 through,
@@ -165,6 +171,7 @@ impl System {
                 });
                 Ok(forms)
             }
+
             Constraint::Centroid { point, corners } => {
                 let point = self.point(*point)?;
                 let CentroidTerms { terms, mut forms } =
@@ -178,6 +185,7 @@ impl System {
                 }));
                 Ok(forms)
             }
+
             _ => Ok(Vec::new()),
         }
     }
@@ -201,6 +209,7 @@ impl System {
 
                     terms.extend([(line.start, half), (line.end, half)]);
                 }
+
                 Some(Entity::Arc { .. }) => {
                     let middle = hidden
                         .next()
@@ -210,6 +219,7 @@ impl System {
                     forms.extend(self.middle_forms(sketch, middle, *member)?);
                     terms.push((middle, weight));
                 }
+
                 _ => terms.push((self.point(*member)?, weight)),
             }
         }
@@ -236,12 +246,14 @@ impl System {
                     let line = self.line(sketch, *curve)?;
                     Ok((weighed(vec![line.start, line.end]), Vec::new()))
                 }
+
                 _ => {
                     let point = hidden()?;
                     let forms = self.middle_forms(sketch, point, *curve)?;
                     Ok((weighed(vec![point]), forms))
                 }
             },
+
             PointTarget::Crossing(first, second) => {
                 if let Some(joint) = sketch.joint_of_crossing(*first, *second) {
                     return Ok((weighed(vec![self.point(joint)?]), Vec::new()));
@@ -262,10 +274,12 @@ impl System {
                 }
                 Ok((weighed(vec![point]), forms))
             }
+
             PointTarget::Centroid(corners) => {
                 let CentroidTerms { terms, forms } = self.centroid_terms(sketch, id, corners)?;
                 Ok((TargetHandle::Sum(terms.into()), forms))
             }
+
             PointTarget::Quadrant { curve, side } => Ok((
                 TargetHandle::Rim {
                     circle: self.circle(sketch, *curve)?,
@@ -273,6 +287,7 @@ impl System {
                 },
                 Vec::new(),
             )),
+
             PointTarget::EllipseEnd { ellipse, end } => {
                 let (cos, sin) = end.turn();
                 Ok((
@@ -299,6 +314,7 @@ impl System {
                 point,
                 line: self.line(sketch, curve)?,
             }]),
+
             Some(Role::Circular) => {
                 let circle = self.circle(sketch, curve)?;
                 Ok(vec![Form::OnCircle {
@@ -307,10 +323,12 @@ impl System {
                     fallback: self.initial_direction(circle.center, point),
                 }])
             }
+
             Some(Role::Elliptic) => Ok(vec![Form::OnEllipse {
                 point,
                 ellipse: self.ellipse(sketch, curve)?,
             }]),
+
             Some(Role::Spline) => {
                 let parameter = parameter.ok_or(SketchError::MissingEntity(curve))?;
                 let spline = self.spline_handle(sketch, curve)?;
@@ -324,6 +342,7 @@ impl System {
                     })
                     .collect())
             }
+
             Some(Role::Point) | None => Err(SketchError::MissingEntity(curve)),
         }
     }
@@ -346,6 +365,7 @@ impl System {
                     },
                 ]
             }
+
             Some(&Entity::Arc { start, end, .. }) => {
                 let arc = self.circle(sketch, curve)?;
                 let (start, end) = (self.point(start)?, self.point(end)?);
@@ -360,6 +380,7 @@ impl System {
                     Form::ArcBulge { point, chord, arc },
                 ]
             }
+
             _ => {
                 let line = self.line(sketch, curve)?;
                 [Vector2::X, Vector2::Y]

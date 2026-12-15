@@ -46,6 +46,7 @@ impl Pending {
             Self::BodyShape | Self::BodiesShape | Self::ModelUpToThere | Self::SketchShown => {
                 Awaited::Recompute
             }
+
             Self::ConstraintCheck => Awaited::ConstraintCheck,
         }
     }
@@ -122,9 +123,11 @@ impl Queued {
         let first = match (self.awaited(), status) {
             (Awaited::Recompute, RecomputeStatus::Cancelled) => Some(RECOMPUTE_FIRST),
             (Awaited::Recompute, RecomputeStatus::Stopped) => Some(RESTART_FIRST),
+
             (Awaited::Recompute, RecomputeStatus::UpToDate | RecomputeStatus::Running { .. }) => {
                 Some(MEND_FIRST)
             }
+
             (Awaited::ConstraintCheck, _) => None,
         };
         match first {
@@ -199,6 +202,7 @@ impl Queue {
                 self.held = None;
                 None
             }
+
             Some(awaited) if busy(awaited) => None,
             Some(_) => self.held.take().map(|(queued, _)| queued.rerun),
         }

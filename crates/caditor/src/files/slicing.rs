@@ -102,12 +102,15 @@ impl Files {
         if let Some(missing) = self.slicer_missing() {
             return Err(missing.clone().into());
         }
+
         if self.slicing.sending.is_some() {
             return Err(SlicerRefusal::Sending(slicer));
         }
+
         if self.exporter.is_running() {
             return Err(SlicerRefusal::ExportRunning);
         }
+
         if matches!(model.status(), RecomputeStatus::Running { .. }) {
             return Err(SlicerRefusal::WaitingForRecompute);
         }
@@ -122,6 +125,7 @@ impl Files {
 
     pub(super) fn read_slicer_program(&mut self, settings: &Settings) {
         let chosen = slicer::chosen_program(settings);
+
         if chosen != self.slicing.chosen {
             self.slicing.chosen = chosen;
             self.find_slicer();
@@ -155,6 +159,7 @@ impl Files {
     pub(super) fn open_in_slicer(&mut self, model: &mut Model, only: Vec<FeatureId>) {
         match self.slicer_availability(model, &only) {
             Ok(()) | Err(SlicerRefusal::Missing(_)) => {}
+
             Err(refusal) => {
                 model.set_notice(Notice::warning(format!("{refusal}.")));
                 return;
@@ -203,11 +208,13 @@ impl Files {
         let slicer = Slicer::SUPPORTED;
         let prepared = match result {
             Ok(prepared) => prepared,
+
             Err(PrepareError::Find(missing)) => {
                 self.slicer_found(chosen, Err(missing.clone()));
                 model.set_notice(Notice::failure(format!("{missing}.")));
                 return;
             }
+
             Err(error) => {
                 model.set_notice(Notice::failure(format!("{error}.")));
                 return;
@@ -215,6 +222,7 @@ impl Files {
         };
 
         self.slicer_found(chosen, Ok(prepared.installation.clone()));
+
         if session != model.session() {
             model.set_notice(Notice::info(format!(
                 "Nothing was opened in {slicer}, since another model is open now."
@@ -257,6 +265,7 @@ impl Files {
                 path: sent,
                 installation,
             }) if sent == path => Some(installation),
+
             other => {
                 self.slicing.sending = other;
                 None

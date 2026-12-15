@@ -64,6 +64,7 @@ fn flat_face(solid: &Solid, normal: Vector3, through: Point3) -> FaceId {
                 let outward = plane.frame().normal() * face.sense().sign();
                 outward.dot(normal) > 0.999 && plane.frame().signed_distance(through).abs() < 1e-9
             }
+
             _ => false,
         })
         .map(|(id, _)| id)

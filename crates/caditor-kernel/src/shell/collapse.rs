@@ -28,12 +28,15 @@ impl Collapse {
     fn vanishes(&self, edge: EdgeId, curve: &Curve) -> bool {
         match self {
             Self::Centre | Self::Apex(_) => true,
+
             Self::Axis(axis) => {
                 !matches!(curve, Curve::Line(line) if parallel(line.direction(), *axis))
             }
+
             Self::Spine(axis) => {
                 !matches!(curve, Curve::Circle(circle) if parallel(circle.frame().normal(), *axis))
             }
+
             Self::Shrinks(across) => across.contains(&edge),
         }
     }
@@ -71,10 +74,13 @@ fn too_curved(offsets: &Offsets<'_>, face: FaceId) -> Option<Collapse> {
         Surface::Cylinder(cylinder) if gone(cylinder.radius()) => {
             Some(Collapse::Axis(cylinder.frame().normal()))
         }
+
         Surface::Sphere(sphere) if gone(sphere.radius()) => Some(Collapse::Centre),
+
         Surface::Torus(torus) if gone(torus.minor_radius()) => {
             Some(Collapse::Spine(torus.frame().normal()))
         }
+
         _ => None,
     }
 }
@@ -111,6 +117,7 @@ fn past_apex(offsets: &Offsets<'_>, face: FaceId) -> Option<Collapse> {
         if !coaxial {
             return None;
         }
+
         cone = Some(other);
     }
 
@@ -276,6 +283,7 @@ impl Collapses {
                         && inside
                         && (through_opening || !offsets.is_outward(*face))
                 });
+
             if !covered {
                 return Err(self
                     .refusal(offsets.solid, *face)

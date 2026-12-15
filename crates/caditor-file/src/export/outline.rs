@@ -44,6 +44,7 @@ pub(super) fn face_figure(
         let face_loop = solid.face_loop(*loop_id).ok_or(ExportError::Encoding)?;
 
         exported.loops += 1;
+
         for coedge in face_loop.coedges() {
             let coedge = solid.coedge(*coedge).ok_or(ExportError::Encoding)?;
 
@@ -56,12 +57,15 @@ pub(super) fn face_figure(
                 edge_shape(solid, edge, &frame, &tolerance).ok_or(ExportError::Encoding)?;
 
             exported.curves += 1;
+
             if !exact {
                 exported.approximated += 1;
             }
+
             figure.push(layer, shape);
         }
     }
+
     if exported.curves == 0 {
         return Err(ExportError::NoCurves);
     }
@@ -105,6 +109,7 @@ fn edge_shape(
 
     let exact = match edge.curve() {
         Curve::Line(_) => Some(Shape::Line(start, end)),
+
         Curve::Circle(circle) => {
             let radius = circle.radius();
             conic(frame, circle.frame(), radius, radius, interval).map(|conic| {
@@ -124,6 +129,7 @@ fn edge_shape(
                 }
             })
         }
+
         Curve::Ellipse(ellipse) => ellipse_arc(
             frame,
             ellipse.frame(),
@@ -149,6 +155,7 @@ fn edge_shape(
     };
     match exact {
         Some(shape) => Some((shape, true)),
+
         None => {
             let polyline = sampled(edge, frame, tolerance, start, end);
             let shape = match fitted(edge, frame, tolerance, &polyline) {
@@ -194,6 +201,7 @@ fn fitted(
         if middle.distance(wanted) > tolerance.chord() {
             return None;
         }
+
         travelled += step;
     }
     Some(Spline {
@@ -222,6 +230,7 @@ fn sampled(
     if let Some(first) = points.first_mut() {
         *first = start;
     }
+
     if let Some(last) = points.last_mut() {
         *last = end;
     }

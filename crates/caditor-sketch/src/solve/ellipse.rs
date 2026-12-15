@@ -27,6 +27,7 @@ impl System {
     ) -> Result<Option<(EntityId, f64)>, SketchError> {
         let (a, b) = match *constraint {
             Constraint::Distance { from, to, .. } => (from, to),
+
             Constraint::Tangent(a, b) => {
                 let joints = joints.get_or_init(|| Joints::of(sketch));
 
@@ -35,6 +36,7 @@ impl System {
                 }
                 (a, b)
             }
+
             _ => return Ok(None),
         };
         let tangent = matches!(constraint, Constraint::Tangent(..));
@@ -194,6 +196,7 @@ fn stationary_parameters(shape: &EllipseGeometry, from: Point2) -> Vec<f64> {
                     (low, at_low) = (middle, at_middle);
                 }
             }
+
             found.push(0.5 * (low + high));
         }
     }
@@ -223,6 +226,7 @@ pub(crate) fn ellipse_gap(
     if let Some(point) = sketch.point(other) {
         return Some((sketch.closest_on_ellipse(ellipse, point)?, point));
     }
+
     if let Some(direction) = sketch.line_direction(other) {
         let normal = direction.try_normalize()?.perp();
         let anchor = sketch

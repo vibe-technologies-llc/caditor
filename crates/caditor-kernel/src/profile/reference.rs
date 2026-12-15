@@ -149,6 +149,7 @@ impl RegionReference {
         if let [only] = tied.as_slice() {
             return Ok(RegionMatch::Healed(only.key()));
         }
+
         if let Some(anchor) = self.anchor
             && let Some(nearest) = nearest_to_anchor(&tied, anchor)
         {
@@ -226,15 +227,18 @@ pub fn resolve_regions<'a>(
     for reference in references {
         let found = match reference.resolve(regions.clone())? {
             RegionMatch::Same(key) => key,
+
             RegionMatch::Healed(key) => {
                 resolved.healed.push((reference.key(), key));
                 key
             }
+
             RegionMatch::Gone => {
                 resolved.gone.push(reference.key());
                 continue;
             }
         };
+
         if !resolved.keys.contains(&found) {
             resolved.keys.push(found);
         }

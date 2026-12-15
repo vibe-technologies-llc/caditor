@@ -325,6 +325,7 @@ fn both_ways_of_drawing_a_line_are_in_the_palette_and_the_menu_on_its_button() {
     let mut harness = Harness::new();
 
     harness.draw_on_new_sketch();
+
     for way in [LineMode::End, LineMode::Middle] {
         assert!(
             super::offer(&harness, Command::ShapeMode(ShapeMode::Line(way)))

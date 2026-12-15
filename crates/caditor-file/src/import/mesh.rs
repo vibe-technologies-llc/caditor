@@ -130,10 +130,12 @@ pub fn parse_mesh_in(
         FacetedError::NotClosed { open_edges } => ImportError::MeshNotClosed { open_edges },
         FacetedError::TooDetailed { faces } => ImportError::MeshTooDetailed { faces },
         FacetedError::TooFar => ImportError::MeshTooFar,
+
         FacetedError::Build(error) => {
             log::warn!("a mesh could not be built into a solid: {error}");
             ImportError::MeshNotSolid
         }
+
         FacetedError::Cancelled(_) => ImportError::Cancelled,
     })?;
 
@@ -164,7 +166,9 @@ pub fn parse_mesh_in(
             faces: Vec::new(),
         }));
     }
+
     persist_checked();
+
     if bodies.is_empty() {
         return Err(ImportError::NothingStorable);
     }
@@ -199,6 +203,7 @@ fn round_notes(built: &FacetedSolids) -> Vec<String> {
             "{many} round faces were rebuilt as {plural}, their corners lying within {within} \
              of them."
         )),
+
         [rest @ .., (last, one, many)] => {
             let listed: Vec<String> = rest
                 .iter()
@@ -213,6 +218,7 @@ fn round_notes(built: &FacetedSolids) -> Vec<String> {
             ));
         }
     }
+
     match built.unbuilt_rounds {
         0 => {}
         1 => notes.push(
@@ -357,6 +363,7 @@ fn read_binary_stl(bytes: &[u8], count: usize) -> Result<(TriangleMesh, Vec<Stri
 
     mesh.positions.reserve(used.saturating_mul(3));
     mesh.triangles.reserve(used);
+
     for (index, record) in records.iter().take(used).enumerate() {
         poll_between_lines(index)?;
 
@@ -375,8 +382,10 @@ fn read_binary_stl(bytes: &[u8], count: usize) -> Result<(TriangleMesh, Vec<Stri
             mesh.positions
                 .push(Point3::new(float(at)?, float(at + 4)?, float(at + 8)?));
         }
+
         mesh.triangles.push([start, start + 1, start + 2]);
     }
+
     if mesh.triangles.is_empty() {
         return Err(damaged(MeshFormat::Stl));
     }
@@ -428,6 +437,7 @@ fn read_text_stl(text: &str) -> Result<TriangleMesh, ImportError> {
                 corners.push(Point3::new(*x, *y, *z));
                 within_budget(mesh.positions.len() + corners.len(), mesh.triangles.len())?;
             }
+
             Some("endloop") => {
                 let start = mesh.positions.len();
 
@@ -438,11 +448,14 @@ fn read_text_stl(text: &str) -> Result<TriangleMesh, ImportError> {
                 for fan in 1..added.saturating_sub(1) {
                     mesh.triangles.push([start, start + fan, start + fan + 1]);
                 }
+
                 within_budget(mesh.positions.len(), mesh.triangles.len())?;
             }
+
             _ => {}
         }
     }
+
     if mesh.triangles.is_empty() {
         return Err(damaged(MeshFormat::Stl));
     }
@@ -471,6 +484,7 @@ fn read_obj(bytes: &[u8]) -> Result<TriangleMesh, ImportError> {
                 mesh.positions.push(Point3::new(*x, *y, *z));
                 within_budget(mesh.positions.len(), mesh.triangles.len())?;
             }
+
             Some("f") => {
                 let count = mesh.positions.len();
                 let fanned = words.clone().count().saturating_sub(2);
@@ -494,15 +508,18 @@ fn read_obj(bytes: &[u8]) -> Result<TriangleMesh, ImportError> {
                 let (first, rest) = corners
                     .split_first()
                     .ok_or_else(|| damaged(MeshFormat::Obj))?;
+
                 for pair in rest.windows(2) {
                     if let [b, c] = pair {
                         mesh.triangles.push([*first, *b, *c]);
                     }
                 }
             }
+
             _ => {}
         }
     }
+
     if mesh.triangles.is_empty() {
         return Err(damaged(MeshFormat::Obj));
     }
@@ -707,6 +724,7 @@ impl Package<'_> {
             elements: self.left.elements.saturating_sub(tree.element_count()),
             attributes: self.left.attributes.saturating_sub(tree.attribute_count()),
         };
+
         if tree.damaged_at.is_some() {
             return Err(damaged());
         }
@@ -755,6 +773,7 @@ impl Package<'_> {
                 poll_between_lines(index)?;
                 components.push(read(component));
             }
+
             objects.insert(
                 id.to_owned(),
                 Object {
@@ -871,9 +890,11 @@ fn part_path(directory: &str, reference: &str) -> Result<String, ImportError> {
     for segment in base.split('/').chain(reference.split('/')) {
         match segment {
             "" | "." => {}
+
             ".." => {
                 segments.pop().ok_or_else(outside)?;
             }
+
             name => segments.push(name),
         }
     }
@@ -907,6 +928,7 @@ impl Placement<'_> {
         check_interrupt().map_err(|Interrupted| ImportError::Cancelled)?;
         tally::add(1);
         self.placed_objects += 1;
+
         if self.placed_objects > MAX_PLACED_OBJECTS {
             return Err(ImportError::ModelPlacesTooMuch);
         }
@@ -923,6 +945,7 @@ impl Placement<'_> {
                 part: home.name.clone(),
             });
         }
+
         if self.expanding.len() > MAX_COMPONENT_DEPTH {
             return Err(damaged());
         }
@@ -938,11 +961,13 @@ impl Placement<'_> {
         let components = Rc::clone(&object.components);
 
         self.expanding.push((part, id.to_owned()));
+
         for component in components.iter() {
             let component = component.as_ref().map_err(Clone::clone)?;
 
             self.add_reference(part, component, placed)?;
         }
+
         self.expanding.pop();
         Ok(())
     }

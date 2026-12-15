@@ -147,6 +147,7 @@ impl<'a> Scaled<'a> {
     fn map(&self, uv: Point2) -> Point2 {
         let mapped = match self {
             Self::Cells(density) => density.index(uv),
+
             Self::Speeds {
                 origin,
                 u_scale,
@@ -209,10 +210,12 @@ pub(crate) fn triangulate(
     if budget.placed.saturating_add(grid_size) > budget.limit {
         return Err(TessellationError::TooLarge);
     }
+
     for (index, (uv, nudge)) in grid.into_iter().enumerate() {
         if index.is_multiple_of(POLL_EVERY) {
             interrupt::check()?;
         }
+
         points.add_interior(uv, nudge)?;
     }
 
@@ -252,6 +255,7 @@ pub(crate) fn pole_sampling(
         let face_loop = solid
             .face_loop(*loop_id)
             .ok_or(TessellationError::MissingEntity)?;
+
         for coedge_id in face_loop.coedges() {
             coedges.push(
                 solid
@@ -294,6 +298,7 @@ pub(crate) fn pole_sampling(
         let pcurve = coedge.pcurve();
         let rows = density.v.index(pcurve.end().y) - density.v.index(pcurve.start().y);
         let pieces = rows.abs().round();
+
         if pieces.is_finite() && pieces >= 2.0 {
             segments.push((coedge.edge(), (pieces as usize).min(MAX_POLE_EDGE_PIECES)));
         }
@@ -334,6 +339,7 @@ pub(crate) fn boundary_loops(
             }
 
             let pcurve = coedge.pcurve();
+
             for (step, index) in order.into_iter().enumerate() {
                 if step.is_multiple_of(POLL_EVERY) {
                     interrupt::check()?;
@@ -366,14 +372,17 @@ pub(crate) fn boundary_loops(
                 );
             }
         }
+
         if points.len() > 1
             && let (Some(first), Some(last)) = (points.first(), points.last())
             && (coincide(first, last) || joined(surface, last, first, joint_reach))
         {
             points.pop();
         }
+
         loops.push(points);
     }
+
     share_revisited_vertices(surface, joint_reach, &mut loops);
     Ok(loops)
 }
@@ -393,6 +402,7 @@ pub(crate) fn overlapping_ends(
         let face_loop = solid
             .face_loop(*loop_id)
             .ok_or(TessellationError::MissingEntity)?;
+
         for coedge_id in face_loop.coedges() {
             let coedge = solid
                 .coedge(*coedge_id)
@@ -402,6 +412,7 @@ pub(crate) fn overlapping_ends(
                 .ok_or(TessellationError::MissingEntity)?;
             let pcurve = coedge.pcurve();
             let last = sampling.parameters.len().saturating_sub(1);
+
             for (end, index, neighbour) in [
                 (EdgeEnd::Start, 0, 1),
                 (EdgeEnd::End, last, last.saturating_sub(1)),
@@ -480,6 +491,7 @@ pub(crate) fn crossing_segments(
         if index.is_multiple_of(POLL_EVERY) {
             interrupt::check()?;
         }
+
         for other_index in tree.overlapping(&segment.uv_box(), 0.0) {
             let Some(other) = segments.get(other_index) else {
                 return Err(TessellationError::MissingEntity);
@@ -616,10 +628,12 @@ fn loop_segments(
 
         if !coedge.sense().is_same() {
             pieces.reverse();
+
             for segment in &mut pieces {
                 segment.ends.reverse();
             }
         }
+
         segments.extend(pieces);
     }
     Ok(segments)
@@ -734,9 +748,11 @@ fn end_path(
         } else {
             surface.project(*point, Some(pcurve.uv_at(*parameter)))
         });
+
         if let Some(before) = previous {
             lengths.push(point.distance(before));
         }
+
         previous = Some(*point);
     }
     Ok(EndPath { points, lengths })
@@ -788,6 +804,7 @@ fn segments_cross([a, b]: [Point2; 2], [c, d]: [Point2; 2]) -> bool {
 
 fn share_revisited_vertices(surface: &Surface, joint_reach: f64, loops: &mut [Vec<BoundaryPoint>]) {
     let mut seen: BTreeMap<u32, Vec<Point2>> = BTreeMap::new();
+
     for point in loops.iter_mut().flatten() {
         let earlier = seen.entry(point.position).or_default();
         let same = earlier.iter().copied().find(|uv| {
@@ -868,6 +885,7 @@ fn close_gaps(points: Vec<BoundaryPoint>, density: &Density) -> Vec<BoundaryPoin
             .map(|cells| cells.abs().ceil())
             .fold(1.0, larger)
             .min(MAX_GAP_PIECES) as usize;
+
         for piece in 1..pieces {
             closed.push(BoundaryPoint {
                 uv: density.at(from.lerp(to, piece as f64 / pieces as f64)),
@@ -994,6 +1012,7 @@ fn grid_points(
         let Some(v) = density.v.line(row) else {
             continue;
         };
+
         for column in 1..columns {
             let local = Point2::new(column as f64, row as f64);
 
@@ -1061,6 +1080,7 @@ impl<'a> FacePoints<'a> {
             if existing.position != point.position {
                 return Err(TessellationError::DuplicateBoundaryPoint(self.face));
             }
+
             return Ok(index);
         }
 
@@ -1090,11 +1110,13 @@ impl<'a> FacePoints<'a> {
                     let toward = self.away_from_collision(points, index, local.uv);
                     self.insert_beside(local, toward)?
                 }
+
                 inserted => inserted?,
             };
 
             indices.push(inserted);
         }
+
         self.loops.push(indices);
         Ok(())
     }
@@ -1219,6 +1241,7 @@ impl FaceTriangulation {
             for (slot, index) in indices.iter_mut().zip(triangle) {
                 *slot = self.corner(index, &triangle, &mut corners, surface, sense, &mut patch)?;
             }
+
             patch.triangles.push(indices);
         }
         Ok(patch)
@@ -1319,6 +1342,7 @@ mod tests {
         let buckets = crossed((0.5, 0.5), (1023.5, 1023.5), size, size);
 
         assert!(buckets.len() <= 3 * size, "{}", buckets.len());
+
         for cell in 0..size {
             assert!(buckets.contains(&(cell * size + cell)));
         }
@@ -1347,6 +1371,7 @@ mod tests {
         for corner in 1..=4_usize {
             assert!(buckets.contains(&(corner * 6 + corner)));
         }
+
         for corner in 2..=4_usize {
             assert!(buckets.contains(&((corner - 1) * 6 + corner - 1)));
         }
@@ -1360,6 +1385,7 @@ mod tests {
         for column in 0..=5 {
             assert!(along_row.contains(&(3 * 8 + column)));
         }
+
         for row in 0..=5 {
             assert!(along_column.contains(&(row * 8 + 3)));
         }

@@ -141,12 +141,15 @@ impl DimensionSet {
         if !(self.place.is_finite() && self.place.x.abs() <= reach && self.place.y.abs() <= reach) {
             return Err(EditError::DimensionPlaceOutOfRange);
         }
+
         if self.decimals > MAX_DIMENSION_DECIMALS {
             return Err(EditError::DimensionDecimals(self.decimals));
         }
+
         if self.members.is_empty() {
             return Err(EditError::DimensionSetEmpty);
         }
+
         if self.members.len() > MAX_DIMENSION_SET_MEMBERS {
             return Err(EditError::DimensionSetTooLarge {
                 members: self.members.len(),
@@ -172,6 +175,7 @@ pub fn set_value_text(kind: DimensionSetKind, value: f64, decimals: u8) -> Strin
         DimensionSetKind::Ordinate if value < 0.0 && magnitude != "0" => {
             format!("{MINUS_SIGN}{magnitude}")
         }
+
         DimensionSetKind::Baseline | DimensionSetKind::Ordinate => magnitude,
     }
 }
@@ -195,6 +199,7 @@ impl SetGeometry {
                     DimensionSetKind::Baseline if reach.abs() <= SAME_PLACE => {
                         Err(AnnotationProblem::Degenerate)
                     }
+
                     DimensionSetKind::Baseline => Ok(reach.abs()),
                     DimensionSetKind::Ordinate => Ok(reach),
                 }
@@ -223,6 +228,7 @@ pub fn set_geometry(
     if !drawing.has_view(set.view) {
         return Some(Err(AnnotationProblem::ViewGone));
     }
+
     if !is_measured_view(drawing, set.view) {
         return Some(Err(AnnotationProblem::Isometric));
     }
@@ -291,6 +297,7 @@ pub fn spread_apart(ideal: &[f64], pitch: f64) -> Vec<f64> {
             if low_sum / low_count as f64 <= high_sum / high_count as f64 {
                 break;
             }
+
             pools.pop();
             pools.pop();
             pools.push((low_sum + high_sum, low_count + high_count));
@@ -424,6 +431,7 @@ fn baseline_on_sheet(
             },
         );
     }
+
     for (index, problem) in lost.into_iter().enumerate() {
         let at = place + frame.normal * (level(found.len() + index) - base);
 
@@ -447,6 +455,7 @@ fn ordinate_leader(frame: &Frame, point: Point2, end: (f64, f64), away: f64) -> 
     if (level - start) * toward <= 0.0 {
         return Vec::new();
     }
+
     if (spot - start_along).abs() <= SAME_PLACE {
         return vec![SheetMark::Line(
             frame.at(start_along, start),
@@ -471,10 +480,12 @@ fn ordinate_leader(frame: &Frame, point: Point2, end: (f64, f64), away: f64) -> 
             frame.at(start_along, bend),
         ));
     }
+
     marks.push(SheetMark::Line(
         frame.at(start_along, bend),
         frame.at(spot, knee),
     ));
+
     if (level - knee).abs() > SAME_PLACE {
         marks.push(SheetMark::Line(frame.at(spot, knee), frame.at(spot, level)));
     }

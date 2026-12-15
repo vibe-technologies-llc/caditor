@@ -22,6 +22,7 @@ fn ends(sketch: &Sketch, line: EntityId) -> (EntityId, EntityId) {
 
 fn project(sketch: &mut Sketch, curve: EntityId) {
     let points = sketch.entity(curve).unwrap().points();
+
     for id in points.into_iter().chain([curve]) {
         sketch.set_projected(id, true).unwrap();
     }

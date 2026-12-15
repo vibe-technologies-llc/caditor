@@ -40,6 +40,7 @@ fn curves() -> Vec<(Curve2, Interval)> {
 #[test]
 fn derivatives_match_finite_differences() {
     let step = 1e-6;
+
     for (curve, range) in curves() {
         for index in 1..10 {
             let parameter = range.at(index as f64 / 10.0);
@@ -59,11 +60,13 @@ fn derivatives_match_finite_differences() {
 #[test]
 fn closest_parameter_round_trips_and_beats_dense_sampling() {
     let mut random = Random::new(3);
+
     for (curve, range) in curves() {
         let samples: Vec<Point2> = range
             .split(4000)
             .map(|parameter| curve.point(parameter))
             .collect();
+
         for _ in 0..100 {
             let parameter = range.at(random.unit());
             let on_curve = curve.point(parameter);
@@ -99,6 +102,7 @@ fn a_clockwise_circle_reverses_to_counter_clockwise() {
 #[test]
 fn sampling_lengths_and_bounds_agree_with_dense_polylines() {
     let tolerance = SamplingTolerance::new(0.005, 0.1).unwrap();
+
     for (curve, range) in curves() {
         let samples = curve.sample(range, &tolerance);
 
@@ -127,9 +131,11 @@ fn sampling_lengths_and_bounds_agree_with_dense_polylines() {
 #[test]
 fn reversal_and_planar_transforms_preserve_the_trace() {
     let transform = RigidTransform2::new(0.8, Vector2::new(-3.0, 7.0)).unwrap();
+
     for (curve, range) in curves() {
         let reversed = curve.reversed();
         let moved = curve.transformed(&transform).unwrap();
+
         for index in 0..=10 {
             let parameter = range.at(index as f64 / 10.0);
             let point = curve.point(parameter);
@@ -158,8 +164,10 @@ fn lifting_onto_a_plane_keeps_the_parametrization() {
         Vector3::X,
     )
     .unwrap();
+
     for (curve, range) in curves() {
         let lifted = curve.on_plane(&plane).unwrap();
+
         for index in 0..=10 {
             let parameter = range.at(index as f64 / 10.0);
             let expected = plane.to_world(curve.point(parameter));

@@ -74,6 +74,7 @@ impl BooleanSite {
             Operand::First => &mut self.first,
             Operand::Second => &mut self.second,
         };
+
         if !faces.contains(&key.face) {
             faces.push(key.face);
         }
@@ -498,9 +499,11 @@ fn combine(
     operation: BooleanOperation,
 ) -> Result<Solid, BooleanError> {
     interrupt::check()?;
+
     if let Some(result) = apart::combine_apart(first, second, operation) {
         return result;
     }
+
     if let Some(result) = unreached::combine_reached(first, second, operation) {
         return result;
     }
@@ -568,6 +571,7 @@ fn run(input: &Input, operation: BooleanOperation) -> Result<Planned, BooleanErr
     if kept.is_empty() {
         return Err(BooleanError::Empty);
     }
+
     interrupt::check()?;
 
     let healed = heal::heal(&mut arrangement, kept)?;

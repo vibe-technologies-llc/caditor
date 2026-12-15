@@ -25,9 +25,11 @@ fn a_step_export_imports_back_as_a_body_that_later_features_can_use() {
     });
     harness.command(FileCommand::New);
     harness.frame();
+
     if harness.shows("Continue without saving") {
         harness.click("Continue without saving");
     }
+
     harness.settle();
 
     let before = harness.document().features().len();
@@ -239,6 +241,7 @@ fn an_imported_body_is_placed_from_its_details_and_keeps_its_place_when_reloaded
     for _ in 0..3 {
         harness.perform(Action::Undo);
     }
+
     harness.settle();
 
     let (low, _) = plate_bounds(&harness, body);

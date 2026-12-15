@@ -156,6 +156,7 @@ impl ExportThreads {
                 "Cut every modelled thread into its body, recomputing them in the background \
                  while they are shown as cosmetic."
             }
+
             Self::AsShown => {
                 "Export the threads as the view shows them: drawn only, not cut, while modelled \
                  threads are shown as cosmetic."
@@ -200,6 +201,7 @@ impl Running {
                     progress.total
                 )
             }
+
             None => format!("Exporting “{}”…", display_name(Some(&self.path))),
         }
     }
@@ -346,6 +348,7 @@ impl ExportSource {
                 (Some(appearance), Some(shown)) => {
                     face_looks(appearance, &shown.solid, &document.face_splits(body))
                 }
+
                 _ => Vec::new(),
             },
             threads: threads
@@ -460,12 +463,14 @@ impl Exporter {
     pub fn perform(&mut self, command: ExportCommand, model: &Model) {
         match command {
             ExportCommand::IncludeAll(true) => self.left_out.clear(),
+
             ExportCommand::IncludeAll(false) => {
                 self.left_out = Self::bodies(model)
                     .into_iter()
                     .map(|body| body.id)
                     .collect();
             }
+
             ExportCommand::Show => self.open = true,
             ExportCommand::Hide => self.open = false,
             ExportCommand::Choose
@@ -477,6 +482,7 @@ impl Exporter {
             ExportCommand::SetStlEncoding(stl) => self.stl = stl,
             ExportCommand::SetEveryConfiguration(every) => self.every_configuration = every,
             ExportCommand::SetThreads(threads) => self.threads = threads,
+
             ExportCommand::Include { body, included } => {
                 if included {
                     self.left_out.remove(&body);
@@ -484,6 +490,7 @@ impl Exporter {
                     self.left_out.insert(body);
                 }
             }
+
             ExportCommand::Cancel => {
                 if let Some(running) = &self.running {
                     running.cancelled.store(true, Ordering::SeqCst);
@@ -588,16 +595,19 @@ impl Exporter {
             if let Some(waiting) = self.waiting.as_mut() {
                 waiting.rendering = false;
             }
+
             return;
         }
 
         let pixels = match rows {
             Ok(rows) => Some(rows),
+
             Err(error) => {
                 log::warn!("the 3MF thumbnail could not be drawn: {error}");
                 None
             }
         };
+
         if let Some(waiting) = self.waiting.take() {
             self.spawn(waiting.job, pixels);
         }
@@ -675,6 +685,7 @@ impl Exporter {
                             failed: evaluation.failed_count(),
                         }
                     }
+
                     None => ExportReport::Bodies(write(&bodies)),
                 }
             },
@@ -730,6 +741,7 @@ impl Exporter {
     pub fn reported(&mut self, path: &Path, report: ExportReport) -> Notice {
         match report {
             ExportReport::Bodies(result) => self.finished(path, result),
+
             ExportReport::Modelled { result, failed } => {
                 let notice = self.finished(path, result);
 
@@ -743,6 +755,7 @@ impl Exporter {
                     count(failed, "feature", "features")
                 ))
             }
+
             ExportReport::Configurations(result) => {
                 self.forget_running(path);
                 configuration_export::finished(result)
@@ -795,6 +808,7 @@ impl Exporter {
                     reasons.join("; ")
                 ))
             }
+
             Err(ExportError::Cancelled) => Notice::info("The export was cancelled."),
             Err(error) => Notice::failure(format!("Could not export “{name}”: {error}.")),
         }
@@ -865,10 +879,12 @@ pub fn read_thumbnail(mut rows: ReadPixels) -> Option<(SurfaceSize, Vec<u8>)> {
     }));
     match read {
         Ok(Ok(thumbnail)) => Some(thumbnail),
+
         Ok(Err(error)) => {
             log::warn!("the 3MF thumbnail was left out: {error}");
             None
         }
+
         Err(_) => {
             log::error!("reading the 3MF thumbnail panicked");
             None
@@ -931,6 +947,7 @@ pub fn activity(
             .cancel(hover)
             .show(ui);
     }
+
     if cancel {
         actions.push(Action::File(FileCommand::Export(ExportCommand::Cancel)));
     }
@@ -961,12 +978,15 @@ pub fn dialog(
 
             widgets::dialog_body(ui, |ui| {
                 format_choice(ui, exporter, &mut command);
+
                 if exporter.format == ExportFormat::Stl {
                     stl_choice(ui, exporter, &mut command);
                 }
+
                 if exporter.format.is_mesh() {
                     resolution_choice(ui, exporter, &bodies, model.length_unit(), &mut command);
                 }
+
                 threads_choice(ui, model, exporter, &mut command);
                 configuration_choice(ui, model, exporter, &mut command);
                 body_choice(ui, exporter, &bodies, &mut command);
@@ -997,17 +1017,21 @@ pub fn dialog(
                 if response.clicked() {
                     command = Some(ExportCommand::Choose);
                 }
+
                 if slicer_button(ui, blocker, slicer_missing) {
                     command = Some(ExportCommand::OpenInSlicer);
                 }
+
                 if fusion_app_button(ui, blocker) {
                     command = Some(ExportCommand::OpenInFusionApp);
                 }
+
                 if let Some(offer) = fusion
                     && fusion_button(ui, blocker, offer)
                 {
                     command = Some(ExportCommand::OpenInFusion);
                 }
+
                 if ui.add(widgets::button("Cancel")).clicked() {
                     command = Some(ExportCommand::Hide);
                 }
@@ -1082,12 +1106,14 @@ pub fn warnings(ui: &mut Ui, model: &Model, outcome: &str, blocker: Option<&str>
             ));
         });
     }
+
     if let Some(stale) = outdated(model.status()) {
         ui.add_space(SPACE_M);
         widgets::callout(ui, Tone::Warning, |ui| {
             ui.label(stale);
         });
     }
+
     if let Some(blocker) = blocker {
         ui.add_space(SPACE_M);
         widgets::callout(ui, Tone::Warning, |ui| {
@@ -1111,24 +1137,29 @@ fn format_choice(ui: &mut Ui, exporter: &Exporter, command: &mut Option<ExportCo
     if let Some(format) = preferences::choice(ui, &options, exporter.format) {
         *command = Some(ExportCommand::SetFormat(format));
     }
+
     ui.label(widgets::muted(format_hint(exporter.format), ui));
 }
 
 fn format_hint(format: ExportFormat) -> &'static str {
     match format {
         ExportFormat::Stl => "Triangles only, read by every slicer and mesh tool.",
+
         ExportFormat::ThreeMf => {
             "Keeps each body as a separate named object with its units, preferred by modern \
              slicers."
         }
+
         ExportFormat::Obj => {
             "Triangles with each body as a named object, read by renderers and most 3D tools; \
              no units, so millimetres."
         }
+
         ExportFormat::Gltf => {
             "A single binary file in metres with Y up, the format game engines and web viewers \
              load."
         }
+
         ExportFormat::Step => {
             "Exact faces and edges that other CAD programs can open and keep editing."
         }
@@ -1144,6 +1175,7 @@ fn threads_choice(
     if !model.document().has_modelled_threads() {
         return;
     }
+
     heading(ui, "Threads");
 
     let options = ExportThreads::ALL.map(|threads| (threads, threads.name(), threads.hint()));
@@ -1151,6 +1183,7 @@ fn threads_choice(
     if let Some(threads) = preferences::choice(ui, &options, exporter.threads) {
         *command = Some(ExportCommand::SetThreads(threads));
     }
+
     ui.label(widgets::muted(exporter.threads.hint(), ui));
 }
 
@@ -1165,6 +1198,7 @@ fn configuration_choice(
     if configurations.is_empty() {
         return;
     }
+
     heading(ui, "Configurations");
 
     let active = model.document().active_configuration().map_or_else(
@@ -1204,6 +1238,7 @@ fn stl_choice(ui: &mut Ui, exporter: &Exporter, command: &mut Option<ExportComma
     if let Some(stl) = preferences::choice(ui, &options, exporter.stl) {
         *command = Some(ExportCommand::SetStlEncoding(stl));
     }
+
     ui.label(widgets::muted(stl_hint(exporter.stl), ui));
 }
 
@@ -1213,6 +1248,7 @@ fn stl_hint(stl: StlEncoding) -> &'static str {
             "Compact, with every body in one surface; a model far from the origin is moved near \
              it so its single-precision numbers keep a micrometre."
         }
+
         StlEncoding::Text => {
             "Each body a named solid with exact coordinates, about five times larger; some \
              programs read the first solid only."
@@ -1253,6 +1289,7 @@ fn resolution_choice(
     if let Some(resolution) = preferences::choice(ui, &options, exporter.resolution) {
         *command = Some(ExportCommand::SetResolution(resolution));
     }
+
     ui.label(widgets::muted(describe(exporter.resolution), ui));
 }
 
@@ -1323,6 +1360,7 @@ pub fn body_list(
             .show(ui, |ui| {
                 for (id, name) in bodies {
                     let mut included = !left_out.contains(id);
+
                     if widgets::checkbox(ui, &mut included, *name).changed() {
                         pick = Some(BodyPick::One {
                             body: *id,
@@ -1330,6 +1368,7 @@ pub fn body_list(
                         });
                     }
                 }
+
                 widgets::follow_keyboard_focus(ui);
             });
     });

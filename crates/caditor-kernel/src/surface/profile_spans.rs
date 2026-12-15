@@ -61,6 +61,7 @@ impl ProfileSpans {
                 Some(last) if last.end() == span.start() => {
                     *last = Interval::new(last.start(), span.end()).unwrap_or(*last);
                 }
+
                 _ => runs.push(*span),
             }
         }

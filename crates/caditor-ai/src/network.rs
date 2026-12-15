@@ -70,6 +70,7 @@ impl Transport for Network {
         if cancel.load(Ordering::Acquire) {
             return Err(AiError::Cancelled);
         }
+
         if !validate_endpoint(&request.url) {
             return Err(AiError::InvalidEndpoint);
         }
@@ -113,6 +114,7 @@ impl Transport for Network {
             if cancel.load(Ordering::Acquire) {
                 return Err(AiError::Cancelled);
             }
+
             buffer.clear();
 
             let read = read_bounded_line(&mut reader, &mut buffer, MAX_LINE_BYTES)

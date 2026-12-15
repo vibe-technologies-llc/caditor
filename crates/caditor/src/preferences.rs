@@ -148,6 +148,7 @@ impl TitleBar {
                 "The menu bar is the title bar: drag it to move the window, double-click it to \
                  maximize, and use its buttons to minimize, maximize and close"
             }
+
             Self::System => {
                 "The window manager draws its own title bar above the menu bar; suits tiling \
                  window managers"
@@ -219,6 +220,7 @@ impl PreferencesTab {
             Self::General => {
                 "; cloud services, tips and shortcuts are left alone (shortcuts are reset in the shortcut editor)"
             }
+
             Self::Appearance | Self::Navigation | Self::Sketching | Self::Graphics => "",
         };
 
@@ -247,9 +249,11 @@ pub fn projection_label(projection: ProjectionMode) -> &'static str {
 fn projection_description(projection: ProjectionMode) -> &'static str {
     match projection {
         ProjectionMode::Perspective => "Farther parts look smaller, as they do to the eye",
+
         ProjectionMode::Orthographic => {
             "Parallel edges stay parallel and sizes compare across the view, as in a drawing"
         }
+
         ProjectionMode::Automatic => {
             "Perspective, turning orthographic while the view looks square at a front, back, top, bottom, left or right view"
         }
@@ -308,22 +312,27 @@ impl InputMode {
                 "For a mouse with three buttons: right-drag orbits, middle-drag or Shift+right-drag \
                  pans, and the wheel zooms"
             }
+
             Self::Laptop => {
                 "For a touchpad: two fingers orbit, Alt and two fingers pan, and pinching or \
                  Ctrl and two fingers zoom; Alt-drag orbits and Shift+Alt-drag pans"
             }
+
             Self::Fusion360 => {
                 "As in Fusion 360: middle-drag pans, Shift+middle-drag orbits and the wheel \
                  zooms; right-drag still orbits"
             }
+
             Self::FreeCad => {
                 "As FreeCAD's CAD style: middle-drag pans, holding the middle button with the left \
                  or right one orbits and the wheel zooms; right-drag still orbits"
             }
+
             Self::Blender => {
                 "As in Blender: middle-drag orbits, Shift+middle-drag pans, Ctrl+middle-drag and \
                  the wheel zoom; right-drag still orbits"
             }
+
             Self::SolidWorks => {
                 "As in SolidWorks: middle-drag orbits, Ctrl+middle-drag pans, Shift+middle-drag \
                  and the wheel zoom; right-drag still orbits"
@@ -336,10 +345,12 @@ impl InputMode {
             Self::Caditor => "Right-drag to orbit, middle-drag to pan and scroll to zoom.",
             Self::Laptop => "Slide two fingers to orbit, hold Alt to pan and pinch to zoom.",
             Self::Fusion360 => "Shift+middle-drag to orbit, middle-drag to pan and scroll to zoom.",
+
             Self::FreeCad => {
                 "Hold the middle button with the left or right one to orbit, middle-drag to pan \
                  and scroll to zoom."
             }
+
             Self::Blender => "Middle-drag to orbit, Shift+middle-drag to pan and scroll to zoom.",
             Self::SolidWorks => "Middle-drag to orbit, Ctrl+middle-drag to pan and scroll to zoom.",
         }
@@ -350,22 +361,27 @@ impl InputMode {
             Self::Caditor => {
                 "Right-drag: orbit   Middle-drag or Shift+right-drag: pan   Scroll: zoom"
             }
+
             Self::Laptop => {
                 "Two-finger-scroll or Alt-drag: orbit   Alt+two-finger-scroll or Shift+Alt-drag: \
                  pan   Pinch or Ctrl+two-finger-scroll: zoom"
             }
+
             Self::Fusion360 => {
                 "Shift+middle-drag or right-drag: orbit   Middle-drag or Shift+right-drag: pan   \
                  Scroll: zoom"
             }
+
             Self::FreeCad => {
                 "Middle+left-drag or right-drag: orbit   Middle-drag or Shift+right-drag: pan   \
                  Scroll: zoom"
             }
+
             Self::Blender => {
                 "Middle-drag or right-drag: orbit   Shift+middle-drag or Shift+right-drag: pan   \
                  Scroll or Ctrl+middle-drag: zoom"
             }
+
             Self::SolidWorks => {
                 "Middle-drag or right-drag: orbit   Ctrl+middle-drag or Shift+right-drag: pan   \
                  Scroll or Shift+middle-drag: zoom"
@@ -891,6 +907,7 @@ impl Preferences {
         self.panels.write(&mut settings);
         templates::write_default_template(self.default_template.as_deref(), &mut settings);
         slicer::write_chosen_program(self.slicer_program.as_deref(), &mut settings);
+
         if !self.palette_recent.is_empty() {
             let ids: Vec<String> = self
                 .palette_recent
@@ -900,6 +917,7 @@ impl Preferences {
 
             settings.set_texts(PALETTE_RECENT_KEY, &ids);
         }
+
         if !self.recent_colours.is_empty() {
             let hexes: Vec<String> = self
                 .recent_colours
@@ -909,6 +927,7 @@ impl Preferences {
 
             settings.set_texts(RECENT_COLOURS_KEY, &hexes);
         }
+
         self.last_values.write(&mut settings);
         self.import_placement.write(&mut settings);
         settings
@@ -926,16 +945,21 @@ impl Preferences {
             PreferenceChange::View(view) => self.appearance.view = view,
             PreferenceChange::Grid(grid) => self.appearance.grid = grid,
             PreferenceChange::Body(body) => self.appearance.body = body,
+
             PreferenceChange::Scale(scale) => {
                 self.appearance.scale = appearance::clamp_scale(scale);
             }
+
             PreferenceChange::Contrast(setting) => self.appearance.set_contrast_setting(setting),
+
             PreferenceChange::OrbitSpeed(value) => {
                 self.navigation.orbit_speed = value.clamp(MIN_SPEED, MAX_SPEED);
             }
+
             PreferenceChange::ZoomSpeed(value) => {
                 self.navigation.zoom_speed = value.clamp(MIN_SPEED, MAX_SPEED);
             }
+
             PreferenceChange::InvertZoom(invert) => self.navigation.invert_zoom = invert,
             PreferenceChange::Projection(projection) => self.navigation.projection = projection,
             PreferenceChange::InputMode(mode) => self.navigation.input_mode = mode,
@@ -943,9 +967,11 @@ impl Preferences {
             PreferenceChange::OrbitAround(around) => self.navigation.orbit_around = around,
             PreferenceChange::InvertOrbitX(invert) => self.navigation.invert_orbit_x = invert,
             PreferenceChange::InvertOrbitY(invert) => self.navigation.invert_orbit_y = invert,
+
             PreferenceChange::Transitions(transitions) => {
                 self.navigation.transitions = transitions;
             }
+
             PreferenceChange::FieldOfView(field) => self.navigation.field_of_view = field,
             PreferenceChange::TitleBar(bar) => self.title_bar = bar,
             PreferenceChange::TooltipDelay(delay) => self.tooltip_delay = delay,
@@ -955,39 +981,50 @@ impl Preferences {
             PreferenceChange::ViewCube(shown) => self.view_details.view_cube = shown,
             PreferenceChange::ViewCubeSize(size) => self.view_details.cube.size = size,
             PreferenceChange::ViewCubeCorner(corner) => self.view_details.cube.corner = corner,
+
             PreferenceChange::PrincipalWhenNeeded(when_needed) => {
                 self.view_details.principal_when_needed = when_needed;
             }
+
             PreferenceChange::LookAtSketch(on) => self.sketching.look_at_on_entering = on,
             PreferenceChange::EscapeFinishesSketch(on) => self.sketching.escape_finishes = on,
             PreferenceChange::StartWithGlyphs(on) => self.sketching.at_start.glyphs = on,
             PreferenceChange::StartWithSnapping(on) => self.sketching.at_start.snapping = on,
+
             PreferenceChange::StartWithGridSnapping(on) => {
                 self.sketching.at_start.grid_snapping = on;
             }
+
             PreferenceChange::StartWithSizeRounding(on) => {
                 self.sketching.at_start.size_rounding = on;
             }
+
             PreferenceChange::StartWithTypedDimensions(on) => {
                 self.sketching.at_start.typed_dimensions = on;
             }
+
             PreferenceChange::StartWithModelDimensions(on) => {
                 self.sketching.at_start.model_dimensions = on;
             }
+
             PreferenceChange::StartWithAutoHideMarks(on) => {
                 self.sketching.at_start.auto_hide_marks = on;
             }
+
             PreferenceChange::Infer(kind, on) => self.sketching.inferred.set(kind, on),
             PreferenceChange::Startup(startup) => self.startup = startup,
             PreferenceChange::RecentListed(listed) => self.recent_listed = listed,
             PreferenceChange::DoubleClick(double_click) => self.double_click = double_click,
             PreferenceChange::Retention(retention) => self.retention = retention,
+
             PreferenceChange::ExportMemory(memory) => {
                 self.export_memory = memory;
+
                 if memory == ExportMemory::SessionOnly {
                     self.exports = RememberedExports::default();
                 }
             }
+
             PreferenceChange::ForgetExports => self.exports = RememberedExports::default(),
             PreferenceChange::NewBodies(new_bodies) => self.new_bodies = new_bodies,
             PreferenceChange::DefaultTemplate(name) => self.default_template = name,
@@ -1004,9 +1041,11 @@ impl Preferences {
             PreferenceChange::ResetShortcut(command) => self.keymap.reset(command),
             PreferenceChange::ResetShortcuts => self.keymap.reset_all(),
             PreferenceChange::Welcomed => self.onboarding.welcomed = true,
+
             PreferenceChange::DismissHint(hint) => {
                 self.onboarding.dismissed.insert(hint);
             }
+
             PreferenceChange::ShowHints(shown) => self.onboarding.hints = shown,
             PreferenceChange::ShowStartCard(shown) => self.onboarding.start_card = shown,
             PreferenceChange::ShowHome(shown) => self.onboarding.home = shown,
@@ -1014,9 +1053,11 @@ impl Preferences {
             PreferenceChange::CloudOnHome(shown) => self.cloud.on_home = shown,
             PreferenceChange::ClientId(service, id) => self.cloud.set_client_id(service, id),
             PreferenceChange::AssistantBackend(backend) => self.assistant.backend = backend,
+
             PreferenceChange::AssistantModel(provider, model) => {
                 self.assistant.set_model(provider, model);
             }
+
             PreferenceChange::AssistantBaseUrl(url) => {
                 let trimmed = url.trim();
 
@@ -1026,22 +1067,29 @@ impl Preferences {
                     trimmed.to_owned()
                 };
             }
+
             PreferenceChange::AssistantCliProgram(tool, program) => {
                 self.assistant.set_cli_program(tool, program);
             }
+
             PreferenceChange::AssistantFolders(folders) => self.assistant.folders = folders,
+
             PreferenceChange::SlicerProgram(program) => {
                 let program = program.trim();
 
                 self.slicer_program = (!program.is_empty()).then(|| PathBuf::from(program));
             }
+
             PreferenceChange::DefenderReminded => self.onboarding.defender_reminded = true,
             PreferenceChange::RecentColour(colour) => self.remember_colour(colour),
+
             PreferenceChange::RestoreHints => {
                 self.onboarding.hints = true;
                 self.onboarding.dismissed.clear();
             }
+
             PreferenceChange::Defaults(tab) => self.restore(Restoring::Tab(tab)),
+
             PreferenceChange::SectionDefaults(section) => {
                 self.restore(Restoring::Section(section));
             }
@@ -1052,6 +1100,7 @@ impl Preferences {
         if SWATCHES.iter().any(|swatch| swatch.colour == colour) {
             return;
         }
+
         self.recent_colours.retain(|kept| *kept != colour);
         self.recent_colours.insert(0, colour);
         self.recent_colours.truncate(RECENT_COLOURS_LIMIT);
@@ -1074,6 +1123,7 @@ impl Preferences {
             PreferenceChange::ResetShortcuts => {
                 Some(Restored::Shortcuts(Box::new(self.keymap.clone())))
             }
+
             _ => None,
         }
     }
@@ -1161,6 +1211,7 @@ impl Sketching {
         settings.set_flag(TYPED_DIMENSIONS_KEY, self.at_start.typed_dimensions);
         settings.set_flag(MODEL_DIMENSIONS_KEY, self.at_start.model_dimensions);
         settings.set_flag(AUTO_HIDE_MARKS_KEY, self.at_start.auto_hide_marks);
+
         for kind in Inference::ALL {
             settings.set_flag(kind.key(), self.inferred.allows(kind));
         }
@@ -1240,6 +1291,7 @@ mod tests {
         for step in 1..=RECENT_COLOURS_LIMIT as u8 + 2 {
             preferences.apply(PreferenceChange::RecentColour(Rgb::new(step, 0, 0)));
         }
+
         preferences.apply(PreferenceChange::RecentColour(Rgb::new(5, 0, 0)));
         preferences.apply(PreferenceChange::RecentColour(fixed));
 
@@ -1587,6 +1639,7 @@ mod tests {
         ] {
             odd.set_text(key, "from a newer caditor");
         }
+
         odd.set_text("import.drawing.plane", "from a newer caditor");
         odd.set_text("import.drawing.recentre", "from a newer caditor");
         odd.set_text("import.drawing.unitless.unit", "from a newer caditor");
@@ -1767,6 +1820,7 @@ mod tests {
                 "{hint}"
             );
         }
+
         for (index, hint) in hints.iter().enumerate() {
             assert!(!hints[index + 1..].contains(hint), "{hint}");
         }

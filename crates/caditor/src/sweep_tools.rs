@@ -180,16 +180,19 @@ pub fn source(
             Pickable::SketchRegion { feature, .. } => {
                 region_sketch.get_or_insert(feature);
             }
+
             Pickable::SketchEntity { feature, entity }
                 if is_path_curve(document, feature, entity)
                     && !curve_sketches.contains(&feature) =>
             {
                 curve_sketches.push(feature);
             }
+
             Pickable::Edge { body, edge } => edges.push((body, edge)),
             _ => {}
         }
     }
+
     if curve_sketches.is_empty() && region_sketch.is_none() && edges.is_empty() {
         for row in rows {
             if !document
@@ -247,6 +250,7 @@ pub fn source(
         ([], None) => helix.map_or(PathPick::Unchosen, |helix| PathPick::Helix { helix }),
         ([_, ..], Some(_)) => return Err(SweepError::CurvesAndEdges),
         ([_, _, ..], None) => return Err(SweepError::SeveralPathSketches),
+
         ([sketch], None) => {
             let picked_curves: Vec<EntityId> = picked
                 .iter()
@@ -256,6 +260,7 @@ pub fn source(
                     {
                         Some(entity)
                     }
+
                     _ => None,
                 })
                 .collect();
@@ -269,6 +274,7 @@ pub fn source(
                 curves,
             }
         }
+
         ([], Some((body, _))) => {
             if edges.iter().any(|(other, _)| other != body) {
                 return Err(SweepError::PathEdgesOfSeveralBodies);
@@ -332,6 +338,7 @@ pub fn captured(evaluation: &Evaluation, path: &PathPick) -> Result<SweepPath, S
             sketch: *sketch,
             curves: curves.clone(),
         },
+
         PathPick::Edges { body, edges } => {
             let shown = bodies::shown(evaluation, *body).ok_or(SweepError::NoBodyShape)?;
             SweepPath::Edges {
@@ -339,6 +346,7 @@ pub fn captured(evaluation: &Evaluation, path: &PathPick) -> Result<SweepPath, S
                 edges: captured_edges(shown, edges)?,
             }
         }
+
         PathPick::Helix { helix } => SweepPath::Helix { helix: *helix },
     })
 }
@@ -371,6 +379,7 @@ pub fn create(
             pieces,
         });
     }
+
     if visibility::is_shown(document, start.profile.sketch) {
         transaction.edit(Edit::SetFeatureHidden {
             id: start.profile.sketch,
@@ -401,6 +410,7 @@ pub fn create_actions(model: &Model, start: &SweepStart) -> Vec<Action> {
             }
             actions
         }
+
         Err(reason) => vec![queued::refused(Command::Sweep, TITLE, &reason)],
     }
 }
@@ -441,10 +451,12 @@ pub fn selected_path(
             } if Some(sketch) != profile && is_path_curve(document, sketch, entity) => {
                 curves.push((sketch, entity));
             }
+
             Pickable::Edge { body, edge } => edges.push((body, edge)),
             _ => {}
         }
     }
+
     if let Some(helix) = helix_path(document, selection, !curves.is_empty() || !edges.is_empty())? {
         return Ok(SweepPath::Helix { helix });
     }
@@ -454,6 +466,7 @@ pub fn selected_path(
             None => SweepError::NotACurveOrEdge,
         }),
         (Some(_), Some(_)) => Err(SweepError::CurvesAndEdges),
+
         (Some((sketch, _)), None) => {
             if curves.iter().any(|(other, _)| other != sketch) {
                 return Err(match profile {
@@ -466,6 +479,7 @@ pub fn selected_path(
                 curves: curves.iter().map(|(_, curve)| *curve).collect(),
             })
         }
+
         (None, Some((body, _))) => {
             if edges.iter().any(|(other, _)| other != body) {
                 return Err(SweepError::PathEdgesOfSeveralBodies);
@@ -504,6 +518,7 @@ pub fn toggled_path(
                     Some(index) => {
                         kept.remove(index);
                     }
+
                     None => kept.push(curve),
                 }
             }
@@ -516,6 +531,7 @@ pub fn toggled_path(
                 }
             }
         }
+
         (
             SweepPath::Edges { body, edges },
             SweepPath::Edges {
@@ -530,6 +546,7 @@ pub fn toggled_path(
                     Some(index) => {
                         kept.remove(index);
                     }
+
                     None => kept.push(edge),
                 }
             }
@@ -542,6 +559,7 @@ pub fn toggled_path(
                 }
             }
         }
+
         (_, picked) => picked,
     })
 }
@@ -600,6 +618,7 @@ pub fn path_words(document: &Document, path: &SweepPath) -> String {
     };
     match path {
         SweepPath::Unchosen => "None chosen".to_owned(),
+
         SweepPath::Curves { sketch, curves } => {
             format!(
                 "{} of {}",
@@ -607,9 +626,11 @@ pub fn path_words(document: &Document, path: &SweepPath) -> String {
                 name(*sketch)
             )
         }
+
         SweepPath::Edges { body, edges } => {
             format!("{} of {}", count(edges.len(), "edge", "edges"), name(*body))
         }
+
         SweepPath::Helix { helix } => name(*helix),
     }
 }

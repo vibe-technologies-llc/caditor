@@ -221,6 +221,7 @@ fn a_planar_closed_path_closes_after_a_whole_turn_of_twist_only() {
     assert_eq!(ring.validate(), Ok(()));
 
     assert_close("twisted ring", volume(&ring), 2.0 * TAU * radius, 1e-4);
+
     match quarter {
         Err(PathSweepError::ClosedPathTwists {
             turned: Some(turned),

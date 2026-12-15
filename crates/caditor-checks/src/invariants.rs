@@ -14,6 +14,7 @@ impl fmt::Display for Watertightness {
         match self {
             Self::NoTriangles => formatter.write_str("the mesh has no triangles"),
             Self::DegenerateTriangle => formatter.write_str("the mesh has a degenerate triangle"),
+
             Self::EdgeWithoutOpposite { from, to } => {
                 write!(formatter, "the edge {from}->{to} has no opposite")
             }
@@ -28,13 +29,16 @@ pub fn watertightness(mesh: &Mesh) -> Result<(), Watertightness> {
         if a == b || b == c || a == c {
             return Err(Watertightness::DegenerateTriangle);
         }
+
         for edge in [(a, b), (b, c), (c, a)] {
             *directed.entry(edge).or_default() += 1;
         }
     }
+
     if directed.is_empty() {
         return Err(Watertightness::NoTriangles);
     }
+
     for ((from, to), count) in &directed {
         if directed.get(&(*to, *from)) != Some(count) {
             return Err(Watertightness::EdgeWithoutOpposite {

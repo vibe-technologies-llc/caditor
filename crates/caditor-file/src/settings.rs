@@ -59,6 +59,7 @@ impl Settings {
     pub fn load_reporting(dir: &Path) -> (Self, Option<SettingsError>) {
         match Self::try_load(dir) {
             Ok(settings) => (settings, None),
+
             Err(error) => {
                 log::warn!("ignoring the preferences: {error}");
                 (Self::default(), Some(error))
@@ -97,6 +98,7 @@ impl Settings {
         let mut values = match read_file(&path) {
             Ok(bytes) => match serde_json::from_slice::<BTreeMap<String, Value>>(&bytes) {
                 Ok(values) => values,
+
                 Err(error) => {
                     let kept = keep_unreadable(&path, UNREADABLE_STEM)
                         .map_err(|error| UpdateFailure::writing(&error))?;
@@ -118,6 +120,7 @@ impl Settings {
                 values.insert(key.clone(), value.clone());
             }
         }
+
         for key in since.values.keys() {
             if !self.values.contains_key(key) {
                 values.remove(key);

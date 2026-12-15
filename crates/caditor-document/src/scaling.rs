@@ -69,6 +69,7 @@ impl Context<'_> {
         if factor <= 0.0 {
             return Err(self.error(ScaleCause::FactorNotPositive { factor }));
         }
+
         if !(MIN_SCALE_FACTOR..=MAX_SCALE_FACTOR).contains(&factor) {
             return Err(self.error(ScaleCause::FactorRange { factor }));
         }
@@ -97,10 +98,13 @@ impl Context<'_> {
         let body = self.body_name.clone();
         match error {
             TransformError::Cancelled(_) => Failure::Cancelled,
+
             TransformError::Geometry(GeometryError::BelowResolution(_)) => {
                 self.error(ScaleCause::BelowResolution { body, factor })
             }
+
             TransformError::Geometry(_) => self.error(ScaleCause::TooFar { body, factor }),
+
             error => {
                 log::warn!("{} could not be built: {error}", self.resolver.feature.name);
                 self.error(ScaleCause::Unscalable { body, factor })
@@ -156,13 +160,17 @@ impl ScaleCause {
                 "Enter a factor above zero, such as 2 to double the size or 0.5 to halve it."
                     .to_owned()
             }
+
             Self::FactorRange { .. } | Self::Unscalable { .. } => {
                 "Enter a factor nearer 1.".to_owned()
             }
+
             Self::BelowResolution { .. } => "Enter a larger factor.".to_owned(),
+
             Self::TooFar { .. } => {
                 "Enter a smaller factor, or a centre nearer the body.".to_owned()
             }
+
             Self::CentreUnusable => "Enter smaller coordinates for the centre.".to_owned(),
         }
     }

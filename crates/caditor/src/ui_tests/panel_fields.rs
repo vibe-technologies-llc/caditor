@@ -864,6 +864,7 @@ fn a_caption_whose_value_is_an_expression_says_why_it_does_not_drag() {
     let from = distance_caption(&harness, extrude);
 
     harness.events.push(Event::PointerMoved(from));
+
     for _ in 0..TOOLTIP_FRAMES {
         harness.frame();
     }

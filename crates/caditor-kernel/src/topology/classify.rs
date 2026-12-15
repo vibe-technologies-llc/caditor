@@ -132,6 +132,7 @@ impl Boundary {
 
         for loop_id in face.loops() {
             let face_loop = solid.face_loop(*loop_id)?;
+
             for coedge_id in face_loop.coedges() {
                 let coedge = solid.coedge(*coedge_id)?;
                 let seam = uses.get(&coedge.edge()).is_some_and(|count| *count > 1);
@@ -140,6 +141,7 @@ impl Boundary {
                     if !seams.contains(&coedge.edge()) {
                         seams.push(coedge.edge());
                     }
+
                     continue;
                 }
 
@@ -385,6 +387,7 @@ impl<'a> SolidClassifier<'a> {
             let parameter = edge.curve().closest_parameter(point, edge.interval());
 
             let distance = edge.curve().point(parameter).distance(point);
+
             if nearest.is_none_or(|(best, _, _)| distance < best) {
                 nearest = Some((distance, coedge, parameter));
             }
@@ -404,6 +407,7 @@ impl<'a> SolidClassifier<'a> {
             Some((distance, coedge, parameter)) if distance <= NEAR_BOUNDARY => {
                 self.side_of(face, uv, point, coedge, parameter)
             }
+
             _ => {
                 let data = self.data(face)?;
                 Some(self.on_seam(data, point) || self.inside_polygons(data, surface, uv))
@@ -453,6 +457,7 @@ impl<'a> SolidClassifier<'a> {
                     })
                     .collect()
             }
+
             None => vec![uv],
         };
         let slack = data
@@ -631,6 +636,7 @@ impl<'a> SolidClassifier<'a> {
         if !point.is_finite() || !contains_point(&bounds, point, TOLERANCE) {
             return PointClass::Outside;
         }
+
         if let Some(data) = self
             .faces_near(point)
             .find(|data| self.on_face(data, point).is_some())
@@ -663,8 +669,10 @@ impl<'a> SolidClassifier<'a> {
                 if within == Some(false) {
                     continue;
                 }
+
                 return PointClass::Undecided;
             }
+
             sides.push(TouchedSide {
                 inside: height < 0.0,
                 within: within == Some(true),
@@ -685,6 +693,7 @@ impl<'a> SolidClassifier<'a> {
                     PointClass::Outside
                 }
             }
+
             Some(_) => PointClass::Undecided,
             None => self.classify(point),
         }
@@ -740,19 +749,23 @@ impl<'a> SolidClassifier<'a> {
                 match intersect_curve_surface(&curve, range, face.surface(), Some(data.uv_box)) {
                     Ok(found) if found.overlaps.is_empty() => found,
                     Err(IntersectionError::Cancelled(interrupted)) => return Err(interrupted),
+
                     _ => {
                         first_doubt = first_doubt.min(low);
                         continue;
                     }
                 };
+
             for hit in found.points {
                 let clean = match self.point_in_face(data.id, hit.uv) {
                     Some(FaceContainment::Outside) => continue,
+
                     Some(FaceContainment::Inside) if !hit.tangent && hit.parameter > TOLERANCE => {
                         self.outward_normal(data.id, hit.uv)
                             .map(|normal| normal.dot(direction))
                             .filter(|facing| facing.abs() > GRAZING_COSINE)
                     }
+
                     _ => None,
                 };
                 match clean {
@@ -761,6 +774,7 @@ impl<'a> SolidClassifier<'a> {
                             nearest = Some((hit.parameter, facing));
                         }
                     }
+
                     None => first_doubt = first_doubt.min(hit.parameter),
                 }
             }
@@ -819,6 +833,7 @@ impl<'a> SolidClassifier<'a> {
                 match intersect_curve_surface(&curve, range, face.surface(), Some(data.uv_box)) {
                     Ok(found) => found,
                     Err(IntersectionError::Cancelled(_)) => return RayCrossing::Undecided,
+
                     Err(_) => {
                         first_doubt = first_doubt.min(low.max(beyond));
                         continue;
@@ -832,6 +847,7 @@ impl<'a> SolidClassifier<'a> {
             {
                 first_doubt = first_doubt.min(overlap.range.start().max(beyond));
             }
+
             for hit in found.points.iter().filter(|hit| hit.parameter > beyond) {
                 let clean = match self.point_in_face(data.id, hit.uv) {
                     Some(FaceContainment::Outside) => continue,
@@ -847,6 +863,7 @@ impl<'a> SolidClassifier<'a> {
                             nearest = Some((hit.parameter, data.id, facing));
                         }
                     }
+
                     None => first_doubt = first_doubt.min(hit.parameter),
                 }
             }
@@ -913,6 +930,7 @@ impl<'a> SolidClassifier<'a> {
             let found = match intersect_curve_surface(&curve, range, surface, Some(data.uv_box)) {
                 Ok(found) => found,
                 Err(IntersectionError::Cancelled(_)) => return RayView::Undecided,
+
                 Err(_) => {
                     doubtful = true;
                     continue;
@@ -939,6 +957,7 @@ impl<'a> SolidClassifier<'a> {
                         && on_face(surface.project(origin + direction * parameter, Some(hint)))
                 })
             };
+
             if found.points.iter().any(hit_counts) || found.overlaps.iter().any(overlap_counts) {
                 return RayView::Covered;
             }
@@ -995,8 +1014,10 @@ impl<'a> SolidClassifier<'a> {
                     sense: Sense::from_sign(outward.dot(given)),
                 };
             }
+
             touching.get_or_insert(data.id);
         }
+
         if let Some(face) = touching {
             return BoundaryClass::Touching(face);
         }

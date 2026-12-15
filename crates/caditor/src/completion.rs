@@ -499,6 +499,7 @@ pub fn list(ui: &Ui, field: &Response, shown: &[Candidate], selected: usize) -> 
                         node.set_label(LIST_NAME);
                     });
                     ui.spacing_mut().item_spacing.y = 0.0;
+
                     for (index, candidate) in shown.iter().enumerate() {
                         let (rect, _) =
                             ui.allocate_exact_size(vec2(width, row_height), Sense::hover());
@@ -534,6 +535,7 @@ pub fn list(ui: &Ui, field: &Response, shown: &[Candidate], selected: usize) -> 
                         let painter = ui.painter();
 
                         painter.rect_filled(rect, CornerRadius::same(WIDGET_RADIUS), fill);
+
                         if chosen {
                             painter.rect_stroke(
                                 rect,
@@ -552,6 +554,7 @@ pub fn list(ui: &Ui, field: &Response, shown: &[Candidate], selected: usize) -> 
                                 tokens.text,
                             );
                         }
+
                         if let Some(value) = values.get(index) {
                             let colour = if chosen || response.hovered() {
                                 tokens.text
@@ -568,6 +571,7 @@ pub fn list(ui: &Ui, field: &Response, shown: &[Candidate], selected: usize) -> 
                                 colour,
                             );
                         }
+
                         rows.push(rect);
                     }
                 });

@@ -289,6 +289,7 @@ impl SheetCanvas {
 
     fn pick_annotation(&mut self, annotation: Option<Annotation>) {
         self.picked_annotation = annotation;
+
         if annotation.is_some() {
             self.picked = None;
         }
@@ -300,10 +301,12 @@ impl SheetCanvas {
             self.crop_preview = None;
             return true;
         }
+
         if let Some(tool) = self.tool.as_mut() {
             if !tool.step_back() {
                 self.tool = None;
             }
+
             return true;
         }
         self.picked_annotation.take().is_some() || self.picked.take().is_some()
@@ -317,6 +320,7 @@ impl SheetCanvas {
         if !focused || self.picked_annotation.is_none() || self.tool.is_some() {
             return;
         }
+
         self.delete_pending |= commands::pressed(ctx, keymap, Command::DeleteSelection, false);
     }
 
@@ -437,6 +441,7 @@ fn grip_at(
     if let Some(handle) = crop_handle_at(drawing, plan, point, mapping, picked) {
         return Some(handle);
     }
+
     if let Some(annotation) = plan.annotation_at(point, reach) {
         return Some(Grip::Annotation(annotation));
     }
@@ -484,16 +489,20 @@ fn dragged(drag: SheetDrag, plan: &SheetPlan, drawing: &mut Drawing) {
             plan.moved(drawing, view, drag.to - drag.from);
             return;
         }
+
         Grip::Annotation(annotation) => {
             plan.moved_annotation(drawing, annotation, drag.to - drag.from);
             return;
         }
+
         Grip::Crop(view, _) => {
             if let Some(held) = held_crop(drag, plan, drawing) {
                 drawing.crops.insert(view, held.crop);
             }
+
             return;
         }
+
         Grip::Centre(letter) | Grip::Rim(letter) => letter,
     };
     let Some(parent) = drawing
@@ -517,6 +526,7 @@ fn dragged(drag: SheetDrag, plan: &SheetPlan, drawing: &mut Drawing) {
             detail.radius =
                 (detail.radius + grown / parent.scale).clamp(MIN_DETAIL_RADIUS, MAX_DETAIL_EXTENT);
         }
+
         Grip::Centre(_) | Grip::View(_) | Grip::Crop(..) | Grip::Annotation(_) => {
             let moved = detail.centre + (drag.to - drag.from) / parent.scale;
 
@@ -615,6 +625,7 @@ fn dropped(context: &SheetContext<'_>, drag: SheetDrag, actions: &mut Vec<Action
         Grip::Crop(view, _) => {
             held.is_none_or(|held| Some(held.crop) == context.drawing.crop(view))
         }
+
         Grip::View(_) | Grip::Centre(_) | Grip::Rim(_) | Grip::Annotation(_) => false,
     };
 
@@ -630,6 +641,7 @@ fn dropped(context: &SheetContext<'_>, drag: SheetDrag, actions: &mut Vec<Action
             actions,
         );
     }
+
     if let Some(limit) = held.and_then(|held| held.limit) {
         actions.push(Action::Inform(Notice::warning(limit.words())));
     }
@@ -771,15 +783,18 @@ pub fn toolbar(
     {
         camera.zoom_by(ZOOM_STEP);
     }
+
     if small_enabled(ui, camera.can_zoom_out(), icons::ZOOM_OUT, ZOOM_OUT)
         .on_disabled_hover_text(LEAST_ZOOMED)
         .clicked()
     {
         camera.zoom_by(1.0 / ZOOM_STEP);
     }
+
     if small_enabled(ui, true, icons::FIT_SHEET, FIT).clicked() {
         *camera = SheetCamera::default();
     }
+
     ui.label(widgets::muted(camera.percent(), ui))
         .on_hover_text(ZOOM_READOUT_HOVER);
 }
@@ -838,12 +853,14 @@ impl Paint<'_> {
                 Stroke::new(THIN_WIDTH, tokens.text_muted),
             );
         }
+
         if let Some((from, to)) = drawn_symmetry_line(lines, placed) {
             self.chained(
                 &[mapping.screen(from), mapping.screen(to)],
                 Stroke::new(THIN_WIDTH, tokens.text),
             );
         }
+
         for line in drawn_break_lines(lines, placed) {
             let points: Vec<Pos2> = line
                 .into_iter()
@@ -853,6 +870,7 @@ impl Paint<'_> {
             self.painter
                 .add(Shape::line(points, Stroke::new(THIN_WIDTH, tokens.text)));
         }
+
         for piece in lines.drawn_pieces(hidden_lines) {
             let points: Vec<Pos2> = sampled(piece)
                 .into_iter()
@@ -863,6 +881,7 @@ impl Paint<'_> {
                     self.painter
                         .add(Shape::line(points, Stroke::new(VISIBLE_WIDTH, tokens.text)));
                 }
+
                 _ => {
                     self.painter.extend(Shape::dashed_line(
                         &points,
@@ -893,6 +912,7 @@ impl Paint<'_> {
             Stroke::new(THIN_WIDTH, tokens.border_strong),
             StrokeKind::Inside,
         );
+
         for mark in &plan.marks {
             match mark {
                 SheetMark::Line(from, to) => {
@@ -901,6 +921,7 @@ impl Paint<'_> {
                         Stroke::new(THIN_WIDTH, tokens.text),
                     );
                 }
+
                 SheetMark::Circle { center, radius } => {
                     painter.circle_stroke(
                         mapping.screen(*center),
@@ -908,6 +929,7 @@ impl Paint<'_> {
                         Stroke::new(THIN_WIDTH, tokens.text),
                     );
                 }
+
                 SheetMark::Arc { .. } => {
                     painter.add(Shape::line(
                         self.mark_points(mark),
@@ -916,9 +938,11 @@ impl Paint<'_> {
                 }
             }
         }
+
         for text in &plan.texts {
             self.text(text, tokens.text);
         }
+
         for line in &plan.cutting {
             let chain: Vec<Pos2> = line
                 .chain
@@ -935,6 +959,7 @@ impl Paint<'_> {
                 &gaps,
                 0.0,
             ));
+
             for (from, to) in &line.ends {
                 painter.line_segment(
                     [mapping.screen(*from), mapping.screen(*to)],
@@ -950,6 +975,7 @@ impl Paint<'_> {
                 self.view_lines(placed, lines, hidden_lines, &gaps);
             }
         }
+
         for laid in &plan.annotations {
             self.annotation(laid);
         }
@@ -1037,6 +1063,7 @@ impl Paint<'_> {
                 self.painter.add(Shape::line(points, stroke));
             }
         }
+
         for text in &laid.texts {
             self.text(text, colour);
         }
@@ -1123,6 +1150,7 @@ impl Paint<'_> {
             Rect::from_two_pos(corner(shown.crop.min), corner(shown.crop.max)),
             Stroke::new(THIN_WIDTH, tokens.accent_text),
         );
+
         for (handle, at) in &shown.handles {
             let is_held = held == Some(*handle);
             let (size, fill) = if is_held {
@@ -1159,12 +1187,15 @@ impl Paint<'_> {
                     self.outline(placed, false);
                 }
             }
+
             Grip::Centre(letter) | Grip::Rim(letter) => {
                 if let Some((centre, radius)) = detail_circle(drawing, plan, letter) {
                     self.circle(centre, radius);
                 }
             }
+
             Grip::Crop(..) => {}
+
             Grip::Annotation(annotation) => {
                 if let Some(bounds) = plan.annotation_bounds(annotation) {
                     self.annotation_outline(bounds, false);
@@ -1178,6 +1209,7 @@ fn steered(ui: &mut Ui, canvas: &mut SheetCanvas, response: &Response, plan: &Sh
     if !response.has_focus() {
         return;
     }
+
     ui.memory_mut(|memory| {
         memory.set_focus_lock_filter(
             response.id,
@@ -1189,12 +1221,14 @@ fn steered(ui: &mut Ui, canvas: &mut SheetCanvas, response: &Response, plan: &Sh
             },
         );
     });
+
     if canvas.holds_escape()
         && !ui.ctx().text_edit_focused()
         && ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
     {
         canvas.let_go();
     }
+
     if canvas.picked.is_some() || canvas.picked_annotation.is_some() {
         return;
     }
@@ -1206,6 +1240,7 @@ fn steered(ui: &mut Ui, canvas: &mut SheetCanvas, response: &Response, plan: &Sh
         (Key::ArrowUp, vec2(0.0, step)),
         (Key::ArrowDown, vec2(0.0, -step)),
     ];
+
     for (key, by) in keys {
         if ui.input(|input| input.key_pressed(key)) {
             canvas.camera.pan += by;
@@ -1240,6 +1275,7 @@ fn nudged(ui: &Ui, response: &Response) -> Option<Vector2> {
                     let step = if modifiers.shift { FAR_NUDGE } else { NUDGE };
                     Some(*direction * step)
                 }
+
                 _ => None,
             })
             .sum()
@@ -1269,6 +1305,7 @@ pub fn tool_row(
     match sheet_tools::tool_row(ui, tool, &tool_context(context), actions) {
         ToolRow::Kept => {}
         ToolRow::Stopped => canvas.tool = None,
+
         ToolRow::Placed(annotation) => {
             canvas.tool = None;
             canvas.pick_annotation(Some(annotation));
@@ -1291,6 +1328,7 @@ fn shown_with_tool(
 
             sheet_tools::with_draft(&mut shown, draft);
         }
+
         SheetTool::Note {
             at: Some(at),
             text,
@@ -1314,16 +1352,19 @@ fn shown_with_tool(
                 }),
             });
         }
+
         SheetTool::Callout { .. } => {
             let draft = sheet_tools::draft_callout(tool, &tool_context(context), pointer?)?;
 
             shown.callouts.push(draft);
         }
+
         SheetTool::Set { .. } => {
             let draft = sheet_tools::draft_set(tool, &tool_context(context), pointer)?;
 
             sheet_tools::with_draft_set(&mut shown, draft);
         }
+
         SheetTool::Note { .. } | SheetTool::Centre => return None,
     }
     Some(shown)
@@ -1351,6 +1392,7 @@ fn menu(
                     ui.close();
                 }
             }
+
             if widgets::menu_item(ui, icons::FIT_SHEET, FIT, None).clicked() {
                 canvas.camera = SheetCamera::default();
                 ui.close();
@@ -1375,6 +1417,7 @@ pub fn canvas(
     }) {
         canvas.picked = None;
     }
+
     if canvas
         .picked_annotation
         .is_some_and(|annotation| !context.drawing.has_annotation(annotation))
@@ -1423,20 +1466,25 @@ pub fn canvas(
                 to: from,
             })
         });
+
         match canvas.drag.map(|drag| drag.grip) {
             Some(Grip::View(view)) => {
                 canvas.picked = Some(view);
                 canvas.picked_annotation = None;
             }
+
             Some(Grip::Annotation(annotation)) => canvas.pick_annotation(Some(annotation)),
             _ => {}
         }
+
         response.request_focus();
     }
+
     if response.dragged() && !placing && !canvas.drag_cancelled {
         match (canvas.drag.as_mut(), response.interact_pointer_pos()) {
             (Some(drag), Some(pointer)) => drag.to = mapping.sheet(pointer),
             (Some(_), None) => {}
+
             (None, _) => {
                 let moved = response.drag_delta() / scale;
 
@@ -1444,6 +1492,7 @@ pub fn canvas(
             }
         }
     }
+
     if response.drag_stopped() && !std::mem::take(&mut canvas.drag_cancelled) {
         if let Some(drag) = canvas.drag.take() {
             dropped(context, drag, actions);
@@ -1457,6 +1506,7 @@ pub fn canvas(
             );
         }
     }
+
     if response.clicked()
         && let Some(pointer) = response.interact_pointer_pos()
     {
@@ -1470,13 +1520,16 @@ pub fn canvas(
             canvas.picked_annotation = None;
             canvas.picked = view_at(plan, point, mapping.reach());
         }
+
         response.request_focus();
     }
+
     if response.secondary_clicked() {
         canvas.menu_view = response
             .interact_pointer_pos()
             .and_then(|pointer| view_at(plan, mapping.sheet(pointer), mapping.reach()));
     }
+
     if let Some(by) = nudged(ui, &response) {
         match (canvas.picked_annotation, canvas.picked) {
             (Some(annotation), _) if !Grip::Annotation(annotation).moves() => {}
@@ -1485,12 +1538,15 @@ pub fn canvas(
             (None, None) => {}
         }
     }
+
     canvas.id = Some(response.id);
+
     if std::mem::take(&mut canvas.delete_pending)
         && let Some(annotation) = canvas.picked_annotation.take()
     {
         delete_annotation(context.model, context.drawing, annotation, actions);
     }
+
     if response.has_focus()
         && canvas.tool.as_ref().is_some_and(SheetTool::set_ready)
         && !ui.ctx().text_edit_focused()
@@ -1500,6 +1556,7 @@ pub fn canvas(
 
         set_finished(canvas, context, pointer, actions);
     }
+
     steered(ui, canvas, &response, plan);
 
     let mapping = canvas.camera.mapping(rect, plan, scale);
@@ -1511,6 +1568,7 @@ pub fn canvas(
             dragged(drag, plan, &mut moved);
             Cow::Owned(moved)
         }
+
         None => shown_with_tool(canvas, context, pointer)
             .map_or(Cow::Borrowed(context.drawing), Cow::Owned),
     };
@@ -1526,6 +1584,7 @@ pub fn canvas(
             canvas.held_values = chosen;
             Cow::Owned(shown)
         }
+
         Cow::Borrowed(_) => {
             canvas.held_values = ValuePlaces::default();
             Cow::Borrowed(plan)
@@ -1538,6 +1597,7 @@ pub fn canvas(
         Some((Grip::Crop(view, _), held)) => {
             sheet_crops::previewed(&mut canvas.crop_preview, context.views, view, held.crop)
         }
+
         _ => {
             canvas.crop_preview = None;
             None
@@ -1560,6 +1620,7 @@ pub fn canvas(
     if let Some(placed) = canvas.picked.and_then(|view| shown_plan.placed(view)) {
         paint.outline(placed, true);
     }
+
     if let Some(bounds) = canvas
         .picked_annotation
         .and_then(|annotation| shown_plan.annotation_bounds(annotation))
@@ -1583,6 +1644,7 @@ pub fn canvas(
         for pick in tool.picks().iter().chain(hovered.iter()) {
             paint.picked_edge(pick, plan, context.views);
         }
+
         ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
     } else {
         let hovered = match canvas.drag {
@@ -1602,6 +1664,7 @@ pub fn canvas(
             paint.grip(grip, &shown_drawing, &shown_plan, canvas.picked);
             ui.ctx().set_cursor_icon(grip.cursor(canvas.drag.is_some()));
         }
+
         if let Some(shown) = crop_handles(&shown_drawing, &shown_plan, canvas.picked, scale) {
             let held = match hovered {
                 Some(Grip::Crop(_, handle)) => Some(handle),
@@ -1630,10 +1693,13 @@ pub fn canvas(
             vec![PointerLabel::new(CROP_HELD, words, colour).live(Live::Polite)],
         );
     }
+
     menu(&response, canvas, context, actions);
+
     if response.has_focus() {
         widgets::paint_focus_ring(ui, rect);
     }
+
     canvas.mapping = Some(mapping);
 }
 

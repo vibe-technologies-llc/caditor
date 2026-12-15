@@ -75,9 +75,11 @@ impl Value {
             Self::Real(value) => (Kind::Real, value.to_bits()),
             Self::Text(span) => (Kind::Text, span.packed()),
             Self::Enumeration(Name::InText(span)) => (Kind::Enumeration, span.packed()),
+
             Self::Enumeration(Name::Uppercased(span)) => {
                 (Kind::UppercasedEnumeration, span.packed())
             }
+
             Self::Reference(id) => (Kind::Reference, id),
             Self::List(span) => (Kind::List, span.packed()),
             Self::Typed(index) => (Kind::Typed, u64::from(index)),
@@ -93,9 +95,11 @@ impl Value {
             Kind::Real => Self::Real(f64::from_bits(payload)),
             Kind::Text => Self::Text(Span::unpacked(payload)),
             Kind::Enumeration => Self::Enumeration(Name::InText(Span::unpacked(payload))),
+
             Kind::UppercasedEnumeration => {
                 Self::Enumeration(Name::Uppercased(Span::unpacked(payload)))
             }
+
             Kind::Reference => Self::Reference(payload),
             Kind::List => Self::List(Span::unpacked(payload)),
             Kind::Typed => Self::Typed(payload as u32),
@@ -448,6 +452,7 @@ impl<'a> Exchange<'a> {
         let mut repeats = Vec::new();
 
         self.data = Vec::with_capacity(numbered.len());
+
         for (position, entry) in numbered {
             if self.data.last().is_some_and(|last| last.id == entry.id) {
                 repeats.push((position, entry.id));
@@ -455,6 +460,7 @@ impl<'a> Exchange<'a> {
                 self.data.push(entry);
             }
         }
+
         repeats.sort_unstable();
         self.repeated = repeats.into_iter().map(|(_, id)| id).collect();
     }
@@ -550,8 +556,10 @@ impl<'a> Lexer<'a> {
             }
             match byte {
                 b'\'' => quoted = true,
+
                 b'/' if self.peek_byte() == Some(b'*') => {
                     self.bump();
+
                     while let Some(inner) = self.bump() {
                         if inner == b'*' && self.peek_byte() == Some(b'/') {
                             self.bump();
@@ -559,6 +567,7 @@ impl<'a> Lexer<'a> {
                         }
                     }
                 }
+
                 b';' => return Ok(()),
                 _ => {}
             }
@@ -587,24 +596,30 @@ impl<'a> Lexer<'a> {
             if byte == b'\n' {
                 self.line += 1;
             }
+
             if quoted {
                 quoted = byte != b'\'';
                 self.position += 1;
                 continue;
             }
+
             match byte {
                 b'\'' => quoted = true,
+
                 b'/' if self.bytes.get(self.position + 1) == Some(&b'*') => {
                     self.position += 2;
+
                     while self.bytes.get(self.position).is_some()
                         && self.bytes.get(self.position..self.position + 2) != Some(b"*/")
                     {
                         if self.bytes.get(self.position) == Some(&b'\n') {
                             self.line += 1;
                         }
+
                         self.position += 1;
                     }
                 }
+
                 b'E' if self.bytes.get(self.position..self.position + 6) == Some(b"ENDSEC") => {
                     let mut after = self.position + 6;
 
@@ -615,13 +630,16 @@ impl<'a> Lexer<'a> {
                     {
                         after += 1;
                     }
+
                     if self.bytes.get(after) == Some(&b';') {
                         self.position = after + 1;
                         return Ok(());
                     }
                 }
+
                 _ => {}
             }
+
             self.position += 1;
         }
         Err(self.damaged())
@@ -635,6 +653,7 @@ impl<'a> Lexer<'a> {
         let byte = self.peek_byte()?;
 
         self.position += 1;
+
         if byte == b'\n' {
             self.line += 1;
         }
@@ -647,6 +666,7 @@ impl<'a> Lexer<'a> {
                 Some(byte) if byte.is_ascii_whitespace() => {
                     self.bump();
                 }
+
                 Some(b'/') if self.bytes.get(self.position + 1) == Some(&b'*') => {
                     self.position += 2;
                     loop {
@@ -655,11 +675,13 @@ impl<'a> Lexer<'a> {
                                 self.bump();
                                 break;
                             }
+
                             Some(_) => {}
                             None => return Err(self.damaged()),
                         }
                     }
                 }
+
                 _ => return Ok(()),
             }
         }
@@ -686,21 +708,26 @@ impl<'a> Lexer<'a> {
             b'=' => self.single(Token::Equals),
             b'$' => self.single(Token::Dollar),
             b'*' => self.single(Token::Star),
+
             b'#' => {
                 self.bump();
 
                 let digits = self.take_while(|byte| byte.is_ascii_digit());
                 Token::Reference(self.slice(digits).parse().map_err(|_| self.damaged())?)
             }
+
             b'\'' => Token::Text(self.text()?),
+
             b'"' => {
                 self.bump();
                 self.take_while(|byte| byte != b'"');
+
                 if self.bump() != Some(b'"') {
                     return Err(self.damaged());
                 }
                 Token::Binary
             }
+
             b'.' => {
                 self.bump();
 
@@ -711,13 +738,16 @@ impl<'a> Lexer<'a> {
                 }
                 Token::Enumeration(self.span(name)?)
             }
+
             b'+' | b'-' | b'0'..=b'9' => self.number()?,
+
             byte if byte.is_ascii_alphabetic() || byte == b'!' || byte == b'_' => {
                 let word = self.take_while(|byte| {
                     byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'!')
                 });
                 Token::Keyword(self.span(word)?)
             }
+
             _ => return Err(self.damaged()),
         };
         Ok(Some(token))
@@ -776,6 +806,7 @@ impl<'a> Lexer<'a> {
                 Some(b'\'') if self.peek_byte() == Some(b'\'') => {
                     self.bump();
                 }
+
                 Some(b'\'') => break,
                 Some(_) => {}
                 None => return Err(self.damaged()),
@@ -846,6 +877,7 @@ pub(crate) fn decode_text(raw: &str) -> String {
             if let Some(character) = characters.next() {
                 out.push(char::from_u32(u32::from(character) + 128).unwrap_or('?'));
             }
+
             rest = characters.as_str();
         } else if let Some(after) = rest.strip_prefix("\\P") {
             let mut characters = after.chars();
@@ -860,6 +892,7 @@ pub(crate) fn decode_text(raw: &str) -> String {
             rest = rest.get(1..).unwrap_or_default();
         }
     }
+
     out.push_str(rest);
     out
 }
@@ -983,6 +1016,7 @@ impl<'a> Parser<'a> {
             Token::Dollar => Value::Omitted,
             Token::Star => Value::Derived,
             Token::Open => Value::List(self.parameters(depth + 1)?),
+
             Token::Keyword(name) => {
                 self.expect(Token::Open)?;
 
@@ -996,6 +1030,7 @@ impl<'a> Parser<'a> {
                         self.exchange.values.truncate(inner.start as usize);
                         only
                     }
+
                     None => Value::List(inner),
                 };
                 let index =
@@ -1004,6 +1039,7 @@ impl<'a> Parser<'a> {
                 self.exchange.typed.push(Typed { name, value });
                 Value::Typed(index)
             }
+
             _ => return Err(self.lexer.damaged()),
         })
     }
@@ -1022,10 +1058,12 @@ impl<'a> Parser<'a> {
                 self.expect(Token::Semicolon)?;
                 Ok(Statement::Instance(Entry { id, body }))
             }
+
             token if self.lexer.is_keyword(token, "ENDSEC") => {
                 self.expect(Token::Semicolon)?;
                 Ok(Statement::End)
             }
+
             _ => Err(self.lexer.damaged()),
         }
     }
@@ -1065,6 +1103,7 @@ impl<'a> Parser<'a> {
         let start = self.exchange.records.len();
         match self.take()? {
             Token::Keyword(name) => Ok(Body::Simple(self.record(name)?)),
+
             Token::Open => {
                 loop {
                     match self.take()? {
@@ -1073,6 +1112,7 @@ impl<'a> Parser<'a> {
 
                             self.exchange.records.push(record);
                         }
+
                         Token::Close => break,
                         _ => return Err(self.lexer.damaged()),
                     }
@@ -1092,6 +1132,7 @@ impl<'a> Parser<'a> {
                 }
                 Ok(Body::Complex(self.records_since(start)?))
             }
+
             _ => Err(self.lexer.damaged()),
         }
     }
@@ -1105,6 +1146,7 @@ impl<'a> Parser<'a> {
             self.parameters(0)?;
             self.exchange.restore(mark);
         }
+
         self.expect(Token::Semicolon)?;
         loop {
             let line = self.next_line();
@@ -1118,10 +1160,12 @@ impl<'a> Parser<'a> {
             match self.statement() {
                 Ok(Statement::Instance(entry)) => entries.push(entry),
                 Ok(Statement::End) => return Ok(true),
+
                 Err(_) => {
                     self.exchange.restore(mark);
                     self.pending.clear();
                     self.exchange.unreadable.push(line);
+
                     if self.recover().is_err() {
                         return Ok(false);
                     }
@@ -1144,6 +1188,7 @@ pub(crate) fn parse(text: &str) -> Result<Exchange<'_>, SyntaxError> {
         Ok(token) if parser.lexer.is_keyword(token, "ISO-10303-21") => {}
         _ => return Err(SyntaxError::NotStep),
     }
+
     parser.expect(Token::Semicolon)?;
 
     let mut entries = Vec::new();
@@ -1160,6 +1205,7 @@ pub(crate) fn parse(text: &str) -> Result<Exchange<'_>, SyntaxError> {
 
             let section = parser.lexer.mark();
             let mark = parser.exchange.mark();
+
             if parser.header().is_err() {
                 parser.exchange.restore(mark);
                 parser.pending.clear();
@@ -1178,9 +1224,11 @@ pub(crate) fn parse(text: &str) -> Result<Exchange<'_>, SyntaxError> {
             .any(|known| word.eq_ignore_ascii_case(known))
         {
             parser.expect(Token::Semicolon)?;
+
             if parser.lookahead.is_some() {
                 return Err(parser.lexer.damaged());
             }
+
             parser.lexer.skip_section()?;
         } else if word.eq_ignore_ascii_case("END-ISO-10303-21") {
             return Ok(parser.exchange.finish(entries));

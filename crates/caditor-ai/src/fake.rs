@@ -72,6 +72,7 @@ impl Transport for ScriptedTransport {
         if cancel.load(Ordering::Acquire) {
             return Err(AiError::Cancelled);
         }
+
         self.recorded.lock().push(request.clone());
 
         let reply = self
@@ -83,10 +84,12 @@ impl Transport for ScriptedTransport {
         if !(200..300).contains(&reply.status.status) {
             return Ok(reply.status);
         }
+
         for line in &reply.lines {
             if cancel.load(Ordering::Acquire) {
                 return Err(AiError::Cancelled);
             }
+
             on_line(line)?;
         }
         Ok(reply.status)

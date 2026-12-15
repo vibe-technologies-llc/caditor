@@ -43,14 +43,17 @@ pub fn extent(solid: &Solid) -> Result<Option<Aabb>, MeasureError> {
 
         for point in axis_extremes(surface) {
             let uv = surface.project(point, None);
+
             if inside(&classifier, id, uv) {
                 points.push(surface.point_at(uv));
             }
         }
+
         if matches!(surface, Surface::Revolution(_) | Surface::BSpline(_)) {
             let Some(uv_box) = classifier.face_uv_box(id) else {
                 continue;
             };
+
             if !within(&patch_bounds(surface, uv_box), &outline) {
                 points.extend(interior_extremes(&classifier, id, surface, uv_box));
             }
@@ -73,18 +76,22 @@ fn inside(classifier: &SolidClassifier<'_>, face: FaceId, uv: Point2) -> bool {
 fn edge_extremes(curve: &Curve, range: Interval, points: &mut Vec<Point3>) {
     match curve {
         Curve::Line(_) => {}
+
         Curve::Circle(_) | Curve::Ellipse(_) => {
             let bounds = curve.bounding_box(range);
 
             points.extend([bounds.min(), bounds.max()]);
         }
+
         Curve::BSpline(_) | Curve::Intersection(_) => {
             let samples: Vec<f64> = quadrature::pieces(range, curve_breaks(curve, range))
                 .into_iter()
                 .flat_map(|piece| piece.split(PIECE_SAMPLES).collect::<Vec<_>>())
                 .collect();
+
             for axis in AXES {
                 let slope = |parameter: f64| curve.evaluate(parameter).first.dot(axis);
+
                 for pair in samples.windows(2) {
                     let [start, end] = pair else {
                         continue;
@@ -116,6 +123,7 @@ fn slope_root(curve: &Curve, axis: Vector3, start: f64, end: f64, start_slope: f
         if slope == 0.0 {
             return parameter;
         }
+
         if (slope > 0.0) == (start_slope > 0.0) {
             low = parameter;
         } else {
@@ -134,6 +142,7 @@ fn slope_root(curve: &Curve, axis: Vector3, start: f64, end: f64, start_slope: f
         if (next - parameter).abs() <= STEP_EPSILON * (1.0 + parameter.abs()) {
             return next;
         }
+
         parameter = next;
     }
     parameter
@@ -189,18 +198,22 @@ fn interior_extremes(
                     let peak = neighbours.iter().all(|(other_row, other_column)| {
                         height(*other_row, *other_column).is_none_or(|other| other <= value)
                     });
+
                     if peak {
                         peaks.push((value, row, column));
                     }
                 }
             }
+
             peaks.sort_by(|a, b| b.0.total_cmp(&a.0));
+
             for (_, row, column) in peaks.into_iter().take(MAX_CANDIDATES) {
                 let (Some(u), Some(v)) = (us.get(column), vs.get(row)) else {
                     continue;
                 };
 
                 let seed = Point2::new(*u, *v);
+
                 for uv in [seed, highest_near(surface, direction, seed, uv_box)] {
                     if inside(classifier, face, uv) {
                         found.push(surface.point_at(uv));
@@ -252,11 +265,13 @@ fn highest_near(surface: &Surface, direction: Vector3, seed: Point2, uv_box: Aab
 
             if within_box(candidate) {
                 let value = height(candidate);
+
                 if value >= best {
                     accepted = Some((candidate, value));
                     break;
                 }
             }
+
             scale *= 0.5;
         }
 
@@ -267,6 +282,7 @@ fn highest_near(surface: &Surface, direction: Vector3, seed: Point2, uv_box: Aab
 
         uv = next;
         best = value;
+
         if moved <= STEP_EPSILON * (1.0 + uv.length()) {
             break;
         }

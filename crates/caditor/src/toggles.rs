@@ -171,41 +171,55 @@ pub fn quiet_toggle_notice(command: Command, on: bool) -> Option<&'static str> {
         (Command::ToggleSnapping, true) => {
             "Snapping on. Hold Ctrl to place a point exactly under the pointer."
         }
+
         (Command::ToggleSnapping, false) => "Snapping off. Hold Alt to snap a point.",
+
         (Command::ToggleGridSnapping, true) => {
             "Grid snapping on: free points land on the grid's crossings."
         }
+
         (Command::ToggleGridSnapping, false) => {
             "Grid snapping off: free points land under the pointer."
         }
+
         (Command::ToggleSizeRounding, true) => {
             "Round sizes on: a shape's size moves in round steps while you draw."
         }
+
         (Command::ToggleSizeRounding, false) => {
             "Round sizes off: a shape's size follows the pointer exactly."
         }
+
         (Command::ToggleLasso, true) => {
             "Lasso selection on: dragging in the view draws a freehand outline."
         }
+
         (Command::ToggleLasso, false) => "Lasso selection off: dragging in the view draws a box.",
+
         (Command::TogglePaintSelection, true) => {
             "Paint selection on: dragging over faces selects them."
         }
+
         (Command::TogglePaintSelection, false) => {
             "Paint selection off: dragging in the view draws a box."
         }
+
         (Command::ToggleSelectThrough, true) => {
             "Select through on: boxes, lassos and painting also take what lies hidden behind."
         }
+
         (Command::ToggleSelectThrough, false) => {
             "Select through off: boxes, lassos and painting take only what can be seen."
         }
+
         (Command::ToggleTypedDimensions, true) => {
             "Typed values are kept as dimensions on the points they place."
         }
+
         (Command::ToggleTypedDimensions, false) => {
             "Typed values are no longer kept as dimensions; points are placed without them."
         }
+
         _ => return None,
     })
 }

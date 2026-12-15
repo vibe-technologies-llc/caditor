@@ -61,6 +61,7 @@ impl RecentPictures {
         if !self.has_room() || !self.wants(path, now) {
             return None;
         }
+
         self.entries.retain(|kept, _| listed.contains(kept));
         self.reading.insert(path.to_path_buf());
         Some(self.entries.get(path).map(|entry| entry.stamp))
@@ -68,6 +69,7 @@ impl RecentPictures {
 
     fn arrived(&mut self, path: PathBuf, outcome: Outcome, now: Instant) {
         self.reading.remove(&path);
+
         if self.outdated.remove(&path) {
             return;
         }
@@ -77,6 +79,7 @@ impl RecentPictures {
                     entry.checked = now;
                 }
             }
+
             Outcome::Read { stamp, picture } => {
                 self.entries.insert(
                     path,
@@ -87,6 +90,7 @@ impl RecentPictures {
                     },
                 );
             }
+
             Outcome::Failed => {
                 self.entries.insert(
                     path,
@@ -102,6 +106,7 @@ impl RecentPictures {
 
     pub fn forget(&mut self, path: &Path) {
         self.entries.remove(path);
+
         if self.reading.contains(path) {
             self.outdated.insert(path.to_path_buf());
         }
@@ -120,6 +125,7 @@ pub fn read(path: &Path, known: Option<Stamp>) -> Outcome {
     let picture = match read_preview(path) {
         Ok(Some(preview)) => Thumbnail::from_bytes(preview.png()).map(Arc::new),
         Ok(None) => None,
+
         Err(error) => {
             log::debug!("no picture of {} could be read: {error}", path.display());
             None

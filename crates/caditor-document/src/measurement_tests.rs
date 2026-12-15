@@ -527,6 +527,7 @@ fn overlaying_readings_shares_the_parameter_values_instead_of_cloning_them() {
     for index in 0..50 {
         transaction.add_parameter(format!("spare{index}"), millimetres(f64::from(index)));
     }
+
     model.document.apply(transaction.finish()).unwrap();
 
     let evaluation = evaluate(&model.document);

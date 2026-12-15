@@ -70,9 +70,11 @@ pub(crate) fn largest_shift(first: &Sketch, second: &Sketch) -> f64 {
             }
             match (own, theirs) {
                 (Entity::Point(own), Entity::Point(theirs)) => own.distance(*theirs),
+
                 (Entity::Circle { radius: own, .. }, Entity::Circle { radius: theirs, .. }) => {
                     (own - theirs).abs()
                 }
+
                 (
                     Entity::Ellipse {
                         minor_radius: own, ..

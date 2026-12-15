@@ -75,6 +75,7 @@ pub(crate) fn clone_range(
             Ok(0) => break,
             Ok(count) => copied += count,
             Err(Errno::INTR) => {}
+
             Err(error) => {
                 log::debug!("could not share earlier versions with the previous file: {error}");
                 break;
@@ -155,6 +156,7 @@ pub(crate) fn take_ownership_and_attributes(file: &File, target: &Path, existing
 
     let names = match xattr::list(target) {
         Ok(names) => names,
+
         Err(error) => {
             log::debug!(
                 "could not list the attributes of {}: {error}",
@@ -163,9 +165,11 @@ pub(crate) fn take_ownership_and_attributes(file: &File, target: &Path, existing
             return;
         }
     };
+
     for name in names {
         let copied = xattr::get(target, &name)
             .and_then(|value| value.map_or(Ok(()), |value| file.set_xattr(&name, &value)));
+
         if let Err(error) = copied {
             log::debug!(
                 "could not copy the attribute {} of {}: {error}",

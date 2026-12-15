@@ -130,12 +130,14 @@ impl Sketch {
                     low = low.min(at);
                     high = high.max(at);
                 }
+
                 Entity::Circle { center, radius } => {
                     if let Some(at) = self.point(center) {
                         low = low.min(at - Vector2::splat(radius));
                         high = high.max(at + Vector2::splat(radius));
                     }
                 }
+
                 _ => {}
             }
         }
@@ -154,23 +156,29 @@ impl Sketch {
         if kinds.contains(&RelationKind::Coincident) {
             finder.coincident_ends();
         }
+
         if kinds.contains(&RelationKind::Concentric) {
             finder.concentric();
         }
+
         if kinds.contains(&RelationKind::Symmetric) {
             finder.symmetric();
         }
+
         finder.level_and_upright(
             kinds.contains(&RelationKind::Horizontal),
             kinds.contains(&RelationKind::Vertical),
         );
+
         if kinds.contains(&RelationKind::Tangent) {
             finder.tangent();
         }
+
         finder.directions(
             kinds.contains(&RelationKind::Perpendicular),
             kinds.contains(&RelationKind::Parallel),
         );
+
         if kinds.contains(&RelationKind::Equal) {
             finder.equal();
         }
@@ -257,15 +265,18 @@ where
                 added.insert(id, candidate.clone());
             }
         }
+
         if added.is_empty() {
             return Ok(true);
         }
+
         for _ in 0..MAX_ROUNDS {
             match self.solve(&working) {
                 Ok(mut solved) => {
                     if !moved_at_most(&self.state.geometry, &solved.geometry, self.limit) {
                         return Ok(false);
                     }
+
                     for redundancy in solved.solution.redundancies() {
                         if added.remove(&redundancy.constraint).is_some()
                             && solved
@@ -276,20 +287,26 @@ where
                             return Ok(false);
                         }
                     }
+
                     self.kept.extend(added.into_values());
                     self.state = solved;
                     return Ok(true);
                 }
+
                 Err(SketchError::Cancelled) => return Err(InferenceError::Cancelled),
+
                 Err(error) => {
                     let mut culprits = BTreeSet::new();
 
                     culprits_of(&error, &working, &added, &mut culprits);
+
                     if culprits.is_empty() {
                         return Ok(false);
                     }
+
                     for culprit in culprits {
                         added.remove(&culprit);
+
                         if working.remove_constraint(culprit).is_err() {
                             return Ok(false);
                         }
@@ -315,6 +332,7 @@ where
                 self.state = solved;
                 Ok(())
             }
+
             Err(SketchError::Cancelled) => Err(InferenceError::Cancelled),
             Ok(_) | Err(_) => Ok(()),
         }
@@ -376,12 +394,14 @@ fn culprits_of(
             .filter(|newest| added.contains_key(newest))
             .or_else(|| newest_touching(&with_points(entities))),
         SketchError::NoLength { entity, .. } => newest_touching(&with_points(&[*entity])),
+
         SketchError::Several(errors) => {
             for error in errors {
                 culprits_of(error, sketch, added, culprits);
             }
             None
         }
+
         _ => None,
     };
 
@@ -409,9 +429,11 @@ impl<'a> Finder<'a> {
                 {
                     classes.join(a, b);
                 }
+
                 Constraint::Horizontal(line) | Constraint::Vertical(line) => {
                     straight.insert(line);
                 }
+
                 _ => {}
             }
         }
@@ -472,6 +494,7 @@ impl<'a> Finder<'a> {
 
         let located = self.located(points);
         let grid = Grid::new(&located, self.tolerance.distance);
+
         for (index, &(point, at)) in located.iter().enumerate() {
             for other in grid.near(at) {
                 let Some(&(neighbour, there)) = located.get(other) else {
@@ -490,6 +513,7 @@ impl<'a> Finder<'a> {
                 {
                     continue;
                 }
+
                 if self.offer(Constraint::Coincident(point, neighbour)) {
                     self.classes.join(point, neighbour);
                 }
@@ -509,6 +533,7 @@ impl<'a> Finder<'a> {
         let located: Vec<(EntityId, Point2)> =
             centres.iter().map(|&(curve, _, at)| (curve, at)).collect();
         let grid = Grid::new(&located, self.tolerance.distance);
+
         for (index, &(curve, centre, at)) in centres.iter().enumerate() {
             for other in grid.near(at) {
                 let Some(&(neighbour, other_centre, there)) = centres.get(other) else {
@@ -521,6 +546,7 @@ impl<'a> Finder<'a> {
                 {
                     continue;
                 }
+
                 if self.offer(Constraint::Concentric(curve, neighbour)) {
                     self.classes.join(centre, other_centre);
                 }
@@ -579,8 +605,10 @@ impl<'a> Finder<'a> {
             .collect();
         let located = self.located(points);
         let grid = Grid::new(&located, self.tolerance.distance);
+
         for (axis, through, along, own) in axes {
             let mut paired = BTreeSet::new();
+
             for &(point, at) in &located {
                 let offset = at - through;
                 let across = along.perp_dot(offset);
@@ -609,6 +637,7 @@ impl<'a> Finder<'a> {
                 let Some((other, _)) = partner else {
                     continue;
                 };
+
                 if self.offer(Constraint::Symmetric {
                     first: point,
                     second: other,
@@ -638,6 +667,7 @@ impl<'a> Finder<'a> {
 
             let offered = (horizontal && level && self.offer(Constraint::Horizontal(line)))
                 || (vertical && upright && self.offer(Constraint::Vertical(line)));
+
             if offered || level || upright {
                 self.straight.insert(line);
             }
@@ -675,6 +705,7 @@ impl<'a> Finder<'a> {
                     );
                     let same_centre = self.sketch.center_of(first).is_some()
                         && self.sketch.center_of(first) == self.sketch.center_of(second);
+
                     if let (Some(a), Some(b)) = directions
                         && !same_centre
                         && self.tolerance.parallel(a, b)
@@ -684,6 +715,7 @@ impl<'a> Finder<'a> {
                 }
             }
         }
+
         for &circle in &circular {
             for &line in &lines {
                 if !touching.contains(&ordered(line, circle)) && self.line_touches(line, circle) {
@@ -691,6 +723,7 @@ impl<'a> Finder<'a> {
                 }
             }
         }
+
         for (index, &first) in circular.iter().enumerate() {
             for &second in circular.iter().skip(index + 1) {
                 if !touching.contains(&ordered(first, second)) && self.circles_touch(first, second)
@@ -704,9 +737,11 @@ impl<'a> Finder<'a> {
     fn direction_at(&self, curve: EntityId, end: EntityId) -> Option<Vector2> {
         match self.sketch.entity(curve)? {
             Entity::Line { .. } => self.sketch.line_direction(curve),
+
             Entity::Arc { center, .. } => {
                 Some((self.sketch.point(end)? - self.sketch.point(*center)?).perp())
             }
+
             _ => None,
         }
     }
@@ -805,12 +840,14 @@ impl<'a> Finder<'a> {
                     {
                         continue;
                     }
+
                     if let Some((a, b)) = self.square_pair(first, second) {
                         self.offer(Constraint::Perpendicular(a, b));
                     }
                 }
             }
         }
+
         if parallel {
             for group in &groups {
                 if let Some((&(_, first), rest)) = group.split_first() {
@@ -862,8 +899,10 @@ impl<'a> Finder<'a> {
             .filter_map(|curve| Some((self.sketch.circle(curve)?.1, curve)))
             .filter(|(radius, _)| *radius > self.tolerance.distance)
             .collect();
+
         for sizes in [&mut lengths, &mut radii] {
             sizes.sort_by(|a, b| a.0.total_cmp(&b.0));
+
             for group in anchored_groups(sizes, self.tolerance.distance) {
                 if let Some((&(_, first), rest)) = group.split_first() {
                     for &(_, other) in rest {
@@ -909,6 +948,7 @@ fn anchored_groups(sorted: &[(f64, EntityId)], tolerance: f64) -> Vec<Vec<(f64, 
             {
                 group.push((value, id));
             }
+
             _ => groups.push(vec![(value, id)]),
         }
     }
@@ -953,6 +993,7 @@ impl Grid {
                 }
             }
         }
+
         found.sort_unstable();
         found
     }

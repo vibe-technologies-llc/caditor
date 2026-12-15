@@ -196,7 +196,9 @@ pub fn repeatable(document: &Document, rows: &[FeatureId]) -> Option<(FeatureId,
         if body.is_some_and(|known| known != on) {
             return None;
         }
+
         body = Some(on);
+
         if !repeated.iter().any(|(_, known)| known == row) {
             repeated.push((document.feature_index(*row)?, *row));
         }
@@ -211,6 +213,7 @@ pub fn repeatable(document: &Document, rows: &[FeatureId]) -> Option<(FeatureId,
     if nothing_of_their_own {
         return None;
     }
+
     repeated.sort_unstable();
     Some((body?, repeated.into_iter().map(|(_, row)| row).collect()))
 }
@@ -425,6 +428,7 @@ pub fn create_actions(model: &Model, shape: Shape, source: &PatternSource) -> Ve
             }
             actions
         }
+
         Err(reason) => vec![Action::Inform(Notice::warning(format!(
             "{}: {reason}.",
             shape.title()
@@ -454,20 +458,25 @@ pub fn edit(document: &Document, feature: FeatureId, pattern: Pattern) -> Option
             }
 
             push(&mut fields, first, &pattern_panel::FIRST);
+
             if let Some(second) = second {
                 push(&mut fields, second, &pattern_panel::SECOND);
             }
         }
+
         PatternKind::Circular(circular) => {
             fields.push((pattern_panel::FIRST.count, &circular.count));
             fields.push((pattern_panel::TOTAL_ANGLE, &circular.angle));
         }
+
         PatternKind::Curve(curve) => {
             fields.push((pattern_panel::FIRST.count, &curve.count));
+
             if curve.measured == caditor_document::CurveSpacing::Distance {
                 fields.push((pattern_panel::FIRST.spacing, &curve.spacing));
             }
         }
+
         PatternKind::Points(_) => {}
     }
 
@@ -514,6 +523,7 @@ pub fn leave_out_words(document: &Document, open: FeatureId, copy: &ClickedCopy)
         .map_or("the pattern", |feature| feature.name.as_str());
     let brought_back = match copy.pattern.kind {
         PatternKind::Points(_) => "Bring the copies back",
+
         PatternKind::Linear { .. } | PatternKind::Circular(_) | PatternKind::Curve(_) => {
             "the Instances grid"
         }
@@ -557,6 +567,7 @@ pub fn reshaped(
         | (PatternKind::Circular(_), Shape::Circular)
         | (PatternKind::Curve(_), Shape::Curve)
         | (PatternKind::Points(_), Shape::Points) => return Ok(pattern.clone()),
+
         (_, Shape::Curve | Shape::Points) => {
             let before = model
                 .document()
@@ -564,6 +575,7 @@ pub fn reshaped(
                 .ok_or(PatternToolError::FeatureGone)?;
             sketch_pattern_tools::reshaped_kind(model, pattern, shape, before)?
         }
+
         (PatternKind::Curve(curve), Shape::Linear | Shape::Circular) => {
             let mut kind = kind_for(model, shape, (pattern.body, &pattern.repeated), None);
 
@@ -574,9 +586,11 @@ pub fn reshaped(
             }
             kind
         }
+
         (PatternKind::Points(_), Shape::Linear | Shape::Circular) => {
             kind_for(model, shape, (pattern.body, &pattern.repeated), None)
         }
+
         (PatternKind::Linear { first, .. }, Shape::Circular) => {
             PatternKind::Circular(CircularPattern {
                 axis: Some(first.axis.clone()),
@@ -585,6 +599,7 @@ pub fn reshaped(
                 reversed: first.reversed,
             })
         }
+
         (PatternKind::Circular(circular), Shape::Linear) => {
             let mut first = direction(
                 model,
@@ -640,11 +655,13 @@ pub fn with_axis(
                 second: second.clone(),
             }
         }
+
         (PatternKind::Linear { first, second }, Reference::Second) => {
             let second = match second {
                 Some(existing) if existing.axis == axis => {
                     return Err(PatternToolError::AlreadyAlong);
                 }
+
                 Some(existing) => LinearDirection {
                     axis,
                     ..existing.clone()
@@ -662,6 +679,7 @@ pub fn with_axis(
                 second: Some(second),
             }
         }
+
         (PatternKind::Circular(circular), Reference::First) => {
             if circular.axis.as_ref() == Some(&axis) {
                 return Err(PatternToolError::AlreadyTurns);
@@ -671,7 +689,9 @@ pub fn with_axis(
                 ..circular.clone()
             })
         }
+
         (PatternKind::Circular(_), Reference::Second) => return Err(PatternToolError::NotLinear),
+
         (PatternKind::Curve(_) | PatternKind::Points(_), _) => {
             return Err(PatternToolError::NoAxisToFollow);
         }

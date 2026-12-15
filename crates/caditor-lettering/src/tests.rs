@@ -167,6 +167,7 @@ fn every_letter_outline_closes() {
                 points.last().copied().unwrap_or_default(),
             ),
         };
+
         for segment in &letter.segments {
             let (_, end) = ends(segment);
 

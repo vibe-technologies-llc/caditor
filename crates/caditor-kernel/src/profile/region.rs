@@ -64,6 +64,7 @@ pub(super) fn lumps(arrangement: &Arrangement, chosen: &BTreeSet<usize>) -> Vec<
         let lump_outers = lump_of(hole).and_then(|lump| outers_of_lump.get(&lump));
         let container = match lump_outers.map(Vec::as_slice) {
             Some([only]) => Some(*only),
+
             _ => {
                 let candidates = lump_outers.unwrap_or(&every_outer);
                 let Some(probe) = hole
@@ -81,6 +82,7 @@ pub(super) fn lumps(arrangement: &Arrangement, chosen: &BTreeSet<usize>) -> Vec<
                     .map(|(index, _)| index)
             }
         };
+
         if let Some(list) = container.and_then(|index| assigned.get_mut(index)) {
             list.push(hole);
         }
@@ -134,6 +136,7 @@ fn joined_faces<'a>(
             .face_of(*half_edge)
             .and_then(&member)
             .zip(arrangement.face_of(half_edge ^ 1).and_then(&member));
+
         if let Some((face, beyond)) = across {
             sets.union(face, beyond);
         }

@@ -70,12 +70,14 @@ pub fn reversed(feature: &Feature) -> Result<FeatureKind, ReverseError> {
 
             match &mut extrude.extent {
                 ExtrudeExtent::OneSide { reversed, .. } => *reversed = !*reversed,
+
                 ExtrudeExtent::Symmetric { .. } | ExtrudeExtent::TwoSides { .. } => {
                     return Err(ReverseError::ExtrudeBothWays { name: name() });
                 }
             }
             Ok(FeatureKind::Solid(SolidFeature::Extrude(extrude)))
         }
+
         FeatureKind::Solid(SolidFeature::Revolve(revolve)) => {
             let mut revolve = revolve.clone();
 
@@ -87,29 +89,35 @@ pub fn reversed(feature: &Feature) -> Result<FeatureKind, ReverseError> {
                 | RevolveExtent::UpToBody { reversed, .. } => {
                     *reversed = !*reversed;
                 }
+
                 RevolveExtent::Full => {
                     return Err(ReverseError::FullTurn { name: name() });
                 }
+
                 RevolveExtent::Symmetric { .. } | RevolveExtent::TwoSides { .. } => {
                     return Err(ReverseError::RevolveBothWays { name: name() });
                 }
             }
             Ok(FeatureKind::Solid(SolidFeature::Revolve(revolve)))
         }
+
         FeatureKind::Solid(SolidFeature::Sweep(_)) => {
             Err(ReverseError::SweepFollowsPath { name: name() })
         }
+
         FeatureKind::Coil(coil) => Ok(FeatureKind::Coil(coil_tools::reversed(coil))),
         FeatureKind::Helix(helix) => Ok(FeatureKind::Helix(helix_tools::reversed(helix))),
         FeatureKind::Rib(rib) => Ok(FeatureKind::Rib(rib_tools::reversed(rib))),
         FeatureKind::Pipe(_) => Err(ReverseError::PipeFollowsPath { name: name() }),
         FeatureKind::Loft(_) => Err(ReverseError::LoftInOrder { name: name() }),
+
         FeatureKind::Hole(hole) => {
             let mut hole = hole.clone();
 
             hole.reversed = !hole.reversed;
             Ok(FeatureKind::Hole(hole))
         }
+
         FeatureKind::Primitive(primitive) => {
             if primitive.anchor == PrimitiveAnchor::Centre {
                 return Err(ReverseError::PrimitiveCentred { name: name() });
@@ -120,6 +128,7 @@ pub fn reversed(feature: &Feature) -> Result<FeatureKind, ReverseError> {
             primitive.reversed = !primitive.reversed;
             Ok(FeatureKind::Primitive(primitive))
         }
+
         FeatureKind::Pattern(pattern) => {
             let mut pattern = pattern.clone();
 
@@ -127,33 +136,39 @@ pub fn reversed(feature: &Feature) -> Result<FeatureKind, ReverseError> {
                 PatternKind::Linear { first, .. } => first.reversed = !first.reversed,
                 PatternKind::Circular(circular) => circular.reversed = !circular.reversed,
                 PatternKind::Curve(curve) => curve.reversed = !curve.reversed,
+
                 PatternKind::Points(_) => {
                     return Err(ReverseError::PointsPattern { name: name() });
                 }
             }
             Ok(FeatureKind::Pattern(pattern))
         }
+
         FeatureKind::Mate(mate) if !mate.flips() => {
             Err(ReverseError::MateHasNoSide { name: name() })
         }
+
         FeatureKind::Mate(mate) => {
             let mut mate = mate.clone();
 
             mate.flipped = !mate.flipped;
             Ok(FeatureKind::Mate(mate))
         }
+
         FeatureKind::Split(split) => {
             let mut split = split.clone();
 
             split.flipped = !split.flipped;
             Ok(FeatureKind::Split(split))
         }
+
         FeatureKind::Draft(draft) => {
             let mut draft = draft.clone();
 
             draft.flipped = !draft.flipped;
             Ok(FeatureKind::Draft(draft))
         }
+
         FeatureKind::Emboss(emboss) => {
             let mut emboss = emboss.clone();
 
@@ -163,6 +178,7 @@ pub fn reversed(feature: &Feature) -> Result<FeatureKind, ReverseError> {
             };
             Ok(FeatureKind::Emboss(emboss))
         }
+
         FeatureKind::Blend(blend) if blend.kind == BlendKind::Chamfer => {
             if blend.form.is_equal() {
                 return Err(ReverseError::EqualChamfer { name: name() });
@@ -173,6 +189,7 @@ pub fn reversed(feature: &Feature) -> Result<FeatureKind, ReverseError> {
             blend.flipped = !blend.flipped;
             Ok(FeatureKind::Blend(blend))
         }
+
         FeatureKind::Sketch(_)
         | FeatureKind::Blend(_)
         | FeatureKind::Shell(_)
@@ -386,6 +403,7 @@ pub fn flipping_solid(
         SolidFeature::Extrude(extrude) if negative => {
             SolidFeature::Extrude(flipped_by_body(model, feature, &extrude))
         }
+
         other => other,
     }
 }
@@ -400,6 +418,7 @@ pub fn flipping(
         FeatureKind::Solid(solid) => {
             FeatureKind::Solid(flipping_solid(model, feature, solid, negative))
         }
+
         other => other,
     }
 }

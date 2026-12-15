@@ -28,6 +28,7 @@ pub(crate) fn spline_through(positions: &[Point2], kind: &SplineKind) -> Option<
     match (kind, positions) {
         (SplineKind::Control { closed: false }, _) => BSpline::clamped(positions.to_vec()),
         (SplineKind::Control { closed: true }, _) => BSpline::periodic(positions),
+
         (
             &SplineKind::Fit {
                 closed,
@@ -41,6 +42,7 @@ pub(crate) fn spline_through(positions: &[Point2], kind: &SplineKind) -> Option<
                 BSpline::interpolate(positions)
             }
         }
+
         (
             &SplineKind::Fit {
                 closed,
@@ -54,6 +56,7 @@ pub(crate) fn spline_through(positions: &[Point2], kind: &SplineKind) -> Option<
                 BSpline::interpolate_centripetal(positions)
             }
         }
+
         (&SplineKind::Conic { rho }, &[start, apex, end]) => BSpline::conic(start, apex, end, rho),
         (SplineKind::Conic { .. }, _) => None,
         (&SplineKind::Piece { lead, trail }, _) => BSpline::piece(positions.to_vec(), lead, trail),
@@ -464,10 +467,12 @@ impl Sketch {
     pub fn circle(&self, id: EntityId) -> Option<(Point2, f64)> {
         match *self.entities.get(&id)? {
             Entity::Circle { center, radius } => Some((self.point(center)?, radius)),
+
             Entity::Arc { center, start, .. } => {
                 let center = self.point(center)?;
                 Some((center, self.point(start)?.distance(center)))
             }
+
             _ => None,
         }
     }
@@ -522,6 +527,7 @@ impl Sketch {
 
         if let SplineKind::Fit { closed, spacing } = *kind {
             let handles = self.spline_handles(id);
+
             if !handles.is_empty()
                 && let Some(curve) = self.handled_curve(&positions, (closed, spacing), &handles)
             {
@@ -545,11 +551,13 @@ impl Sketch {
             | SplineKind::Piece { .. }
             | SplineKind::Graded { closed: false, .. }
             | SplineKind::Knotted { closed: false, .. } => Some(positions),
+
             SplineKind::Control { closed: true }
             | SplineKind::Knotted { closed: true, .. }
             | SplineKind::Graded { closed: true, .. } => {
                 Some(positions.iter().chain(positions.first()).copied().collect())
             }
+
             SplineKind::Fit { .. } => self
                 .spline(id)
                 .map(|spline| spline.control_points().to_vec()),
@@ -582,6 +590,7 @@ impl Sketch {
                 .map(|(center, radius)| ArcGeometry::full_circle(center, radius).faceted(faceting)),
             Entity::Arc { .. } => self.arc(id).map(|arc| arc.faceted(faceting)),
             Entity::Spline { .. } => self.spline(id).map(|spline| spline.faceted(faceting)),
+
             Entity::Ellipse { .. } | Entity::EllipticalArc { .. } => {
                 self.ellipse(id).map(|ellipse| ellipse.faceted(faceting))
             }
@@ -601,6 +610,7 @@ impl Sketch {
             Entity::Spline { .. } => self
                 .spline(id)
                 .map(|spline| faceting.spline_segments(&spline)),
+
             Entity::Ellipse { .. } | Entity::EllipticalArc { .. } => {
                 self.ellipse(id).map(|ellipse| ellipse.segments(faceting))
             }
@@ -634,6 +644,7 @@ impl Sketch {
             | Constraint::Fix { point: entity, .. } => {
                 format!("{kind} {}", label(entity))
             }
+
             Constraint::HorizontalPoints(point, ref through)
             | Constraint::VerticalPoints(point, ref through) => {
                 format!(
@@ -642,6 +653,7 @@ impl Sketch {
                     self.describe_target(through)
                 )
             }
+
             Constraint::OnDirection {
                 point,
                 through: PointTarget::Middle(middle),
@@ -654,6 +666,7 @@ impl Sketch {
                     label(point)
                 )
             }
+
             Constraint::OnDirection {
                 point,
                 ref through,
@@ -684,6 +697,7 @@ impl Sketch {
             | Constraint::Equal(a, b)
             | Constraint::Concentric(a, b)
             | Constraint::Collinear(a, b) => format!("{kind} {} and {}", label(a), label(b)),
+
             Constraint::Midpoint { point, curve }
             | Constraint::OnMinorAxis {
                 point,
@@ -691,9 +705,11 @@ impl Sketch {
             } => {
                 format!("{kind} of {} at {}", label(curve), label(point))
             }
+
             Constraint::AxisDiameter { point, axis, .. } => {
                 format!("{kind} {} at {}", label(axis), label(point))
             }
+
             Constraint::Symmetric {
                 first,
                 second,
@@ -704,12 +720,14 @@ impl Sketch {
                 label(second),
                 label(about)
             ),
+
             Constraint::Distance { from, to, .. }
             | Constraint::HorizontalDistance { from, to, .. }
             | Constraint::VerticalDistance { from, to, .. }
             | Constraint::Angle { from, to, .. } => {
                 format!("{kind} between {} and {}", label(from), label(to))
             }
+
             Constraint::Radius { entity, .. }
             | Constraint::Diameter { entity, .. }
             | Constraint::ArcLength { arc: entity, .. }
@@ -729,13 +747,16 @@ impl Sketch {
     pub fn measured(&self, constraint: &Constraint) -> Option<f64> {
         let value = match *constraint {
             Constraint::Distance { from, to, .. } => self.distance_between(from, to)?,
+
             Constraint::AxisDiameter { point, axis, .. } => {
                 2.0 * self.distance_to_line(self.point(point)?, axis)?
             }
+
             Constraint::HorizontalDistance { .. } | Constraint::VerticalDistance { .. } => {
                 let (from, to, along) = self.axis_offset_ends(constraint)?;
                 along.dot(to - from).abs()
             }
+
             Constraint::Angle {
                 from, to, reversed, ..
             } => {
@@ -746,17 +767,21 @@ impl Sketch {
                 let from = if reversed { -from } else { from };
                 from.perp_dot(to).atan2(from.dot(to)).to_degrees()
             }
+
             Constraint::Radius { entity, .. } => self.circle(entity)?.1,
             Constraint::Diameter { entity, .. } => 2.0 * self.circle(entity)?.1,
+
             Constraint::ArcLength { arc, .. } => {
                 let arc = self.arc(arc)?;
                 arc.radius * arc.sweep
             }
+
             Constraint::Sweep { arc, .. } => self.arc(arc)?.sweep.to_degrees(),
             Constraint::MajorRadius { ellipse, .. } => self.ellipse(ellipse)?.major_radius(),
             Constraint::MinorRadius { ellipse, .. } => self.ellipse(ellipse)?.minor_radius,
             Constraint::Rho { conic, .. } => match self.entity(conic)?.spline_kind()? {
                 SplineKind::Conic { rho } => rho,
+
                 SplineKind::Control { .. }
                 | SplineKind::Fit { .. }
                 | SplineKind::Piece { .. }
@@ -795,28 +820,35 @@ impl Sketch {
             (Role::Line, Role::Point) => self.distance_to_line(self.point(to)?, from),
             (Role::Point, Role::Spline) => self.distance_to_spline(self.point(from)?, to),
             (Role::Spline, Role::Point) => self.distance_to_spline(self.point(to)?, from),
+
             (Role::Spline, Role::Line | Role::Circular) => {
                 let (on_spline, on_other) = self.spline_gap(from, to)?;
                 Some(on_spline.distance(on_other))
             }
+
             (Role::Line | Role::Circular, Role::Spline) => {
                 let (on_spline, on_other) = self.spline_gap(to, from)?;
                 Some(on_spline.distance(on_other))
             }
+
             (Role::Elliptic, Role::Elliptic | Role::Spline) | (Role::Spline, Role::Elliptic) => {
                 let (on_one, on_other) = curve_pair_gap(self, from, to)?;
                 Some(on_one.distance(on_other))
             }
+
             (Role::Elliptic, Role::Point | Role::Line | Role::Circular) => {
                 let (on_ellipse, on_other) = self.ellipse_gap(from, to)?;
                 Some(on_ellipse.distance(on_other))
             }
+
             (Role::Point | Role::Line | Role::Circular, Role::Elliptic) => {
                 let (on_ellipse, on_other) = self.ellipse_gap(to, from)?;
                 Some(on_ellipse.distance(on_other))
             }
+
             (Role::Point, Role::Circular) => self.distance_to_circle(self.point(from)?, to),
             (Role::Circular, Role::Point) => self.distance_to_circle(self.point(to)?, from),
+
             (Role::Line, Role::Line) => {
                 let (anchor, other) = if to.is_reference() {
                     (to, from)
@@ -826,8 +858,10 @@ impl Sketch {
                 let (start, end) = self.line_endpoints(other)?;
                 self.distance_to_line((start + end) / 2.0, anchor)
             }
+
             (Role::Line, Role::Circular) => self.line_to_circle(from, to),
             (Role::Circular, Role::Line) => self.line_to_circle(to, from),
+
             (Role::Circular, Role::Circular) => {
                 let ((first, first_radius), (second, second_radius)) =
                     (self.circle(from)?, self.circle(to)?);
@@ -837,6 +871,7 @@ impl Sketch {
                 let within = (first_radius - second_radius).abs() - between;
                 Some(apart.max(within).max(0.0))
             }
+
             _ => None,
         }
     }
@@ -872,6 +907,7 @@ impl Sketch {
     pub fn angle_direction(&self, entity: EntityId, other: EntityId) -> Option<Vector2> {
         let center = match self.entity(entity) {
             Some(&Entity::Arc { center, .. }) => center,
+
             Some(Entity::EllipticalArc { .. }) => {
                 let joint = arc_joint(self, entity, other)?;
                 let shape = self.ellipse(entity)?;
@@ -880,6 +916,7 @@ impl Sketch {
 
                 return Some(if joint.at_start { tangent } else { -tangent });
             }
+
             Some(Entity::Spline { .. }) => return self.spline_leaving(entity, other),
             _ => return self.line_direction(entity),
         };
@@ -908,6 +945,7 @@ impl Sketch {
                     Role::Spline if self.role(line) == Some(Role::Line) => {
                         joined_ends(self, curve, line)?.0
                     }
+
                     _ => arc_joint(self, curve, line)?.end,
                 };
                 self.point(joint)
@@ -1019,6 +1057,7 @@ impl Sketch {
         let gear = self.gears.get(&id)?;
         match gear.driver() {
             None => gear.literal_values(),
+
             Some(driver) => {
                 let driver = self.gears.get(&driver)?.literal_values()?;
                 gear.literal_meshed_values(&driver)
@@ -1107,6 +1146,7 @@ impl Sketch {
                 label: self.entity_label(id),
             });
         }
+
         self.check_gear(Some(id), &gear)?;
         self.gear_values.remove(&id);
         self.gears
@@ -1120,6 +1160,7 @@ impl Sketch {
             Some(_) => return Err(SketchError::NotAPoint(gear.centre)),
             None => return Err(SketchError::MissingEntity(gear.centre)),
         }
+
         if let Some(driver) = gear.driver() {
             let held = self
                 .gears
@@ -1132,6 +1173,7 @@ impl Sketch {
                     label: self.entity_label(driver),
                 });
             }
+
             if held.meshing.is_some() || held.is_sprocket() {
                 return Err(SketchError::WrongKind {
                     entity: driver,
@@ -1139,6 +1181,7 @@ impl Sketch {
                     needed: "a spur gear that does not mesh with another",
                 });
             }
+
             if held.centre == gear.centre {
                 return Err(SketchError::SameEntity {
                     entity: gear.centre,
@@ -1210,6 +1253,7 @@ impl Sketch {
                 label: self.entity_label(id),
             });
         }
+
         self.check_text(&text)?;
         self.text_sizes.remove(&id);
         self.texts
@@ -1319,6 +1363,7 @@ impl Sketch {
         construction: bool,
     ) -> Result<bool, SketchError> {
         self.check_editable(id)?;
+
         if matches!(self.entities.get(&id), Some(Entity::Point(_))) {
             return Err(SketchError::PointAsConstruction {
                 entity: id,
@@ -1367,6 +1412,7 @@ impl Sketch {
         original: Option<EntityId>,
     ) -> Result<Option<EntityId>, SketchError> {
         self.check_editable(id)?;
+
         if original == Some(id) {
             return Err(SketchError::SplitFromItself {
                 entity: id,
@@ -1657,23 +1703,28 @@ impl Sketch {
                 };
                 match (spline, ellipse) {
                     (Some((point, curve)), _) => self.check_not_own_point(point, curve),
+
                     (None, Some((point, curve))) => {
                         self.check_not_only_reference(&entities, unmoving)?;
                         self.check_not_own_point(point, curve)
                     }
+
                     (None, None) => self.check_point_on_curve(constraint, a, b, unmoving),
                 }
             }
+
             Constraint::Horizontal(line) | Constraint::Vertical(line) => {
                 self.expect(line, &[Role::Line, Role::Elliptic], "a line or an ellipse")?;
                 self.check_not_only_reference(&entities, unmoving)
             }
+
             Constraint::HorizontalPoints(point, ref through)
             | Constraint::VerticalPoints(point, ref through) => {
                 self.expect(point, &[Role::Point], "a point")?;
                 self.check_target(through, point)?;
                 self.check_not_only_reference(&entities, unmoving)
             }
+
             Constraint::OnDirection {
                 point,
                 ref through,
@@ -1686,16 +1737,19 @@ impl Sketch {
                 self.check_not_own_point(point, line)?;
                 self.check_not_only_reference(&entities, unmoving)
             }
+
             Constraint::Centroid { point, ref corners } => {
                 self.expect(point, &[Role::Point], "a point")?;
                 self.check_target(&PointTarget::Centroid(corners.clone()), point)?;
                 self.check_not_only_reference(&entities, unmoving)
             }
+
             Constraint::HorizontalDistance { from: a, to: b, .. }
             | Constraint::VerticalDistance { from: a, to: b, .. } => {
                 self.check_axis_offset(constraint, a, b)?;
                 self.check_not_only_reference(&entities, unmoving)
             }
+
             Constraint::Perpendicular(a, b)
                 if matches!(
                     (self.role(a), self.role(b)),
@@ -1705,15 +1759,18 @@ impl Sketch {
             {
                 self.check_not_only_reference(&entities, unmoving)
             }
+
             Constraint::Angle { from: a, to: b, .. } if self.is_arc(a) || self.is_arc(b) => {
                 let (arc, line) = if self.is_arc(a) { (a, b) } else { (b, a) };
 
                 self.expect(line, &[Role::Line], "a line")?;
+
                 if arc_joint(self, arc, line).is_none() {
                     return Err(not_joined(self, constraint, a, b));
                 }
                 self.check_not_only_reference(&entities, unmoving)
             }
+
             Constraint::Angle { from: a, to: b, .. }
                 if self.role(a) == Some(Role::Spline) || self.role(b) == Some(Role::Spline) =>
             {
@@ -1724,11 +1781,13 @@ impl Sketch {
                 };
 
                 self.expect(line, &[Role::Line], "a line")?;
+
                 if joined_ends(self, spline, line).is_none() {
                     return Err(not_joined(self, constraint, a, b));
                 }
                 self.check_not_only_reference(&entities, unmoving)
             }
+
             Constraint::Parallel(a, b)
             | Constraint::Perpendicular(a, b)
             | Constraint::Collinear(a, b)
@@ -1737,6 +1796,7 @@ impl Sketch {
                 self.expect(b, &[Role::Line], "a line")?;
                 self.check_not_only_reference(&entities, unmoving)
             }
+
             Constraint::Tangent(a, b) => {
                 let needed = "a line, a circle, an arc, a spline or an ellipse";
                 let kinds = [Role::Line, Role::Circular, Role::Spline, Role::Elliptic];
@@ -1745,12 +1805,15 @@ impl Sketch {
                 let second = self.expect(b, &kinds, needed)?;
                 match (first, second) {
                     (Role::Line, Role::Line) => Err(self.not_applicable(constraint, a, b)),
+
                     (Role::Elliptic, _) | (_, Role::Elliptic) => {
                         self.check_not_only_reference(&entities, unmoving)
                     }
+
                     _ => Ok(()),
                 }
             }
+
             Constraint::SplineHandle { spline, line } => {
                 self.check_spline_handle(
                     constraint,
@@ -1760,6 +1823,7 @@ impl Sketch {
                 )?;
                 self.check_not_only_reference(&entities, unmoving)
             }
+
             Constraint::Curvature(a, b) => {
                 let needed = "a line, a circle, an arc or a spline";
                 let kinds = [Role::Line, Role::Circular, Role::Spline];
@@ -1770,21 +1834,25 @@ impl Sketch {
                 if first != Role::Spline && second != Role::Spline {
                     return Err(self.not_applicable(constraint, a, b));
                 }
+
                 for (entity, role) in [(a, first), (b, second)] {
                     let straight = matches!(
                         self.entity(entity),
                         Some(Entity::Spline { points, kind })
                             if points.len() < 3 || kind.degree_of(points.len()) == Some(1)
                     );
+
                     if role == Role::Spline && straight {
                         return Err(straight_spline(self, entity));
                     }
                 }
+
                 if !joined_at_end(self, a, b) {
                     return Err(not_joined(self, constraint, a, b));
                 }
                 self.check_not_only_reference(&entities, unmoving)
             }
+
             Constraint::Equal(a, b) => {
                 let needed = "a line, a circle, an arc, a spline or an ellipse";
                 let kinds = [Role::Line, Role::Circular, Role::Spline, Role::Elliptic];
@@ -1803,11 +1871,13 @@ impl Sketch {
                 }
                 Ok(())
             }
+
             Constraint::Midpoint { point, curve } => {
                 let needed = "a line, an arc or an elliptical arc";
 
                 self.expect(point, &[Role::Point], "a point")?;
                 self.expect(curve, &[Role::Line, Role::Circular, Role::Elliptic], needed)?;
+
                 if let Some(Entity::Circle { .. } | Entity::Ellipse { .. }) = self.entity(curve) {
                     return Err(SketchError::WrongKind {
                         entity: curve,
@@ -1815,12 +1885,15 @@ impl Sketch {
                         needed,
                     });
                 }
+
                 if curve.is_reference() {
                     return Err(self.not_applicable(constraint, point, curve));
                 }
                 self.check_not_own_point(point, curve)
             }
+
             Constraint::Concentric(a, b) => self.check_concentric(constraint, a, b),
+
             Constraint::OnMinorAxis { point, ellipse } => {
                 self.expect(point, &[Role::Point], "a point")?;
                 self.expect(
@@ -1831,6 +1904,7 @@ impl Sketch {
                 self.check_not_only_reference(&entities, unmoving)?;
                 self.check_not_own_point(point, ellipse)
             }
+
             Constraint::Symmetric {
                 first,
                 second,
@@ -1843,6 +1917,7 @@ impl Sketch {
                 self.check_not_own_point(first, about)?;
                 self.check_not_own_point(second, about)
             }
+
             Constraint::Fix { point, at } => {
                 self.expect(point, &[Role::Point], "a point")?;
                 self.check_not_only_reference(&entities, unmoving)?;
@@ -1852,18 +1927,22 @@ impl Sketch {
                     Err(SketchError::NotFinite)
                 }
             }
+
             Constraint::Distance { from, to, .. } => match (self.role(from), self.role(to)) {
                 (Some(Role::Line | Role::Circular), Some(Role::Line | Role::Circular)) => {
                     self.check_not_only_reference(&entities, unmoving)
                 }
+
                 (Some(Role::Point), Some(Role::Spline)) => {
                     self.check_not_only_reference(&entities, unmoving)?;
                     self.check_not_own_point(from, to)
                 }
+
                 (Some(Role::Spline), Some(Role::Point)) => {
                     self.check_not_only_reference(&entities, unmoving)?;
                     self.check_not_own_point(to, from)
                 }
+
                 (Some(Role::Spline), Some(Role::Line | Role::Circular))
                 | (Some(Role::Line | Role::Circular), Some(Role::Spline))
                 | (
@@ -1873,25 +1952,31 @@ impl Sketch {
                 | (Some(Role::Line | Role::Circular | Role::Spline), Some(Role::Elliptic)) => {
                     self.check_not_only_reference(&entities, unmoving)
                 }
+
                 (Some(Role::Point), Some(Role::Elliptic)) => {
                     self.check_not_only_reference(&entities, unmoving)?;
                     self.check_not_own_point(from, to)
                 }
+
                 (Some(Role::Elliptic), Some(Role::Point)) => {
                     self.check_not_only_reference(&entities, unmoving)?;
                     self.check_not_own_point(to, from)
                 }
+
                 _ => self.check_point_on_curve(constraint, from, to, unmoving),
             },
+
             Constraint::AxisDiameter { point, axis, .. } => {
                 self.expect(point, &[Role::Point], "a point")?;
                 self.expect(axis, &[Role::Line], "a line")?;
                 self.check_not_only_reference(&entities, unmoving)?;
                 self.check_not_own_point(point, axis)
             }
+
             Constraint::Radius { entity, .. } | Constraint::Diameter { entity, .. } => self
                 .expect(entity, &[Role::Circular], "a circle or an arc")
                 .map(|_| ()),
+
             Constraint::MajorRadius { ellipse, .. } | Constraint::MinorRadius { ellipse, .. } => {
                 self.expect(
                     ellipse,
@@ -1900,6 +1985,7 @@ impl Sketch {
                 )
                 .map(|_| ())
             }
+
             Constraint::ArcLength { arc, .. } | Constraint::Sweep { arc, .. } => {
                 match self.entity(arc) {
                     Some(Entity::Arc { .. }) => Ok(()),
@@ -1910,6 +1996,7 @@ impl Sketch {
                     }),
                 }
             }
+
             Constraint::Rho { conic, .. } => match self.entity(conic) {
                 Some(Entity::Spline {
                     kind: SplineKind::Conic { .. },
@@ -2000,6 +2087,7 @@ impl Sketch {
             {
                 Some(*start)
             }
+
             _ => None,
         };
         self.active_constraints()
@@ -2085,6 +2173,7 @@ impl Sketch {
 
     pub fn remove_unused_entity(&mut self, id: EntityId) -> Result<Entity, SketchError> {
         self.check_editable(id)?;
+
         if self.uses.contains_key(&id) {
             return Err(SketchError::InUse {
                 entity: id,
@@ -2118,6 +2207,7 @@ impl Sketch {
                 label: self.entity_label(id),
             });
         }
+
         self.check_entity(&entity)?;
         self.entities
             .insert(id, entity)
@@ -2135,6 +2225,7 @@ impl Sketch {
             }) => {
                 Ok(std::mem::replace(spacing, FitSpacing::Centripetal) != FitSpacing::Centripetal)
             }
+
             Some(_) => Err(SketchError::WrongKind {
                 entity: id,
                 found: label,
@@ -2202,6 +2293,7 @@ impl Sketch {
         if !active {
             self.set_active(id, false)?;
         }
+
         if label.is_some() {
             self.set_label_offset(id, label)?;
         }
@@ -2214,6 +2306,7 @@ impl Sketch {
                 *self.uses.entry(*id).or_default() += 1;
             } else if let Some(count) = self.uses.get_mut(id) {
                 *count = count.saturating_sub(1);
+
                 if *count == 0 {
                     self.uses.remove(id);
                 }
@@ -2290,6 +2383,7 @@ impl Sketch {
 
             gears.insert(*id, gear.values(value_of).map_err(failed)?);
         }
+
         for (id, gear) in self.gears.iter().filter(|(_, gear)| gear.meshing.is_some()) {
             let failed = |reason| SketchError::Gear {
                 gear: *id,
@@ -2360,6 +2454,7 @@ impl Sketch {
                 label: self.entity_label(id),
             });
         }
+
         if !self.entities.contains_key(&id) {
             return Err(SketchError::NoSuchEntity(id));
         }
@@ -2370,6 +2465,7 @@ impl Sketch {
         if EntityId::from_raw(raw).is_reference() {
             return Err(SketchError::ReservedId(raw));
         }
+
         if raw >= FIRST_UNSTORABLE_ID {
             return Err(SketchError::IdsExhausted);
         }
@@ -2388,36 +2484,43 @@ impl Sketch {
     fn check_entity(&self, entity: &Entity) -> Result<(), SketchError> {
         match *entity {
             Entity::Point(position) if !position.is_finite() => return Err(SketchError::NotFinite),
+
             Entity::Circle { radius, .. } if !(radius.is_finite() && radius > 0.0) => {
                 return Err(SketchError::InvalidRadius);
             }
+
             Entity::Spline { ref points, .. } if points.len() < 2 => {
                 return Err(SketchError::TooFewControlPoints);
             }
+
             Entity::Spline {
                 ref points,
                 kind: SplineKind::Conic { .. },
             } if points.len() != 3 => {
                 return Err(SketchError::ConicPoints);
             }
+
             Entity::Spline {
                 ref points,
                 kind: SplineKind::Piece { .. },
             } if points.len() < MIN_PIECE_POINTS => {
                 return Err(SketchError::TooFewPiecePoints);
             }
+
             Entity::Spline {
                 kind: SplineKind::Piece { lead, trail },
                 ..
             } if !(SplineKind::end_span_is_valid(lead) && SplineKind::end_span_is_valid(trail)) => {
                 return Err(SketchError::InvalidEndSpans);
             }
+
             Entity::Spline {
                 kind: SplineKind::Knotted { ref spans, .. },
                 ..
             } if !SplineKind::spans_are_valid(spans) => {
                 return Err(SketchError::InvalidKnotSpans);
             }
+
             Entity::Spline {
                 ref points,
                 kind:
@@ -2428,6 +2531,7 @@ impl Sketch {
             } if points.len() != spans.len() + MAX_SPLINE_DEGREE => {
                 return Err(SketchError::KnotSpanCount);
             }
+
             Entity::Spline {
                 ref points,
                 kind:
@@ -2438,12 +2542,14 @@ impl Sketch {
             } if points.len() != spans.len() => {
                 return Err(SketchError::LoopedKnotSpanCount);
             }
+
             Entity::Spline {
                 kind: SplineKind::Graded { degree, .. },
                 ..
             } if !SplineKind::degree_is_valid(degree) => {
                 return Err(SketchError::InvalidDegree);
             }
+
             Entity::Spline {
                 kind: SplineKind::Graded { ref spans, .. },
                 ..
@@ -2454,6 +2560,7 @@ impl Sketch {
             {
                 return Err(SketchError::InvalidGradedSpans);
             }
+
             Entity::Spline {
                 ref points,
                 kind:
@@ -2465,6 +2572,7 @@ impl Sketch {
             } if points.len() != spans.len() + degree => {
                 return Err(SketchError::GradedSpanCount);
             }
+
             Entity::Spline {
                 ref points,
                 kind:
@@ -2476,29 +2584,34 @@ impl Sketch {
             } if points.len() != spans.len() => {
                 return Err(SketchError::LoopedKnotSpanCount);
             }
+
             Entity::Spline {
                 ref points,
                 ref kind,
             } if points.len() < kind.fewest_points() => {
                 return Err(SketchError::TooFewClosedPoints);
             }
+
             Entity::Spline {
                 ref points,
                 ref kind,
             } if !kind.knots_stay_apart(points.len()) => {
                 return Err(SketchError::CollapsingKnotSpans);
             }
+
             Entity::Spline {
                 kind: SplineKind::Conic { rho },
                 ..
             } if !SplineKind::rho_is_valid(rho) => {
                 return Err(SketchError::InvalidRho);
             }
+
             Entity::Ellipse { minor_radius, .. } | Entity::EllipticalArc { minor_radius, .. }
                 if !(minor_radius.is_finite() && minor_radius > 0.0) =>
             {
                 return Err(SketchError::InvalidMinorRadius);
             }
+
             _ => {}
         }
 
@@ -2619,6 +2732,7 @@ impl Sketch {
             (Some(Role::Point), Some(Role::Point)) => {
                 return self.check_not_only_reference(&[a, b], unmoving);
             }
+
             (Some(Role::Point), Some(Role::Line | Role::Circular)) => (a, b),
             (Some(Role::Line | Role::Circular), Some(Role::Point)) => (b, a),
             _ => return Err(self.not_applicable(constraint, a, b)),
@@ -2663,6 +2777,7 @@ impl Sketch {
                 }
                 Ok(())
             }
+
             (Role::Point, Role::Circular | Role::Elliptic) => self.check_not_own_point(a, b),
             (Role::Circular | Role::Elliptic, Role::Point) => self.check_not_own_point(b, a),
             _ => Err(self.not_applicable(constraint, a, b)),
@@ -3300,6 +3415,7 @@ mod tests {
                 "Parallel Line 2 and Line 5",
             ),
         ];
+
         for (constraint, label) in labels {
             let id = sketch.add_constraint(constraint).unwrap();
 

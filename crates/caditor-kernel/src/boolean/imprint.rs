@@ -165,6 +165,7 @@ impl Arrangement {
             let Some(pinched) = self.pieces.get(pinch.piece).copied() else {
                 continue;
             };
+
             for piece in &mut self.pieces {
                 if piece.source != pinched.source {
                     continue;
@@ -177,6 +178,7 @@ impl Arrangement {
                 } else {
                     None
                 };
+
                 if let Some(interval) = interval {
                     piece.interval = interval;
                 }
@@ -184,6 +186,7 @@ impl Arrangement {
         }
 
         let dropped: BTreeSet<usize> = pinches.iter().map(|pinch| pinch.piece).collect();
+
         for pieces in self.edge_pieces.values_mut().chain(self.cuts.values_mut()) {
             pieces.retain(|piece| !dropped.contains(piece));
         }
@@ -193,19 +196,23 @@ impl Arrangement {
         let mut centred = BTreeSet::new();
 
         self.bring_ends_nearer(&centred);
+
         for _ in 0..CENTRING_ROUNDS {
             let strays = self.vertices_off_their_ends();
 
             if strays.is_empty() {
                 return;
             }
+
             for (vertex, ends) in strays {
                 let middle = Aabb::from_points(ends).map(|bounds| bounds.center());
+
                 if let (Some(middle), Some(point)) = (middle, self.points.get_mut(vertex)) {
                     *point = middle;
                     centred.insert(vertex);
                 }
             }
+
             self.bring_ends_nearer(&centred);
         }
     }
@@ -218,6 +225,7 @@ impl Arrangement {
             let Some((curve, piece)) = self.curve(index) else {
                 continue;
             };
+
             for (vertex, parameter) in [
                 (piece.start, piece.interval.start()),
                 (piece.end, piece.interval.end()),
@@ -225,6 +233,7 @@ impl Arrangement {
                 let end = curve.point(parameter);
 
                 ends.entry(vertex).or_default().push(end);
+
                 if self
                     .point(vertex)
                     .is_some_and(|point| point.distance(end) > TOLERANCE)
@@ -233,6 +242,7 @@ impl Arrangement {
                 }
             }
         }
+
         ends.retain(|vertex, _| strays.contains(vertex));
         ends
     }
@@ -257,6 +267,7 @@ impl Arrangement {
                     .flatten()
             })
             .collect();
+
         for (index, interval) in settled {
             if let Some(piece) = self.pieces.get_mut(index) {
                 piece.interval = interval;
@@ -315,9 +326,11 @@ impl Splitters {
     fn may_reach(&self, bounds: Option<&Aabb>) -> bool {
         match (self, bounds) {
             (Self::Anywhere, _) | (Self::Within(_), None) => true,
+
             (Self::Within(splitters), Some(bounds)) => {
                 boxes_overlap(bounds, splitters, SPLITTING_REACH)
             }
+
             (Self::Nowhere, _) => false,
         }
     }
@@ -333,6 +346,7 @@ impl EdgeBoxes {
             if boxes.len() <= id.index() {
                 boxes.resize(id.index() + 1, None);
             }
+
             if let Some(slot) = boxes.get_mut(id.index()) {
                 *slot = Some(edge.bounds());
             }
@@ -578,12 +592,15 @@ pub(super) fn imprint(input: &Input) -> Result<Arrangement, BooleanError> {
             &mut merged,
         )?;
     }
+
     for (first, second) in crossing_edges(&arrangement, &merged) {
         merged.join(first, second);
     }
+
     for overlap in &overlaps {
         add_overlap_cuts(input, overlap, &branches, &mut arrangement);
     }
+
     for branch in &branches {
         interrupt::check()?;
         clip_branch(input, branch, &mut pool, &mut arrangement, &merged)?;
@@ -595,6 +612,7 @@ pub(super) fn imprint(input: &Input) -> Result<Arrangement, BooleanError> {
         piece.start = merged.find(piece.start);
         piece.end = merged.find(piece.end);
     }
+
     arrangement.close_pinches(&pinched);
     arrangement.points = pool.points;
     arrangement.bring_ends_to_vertices();
@@ -616,6 +634,7 @@ fn edge_hits(
 
     for (edge_id, edge) in solid.edges() {
         interrupt::check()?;
+
         if operand == Operand::First && !input.splits_edge(operand, edge_id) {
             continue;
         }
@@ -625,6 +644,7 @@ fn edge_hits(
             .get(edge_id)
             .copied()
             .unwrap_or_else(|| curve.bounding_box(edge.interval()));
+
         for face in input.faces_near(other, &bounds) {
             let target_key = FaceKey {
                 operand: other,
@@ -660,6 +680,7 @@ fn edge_hits(
                     pool.insert(hit.point, None);
                 }
             }
+
             for overlap in &found.overlaps {
                 if let Some(parameter) = shallow_crossing(curve, overlap, surface) {
                     let point = curve.point(parameter);
@@ -668,8 +689,10 @@ fn edge_hits(
                     if touches(classifier.point_in_face(face.id, uv)) {
                         pool.insert(point, None);
                     }
+
                     continue;
                 }
+
                 for (parameter, uv) in [
                     (overlap.range.start(), overlap.start_uv),
                     (overlap.range.end(), overlap.end_uv),
@@ -678,6 +701,7 @@ fn edge_hits(
                         pool.insert(curve.point(parameter), None);
                     }
                 }
+
                 for boundary in boundary_edges(target, face.id) {
                     let Some(boundary) = target.edge(boundary) else {
                         continue;
@@ -689,10 +713,12 @@ fn edge_hits(
                         boundary.interval(),
                     )
                     .map_err(located)?;
+
                     for crossing in crossings.points {
                         pool.insert(crossing.point, None);
                     }
                 }
+
                 overlaps.push(Overlap {
                     edge: (operand, edge_id),
                     face: target_key,
@@ -884,10 +910,12 @@ fn face_branches(input: &Input, pool: &mut Pool) -> Result<Vec<Branch>, BooleanE
                         .classifier(Operand::Second)
                         .point_in_face(second.id, second_uv),
                 );
+
                 if inside {
                     pool.insert(point, None);
                 }
             }
+
             branches.extend(found.into_iter().map(|branch| Branch { faces, branch }));
         }
     }
@@ -914,6 +942,7 @@ fn overlaps_crossing_branches(
             branch.faces.contains(&overlap.face)
                 && own_faces.iter().any(|own| branch.faces.contains(own))
         });
+
         for branch in meeting {
             let found = intersect_curves(
                 edge.curve(),
@@ -922,11 +951,13 @@ fn overlaps_crossing_branches(
                 branch.branch.range,
             )
             .map_err(|error| BooleanError::from(error).or_faces(branch.faces))?;
+
             for crossing in found.points.iter().filter(|crossing| !crossing.tangent) {
                 let uv = face.surface().project(crossing.point, None);
                 let inside = input
                     .classifier(overlap.face.operand)
                     .point_in_face(overlap.face.face, uv);
+
                 if touches(inside) {
                     pool.insert(crossing.point, None);
                 }
@@ -971,6 +1002,7 @@ impl Merged {
 
     fn join(&mut self, first: usize, second: usize) {
         let (first, second) = (self.find(first), self.find(second));
+
         if first != second {
             self.parents.insert(first.max(second), first.min(second));
         }
@@ -1049,6 +1081,7 @@ fn short_edge_pieces(
         if *owner != operand {
             continue;
         }
+
         for piece in pieces {
             let Some((curve, data)) = arrangement.curve(*piece) else {
                 continue;
@@ -1148,10 +1181,12 @@ fn split_edges(
 
             let parameter = curve.closest_parameter(point, interval);
             let inside = parameter > interval.start() && parameter < interval.end();
+
             if inside && curve.point(parameter).distance(point) <= TOLERANCE {
                 stops.push((parameter, vertex));
             }
         }
+
         stops.sort_by(|a, b| a.0.total_cmp(&b.0));
 
         let source = arrangement.add_source(Source {
@@ -1175,6 +1210,7 @@ fn split_edges(
                 merged.join(*start, *end);
                 continue;
             }
+
             pieces.push(arrangement.add_piece(Piece {
                 source,
                 interval: range,
@@ -1182,6 +1218,7 @@ fn split_edges(
                 end: *end,
             }));
         }
+
         arrangement.edge_pieces.insert((operand, edge_id), pieces);
     }
     Ok(())
@@ -1240,10 +1277,12 @@ fn add_overlap_cuts(
         let outside = found
             .iter()
             .any(|class| matches!(class, Some(FaceContainment::Outside) | None));
+
         if !outside && found.contains(&Some(FaceContainment::Inside)) {
             cuts.push(*piece);
         }
     }
+
     arrangement
         .cuts
         .entry(overlap.face)
@@ -1352,6 +1391,7 @@ fn placement(input: &Input, branch: &Branch, interval: Interval) -> Placement {
                 Some(FaceContainment::Outside) | None => return Placement::Outside,
             }
         }
+
         if inside.iter().all(|seen| *seen) {
             return Placement::Inside;
         }
@@ -1426,6 +1466,7 @@ fn kept_piece(
     match placement(input, branch, interval) {
         Placement::Inside => true,
         Placement::Outside => false,
+
         Placement::Touching => {
             !curve.is_longer_than(interval, UNJUDGED_PIECE)
                 || matches!(ends, [Some(start), Some(end)]
@@ -1495,6 +1536,7 @@ fn branch_stops(
 
         stops.push((parameter, vertex));
     }
+
     stops.sort_by(|a, b| a.0.total_cmp(&b.0));
     stops.dedup_by_key(|stop| stop.1);
     Ok(stops)
@@ -1549,11 +1591,13 @@ fn clip_branch(
         if !covered(range.start()) {
             marks.push((range.start(), None));
         }
+
         marks.extend(
             stops
                 .iter()
                 .map(|(parameter, vertex)| (*parameter, Some(*vertex))),
         );
+
         if !covered(range.end()) {
             marks.push((range.end(), None));
         }
@@ -1599,6 +1643,7 @@ fn clip_branch(
             start,
             end,
         });
+
         for key in branch.faces {
             arrangement.cuts.entry(key).or_default().push(piece);
         }
@@ -1619,6 +1664,7 @@ fn same_piece(arrangement: &Arrangement, first: usize, second: usize) -> Option<
         if second_curve.point(on_second).distance(point) > SAME_EDGE {
             return None;
         }
+
         if relation.is_none() {
             let along = first_curve
                 .evaluate(parameter)
@@ -1654,6 +1700,7 @@ fn pinched_apart(arrangement: &Arrangement, first: usize, second: usize) -> bool
         (Some((first_operand, first_edge)), Some((second_operand, second_edge))) => {
             first_operand == second_operand && first_edge != second_edge
         }
+
         _ => false,
     }
 }
@@ -1669,6 +1716,7 @@ fn deduplicate(arrangement: &Arrangement) -> Result<Vec<(usize, Sense)>, Interru
 
         groups.entry(key).or_default().push(index);
     }
+
     for members in groups.values() {
         for (position, first) in members.iter().enumerate() {
             if representatives
@@ -1677,14 +1725,17 @@ fn deduplicate(arrangement: &Arrangement) -> Result<Vec<(usize, Sense)>, Interru
             {
                 continue;
             }
+
             for second in members.iter().skip(position + 1) {
                 interrupt::check()?;
+
                 if representatives
                     .get(*second)
                     .is_none_or(|(rep, _)| rep != second)
                 {
                     continue;
                 }
+
                 if !pinched_apart(arrangement, *first, *second)
                     && let Some(relation) = same_piece(arrangement, *second, *first)
                     && let Some(slot) = representatives.get_mut(*second)

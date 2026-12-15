@@ -54,6 +54,7 @@ fn a_fit_point_spline_passes_its_points_and_frees_two_per_point() {
 
     assert_eq!(solved.solution.degrees_of_freedom(), 10);
     assert!(passes_through(&solved.geometry, spline));
+
     for (point, expected) in points_of(&sketch, spline).iter().zip(fit_points()) {
         assert!(solved.geometry.point(*point).unwrap().distance(expected) < EXACT);
     }
@@ -1091,6 +1092,7 @@ fn a_spline_ending_in_a_cusp_solves_again_whatever_its_inputs_round_to() {
         Point2::new(9.4999, 10.500001),
         Point2::new(14.0, 3.0),
     ];
+
     for (first_y, value) in [(3, 0), (0, -1)] {
         let mut points = base;
 

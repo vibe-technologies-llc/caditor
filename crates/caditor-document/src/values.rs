@@ -115,6 +115,7 @@ impl ParameterValues {
 
             if measured.reads_measurement(id) {
                 Arc::make_mut(&mut values.measured).insert(id);
+
                 if let (Err(_), Some(measurement)) =
                     (&value, measured.measurements_read(id).first())
                 {
@@ -123,6 +124,7 @@ impl ParameterValues {
                     });
                 }
             }
+
             Arc::make_mut(&mut values.entries).insert(
                 id,
                 Entry {
@@ -261,6 +263,7 @@ impl EvaluationOrder {
                 .collect();
 
             waiting.insert(*id, pending.len());
+
             for dependency in pending {
                 dependents.entry(dependency).or_default().push(*id);
             }
@@ -275,9 +278,11 @@ impl EvaluationOrder {
 
         while let Some(id) = ready.pop_front() {
             sequence.push(id);
+
             for dependent in dependents.get(&id).into_iter().flatten() {
                 if let Some(count) = waiting.get_mut(dependent) {
                     *count = count.saturating_sub(1);
+
                     if *count == 0 {
                         ready.push_back(*dependent);
                     }

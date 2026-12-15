@@ -98,6 +98,7 @@ fn check(name: &str, solid: &Solid, expected: &Expected) {
         .iter()
         .flatten()
         .fold(0.0_f64, |most, entry| most.max(entry.abs()));
+
     for (found_row, wanted_row) in about.iter().zip(expected.about_origin) {
         for (found, wanted) in found_row.iter().zip(wanted_row) {
             close(name, "second moment", *found, wanted, largest);
@@ -491,6 +492,7 @@ fn a_block_under_a_spline_sheet_matches_a_direct_integral() {
     for pair in spans.windows(2) {
         breaks.extend(Interval::new(pair[0], pair[1]).unwrap().split(4));
     }
+
     breaks.dedup();
 
     let surface = Surface::from(sheet);
@@ -672,6 +674,7 @@ fn graded_breaks(around: f64, uniform: usize) -> Vec<f64> {
                 .filter(|at| (0.0..=1.0).contains(at)),
         );
     }
+
     breaks.push(around);
     breaks.sort_by(f64::total_cmp);
     breaks.dedup();

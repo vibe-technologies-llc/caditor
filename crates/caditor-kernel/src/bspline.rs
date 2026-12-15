@@ -25,6 +25,7 @@ impl<P: Coordinates> BSpline<P> {
     pub(crate) fn shared_buffers(&self, found: &mut dyn FnMut(SharedBuffer)) {
         found(SharedBuffer::slice(&self.knots));
         found(SharedBuffer::slice(&self.control_points));
+
         if let Some(weights) = &self.weights {
             found(SharedBuffer::slice(weights));
         }
@@ -50,6 +51,7 @@ impl<P: Coordinates> BSpline<P> {
                 weights: weights.len(),
             });
         }
+
         if let Some(bad) = weights
             .iter()
             .find(|weight| !weight.is_finite() || **weight <= 0.0)
@@ -83,6 +85,7 @@ impl<P: Coordinates> BSpline<P> {
         if points <= degree {
             return Err(GeometryError::TooFewControlPoints { degree, points });
         }
+
         if knots.len() != points + degree + 1 {
             return Err(GeometryError::KnotCount {
                 degree,
@@ -90,6 +93,7 @@ impl<P: Coordinates> BSpline<P> {
                 knots: knots.len(),
             });
         }
+
         if !control_points.iter().all(|point| point.all_finite()) {
             return Err(GeometryError::NonFinite);
         }
@@ -173,6 +177,7 @@ impl<P: Coordinates> BSpline<P> {
                 let middle = self.derivative_row(lower, degree - 1, span);
                 self.derivative_row(&middle, degree, span)
             }
+
             None => [0.0; WIDTH],
         };
         let (a0, w0) = self.combine(span, &values);
@@ -234,6 +239,7 @@ impl<P: Coordinates> BSpline<P> {
         if low >= high {
             return None;
         }
+
         if low == self.domain.start() && high == self.domain.end() {
             return Some(self.clone());
         }
@@ -255,6 +261,7 @@ impl<P: Coordinates> BSpline<P> {
 
         for parameter in [low, high] {
             let present = knots.iter().filter(|knot| **knot == parameter).count();
+
             for _ in present..degree {
                 insert_knot(&mut knots, &mut points, degree, parameter)?;
             }
@@ -298,6 +305,7 @@ impl<P: Coordinates> BSpline<P> {
         if closing_gap > LINEAR_RESOLUTION {
             return None;
         }
+
         if parameter <= domain.start() || parameter >= domain.end() {
             return Some(self.clone());
         }
@@ -332,6 +340,7 @@ impl<P: Coordinates> BSpline<P> {
                     .collect();
                 Self::rational(degree, knots, control_points, weights)
             }
+
             _ => Self::new(degree, knots, control_points),
         };
         restarted.ok()
@@ -348,8 +357,10 @@ impl<P: Coordinates> BSpline<P> {
                 if step.is_nan() || step <= 0.0 {
                     return Err(GeometryError::ZeroDirection);
                 }
+
                 travelled += step;
             }
+
             parameters.push(travelled);
         }
         Self::interpolating_at(degree, &parameters, points)
@@ -365,12 +376,14 @@ impl<P: Coordinates> BSpline<P> {
         if degree == 0 || degree > MAX_SPLINE_DEGREE {
             return Err(GeometryError::SplineDegree(degree));
         }
+
         if count <= degree {
             return Err(GeometryError::TooFewControlPoints {
                 degree,
                 points: count,
             });
         }
+
         if parameters.len() != count {
             return Err(GeometryError::KnotCount {
                 degree,
@@ -397,6 +410,7 @@ impl<P: Coordinates> BSpline<P> {
 
             knots.push(window.iter().sum::<f64>() / degree as f64);
         }
+
         knots.extend(std::iter::repeat_n(*last, degree + 1));
 
         let shape = Self::new(degree, knots.clone(), vec![P::ORIGIN; count])?;
@@ -431,6 +445,7 @@ impl<P: Coordinates> BSpline<P> {
         for parameter in parameters {
             let inside = self.domain.start() < *parameter && *parameter < self.domain.end();
             let present = knots.iter().filter(|knot| **knot == *parameter).count();
+
             if inside && present < degree {
                 insert_knot(&mut knots, &mut points, degree, *parameter)?;
             }
@@ -446,6 +461,7 @@ impl<P: Coordinates> BSpline<P> {
                 knots: self.knots.len(),
             });
         }
+
         if !control_points.iter().all(|point| point.all_finite()) {
             return Err(GeometryError::NonFinite);
         }
@@ -470,6 +486,7 @@ impl<P: Coordinates> BSpline<P> {
             *value *= self.weight(first + offset);
             total += *value;
         }
+
         if total > 0.0 {
             for value in &mut values {
                 *value /= total;
@@ -565,12 +582,15 @@ impl<P: Coordinates> BSpline<P> {
             .collect();
 
         breaks.push(range.end());
+
         for end in breaks {
             let start = seeds.last().copied().unwrap_or(range.start());
+
             if let Some(piece) = Interval::new(start, end) {
                 seeds.extend(piece.split(per_span).skip(1));
             }
         }
+
         seeds.dedup();
         seeds
     }
@@ -612,8 +632,10 @@ impl<P: Coordinates> BSpline<P> {
             } else if let Some(piece) = Interval::new(start, end) {
                 seeds.extend(piece.split(per_span).skip(1));
             }
+
             first = last;
         }
+
         seeds.dedup();
         seeds
     }
@@ -723,9 +745,11 @@ impl<P: Coordinates> BSpline<P> {
                 Some(last) if last.end() == span.start() => {
                     *last = Interval::new(last.start(), span.end()).unwrap_or(*last);
                 }
+
                 _ => runs.push(span),
             }
         }
+
         if runs.is_empty() {
             return vec![range];
         }
@@ -754,11 +778,13 @@ impl<P: Coordinates> BSpline<P> {
         if let Some(first) = table.first_mut().and_then(|row| row.first_mut()) {
             *first = 1.0;
         }
+
         for degree in 1..=self.degree.min(WIDTH - 1) {
             let lower = table.get(degree - 1).copied().unwrap_or([0.0; WIDTH]);
             let Some(row) = table.get_mut(degree) else {
                 break;
             };
+
             for (offset, slot) in row.iter_mut().enumerate().take(degree + 1) {
                 let index = span + offset - degree;
                 let left = offset
@@ -873,6 +899,7 @@ fn insert_knot<P: Coordinates>(
 
         inserted.push(point);
     }
+
     knots.insert(span + 1, parameter);
     *points = inserted;
     Some(())
@@ -906,12 +933,14 @@ fn solve_collocation<P: Coordinates>(
         if diagonal.abs() <= f64::MIN_POSITIVE {
             return None;
         }
+
         for row in pivot + 1..(pivot + degree + 1).min(count) {
             let factor = *matrix.get(at(row, pivot)?)? / diagonal;
 
             if factor == 0.0 {
                 continue;
             }
+
             for column in pivot..(pivot + degree + 1).min(count) {
                 let source = *matrix.get(at(pivot, column)?)?;
 
@@ -924,12 +953,14 @@ fn solve_collocation<P: Coordinates>(
             *target = *target - source * factor;
         }
     }
+
     for row in (0..count).rev() {
         let mut sum = *right.get(row)?;
 
         for column in row + 1..(row + degree + 1).min(count) {
             sum = sum - *right.get(column)? * *matrix.get(at(row, column)?)?;
         }
+
         *right.get_mut(row)? = sum * (1.0 / *matrix.get(at(row, row)?)?);
     }
     right
@@ -954,6 +985,7 @@ pub(crate) fn clamped_domain(knots: &[f64], degree: usize) -> Option<Interval> {
     if !knots.iter().all(|knot| knot.is_finite()) {
         return None;
     }
+
     if knots.windows(2).any(|pair| matches!(pair, [a, b] if b < a)) {
         return None;
     }
@@ -1111,6 +1143,7 @@ mod tests {
     #[test]
     fn a_rational_quadratic_traces_a_circle_exactly() {
         let arc = quarter_circle();
+
         for index in 0..=20 {
             let parameter = index as f64 / 20.0;
             let [point, tangent, _] = arc.derivatives(parameter);
@@ -1147,6 +1180,7 @@ mod tests {
             .unwrap()
         }];
         let step = 1e-6;
+
         for curve in &splines {
             for parameter in [0.05, 0.2, 0.45, 0.5, 0.65, 0.9] {
                 let [_, first, second] = curve.derivatives(parameter);
@@ -1198,6 +1232,7 @@ mod tests {
 
             assert_eq!(restarted.domain().start(), 0.55);
             assert!((restarted.domain().end() - 1.55).abs() < 1e-12);
+
             for along in [0.0, 0.1, 0.3, 0.45, 0.6, 0.8, 1.0] {
                 let original = (0.55 + along) % 1.0;
                 let distance = restarted
@@ -1236,6 +1271,7 @@ mod tests {
 
             assert_eq!(restricted.domain(), range);
             assert!(restricted.is_rational());
+
             for index in 0..=20 {
                 let parameter = range.at(index as f64 / 20.0);
 
@@ -1259,6 +1295,7 @@ mod tests {
     fn reversal_traces_the_same_points_backwards() {
         let arc = quarter_circle();
         let reversed = arc.reversed();
+
         for index in 0..=10 {
             let parameter = index as f64 / 10.0;
             let pivot = arc.domain().start() + arc.domain().end();

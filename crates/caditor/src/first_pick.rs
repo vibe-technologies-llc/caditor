@@ -85,6 +85,7 @@ fn started(
             Ok(start @ (HoleStart::Face(_) | HoleStart::CurvedFace(_))) => {
                 Ok(hole_tools::create_actions(model, start))
             }
+
             Ok(HoleStart::Sketch(_) | HoleStart::ChooseFace) => Err(FirstPickRefusal::NotAFace),
             Err(error) => Err(FirstPickRefusal::Hole(error)),
         },
@@ -103,6 +104,7 @@ pub fn card(ui: &mut Ui, tool: FaceTool, actions: &mut Vec<Action>) {
             ui.label(widgets::strong(WAITING_FOR_A_FACE));
             ui.label(format!("{}.", tool.prompt()));
         });
+
         if ui
             .add(widgets::button(CANCEL))
             .on_hover_text(tool.cancel_hover())

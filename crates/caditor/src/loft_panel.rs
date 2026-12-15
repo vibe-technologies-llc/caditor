@@ -159,6 +159,7 @@ impl Panel<'_> {
                     if later.clicked() {
                         wanted = loft_tools::moved(self.loft, index, false);
                     }
+
                     if widgets::icon_button(ui, icons::REMOVE, LEAVE_OUT).clicked() {
                         wanted = Some(loft_tools::without_profile(self.loft, index));
                     }
@@ -186,10 +187,12 @@ impl Panel<'_> {
                 cache.preview(previewed);
             }
         }
+
         if edit_sketch {
             self.actions
                 .push(Action::Editing(EditingCommand::Enter(section.sketch)));
         }
+
         if let Some(loft) = wanted {
             self.apply(loft);
         }
@@ -203,6 +206,7 @@ impl Panel<'_> {
             if self.loft.profiles.is_empty() {
                 feature_fields::none_chosen(ui);
             }
+
             for index in 0..self.loft.profiles.len() {
                 self.profile_line(ui, index, cache);
             }
@@ -253,6 +257,7 @@ impl Panel<'_> {
             self.loft.end.is_some().then_some(END_AT_LAST),
             self.actions,
         );
+
         if removed {
             self.apply(loft_tools::without_end(self.loft));
         }
@@ -371,16 +376,21 @@ pub fn show(
     widgets::properties(ui, ("loft-properties", feature.id()), |ui| {
         panel.profiles_row(ui, cache);
         panel.closing_row(ui);
+
         if !loft.closed {
             panel.end_row(ui);
         }
+
         panel.skin_row(ui);
+
         if !loft.closed && loft.skin == LoftSkin::Smooth {
             panel.end_condition_rows(ui, Side::Start);
+
             if loft.end.is_none() {
                 panel.end_condition_rows(ui, Side::End);
             }
         }
+
         panel.operation_rows(ui);
     });
 }

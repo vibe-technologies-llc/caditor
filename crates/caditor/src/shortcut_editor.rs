@@ -115,9 +115,11 @@ impl ShortcutEditor {
         })?;
 
         self.recording = None;
+
         if pressed.logical_key == egui::Key::Escape {
             return None;
         }
+
         if commands::is_reserved(pressed.logical_key) {
             self.message = Some(RESERVED_TEXT.to_owned());
             return None;
@@ -129,6 +131,7 @@ impl ShortcutEditor {
             self.message = None;
             return Some(bind(command, pressed));
         }
+
         self.pending = Some(Pending {
             command,
             shortcut: pressed,
@@ -148,6 +151,7 @@ impl ShortcutEditor {
             self.pending_reset = None;
             return Some(reset(command));
         }
+
         self.pending_reset = Some(PendingReset { command, taken });
         None
     }
@@ -192,6 +196,7 @@ pub fn dialog(
 
             conflict(ui, editor, &mut command);
             reset_conflict(ui, editor, &mut command);
+
             if let Some(message) = &editor.message {
                 widgets::callout(ui, Tone::Warning, |ui| {
                     ui.label(message);
@@ -219,6 +224,7 @@ pub fn dialog(
             if std::mem::take(&mut editor.focus_filter) {
                 filter.request_focus();
             }
+
             widgets::checkbox(ui, &mut editor.changed_only, CHANGED_ONLY)
                 .on_hover_text("List only the commands whose shortcuts differ from caditor's own");
 
@@ -232,6 +238,7 @@ pub fn dialog(
                 .min_height(height)
                 .list(ui.ctx(), LIST_HEIGHT)
                 .show(ui, |ui| list(ui, editor, keymap, columns, &mut command));
+
             if reset_undoable
                 && dialog_parts::undo_note(
                     ui,
@@ -241,6 +248,7 @@ pub fn dialog(
             {
                 command = Some(PreferencesCommand::Undo);
             }
+
             if editor.confirm_reset {
                 ui.add_space(SPACE_M);
                 dialog_parts::confirmation(
@@ -249,8 +257,10 @@ pub fn dialog(
                     "Every command goes back to the shortcuts caditor starts with; the ones you \
                  added, removed or moved are lost.",
                 );
+
                 if let Some(confirmed) = dialog_parts::confirm_footer(ui, RESET_ALL, "Cancel") {
                     editor.confirm_reset = false;
+
                     if confirmed {
                         command =
                             Some(PreferencesCommand::Change(PreferenceChange::ResetShortcuts));
@@ -325,6 +335,7 @@ fn header(ui: &mut Ui, columns: Columns) {
                     widgets::column_caption(ui, text);
                 });
             }
+
             ui.end_row();
         });
 }
@@ -354,6 +365,7 @@ fn conflict(ui: &mut Ui, editor: &mut ShortcutEditor, command: &mut Option<Prefe
                 *command = Some(bind(pending.command, pending.shortcut));
                 editor.pending = None;
             }
+
             if ui.add(widgets::button("Keep it where it is")).clicked() {
                 editor.pending = None;
             }
@@ -391,6 +403,7 @@ fn reset_conflict(
             } else {
                 "Keep them where they are"
             };
+
             if ui.add(widgets::button(keep)).clicked() {
                 editor.pending_reset = None;
             }
@@ -443,6 +456,7 @@ fn list(
         if shown_any {
             ui.add_space(CATEGORY_GAP);
         }
+
         shown_any = true;
         ui.label(widgets::section_title(&heading));
         Grid::new(("shortcuts", category.label()))
@@ -456,6 +470,7 @@ fn list(
                 }
             });
     }
+
     if !shown_any {
         let text = match (editor.changed_only, query.is_empty()) {
             (true, true) => "Every shortcut is the one caditor starts with.".to_owned(),
@@ -468,6 +483,7 @@ fn list(
         let clear = widgets::empty_state(ui, icons::SEARCH, &text, |ui| {
             ui.add(widgets::button("Clear the filter")).clicked()
         });
+
         if clear {
             editor.query.clear();
             editor.changed_only = false;
@@ -495,6 +511,7 @@ fn row(
                 widgets::pill(ui, Tone::Info, CHANGED)
                     .on_hover_text("Its shortcuts differ from the ones caditor starts with");
             }
+
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.add(Label::new(listed.title()).truncate());
             });
@@ -508,6 +525,7 @@ fn row(
         if shortcuts.is_empty() {
             ui.label(widgets::muted("None", ui));
         }
+
         for shortcut in shortcuts {
             let keys = commands::display(&shortcut);
 
@@ -516,6 +534,7 @@ fn row(
                 widgets::key_cap(ui, &keys);
 
                 let name = format!("Remove {keys} from {}", listed.title());
+
                 if widgets::icon_button(ui, icons::REMOVE, &name).clicked() {
                     *command = Some(PreferencesCommand::Change(PreferenceChange::Unbind(
                         listed, shortcut,
@@ -526,6 +545,7 @@ fn row(
     });
     ui.horizontal(|ui| {
         ui.set_width(columns.actions);
+
         if editor.recording == Some(listed) {
             widgets::pill(ui, Tone::Info, RECORDING_TEXT);
             return;
@@ -557,6 +577,7 @@ fn row(
                 widgets::Named::new(widgets::button("Reset"), reset_name.clone()),
             )
             .on_hover_text(reset_name);
+
         if reset.clicked()
             && let Some(reset) = editor.reset(listed, keymap)
         {

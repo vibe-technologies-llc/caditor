@@ -73,6 +73,7 @@ impl Multipart {
                 .as_bytes(),
             );
         }
+
         body.extend_from_slice(format!("--{}\r\n", self.boundary).as_bytes());
         body.extend_from_slice(
             format!(
@@ -120,6 +121,7 @@ impl std::fmt::Debug for Body {
             Self::Json(text) => write!(formatter, "Json({} bytes)", text.len()),
             Self::JsonApi(text) => write!(formatter, "JsonApi({} bytes)", text.len()),
             Self::Bytes(bytes) => write!(formatter, "Bytes({} bytes)", bytes.len()),
+
             Self::Multipart(multipart) => {
                 write!(formatter, "Multipart({} bytes)", multipart.bytes.len())
             }

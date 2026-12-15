@@ -127,6 +127,7 @@ fn the_seat_of_each_gap_holds_a_roller_of_the_chain_and_neighbours_are_a_pitch_a
             } if (center.distance(*from) - sprocket.chain.seat_radius()).abs() < 1e-9 => {
                 Some((*center, *from, *to))
             }
+
             _ => None,
         })
         .collect();
@@ -140,6 +141,7 @@ fn the_seat_of_each_gap_holds_a_roller_of_the_chain_and_neighbours_are_a_pitch_a
         assert!(centre.distance(*to) > roller);
         assert!((centre.distance(outline.centre) - sprocket.circles().pitch).abs() < 1e-9);
     }
+
     for pair in seats.iter().zip(seats.iter().cycle().skip(1)) {
         assert!((pair.0.0.distance(pair.1.0) - sprocket.chain.pitch).abs() < 1e-9);
     }
@@ -165,6 +167,7 @@ fn the_tips_lie_on_the_tip_circle_and_the_teeth_keep_a_land() {
         .collect();
 
     assert_eq!(tips.len(), 17);
+
     for tip in tips {
         let (from, to) = (tip.from(), tip.to());
 
@@ -185,6 +188,7 @@ fn the_outline_never_crosses_itself() {
     ] {
         let points = polygon(&sprocket(designation, teeth));
         let count = points.len();
+
         for first in 0..count {
             for second in first + 2..count {
                 if first == 0 && second == count - 1 {

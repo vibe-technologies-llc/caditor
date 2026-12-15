@@ -108,6 +108,7 @@ pub fn header(
 
             let named = match renaming {
                 Some(renaming) => Name::Renaming(rename_field(ui, document, run, name, renaming)),
+
                 None => {
                     ui.add(Label::new(name).selectable(false).truncate());
                     ui.label(widgets::muted(run.len().to_string(), ui));
@@ -140,6 +141,7 @@ pub fn header(
     if toggled {
         collapsing.toggle(ui);
     }
+
     match named {
         Name::Shown(response) => {
             if response.has_focus() {
@@ -151,24 +153,29 @@ pub fn header(
             if response.clicked() || response.gained_focus() {
                 state.choose_all(run);
             }
+
             if response.double_clicked() {
                 start_renaming(state, first);
             } else if response.has_focus() && enter {
                 collapsing.toggle(ui);
             }
+
             response.context_menu(|ui| {
                 widgets::fitted_menu(ui, |ui| menu(ui, document, state, actions, first));
             });
         }
+
         Name::Renaming(field) => {
             if let Some(error) = &field.error {
                 tree_row::indented(ui, |ui| {
                     widgets::error_text(ui, error);
                 });
             }
+
             if let Some(transaction) = field.committed {
                 actions.push(Action::Apply(transaction));
             }
+
             state.renaming_group = if field.response.lost_focus() && field.error.is_none() {
                 None
             } else {
@@ -179,6 +186,7 @@ pub fn header(
             };
         }
     }
+
     collapsing.store(ui.ctx());
     Header {
         rect: shown.rect,
@@ -225,6 +233,7 @@ fn menu(
         start_renaming(state, member);
         ui.close();
     }
+
     if widgets::menu_item(
         ui,
         icons::command(crate::commands::Command::Ungroup),
@@ -236,6 +245,7 @@ fn menu(
         if let Ok(transaction) = ungrouping(document, member) {
             actions.push(Action::Apply(transaction));
         }
+
         ui.close();
     }
 }

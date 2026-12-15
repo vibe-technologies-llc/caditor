@@ -89,6 +89,7 @@ impl Panel<'_> {
             feature_fields::reference_picker(ui, model, picker, self.actions);
 
             let button = widgets::small_button(ui, icons::BODY_CENTRE, BODY_CENTRE);
+
             if ui.add(button).on_hover_text(BODY_CENTRE_HOVER).clicked() {
                 self.actions.push(feature_fields::applied(
                     &self.feature.name,
@@ -151,9 +152,11 @@ pub fn show(
         });
 
         panel.actions.extend(chosen);
+
         if scale.frame.is_some() {
             feature_fields::description_row(ui, FRAME_DESCRIPTION);
         }
+
         for axis in MoveAxis::ALL {
             panel.row(
                 ui,
@@ -168,6 +171,7 @@ pub fn show(
                 },
             );
         }
+
         panel.centre_at_row(ui, scale);
         feature_fields::feature_row(ui, model.document(), "Body", scale.body);
     });

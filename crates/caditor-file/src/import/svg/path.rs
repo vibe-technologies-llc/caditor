@@ -54,6 +54,7 @@ impl Outline {
         {
             last.outgoing = Some(leaving);
         }
+
         self.vertices.push(Vertex {
             at: to,
             incoming: Some(arriving),
@@ -101,6 +102,7 @@ impl Outline {
         if points.iter().all(|point| point == first) {
             return;
         }
+
         if is_straight(points, *first, *last) {
             self.line(*first, *last);
             return;
@@ -257,6 +259,7 @@ pub(super) fn path_outline(data: &str) -> Outline {
         if scanner.at_end() {
             return outline;
         }
+
         tally::add(1);
 
         let given = scanner
@@ -280,11 +283,14 @@ pub(super) fn path_outline(data: &str) -> Outline {
             outline.damaged = true;
             return outline;
         }
+
         started = true;
+
         if !segment(&mut scanner, letter, &mut pen, &mut outline) {
             outline.damaged = true;
             return outline;
         }
+
         command = match letter {
             b'M' => Some(b'L'),
             b'm' => Some(b'l'),
@@ -320,6 +326,7 @@ fn segment(scanner: &mut Scanner<'_>, letter: u8, pen: &mut Pen, outline: &mut O
             pen.previous = Previous::Other;
             return true;
         }
+
         b'M' => {
             let Some(to) = point(scanner) else {
                 return false;
@@ -329,6 +336,7 @@ fn segment(scanner: &mut Scanner<'_>, letter: u8, pen: &mut Pen, outline: &mut O
             outline.move_to(to);
             (to, to, Previous::Other)
         }
+
         b'L' => {
             let Some(to) = point(scanner) else {
                 return false;
@@ -337,6 +345,7 @@ fn segment(scanner: &mut Scanner<'_>, letter: u8, pen: &mut Pen, outline: &mut O
             outline.line_through(from, to);
             (to, to, Previous::Other)
         }
+
         b'H' | b'V' => {
             let Some(value) = read(scanner) else {
                 return false;
@@ -351,6 +360,7 @@ fn segment(scanner: &mut Scanner<'_>, letter: u8, pen: &mut Pen, outline: &mut O
             outline.line_through(from, to);
             (to, to, Previous::Other)
         }
+
         b'C' | b'S' => {
             let first = if letter.eq_ignore_ascii_case(&b'c') {
                 point(scanner)
@@ -365,6 +375,7 @@ fn segment(scanner: &mut Scanner<'_>, letter: u8, pen: &mut Pen, outline: &mut O
             outline.bezier_through(&[from, first, second, to]);
             (to, second, Previous::Cubic)
         }
+
         b'Q' | b'T' => {
             let control = if letter.eq_ignore_ascii_case(&b'q') {
                 point(scanner)
@@ -378,6 +389,7 @@ fn segment(scanner: &mut Scanner<'_>, letter: u8, pen: &mut Pen, outline: &mut O
             outline.bezier_through(&[from, control, to]);
             (to, control, Previous::Quadratic)
         }
+
         _ => {
             let Some(arc) = arc_parameters(scanner) else {
                 return false;

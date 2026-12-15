@@ -158,10 +158,12 @@ pub(crate) fn push_varint(bytes: &mut Vec<u8>, mut value: u64) {
         let low = (value & u64::from(VARINT_PAYLOAD)) as u8;
 
         value >>= VARINT_BITS;
+
         if value == 0 {
             bytes.push(low);
             return;
         }
+
         bytes.push(low | VARINT_CONTINUES);
     }
 }
@@ -179,10 +181,13 @@ pub(crate) fn read_varint(bytes: &[u8], position: &mut usize) -> Option<u64> {
         if shift >= u64::BITS || (shift > 0 && payload >> (u64::BITS - shift) != 0) {
             return None;
         }
+
         value |= payload << shift;
+
         if byte & VARINT_CONTINUES == 0 {
             return Some(value);
         }
+
         shift += VARINT_BITS;
     }
 }
@@ -204,6 +209,7 @@ impl Encoder {
     fn signed(&mut self, value: i64) {
         match u64::try_from(value) {
             Ok(value) => self.unsigned(value),
+
             Err(_) => {
                 self.tag(NEGATIVE);
                 push_varint(&mut self.bytes, !(value as u64));
@@ -282,6 +288,7 @@ impl Serializer for &mut Encoder {
         if !value.is_finite() {
             return Err(ValueError::NonFinite(value));
         }
+
         self.tag(FLOAT);
         self.bytes.extend_from_slice(&value.to_le_bytes());
         Ok(())
@@ -574,6 +581,7 @@ impl<'de> Decoder<'de> {
 
     fn enter(&mut self) -> Result<(), ValueError> {
         self.depth += 1;
+
         if self.depth > MAX_DEPTH {
             return Err(self.error(Damage::NestedTooDeeply));
         }
@@ -610,12 +618,14 @@ impl<'de> Deserializer<'de> for &mut Decoder<'de> {
             FALSE => visitor.visit_bool(false),
             TRUE => visitor.visit_bool(true),
             UNSIGNED => visitor.visit_u64(self.varint()?),
+
             NEGATIVE => {
                 let magnitude = self.varint()?;
                 let value =
                     i64::try_from(magnitude).map_err(|_| self.error(Damage::NumberTooSmall))?;
                 visitor.visit_i64(!value)
             }
+
             FLOAT => {
                 let end = self.position + 8;
                 let bytes: [u8; 8] = self
@@ -627,8 +637,10 @@ impl<'de> Deserializer<'de> for &mut Decoder<'de> {
                 self.position = end;
                 visitor.visit_f64(f64::from_le_bytes(bytes))
             }
+
             STRING => visitor.visit_borrowed_str(self.string()?),
             BYTES => visitor.visit_borrowed_bytes(self.slice()?),
+
             SEQUENCE => {
                 self.enter()?;
 
@@ -642,9 +654,11 @@ impl<'de> Deserializer<'de> for &mut Decoder<'de> {
                 if !elements.finished {
                     self.expect_end()?;
                 }
+
                 self.leave();
                 Ok(value)
             }
+
             MAP => {
                 self.enter()?;
 
@@ -658,9 +672,11 @@ impl<'de> Deserializer<'de> for &mut Decoder<'de> {
                 if !entries.finished {
                     self.expect_end()?;
                 }
+
                 self.leave();
                 Ok(value)
             }
+
             _ => Err(ValueError::Malformed {
                 damage: Damage::UnknownKind,
                 position: self.position - 1,
@@ -696,6 +712,7 @@ impl<'de> Deserializer<'de> for &mut Decoder<'de> {
                 let variant = self.string()?;
                 visitor.visit_enum(variant.into_deserializer())
             }
+
             MAP => {
                 self.enter()?;
 
@@ -705,6 +722,7 @@ impl<'de> Deserializer<'de> for &mut Decoder<'de> {
                 self.leave();
                 Ok(value)
             }
+
             _ => Err(self.error(Damage::ExpectedVariant)),
         }
     }
@@ -730,6 +748,7 @@ impl<'de> SeqAccess<'de> for &mut Elements<'_, 'de> {
         if self.finished {
             return Ok(None);
         }
+
         if self.decoder.at_end()? {
             self.finished = true;
             return Ok(None);
@@ -753,6 +772,7 @@ impl<'de> MapAccess<'de> for &mut Entries<'_, 'de> {
         if self.finished {
             return Ok(None);
         }
+
         if self.decoder.at_end()? {
             self.finished = true;
             return Ok(None);

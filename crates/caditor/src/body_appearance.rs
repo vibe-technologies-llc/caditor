@@ -421,6 +421,7 @@ pub fn selected_faces(model: &Model, selection: &Selection, body: FeatureId) -> 
             Pickable::Face { body: owner, face } if owner == body => {
                 FaceReference::capture(&shown.solid, bodies::find_face(shown, face)?)
             }
+
             _ => None,
         })
         .collect()
@@ -510,18 +511,23 @@ impl Panel<'_> {
                     default.request_focus();
                     default.scroll_to_me(Some(egui::Align::Center));
                 }
+
                 if default.clicked() {
                     chosen = Some(None);
                 }
+
                 for swatch in &SWATCHES {
                     let picked = current == Some(swatch.colour);
+
                     if widgets::swatch(ui, color32(swatch.colour), swatch.name, picked).clicked() {
                         chosen = Some(Some(swatch.colour));
                     }
                 }
+
                 for colour in recent {
                     let picked = current == Some(*colour);
                     let name = recent_swatch_name(*colour);
+
                     if widgets::swatch(ui, color32(*colour), &name, picked).clicked() {
                         chosen = Some(Some(*colour));
                     }
@@ -537,12 +543,15 @@ impl Panel<'_> {
         if toggled {
             colour_selector::toggle(ui, selector, shown);
         }
+
         if let Some(colour) = chosen.filter(|colour| *colour != current) {
             if let Some(colour) = colour {
                 self.remember(colour);
             }
+
             self.apply(with_colour(self.appearance, colour), "colour");
         }
+
         if let Some(colour) = colour_selector::show(ui, selector, shown) {
             self.remember(colour);
             self.apply(with_colour(self.appearance, Some(colour)), "colour");
@@ -597,16 +606,20 @@ impl Panel<'_> {
                     if default.clicked() {
                         chosen = Some(None);
                     }
+
                     for swatch in &SWATCHES {
                         let picked = shared == Some(Some(swatch.colour));
                         let name = face_swatch_name(swatch.name);
+
                         if widgets::swatch(ui, color32(swatch.colour), &name, picked).clicked() {
                             chosen = Some(Some(swatch.colour));
                         }
                     }
+
                     for colour in recent {
                         let picked = shared == Some(Some(*colour));
                         let name = face_swatch_name(&recent_swatch_name(*colour));
+
                         if widgets::swatch(ui, color32(*colour), &name, picked).clicked() {
                             chosen = Some(Some(*colour));
                         }
@@ -625,15 +638,18 @@ impl Panel<'_> {
             if toggled {
                 colour_selector::toggle(ui, selector, shown);
             }
+
             if let Some(colour) = chosen {
                 if let Some(colour) = colour {
                     self.remember(colour);
                 }
+
                 self.apply(
                     with_face_colours(self.appearance, faces, colour),
                     "face colours",
                 );
             }
+
             if let Some(colour) = colour_selector::show(ui, selector, shown) {
                 self.remember(colour);
                 self.apply(
@@ -642,6 +658,7 @@ impl Panel<'_> {
                 );
             }
         }
+
         if without_face_colours(self.appearance) != *self.appearance
             && widgets::small_button(ui, icons::REMOVE, CLEAR_FACE_COLOURS)
                 .ui(ui)
@@ -680,9 +697,11 @@ impl Panel<'_> {
              {unnamed}"
         ));
         ui.end_row();
+
         if let Some(error) = field.error {
             widgets::error_row(ui, &error);
         }
+
         if let Some(name) = field.committed {
             let named = BodyAppearance {
                 name,
@@ -718,9 +737,11 @@ impl Panel<'_> {
         );
 
         ui.end_row();
+
         if let Some(error) = field.error {
             widgets::error_row(ui, &error);
         }
+
         if let Some(colour) = field.committed {
             self.apply(with_colour(self.appearance, colour), "colour");
         }
@@ -862,9 +883,11 @@ impl Panel<'_> {
         );
 
         ui.end_row();
+
         if let Some(error) = field.error {
             widgets::error_row(ui, &error);
         }
+
         if let Some(material) = field.committed {
             let named = BodyAppearance {
                 material,
@@ -921,6 +944,7 @@ impl Panel<'_> {
         let problem = field.problem(ui, document, enter);
 
         ui.end_row();
+
         if let Some(error) = field.error {
             widgets::error_row(ui, &error);
         } else if let Some(problem) = problem {
@@ -928,6 +952,7 @@ impl Panel<'_> {
         } else if let Some(Err(error)) = self.appearance.density_value(model.parameters()) {
             widgets::error_row(ui, &field::sentence(&error.to_string()));
         }
+
         if let Some(density) = field.committed {
             let weighed = BodyAppearance {
                 density,
@@ -936,6 +961,7 @@ impl Panel<'_> {
 
             self.apply(weighed, "density");
         }
+
         feature_fields::description_row(ui, DENSITY_NOTE);
     }
 }
@@ -970,6 +996,7 @@ pub fn show(
         panel.face_swatches(ui, &faces);
         ui.add_space(SPACE_S);
     }
+
     if let Some(note) = other_faces_note(faces_of_other_bodies(selection, body)) {
         ui.label(widgets::muted(note, ui));
         ui.add_space(SPACE_S);
@@ -1082,6 +1109,7 @@ mod tests {
                     Color::from_rgb8(colour.red, colour.green, colour.blue),
                 )
             });
+
         for (palette, _) in high_contrast_palettes() {
             let bodies = painted.clone().chain([
                 ("Outdated", palette.outdated_body),
@@ -1090,6 +1118,7 @@ mod tests {
 
             for (body_name, painted) in bodies {
                 let shown = opaque32(palette.body(painted));
+
                 for (what, color) in [
                     ("edge", palette.body_edge),
                     ("thread", palette.thread),

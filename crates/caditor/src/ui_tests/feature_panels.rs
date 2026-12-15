@@ -725,10 +725,12 @@ fn a_round_face_and_a_point_can_switch_from_holding_the_axis_to_touching_the_fac
 
     harness.select([]);
     harness.frame();
+
     if !harness.shows("Tangent to it") {
         harness.click(CONTAINS);
         harness.frame();
     }
+
     harness.click("Tangent to it");
     harness.settle();
 
@@ -891,10 +893,12 @@ fn a_point_sits_at_a_selected_faces_centre_or_an_edges_middle() {
 
     harness.select([]);
     harness.frame();
+
     if !harness.shows(crate::datum_panel::MIDDLE_OF_EDGE) {
         harness.click("Along it");
         harness.frame();
     }
+
     harness.click(crate::datum_panel::MIDDLE_OF_EDGE);
     harness.settle();
 

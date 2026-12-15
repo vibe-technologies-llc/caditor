@@ -66,9 +66,11 @@ fn chosen_face(
     };
     match probe.reference(model.document(), model.evaluation()) {
         Ok(_) => Ok(attachment.clone()),
+
         Err(DrawingViewError::SectionFaceFacesParent { view, .. }) => {
             Err(SectionFaceChoice::SeenFaceOn { view })
         }
+
         Err(other) => Err(SectionFaceChoice::Unusable(other)),
     }
 }
@@ -89,6 +91,7 @@ fn cut_through(
 
     edit("Cut through a face", actions, &|section| {
         section.plane = SectionPlane::Face(attachment.clone());
+
         if !on_a_face {
             section.place = SectionPlace::Offset(flush.clone());
         }
@@ -149,6 +152,7 @@ pub fn face_row(
             ))
             .on_hover_text("The flat face the section cuts along");
         }
+
         use_selected_button(ui, model, section, face, edit, actions);
     });
 }
@@ -156,19 +160,24 @@ pub fn face_row(
 pub fn remedy(error: &DrawingViewError) -> Option<String> {
     let remedy = match error {
         DrawingViewError::SectionBodyMissing => "undo its deletion, or choose another plane",
+
         DrawingViewError::SectionBodyNotBuilt { .. } => {
             "correct that body first, or choose another plane"
         }
+
         DrawingViewError::SectionFaceLost { .. } => {
             "undo the change that removed it, or select another face and use it"
         }
+
         DrawingViewError::SectionFaceAmbiguous { .. }
         | DrawingViewError::SectionFaceNotFlat { .. } => {
             "select the face you mean and use it, or choose another plane"
         }
+
         DrawingViewError::SectionFaceFacesParent { .. } => {
             "cut on a view that sees it as a line, or choose another plane"
         }
+
         _ => return None,
     };
     Some(format!("{error}; {remedy}"))

@@ -231,12 +231,14 @@ fn answer_saved(session: &Session, stored: Stored) -> Map<String, Value> {
         "saved".to_owned(),
         json!(session.model().display().to_string()),
     );
+
     if let Some(backup) = stored.backup {
         answer.insert(
             "original_kept_as".to_owned(),
             json!(backup.display().to_string()),
         );
     }
+
     if stored.dropped_for_size > 0 {
         answer.insert(
             "versions_dropped_for_size".to_owned(),
@@ -258,6 +260,7 @@ pub fn save_as(session: &mut Session, asked: &SavingAs) -> Result<Map<String, Va
     if !has_model_extension(&target) {
         return Err(FileError::NotAModelFile { file: shown }.into());
     }
+
     if target != session.model() && target.exists() {
         return Err(FileError::Exists { file: shown }.into());
     }
@@ -285,9 +288,11 @@ pub fn export(
 
     let size = match target {
         Target::Image => Some(picture_size(asked.width, asked.height).map_err(FileError::Size)?),
+
         Target::Mesh(_) if asked.width.is_some() || asked.height.is_some() => {
             return Err(FileError::SizeForMesh.into());
         }
+
         Target::Mesh(_) => None,
     };
     let resolution = match asked.resolution {
@@ -316,6 +321,7 @@ pub fn export(
 
         return Err(FileError::NoBodies { failing }.into());
     }
+
     work.progress(&format!("Exporting to {shown}"));
 
     let delivered = headless::deliver(
@@ -333,6 +339,7 @@ pub fn export(
     .map_err(FileError::Export)?;
 
     session.exported(output.clone());
+
     if work.is_cancelled() {
         return Err(Cancelled.into());
     }
@@ -341,6 +348,7 @@ pub fn export(
 
     answer.insert("exported".to_owned(), json!(output.display().to_string()));
     answer.insert("bodies".to_owned(), json!(delivered.bodies));
+
     if !delivered.warnings.is_empty() {
         answer.insert("warnings".to_owned(), json!(delivered.warnings));
     }
@@ -378,6 +386,7 @@ fn import_model(
     if work.is_cancelled() {
         return Err(Cancelled.into());
     }
+
     if imported.bodies.is_empty() {
         return Err(FileError::NothingImported {
             file: shown,
@@ -392,6 +401,7 @@ fn import_model(
     if import::outgrows(document, &transaction, MAX_MODEL_RECORDS) {
         return Err(FileError::OutgrowsTheFile { file: shown }.into());
     }
+
     if import::outnumbers(document, &transaction, MAX_RECORDS) {
         return Err(FileError::TooManyRecords { file: shown }.into());
     }
@@ -450,10 +460,12 @@ fn import_drawing(
 ) -> Result<Answer, ToolError> {
     let target = match (&asked.sketch, asked.plane) {
         (Some(_), Some(_)) => return Err(FileError::SketchAndPlane.into()),
+
         (Some(named), None) => {
             let (feature, _) = references::sketch(session.document(), named)?;
             SketchTarget::Existing(feature.id())
         }
+
         (None, plane) => SketchTarget::New {
             name: import::new_sketch_name(session.document(), path),
             plane: principal_plane(plane.unwrap_or(PlaneName::Xy)).plane(),
@@ -507,15 +519,19 @@ pub fn import_file(
     if !path.is_file() {
         return Err(FileError::Missing { file: shown }.into());
     }
+
     if is_drawing_file(&path) {
         return import_drawing(session, work, (&path, shown), asked);
     }
+
     if has_model_extension(&path) || !import::is_model(&path) {
         return Err(FileError::NotImportable { file: shown }.into());
     }
+
     if asked.sketch.is_some() || asked.plane.is_some() {
         return Err(FileError::PlacedModel.into());
     }
+
     if asked.drawing_options_given() {
         return Err(FileError::DrawingOptionsOnModel.into());
     }

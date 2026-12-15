@@ -43,10 +43,12 @@ fn tab_until(harness: &mut Harness, wanted: &dyn Fn(&str) -> bool) -> usize {
         harness.key(Key::Tab, Modifiers::NONE);
         harness.frame();
         harness.let_animations_finish();
+
         if shown_whole(harness, wanted) {
             return tabs;
         }
     }
+
     panic!("the row never came into view by Tab");
 }
 
@@ -147,6 +149,7 @@ fn tab_scrolls_a_configured_value_beyond_the_table_into_view() {
 
         transaction.add_parameter(format!("size_{number:02}"), expression);
     }
+
     harness.perform(Action::Apply(transaction.finish()));
     harness.settle();
 
@@ -154,6 +157,7 @@ fn tab_scrolls_a_configured_value_beyond_the_table_into_view() {
     harness.show_new_windows();
     harness.click_button(crate::configurations::ADD_LABEL);
     harness.frame();
+
     for number in 1..=24 {
         let parameter = harness.parameter(&format!("size_{number:02}"));
         let configure = harness
@@ -181,6 +185,7 @@ fn tab_scrolls_a_version_below_the_history_list_into_view() {
     harness.wait_until("the model is saved", |harness| {
         harness.model.path().is_some() && !harness.model.is_saving()
     });
+
     for number in 1..=12 {
         let mut transaction = harness.document().transaction(format!("Step {number:02}"));
 

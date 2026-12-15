@@ -99,6 +99,7 @@ impl Waiter {
                     if stop.load(Ordering::Acquire) {
                         return;
                     }
+
                     awaited.wait(&stop);
                     wake();
                 }
@@ -112,6 +113,7 @@ impl Waiter {
 
     fn watch(&self, awaited: Awaited) {
         let sent = self.jobs.as_ref().map(|jobs| jobs.send(awaited));
+
         if !matches!(sent, Some(Ok(()))) {
             log::warn!("the pick readback thread ended; picks are checked on a timer instead");
         }
@@ -122,6 +124,7 @@ impl Drop for Waiter {
     fn drop(&mut self) {
         self.retired.store(true, Ordering::Release);
         self.jobs = None;
+
         if let Some(thread) = self.thread.take()
             && thread.join().is_err()
         {
@@ -138,6 +141,7 @@ impl Awaited {
         let poll = || self.device.poll(wgpu::PollType::Poll).map(drop);
         match gpu::poll_until(poll, finished, WAIT_LIMIT) {
             PolledUntil::Finished(()) | PolledUntil::TimedOut => {}
+
             PolledUntil::Failed(error) => {
                 log::warn!("could not poll for the pick readback: {error}");
             }
@@ -252,6 +256,7 @@ impl Picking {
         if self.is_pending() {
             return PickPrepared::Busy;
         }
+
         if self.resources.window.same_size(window) && !self.readback_failed && !self.refused {
             self.resources.window = window;
             return PickPrepared::Ready(window);
@@ -264,6 +269,7 @@ impl Picking {
         self.resources = resources;
         self.readback_failed = false;
         self.refused = error.is_some();
+
         if let Some(error) = error {
             log::warn!("the graphics device refused the picking targets: {error}");
             return PickPrepared::Refused;
@@ -301,6 +307,7 @@ impl Picking {
                 window.extent(),
             );
         }
+
         self.in_flight = Some(InFlight {
             view,
             cursor,
@@ -355,12 +362,14 @@ impl Picking {
         if self.waiter.is_none() {
             match Waiter::start(Arc::clone(wake)) {
                 Ok(waiter) => self.waiter = Some(waiter),
+
                 Err(error) => {
                     log::warn!("could not start the pick readback thread: {error}");
                     return;
                 }
             }
         }
+
         if let Some(waiter) = &self.waiter {
             waiter.watch(awaited);
         }
@@ -377,6 +386,7 @@ impl Picking {
         if outcome.lock().is_some() {
             return true;
         }
+
         if let Err(error) = device.poll(wgpu::PollType::Poll) {
             log::warn!("could not poll the graphics device for picking: {error}");
             return true;
@@ -390,6 +400,7 @@ impl Picking {
                 stage: Stage::Mapping(outcome),
                 ..
             }) => outcome,
+
             Some(InFlight {
                 stage: Stage::Abandoned,
                 ..
@@ -397,6 +408,7 @@ impl Picking {
                 self.in_flight = None;
                 return PickPoll::Failed;
             }
+
             Some(InFlight {
                 stage: Stage::Encoded,
                 ..
@@ -436,6 +448,7 @@ impl Picking {
                 &in_flight.view,
                 in_flight.cursor,
             ),
+
             Err(error) => {
                 log::warn!("could not read the pick buffer: {error}");
                 readback.unmap();

@@ -67,6 +67,7 @@ fn shape(
             point(input)?,
             length(input)?,
         )),
+
         2 => {
             let (center, radius) = (point(input)?, length(input)?);
             let (start, end) = (angle(input)?, angle(input)?);
@@ -78,6 +79,7 @@ fn shape(
                 on_circle(center, radius, end),
             ));
         }
+
         3 => {
             let corner = point(input)?;
             let far = corner + Vector2::new(length(input)?, length(input)?);
@@ -88,10 +90,12 @@ fn shape(
                 far,
                 Point2::new(corner.x, far.y),
             ];
+
             for (start, end) in corners.iter().zip(corners.iter().cycle().skip(1)) {
                 curves.push(ProfileCurve::line(entities.next(), *start, *end));
             }
         }
+
         4 => {
             let (center, radius) = (point(input)?, length(input)?);
             let sides = input.int_in_range(3..=MOST_SIDES)?;
@@ -101,6 +105,7 @@ fn shape(
                 let along = std::f64::consts::TAU * f64::from(side) / f64::from(sides);
                 on_circle(center, radius, turn + along)
             };
+
             for side in 0..sides {
                 curves.push(ProfileCurve::line(
                     entities.next(),
@@ -109,6 +114,7 @@ fn shape(
                 ));
             }
         }
+
         _ => {
             let entity = entities.next();
 

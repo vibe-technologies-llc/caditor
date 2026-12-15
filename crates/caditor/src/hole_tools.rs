@@ -165,6 +165,7 @@ impl Kind {
             Self::Plain => "A straight hole",
             Self::Counterbore => "A wider flat-bottomed step at the mouth, for a bolt head",
             Self::Countersink => "A cone at the mouth, for a flat-head screw",
+
             Self::Stepped => {
                 "Flat-bottomed steps narrowing into the hole, each with its own diameter and depth"
             }
@@ -186,6 +187,7 @@ impl Kind {
         };
         match self {
             Self::Plain => HoleStyle::Plain,
+
             Self::Counterbore => {
                 let (diameter, depth) = standard.counterbore();
                 HoleStyle::Counterbore {
@@ -193,10 +195,12 @@ impl Kind {
                     depth: millimetres(depth),
                 }
             }
+
             Self::Countersink => HoleStyle::Countersink {
                 diameter: millimetres(standard.countersink()),
                 angle: solid_tools::degrees(DEFAULT_COUNTERSINK_ANGLE),
             },
+
             Self::Stepped => {
                 let (diameter, depth) = standard.counterbore();
                 let tenths = |value: f64| millimetres((value * 10.0).round() / 10.0);
@@ -297,6 +301,7 @@ pub fn start_with_rows(
             {
                 face_to_click(model, drawn)
             }
+
             source => source.map(HoleStart::Sketch),
         },
     }
@@ -308,6 +313,7 @@ fn face_to_click(model: &Model, drawn: Drawn<'_>) -> Result<HoleStart, HoleStart
             bodies::shown(model.evaluation(), body).ok_or(HoleStartError::NoShape)?;
             Ok(HoleStart::ChooseFace)
         }
+
         Standing::Several => Err(HoleStartError::NoSketchOfSeveral),
         Standing::None => Err(HoleStartError::NoBodyShown),
     }
@@ -497,6 +503,7 @@ fn deepest_point(boundary: &[[Point2; 2]]) -> Option<Point2> {
                         || (distance >= deepest * (1.0 - TIE)
                             && candidate.distance(middle) < chosen.distance(middle))
                 });
+
                 if better {
                     best = Some((distance, candidate));
                 }
@@ -574,6 +581,7 @@ pub fn create_actions(model: &Model, start: HoleStart) -> Vec<Action> {
                 Action::Editing(EditingCommand::OpenSolid(feature)),
             ]
         }
+
         HoleStart::Face(face) => match create_on_face(model, face) {
             Ok((transaction, feature, told)) => vec![
                 Action::Apply(transaction),
@@ -615,6 +623,7 @@ pub fn lone_point(document: &Document, hole: &Hole) -> Option<LonePoint> {
         (Some((entity, Entity::Point(at))), None) if !sketch.is_projected(entity) => {
             Some(LonePoint { entity, at: *at })
         }
+
         _ => None,
     }
 }
@@ -672,6 +681,7 @@ fn placed(
         Some(ray) => {
             frame.to_local(ray.at(ray.intersect_plane(&frame).ok_or(HoleToolError::Missed)?))
         }
+
         None => middle_in_face(model, face, &frame)?,
     };
     let mut transaction = document.transaction(format!("Move {name}"));
@@ -683,11 +693,13 @@ fn placed(
             attachment: Some(SketchAttachment::Face(Box::new(attachment))),
         });
     }
+
     transaction.edit(Edit::SetSketchEntity {
         feature: hole.sketch,
         id: point.entity,
         entity: Entity::Point(at),
     });
+
     if hole.body != face.body {
         transaction.edit(Edit::SetFeatureKind {
             id: feature,

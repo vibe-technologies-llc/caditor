@@ -174,6 +174,7 @@ pub(crate) fn take_step(ui: &Ui) -> Option<Step> {
             if modifiers.command || modifiers.alt {
                 return true;
             }
+
             taken = Some(Step {
                 direction,
                 big: modifiers.shift,
@@ -276,6 +277,7 @@ pub fn live_value(
         let live = live_value_field(ui, value.id, text, value.hint);
 
         live.response.on_hover_text(value.about);
+
         if live.refusal.is_none()
             && let Some(preview) = typed_preview(model, text, value.expected)
         {
@@ -310,6 +312,7 @@ impl Problem {
             Self::Unfinished(message) => {
                 widgets::note_text(ui, message);
             }
+
             Self::Wrong(message) => {
                 widgets::error_text(ui, message);
             }
@@ -405,9 +408,11 @@ fn is_unfinished(document: &Document, expression: &str) -> bool {
         | ParseErrorKind::UnexpectedEnd { .. }
         | ParseErrorKind::UnclosedParenthesis => true,
         ParseErrorKind::UnknownParameter(name) => starts_a_parameter(document, &name),
+
         ParseErrorKind::UnknownUnit { found, .. } | ParseErrorKind::Unexpected { found, .. } => {
             starts_a_unit(&found)
         }
+
         _ => false,
     }
 }
@@ -460,6 +465,7 @@ fn field<T, E: Display>(
 ) -> FieldResponse<T> {
     let mut validate = Some(validate);
     let mut accepted = None;
+
     let shown = shown_field(ui, id, stored, width, behaviour, &mut |text| match validate
         .take()
         .map(|validate| validate(text))
@@ -468,6 +474,7 @@ fn field<T, E: Display>(
             accepted = Some(value);
             None
         }
+
         Some(Err(error)) => Some(error.to_string()),
         None => None,
     });
@@ -534,6 +541,7 @@ fn shown_field(
                 text = next;
                 stepped = true;
             }
+
             Err(reason) => refusal = Some(reason),
         }
     }
@@ -549,16 +557,19 @@ fn shown_field(
 
     match dragged {
         Dragged::Still => {}
+
         Dragged::Moved(next) => {
             dragging = true;
             stepped |= next != text;
             text = next;
         }
+
         Dragged::Released(next) => {
             drag_ended = true;
             stepped |= next != text;
             text = next;
         }
+
         Dragged::Cancelled(start) => {
             drag_ended = true;
             drag_cancelled = true;
@@ -580,13 +591,16 @@ fn shown_field(
     });
 
     widgets::tie_to_caption(ui, &response);
+
     if focus {
         response.request_focus();
         response.scroll_to_me(Some(Align::Center));
     }
+
     if response.has_focus() {
         focus_arrived(ui.ctx(), id);
     }
+
     if completed.held {
         response.request_focus();
     }
@@ -596,6 +610,7 @@ fn shown_field(
     if arrived(ui, id, focused) && text == stored {
         select_all(ui.ctx(), id, &text);
     }
+
     if value && focused {
         suggest(
             ui,
@@ -621,6 +636,7 @@ fn shown_field(
             stored: stored.to_owned(),
         });
     }
+
     if let Some(reason) = refusal {
         draft = Some(Draft {
             text: text.clone(),
@@ -644,6 +660,7 @@ fn shown_field(
                     committed = Some(());
                     draft = None;
                 }
+
                 Some(refusal) => {
                     draft = Some(Draft {
                         text,
@@ -665,10 +682,12 @@ fn shown_field(
             StrokeKind::Outside,
         );
     }
+
     ui.data_mut(|data| match draft {
         Some(draft) => {
             data.insert_temp(id, draft);
         }
+
         None => data.remove::<Draft>(id),
     });
     FieldResponse {
@@ -724,6 +743,7 @@ impl Moving {
             self.anchor = x;
             self.pace = pace;
         }
+
         if pace == Pace::Fine && !self.finer {
             self.before_anchor = (self.before_anchor / TENTHS_PER_STEP).round() * TENTHS_PER_STEP;
             self.finer = true;
@@ -814,6 +834,7 @@ fn caption_drag(ui: &Ui, id: Id, text: &str) -> Dragged {
         if ended {
             ui.data_mut(|data| data.remove::<CaptionDrag>(key));
         }
+
         return Dragged::Still;
     };
 
@@ -836,6 +857,7 @@ fn caption_drag(ui: &Ui, id: Id, text: &str) -> Dragged {
         ui.data_mut(|data| data.remove::<CaptionDrag>(key));
         return Dragged::Released(next);
     }
+
     ui.data_mut(|data| data.insert_temp(key, CaptionDrag::Moving(moving)));
     Dragged::Moved(next)
 }
@@ -879,6 +901,7 @@ impl Assist {
                 Some(rest) => ("=", rest),
                 None => ("", text.as_str()),
             };
+
             if let Ok(next) = stepping::step(body, requested.direction, requested.big) {
                 let full = format!("{prefix}{next}");
 
@@ -974,6 +997,7 @@ fn complete(ui: &Ui, id: Id, text: &mut String, suggesting: &mut Suggesting) -> 
             completed.held = true;
             return completed;
         }
+
         if let Some(offered) = completion::offered(ctx) {
             let (start, end) = completion::selection_of(ctx, id, text);
 
@@ -995,20 +1019,24 @@ fn complete(ui: &Ui, id: Id, text: &mut String, suggesting: &mut Suggesting) -> 
     if count == 0 {
         return completed;
     }
+
     match completion::take_key(ui, suggesting.navigated) {
         Some(PopupKey::Next) => {
             suggesting.selected = (suggesting.selected + 1) % count;
             suggesting.navigated = true;
         }
+
         Some(PopupKey::Previous) => {
             suggesting.selected = (suggesting.selected + count - 1) % count;
             suggesting.navigated = true;
         }
+
         Some(PopupKey::Accept | PopupKey::Enter) => {
             let row = suggesting.selected;
 
             accept(ctx, id, text, suggesting, row, &mut completed);
         }
+
         Some(PopupKey::Close) => {
             let (_, caret) = completion::selection_of(ctx, id, text);
 
@@ -1017,6 +1045,7 @@ fn complete(ui: &Ui, id: Id, text: &mut String, suggesting: &mut Suggesting) -> 
             suggesting.rows.clear();
             suggesting.navigated = false;
         }
+
         None => {}
     }
     completed
@@ -1043,6 +1072,7 @@ fn accept(
         completed.replaced = true;
         completed.caret = Some(placed);
     }
+
     suggesting.dismissed = Some(name);
     suggesting.names.clear();
     suggesting.rows.clear();
@@ -1077,6 +1107,7 @@ fn suggest(
         (Some(typed), Some(completions)) if !blocked => {
             completions.matching(typed, editing_parameter, completion::MAX_SHOWN, built_ins)
         }
+
         _ => Vec::new(),
     };
     let names: Vec<String> = shown.iter().map(Candidate::inserted).collect();
@@ -1085,6 +1116,7 @@ fn suggest(
         suggesting.selected = 0;
         suggesting.navigated = false;
     }
+
     suggesting.selected = suggesting.selected.min(names.len().saturating_sub(1));
     suggesting.names = names;
     suggesting.rows = if shown.is_empty() {
@@ -1164,6 +1196,7 @@ pub fn parse_expression(
             .evaluate_as(dimension, &|id| parameters.value(id))
             .map_err(ExpressionError::WrongDimension)?;
     }
+
     if expected.non_negative && value.value < 0.0 {
         return Err(ExpressionError::Negative);
     }
@@ -1310,12 +1343,15 @@ impl NamedField<'_> {
         let parsed = |text: &str| parse(text).map_err(NamedEditError::Unparsed);
         match (Naming::split(text), held) {
             (None, None) => hold(parsed(text)?).map_err(NamedEditError::Unheld),
+
             (None, Some(parameter)) => {
                 let unnamed = hold(parsed(text)?).map_err(NamedEditError::Unheld)?;
                 checked(document, document.releasing(unnamed, [parameter.id()]))
                     .map_err(NamedEditError::Rejected)
             }
+
             (Some(naming), Some(parameter)) => self.edit_parameter(parameter, &naming, parse),
+
             (Some(naming), None) => {
                 let expression = self.with_unit(parsed(naming.expression)?);
                 let marker = naming_marker(expression.clone());
@@ -1329,6 +1365,7 @@ impl NamedField<'_> {
                 if count == 0 {
                     return Err(NamedEditError::NotNameable);
                 }
+
                 for edit in holding.edits() {
                     transaction.edit(edit.clone());
                 }
@@ -1583,6 +1620,7 @@ pub fn value_preview(
             {
                 Quantity::new(value.value, dimension)
             }
+
             _ => value,
         })
         .map(|value| format!("= {}", unit.show(value)))
@@ -1971,6 +2009,7 @@ mod tests {
                 "{text:?} is unfinished"
             );
         }
+
         for text in ["widths", "5 dx", "5 )", "2 $"] {
             assert!(
                 matches!(problem(text, LENGTH), Some(Problem::Wrong(_))),

@@ -440,6 +440,7 @@ fn blend_every_edge(name: &str, curves: &[ProfileCurve]) {
     let solid = swept(Plane::XY, curves, 3.0);
     let every: Vec<EdgeId> = solid.edges().map(|(id, _)| id).collect();
     let before = volume(&solid);
+
     for shape in [fillet(0.5), BlendShape::Chamfer { distance: 0.5 }] {
         let result = match blend(&solid, &every, shape, 50) {
             Ok(result) => result,
@@ -456,6 +457,7 @@ fn blend_every_edge(name: &str, curves: &[ProfileCurve]) {
             after < before && after > 0.8 * before,
             "{name} {shape:?}: {after}"
         );
+
         for edge in blend_chain(&solid, &every) {
             let edge = solid.edge(edge).unwrap();
             let expected = crate::naming::FaceName::blend(50, edge.name());
@@ -548,9 +550,11 @@ fn turned_parts_are_rounded_on_every_edge() {
         arc(2, (0.0, 0.0), (5.0, 0.0), (0.0, 5.0)),
         line(3, (0.0, 5.0), (0.0, 0.0)),
     ]);
+
     for (name, solid) in [("shaft", shaft), ("dome", dome)] {
         let every: Vec<EdgeId> = solid.edges().map(|(id, _)| id).collect();
         let before = volume(&solid);
+
         for shape in [fillet(0.5), BlendShape::Chamfer { distance: 0.5 }] {
             let result = match blend(&solid, &every, shape, 50) {
                 Ok(result) => result,

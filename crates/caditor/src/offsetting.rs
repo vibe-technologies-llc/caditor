@@ -189,9 +189,11 @@ impl Offsetting {
                 length_text(unit, offsets.distance)
             )),
             Some(Err(error)) => Some(capitalized(&error.to_string())),
+
             None if self.request.is_some() && self.preview.is_working() => {
                 Some(format!("{WORKING} {subject}…"))
             }
+
             None => Some(format!("Offset {subject}")),
         }
     }
@@ -258,6 +260,7 @@ impl Offsetting {
                 }
                 result.into()
             }
+
             Some(Err(source)) => Outcome::Refused(
                 OffsettingError::Refused {
                     source: source.clone(),
@@ -272,6 +275,7 @@ impl Offsetting {
         if let Some(curve) = self.highlight.take() {
             return select_chain(sketch, curve);
         }
+
         if self.can_pull()
             && let Some(last) = self.last.clone()
         {
@@ -304,11 +308,13 @@ impl Offsetting {
     ) -> Result<Outcome, OffsettingError> {
         let chains = match &self.chains {
             Some(Ok(chains)) => chains,
+
             Some(Err(source)) => {
                 return Err(OffsettingError::Refused {
                     source: source.clone(),
                 });
             }
+
             None => {
                 return Err(OffsettingError::Refused {
                     source: OffsetError::NothingSelected,
@@ -420,6 +426,7 @@ impl Placement {
     pub fn of(chains: &[Chain], pointer: Option<Point2>, typed: Option<f64>) -> Option<Self> {
         let (flipped, distance) = match typed {
             Some(value) => (value < 0.0, value.abs()),
+
             None => {
                 let pointer = pointer?;
                 let nearest = chains
@@ -479,6 +486,7 @@ fn commit(
             Some(caps) => {
                 sketch.offset_both_sides(&curves, value.millimetres, value.expression, caps)
             }
+
             None => sketch.offset_each(&curves, value.millimetres, value.expression, |chain| {
                 sides
                     .get(&chain.curves())

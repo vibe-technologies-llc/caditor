@@ -60,6 +60,7 @@ impl LookTarget {
 
         let fresh = match self {
             Self::Plane(plane) => Some(Viewpoint::facing(&plane, target, current.distance)),
+
             Self::Normal(_) | Self::Axis(_) => {
                 Viewpoint::looking_from(toward_eye, target, current.distance)
             }
@@ -151,9 +152,11 @@ fn target_of(model: &Model, pickable: Pickable) -> Result<LookTarget, LookError>
         .ok_or(LookError::NoDirection)?;
     match pickable {
         Pickable::Plane(_) | Pickable::FramePlane { .. } => Ok(LookTarget::Normal(direction)),
+
         Pickable::Datum(datum) if datum_tools::is_plane(model.document(), datum) => {
             Ok(LookTarget::Normal(direction))
         }
+
         Pickable::Face { .. }
         | Pickable::Edge { .. }
         | Pickable::Axis(_)

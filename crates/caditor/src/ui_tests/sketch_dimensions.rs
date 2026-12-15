@@ -779,6 +779,7 @@ fn the_smart_dimension_works_from_the_keyboard_and_escape_lets_go_before_leaving
             if harness.workspace.viewport.keyboard_highlight() == Some(wanted) {
                 break;
             }
+
             harness.key(Key::N, Modifiers::NONE);
             harness.frame();
         }
@@ -844,6 +845,7 @@ fn the_smart_dimension_works_from_the_keyboard_and_escape_lets_go_before_leaving
         harness.key(Key::Escape, Modifiers::NONE);
         harness.frame();
     }
+
     harness.frame();
 
     assert_eq!(harness.workspace.viewport.keyboard_highlight(), None);
@@ -1103,6 +1105,7 @@ fn right_clicking_a_dimension_label_toggles_reference_and_the_stacked_pill_lists
 
     harness.events.push(Event::PointerMoved(label));
     harness.frame();
+
     for pressed in [true, false] {
         harness.events.push(Event::PointerButton {
             pos: label,
@@ -1112,6 +1115,7 @@ fn right_clicking_a_dimension_label_toggles_reference_and_the_stacked_pill_lists
         });
         harness.frame();
     }
+
     harness.frame();
     harness.frame();
 
@@ -1195,6 +1199,7 @@ fn crowded_rectangle() -> Crowded {
     ] {
         sketch.add_constraint(constraint).unwrap();
     }
+
     for index in 0..=MEASURED_IN_PLACE_ITEMS {
         sketch.add_point(Point2::new(
             10.0 + (index % 50) as f64 * 0.6,

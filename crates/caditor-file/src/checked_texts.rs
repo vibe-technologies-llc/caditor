@@ -80,7 +80,9 @@ impl CheckedTexts {
         if !self.held.insert(digest) {
             return false;
         }
+
         self.order.push_back(digest);
+
         while self.order.len() > MAX_CHECKED {
             if let Some(oldest) = self.order.pop_front() {
                 self.held.remove(&oldest);
@@ -93,6 +95,7 @@ impl CheckedTexts {
         let mut bytes = Vec::with_capacity(MAGIC.len() + self.order.len() * DIGEST_BYTES + 8);
 
         bytes.extend_from_slice(MAGIC);
+
         for digest in &self.order {
             bytes.extend_from_slice(digest);
         }
@@ -128,6 +131,7 @@ fn stored_in(dir: &Path) -> Vec<Digest> {
             Vec::new()
         }),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
+
         Err(error) => {
             log::warn!("could not read {}: {error}", path.display());
             Vec::new()

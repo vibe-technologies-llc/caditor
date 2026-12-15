@@ -173,6 +173,7 @@ impl FeatureList {
                 .or_default()
                 .push(feature.id());
         }
+
         enter(&mut self.index.by_use, &feature, features_used);
         enter(&mut self.index.by_tie, &feature, makers_tied);
         enter(&mut self.index.by_consumed, &feature, makers_consumed);
@@ -190,15 +191,19 @@ impl FeatureList {
         let feature = self.items.remove(index);
 
         self.index.positions.remove(&feature.id());
+
         if let Some(names) = self.index.by_name.get_mut() {
             let names = Arc::make_mut(names);
+
             if let Some(holders) = names.get_mut(&feature.name) {
                 holders.retain(|holder| *holder != feature.id());
+
                 if holders.is_empty() {
                     names.remove(&feature.name);
                 }
             }
         }
+
         leave(&mut self.index.by_use, &feature, features_used);
         leave(&mut self.index.by_tie, &feature, makers_tied);
         leave(&mut self.index.by_consumed, &feature, makers_consumed);
@@ -221,6 +226,7 @@ impl FeatureList {
 
     fn reindex(&mut self, start: usize, end: usize) {
         self.index.by_body = OnceLock::new();
+
         for (index, feature) in self.items.iter().enumerate().take(end).skip(start) {
             self.index.positions.insert(feature.id(), index);
         }
@@ -323,6 +329,7 @@ fn enter<K: Ord + Clone, I: Iterator<Item = K>>(
 ) {
     if let Some(grouped) = index.get_mut() {
         let grouped = Arc::make_mut(grouped);
+
         for key in keys(feature) {
             grouped.entry(key).or_default().push(feature.id());
         }
@@ -336,9 +343,11 @@ fn leave<K: Ord + Clone, I: Iterator<Item = K>>(
 ) {
     if let Some(grouped) = index.get_mut() {
         let grouped = Arc::make_mut(grouped);
+
         for key in keys(feature) {
             if let Some(holders) = grouped.get_mut(&key) {
                 holders.retain(|holder| *holder != feature.id());
+
                 if holders.is_empty() {
                     grouped.remove(&key);
                 }

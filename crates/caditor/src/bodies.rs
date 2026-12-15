@@ -233,6 +233,7 @@ impl BodyMass {
                 face_areas,
                 meshed_faces,
             }) if meshed_faces.is_empty() => (properties, MassAccuracy::Exact, face_areas),
+
             Ok(SolidMass {
                 properties,
                 face_areas,
@@ -242,7 +243,9 @@ impl BodyMass {
                 let accuracy = within(&|face| meshed.contains(&face));
                 (properties, accuracy, face_areas)
             }
+
             Err(MeasureError::Cancelled(interrupted)) => return Err(interrupted),
+
             Err(error) => {
                 log::warn!("mass properties are taken from the display mesh: {error}");
                 (mesh.mass_properties(), within(&|_| true), BTreeMap::new())
@@ -252,6 +255,7 @@ impl BodyMass {
         let bounds = match extent(solid) {
             Ok(Some(bounds)) => Some(bounds),
             Err(MeasureError::Cancelled(interrupted)) => return Err(interrupted),
+
             Ok(None) | Err(_) => {
                 if accuracy == MassAccuracy::Exact {
                     accuracy = within(&|_| false);
@@ -317,11 +321,13 @@ impl MassSlot {
         if let Some(reading) = self.reading.get() {
             return reading.as_ref();
         }
+
         if !self.asked.swap(true, Ordering::AcqRel) {
             let queued = self
                 .pool
                 .upgrade()
                 .is_some_and(|pool| pool.push(Task::Measure(Arc::clone(self))));
+
             if !queued {
                 self.measure();
             }
@@ -352,6 +358,7 @@ impl MassSlot {
         let reading = match measured {
             Ok(Ok(reading)) => reading,
             Ok(Err(Interrupted)) => return,
+
             Err(_) => {
                 log::error!("working out a body's mass properties panicked");
                 None
@@ -633,6 +640,7 @@ fn copied_mesh(mesh: &Mesh, faces: &[&FaceTriangles]) -> ShadedMesh {
         {
             let [a, b, c] =
                 triangle.map(|vertex| local_corner(mesh, vertex, &mut corners, &mut drawn));
+
             if let (Some(a), Some(b), Some(c)) = (a, b, c) {
                 drawn.triangles.push([a, b, c]);
             }
@@ -788,6 +796,7 @@ impl OpenChoice {
                         choice: FaceChoice::Moving { tangent },
                     }
                 }
+
                 _ => Self::Faces {
                     references: draft_tools::references(draft),
                     opened: draft_tools::drafted_faces(solid, draft),
@@ -1019,6 +1028,7 @@ impl BodyMeshes {
                     let choice = OpenChoice::of(document, kind, &solid.solid, Some(open.choice));
                     (open.before, choice)
                 }
+
                 (_, Converted::Ready(mesh)) => (
                     Arc::clone(mesh),
                     OpenChoice::of(document, kind, &solid.solid, None),
@@ -1044,9 +1054,11 @@ impl BodyMeshes {
                 feature,
                 drafted,
             ),
+
             (Some(feature), None) => {
                 shown_cuts(document, evaluation, feature, evaluation.cuts(feature))
             }
+
             (None, _) => Vec::new(),
         };
         let pending = wanted.iter().any(|cut| match cut {
@@ -1077,6 +1089,7 @@ impl BodyMeshes {
 
         self.cuts = cuts;
         self.cuts_of = feature;
+
         if !same_cuts {
             self.changed();
         }
@@ -1088,9 +1101,11 @@ impl BodyMeshes {
                     && Arc::ptr_eq(&shown.before, &open.before)
                     && shown.choice == open.choice
             }
+
             (None, None) => true,
             (Some(_), None) | (None, Some(_)) => false,
         };
+
         if !same {
             self.changed();
         }
@@ -1126,6 +1141,7 @@ impl BodyMeshes {
             });
 
         self.ghosts = ghosts;
+
         if !same {
             self.changed();
         }
@@ -1170,6 +1186,7 @@ impl BodyMeshes {
         let same_move = self.moved == draft.moved;
 
         self.moved = draft.moved;
+
         if !same_draft || !same_move {
             self.changed();
         }
@@ -1181,6 +1198,7 @@ impl BodyMeshes {
         meshing: &BodyMeshing,
     ) {
         let basis = (evaluated, meshing.conversions());
+
         if self.updated_for != Some(basis) {
             self.update(evaluation, meshing);
             self.updated_for = Some(basis);
@@ -1211,10 +1229,12 @@ impl BodyMeshes {
                 (None, None) => false,
                 (Some(_), None) | (None, Some(_)) => true,
             };
+
             if let Some(current) = current {
                 self.bodies.insert(body, current);
             }
         }
+
         if changed || !previous.is_empty() {
             self.changed();
         }
@@ -1346,6 +1366,7 @@ impl Pool {
 
                 tasks.converts.push_back((source, run));
             }
+
             Task::Measure(slot) => {
                 tasks.measures.push_back(slot);
                 tasks.measuring += 1;
@@ -1357,8 +1378,10 @@ impl Pool {
         if spawn {
             tasks.started += 1;
         }
+
         drop(tasks);
         self.ready.notify_one();
+
         if !spawn {
             return true;
         }
@@ -1369,6 +1392,7 @@ impl Pool {
             .spawn(move || pool.serve());
         match spawned {
             Ok(_) => true,
+
             Err(error) => {
                 log::error!("could not start a body mesh worker: {error}");
 
@@ -1394,9 +1418,11 @@ impl Pool {
                     if tasks.closed {
                         return;
                     }
+
                     if let Some(task) = tasks.take() {
                         break task;
                     }
+
                     tasks.idle += 1;
                     self.ready.wait(&mut tasks);
                     tasks.idle -= 1;
@@ -1407,6 +1433,7 @@ impl Pool {
                     Some(conversion) => Done::Converted(conversion),
                     None => continue,
                 },
+
                 Taken::Measure(slot) => {
                     slot.measure();
                     Done::Measured
@@ -1416,6 +1443,7 @@ impl Pool {
             if self.done.send(done).is_err() {
                 return;
             }
+
             (*self.wake.lock())();
         }
     }
@@ -1554,7 +1582,9 @@ impl BodyMeshing {
         if let Some(converter) = &self.converter {
             converter.pool.stop_converting();
         }
+
         self.stopped.append(&mut self.pending);
+
         if !self.held.is_empty() {
             self.converted.append(&mut self.held);
             self.conversions = self.conversions.wrapping_add(1);
@@ -1563,6 +1593,7 @@ impl BodyMeshing {
 
     pub fn resume(&mut self, wake: impl Fn() -> Waker) {
         let stopped = std::mem::take(&mut self.stopped);
+
         for source in stopped.values() {
             self.request(source, &wake);
         }
@@ -1571,6 +1602,7 @@ impl BodyMeshing {
     #[cfg(test)]
     pub fn hold(&mut self, holds: &Holds) {
         self.holds = holds.clone();
+
         if let Some(converter) = &self.converter {
             *converter.pool.holds.lock() = holds.clone();
         }
@@ -1633,10 +1665,12 @@ impl BodyMeshing {
             match done {
                 Done::Converted(conversion) => {
                     let at = address(&conversion.source);
+
                     if self.pending.remove(&at).is_some() || self.stopped.remove(&at).is_some() {
                         self.held.insert(at, conversion);
                     }
                 }
+
                 Done::Measured => {
                     let mut tasks = converter.pool.tasks.lock();
 
@@ -1670,6 +1704,7 @@ impl BodyMeshing {
 
         self.converted
             .retain(|_, conversion| keep(&conversion.source));
+
         if self.converted.len() != before {
             self.conversions = self.conversions.wrapping_add(1);
         }
@@ -1813,6 +1848,7 @@ mod tests {
 
     fn wait_for(meshing: &mut BodyMeshing) {
         let deadline = Instant::now() + TIMEOUT;
+
         while meshing.is_pending() {
             assert!(
                 Instant::now() < deadline,
@@ -1893,6 +1929,7 @@ mod tests {
                 .collect();
 
             assert_eq!(shown.edges.len(), polylines.len(), "{sample:?}");
+
             for (edge, polyline) in shown.edges.iter().zip(polylines) {
                 let expected: Vec<Point3> = polyline
                     .positions
@@ -1947,6 +1984,7 @@ mod tests {
                     "{described}"
                 );
             }
+
             for (id, edge) in shown.solid.edges() {
                 let found = find_edge(shown, edge.name()).unwrap();
 

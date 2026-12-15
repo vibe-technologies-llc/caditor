@@ -105,6 +105,7 @@ fn loops(drawing: &Drawing) -> Vec<Bounds> {
         ends.entry(key(start)).or_default().push(index);
         ends.entry(key(end)).or_default().push(index);
     }
+
     for (at, touching) in &ends {
         assert_eq!(touching.len(), 2, "an open end at {at:?}");
 
@@ -446,6 +447,7 @@ fn letters_the_font_lacks_and_letters_past_the_end_of_their_path_are_left_out_wi
 
 fn assert_same_bounds(actual: &[Bounds], expected: &[Bounds]) {
     assert_eq!(actual.len(), expected.len(), "{actual:?} {expected:?}");
+
     for (actual, expected) in actual.iter().zip(expected) {
         assert!(
             (actual.low - expected.low).length() < 1e-6
@@ -668,11 +670,13 @@ fn hidden_and_unpainted_spans_draw_nothing_but_keep_their_room() {
 fn profile_curve(entity: u64, curve: &DrawingCurve) -> ProfileCurve {
     match curve {
         DrawingCurve::Line { start, end } => ProfileCurve::line(entity, *start, *end),
+
         DrawingCurve::Spline { control_points } => {
             let count = control_points.len();
             let knots = [vec![0.0; count], vec![1.0; count]].concat();
             ProfileCurve::spline(entity, count - 1, knots, control_points.clone())
         }
+
         other => panic!("a letter drew {other:?}"),
     }
 }

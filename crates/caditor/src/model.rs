@@ -563,13 +563,16 @@ impl Model {
         if self.mesh_quality == quality {
             return;
         }
+
         self.mesh_quality = quality;
+
         if let Some(recomputer) = &mut self.recomputer
             && let Err(error) = recomputer.set_mesh_quality(quality)
         {
             log::error!("{error}");
             self.recomputer = None;
         }
+
         self.recompute(Retry::Nothing);
     }
 
@@ -658,6 +661,7 @@ impl Model {
             {
                 self.drop_draft();
             }
+
             return;
         };
         let revision = self.revision();
@@ -681,6 +685,7 @@ impl Model {
         if same {
             return;
         }
+
         self.drafts += 1;
 
         let previewed = !matches!(kind, FeatureKind::Move(_));
@@ -708,6 +713,7 @@ impl Model {
         });
 
         let submitted = self.as_shown(document);
+
         if previewed
             && let Some(recomputer) = &mut self.recomputer
             && let Err(error) = recomputer.submit_draft(submitted, self.drafts)
@@ -753,6 +759,7 @@ impl Model {
     pub fn move_pivot(&self, feature: FeatureId, movement: &Move) -> Option<Pivot> {
         match &movement.about {
             TurnCentre::Origin => Some(Pivot::Point(self.move_frame(movement)?.origin())),
+
             TurnCentre::Body => {
                 let solids: Option<Vec<_>> = movement
                     .bodies()
@@ -760,6 +767,7 @@ impl Model {
                     .collect();
                 movement.pivot_of(solids?, None, None)
             }
+
             TurnCentre::Axis(turn) => Some(Pivot::Axis(displayed_axis(
                 &self.evaluation,
                 feature,
@@ -817,6 +825,7 @@ impl Model {
         if let Some(draft) = &mut self.draft {
             draft.serial = serial;
         }
+
         if let Some(recomputer) = &mut self.recomputer
             && let Err(error) = recomputer.submit_draft(submitted, serial)
         {
@@ -878,6 +887,7 @@ impl Model {
                     Some(caditor_document::Clipped::Within(clipped)) => {
                         clipped.solid().is_some_and(|clipped| !clipped.is_meshed())
                     }
+
                     Some(caditor_document::Clipped::Outside) => false,
                     Some(caditor_document::Clipped::Whole) | None => !solid.is_meshed(),
                 })
@@ -989,6 +999,7 @@ impl Model {
         if transaction.is_empty() {
             return false;
         }
+
         self.perform(Action::Apply(transaction));
         true
     }
@@ -1012,9 +1023,11 @@ impl Model {
             });
             self.recorded_notices.truncate(MAX_RECORDED_NOTICES);
         }
+
         if self.save_failure_stands_against(&notice) {
             return;
         }
+
         self.notice = Some(notice);
         self.notice_passes = false;
     }
@@ -1168,6 +1181,7 @@ impl Model {
         if self.path.is_none() {
             return Err(SavedVersionError::NeverSaved);
         }
+
         if !self.dirty {
             return Err(SavedVersionError::NoChangesSinceSaved);
         }
@@ -1239,10 +1253,12 @@ impl Model {
                     .mesh_within(Arc::clone(&cut), within, name.clone())
                     .is_ok()
             });
+
             if sent {
                 self.mesh_requested.push(cut);
             }
         }
+
         for result in open {
             if result.solid().is_none_or(|solid| solid.is_meshed()) {
                 self.display
@@ -1263,6 +1279,7 @@ impl Model {
             let sent = self.recomputer.as_ref().is_some_and(|recomputer| {
                 recomputer.mesh(Arc::clone(&result), name.clone()).is_ok()
             });
+
             if sent {
                 self.mesh_requested.push(result);
             }
@@ -1301,11 +1318,13 @@ impl Model {
             match bodies::shown_cut(cut, within.is_some()) {
                 ShownCut::Shown(shown) => open.push(Arc::clone(shown)),
                 ShownCut::Hidden => {}
+
                 ShownCut::Clipping => {
                     clipping.extend(within.map(|within| (Arc::clone(cut), Arc::clone(within))))
                 }
             }
         }
+
         open.extend(drafted);
         ShownWhileOpen { open, clipping }
     }
@@ -1346,6 +1365,7 @@ impl Model {
             .recomputer
             .as_ref()
             .is_some_and(|recomputer| recomputer.regions(Arc::clone(&result)).is_ok());
+
         if sent {
             self.regions_requested = Some(result);
         }
@@ -1450,6 +1470,7 @@ impl Model {
                     .map(|changed| entry.filter(|_| changed))
                     .map_err(|error| format!("{label}: {error}"))
             }
+
             Action::Undo => {
                 let entry = self.editor.next_undo().cloned().map(JournalEntry::Undo);
                 self.editor
@@ -1457,6 +1478,7 @@ impl Model {
                     .map(|undone| undone.and(entry))
                     .map_err(|error| history_failure("undo", &error))
             }
+
             Action::Redo => {
                 let entry = self.editor.next_redo().cloned().map(JournalEntry::Redo);
                 self.editor
@@ -1464,32 +1486,38 @@ impl Model {
                     .map(|redone| redone.and(entry))
                     .map_err(|error| history_failure("redo", &error))
             }
+
             Action::Recompute => {
                 self.recompute(Retry::Failures);
                 Ok(None)
             }
+
             Action::CancelRecompute => {
                 if let Some(recomputer) = &mut self.recomputer {
                     recomputer.cancel();
                 }
                 Ok(None)
             }
+
             Action::StopPreparingBodies => {
                 self.display.meshing.stop();
                 Ok(None)
             }
+
             Action::PrepareStoppedBodies => {
                 let make_waker = &self.services.make_waker;
 
                 self.display.meshing.resume(|| make_waker());
                 Ok(None)
             }
+
             Action::ShowThreadsAsCosmetic(cosmetic) => {
                 if cosmetic != self.threads_cosmetic {
                     self.threads_cosmetic = cosmetic;
                     self.recompute(Retry::Nothing);
                     self.resubmit_draft();
                 }
+
                 self.set_notice(Notice::info(if cosmetic {
                     THREADS_COSMETIC_ON
                 } else {
@@ -1497,14 +1525,17 @@ impl Model {
                 }));
                 Ok(None)
             }
+
             Action::DismissNotice => {
                 self.notice = None;
                 Ok(None)
             }
+
             Action::Inform(notice) => {
                 self.set_notice(notice);
                 Ok(None)
             }
+
             Action::ApplyTold { transaction, told } => {
                 let back = StepBack {
                     since: self.undo_mark(),
@@ -1512,87 +1543,107 @@ impl Model {
                 };
 
                 self.perform(Action::Apply(transaction));
+
                 if self.holds(back) {
                     self.set_notice(told.offering(NoticeAction::UndoStep(back)));
                 }
                 Ok(None)
             }
+
             Action::UndoStep(back) => {
                 self.undo_step(back);
                 Ok(None)
             }
+
             Action::Drag(command) => {
                 self.drag(command);
                 Ok(None)
             }
+
             Action::Trial(trial) => {
                 self.try_constraints(trial);
                 Ok(None)
             }
+
             Action::MeasureDimension(measuring) => {
                 self.measure_dimension(measuring);
                 Ok(None)
             }
+
             Action::Queue(queued) => {
                 self.hold(*queued);
                 Ok(None)
             }
+
             Action::DropQueued => {
                 self.queued.let_go();
                 Ok(None)
             }
+
             Action::Paste(request) => {
                 self.start_paste(*request);
                 Ok(None)
             }
+
             Action::CancelPaste => {
                 if self.pastes.cancel() {
                     self.set_notice(Notice::info(pasting::STOPPED));
                 }
                 Ok(None)
             }
+
             Action::Outline(request) => {
                 self.start_outline(*request);
                 Ok(None)
             }
+
             Action::CancelOutline => {
                 if self.outlines.cancel() {
                     self.set_notice(Notice::info(outlining::STOPPED));
                 }
                 Ok(None)
             }
+
             Action::Preview { feature, draft } => {
                 self.preview(feature, draft);
                 Ok(None)
             }
+
             Action::File(command) => {
                 log::warn!("{command:?} reached the model instead of the file workflow");
                 Ok(None)
             }
+
             Action::Editing(command) => {
                 log::warn!("{command:?} reached the model instead of the sketch editor");
                 Ok(None)
             }
+
             Action::Preferences(command) => {
                 log::warn!("{command:?} reached the model instead of the preferences");
                 Ok(None)
             }
+
             Action::Cloud(command) => {
                 log::warn!("{command:?} reached the model instead of the cloud service");
                 Ok(None)
             }
+
             Action::Assistant(command) => {
                 log::warn!("{command:?} reached the model instead of the AI assistant");
                 Ok(None)
             }
+
             Action::Filter(filter) => {
                 log::warn!("{filter:?} reached the model instead of the viewport");
                 Ok(None)
             }
+
             Action::SketchFilter(filter) => {
                 log::warn!("{filter:?} reached the model instead of the viewport");
                 Ok(None)
             }
+
             command @ (Action::SetLasso(_)
             | Action::SetPaint(_)
             | Action::SetSelectThrough(_)
@@ -1601,10 +1652,12 @@ impl Model {
                 log::warn!("{command:?} reached the model instead of the viewport");
                 Ok(None)
             }
+
             Action::Select(chosen) => {
                 log::warn!("selecting {chosen:?} reached the model instead of the viewport");
                 Ok(None)
             }
+
             command @ (Action::StopUploading | Action::ResumeUploading) => {
                 log::warn!("{command:?} reached the model instead of the viewport");
                 Ok(None)
@@ -1698,12 +1751,15 @@ impl Model {
         if let Some(blocked) = blocked {
             self.drag_blocking = blocked;
         }
+
         if abandoned || finished.is_some() {
             self.drag_blocking = Blocking::Clear;
         }
+
         if abandoned {
             self.display.sketches.stop_showing_dragged();
         }
+
         if let Some((feature, sketch)) = shown {
             self.display.sketches.show_dragged(feature, sketch);
         }
@@ -1712,6 +1768,7 @@ impl Model {
                 self.commit_drag(finished);
                 self.resume_drags() || changed
             }
+
             None => changed,
         }
     }
@@ -1785,6 +1842,7 @@ impl Model {
             if let Some(kept) = kept {
                 self.set_notice(Notice::info(kept));
             }
+
             self.display.sketches.show_dragged(feature, sketch);
             self.display.sketches.hold_dragged_until(self.revision());
         } else {
@@ -1882,6 +1940,7 @@ impl Model {
     pub fn measure_settled_dimension(&mut self, measuring: Box<Measuring>) {
         match measuring.refreshed(self) {
             Some(refreshed) => self.measure_dimension(Box::new(refreshed)),
+
             None => {
                 let title = measuring.label();
                 let queued = Queued::new(Rerun::Dimension(measuring), title, Pending::SketchShown);
@@ -1903,9 +1962,11 @@ impl Model {
 
         self.perform(Action::Apply(added.transaction));
         self.queued.follow(before, self.revision());
+
         if referenced {
             self.set_notice(Notice::info(sketch_toolbar::REFERENCE_ADDED));
         }
+
         self.entered_dimension = driving.map(|constraint| EnteredDimension {
             feature: measuring.feature(),
             constraint,
@@ -1919,12 +1980,14 @@ impl Model {
                 measuring,
                 determined,
             }) => self.measured(&measuring, &determined),
+
             Some(Verdict::Apply(transaction)) => {
                 let before = self.revision();
 
                 self.perform(Action::Apply(transaction));
                 self.queued.follow(before, self.revision());
             }
+
             Some(Verdict::Refuse(reason)) => {
                 let notice = Notice::warning(reason.to_string());
 
@@ -1933,6 +1996,7 @@ impl Model {
                     None => notice,
                 });
             }
+
             Some(Verdict::Outdated { label, intent }) => {
                 self.set_notice(Notice::warning(format!(
                     "“{label}” was not applied, because the model changed while it was being \
@@ -1940,6 +2004,7 @@ impl Model {
                     intent.again()
                 )));
             }
+
             None => return false,
         }
         true
@@ -1953,6 +2018,7 @@ impl Model {
             threads_cosmetic: self.threads_cosmetic,
             worker: self.recomputer.as_ref(),
         };
+
         if let Err(refusal) = self.pastes.start(request, target, wake) {
             self.set_notice(Notice::warning(refusal.to_string()));
         }
@@ -1964,15 +2030,18 @@ impl Model {
             Some(PasteFinished::Outdated(request)) => self.start_paste(*request),
             Some(PasteFinished::Cancelled) => self.set_notice(Notice::info(pasting::STOPPED)),
             Some(PasteFinished::Planned(Planned::Refused(notice))) => self.set_notice(notice),
+
             Some(PasteFinished::Planned(Planned::Paste {
                 transaction,
                 pasted,
                 notice,
             })) => {
                 self.perform(Action::Apply(transaction));
+
                 if let Some(notice) = notice {
                     self.set_notice(notice);
                 }
+
                 self.pastes_finished += 1;
                 self.pasted = Some(PastedFeatures {
                     serial: self.pastes_finished,
@@ -1985,6 +2054,7 @@ impl Model {
 
     fn start_outline(&mut self, request: OutlineRequest) {
         let wake = (self.services.make_waker)();
+
         if let Err(refusal) = self.outlines.start(request, self.revision(), wake) {
             self.set_notice(Notice::warning(format!("{refusal}.")));
         }
@@ -1993,10 +2063,12 @@ impl Model {
     fn outlining_finished(&mut self, finished: Option<OutlineFinished>) -> bool {
         let actions = match finished {
             None => return false,
+
             Some(OutlineFinished::Cancelled) => {
                 self.set_notice(Notice::info(outlining::STOPPED));
                 return true;
             }
+
             Some(OutlineFinished::Refused(refusal)) => projecting::projected(Err(refusal)),
             Some(OutlineFinished::Worked { request, pieces }) => projecting::projected(
                 projecting::outline_projection(self.document(), &request, pieces),
@@ -2143,6 +2215,7 @@ impl Model {
         };
         match recomputer.poll() {
             Ok(Some(update)) if update.revision < self.revision_offset => false,
+
             Ok(Some(update)) => {
                 if update.revision == self.revision() {
                     self.status = match update.outcome {
@@ -2152,9 +2225,11 @@ impl Model {
                         Outcome::Failed => RecomputeStatus::Stopped,
                     };
                 }
+
                 self.evaluation = update.evaluation;
                 self.evaluation_generation += 1;
                 self.evaluated_revision = Some(update.revision);
+
                 if update.revision == self.revision() {
                     let before = self.revision();
 
@@ -2164,6 +2239,7 @@ impl Model {
                         self.queued.follow_readings(before, self.revision());
                     }
                 }
+
                 self.parameters.take_readings(&self.evaluation.parameters);
                 self.display.sketches.forget();
                 self.display
@@ -2172,7 +2248,9 @@ impl Model {
                 self.mesh_bodies();
                 true
             }
+
             Ok(None) => false,
+
             Err(error) => {
                 log::error!("{error}");
                 self.recomputer = None;
@@ -2198,9 +2276,11 @@ impl Model {
             ));
             return;
         }
+
         if self.storage.is_none() {
             self.start_storage(None, None);
         }
+
         if self.storage.is_none() {
             self.save_without_worker(path, replace_outside_changes);
             return;
@@ -2221,6 +2301,7 @@ impl Model {
             self.pending_save = Some(pending);
             return;
         }
+
         self.restart_storage();
         if self.storage.is_none() {
             self.save_without_worker(path, replace_outside_changes);
@@ -2289,6 +2370,7 @@ impl Model {
         };
 
         self.handle_report(report);
+
         if let Some(notice) = slowly {
             self.set_notice(notice);
         }
@@ -2432,12 +2514,14 @@ impl Model {
         self.display.sketches.stop_showing_dragged();
         self.shown_before.clear();
         self.mesh_requested.clear();
+
         if let Some(recomputer) = &mut self.recomputer
             && let Err(error) = recomputer.forget()
         {
             log::error!("{error}");
             self.recomputer = None;
         }
+
         self.mesh_bodies();
         self.start_storage(replaces, predecessor);
         self.recompute(Retry::Nothing);
@@ -2456,6 +2540,7 @@ impl Model {
         self.display
             .meshing
             .retain(|source| kept.contains(&Arc::as_ptr(source)));
+
         for source in &shown {
             self.display
                 .meshing
@@ -2482,6 +2567,7 @@ impl Model {
                 self.unprotected
                     .take_if(|failure| *failure == JournalFailure::WriterUnavailable);
             }
+
             Err(error) => {
                 log::error!("could not start the storage worker: {error}");
                 *self.services.panic_flush.lock() = None;
@@ -2514,6 +2600,7 @@ impl Model {
             .storage
             .as_ref()
             .is_some_and(|storage| storage.record(entry).is_ok());
+
         if !recorded && self.storage.is_some() {
             self.restart_storage();
         }
@@ -2534,6 +2621,7 @@ impl Model {
             ));
             self.file_events.push(FileEvent::SaveFailed);
         }
+
         self.unprotected = None;
         self.start_storage(replaces, None);
     }
@@ -2544,6 +2632,7 @@ impl Model {
         };
         let reports = match storage.poll() {
             Ok(reports) => reports,
+
             Err(_) => {
                 self.restart_storage();
                 return true;
@@ -2577,15 +2666,18 @@ impl Model {
                     self.entries
                         .drain(..pending.entries.min(self.entries.len()));
                 }
+
                 self.path = Some(path.clone());
                 self.on_disk = Some(digest);
                 self.disk_stamp = stamp;
                 self.keep_original = false;
                 self.dirty = self.differs_from_saved();
                 self.clear_save_failure();
+
                 if let Some(notice) = saved_notice(backup.as_deref(), dropped_for_size) {
                     self.set_notice(notice);
                 }
+
                 self.save_outcomes.push(SaveOutcome::Saved {
                     path: path.clone(),
                     backup,
@@ -2593,6 +2685,7 @@ impl Model {
                 });
                 self.file_events.push(FileEvent::Saved(path));
             }
+
             Report::ChangedOnDisk { ticket, path } => {
                 self.pending_save
                     .take_if(|pending| pending.ticket == ticket);
@@ -2603,9 +2696,11 @@ impl Model {
                     session: self.session(),
                 });
             }
+
             Report::VersionKept { path, .. } => {
                 self.file_events.push(FileEvent::VersionKept(path));
             }
+
             Report::KeepFailed { path, error } => {
                 self.set_notice(Notice::failure(format!(
                     "Could not change which versions of “{}” are kept: {error}.",
@@ -2613,6 +2708,7 @@ impl Model {
                 )));
                 self.file_events.push(FileEvent::KeepFailed(path));
             }
+
             Report::SaveFailed {
                 ticket,
                 path,
@@ -2627,6 +2723,7 @@ impl Model {
                 self.save_outcomes.push(SaveOutcome::Failed { path, error });
                 self.file_events.push(FileEvent::SaveFailed);
             }
+
             Report::JournalFailed { failure } => {
                 self.set_notice(Notice::failure(format!(
                     "Unsaved changes are not protected against a crash: {failure}. caditor keeps \
@@ -2634,16 +2731,19 @@ impl Model {
                 )));
                 self.unprotected = Some(failure);
             }
+
             Report::JournalRestored => {
                 self.unprotected = None;
                 self.set_notice(Notice::success(
                     "Unsaved changes are protected against a crash again.",
                 ));
             }
+
             Report::Rebased { entries, base } => {
                 self.journal_base = base;
                 self.folded = self.folded.saturating_add(entries);
                 self.entries.drain(..entries.min(self.entries.len()));
+
                 if let Some(pending) = &mut self.pending_save {
                     pending.entries = pending.entries.saturating_sub(entries);
                 }
@@ -2664,8 +2764,10 @@ impl Model {
                     if let Err(error) = recomputer.set_mesh_quality(self.mesh_quality) {
                         log::error!("{error}");
                     }
+
                     self.recomputer = Some(recomputer);
                 }
+
                 Err(error) => {
                     log::error!("could not start the recompute worker: {error}");
                     self.status = RecomputeStatus::Stopped;
@@ -2686,11 +2788,13 @@ impl Model {
             Some(Ok(())) => RecomputeStatus::Running {
                 since: Instant::now(),
             },
+
             Some(Err(error)) => {
                 log::error!("{error}");
                 self.recomputer = None;
                 RecomputeStatus::Stopped
             }
+
             None => RecomputeStatus::Stopped,
         };
     }
@@ -2810,6 +2914,7 @@ fn reached_with_body(
         let before = holds.len();
 
         holds.retain(|_| needed.next().unwrap_or(false));
+
         if holds.len() == before {
             break;
         }

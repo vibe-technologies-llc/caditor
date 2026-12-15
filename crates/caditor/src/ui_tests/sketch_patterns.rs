@@ -611,6 +611,7 @@ fn each_directions_sides_menu_opens_on_its_own_when_the_panel_is_too_narrow_for_
     let sketch = harness.sketch(feature);
 
     assert_eq!(entities_of_kind(sketch, "Circle").len(), 6);
+
     for (x, y) in [(15.0, -7.0), (5.0, 17.0), (15.0, 17.0)] {
         assert!(has_centre(sketch, Point2::new(x, y)), "{x}, {y}");
     }
@@ -693,6 +694,7 @@ fn three_directions_repeat_every_combination_and_removing_one_renumbers_the_rest
 
     set(&mut harness, PatternField::Count(Direction::FIRST), "2");
     set(&mut harness, PatternField::Spacing(Direction::FIRST), "10");
+
     for _ in [SECOND, THIRD] {
         add_direction(&mut harness);
     }

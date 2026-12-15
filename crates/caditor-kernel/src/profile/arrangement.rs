@@ -232,6 +232,7 @@ impl Arrangement {
 
         for step in 1..=count {
             let candidate = lookup(list, (at + count * 2 - step) % count)?;
+
             if kept(candidate) {
                 return Ok(candidate);
             }
@@ -263,13 +264,16 @@ impl Arrangement {
             while visited.insert(current) {
                 cycle.push(current);
                 current = self.next_where(current, &kept)?;
+
                 if cycle.len() > count {
                     return Err(ProfileError::unresolved());
                 }
             }
+
             if current != start {
                 return Err(ProfileError::unresolved());
             }
+
             cycles.push(cycle);
         }
         Ok(cycles)
@@ -321,6 +325,7 @@ impl Arrangement {
             if length >= remaining {
                 return true;
             }
+
             travelled += length;
         }
         false
@@ -349,6 +354,7 @@ impl Arrangement {
                 if let Some(slot) = face_of_cycle.get_mut(index) {
                     *slot = Some(faces.len());
                 }
+
                 faces.push((index, area, component));
             } else {
                 outer.entry(component).or_insert(index);
@@ -383,6 +389,7 @@ impl Arrangement {
                 })
                 .min_by(|a, b| a.1.1.total_cmp(&b.1.1))
                 .map(|(face, _)| face);
+
             if let Some(face) = container {
                 parent.insert(*component, face);
             }
@@ -402,6 +409,7 @@ impl Arrangement {
             let cycle = lookup(&cycle_of, half_edge)?;
             match face_of_cycle.get(cycle).copied().flatten() {
                 Some(face) => Ok(Some(face)),
+
                 None => {
                     let cycle = cycles.get(cycle).ok_or_else(ProfileError::unresolved)?;
                     Ok(parent.get(&component_of(cycle)?).copied())
@@ -441,6 +449,7 @@ impl Arrangement {
                 list.push(half_edge);
             }
         }
+
         self.face_half_edges = face_half_edges;
         self.faces = faces
             .iter()
@@ -473,16 +482,20 @@ fn nesting_depths(up: &[Option<usize>]) -> Vec<usize> {
                 depth = known + 1;
                 break;
             }
+
             if chain.len() > up.len() {
                 break;
             }
+
             chain.push(face);
             current = up.get(face).copied().flatten();
         }
+
         for face in chain.into_iter().rev() {
             if let Some(slot) = depths.get_mut(face) {
                 *slot = Some(depth);
             }
+
             depth += 1;
         }
     }
@@ -493,6 +506,7 @@ fn sources(curves: &[ProfileCurve]) -> Found<(Vec<Source>, Scale)> {
     let mut sorted: Vec<&ProfileCurve> = curves.iter().collect();
 
     sorted.sort_by_key(|curve| curve.entity);
+
     for pair in sorted.windows(2) {
         if let [first, second] = pair
             && first.entity == second.entity
@@ -595,11 +609,13 @@ fn events(sources: &[Source], scale: Scale) -> Found<Vec<Event>> {
                 },
                 intersect::Unresolved::Cancelled(interrupted) => interrupted.into(),
             })?;
+
             for hit in hits {
                 events.push(cut(first, hit.first, hit.point));
                 events.push(cut(second, hit.second, hit.point));
             }
         }
+
         if first_source.is_spline() {
             let hits = intersect::within(
                 first_source,
@@ -615,21 +631,25 @@ fn events(sources: &[Source], scale: Scale) -> Found<Vec<Event>> {
                 },
                 intersect::Unresolved::Cancelled(interrupted) => interrupted.into(),
             })?;
+
             for hit in hits {
                 events.push(cut(first, hit.first, hit.point));
                 events.push(cut(first, hit.second, hit.point));
             }
         }
     }
+
     for (owner, source) in sources.iter().enumerate() {
         if source.closed {
             continue;
         }
+
         for point in [
             source.point(source.range.start()),
             source.point(source.range.end()),
         ] {
             let near = tree.overlapping(&flat(&Aabb2::from_point(point)), 0.0);
+
             for (other, target) in near
                 .into_iter()
                 .filter_map(|other| Some((other, sources.get(other)?)))
@@ -639,6 +659,7 @@ fn events(sources: &[Source], scale: Scale) -> Found<Vec<Event>> {
                 }
 
                 let parameter = target.curve.closest_parameter(point, target.range);
+
                 if target.point(parameter).distance(point) <= tolerance {
                     events.push(cut(other, parameter, point));
                 }
@@ -653,6 +674,7 @@ fn events(sources: &[Source], scale: Scale) -> Found<Vec<Event>> {
             *flag = true;
         }
     }
+
     for ((index, source), has_events) in sources.iter().enumerate().zip(has_events) {
         if source.closed && !has_events {
             events.push(Event {
@@ -663,6 +685,7 @@ fn events(sources: &[Source], scale: Scale) -> Found<Vec<Event>> {
             });
         }
     }
+
     for event in &mut events {
         if let Some(source) = sources.get(event.source) {
             event.parameter = source.wrapped(event.parameter);
@@ -689,6 +712,7 @@ impl UnionFind {
             if let Some(slot) = self.0.get_mut(item) {
                 *slot = grandparent;
             }
+
             item = parent;
         }
         item
@@ -698,6 +722,7 @@ impl UnionFind {
         let (a, b) = (self.find(a), self.find(b));
 
         let (low, high) = if a <= b { (a, b) } else { (b, a) };
+
         if let Some(slot) = self.0.get_mut(high) {
             *slot = low;
         }
@@ -730,6 +755,7 @@ fn cluster(
                 }
             }
         }
+
         cells.entry((x, y)).or_default().push(index);
     }
 
@@ -877,11 +903,13 @@ fn without_idle_cuts(
             event.kind == EventKind::Cut && !merged_here && !(survives && (others || own_ends > 2));
 
         changed |= idle || (!survives && others);
+
         if !idle {
             kept.push(*event);
             alive.push(survives);
         }
     }
+
     if !changed {
         return Ok(None);
     }
@@ -893,6 +921,7 @@ fn without_idle_cuts(
             *flag = true;
         }
     }
+
     for ((index, source), has_events) in sources.iter().enumerate().zip(has_events) {
         if source.closed && !has_events && !settled.merged_away.contains(&index) {
             kept.push(Event {
@@ -962,6 +991,7 @@ fn split(
                             merge_length,
                         )
                 }
+
                 None => false,
             };
             if !merge {
@@ -972,12 +1002,14 @@ fn split(
                 *last = event;
             }
         }
+
         if let Some(period) = source.period()
             && kept.len() > 1
             && let (Some(first), Some(last)) = (kept.first(), kept.last())
         {
             let (first_event, last_event) = (lookup(events, *first)?, lookup(events, *last)?);
             let same_vertex = lookup(vertex_of, *first)? == lookup(vertex_of, *last)?;
+
             if same_vertex
                 && !source.longer_between(
                     last_event.parameter,
@@ -1003,6 +1035,7 @@ fn split(
                         lookup(events, *next)?.parameter,
                     ));
                 }
+
                 None => {
                     if let Some(period) = source.period() {
                         let first = kept.first().ok_or_else(ProfileError::unresolved)?;
@@ -1013,6 +1046,7 @@ fn split(
                 }
             }
         }
+
         for (from, to, low, high) in pairs {
             let (Some(from_event), Some(to_event)) = (kept.get(from), kept.get(to)) else {
                 continue;
@@ -1117,6 +1151,7 @@ fn bounds_of(
         if revisited {
             set.insert(own.entity);
         }
+
         cutters.push(Some(set.into_iter().collect()));
     }
 
@@ -1137,6 +1172,7 @@ fn bounds_of(
                     entities,
                     occurrence: *occurrence,
                 },
+
                 None => {
                     let counter = seen.entry(entities.clone()).or_insert(0);
                     let occurrence = *counter;
@@ -1214,10 +1250,12 @@ impl Crossing {
             let tangent = cutter.curve.evaluate(other.parameter).first;
 
             headings.push((cutter.entity, Heading::of(own_tangent, tangent)));
+
             if !cutter.closed && open_cutter.is_none_or(|(lowest, _)| cutter.entity < lowest) {
                 open_cutter = Some((cutter.entity, other.parameter));
             }
         }
+
         headings.sort_unstable();
 
         Ok(Self {
@@ -1261,7 +1299,9 @@ fn crossing_ranks(
 
             ordered.push((position, crossing));
         }
+
         ordered.sort_by(|(_, first), (_, second)| first.order(second));
+
         for (rank, (position, _)) in (0..).zip(ordered) {
             ranks.insert(position, rank);
         }
@@ -1313,6 +1353,7 @@ fn merge_overlaps(pieces: Vec<RawPiece>, sources: &[Source], tolerance: f64) -> 
                 if !same_path(&a.piece, &b.piece, tolerance) {
                     continue;
                 }
+
                 if a.source == b.source {
                     let entity = sources.get(a.source).map_or(0, |source| source.entity);
 
@@ -1324,6 +1365,7 @@ fn merge_overlaps(pieces: Vec<RawPiece>, sources: &[Source], tolerance: f64) -> 
                 } else {
                     *first
                 };
+
                 if let Some(flag) = dropped.get_mut(loser) {
                     *flag = true;
                 }
@@ -1393,6 +1435,7 @@ fn settle(mut pieces: Vec<GraphPiece>, vertex_count: usize) -> Found<Vec<GraphPi
         if bridges.is_empty() {
             return Ok(pieces);
         }
+
         pieces = pieces
             .into_iter()
             .enumerate()
@@ -1423,6 +1466,7 @@ fn pruned(pieces: Vec<GraphPiece>, vertex_count: usize) -> Vec<GraphPiece> {
 
     while let Some(vertex) = pending.pop() {
         let around = incident.get(vertex).cloned().unwrap_or_default();
+
         for index in around {
             let Some(flag) = removed.get_mut(index) else {
                 continue;
@@ -1431,14 +1475,17 @@ fn pruned(pieces: Vec<GraphPiece>, vertex_count: usize) -> Vec<GraphPiece> {
             if *flag {
                 continue;
             }
+
             *flag = true;
 
             let Some(piece) = pieces.get(index) else {
                 continue;
             };
+
             for end in [piece.start, piece.end] {
                 if let Some(count) = degree.get_mut(end) {
                     *count = count.saturating_sub(1);
+
                     if *count == 1 {
                         pending.push(end);
                     }
@@ -1599,6 +1646,7 @@ fn angular_order_positions(
                 if next.1 - previous.1 > ANGLE_TIE {
                     break;
                 }
+
                 run_end += 1;
             }
 
@@ -1621,8 +1669,10 @@ fn angular_order_positions(
 
                 keyed.push((entry.half_edge, base_angle, deviation));
             }
+
             run_start = run_end;
         }
+
         keyed.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.2.total_cmp(&b.2)));
 
         let half_edges: Vec<usize> = keyed.iter().map(|(half_edge, _, _)| *half_edge).collect();
@@ -1632,6 +1682,7 @@ fn angular_order_positions(
                 *slot = rank;
             }
         }
+
         order.push(half_edges);
     }
     Ok((order, position))

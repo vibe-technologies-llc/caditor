@@ -98,6 +98,7 @@ fn settings(
                         }
                     }
                 });
+
                 if let Some(decimals) = chosen {
                     change_set(model, drawing, set, |set| set.decimals = decimals, actions);
                 }
@@ -156,6 +157,7 @@ fn point_rows(
                 );
             }
         });
+
         if let Some(Some(Err(problem))) = values.get(index) {
             let response = widgets::callout(ui, Tone::Error, |ui| {
                 ui.label(format!(
@@ -205,6 +207,7 @@ pub fn set_rows(
                 ),
                 2,
             );
+
             if widgets::icon_button(
                 ui,
                 icons::ADD,
@@ -215,6 +218,7 @@ pub fn set_rows(
             {
                 started = Some(SheetTool::extending(set));
             }
+
             if widgets::icon_button(
                 ui,
                 icons::DELETE,
@@ -230,6 +234,7 @@ pub fn set_rows(
                 );
             }
         });
+
         if let Some(problem) = lost {
             let response = widgets::callout(ui, Tone::Error, |ui| {
                 ui.label(format!(
@@ -240,7 +245,9 @@ pub fn set_rows(
 
             widgets::announced(ui, &response, false);
         }
+
         settings(ui, model, drawing.id, set, actions);
+
         if lost.is_none() {
             point_rows(ui, model, drawing.id, set, &values, actions);
         }

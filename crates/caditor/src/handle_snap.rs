@@ -99,6 +99,7 @@ impl Snap {
                 let facing = direction.dot(normal);
                 (facing.abs() >= SQUARE_ENOUGH).then(|| (self.point - base).dot(normal) / facing)
             }
+
             None => Some((self.point - base).dot(direction)),
         }
     }
@@ -163,22 +164,27 @@ impl Probe<'_> {
                     normal: None,
                 })
             }
+
             Pickable::Edge { body, edge } => self.edge(self.body(body)?, edge),
             Pickable::BlendEdge { feature, edge } => self.edge(before(self.model, feature)?, edge),
             Pickable::Face { body, face } => self.face(self.body(body)?, face, at, ray),
+
             Pickable::ShellFace { feature, face } => {
                 self.face(before(self.model, feature)?, face, at, ray)
             }
+
             Pickable::Origin => Some(Snap {
                 kind: SnapKind::Origin,
                 point: Point3::ZERO,
                 normal: None,
             }),
             Pickable::Plane(plane) => self.plane(&plane.plane(), at, ray),
+
             Pickable::FramePlane { feature, plane } => {
                 let frame = displayed_frame(self.model.evaluation(), feature)?;
                 self.plane(&plane.in_frame(&frame)?, at, ray)
             }
+
             Pickable::Datum(feature) => {
                 match datum_tools::result(self.model.evaluation(), feature)? {
                     DatumResult::Plane(plane) => self.plane(&plane, at, ray),
@@ -195,6 +201,7 @@ impl Probe<'_> {
                     DatumResult::Axis(_) => None,
                 }
             }
+
             Pickable::SketchEntity { feature, entity } => {
                 let owner = self.model.document().feature(feature)?;
                 let displayed = self.model.displayed_sketch(owner)?;
@@ -209,6 +216,7 @@ impl Probe<'_> {
                     normal: None,
                 })
             }
+
             _ => None,
         }
     }
@@ -244,8 +252,10 @@ impl Probe<'_> {
             if movement.moved_bodies(self.feature).contains(&body) {
                 return None;
             }
+
             return bodies::shown(evaluation, body);
         }
+
         if owner.body() != Some(body) {
             return bodies::shown(evaluation, body);
         }

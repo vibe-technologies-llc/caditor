@@ -122,22 +122,26 @@ pub fn show(
 ) {
     recompute_commands(model, commands, actions);
     upload_commands(context, commands, actions);
+
     for (command, way) in [
         (Command::ShowNextFailed, Step::Next),
         (Command::ShowPreviousFailed, Step::Previous),
     ] {
         let failed = failed_after(model, panels.selected, way).ok_or(NOTHING_FAILED);
+
         if commands.invoke(command, &failed)
             && let Ok(feature) = failed
         {
             panels.request_focus(Focus::Feature(feature));
         }
     }
+
     for (command, way) in [
         (Command::ShowNextWaiting, Step::Next),
         (Command::ShowPreviousWaiting, Step::Previous),
     ] {
         let waiting = waiting_after(model, panels.selected, way).ok_or(NOTHING_WAITING);
+
         if commands.invoke(command, &waiting)
             && let Ok(feature) = waiting
         {
@@ -180,6 +184,7 @@ pub fn show(
             });
 
             notice_wrapped = notice_width.is_some() && inline_notice.is_none();
+
             if !trailing_wrapped {
                 let room = TrailingRoom {
                     id: trailing_id,
@@ -190,6 +195,7 @@ pub fn show(
                 trailing(ui, model, context, &room, &hovers, actions);
             }
         });
+
         if trailing_wrapped {
             ui.horizontal(|ui| {
                 let fixed = widgets::remembered_width(ui, trailing_id) + selection_icon_room(ui);
@@ -202,6 +208,7 @@ pub fn show(
                 trailing(ui, model, context, &room, &hovers, actions);
             });
         }
+
         if notice_wrapped {
             ui.horizontal(|ui| notice(ui, model, (context.edited, &hovers), actions, true));
         }
@@ -226,16 +233,20 @@ fn trailing(
         if interface_size(ui, context.appearance, actions) {
             divider(ui);
         }
+
         unit(ui, model, actions);
         divider(ui);
+
         if context.filter != SelectionFilter::Everything {
             filter(ui, context.filter, actions);
             divider(ui);
         }
+
         if context.sketch_filter != SketchSelectionFilter::Everything {
             sketch_filter(ui, context.sketch_filter, actions);
             divider(ui);
         }
+
         if context.select_through {
             selection_mode(
                 ui,
@@ -247,6 +258,7 @@ fn trailing(
             );
             divider(ui);
         }
+
         if context.paint {
             selection_mode(
                 ui,
@@ -258,6 +270,7 @@ fn trailing(
             );
             divider(ui);
         }
+
         if context.lasso {
             selection_mode(
                 ui,
@@ -269,6 +282,7 @@ fn trailing(
             );
             divider(ui);
         }
+
         if let Some(isolated) = context.isolated {
             if feature_pill(
                 ui,
@@ -280,8 +294,10 @@ fn trailing(
             {
                 actions.push(Action::ExitIsolate);
             }
+
             divider(ui);
         }
+
         if let Some(size) = context.offers.size.as_deref().or(context.between) {
             let readout = ui
                 .add(
@@ -296,8 +312,10 @@ fn trailing(
                 ui.ctx().copy_text(size.to_owned());
                 actions.push(Action::Inform(Notice::info(format!("Copied {size}."))));
             }
+
             divider(ui);
         }
+
         widgets::remember_width(ui, room.id, ui.min_rect().width());
         selection(
             ui,
@@ -305,6 +323,7 @@ fn trailing(
             context.offers.selected,
             room.selection,
         );
+
         if room.with_notice {
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 divider(ui);
@@ -342,6 +361,7 @@ fn divided(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     add(&mut segment);
 
     let drawn = segment.min_rect();
+
     if drawn.width() > 0.0 {
         divider(ui);
         ui.advance_cursor_after_rect(Rect::from_min_max(origin, drawn.max.max(origin)));
@@ -356,6 +376,7 @@ fn recompute_commands(model: &Model, commands: &mut CommandFrame<'_>, actions: &
     if commands.available(Command::Recompute) {
         actions.push(Action::Recompute);
     }
+
     if commands.available(Command::ToggleCosmeticThreads) {
         actions.push(Action::ShowThreadsAsCosmetic(
             !model.threads_shown_cosmetic(),
@@ -364,6 +385,7 @@ fn recompute_commands(model: &Model, commands: &mut CommandFrame<'_>, actions: &
 
     let running = match model.status() {
         RecomputeStatus::Running { .. } => Ok(()),
+
         RecomputeStatus::UpToDate | RecomputeStatus::Cancelled | RecomputeStatus::Stopped => {
             Err(NOT_RECOMPUTING)
         }
@@ -372,6 +394,7 @@ fn recompute_commands(model: &Model, commands: &mut CommandFrame<'_>, actions: &
     if commands.invoke(Command::CancelRecompute, &running) {
         actions.push(Action::CancelRecompute);
     }
+
     body_commands(model, commands, actions);
 }
 
@@ -389,6 +412,7 @@ fn upload_commands(
     let stopped = (context.upload_stopped && !context.uploading)
         .then_some(())
         .ok_or(NOT_STOPPED_UPLOADING);
+
     if commands.invoke(Command::ContinueUploading, &stopped) {
         actions.push(Action::ResumeUploading);
     }
@@ -405,6 +429,7 @@ fn upload_note(ui: &mut Ui, context: &StatusContext<'_>, actions: &mut Vec<Actio
     } else if context.upload_stopped {
         widgets::announced_status_pill(ui, Tone::Info, upload_badge::STOPPED)
             .on_hover_text(upload_badge::STOPPED_HOVER);
+
         if ui
             .add(widgets::button(upload_badge::CONTINUE))
             .on_hover_text(upload_badge::CONTINUE_HOVER)
@@ -426,6 +451,7 @@ fn body_commands(model: &Model, commands: &mut CommandFrame<'_>, actions: &mut V
         .bodies_stopped()
         .map(|_| ())
         .ok_or(NOT_STOPPED_PREPARING);
+
     if commands.invoke(Command::ShowRestOfBodies, &stopped) {
         actions.push(Action::PrepareStoppedBodies);
     }
@@ -469,14 +495,18 @@ fn recompute_status(
             {
                 actions.push(Action::CancelRecompute);
             }
+
             ui.ctx().request_repaint_after(PROGRESS_REFRESH);
         }
+
         RecomputeStatus::Running { since } => {
             ui.ctx()
                 .request_repaint_after(SHOW_PROGRESS_AFTER.saturating_sub(since.elapsed()));
             summary(ui, model, panels, hovers, actions);
         }
+
         RecomputeStatus::UpToDate => summary(ui, model, panels, hovers, actions),
+
         RecomputeStatus::Cancelled => {
             widgets::announced_status_pill(ui, Tone::Warning, CANCELLED)
                 .on_hover_text("Some features are outdated until the model is recomputed");
@@ -488,9 +518,11 @@ fn recompute_status(
             if recompute.clicked() {
                 actions.push(Action::Recompute);
             }
+
             bodies_note(ui, model, actions);
             feature_pills(ui, model, panels, hovers);
         }
+
         RecomputeStatus::Stopped => {
             widgets::announced_status_pill(ui, Tone::Error, STOPPED)
                 .on_hover_text("Recompute stopped unexpectedly. Your model is safe.");
@@ -502,6 +534,7 @@ fn recompute_status(
             if restart.clicked() {
                 actions.push(Action::Recompute);
             }
+
             bodies_note(ui, model, actions);
             feature_pills(ui, model, panels, hovers);
         }
@@ -528,6 +561,7 @@ fn summary(
         widgets::icon_label(ui, icons::UP_TO_DATE, tokens.success);
         ui.label(widgets::muted(UP_TO_DATE, ui));
     }
+
     feature_pills(ui, model, panels, hovers);
 }
 
@@ -540,11 +574,14 @@ fn bodies_note(ui: &mut Ui, model: &Model, actions: &mut Vec<Action>) -> bool {
         {
             actions.push(Action::StopPreparingBodies);
         }
+
         return true;
     }
+
     if let Some((shown, bodies)) = model.bodies_stopped() {
         widgets::announced_status_pill(ui, Tone::Info, showing_bodies_text(shown, bodies))
             .on_hover_text(STOPPED_PREPARING_HOVER);
+
         if ui
             .add(widgets::button(SHOW_THE_REST))
             .on_hover_text(SHOW_THE_REST_HOVER)
@@ -552,6 +589,7 @@ fn bodies_note(ui: &mut Ui, model: &Model, actions: &mut Vec<Action>) -> bool {
         {
             actions.push(Action::PrepareStoppedBodies);
         }
+
         return true;
     }
     false
@@ -563,14 +601,17 @@ fn feature_pills(ui: &mut Ui, model: &Model, panels: &mut PanelState, hovers: &H
 
     if failed > 0 {
         let text = format!("{} failed", count(failed, "feature", "features"));
+
         if feature_pill(ui, Tone::Error, &text, &hovers.failed).clicked()
             && let Some(feature) = failed_after(model, panels.selected, Step::Next)
         {
             panels.request_focus(Focus::Feature(feature));
         }
     }
+
     if waiting > 0 {
         let text = format!("{waiting} waiting");
+
         if feature_pill(ui, Tone::Info, &text, &hovers.waiting).clicked()
             && let Some(feature) = waiting_after(model, panels.selected, Step::Next)
         {
@@ -601,6 +642,7 @@ fn feature_pill(ui: &mut Ui, tone: Tone, text: &str, hover: &str) -> Response {
             StrokeKind::Inside,
         );
     }
+
     if response.has_focus() {
         widgets::paint_focus_ring(ui, response.rect);
     }
@@ -722,14 +764,17 @@ fn notice(
             widgets::remember_width(ui, Id::unique(NOTICE_ACTION_ID), button.rect.width());
             None
         }
+
         Some(NoticeAction::SwitchBack(back)) => Some((
             UNDO_SWITCH,
             UNDO_SWITCH_HOVER,
             Action::Editing(EditingCommand::SwitchBack(*back)),
         )),
+
         Some(NoticeAction::UndoStep(back)) => {
             Some((UNDO_SWITCH, UNDO_STEP_HOVER, Action::UndoStep(*back)))
         }
+
         Some(NoticeAction::ShowInFolder(path)) => Some((
             SHOW_IN_FOLDER,
             SHOW_IN_FOLDER_HOVER,
@@ -743,6 +788,7 @@ fn notice(
 
         action_left = Some(button.rect.left());
         widgets::remember_width(ui, Id::unique(NOTICE_ACTION_ID), button.rect.width());
+
         if button.clicked() {
             actions.push(taken);
         }
@@ -753,9 +799,11 @@ fn notice(
     let left = action_left.unwrap_or(messages.rect.left());
 
     widgets::remember_width(ui, buttons_id, dismiss.rect.right() - left);
+
     if messages.clicked() {
         actions.push(Action::Preferences(PreferencesCommand::ShowMessages));
     }
+
     if dismiss.clicked() {
         actions.push(Action::DismissNotice);
     }
@@ -781,16 +829,20 @@ fn selection(ui: &mut Ui, described: &[String], selected: usize, room: f32) {
 
     match (described, more) {
         ([], _) => {}
+
         ([only], 0) => {
             response.on_hover_text(only);
         }
+
         (listed, 0) => {
             response.on_hover_text(listed.join("\n"));
         }
+
         (listed, more) => {
             response.on_hover_text(format!("{}\nand {more} more", listed.join("\n")));
         }
     }
+
     widgets::icon_label(ui, icons::SELECTION, appearance::tokens(ui).text_muted);
 }
 
@@ -800,6 +852,7 @@ fn filter(ui: &mut Ui, filter: SelectionFilter, actions: &mut Vec<Action>) {
     let response = ui.add(Named::new(button, filter.status())).on_hover_text(
         "Clicks and the highlight keys skip everything else. Click to select anything again.",
     );
+
     if response.clicked() {
         actions.push(Action::Filter(SelectionFilter::Everything));
     }
@@ -831,6 +884,7 @@ fn sketch_filter(ui: &mut Ui, filter: SketchSelectionFilter, actions: &mut Vec<A
         "Clicks and box selection skip everything else in the sketch. Click to select anything \
          again.",
     );
+
     if response.clicked() {
         actions.push(Action::SketchFilter(SketchSelectionFilter::Everything));
     }
@@ -845,6 +899,7 @@ fn unit(ui: &mut Ui, model: &Model, actions: &mut Vec<Action>) {
         "Lengths are shown in {}. Click to change it in Preferences.",
         unit.label().to_lowercase()
     ));
+
     if response.clicked() {
         actions.push(Action::Preferences(PreferencesCommand::Show));
     }

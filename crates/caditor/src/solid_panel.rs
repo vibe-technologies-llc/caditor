@@ -295,6 +295,7 @@ pub fn captioned(solid: &SolidFeature) -> Vec<(&'static str, &Expression)> {
                 .collect(),
             RevolveExtent::OneSide { angle, .. } => vec![(ANGLE, angle)],
             RevolveExtent::Symmetric { angle } => vec![(TOTAL_ANGLE, angle)],
+
             RevolveExtent::TwoSides { forward, backward } => {
                 vec![(FORWARD_ANGLE, forward), (BACKWARD_ANGLE, backward)]
             }
@@ -307,6 +308,7 @@ fn extent_captioned(extent: &ExtrudeExtent) -> Vec<(&'static str, &Expression)> 
     match extent {
         ExtrudeExtent::OneSide { end, .. } => end_captioned(end, DISTANCE, END_OFFSET),
         ExtrudeExtent::Symmetric { distance } => vec![(TOTAL_DISTANCE, distance)],
+
         ExtrudeExtent::TwoSides { forward, backward } => {
             let mut fields = end_captioned(forward, FORWARD_DISTANCE, FORWARD_END_OFFSET);
 
@@ -479,6 +481,7 @@ impl Panel<'_> {
                     })
                     .collect()
             });
+
             if name_exists {
                 let refusal = model
                     .document()
@@ -493,6 +496,7 @@ impl Panel<'_> {
                         widgets::icon_button(ui, icons::EDIT, hole_panel::EDIT_SKETCH)
                     })
                     .inner;
+
                 if button
                     .on_hover_text(&hover)
                     .on_disabled_hover_text(&hover)
@@ -532,6 +536,7 @@ impl Panel<'_> {
                     change =
                         Some(self.change(solid_tools::with_regions(self.solid, RegionChoice::All)));
                 }
+
                 Some(_) => {
                     if let Some(offered) = offered {
                         let keys = offered.chosen(&RegionChoice::All);
@@ -542,8 +547,10 @@ impl Panel<'_> {
                         )));
                     }
                 }
+
                 None => {}
             }
+
             ui.horizontal(|ui| {
                 if !all {
                     let chosen = format!("{} chosen", count(chosen_count, "region", "regions"));
@@ -555,6 +562,7 @@ impl Panel<'_> {
                         icons::command(Command::SelectAllRegions),
                         SELECT_ALL_REGIONS,
                     );
+
                     if ui
                         .add(every)
                         .on_hover_text(SELECT_ALL_REGIONS_HOVER)
@@ -566,12 +574,14 @@ impl Panel<'_> {
                         );
                     }
                 }
+
                 if chosen_count > 0 {
                     let clear = widgets::small_button(
                         ui,
                         icons::command(Command::ClearChosenRegions),
                         CLEAR_REGIONS,
                     );
+
                     if ui.add(clear).on_hover_text(CLEAR_REGIONS_HOVER).clicked() {
                         change = Some(
                             solid_tools::clear_regions(self.model, self.feature)
@@ -591,14 +601,17 @@ impl Panel<'_> {
                 Some(ListChoosing::Start) => self
                     .actions
                     .push(Action::Editing(EditingCommand::OpenSolid(self.id()))),
+
                 Some(ListChoosing::Stop) => {
                     self.actions
                         .push(Action::Editing(EditingCommand::CloseSolid));
                 }
+
                 None => {}
             }
         });
         ui.end_row();
+
         if let Some(change) = change {
             self.actions
                 .push(feature_fields::applied(&self.feature.name, change));
@@ -626,6 +639,7 @@ impl Panel<'_> {
                         BodyOperation::Remove(_) | BodyOperation::Intersect(_) => {
                             Ok(ExtrudeEnd::ThroughAll)
                         }
+
                         BodyOperation::NewBody | BodyOperation::Add(_) => {
                             Err(SolidChangeError::ThroughAllNeedsACut)
                         }
@@ -635,10 +649,12 @@ impl Panel<'_> {
                         .target()
                         .map(|_| ExtrudeEnd::up_to_next().with_offset(end.offset().cloned()))
                         .ok_or(SolidChangeError::UpToNextNeedsABody),
+
                     EndKind::UpToFace => {
                         selected_end(self.model, self.selection, self.id(), end.offset().cloned())
                             .map_err(SolidChangeError::from)
                     }
+
                     EndKind::UpToBody => {
                         selected_body(self.model, self.selection, self.id()).map(|body| {
                             ExtrudeEnd::up_to_body(body).with_offset(end.offset().cloned())
@@ -681,11 +697,13 @@ impl Panel<'_> {
         self.combo(ui, &salt, EndKind::of(end).label(), |panel| {
             panel.end_choices(extrude, end, rows.side, rebuild)
         });
+
         if self.actions.len() > before && matches!(self.actions.last(), Some(Action::Apply(_))) {
             for slot in [slot, body_slot] {
                 feature_fields::stop_picking_if_for(ui.ctx(), (self.id(), slot), self.actions);
             }
         }
+
         ui.end_row();
 
         let kept_offset = end.offset().cloned();
@@ -736,14 +754,17 @@ impl Panel<'_> {
                                     .map(SolidFeature::Extrude)
                                     .ok_or(Pending::Waiting)
                             }
+
                             other => Ok(other),
                         }
                     },
                 );
+
                 if self.reaches_far_past_the_body(extrude, distance) {
                     self.through_all_offer(ui, extrude, rebuild);
                 }
             }
+
             ExtrudeEnd::UpToFace { target, .. } => {
                 let row = PlaneRow {
                     caption: rows.face,
@@ -761,6 +782,7 @@ impl Panel<'_> {
                 self.offset_row(ui, rows, extrude, end, rebuild);
                 return;
             }
+
             ExtrudeEnd::UpToSurface { face, .. } => {
                 let shown = Shown::Named(capitalized(&describe_origin(
                     self.document(),
@@ -779,6 +801,7 @@ impl Panel<'_> {
                 self.offset_row(ui, rows, extrude, end, rebuild);
                 return;
             }
+
             ExtrudeEnd::UpToBody { body, .. } => {
                 let shown = match self.document().body_label(*body) {
                     Some(name) => Shown::Named(name),
@@ -789,12 +812,15 @@ impl Panel<'_> {
                 self.offset_row(ui, rows, extrude, end, rebuild);
                 return;
             }
+
             ExtrudeEnd::UpToNext { .. } => self.offset_row(ui, rows, extrude, end, rebuild),
             ExtrudeEnd::ThroughAll => {}
         }
+
         if self.picking(ui, body_slot) {
             self.body_end_row(ui, rows, extrude, Shown::NoneChosen);
         }
+
         if self.picking(ui, slot) {
             let row = PlaneRow {
                 caption: rows.face,
@@ -863,6 +889,7 @@ impl Panel<'_> {
         });
 
         ui.end_row();
+
         if through {
             let change = self.change(with_extent_of(extrude, rebuild(ExtrudeEnd::ThroughAll)));
 
@@ -940,6 +967,7 @@ impl Panel<'_> {
                     end,
                     reversed,
                 });
+
                 if let Some(flipped) = feature_fields::reverse_row(ui, REVERSE_DIRECTION, reversed)
                 {
                     let flipped = with_extent_of(
@@ -953,6 +981,7 @@ impl Panel<'_> {
                     self.apply(flipped);
                 }
             }
+
             ExtrudeExtent::Symmetric { distance } => {
                 self.expression(
                     ui,
@@ -968,6 +997,7 @@ impl Panel<'_> {
                     },
                 );
             }
+
             ExtrudeExtent::TwoSides { forward, backward } => {
                 let forward_rows = EndRows {
                     end: "Forward end",
@@ -1004,6 +1034,7 @@ impl Panel<'_> {
                 });
             }
         }
+
         self.direction_rows(ui, extrude);
         self.start_rows(ui, extrude.start.as_ref());
     }
@@ -1045,6 +1076,7 @@ impl Panel<'_> {
                 vec![square, chosen]
             },
         );
+
         if self.actions.len() > before && matches!(self.actions.last(), Some(Action::Apply(_))) {
             feature_fields::stop_picking_if_for(
                 ui.ctx(),
@@ -1052,6 +1084,7 @@ impl Panel<'_> {
                 self.actions,
             );
         }
+
         ui.end_row();
 
         let shown = match along {
@@ -1081,6 +1114,7 @@ impl Panel<'_> {
             along.map(|_| "Run square to the sketch again"),
             self.actions,
         );
+
         if removed {
             self.apply(SolidFeature::Extrude(Extrude {
                 direction: None,
@@ -1305,11 +1339,13 @@ impl Panel<'_> {
             });
             choices
         });
+
         if self.actions.len() > before && matches!(self.actions.last(), Some(Action::Apply(_))) {
             for slot in [Slot::RevolveTarget, Slot::RevolveBody] {
                 feature_fields::stop_picking_if_for(ui.ctx(), (self.id(), slot), self.actions);
             }
         }
+
         ui.end_row();
     }
 
@@ -1352,6 +1388,7 @@ impl Panel<'_> {
                 vec![offset, face]
             },
         );
+
         if self.actions.len() > before && matches!(self.actions.last(), Some(Action::Apply(_))) {
             feature_fields::stop_picking_if_for(
                 ui.ctx(),
@@ -1359,6 +1396,7 @@ impl Panel<'_> {
                 self.actions,
             );
         }
+
         ui.end_row();
 
         let picker = Picker {
@@ -1388,6 +1426,7 @@ impl Panel<'_> {
             if removed {
                 self.apply(solid_tools::with_start(solid, None));
             }
+
             if on_face.is_some() {
                 return;
             }
@@ -1514,6 +1553,7 @@ impl Panel<'_> {
         let chosen = feature_fields::segmented_row(ui, "Profile", &self.feature.name, segments);
 
         self.actions.extend(chosen);
+
         if let Some(side) = revolve.side
             && feature_fields::reverse_row(ui, KEEP_OTHER_SIDE, side == AxisSide::Right).is_some()
         {
@@ -1523,31 +1563,39 @@ impl Panel<'_> {
 
     fn revolve_rows(&mut self, ui: &mut Ui, revolve: &Revolve) {
         self.axis_row(ui, revolve);
+
         if revolve.wall.is_none() {
             self.side_rows(ui, revolve);
         }
+
         if revolve.extent.target().is_none() && revolve.extent.surface().is_none() {
             self.revolve_target_row(ui, revolve, None);
         }
+
         if revolve.extent.body().is_none() && self.picking(ui, Slot::RevolveBody) {
             self.revolve_body_row(ui, revolve, Shown::NoneChosen);
         }
+
         match &revolve.extent {
             RevolveExtent::Full => {}
+
             RevolveExtent::UpTo { target, .. } => {
                 self.revolve_target_row(ui, revolve, Some(target));
                 self.turn_offset_row(ui, revolve);
                 self.reverse_turn_row(ui, revolve);
             }
+
             RevolveExtent::UpToSurface { face, .. } => {
                 self.revolve_surface_row(ui, revolve, face);
                 self.turn_offset_row(ui, revolve);
                 self.reverse_turn_row(ui, revolve);
             }
+
             RevolveExtent::UpToNext { .. } => {
                 self.turn_offset_row(ui, revolve);
                 self.reverse_turn_row(ui, revolve);
             }
+
             RevolveExtent::UpToBody { body, .. } => {
                 let shown = match self.document().body_label(*body) {
                     Some(name) => Shown::Named(name),
@@ -1558,6 +1606,7 @@ impl Panel<'_> {
                 self.turn_offset_row(ui, revolve);
                 self.reverse_turn_row(ui, revolve);
             }
+
             RevolveExtent::OneSide { angle, reversed } => {
                 let reversed = *reversed;
 
@@ -1574,6 +1623,7 @@ impl Panel<'_> {
                         })
                     },
                 );
+
                 if let Some(flipped) = feature_fields::reverse_row(ui, REVERSE_DIRECTION, reversed)
                 {
                     let flipped = SolidFeature::Revolve(Revolve {
@@ -1587,6 +1637,7 @@ impl Panel<'_> {
                     self.apply(flipped);
                 }
             }
+
             RevolveExtent::Symmetric { angle } => {
                 self.expression(
                     ui,
@@ -1602,6 +1653,7 @@ impl Panel<'_> {
                     },
                 );
             }
+
             RevolveExtent::TwoSides { forward, backward } => {
                 let beside =
                     |other: &Expression| Rule::TurnBeside(self.degrees_of(other).unwrap_or(0.0));
@@ -1641,11 +1693,13 @@ impl Panel<'_> {
                 );
             }
         }
+
         self.start_rows(ui, revolve.start.as_ref());
     }
 
     fn reverse_turn_row(&mut self, ui: &mut Ui, revolve: &Revolve) {
         let reversed = revolve.extent.reversed_up_to();
+
         if feature_fields::reverse_row(ui, REVERSE_DIRECTION, reversed).is_some()
             && let Some(extent) = revolve.extent.flipped_up_to()
         {
@@ -1792,11 +1846,13 @@ impl Panel<'_> {
                 })
                 .collect()
         });
+
         if self.actions.len() > before && matches!(self.actions.last(), Some(Action::Apply(_))) {
             for slot in [Slot::OperationBody, Slot::AlsoCutBody] {
                 feature_fields::stop_picking_if_for(ui.ctx(), (self.id(), slot), self.actions);
             }
         }
+
         ui.end_row();
 
         let Some(target) = operation.target() else {
@@ -1831,6 +1887,7 @@ impl Panel<'_> {
                     })
                     .collect()
             });
+
             if self.actions.len() > before {
                 feature_fields::stop_picking_if_for(
                     ui.ctx(),
@@ -1859,6 +1916,7 @@ impl Panel<'_> {
             feature_fields::reference_picker(ui, self.model, picker, self.actions);
         });
         ui.end_row();
+
         if let BodyOperation::Remove(_) = operation {
             self.other_body_rows(ui, &bodies, target);
         }
@@ -1905,11 +1963,14 @@ impl Panel<'_> {
                     Some(name) => {
                         ui.label(name);
                     }
+
                     None => feature_fields::missing(ui, MISSING_BODY),
                 }
+
                 dropped = widgets::icon_button(ui, icons::REMOVE, &hover).clicked();
             });
             ui.end_row();
+
             if dropped {
                 let kept = others
                     .iter()
@@ -1931,16 +1992,19 @@ impl Panel<'_> {
         if candidates.is_empty() && !choosing {
             return;
         }
+
         if others.is_empty() {
             widgets::caption(ui, ALSO_CUTS);
         } else {
             ui.label("");
         }
+
         if candidates.is_empty() {
             ui.label("");
         } else {
             self.cut_body_combo(ui, &candidates, &others);
         }
+
         ui.end_row();
         ui.label("");
 
@@ -2013,6 +2077,7 @@ impl Panel<'_> {
             (!sweep.path.is_empty()).then_some(CLEAR_PATH),
             self.actions,
         );
+
         if removed {
             self.apply(SolidFeature::Sweep(Sweep {
                 path: SweepPath::Unchosen,
@@ -2084,6 +2149,7 @@ impl Panel<'_> {
                 (1, format!("Row {} twist", index + 1), &row.twist),
                 (2, format!("Row {} scale", index + 1), &row.scale),
             ];
+
             for (which, caption, shown) in fields {
                 let dimension = if which == 1 {
                     Dimension::ANGLE
@@ -2145,6 +2211,7 @@ impl Panel<'_> {
             let mut rows = sweep.shape_law.clone();
 
             let popped = rows.pop().is_some();
+
             if ui
                 .add_enabled(popped, remove)
                 .on_disabled_hover_text("There is no row to remove")
@@ -2157,6 +2224,7 @@ impl Panel<'_> {
             }
         });
         ui.end_row();
+
         if let Some(solid) = change {
             self.apply(solid);
         }
@@ -2250,12 +2318,15 @@ fn reshaped(
             end: end.clone(),
             reversed: false,
         },
+
         (ExtrudeExtent::Symmetric { .. }, Shape::OneSide) => {
             ExtrudeExtent::one_side(distance, false)
         }
+
         (ExtrudeExtent::OneSide { .. } | ExtrudeExtent::TwoSides { .. }, Shape::Symmetric) => {
             ExtrudeExtent::Symmetric { distance }
         }
+
         (ExtrudeExtent::OneSide { end, reversed }, Shape::TwoSides) => {
             let other = ExtrudeEnd::Distance(copied(&distance));
             if *reversed {
@@ -2270,6 +2341,7 @@ fn reshaped(
                 }
             }
         }
+
         (ExtrudeExtent::Symmetric { .. }, Shape::TwoSides) => {
             let backward = copied(&distance);
             ExtrudeExtent::two_sides(distance, backward)
@@ -2286,9 +2358,11 @@ fn not_a_target(model: &Model, pickable: Pickable, index: usize) -> Option<Targe
                 Ok(_) => None,
             }
         }
+
         Pickable::Datum(datum) if datum_tools::is_plane(model.document(), datum) => {
             Some(TargetError::PlaneMadeLater)
         }
+
         Pickable::FramePlane { .. } => Some(TargetError::FrameMadeLater),
         Pickable::Datum(_) => Some(TargetError::DatumNotAPlane),
         _ => None,
@@ -2310,6 +2384,7 @@ pub fn selected_target(
     for pickable in selection.iter() {
         match datum_tools::plane_reference(model, pickable, index) {
             Some(target) => targets.push(target),
+
             None => {
                 refused = refused.or_else(|| not_a_target(model, pickable, index));
             }
@@ -2372,18 +2447,21 @@ fn with_end_on(extent: &ExtrudeExtent, side: Side, end: ExtrudeEnd) -> Option<Ex
             end,
             reversed: *reversed,
         }),
+
         (ExtrudeExtent::TwoSides { backward, .. }, Side::Forward) => {
             Some(ExtrudeExtent::TwoSides {
                 forward: end,
                 backward: backward.clone(),
             })
         }
+
         (ExtrudeExtent::TwoSides { forward, .. }, Side::Backward) => {
             Some(ExtrudeExtent::TwoSides {
                 forward: forward.clone(),
                 backward: end,
             })
         }
+
         _ => None,
     }
 }
@@ -2578,6 +2656,7 @@ pub fn selected_axis_change(
             AxisReference::Sketch { sketch, entity } if sketch == revolve.sketch => {
                 RevolveAxis::Sketch(entity)
             }
+
             axis => RevolveAxis::Model(axis),
         });
     match chosen {
@@ -2662,11 +2741,13 @@ pub fn added_cut_bodies(
             name: body_name(model, body),
         });
     }
+
     if others.contains(&body) {
         return Err(SolidChangeError::AlreadyCut {
             name: body_name(model, body),
         });
     }
+
     others.push(body);
     change(
         model,
@@ -2689,10 +2770,12 @@ pub fn toggled_cut_body(
             name: body_name(model, body),
         });
     }
+
     match others.iter().position(|other| *other == body) {
         Some(at) => {
             others.remove(at);
         }
+
         None => others.push(body),
     }
     change(
@@ -2705,6 +2788,7 @@ pub fn toggled_cut_body(
 fn cut_bodies(solid: &SolidFeature) -> Result<(FeatureId, Vec<FeatureId>), SolidChangeError> {
     match solid.operation() {
         BodyOperation::Remove(target) => Ok((target, solid.other_bodies().to_vec())),
+
         BodyOperation::NewBody | BodyOperation::Add(_) | BodyOperation::Intersect(_) => {
             Err(SolidChangeError::OnlyARemovalCutsMore)
         }
@@ -2744,6 +2828,7 @@ fn larger_side(model: &Model, feature: FeatureId, revolve: &Revolve) -> Option<A
                 .geometry
                 .line_endpoints(*line)?,
         },
+
         RevolveAxis::Model(axis) => {
             let ray = displayed_axis(evaluation, feature, axis)?;
             (
@@ -2806,6 +2891,7 @@ pub(crate) fn with_sketch(solid: &SolidFeature, sketch: FeatureId) -> SolidFeatu
                 RevolveAxis::Sketch(line) if !line.is_reference() => {
                     RevolveAxis::Sketch(EntityId::VERTICAL_AXIS)
                 }
+
                 RevolveAxis::Sketch(_) | RevolveAxis::Model(_) => revolve.axis.clone(),
             },
             ..revolve.clone()
@@ -2871,28 +2957,34 @@ pub fn show(
             SolidFeature::Revolve(revolve) => panel.turn_row(ui, revolve),
             SolidFeature::Sweep(_) => {}
         }
+
         panel.sketch_row(ui);
+
         if solid.wall().is_some() {
             panel.wall_note_row(ui);
         } else {
             panel.regions_row(ui, opened);
         }
+
         match solid {
             SolidFeature::Extrude(extrude) => {
                 panel.fill_rows(ui);
                 panel.extrude_rows(ui, extrude);
                 panel.taper_row(ui, extrude);
             }
+
             SolidFeature::Revolve(revolve) => {
                 panel.fill_rows(ui);
                 panel.revolve_rows(ui, revolve);
             }
+
             SolidFeature::Sweep(sweep) => {
                 panel.path_row(ui, sweep);
                 panel.orientation_row(ui, sweep);
                 panel.shape_rows(ui, sweep);
             }
         }
+
         panel.operation_rows(ui);
     });
 }

@@ -274,6 +274,7 @@ fn walls_passing_each_other_where_they_cannot_be_rebuilt_are_named() {
     };
 
     assert!(faces.len() <= NAMED_WALL_FACES, "{faces:?}");
+
     for face in [roof(-0.8), roof(0.8)] {
         assert!(
             faces.contains(&face),

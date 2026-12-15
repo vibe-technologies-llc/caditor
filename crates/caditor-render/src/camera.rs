@@ -394,6 +394,7 @@ impl View {
                 );
                 Ray::new(self.eye(), self.viewpoint.orientation * direction)
             }
+
             Projection::Orthographic => Ray::new(
                 self.eye() + self.orthographic_offset(pixel) + self.forward() * self.near_plane(),
                 self.forward(),
@@ -412,6 +413,7 @@ impl View {
                 let facing = ray.direction().dot(self.forward());
                 (facing > 0.0).then(|| ray.at(depth / facing))?
             }
+
             Projection::Orthographic => {
                 self.eye() + self.orthographic_offset(pixel) + self.forward() * depth
             }
@@ -449,6 +451,7 @@ impl View {
             near: self.near_plane(),
             spread: match self.projection {
                 Projection::Perspective => Spread::Perspective(half_height),
+
                 Projection::Orthographic => {
                     Spread::Orthographic(self.viewpoint.distance * half_height)
                 }
@@ -469,6 +472,7 @@ impl View {
                 self.aspect(),
                 self.near_plane(),
             ),
+
             Projection::Orthographic => {
                 let half_height = self.half_height_at(self.viewpoint.distance);
                 let near = self.near_plane();
@@ -533,6 +537,7 @@ impl View {
                 Projection::Perspective => {
                     (corner.x.abs() / tan_x).max(corner.y.abs() / tan_y) * FIT_MARGIN + corner.z
                 }
+
                 Projection::Orthographic => {
                     (corner.x.abs() / tan_x).max(corner.y.abs() / tan_y) * FIT_MARGIN
                 }
@@ -684,6 +689,7 @@ impl Camera {
         } else {
             1.0
         };
+
         if self.transition_scale == 0.0
             && let Some(transition) = self.transition.take()
         {
@@ -736,6 +742,7 @@ impl Camera {
             self.jump_to(to);
             return;
         }
+
         self.transition = Some(Transition {
             from: self.viewpoint,
             to,
@@ -879,6 +886,7 @@ mod tests {
             Vector3::new(1.0, -1.0, 0.0),
         )
         .unwrap();
+
         for plane in [Plane::XY, Plane::XZ, Plane::YZ, tilted] {
             let viewpoint = Viewpoint::facing(&plane, plane.origin(), 50.0);
 
@@ -1094,6 +1102,7 @@ mod tests {
 
             assert!((0.0..=WIDTH).contains(&pixel.x) && (0.0..=HEIGHT).contains(&pixel.y));
         }
+
         assert_close(fitted.viewpoint().target, bounds.center(), 1e-12);
     }
 
@@ -1481,6 +1490,7 @@ mod tests {
         assert!((clip(at_near).z - 1.0).abs() < 1e-9);
         assert!(clip(at_far).z.abs() < 1e-9);
         assert!(view.near_plane() < 0.0);
+
         for corner in bounds.corners() {
             let depth = view.view_depth(corner);
 

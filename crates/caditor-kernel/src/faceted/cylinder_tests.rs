@@ -34,6 +34,7 @@ pub(super) fn lathe(profile: &[(f64, f64)], sides: usize) -> TriangleMesh {
 
             positions.push(Point3::new(radius * cos, radius * sin, *height));
         }
+
         rings.push((start..start + sides).collect());
     }
 
@@ -41,6 +42,7 @@ pub(super) fn lathe(profile: &[(f64, f64)], sides: usize) -> TriangleMesh {
 
     for (index, low) in rings.iter().enumerate() {
         let high = &rings[(index + 1) % rings.len()];
+
         for side in 0..sides {
             let next = (side + 1) % sides;
             let (a, b, c, d) = (low[side], low[next], high[next], high[side]);
@@ -48,6 +50,7 @@ pub(super) fn lathe(profile: &[(f64, f64)], sides: usize) -> TriangleMesh {
             if a != b {
                 triangles.push([a, b, c]);
             }
+
             if c != d {
                 triangles.push([a, c, d]);
             }
@@ -78,6 +81,7 @@ fn extruded(outline: &[Point2], height: f64) -> TriangleMesh {
         triangles.push([0, index + 1, index]);
         triangles.push([count, count + index, count + index + 1]);
     }
+
     for index in 0..count {
         let next = (index + 1) % count;
 
@@ -99,6 +103,7 @@ fn plate_with_hole(side: f64, thickness: f64, radius: f64, sides: usize) -> Tria
 
             positions.push(Point3::new(radius * cos, radius * sin, height));
         }
+
         for side_index in 0..sides {
             let (sin, cos) = around(sides, side_index);
 

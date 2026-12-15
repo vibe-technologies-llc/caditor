@@ -166,6 +166,7 @@ pub fn selected_bodies(
                 also: bodies.collect(),
             })
         }
+
         Err(BodyChoiceError::Nothing { instruction }) => {
             match body_selection::standing_bodies(model, drawn) {
                 Standing::Only(only) => chosen_body(model, &Selection::default(), &[only], NO_BODY)
@@ -174,6 +175,7 @@ pub fn selected_bodies(
                 Standing::None => Err(BodyChoiceError::NoBodyShown),
             }
         }
+
         Err(error) => Err(error),
     }
 }
@@ -194,6 +196,7 @@ pub fn chosen_or_only_body(
                 Standing::None => Err(BodyChoiceError::NoBodyShown),
             }
         }
+
         chosen => chosen,
     }
 }
@@ -341,6 +344,7 @@ pub fn added_bodies(
             bodies.push(checked_body(model, feature, body)?);
         }
     }
+
     if bodies.len() == movement.bodies().count() {
         return Err(MoveError::AlreadyBodies);
     }
@@ -403,6 +407,7 @@ pub fn edit(document: &Document, feature: FeatureId, movement: Move) -> Option<T
                     .map(|axis| (move_panel::turn_caption(axis), axis.of(&movement.turn))),
             );
         }
+
         TurnCentre::Axis(turn) => {
             owned.push((move_panel::ANGLE.to_owned(), &turn.angle));
         }

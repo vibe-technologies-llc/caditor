@@ -110,6 +110,7 @@ impl Document {
 
             let id = match self.parameter_named(name) {
                 Some(existing) => existing.id(),
+
                 None => {
                     let id = ParameterId::from_raw(next_new);
 
@@ -156,6 +157,7 @@ impl Document {
                         );
                         continue;
                     }
+
                     candidates.push(Candidate {
                         row: index,
                         id,
@@ -163,6 +165,7 @@ impl Document {
                         expression,
                     });
                 }
+
                 Err(error) => set_refused(&mut outcomes, index, ImportRefusal::Unreadable(error)),
             }
         }
@@ -198,6 +201,7 @@ impl Document {
                     .parameters()
                     .into_iter()
                     .find(|used| refused_ids.contains(used) && new_ids.contains(used));
+
                 if let Some(missing) = missing {
                     set_refused(
                         &mut outcomes,
@@ -218,10 +222,12 @@ impl Document {
             {
                 graph.set(candidate.id, &candidate.expression);
             }
+
             for candidate in &candidates {
                 if is_refused(&outcomes, candidate.row) {
                     continue;
                 }
+
                 if let Some(path) = graph.cycle(candidate.id, &candidate.expression) {
                     let path = path
                         .into_iter()
@@ -233,6 +239,7 @@ impl Document {
                     refused_now = true;
                 }
             }
+
             if refused_now {
                 continue;
             }
@@ -248,6 +255,7 @@ impl Document {
                 if is_refused(&outcomes, candidate.row) {
                     continue;
                 }
+
                 if let Some(Err(error)) = values.get(candidate.id) {
                     set_refused(
                         &mut outcomes,
@@ -257,9 +265,11 @@ impl Document {
                     refused_now = true;
                 }
             }
+
             if refused_now {
                 continue;
             }
+
             for candidate in &candidates {
                 if is_refused(&outcomes, candidate.row) {
                     continue;
@@ -270,9 +280,11 @@ impl Document {
                     .is_some_and(|row| self.note_changes(candidate.id, &row.note));
                 let outcome = match &candidate.existing {
                     None => ImportOutcome::Added,
+
                     Some(existing) if *existing == candidate.expression && !note_changes => {
                         ImportOutcome::Unchanged
                     }
+
                     Some(existing) => ImportOutcome::Changed {
                         before: existing.to_text(&|id| self.parameter_name(id)),
                     },
@@ -335,6 +347,7 @@ impl Document {
             edits.push(Edit::InsertParameter { index, parameter });
             index += 1;
         }
+
         for candidate in accepted {
             if candidate.existing.as_ref() != Some(&candidate.expression) {
                 edits.push(Edit::SetParameterExpression {
@@ -342,6 +355,7 @@ impl Document {
                     expression: candidate.expression.clone(),
                 });
             }
+
             if let Some(row) = rows.get(candidate.row)
                 && candidate.existing.is_some()
                 && self.note_changes(candidate.id, &row.note)

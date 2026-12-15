@@ -22,6 +22,7 @@ impl Segment {
     pub fn sampled(&self, steps: usize) -> Vec<Point2> {
         match self {
             Self::Line(start, end) => vec![*start, *end],
+
             Self::Bezier(points) => {
                 let steps = steps.max(1);
                 (0..=steps)
@@ -34,6 +35,7 @@ impl Segment {
     pub fn profile_curve(&self, entity: u64) -> ProfileCurve {
         match self {
             Self::Line(start, end) => ProfileCurve::line(entity, *start, *end),
+
             Self::Bezier(points) => {
                 let count = points.len();
                 let knots = [vec![0.0; count], vec![1.0; count]].concat();
@@ -71,10 +73,12 @@ pub fn merged(segments: &[Segment]) -> Result<Option<Vec<Segment>>, Interrupted>
         let Some(anchor) = region.anchor() else {
             return Ok(None);
         };
+
         if winding(segments, anchor) != 0 {
             filled.push(region.key());
         }
     }
+
     if filled.is_empty() {
         return Ok(None);
     }
@@ -104,6 +108,7 @@ fn trace_loop(pieces: &[Piece], segments: &[Segment], outline: &mut Vec<Segment>
         let segment = segments.get(usize::try_from(piece.entity()).ok()?)?;
         let traced = match segment {
             Segment::Line(..) => Segment::Line(*start, *end),
+
             Segment::Bezier(points) => {
                 let range = piece.range();
                 let mut part = restricted(points, range.start(), range.end());
@@ -111,15 +116,18 @@ fn trace_loop(pieces: &[Piece], segments: &[Segment], outline: &mut Vec<Segment>
                 if piece.is_reversed() {
                     part.reverse();
                 }
+
                 if let Some(first) = part.first_mut() {
                     *first = *start;
                 }
+
                 if let Some(last) = part.last_mut() {
                     *last = *end;
                 }
                 Segment::Bezier(part)
             }
         };
+
         if traced.is_drawn() {
             outline.push(traced);
         }
@@ -132,6 +140,7 @@ fn winding(segments: &[Segment], point: Point2) -> i32 {
 
     for segment in segments {
         let polyline = segment.sampled(SAMPLES_PER_CURVE);
+
         for (from, to) in polyline.iter().zip(polyline.iter().skip(1)) {
             let side = (*to - *from).perp_dot(point - *from);
             if from.y <= point.y && to.y > point.y && side > 0.0 {
@@ -163,6 +172,7 @@ fn split(points: &[Point2], parameter: f64) -> (Vec<Point2>, Vec<Point2>) {
             .map(|(a, b)| a.lerp(*b, parameter))
             .collect();
     }
+
     right.reverse();
     (left, right)
 }

@@ -153,9 +153,11 @@ fn form_value_row(
 ) {
     let (caption, expression, dimension, rule) = match blend.chamfer_form() {
         ChamferForm::Equal => return,
+
         ChamferForm::TwoDistances { second } => {
             (SECOND_DISTANCE, second, Dimension::LENGTH, Rule::AboveZero)
         }
+
         ChamferForm::DistanceAngle { angle } => {
             (CHAMFER_ANGLE, angle, Dimension::ANGLE, Rule::ChamferAngle)
         }
@@ -190,6 +192,7 @@ fn flip_row(
     if blend.chamfer_form().is_equal() {
         return;
     }
+
     if let Some(flipped) = feature_fields::reverse_row(ui, FLIP, blend.flipped) {
         actions.push(feature_fields::applied(
             &feature.name,
@@ -273,9 +276,11 @@ fn group_row(
                 .as_deref()
                 .unwrap_or("the body"),
         ),
+
         GroupResolution::Face(Resolution::One(face)) => {
             all_of(&bodies::describe_face_id(document, input, *face))
         }
+
         GroupResolution::Face(Resolution::Pieces(pieces)) => {
             match pieces
                 .first()
@@ -289,6 +294,7 @@ fn group_row(
                 None => FACE_GONE.to_owned(),
             }
         }
+
         GroupResolution::Face(Resolution::Tied(candidates)) => format!(
             "All edges of a face that now matches {} separate faces; leave it out and choose it \
              again",
@@ -374,6 +380,7 @@ fn edges_row(ui: &mut Ui, row: &EdgesRow<'_>, cache: &mut RowCache, actions: &mu
 
     ui.vertical(|ui| {
         ui.label(&listed.summary);
+
         for (index, text) in listed.rows.iter().enumerate() {
             let text = widgets::muted(text, ui);
             let hover = if index < blend.edges.len() {
@@ -387,10 +394,12 @@ fn edges_row(ui: &mut Ui, row: &EdgesRow<'_>, cache: &mut RowCache, actions: &mu
             if row.hovered && opened {
                 previewed = edge_pickables(model, id, blend, index);
             }
+
             if row.removed {
                 actions.push(leave_out(model, feature, blend, index));
             }
         }
+
         rule_row(ui, model, feature, blend, actions);
 
         let chosen = feature_fields::list_in_view(
@@ -409,13 +418,16 @@ fn edges_row(ui: &mut Ui, row: &EdgesRow<'_>, cache: &mut RowCache, actions: &mu
                 actions.extend(warning.map(Action::Inform));
                 actions.push(Action::Editing(EditingCommand::OpenSolid(id)));
             }
+
             Some(ListChoosing::Stop) => actions.push(Action::Editing(EditingCommand::CloseSolid)),
             None => {}
         }
     });
+
     if !previewed.is_empty() {
         cache.preview(previewed);
     }
+
     ui.end_row();
 }
 
@@ -455,6 +467,7 @@ fn rule_row(
 ) {
     let id = Id::unique(("blend-rules", feature.id()));
     let chosen = feature_fields::combo(ui, id, ADD_BY_RULE, || rule_choices(model, feature, blend));
+
     if let Some(rule) = chosen {
         actions.push(feature_fields::applied(
             &feature.name,
@@ -495,10 +508,12 @@ pub fn show(ui: &mut Ui, row: &EdgesRow<'_>, cache: &mut RowCache, actions: &mut
 
     widgets::properties(ui, ("blend-properties", id), |ui| {
         kind_row(ui, model, feature, blend, actions);
+
         match blend.kind {
             BlendKind::Fillet => sizing_row(ui, model, feature, blend, actions),
             BlendKind::Chamfer => form_row(ui, model, feature, blend, actions),
         }
+
         edges_row(ui, row, cache, actions);
         size_row(ui, model, id, blend, actions);
         form_value_row(ui, model, id, blend, actions);
@@ -510,6 +525,7 @@ pub fn show(ui: &mut Ui, row: &EdgesRow<'_>, cache: &mut RowCache, actions: &mut
 pub fn describe_sizing(sizing: FilletSizing) -> &'static str {
     match sizing {
         FilletSizing::Radius => "Size the fillet by the radius of its arc",
+
         FilletSizing::ChordLength => {
             "Size the fillet by the straight distance between the two lines where it meets the faces"
         }

@@ -63,6 +63,7 @@ pub fn show(
             tree_row::slot(ui, |ui| {
                 let toggle = visibility::toggle_principal_group(document, view);
                 let hover = if shown { HIDE } else { SHOW };
+
                 if eye(ui, shown, hover, toggle.label()) {
                     actions.push(Action::Apply(toggle));
                 }
@@ -74,10 +75,13 @@ pub fn show(
     if name.has_focus() {
         tree_row::focus_outline(ui, row.rect);
     }
+
     row_menu(&name, model, actions);
+
     if toggled || name.clicked() {
         collapsing.toggle(ui);
     }
+
     collapsing.show_body_unindented(ui, |ui| {
         for geometry in PrincipalGeometry::ALL {
             item(ui, model, selection, state, actions, geometry);
@@ -139,14 +143,18 @@ fn item(
     if name.has_focus() {
         tree_row::focus_outline(ui, row.rect);
     }
+
     row_menu(&name, model, actions);
+
     if ui.rect_contains_pointer(row.rect) && choosable {
         state.hovered_in_tree = Some(pickable);
     }
+
     if (name.clicked() || name.gained_focus()) && choosable {
         state.selected = None;
         state.chosen_in_tree = Some(pickable);
     }
+
     if row.trailing {
         actions.push(Action::Apply(toggle));
     }
@@ -168,6 +176,7 @@ fn row_menu(name: &Response, model: &Model, actions: &mut Vec<Action>) {
     name.context_menu(|ui| {
         widgets::fitted_menu(ui, |ui| {
             let restore = visibility::principal_only_when_needed(model.document());
+
             if feature_tree::menu_entry(ui, icons::PRINCIPAL_GROUP, ONLY_WHEN_NEEDED, &restore)
                 && let Ok(transaction) = restore
             {

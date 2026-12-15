@@ -95,6 +95,7 @@ impl Installation {
                 command.arg(file);
                 command
             }
+
             #[cfg(unix)]
             Launch::Flatpak { flatpak, app } => {
                 let mut command = Command::new(flatpak);
@@ -232,6 +233,7 @@ fn remove_old_files(folder: &Path, now: SystemTime) {
     let Ok(entries) = fs::read_dir(folder) else {
         return;
     };
+
     for entry in entries.flatten() {
         let old = entry
             .metadata()
@@ -240,6 +242,7 @@ fn remove_old_files(folder: &Path, now: SystemTime) {
             .and_then(|metadata| metadata.modified().ok())
             .and_then(|modified| now.duration_since(modified).ok())
             .is_some_and(|age| age > KEPT_FOR);
+
         if old && let Err(error) = fs::remove_file(entry.path()) {
             log::debug!("could not remove an old file for the slicer: {error}");
         }
@@ -416,6 +419,7 @@ mod tests {
         let path = dir.join(name);
 
         fs::write(&path, b"").unwrap();
+
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

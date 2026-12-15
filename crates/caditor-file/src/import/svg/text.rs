@@ -28,9 +28,11 @@ pub(super) fn decoded(bytes: &[u8]) -> (Cow<'_, str>, bool) {
     if let Some(rest) = bytes.strip_prefix(UTF8_BOM) {
         return (String::from_utf8_lossy(rest), false);
     }
+
     if let Some(rest) = bytes.strip_prefix(UTF16_LE_BOM) {
         return (utf16(rest, u16::from_le_bytes).into(), false);
     }
+
     if let Some(rest) = bytes.strip_prefix(UTF16_BE_BOM) {
         return (utf16(rest, u16::from_be_bytes).into(), false);
     }

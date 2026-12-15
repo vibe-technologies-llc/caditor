@@ -42,6 +42,7 @@ pub(crate) fn read_whole(mut reader: PipeReader, patience: Duration) -> Result<V
         };
 
         list.extend(chunk.get(..count).unwrap_or_default());
+
         if list.len() > MOST_BYTES {
             return Err(ReadError::TooLong);
         }

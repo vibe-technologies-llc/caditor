@@ -177,12 +177,14 @@ fn branches_ending_on_a_flank_edge_never_step_back() {
             .including(Point2::new(flank.u_domain().end(), 1.0));
         let flank_patch = SurfacePatch::new(face.surface(), domain).unwrap();
         let found = intersect_surfaces(&flank_patch, &plane_patch).unwrap();
+
         for branch in found.branches() {
             let Curve::Intersection(curve) = &branch.curve else {
                 continue;
             };
 
             branches += 1;
+
             for pair in curve.nodes().windows(2) {
                 let chord = pair[1].point - pair[0].point;
 
@@ -272,6 +274,7 @@ fn points_in_a_threaded_body_classify_as_its_mesh_does() {
 
     for step in 0..40 {
         let along = 0.5 + 0.2 * step as f64;
+
         for side in [
             spec.frame.y_axis(),
             -spec.frame.y_axis(),

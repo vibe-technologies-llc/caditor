@@ -243,6 +243,7 @@ fn a_linear_pattern_gives_every_copy_of_a_filleted_peg_its_fillets() {
     assert_close(exact_volume(&evaluation, peg.plate), PLATE + 3.0 * one);
 
     let solid = evaluation.body(peg.plate).unwrap();
+
     for blend in [peg.rim, peg.foot] {
         assert_eq!(
             blended_copies(solid, pattern, blend),
@@ -291,6 +292,7 @@ fn raising_the_count_gives_the_new_copies_their_fillets_too() {
     assert_close(exact_volume(&evaluation, peg.plate), PLATE + 4.0 * one);
 
     let solid = evaluation.body(peg.plate).unwrap();
+
     for blend in [peg.rim, peg.foot] {
         assert_eq!(
             blended_copies(solid, pattern, blend),
@@ -341,6 +343,7 @@ fn a_mirror_of_features_reflects_the_fillets_of_its_peg() {
     assert_close(exact_volume(&evaluation, peg.plate), PLATE + 2.0 * one);
 
     let solid = evaluation.body(peg.plate).unwrap();
+
     for blend in [peg.rim, peg.foot] {
         assert_eq!(
             blended_copies(solid, mirror, blend),
@@ -490,6 +493,7 @@ fn a_fillet_on_the_faces_of_an_earlier_repeated_fillet_follows_them_onto_the_cop
     );
 
     let solid = evaluation.body(plate).unwrap();
+
     for blend in [corners, rim] {
         assert_eq!(
             blended_copies(solid, pattern, blend),
@@ -582,6 +586,7 @@ fn a_blend_on_a_corner_face_of_an_earlier_repeated_chamfer_follows_it_onto_the_c
     );
 
     let solid = evaluation.body(plate).unwrap();
+
     for repeated in [bevel, round] {
         assert_eq!(
             blended_copies(solid, pattern, repeated),

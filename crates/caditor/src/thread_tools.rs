@@ -88,6 +88,7 @@ pub fn start(
             bodies::shown(model.evaluation(), body).ok_or(ThreadToolError::NoShape)?;
             Ok(ThreadStart::ChooseFace)
         }
+
         Standing::Several => Err(ThreadToolError::ChooseFaceOfSeveral),
         Standing::None => Err(ThreadToolError::NoBodyShown),
     }

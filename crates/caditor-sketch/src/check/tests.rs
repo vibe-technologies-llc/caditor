@@ -19,13 +19,16 @@ fn applied(sketch: &Sketch, fix: &Fix) -> Sketch {
                 .iter()
                 .any(|id| fix.remove.contains(id))
         });
+
         if touches {
             fixed.remove_constraint(constraint).unwrap();
         }
     }
+
     for entity in &fix.remove {
         fixed.remove_unused_entity(*entity).unwrap();
     }
+
     for constraint in &fix.add {
         fixed.add_constraint(constraint.clone()).unwrap();
     }

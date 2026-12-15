@@ -122,10 +122,12 @@ impl Backdrop {
                     log::error!("preparing the environment picture panicked");
                     Err(BackdropFailure::Crashed)
                 });
+
             if sender.send((reading, result)).is_ok() {
                 wake();
             }
         };
+
         if let Err(error) = thread::Builder::new()
             .name("environment".to_owned())
             .spawn(work)
@@ -147,8 +149,10 @@ impl Backdrop {
             if !current {
                 continue;
             }
+
             self.status = match result {
                 Ok(environment) => Status::Ready(path, environment),
+
                 Err(failure) => {
                     let failure = Arc::new(failure);
 

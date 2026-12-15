@@ -103,6 +103,7 @@ fn a_spacing_naming_a_parameter_still_moves_every_kept_copy() {
 
     let wider = solve_with(&sketch, 12.5).geometry;
     let home = wider.point(point).unwrap();
+
     for (copy, steps) in copies.iter().zip([3.0, 4.0]) {
         assert_near(
             wider.point(*copy).unwrap(),

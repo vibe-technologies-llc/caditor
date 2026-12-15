@@ -71,9 +71,11 @@ pub fn aligned_checkbox(
         SectionExtent::Half(_) => {
             Some("A half section cannot also be aligned; untick Half section first")
         }
+
         SectionExtent::Stepped(_) => {
             Some("A stepped section cannot also be aligned; untick Stepped first")
         }
+
         SectionExtent::Full | SectionExtent::Aligned(_) => None,
     };
 
@@ -301,9 +303,11 @@ pub fn remedy(error: &DrawingViewError) -> Option<String> {
         DrawingViewError::ArmAngle(_) | DrawingViewError::ArmAngleOutOfRange => Some(format!(
             "{error}; correct its {ARM_ANGLE} or the parameters it uses"
         )),
+
         DrawingViewError::ArmTurned(_) => {
             Some(format!("{error}; move its axis or change its {ARM_ANGLE}"))
         }
+
         _ => None,
     }
 }

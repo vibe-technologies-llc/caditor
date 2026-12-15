@@ -126,6 +126,7 @@ fn wait_until(harness: &mut Harness, what: &str, mut arrived: impl FnMut(&Harnes
         harness.settle();
         thread::sleep(Duration::from_millis(5));
     }
+
     harness.frame();
     harness.settle();
 }
@@ -236,6 +237,7 @@ fn api_assistant_calls_live_mcp_tools_updates_model_and_lands_in_undo_history() 
         if now == shown {
             break;
         }
+
         shown = now;
     }
 
@@ -316,11 +318,13 @@ fn every_caditor_mcp_tool_schema_normalizes_cleanly_for_gemini() {
                 if map.contains_key("additionalProperties") {
                     return true;
                 }
+
                 if let Some(Value::Array(_)) = map.get("type") {
                     return true;
                 }
                 map.values().any(has_disallowed)
             }
+
             Value::Array(items) => items.iter().any(has_disallowed),
             _ => false,
         }

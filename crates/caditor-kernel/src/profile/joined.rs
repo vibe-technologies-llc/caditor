@@ -43,10 +43,12 @@ fn joined_loop(pieces: Vec<Piece>, joints: &[Point2], tolerance: f64) -> Vec<Pie
 
     if let Some(longer) = across_the_start {
         kept.pop();
+
         if let Some(first) = kept.first_mut() {
             *first = longer;
         }
     }
+
     if let [only] = kept.as_mut_slice() {
         whole_turn(only);
     }
@@ -94,6 +96,7 @@ fn continued(first: &Piece, second: &Piece, joints: &[Point2], tolerance: f64) -
 
             (Curve2::from(line), Interval::new(0.0, from.distance(to))?)
         }
+
         (carrier, other) if carrier == other => {
             if !runs_on(carrier, before.range, after.range) {
                 return None;
@@ -106,6 +109,7 @@ fn continued(first: &Piece, second: &Piece, joints: &[Point2], tolerance: f64) -
                 )?,
             )
         }
+
         _ => return None,
     };
 
@@ -135,6 +139,7 @@ fn whole_turn(piece: &mut Piece) {
     if piece.range.length() < period - PARAMETER_SLACK {
         return;
     }
+
     piece.id = PieceId::new(piece.entity(), PieceBound::Start, PieceBound::End);
     piece.range = Interval::FULL_TURN;
 }

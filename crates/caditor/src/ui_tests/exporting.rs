@@ -38,6 +38,7 @@ fn a_3mf_export_waits_for_the_renderer_to_be_free_and_keeps_its_picture() {
     harness.click("3MF");
     harness.answer_dialog(Some(dir.path().join("plate")));
     harness.click("Export…");
+
     for _ in 0..10 {
         harness.frame();
     }
@@ -603,9 +604,11 @@ fn chosen_sketches_nest_on_one_sheet_with_their_dimensions_and_names() {
         .iter()
         .flat_map(|curve| match curve {
             caditor_file::DrawingCurve::Line { start, end } => vec![*start, *end],
+
             caditor_file::DrawingCurve::Circle { center, radius } => {
                 vec![*center - Vector2::splat(*radius)]
             }
+
             _ => Vec::new(),
         })
         .fold(Point2::splat(f64::INFINITY), Point2::min);

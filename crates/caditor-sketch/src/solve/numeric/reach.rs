@@ -62,6 +62,7 @@ fn multipliers(jacobian: &DMatrix<f64>, pull: &DVector<f64>) -> Option<DVector<f
     if height == 0 {
         return Some(DVector::zeros(0));
     }
+
     tally::add(height * width * height.min(width));
 
     let transposed = SVD::try_new(
@@ -183,6 +184,7 @@ impl Solver<'_> {
             let gained = gap.sqrt() - closer.sqrt();
 
             gap = closer;
+
             if gained <= tolerance {
                 break;
             }
@@ -241,6 +243,7 @@ impl Solver<'_> {
                     *slot += along;
                 }
             }
+
             bent.set_column(index, &curvature);
         }
 
@@ -283,14 +286,18 @@ impl Solver<'_> {
 
         for _ in 0..LINE_SEARCH_STEPS {
             self.place(part.component, &start, step, fraction, values);
+
             if self.gauss_newton(part, values)? == Ending::Converged {
                 let closer = miss(aims, values);
+
                 if closer < gap {
                     return Ok(Some(closer));
                 }
             }
+
             fraction *= 0.5;
         }
+
         self.restore(part.component, &start, values);
         Ok(None)
     }

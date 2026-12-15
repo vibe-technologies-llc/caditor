@@ -226,6 +226,7 @@ pub fn base64_encode(bytes: &[u8]) -> String {
 
         out.push(index(18));
         out.push(index(12));
+
         if chunk.len() > 1 {
             out.push(index(6));
         } else {
@@ -265,6 +266,7 @@ pub fn validate_endpoint(url: &str) -> bool {
     if trimmed.contains(char::is_whitespace) {
         return false;
     }
+
     if let Some(rest) = trimmed.strip_prefix("https://") {
         let host = rest.split('/').next().unwrap_or_default();
 

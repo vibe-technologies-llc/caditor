@@ -136,6 +136,7 @@ impl BezierPatch {
         };
 
         *tests = left;
+
         if self.hull.apart(&other.hull, margin) {
             return true;
         }
@@ -211,6 +212,7 @@ impl BezierPatch {
                         [[a, b, c, d], [e, f, g, h]] => {
                             [0.5 * (a + e), 0.5 * (b + f), 0.5 * (c + g), 0.5 * (d + h)]
                         }
+
                         _ => [0.0; 4],
                     })
                     .collect();

@@ -325,6 +325,7 @@ fn pieces_remember_the_curve_they_were_split_from_until_removed() {
     for id in sketch.constraints_using(inner) {
         sketch.remove_constraint(id).unwrap();
     }
+
     sketch.remove_unused_entity(inner).unwrap();
 
     assert_eq!(family, [line, inner, piece].into());

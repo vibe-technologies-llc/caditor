@@ -60,19 +60,24 @@ pub fn remedy(error: &DrawingViewError) -> Option<String> {
     let remedy = match error {
         DrawingViewError::AuxiliaryBodyMissing => "undo its deletion, or delete this view",
         DrawingViewError::AuxiliaryBodyNotBuilt { .. } => "correct that body first",
+
         DrawingViewError::AuxiliaryFaceLost { .. } => {
             "undo the change that removed it, or delete this view and add one of another face"
         }
+
         DrawingViewError::AuxiliaryFaceAmbiguous { .. }
         | DrawingViewError::AuxiliaryFaceNotFlat { .. } => {
             "delete this view and add it again from the face you mean"
         }
+
         DrawingViewError::AuxiliaryFaceFacesParent { .. } => {
             "delete this view and add it again from the face as it stands now"
         }
+
         DrawingViewError::PartialFaceNotDrawn => {
             "draw that body in this drawing, or untick Partial"
         }
+
         _ => return None,
     };
     Some(format!("{error}; {remedy}"))
@@ -86,6 +91,7 @@ fn whereabouts(auxiliary: &AuxiliaryView, plan: &SheetPlan) -> Option<String> {
         Some(projected) if projected.aligned => {
             format!("It stands in projection from the {parent} view.")
         }
+
         Some(_) => format!(
             "It is moved off its line with the {parent} view, so it is lettered {} with an \
              arrow on that view.",
@@ -140,6 +146,7 @@ fn auxiliary_row(
         }
 
         let delete = format!("Delete auxiliary view {letter}");
+
         if widgets::icon_button(ui, icons::DELETE, &delete).clicked() {
             change(
                 model,
@@ -168,9 +175,11 @@ fn auxiliary_row(
         Some(text) if unmarked => {
             widgets::callout(ui, Tone::Warning, |ui| ui.label(text));
         }
+
         Some(text) => {
             ui.label(widgets::muted(text, ui));
         }
+
         None => {}
     }
 }
@@ -185,12 +194,15 @@ pub fn rows(
 ) {
     ui.add_space(SPACE_S);
     ui.label(widgets::section_title(AUXILIARY_VIEWS));
+
     if drawing.auxiliaries.is_empty() {
         ui.label(widgets::muted(NO_AUXILIARIES, ui));
     }
+
     for auxiliary in &drawing.auxiliaries {
         auxiliary_row(ui, model, drawing, plan, auxiliary, actions);
     }
+
     ui.add_space(SPACE_S);
 
     let room = drawing.unused_letter().is_some();

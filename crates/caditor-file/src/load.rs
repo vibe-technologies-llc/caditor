@@ -155,9 +155,11 @@ pub(crate) fn describe_unreadable_record(place: &str, item: &Unreadable<'_>) -> 
             ),
             None => format!("The feature “{name}” is damaged and was left out."),
         },
+
         (Some("parameter"), Some(name)) => {
             format!("The parameter “{name}” is damaged and was left out.")
         }
+
         (Some(kind), _) if !RECORD_KINDS.contains(&kind) => format!(
             "{place} holds something this version of caditor does not know ({kind}), so it \
              was left out. It may come from a newer version."
@@ -228,9 +230,11 @@ impl Parts {
             Record::Views(views) => self.views = Some(views),
             Record::NamedValues(named) => self.named_values = Some(named),
             Record::SelectionSets(sets) => self.selection_sets = Some(sets),
+
             Record::Configurations(configurations) => {
                 self.configurations = Some(configurations);
             }
+
             Record::Drawings(drawings) => self.drawings = Some(drawings),
         }
     }
@@ -259,6 +263,7 @@ impl TakenNames {
             let candidate = format!("{base}{separator}{suffix}");
 
             *suffix = suffix.saturating_add(1);
+
             if !self.names.contains(&candidate) {
                 self.names.insert(candidate.clone());
                 return candidate;
@@ -387,6 +392,7 @@ pub(crate) fn assemble(parts: Parts, issues: &mut Vec<String>) -> Document {
             Ok(expression) => {
                 expressions.push((parameter.id(), parameter.name.clone(), expression))
             }
+
             Err(_) => issues.push(format!(
                 "The value of “{}” could not be read, so it was set to 0. Enter its value again.",
                 parameter.name
@@ -433,6 +439,7 @@ pub(crate) fn assemble(parts: Parts, issues: &mut Vec<String>) -> Document {
             stand_in.name
         ));
     }
+
     inserted.extend(stood_in);
 
     let expressions = without_cycles(&document, expressions, issues);
@@ -515,6 +522,7 @@ fn restore_model_properties(
     let edit = Edit::SetModelProperties {
         properties: Box::new(properties),
     };
+
     if document
         .apply(Transaction::single("Model properties", edit))
         .is_err()
@@ -535,6 +543,7 @@ fn restore_saved_views(
     let edit = Edit::SetSavedViews {
         views: Box::new(views),
     };
+
     if document
         .apply(Transaction::single("Saved views", edit))
         .is_err()
@@ -581,11 +590,13 @@ fn restore_named_values(
                     value: label.chars().take(MAX_VALUE_LABEL_CHARS).collect(),
                 }
             }
+
             dimension @ ParameterOwner::Dimension { .. } => dimension,
         };
 
         owners.push((id, name, owner));
     }
+
     apply_each(
         document,
         &owners,
@@ -614,6 +625,7 @@ fn restore_document_sets(
     let edit = Edit::SetSelectionSets {
         sets: Box::new(sets),
     };
+
     if document
         .apply(Transaction::single("Selection sets", edit))
         .is_err()
@@ -636,6 +648,7 @@ fn restore_document_drawings(
     let edit = Edit::SetDrawings {
         drawings: Box::new(drawings),
     };
+
     if document
         .apply(Transaction::single("Drawings", edit))
         .is_err()
@@ -656,6 +669,7 @@ fn restore_document_configurations(
     let edit = Edit::SetConfigurations {
         configurations: Box::new(configurations),
     };
+
     if document
         .apply(Transaction::single("Configurations", edit))
         .is_err()
@@ -674,6 +688,7 @@ fn restore_suppressed(document: &mut Document, suppressed: &[u64], issues: &mut 
         .map(|raw| FeatureId::from_raw(*raw))
         .collect();
     let transaction = document.suppression(&ids, true, "Suppress");
+
     if document.apply(transaction).is_err() {
         issues.push(
             "Which features were suppressed could not be restored, so they are all computed."
@@ -687,6 +702,7 @@ fn restore_rollback_bar(document: &mut Document, before: Option<u64>, issues: &m
         return;
     };
     let transaction = document.roll_to(RollbackBar::Before(before), "Roll back");
+
     if document.apply(transaction).is_err() {
         issues.push(
             "The rollback bar stood above a feature that could not be restored, so it is at the \
@@ -716,6 +732,7 @@ fn with_unique_names(features: Vec<Feature>, issues: &mut Vec<String>) -> Vec<Ar
         if !trimmed.is_empty() && trimmed.len() != feature.name.len() {
             feature.name = trimmed.to_owned();
         }
+
         if names.contains(&feature.name) {
             let renamed = names.numbered(&feature.name, " ");
 
@@ -727,6 +744,7 @@ fn with_unique_names(features: Vec<Feature>, issues: &mut Vec<String>) -> Vec<Ar
         } else {
             names.take(&feature.name);
         }
+
         unique.push(Arc::new(feature));
     }
     unique
@@ -775,6 +793,7 @@ fn without_cycles(
                     path.join(" → ")
                 ));
             }
+
             None => {
                 graph.set(id, &expression);
                 acyclic.push((id, name, expression));
@@ -804,6 +823,7 @@ fn insert_alone(
             }
             retried.map(|_| ())
         }
+
         None => Err(error),
     };
     match inserted {
@@ -844,6 +864,7 @@ fn repaired_kind(feature: &Feature) -> Option<(FeatureKind, String)> {
                 ),
             ))
         }
+
         FeatureKind::Solid(SolidFeature::Revolve(revolve)) if matches!(revolve.axis, RevolveAxis::Sketch(line) if line != EntityId::VERTICAL_AXIS) =>
         {
             let turned = Revolve {
@@ -858,6 +879,7 @@ fn repaired_kind(feature: &Feature) -> Option<(FeatureKind, String)> {
                 ),
             ))
         }
+
         _ => None,
     }
 }
@@ -868,6 +890,7 @@ fn usable_note(note: &str, name: &str, issues: &mut Vec<String>) -> String {
     if note.chars().count() <= MAX_PARAMETER_NOTE_CHARS {
         return note.to_owned();
     }
+
     issues.push(format!(
         "The note on “{name}” was longer than {MAX_PARAMETER_NOTE_CHARS} characters, so its end was cut off."
     ));

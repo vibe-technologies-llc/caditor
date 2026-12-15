@@ -323,6 +323,7 @@ pub fn drawn_bodies(
             .collect();
         return drawn;
     }
+
     for body in &drawing.bodies {
         match solid_result(evaluation, *body) {
             Some(result) => drawn.results.push((*body, result)),

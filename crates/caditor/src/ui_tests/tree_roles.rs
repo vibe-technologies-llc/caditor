@@ -27,6 +27,7 @@ fn descends_from(harness: &Harness, node: NodeId, ancestor: NodeId) -> bool {
         if *parent == ancestor {
             return true;
         }
+
         current = *parent;
     }
     false
@@ -45,6 +46,7 @@ fn row_of(harness: &Harness, node: NodeId) -> Option<NodeId> {
         if is_row {
             return Some(*parent);
         }
+
         current = *parent;
     }
     None

@@ -149,9 +149,11 @@ fn resolved(base: &str, literal: &str) -> String {
     for part in literal.split('/') {
         match part {
             "" | "." => {}
+
             ".." => {
                 segments.pop();
             }
+
             name => segments.push(name),
         }
     }

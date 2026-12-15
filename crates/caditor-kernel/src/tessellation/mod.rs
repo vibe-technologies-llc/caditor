@@ -188,12 +188,14 @@ impl Mesh {
             if let Some(used) = used_vertices.get_mut(*corner as usize) {
                 *used = true;
             }
+
             if let Some(vertex) = self.vertices.get(*corner as usize)
                 && let Some(used) = used_positions.get_mut(vertex.position as usize)
             {
                 *used = true;
             }
         }
+
         for position in self.edges.iter().flat_map(|edge| &edge.positions) {
             if let Some(used) = used_positions.get_mut(*position as usize) {
                 *used = true;
@@ -212,9 +214,11 @@ impl Mesh {
                 ..vertex
             })
             .collect();
+
         for corner in self.triangles.iter_mut().flatten() {
             *corner = renumber(&vertex_map, *corner);
         }
+
         for position in self.edges.iter_mut().flat_map(|edge| &mut edge.positions) {
             *position = renumber(&position_map, *position);
         }
@@ -291,6 +295,7 @@ impl Tolerances {
             let finer =
                 SamplingTolerance::new(current.chord() * REFINEMENT, current.angle() * REFINEMENT)
                     .filter(|finer| *finer != current);
+
             if let Some(finer) = finer {
                 self.faces.insert(*face, finer);
                 refined = true;
@@ -338,6 +343,7 @@ pub(crate) fn tessellate_for_display(
                 threads,
             )
         }
+
         meshed => meshed,
     }
 }
@@ -490,6 +496,7 @@ impl<'a> Tessellator<'a> {
         let faces: Vec<FaceId> = self.solid.faces().map(|(id, _)| id).collect();
 
         self.find_poles(&faces)?;
+
         for (id, edge) in self.solid.edges() {
             interrupt::check()?;
 
@@ -525,6 +532,7 @@ impl<'a> Tessellator<'a> {
                 *slot = sampling;
                 *with = wanted;
             }
+
             self.orphans = true;
             redo.extend(
                 edge.coedges()
@@ -634,6 +642,7 @@ impl<'a> Tessellator<'a> {
 
             positions.push(position);
         }
+
         if self.mesh.positions.len() > self.limit {
             return Err(TessellationError::TooLarge);
         }
@@ -659,7 +668,9 @@ impl<'a> Tessellator<'a> {
                 interrupt::check()?;
                 ends.extend(face::overlapping_ends(self.solid, *face, &self.samplings)?);
             }
+
             pending.clear();
+
             for piece in ends {
                 if !self.bisect_end(piece)? {
                     continue;
@@ -676,9 +687,11 @@ impl<'a> Tessellator<'a> {
                         .filter_map(|coedge| self.solid.coedge_face(*coedge)),
                 );
             }
+
             if pending.is_empty() {
                 break;
             }
+
             checked.extend(pending.iter().copied());
         }
         Ok(self
@@ -719,6 +732,7 @@ impl<'a> Tessellator<'a> {
                         .filter_map(|coedge| self.solid.coedge_face(*coedge)),
                 );
             }
+
             if redone.is_empty() {
                 break;
             }
@@ -779,6 +793,7 @@ impl<'a> Tessellator<'a> {
         if self.mesh.positions.len() > self.limit {
             return Err(TessellationError::TooLarge);
         }
+
         sampling.parameters.insert(after, parameter);
         sampling.points.insert(after, point);
         sampling.positions.insert(after, position);
@@ -792,9 +807,11 @@ impl<'a> Tessellator<'a> {
             if self.triangles.remove(face).is_some() {
                 self.orphans = true;
             }
+
             self.kept.remove(face);
             self.reused.remove(face);
         }
+
         self.inner_pairs.retain(|_, owner| !faces.contains(owner));
         self.segments = self
             .solid
@@ -827,6 +844,7 @@ impl<'a> Tessellator<'a> {
         for (id, made) in faces.iter().zip(made) {
             match made {
                 Ok(made) => self.place(*id, made)?,
+
                 Err(
                     error @ (TessellationError::SelfIntersectingBoundary(_)
                     | TessellationError::DuplicateBoundaryPoint(_)
@@ -836,6 +854,7 @@ impl<'a> Tessellator<'a> {
                     crossed.faces.push(*id);
                     crossed.first.get_or_insert(error);
                 }
+
                 Err(error) => return Err(error),
             }
         }
@@ -920,6 +939,7 @@ impl<'a> Tessellator<'a> {
         for point in interior {
             self.mesh.push_position(point)?;
         }
+
         for vertex in vertices {
             let position = match vertex.position {
                 PatchPosition::Boundary(position) => position,
@@ -944,9 +964,11 @@ impl<'a> Tessellator<'a> {
             .ok_or(TessellationError::TooLarge)?;
 
         self.triangles.insert(id, triangles);
+
         if let Some(key) = key {
             self.kept.insert(id, (key, shape));
         }
+
         if reused {
             self.reused.insert(id);
         }
@@ -1003,6 +1025,7 @@ impl<'a> Tessellator<'a> {
                 .solid
                 .face_loop(*loop_id)
                 .ok_or(TessellationError::MissingEntity)?;
+
             for coedge in face_loop.coedges() {
                 edges.insert(
                     self.solid
@@ -1034,6 +1057,7 @@ impl<'a> Tessellator<'a> {
                 face: id,
                 triangles: start..mesh.triangles.len(),
             });
+
             if let Some((key, shape)) = self.kept.remove(&id) {
                 kept.push(KeptFace {
                     name: face.name(),
@@ -1043,6 +1067,7 @@ impl<'a> Tessellator<'a> {
                 });
             }
         }
+
         mesh.edges = self
             .solid
             .edges()

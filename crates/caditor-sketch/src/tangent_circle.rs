@@ -78,6 +78,7 @@ impl Touch {
             Self::Line { normal, offset, .. } => {
                 ((normal.dot(circle.center) - offset).abs() - circle.radius).abs()
             }
+
             Self::Circle { center, radius } => {
                 let apart = circle.center.distance(center);
                 (apart - (radius + circle.radius))
@@ -98,6 +99,7 @@ impl Touch {
                 through: through + normal * (sign * radius),
                 direction,
             }),
+
             Self::Circle {
                 center,
                 radius: own,
@@ -130,6 +132,7 @@ impl Sketch {
                 }
                 around_two(first, second, radius)
             }
+
             ([first, second, third], None) => around_three([*first, *second, *third]),
             _ => Vec::new(),
         };
@@ -173,12 +176,14 @@ impl Sketch {
         for curve in curves {
             edit(working.add_constraint(Constraint::Tangent(*curve, made)))?;
         }
+
         if let Some(radius) = radius {
             edit(working.add_constraint(Constraint::Radius {
                 entity: made,
                 value: radius.expression.clone(),
             }))?;
         }
+
         *self = working;
         Ok(made)
     }
@@ -206,6 +211,7 @@ impl Sketch {
             (3, Some(_)) => return Err(TangentError::RadiusWithThree),
             (count, _) => return Err(TangentError::CurveCount { count }),
         }
+
         for (index, curve) in curves.iter().enumerate() {
             if curves.iter().take(index).any(|earlier| earlier == curve) {
                 return Err(TangentError::Repeated {
@@ -262,6 +268,7 @@ fn around_two(first: &Touch, second: &Touch, radius: f64) -> Vec<TangentCircle> 
             ) else {
                 continue;
             };
+
             for center in centers(a, b, TOLERANCE * scale) {
                 add(
                     &mut found,
@@ -298,6 +305,7 @@ fn add(found: &mut Vec<TangentCircle>, circle: TangentCircle, touches: &[Touch])
         other.center.distance(circle.center) <= RESIDUAL * scale
             && (other.radius - circle.radius).abs() <= RESIDUAL * scale
     });
+
     if touching && new && circle.radius > TOLERANCE * scale {
         found.push(circle);
     }
@@ -312,6 +320,7 @@ fn around_three_signed(touches: &[Touch; 3], signs: [f64; 3]) -> Vec<TangentCirc
             Touch::Line { normal, offset, .. } => {
                 rows.push(([normal.x, normal.y, -sign], offset));
             }
+
             Touch::Circle { center, radius } => circles.push((
                 [-2.0 * center.x, -2.0 * center.y, -2.0 * sign * radius],
                 radius * radius - center.length_squared(),

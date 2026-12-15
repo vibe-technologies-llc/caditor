@@ -77,6 +77,7 @@ pub(crate) fn joined(
                 .map(|edge| EdgeRun::single(found, edge))
                 .ok_or(Unrun::Missing);
         }
+
         Followed::Resolved(Resolution::Pieces(pieces)) => pieces,
         Followed::Resolved(Resolution::Tied(_)) => return Err(Unrun::Tied),
         Followed::Resolved(Resolution::Missing) => return Err(Unrun::Missing),
@@ -98,6 +99,7 @@ impl<'a> SplitEdges<'a> {
 
         for (id, edge) in solid.edges() {
             let faces = edge_faces(solid, id);
+
             for vertex in [edge.start(), edge.end()] {
                 around
                     .entry(vertex)
@@ -179,9 +181,11 @@ impl<'a> SplitEdges<'a> {
                 Some(index) => {
                     wanted.remove(index);
                 }
+
                 None => open.push(vertex),
             }
         }
+
         if wanted.is_empty() || open.is_empty() || edge.is_closed() {
             return None;
         }
@@ -201,6 +205,7 @@ impl<'a> SplitEdges<'a> {
                 Walk::Unreached => lost |= self.reaches_any(along, shared, &strays, &wanted),
             }
         }
+
         widened.sort_unstable();
         widened.dedup();
         Some(if lost {
@@ -244,6 +249,7 @@ impl<'a> SplitEdges<'a> {
 
         for (_, id, candidate) in ahead {
             walked.push(id);
+
             if let Some(index) = self.reached(along, shared, candidate, wanted) {
                 wanted.remove(index);
                 return Walk::Reached(walked);
@@ -311,6 +317,7 @@ impl<'a> SplitEdges<'a> {
                 if *face == shared {
                     return Some(along.other);
                 }
+
                 if self.is_piece_side(along, *face) {
                     return Some(along.side);
                 }
@@ -413,12 +420,15 @@ impl Travel {
                 from,
                 ahead: (from - behind).try_normalize()?,
             }),
+
             Curve::Circle(circle) => {
                 Self::around(circle.center(), circle.frame().normal(), from, behind)
             }
+
             Curve::Ellipse(ellipse) => {
                 Self::around(ellipse.center(), ellipse.frame().normal(), from, behind)
             }
+
             _ => None,
         }
     }

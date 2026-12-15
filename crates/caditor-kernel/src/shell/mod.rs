@@ -196,6 +196,7 @@ impl Motion {
             Self::Rigid { forward, .. } => {
                 Some((edge.curve().transformed(forward).ok()?, edge.interval()))
             }
+
             Self::Tapered(taper) => taper.carried_edge(edge),
         }
     }
@@ -475,11 +476,13 @@ impl<'a> Offsets<'a> {
                 .ok_or(ShellError::TooCurved(face))?;
                 PlaneSurface::new(moved).map_err(too_thick)?.into()
             }
+
             Surface::Cylinder(cylinder) => {
                 Cylinder::new(*cylinder.frame(), cylinder.radius() + along_normal)
                     .map_err(too_thick)?
                     .into()
             }
+
             Surface::Sphere(sphere) => Sphere::new(*sphere.frame(), sphere.radius() + along_normal)
                 .map_err(too_thick)?
                 .into(),
@@ -493,6 +496,7 @@ impl<'a> Offsets<'a> {
             Surface::Cone(cone) => offset_cone(cone, along_normal)
                 .ok_or(ShellError::TooCurved(face))?
                 .into(),
+
             Surface::Extrusion(_) | Surface::Revolution(_) | Surface::BSpline(_) => {
                 return Err(ShellError::UnsupportedFace(face));
             }
@@ -539,6 +543,7 @@ fn planar_curves(solid: &Solid, face: FaceId, plane: &Plane) -> Option<Vec<Profi
 
         curves.push(match edge.curve() {
             Curve::Line(_) => ProfileCurve::line(entity, start, end),
+
             Curve::Circle(circle) => {
                 let center = plane.to_local(circle.center());
                 if edge.is_closed() {
@@ -549,6 +554,7 @@ fn planar_curves(solid: &Solid, face: FaceId, plane: &Plane) -> Option<Vec<Profi
                     ProfileCurve::arc(entity, center, end, start)
                 }
             }
+
             _ => return None,
         });
     }
@@ -726,6 +732,7 @@ fn extendable(solid: &Solid, open: &[FaceId], voids: &BTreeSet<FaceId>) -> BTree
     for (edge, _) in solid.edges() {
         let faces = edge_faces(solid, edge);
         let closed_neighbour = faces.iter().any(|face| !opened.contains(face));
+
         if closed_neighbour && meets_smoothly(solid, edge, &faces) {
             blocked.extend(faces.iter().filter(|face| opened.contains(face)).copied());
         }
@@ -736,9 +743,11 @@ fn extendable(solid: &Solid, open: &[FaceId], voids: &BTreeSet<FaceId>) -> BTree
 fn void_faces(solid: &Solid, open: &[FaceId]) -> Result<BTreeSet<FaceId>, ShellError> {
     let voids = match solid.void_shells() {
         Ok(voids) => voids,
+
         Err(TessellationError::Cancelled(interrupted)) => {
             return Err(ShellError::Cancelled(interrupted));
         }
+
         Err(error) => return Err(ShellError::Voids(error)),
     };
     Ok(open
@@ -820,9 +829,11 @@ impl Hollowing<'_> {
                     more = true;
                 }
             }
+
             if !more {
                 return Err(failure);
             }
+
             first = Some(failure);
         }
     }
@@ -903,9 +914,11 @@ fn opens_curved(solid: &Solid, face: FaceId) -> Result<bool, ShellError> {
     let definition = solid.face(face).ok_or(ShellError::MissingFace(face))?;
     match definition.surface() {
         Surface::Plane(_) => Ok(false),
+
         Surface::Cylinder(_) | Surface::Cone(_) | Surface::Sphere(_) | Surface::Torus(_) => {
             Ok(true)
         }
+
         Surface::Extrusion(_) | Surface::Revolution(_) | Surface::BSpline(_) => {
             Err(ShellError::UnsupportedFace(face))
         }

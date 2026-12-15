@@ -203,9 +203,11 @@ fn tab_to(harness: &mut Harness, label: &str) {
         if focused_label(harness).as_deref() == Some(label) {
             return;
         }
+
         harness.key(Key::Tab, Modifiers::NONE);
         harness.let_animations_finish();
     }
+
     panic!("Tab never reached '{label}'");
 }
 
@@ -342,6 +344,7 @@ impl HeldScan {
             {
                 std::thread::sleep(Duration::from_millis(1));
             }
+
             drop(locked);
             found.unwrap_or_else(|| caditor_file::scan(dir, recent))
         })
@@ -576,6 +579,7 @@ fn discarding_changes_another_window_already_removed_takes_them_off_the_list() {
     for journal in &crashed {
         std::fs::remove_file(journal).unwrap();
     }
+
     harness.click("Discard…");
     harness.click("Discard");
     harness.wait_until("the offer is gone", |harness| {
@@ -716,12 +720,14 @@ fn a_failed_frame_during_a_sketch_drag_drops_the_drag_and_shows_the_committed_sk
         modifiers: Modifiers::NONE,
     });
     harness.frame();
+
     for step in 1..=4 {
         harness.events.push(Event::PointerMoved(
             grabbed + (target - grabbed) * (step as f32 / 4.0),
         ));
         harness.frame();
     }
+
     harness.wait_until("the drag is shown", |harness| {
         harness.shown(feature).point(end) != committed.point(end)
     });

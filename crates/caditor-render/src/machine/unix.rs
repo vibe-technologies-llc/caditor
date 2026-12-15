@@ -134,6 +134,7 @@ mod tests {
 
             fs::create_dir(&path).unwrap();
             fs::write(path.join("type"), kind).unwrap();
+
             if let Some(scope) = scope {
                 fs::write(path.join("scope"), scope).unwrap();
             }

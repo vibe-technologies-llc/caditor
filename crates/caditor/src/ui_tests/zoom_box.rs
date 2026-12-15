@@ -81,10 +81,12 @@ fn plate_harness(orthographic: bool) -> Harness {
     let mut harness = Harness::new();
 
     extruded_plate(&mut harness);
+
     if orthographic {
         harness.key(Key::O, Modifiers::NONE);
         harness.frame();
     }
+
     settle_camera(&mut harness);
     harness
 }

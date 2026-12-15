@@ -53,9 +53,11 @@ pub fn leave_out(model: &Model, feature: &Feature, draft: &Draft, index: usize) 
         None => {
             changed.faces.remove(index);
         }
+
         Some(own) if own < changed.own.len() => {
             changed.own.remove(own);
         }
+
         Some(_) => {}
     }
     feature_fields::applied(
@@ -145,6 +147,7 @@ impl Panel<'_, '_> {
             } else {
                 ui.label(&listed.summary);
             }
+
             for (index, text) in listed.rows.iter().take(draft.faces.len()).enumerate() {
                 let text = widgets::muted(text, ui);
                 let row = widgets::removable_row_hovered(ui, text, "Leave this face out");
@@ -160,6 +163,7 @@ impl Panel<'_, '_> {
                         })
                         .unwrap_or_default();
                 }
+
                 if row.removed {
                     self.actions.push(leave_out(model, feature, draft, index));
                 }
@@ -178,18 +182,22 @@ impl Panel<'_, '_> {
                     {
                         self.actions.push(Action::Apply(transaction));
                     }
+
                     self.actions
                         .push(Action::Editing(EditingCommand::OpenSolid(id)));
                 }
+
                 Some(ListChoosing::Stop) => self
                     .actions
                     .push(Action::Editing(EditingCommand::CloseSolid)),
                 None => {}
             }
         });
+
         if !previewed.is_empty() {
             cache.preview(previewed);
         }
+
         ui.end_row();
     }
 
@@ -240,8 +248,10 @@ impl Panel<'_, '_> {
 
             let slot = (id, Slot::DraftOwnAngle);
             let stop = feature_fields::STOP_CHOOSING;
+
             if !feature_fields::choosing_prompt(ui, model, slot, stop, self.actions) {
                 let add = widgets::small_button(ui, icons::ADD, ADD_OWN_ANGLE);
+
                 if ui.add(add).on_hover_text(ADD_OWN_ANGLE_HOVER).clicked() {
                     self.actions
                         .push(Action::Editing(EditingCommand::Pick(Picking::new(
@@ -263,6 +273,7 @@ impl Panel<'_, '_> {
         } = *self.row;
         let id = self.id();
         let evaluation = model.evaluation();
+
         for (index, own) in draft.own.iter().enumerate() {
             let caption = self.described.get(index).map_or(GONE, String::as_str);
             let owned_as = own_angle_caption(index);
@@ -291,6 +302,7 @@ impl Panel<'_, '_> {
             );
 
             self.actions.extend(value.drafting.into_actions(id));
+
             if value.hovered && opened {
                 let previewed = bodies::input(evaluation, id)
                     .map(|input| {
@@ -304,6 +316,7 @@ impl Panel<'_, '_> {
 
                 cache.preview(previewed);
             }
+
             if value.removed {
                 let mut changed = draft.clone();
 
@@ -375,6 +388,7 @@ impl Panel<'_, '_> {
         let words = match pull {
             Some(pull) => match axis_words(pull) {
                 Some(axis) => format!("Toward {axis}: the faces narrow the body that way"),
+
                 None => {
                     "Square to the neutral plane: the faces narrow the body that way".to_owned()
                 }
@@ -384,6 +398,7 @@ impl Panel<'_, '_> {
 
         ui.label(widgets::muted(&words, ui));
         ui.end_row();
+
         if let Some(flipped) = feature_fields::reverse_row(ui, FLIP, draft.flipped) {
             let change = self.change(Draft {
                 flipped,
@@ -405,6 +420,7 @@ impl Panel<'_, '_> {
 
             self.apply(change);
         }
+
         if let Some(split) = feature_fields::reverse_row(ui, SPLIT, draft.beyond.is_some()) {
             let beyond = split.then_some(Expression::Measure(DEFAULT_ANGLE, Unit::Degree));
             let change = self.change(Draft {

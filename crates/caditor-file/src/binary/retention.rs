@@ -311,6 +311,7 @@ mod tests {
             saved_at: Some(NOW - step),
             kept: step == 39,
         }));
+
         for retention in Retention::ALL {
             let decisions = retained(&candidates, NOW, retention);
 

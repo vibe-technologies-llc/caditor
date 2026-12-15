@@ -169,6 +169,7 @@ mod tests {
         probes.extend(outer.iter().chain(&hole).copied());
 
         let scanned = PolygonIndex::new([ring(&small, 1)]);
+
         for probe in probes {
             let expected = inside_polygon(&outer, probe) != inside_polygon(&hole, probe);
 

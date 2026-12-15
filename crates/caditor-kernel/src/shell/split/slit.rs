@@ -57,6 +57,7 @@ fn enclosed_area(
         if !coedge.sense.is_same() {
             stations.reverse();
         }
+
         outline.extend(
             stations
                 .into_iter()
@@ -88,6 +89,7 @@ pub(in crate::shell) fn parted(
     if parted.len() == count {
         return Some(parted);
     }
+
     if !matches!(surface, Surface::Plane(_)) {
         return None;
     }
@@ -99,6 +101,7 @@ pub(in crate::shell) fn parted(
             if outer.is_some() {
                 return None;
             }
+
             outer = Some(index);
         }
     }

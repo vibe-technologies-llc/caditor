@@ -1441,6 +1441,7 @@ mod tests {
         for (id, expression) in [cyclic(ids.width, ids.height), cyclic(ids.height, ids.width)] {
             document.parameters.replace_expression(id, expression);
         }
+
         document
             .apply(set_expression(&document, ids.gap, "width * 2"))
             .unwrap();
@@ -1792,6 +1793,7 @@ mod scale_tests {
                 ),
             );
         }
+
         document.apply(transaction.finish()).unwrap();
         document
     }

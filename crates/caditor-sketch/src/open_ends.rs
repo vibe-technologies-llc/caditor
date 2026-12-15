@@ -11,17 +11,22 @@ impl Sketch {
             match *constraint {
                 Constraint::Coincident(a, b) => match (self.entity(a), self.entity(b)) {
                     (Some(Entity::Point(_)), Some(Entity::Point(_))) => classes.join(a, b),
+
                     (Some(Entity::Point(_)), Some(_)) if self.is_profile_curve(b) => {
                         on_profile_curve.insert(a);
                     }
+
                     (Some(_), Some(Entity::Point(_))) if self.is_profile_curve(a) => {
                         on_profile_curve.insert(b);
                     }
+
                     _ => {}
                 },
+
                 Constraint::Midpoint { point, curve } if self.is_profile_curve(curve) => {
                     on_profile_curve.insert(point);
                 }
+
                 _ => {}
             }
         }
@@ -37,6 +42,7 @@ impl Sketch {
         for end in &ends {
             *incidences.entry(classes.root(*end)).or_default() += 1;
         }
+
         for point in &on_profile_curve {
             supported.insert(classes.root(*point));
         }
@@ -91,6 +97,7 @@ impl Classes {
 
     pub(crate) fn join(&mut self, a: EntityId, b: EntityId) {
         let (a, b) = (self.root(a), self.root(b));
+
         if a != b {
             self.parents.insert(a.max(b), a.min(b));
         }
@@ -132,6 +139,7 @@ mod tests {
                 .add_constraint(Constraint::Coincident(end, start))
                 .unwrap();
         }
+
         sketch.add_circle(Point2::new(20.0, 0.0), 2.0);
 
         assert_eq!(sketch.open_ends(), Vec::<EntityId>::new());

@@ -88,6 +88,7 @@ fn imprinted(
         let is_chosen = chosen.contains(&face.key.face);
 
         divided |= is_chosen && face.fragments.len() > 1;
+
         for fragment in face.fragments {
             let name = if is_chosen {
                 let class = classify(
@@ -113,9 +114,11 @@ fn imprinted(
             });
         }
     }
+
     if !divided {
         return Err(FaceSplitError::Undivided);
     }
+
     check_closed(&arrangement, &kept)?;
 
     let renamed = edge_names(&arrangement, &kept, &chosen);
@@ -150,6 +153,7 @@ fn edge_names(
                 ([(first, _), (second, _)], _) if first == second => {
                     EdgeName::seam(faces.get(*first)?.name)
                 }
+
                 (_, [first, second]) => EdgeName::between(first.name, second.name),
                 _ => arrangement.source(arrangement.piece(piece)?.source)?.name,
             };

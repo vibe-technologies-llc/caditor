@@ -149,10 +149,12 @@ impl<'a> Recall<'a> {
         let Some(previous) = self.previous else {
             return;
         };
+
         for (component, key) in self.parts.iter().zip(&self.keys) {
             let Some(outcome) = key.as_ref().and_then(|key| previous.outcomes.get(key)) else {
                 continue;
             };
+
             for (variable, solved) in component.variables.iter().zip(&outcome.solved) {
                 if let Some(slot) = values.get_mut(*variable) {
                     *slot = *solved;
@@ -180,6 +182,7 @@ impl<'a> Recall<'a> {
                 self.next.recalled += 1;
                 outcome
             }
+
             None => Outcome::analysed(component, values, analyze()?),
         };
         let analysis = outcome.restore(component);
@@ -295,6 +298,7 @@ impl<'a> Recall<'a> {
         if settled != key {
             self.next.outcomes.insert(settled, outcome.clone());
         }
+
         self.next.outcomes.insert(key, outcome);
     }
 }
@@ -364,21 +368,25 @@ impl Names {
             name(*x, Variable::X(*entity));
             name(x + 1, Variable::Y(*entity));
         }
+
         for (entity, radius) in &system.radii {
             name(*radius, Variable::Radius(*entity));
         }
+
         for (spline, hidden) in &system.hidden {
             for (ordinal, x) in hidden.iter().enumerate() {
                 name(*x, Variable::Control(*spline, 2 * ordinal));
                 name(x + 1, Variable::Control(*spline, 2 * ordinal + 1));
             }
         }
+
         for (constraint, hidden) in &system.targets {
             for (ordinal, x) in hidden.iter().enumerate() {
                 name(*x, Variable::Target(*constraint, 2 * ordinal));
                 name(x + 1, Variable::Target(*constraint, 2 * ordinal + 1));
             }
         }
+
         for (constraint, parameters) in &system.parameters {
             for (ordinal, parameter) in parameters.iter().enumerate() {
                 name(*parameter, Variable::Parameter(*constraint, ordinal));
@@ -411,6 +419,7 @@ impl Names {
                 if let Some(slot) = owners.get_mut(*next) {
                     *slot = *entity;
                 }
+
                 *next += 1;
             }
         }

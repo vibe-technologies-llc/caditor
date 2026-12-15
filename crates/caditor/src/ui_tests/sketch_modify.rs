@@ -840,6 +840,7 @@ fn the_modify_tools_name_their_keys_and_what_they_do() {
     let mut harness = Harness::new();
 
     harness.draw_on_new_sketch();
+
     for (name, keys) in [("Offset", "W"), ("Mirror", "Y"), ("Sketch fillet", "B")] {
         harness.hover_button(name);
 

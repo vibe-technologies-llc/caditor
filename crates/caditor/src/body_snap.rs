@@ -211,6 +211,7 @@ impl Path {
     fn bounds(&self) -> Option<Bounds> {
         match self {
             Self::Segment(start, end) => Bounds::of([*start, *end]),
+
             Self::Arc {
                 center,
                 radius,
@@ -224,6 +225,7 @@ impl Path {
                     .map(at);
                 Bounds::of([at(*start), at(start + sweep)].into_iter().chain(quadrants))
             }
+
             Self::Polyline(points) => Bounds::of(points.iter().copied()),
         }
     }
@@ -235,6 +237,7 @@ impl Path {
     fn closest(&self, point: Point2) -> Option<Point2> {
         match self {
             Self::Segment(start, end) => Some(closest_on_segment(*start, *end, point)),
+
             Self::Arc {
                 center,
                 radius,
@@ -261,6 +264,7 @@ impl Path {
                     })
                 }
             }
+
             Self::Polyline(points) => points
                 .windows(2)
                 .filter_map(|pair| match pair {
@@ -309,6 +313,7 @@ impl Path {
                 let foot = *start + along * ((center - *start).dot(along) / length_squared);
                 (center.distance(foot) > MIN_TANGENT_RADIUS).then_some(foot)
             }
+
             Self::Arc {
                 center: other,
                 radius,
@@ -332,6 +337,7 @@ impl Path {
                             .total_cmp(&b.distance_squared(near))
                     })
             }
+
             Self::Polyline(_) => self
                 .closest(center)
                 .filter(|foot| center.distance(*foot) > MIN_TANGENT_RADIUS),
@@ -475,6 +481,7 @@ impl BodySnaps {
             snaps.add_corners(result, (*body, index), &name, &basis.plane);
             snaps.add_edges(result, (*body, index), &name, &basis.plane);
         }
+
         snaps.volumes = snaps.body_volumes(basis.bodies.len());
         snaps.points.sort_by(|a, b| a.depth.total_cmp(&b.depth));
         snaps.edges.sort_by(|a, b| a.depth.total_cmp(&b.depth));
@@ -541,6 +548,7 @@ impl BodySnaps {
         plane: &Plane,
     ) {
         let names = result.names();
+
         for (id, vertex) in result.solid.vertices() {
             let Some(vertex_name) = names.vertex_name(id) else {
                 continue;
@@ -585,6 +593,7 @@ impl BodySnaps {
         plane: &Plane,
     ) {
         let names = result.names();
+
         for (id, edge) in result.solid.edges() {
             if names.edge_named(edge.name()) != Some(id) || bodies::is_seam(&result.solid, id) {
                 continue;
@@ -623,6 +632,7 @@ impl BodySnaps {
                     });
                 }
             }
+
             self.edges.push(SnapEdge {
                 bounds: path.bounds(),
                 path,
@@ -748,6 +758,7 @@ impl BodySnaps {
             let closer = best
                 .as_ref()
                 .is_none_or(|(nearest, _, _)| offset < *nearest - SAME_POINT);
+
             if offset <= tolerance
                 && closer
                 && let Some(touch) = edge.path.circle_tangent(center, pointer.sketch)
@@ -760,6 +771,7 @@ impl BodySnaps {
 
     pub fn foot(&self, target: BodyTarget, point: Point2) -> Option<Point2> {
         self.source(target)?;
+
         if target.part != BodyPart::Edge {
             return None;
         }
@@ -844,6 +856,7 @@ impl BodySnaps {
             (BodyPart::Corner, Key::Vertex(vertex)) => BodyItem::Corner(vertex),
             (BodyPart::Centre, Key::Edge(edge)) => BodyItem::Centre(edge),
             (BodyPart::Edge, Key::Edge(edge)) => BodyItem::Edge(edge),
+
             (BodyPart::Corner | BodyPart::Centre | BodyPart::Edge | BodyPart::Middle, _) => {
                 return None;
             }
@@ -890,6 +903,7 @@ impl BodySnaps {
         near: Point2,
     ) -> Option<Point2> {
         self.source(target)?;
+
         if target.part != BodyPart::Edge {
             return None;
         }
@@ -987,6 +1001,7 @@ impl BodySnaps {
                     vertex: *vertex,
                 })
             }
+
             (BodyPart::Centre, ProjectionSource::Edge { body, edge }) => Some(BodyPoint::Centre {
                 body: *body,
                 edge: *edge,
@@ -1003,6 +1018,7 @@ impl BodySnaps {
         let between = match first.part {
             _ if from != to => format!("{from} and {to}"),
             BodyPart::Centre => format!("the centres of two round edges of {body}"),
+
             BodyPart::Corner | BodyPart::Middle | BodyPart::Edge => {
                 format!("two corners of {body}")
             }
@@ -1038,6 +1054,7 @@ fn nearest(
         let closer = best
             .as_ref()
             .is_none_or(|(nearest, _)| offset < *nearest - SAME_POINT);
+
         if offset <= tolerance && closer {
             best = Some((offset, candidate));
         }
@@ -1067,6 +1084,7 @@ fn path_of(outline: &Outline, samples: Vec<Point2>) -> Option<Path> {
             start: 0.0,
             sweep: TAU,
         }),
+
         Outline::Arc { center, start, end } => {
             let from = (*start - *center).to_angle();
             let to = (*end - *center).to_angle();
@@ -1077,6 +1095,7 @@ fn path_of(outline: &Outline, samples: Vec<Point2>) -> Option<Path> {
                 sweep: (to - from).rem_euclid(TAU),
             })
         }
+
         Outline::Spline { .. } | Outline::Ellipse { .. } | Outline::EllipticalArc { .. } => {
             Some(Path::Polyline(samples))
         }
@@ -1086,6 +1105,7 @@ fn path_of(outline: &Outline, samples: Vec<Point2>) -> Option<Path> {
 fn middle_of(outline: &Outline) -> Option<Point2> {
     match outline {
         Outline::Line { start, end } => Some((*start + *end) / 2.0),
+
         Outline::Arc { center, start, end } => {
             let from = (*start - *center).to_angle();
             let to = (*end - *center).to_angle();
@@ -1093,6 +1113,7 @@ fn middle_of(outline: &Outline) -> Option<Point2> {
             let sweep = (to - from).rem_euclid(TAU);
             Some(*center + Vector2::from_angle(from + sweep / 2.0) * center.distance(*start))
         }
+
         Outline::Point(_)
         | Outline::Circle { .. }
         | Outline::Spline { .. }
@@ -1172,6 +1193,7 @@ mod tests {
 
         for body in 0..bodies {
             let home = random.point(home_low, 30.0);
+
             for _ in 0..per_body {
                 let place = |random: &mut Lcg| home + random.point(0.0, 6.0);
                 let path = match snaps.edges.len() % 3 {
@@ -1210,6 +1232,7 @@ mod tests {
                 });
             }
         }
+
         snaps.volumes = snaps.body_volumes(bodies);
         snaps
     }
@@ -1408,6 +1431,7 @@ mod tests {
                     whole_scan_point(&snaps, &screen, pointer, tolerance)
                 );
             }
+
             for tolerance in [snap::CURVE_TOLERANCE, snap::HELD_CURVE_PULL] {
                 let bounded = snaps.edge_within(
                     &screen,

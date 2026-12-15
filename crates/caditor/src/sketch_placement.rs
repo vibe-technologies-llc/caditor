@@ -50,6 +50,7 @@ impl DatumTarget {
             Pickable::Datum(feature) if datum_tools::is_plane(document, feature) => {
                 Some(Self::Plane(feature))
             }
+
             Pickable::FramePlane { feature, plane } => Some(Self::Frame {
                 frame: feature,
                 plane,
@@ -223,6 +224,7 @@ pub fn body_state_in<'a>(
                     .map(|part| &part.solid)
                     .ok_or(StateError::NotRecomputed);
             }
+
             FeatureState::Outdated => return Err(StateError::NotRecomputed),
             FeatureState::Failed(_)
             | FeatureState::Waiting(_)
@@ -263,6 +265,7 @@ pub fn attachment_in(
         Carried::One(there) => {
             FaceAttachment::capture(choice.body, state, there).ok_or(AttachmentError::NotFlatHere)
         }
+
         Carried::Pieces { reference, pieces } => {
             let attachment = FaceAttachment {
                 body: choice.body,
@@ -442,6 +445,7 @@ pub fn describe(document: &Document, attachment: &SketchAttachment) -> String {
         SketchAttachment::Face(placed) => {
             bodies::describe_origin(document, placed.attachment.face.origin())
         }
+
         SketchAttachment::Datum(datum) => feature_name(document, *datum),
         SketchAttachment::Frame { frame, plane } => DatumTarget::Frame {
             frame: *frame,

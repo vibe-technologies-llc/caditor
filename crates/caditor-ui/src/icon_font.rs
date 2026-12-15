@@ -303,6 +303,7 @@ fn contours(mark: &Mark) -> Vec<(Contour, Winding)> {
             (circle(*centre, radius + HALF_STROKE), Winding::Filled),
             (circle(*centre, radius - HALF_STROKE), Winding::Hole),
         ],
+
         Mark::Arc {
             centre,
             radii,
@@ -426,6 +427,7 @@ fn simple_glyph(contours: &[Contour]) -> Vec<u8> {
         end += contour.len();
         data.u16(count(end.saturating_sub(1)));
     }
+
     data.u16(0);
 
     let points: Vec<OutlinePoint> = contours.iter().flatten().copied().collect();
@@ -444,6 +446,7 @@ fn simple_glyph(contours: &[Contour]) -> Vec<u8> {
         ys.i16(point.y.wrapping_sub(previous.y));
         previous = *point;
     }
+
     data.extend(ys);
     data.pad();
     data
@@ -510,16 +513,21 @@ fn cmap() -> Vec<u8> {
     table.u16(search_range);
     table.u16(entry_selector);
     table.u16(segment_count * 2 - search_range);
+
     for (code, _) in &segments {
         table.u16(*code);
     }
+
     table.u16(0);
+
     for (code, _) in &segments {
         table.u16(*code);
     }
+
     for (_, delta) in &segments {
         table.u16(*delta);
     }
+
     for _ in &segments {
         table.u16(0);
     }
@@ -623,6 +631,7 @@ pub fn font() -> Vec<u8> {
         loca.u32(u32::try_from(glyf.len()).unwrap_or(u32::MAX));
         glyf.extend(data);
     }
+
     loca.u32(u32::try_from(glyf.len()).unwrap_or(u32::MAX));
 
     let glyph_count = count(glyphs.data.len());
@@ -662,6 +671,7 @@ pub fn font() -> Vec<u8> {
         offset += padded.len();
         bodies.extend(padded);
     }
+
     font.extend(bodies);
     font
 }

@@ -73,12 +73,14 @@ fn right_drag(harness: &mut Harness, from: Pos2, to: Pos2) {
         modifiers: Modifiers::NONE,
     });
     harness.frame();
+
     for step in 1..=4 {
         let position = from + (to - from) * (step as f32 / 4.0);
 
         harness.events.push(Event::PointerMoved(position));
         harness.frame();
     }
+
     harness.events.push(Event::PointerButton {
         pos: to,
         button: PointerButton::Secondary,
@@ -550,6 +552,7 @@ fn the_new_bodies_preference_makes_a_new_extrusion_a_body_each_and_is_remembered
             Point2::new(x + 10.0, 10.0),
         );
     }
+
     harness.add_sketch(sketch);
     harness.select([]);
     harness.click_tool("Extrude");

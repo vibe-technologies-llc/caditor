@@ -166,6 +166,7 @@ impl Style {
                 self.dimension(sketch, constraint, Shift::out(lane + extra))
                     .filter(free)
             };
+
             if found.is_some() {
                 return found;
             }
@@ -216,13 +217,16 @@ impl Style {
                 let along = (second - first).try_normalize()?;
                 self.linear((first, second), along, length(value), shift)
             }
+
             Constraint::HorizontalDistance { .. } | Constraint::VerticalDistance { .. } => {
                 let (from, to, along) = sketch.axis_offset_ends(constraint)?;
                 self.linear((from, to), along, length(value), shift)
             }
+
             Constraint::Angle {
                 from, to, reversed, ..
             } => self.angle(sketch, (from, to), reversed, value, shift),
+
             Constraint::Radius { entity, .. } => {
                 let (center, radius, toward) = leader(sketch, entity, shift)?;
                 Some(self.radial(
@@ -232,6 +236,7 @@ impl Style {
                     shift,
                 ))
             }
+
             Constraint::Diameter { entity, .. } => {
                 let (center, radius, toward) = leader(sketch, entity, shift)?;
                 Some(self.radial(
@@ -241,14 +246,17 @@ impl Style {
                     shift,
                 ))
             }
+
             Constraint::ArcLength { arc, .. } => self.along_arc(
                 sketch.arc(arc)?,
                 format!("{ARC_LENGTH_SIGN}{}", length(value)),
                 shift,
             ),
+
             Constraint::Sweep { arc, .. } => {
                 self.along_arc(sketch.arc(arc)?, degrees(value), shift)
             }
+
             Constraint::MajorRadius { ellipse, .. } | Constraint::MinorRadius { ellipse, .. } => {
                 let shape = sketch.ellipse(ellipse)?;
                 let toward = match constraint {
@@ -262,6 +270,7 @@ impl Style {
                     shift,
                 ))
             }
+
             _ => None,
         }
     }
@@ -369,6 +378,7 @@ impl Style {
                 Measure::Radius { center, on_curve },
                 vec![Shape::Line(center, reach)],
             ),
+
             Leader::Diameter => {
                 let mut marks = vec![Shape::Line(far - toward * stub, reach)];
 
@@ -509,6 +519,7 @@ fn leader(sketch: &Sketch, entity: EntityId, shift: Shift) -> Option<(Point2, f6
             let half = arc.sweep.abs() / 2.0;
             middle + shift.turn.clamp(-half, half)
         }
+
         None => CIRCLE_LEADER_ANGLE + shift.turn,
     };
     Some((center, radius, Vector2::from_angle(angle)))
@@ -523,6 +534,7 @@ fn line_of(sketch: &Sketch, id: EntityId) -> Option<(Point2, Vector2)> {
         Some(Reference::HorizontalAxis) => Some((Point2::ZERO, Vector2::X)),
         Some(Reference::VerticalAxis) => Some((Point2::ZERO, Vector2::Y)),
         Some(Reference::Origin) => None,
+
         None => {
             let (start, end) = sketch.line_endpoints(id)?;
             Some((start, (end - start).try_normalize()?))
@@ -550,9 +562,11 @@ fn nearest_on(sketch: &Sketch, curve: EntityId, point: Point2) -> Option<Point2>
     if sketch.is_elliptic(curve) {
         return sketch.closest_on_ellipse(curve, point);
     }
+
     if let Some(line) = line_of(sketch, curve) {
         return Some(foot_on_line(line, point));
     }
+
     if sketch.spline(curve).is_some() {
         return sketch.closest_on_curve(curve, point);
     }
@@ -587,9 +601,11 @@ fn curve_witnesses(
         (None, Some(_)) => return sketch.spline_gap(to, from),
         (None, None) => {}
     }
+
     if sketch.is_elliptic(from) {
         return sketch.ellipse_gap(from, to);
     }
+
     if sketch.is_elliptic(to) {
         return sketch.ellipse_gap(to, from);
     }
@@ -611,6 +627,7 @@ fn curve_witnesses(
             };
             Some((outer, foot_on_line(anchor, outer)))
         }
+
         (Some(circle), None) => circle_to_line(circle, line_of(sketch, to)?),
         (None, Some(circle)) => circle_to_line(circle, line_of(sketch, from)?),
         (Some(first), Some(second)) => Some(between_circles(first, second)),

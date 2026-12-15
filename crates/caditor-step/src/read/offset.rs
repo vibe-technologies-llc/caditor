@@ -128,6 +128,7 @@ fn offset_within(
             .ok_or(GeometryError::NonFinite)?;
             PlaneSurface::new(moved)?.into()
         }
+
         Surface::Cylinder(cylinder) => Cylinder::new(
             *cylinder.frame(),
             grown(cylinder.radius(), OffsetBasis::Cylinder)?,
@@ -138,6 +139,7 @@ fn offset_within(
             grown(sphere.radius(), OffsetBasis::Sphere)?,
         )?
         .into(),
+
         Surface::Torus(torus) => {
             let minor = grown(torus.minor_radius(), OffsetBasis::TorusTube)?;
 
@@ -146,6 +148,7 @@ fn offset_within(
             }
             Torus::new(*torus.frame(), torus.major_radius(), minor)?.into()
         }
+
         Surface::Cone(cone) => {
             let frame = cone.frame();
             let (sin, cos) = cone.half_angle().sin_cos();
@@ -161,6 +164,7 @@ fn offset_within(
                 .ok_or(GeometryError::NonFinite)?;
             Cone::new(moved, radius, cone.half_angle())?.into()
         }
+
         Surface::Extrusion(extrusion) => {
             let what = OffsetBasis::Extrusion;
             let (profile, samples) = offset_profile(
@@ -181,6 +185,7 @@ fn offset_within(
             )?;
             moved
         }
+
         Surface::Revolution(revolution) => {
             let what = OffsetBasis::Revolution;
             let (profile, samples) = offset_profile(
@@ -205,6 +210,7 @@ fn offset_within(
             )?;
             moved
         }
+
         Surface::BSpline(spline) => fitted_surface(basis, spline, distance, fit, region)?,
         _ => return Err(OffsetRefusal::Unsupported),
     })
@@ -241,6 +247,7 @@ fn offset_profile(
 
             return Ok((moved.into(), vec![0.0]));
         }
+
         Curve::Circle(circle) => {
             if let Some(sign) = radial_sign(profile, circle, &normal) {
                 let radius = circle.radius() + sign * distance;
@@ -254,6 +261,7 @@ fn offset_profile(
                 return Ok((moved.into(), circle_samples().to_vec()));
             }
         }
+
         _ => {}
     }
 
@@ -310,6 +318,7 @@ fn radial_sign(
         if sign.is_some_and(|sign| sign != this) {
             return None;
         }
+
         sign = Some(this);
     }
     sign
@@ -371,6 +380,7 @@ fn sampled(breaks: &[f64], pieces: usize) -> Vec<f64> {
             if !parameters.is_empty() {
                 parameters.pop();
             }
+
             parameters.extend(span.split(pieces));
         }
     }
@@ -412,6 +422,7 @@ fn joined(
             knots.extend(piece.knots().iter().skip(FIT_DEGREE + 1));
             control.extend(piece.control_points().iter().skip(1));
         }
+
         start = end;
     }
     Ok((knots, control))
@@ -459,6 +470,7 @@ fn fitted_curve(
             samples.extend(middles(&samples));
             return Ok((curve, samples));
         }
+
         pieces *= 2;
     }
 }
@@ -542,6 +554,7 @@ fn fitted_surface(
                     {
                         return Err(OffsetRefusal::Folds(what));
                     }
+
                     for (slot, refined) in reached.iter_mut().zip(refines) {
                         if refined {
                             *slot = slot.max(gap);
@@ -565,11 +578,14 @@ fn fitted_surface(
                     reached,
                 });
             }
+
             return Ok(fitted);
         }
+
         if refine_u {
             u_pieces *= 2;
         }
+
         if refine_v {
             v_pieces *= 2;
         }
@@ -592,9 +608,11 @@ fn surface_through(
             row.push(exact(*u, *v)?.0);
             basis_row.push(basis.point_at(Point2::new(*u, *v)));
         }
+
         rows.push(row);
         on_basis.push(basis_row);
     }
+
     gather_poles(&mut rows, &on_basis);
 
     let mut u_knots = Vec::new();
@@ -657,6 +675,7 @@ fn gather_poles(rows: &mut [Vec<Point3>], on_basis: &[Vec<Point3>]) {
     }
 
     let columns = on_basis.first().map_or(0, Vec::len);
+
     for column in 0..columns {
         let basis_column: Vec<Point3> = on_basis
             .iter()
@@ -672,6 +691,7 @@ fn gather_poles(rows: &mut [Vec<Point3>], on_basis: &[Vec<Point3>]) {
             .filter_map(|row| row.get(column).copied())
             .collect();
         let pole = mean(&column_points);
+
         for row in rows.iter_mut() {
             if let Some(point) = row.get_mut(column) {
                 *point = pole;
@@ -710,6 +730,7 @@ mod tests {
 
     fn assert_offset(name: &str, basis: Surface, distance: f64, u: Interval, v: Interval) {
         let offset = offset(&basis, distance, &within(1e-6)).unwrap();
+
         for row in 0..=12 {
             for column in 0..=12 {
                 let (u, v) = (u.at(column as f64 / 12.0), v.at(row as f64 / 12.0));
@@ -747,6 +768,7 @@ mod tests {
             span(-6.0, 6.0),
             span(-5.0, 5.0),
         );
+
         for distance in [2.0, -3.0] {
             assert_offset(
                 "cylinder",
@@ -770,6 +792,7 @@ mod tests {
                 span(0.0, 6.0),
             );
         }
+
         assert_offset("cone", cone(4.0, 0.5), 1.5, turn, span(-2.0, 6.0));
         assert_offset(
             "cone past its apex",

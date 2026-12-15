@@ -83,6 +83,7 @@ impl Sketch {
                 label: label(),
             });
         }
+
         match kind {
             SplineKind::Fit { .. } => {
                 return Err(DegreeError::FitSpline {
@@ -90,17 +91,20 @@ impl Sketch {
                     label: label(),
                 });
             }
+
             SplineKind::Conic { .. } => {
                 return Err(DegreeError::Conic {
                     entity: curve,
                     label: label(),
                 });
             }
+
             SplineKind::Control { .. }
             | SplineKind::Piece { .. }
             | SplineKind::Knotted { .. }
             | SplineKind::Graded { .. } => {}
         }
+
         if !SplineKind::degree_is_valid(degree) {
             return Err(DegreeError::OutOfRange { degree });
         }
@@ -120,6 +124,7 @@ impl Sketch {
                 most,
             });
         }
+
         if kind.degree_of(points.len()) == Some(degree) {
             return Err(DegreeError::Unchanged {
                 entity: curve,

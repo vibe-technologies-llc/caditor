@@ -45,6 +45,7 @@ pub(crate) fn met_at_ends(
     if gap <= CLEAN || gap > allowance {
         return None;
     }
+
     if let Curve::Line(_) = curve
         && let Ok(line) = Line::through(from, to)
         && let Some(length) = Interval::new(0.0, from.distance(to))
@@ -73,10 +74,12 @@ pub(crate) fn met_at_ends(
                 let near = rebuilt.closest_parameter(target, domain);
                 rebuilt.point(near).distance(target) <= fit
             });
+
             if close {
                 return Some(((rebuilt, domain), gap));
             }
         }
+
         count *= 2;
     }
     None

@@ -192,6 +192,7 @@ impl<'f> Cut<'f> {
                     (wanted.clamp(lightest, heaviest) / WEIGHT_STEP).round() * WEIGHT_STEP;
                 stepped.clamp(lightest, heaviest).round().clamp(0.0, 1000.0) as u16
             }
+
             None => 0,
         }
     }
@@ -289,6 +290,7 @@ impl<'f> Cut<'f> {
                     outline,
                 }))
             }
+
             None => None,
         };
 
@@ -444,6 +446,7 @@ fn pair_adjustment(pair: &PairPos<'_>, first: GlyphId, second: GlyphId) -> Optio
                 .find(|record| record.second_glyph().to_u32() == second)
                 .and_then(|record| record.value_record1().x_advance())
         }
+
         PairPos::Format2(table) => {
             table.coverage().ok()?.get(first)?;
 
@@ -460,6 +463,7 @@ fn pair_adjustment(pair: &PairPos<'_>, first: GlyphId, second: GlyphId) -> Optio
                 .ok()?;
             class2.value_record1().x_advance()
         }
+
         PairPos::Format3(_) | PairPos::Format4(_) => None,
     }
 }
@@ -481,6 +485,7 @@ impl Pen {
         if drawn {
             self.segments.push(segment);
         }
+
         self.at = to;
     }
 }

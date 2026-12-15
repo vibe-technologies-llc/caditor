@@ -30,6 +30,7 @@ fn keep_below(points: &mut [f64], at: f64) {
             };
 
             let blended = before + (here - before) * at;
+
             if let Some(slot) = points.get_mut(index) {
                 *slot = blended;
             }
@@ -45,6 +46,7 @@ fn keep_above(points: &mut [f64], at: f64) {
             };
 
             let blended = here + (after - here) * at;
+
             if let Some(slot) = points.get_mut(index) {
                 *slot = blended;
             }
@@ -56,6 +58,7 @@ fn restrict_line(points: &mut [f64], low: f64, high: f64) {
     if high < 1.0 {
         keep_below(points, high);
     }
+
     if low > 0.0 && high > 0.0 {
         keep_above(points, low / high);
     }
@@ -146,10 +149,12 @@ impl Bernstein {
                 else {
                     continue;
                 };
+
                 for (own_column, own_value) in own_line.iter().enumerate() {
                     let Some(slots) = line.get_mut(own_column..own_column + other.width) else {
                         continue;
                     };
+
                     for (slot, other_value) in slots.iter_mut().zip(other_line) {
                         *slot += own_value * other_value;
                     }
@@ -212,10 +217,12 @@ impl Bernstein {
                 let Some(line) = coefficients.get_mut(row * width..(row + 1) * width) else {
                     continue;
                 };
+
                 for (own_column, own_vector) in own_line.iter().enumerate() {
                     let Some(slots) = line.get_mut(own_column..own_column + second_width) else {
                         continue;
                     };
+
                     for (slot, other_vector) in slots.iter_mut().zip(other_line) {
                         *slot += own_vector.dot(*other_vector);
                     }
@@ -292,7 +299,9 @@ impl Bernstein {
                     .copied()
                     .unwrap_or(0.0);
             }
+
             restrict_line(&mut line, v_low, v_high);
+
             for (row, value) in line.iter().enumerate() {
                 if let Some(slot) = coefficients.get_mut(row * self.width + column) {
                     *slot = *value;
@@ -480,6 +489,7 @@ impl Quadrants {
         let children = [first, first + 1, first + 2, first + 3];
 
         self.nodes.extend(made);
+
         if let Some(node) = self.nodes.get_mut(index) {
             node.children = Some(children);
         }
@@ -508,6 +518,7 @@ impl Quadrants {
             if !node.polynomial.may_hold(positive, slack) {
                 continue;
             }
+
             if u_part == node.across && v_part == node.along {
                 return true;
             }
@@ -527,8 +538,10 @@ impl Quadrants {
                 if held {
                     return true;
                 }
+
                 continue;
             }
+
             pending.extend(self.children(index).into_iter().flatten());
         }
         false

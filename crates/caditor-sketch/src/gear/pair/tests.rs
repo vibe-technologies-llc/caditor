@@ -116,6 +116,7 @@ fn the_teeth_mesh_touching_without_overlapping_in_every_turn_of_the_pair() {
     for (teeth, partner) in [(20, 30), (24, 24), (18, 45), (40, 19)] {
         let pair = pair(teeth, partner);
         let step = std::f64::consts::TAU / f64::from(teeth);
+
         for share in [0.0, 0.13, 0.5, 0.77] {
             let (first, second) = meshed(&pair, step * share);
 

@@ -38,6 +38,7 @@ impl Scope {
             SHARED => Some(Self::Shared),
             RECENT => Some(Self::Recent),
             PUBLIC => Some(Self::Public),
+
             other => {
                 let (kind, id) = other.split_once('/')?;
 

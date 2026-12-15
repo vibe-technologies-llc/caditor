@@ -115,6 +115,7 @@ impl Curve {
         match self {
             Self::Line(line) => range.clamp(line.parameter_of(point)),
             Self::Circle(circle) => circle.closest_parameter(point, range),
+
             Self::Ellipse(_) | Self::BSpline(_) | Self::Intersection(_) => {
                 parametric::closest_parameter(self, point, range)
             }
@@ -127,12 +128,15 @@ impl Curve {
             Self::Line(line) => {
                 Aabb::from_point(line.point(range.start())).including(line.point(range.end()))
             }
+
             Self::Circle(circle) => circle.bounds(range),
             Self::Ellipse(ellipse) => ellipse.bounds(range),
+
             Self::BSpline(spline) => {
                 Aabb::from_points(spline.control_points_over(range).iter().copied())
                     .unwrap_or_else(|| Aabb::from_point(spline.point(range.start())))
             }
+
             Self::Intersection(curve) => curve.bounds(range),
         }
     }
@@ -170,6 +174,7 @@ impl Curve {
         let parameters = match self {
             Self::Line(_) => vec![range.start(), range.end()],
             Self::Circle(circle) => circle_parameters(circle.radius(), range, tolerance),
+
             Self::Ellipse(_) | Self::BSpline(_) | Self::Intersection(_) => {
                 parametric::adaptive_parameters(self, range, tolerance)
             }
@@ -190,10 +195,12 @@ impl Curve {
     ) -> Vec<CurveSample> {
         let fine = match self {
             Self::Line(_) | Self::Circle(_) => return self.sample(range, tolerance),
+
             Self::BSpline(spline) => {
                 let seeds = spline.flat_seeds(range, tolerance.chord(), tolerance.angle());
                 parametric::adaptive_parameters_from(self, &seeds, range, tolerance)
             }
+
             Self::Ellipse(_) | Self::Intersection(_) => {
                 parametric::adaptive_parameters(self, range, tolerance)
             }
@@ -233,6 +240,7 @@ impl Curve {
             Self::Line(_) | Self::Circle(_) | Self::Intersection(_) => {
                 Ok(self.length_up_to(range, cap))
             }
+
             Self::Ellipse(_) | Self::BSpline(_) => {
                 parametric::polyline_length_up_to(self, range, cap)
             }

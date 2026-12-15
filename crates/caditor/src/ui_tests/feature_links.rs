@@ -25,11 +25,13 @@ struct Marks {
 fn circles(shape: &Shape, found: &mut Vec<CircleShape>) {
     match shape {
         Shape::Circle(circle) => found.push(*circle),
+
         Shape::Vec(shapes) => {
             for shape in shapes {
                 circles(shape, found);
             }
         }
+
         _ => {}
     }
 }

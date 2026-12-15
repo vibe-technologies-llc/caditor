@@ -68,6 +68,7 @@ impl Strand {
                     }
                 })
             }
+
             Curve2::Circle(circle) => {
                 let counter_clockwise = circle.is_counter_clockwise() != reversed;
                 let begin = if reversed { range.end() } else { range.start() };
@@ -83,6 +84,7 @@ impl Strand {
                     sweep,
                 })
             }
+
             Curve2::BSpline(_) | Curve2::Ellipse(_) => None,
         }
     }
@@ -134,6 +136,7 @@ impl Strand {
     pub fn middle(&self) -> (Point2, Vector2) {
         match *self {
             Self::Line { start, end } => (start.midpoint(end), self.start_tangent()),
+
             Self::Arc {
                 center,
                 radius,
@@ -159,6 +162,7 @@ impl Strand {
     pub fn end_tangent(&self) -> Vector2 {
         match *self {
             Self::Line { .. } => self.start_tangent(),
+
             Self::Arc { from, sweep, .. } => {
                 Vector2::from_angle(from + sweep).perp() * sweep.signum()
             }
@@ -195,6 +199,7 @@ impl Strand {
                     end: end + shift,
                 })
             }
+
             Self::Arc {
                 center,
                 radius,
@@ -216,6 +221,7 @@ impl Strand {
     pub fn with_start(self, point: Point2) -> Self {
         match self {
             Self::Line { end, .. } => Self::Line { start: point, end },
+
             Self::Arc {
                 center,
                 radius,
@@ -237,6 +243,7 @@ impl Strand {
     pub fn with_end(self, point: Point2) -> Self {
         match self {
             Self::Line { start, .. } => Self::Line { start, end: point },
+
             Self::Arc {
                 center,
                 radius,
@@ -260,11 +267,13 @@ impl Strand {
             (Self::Line { start, end }, Self::Line { .. }) => {
                 (end - start).dot(original.start_tangent()) > tolerance
             }
+
             (Self::Arc { radius, sweep, .. }, Self::Arc { sweep: whole, .. }) => {
                 radius > tolerance
                     && (whole.abs() >= TAU - FULL_TURN_SLACK
                         || sweep * whole.signum() * radius > tolerance)
             }
+
             _ => false,
         }
     }
@@ -283,12 +292,15 @@ impl Strand {
                 let along = (after.start() - before.start()).perp_dot(second) / turn;
                 vec![before.start() + first * along]
             }
+
             (Self::Line { .. }, Self::Arc { center, radius, .. }) => {
                 line_circle(before.start(), before.start_tangent(), center, radius)
             }
+
             (Self::Arc { center, radius, .. }, Self::Line { .. }) => {
                 line_circle(after.start(), after.start_tangent(), center, radius)
             }
+
             (
                 Self::Arc { center, radius, .. },
                 Self::Arc {
@@ -317,6 +329,7 @@ impl Strand {
                 let along = (self.start() - origin).perp_dot(tangent) / turn;
                 vec![origin + direction * along]
             }
+
             Self::Arc { center, radius, .. } => line_circle(origin, direction, center, radius),
         }
     }
@@ -329,6 +342,7 @@ impl Strand {
                     Interval::new(0.0, start.distance(end)).ok_or(GeometryError::NonFinite)?;
                 Ok((line.into(), range, false))
             }
+
             Self::Arc {
                 center,
                 radius,
@@ -361,6 +375,7 @@ impl Strand {
     pub fn points(&self) -> Vec<Point2> {
         match *self {
             Self::Line { start, end } => vec![start, end],
+
             Self::Arc {
                 center,
                 radius,
@@ -481,10 +496,12 @@ pub(crate) fn offset_strands(
         if let Some(strand) = trimmed.get_mut(before) {
             *strand = strand.with_end(point);
         }
+
         if let Some(strand) = trimmed.get_mut(joint) {
             *strand = strand.with_start(point);
         }
     }
+
     for (index, (strand, original)) in trimmed.iter().zip(strands).enumerate() {
         if !strand.keeps_course_of(original, tolerance) {
             return Err(OffsetFailure::Shrinks(index));
@@ -561,14 +578,17 @@ pub(crate) fn polygons_cross(polygons: &[Vec<Point2>]) -> bool {
         .collect();
 
     segments.sort_by(|a, b| a.low().x.total_cmp(&b.low().x));
+
     for (position, first) in segments.iter().enumerate() {
         let (low, high) = (first.low(), first.high());
+
         for second in segments.iter().skip(position + 1) {
             if second.low().x > high.x {
                 break;
             }
 
             let overlapping = second.low().y <= high.y && second.high().y >= low.y;
+
             if overlapping && !first.adjacent(second) && properly_cross(first, second) {
                 return true;
             }

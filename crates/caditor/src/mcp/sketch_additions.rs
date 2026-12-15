@@ -438,11 +438,14 @@ pub(super) fn edit_gear(
                 }
                 .into());
             }
+
             if chain.is_some() {
                 return Err(SketchEditError::NoChain { gear: label }.into());
             }
+
             set(&mut meshing.direction, direction);
         }
+
         (None, Some(_)) => {
             if direction.is_some() {
                 return Err(SketchEditError::NoDirection { gear: label }.into());
@@ -468,16 +471,20 @@ pub(super) fn edit_gear(
             if let Some((field, _)) = spur_only.iter().find(|(_, change)| change.is_some()) {
                 return Err(SketchEditError::SprocketHas { gear: label, field }.into());
             }
+
             set(&mut gear.turn, turn);
+
             if let Some(chain) = chain {
                 gear.chain = Some(chain);
                 changed = true;
             }
         }
+
         (None, None) => {
             if direction.is_some() {
                 return Err(SketchEditError::NoDirection { gear: label }.into());
             }
+
             if chain.is_some() {
                 return Err(SketchEditError::NoChain { gear: label }.into());
             }
@@ -499,12 +506,14 @@ pub(super) fn edit_gear(
             set(&mut gear.turn, turn);
         }
     }
+
     if !changed {
         return Err(SketchEditError::NothingToEdit {
             sketch: target.name.to_owned(),
         }
         .into());
     }
+
     check_gear_values(target.definition, &gear, &value_of)?;
 
     let name = if gear.is_sprocket() {
@@ -607,22 +616,28 @@ pub(super) fn edit_text(
         }
         .into());
     }
+
     if let Some(content) = &asked.content {
         Text::check_content(content).map_err(SketchEditError::TextValues)?;
         text.content = content.replace("\r\n", "\n").replace('\r', "\n");
     }
+
     if let Some(height) = height {
         text.height = height.expression;
     }
+
     if let Some(angle) = angle {
         text.angle = angle.expression;
     }
+
     if let Some(bold) = asked.bold {
         text.bold = bold;
     }
+
     if let Some(italic) = asked.italic {
         text.italic = italic;
     }
+
     if let Some(align) = asked.align {
         text.align = align.text_align();
     }
@@ -652,12 +667,14 @@ pub(super) fn copy(target: &Target<'_>, asked: &Copying) -> Result<Planned, Tool
                 .map_or(definition, |result| &result.geometry);
             (feature.name.as_str(), shown)
         }
+
         None => (target.name, target.shown),
     };
 
     if asked.items.is_empty() {
         return Err(writing::SketchingError::Nothing.into());
     }
+
     if asked.items.len() > writing::MOST_ITEMS {
         return Err(writing::SketchingError::TooMany.into());
     }
@@ -672,10 +689,12 @@ pub(super) fn copy(target: &Target<'_>, asked: &Copying) -> Result<Planned, Tool
 
     let offset = match (asked.by, asked.to) {
         (Some([x, y]), None) => Vector2::new(writing::coordinate(x)?, writing::coordinate(y)?),
+
         (None, Some(to)) => {
             let centre = clip.centre().unwrap_or_default();
             point(to)? - centre
         }
+
         (None, None) if same_sketch => clipboard::same_sketch_shift(&clip),
         (None, None) => Vector2::ZERO,
         (Some(_), Some(_)) => return Err(SketchEditError::CopyTarget.into()),

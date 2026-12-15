@@ -117,6 +117,7 @@ fn measured_label(measured: LinearSpacing) -> &'static str {
 fn measured_hover(measured: LinearSpacing) -> &'static str {
     match measured {
         LinearSpacing::BetweenCopies => "The length is the distance from one copy to the next",
+
         LinearSpacing::Total => {
             "The length runs from the body to the last copy, and the copies share it evenly"
         }
@@ -141,12 +142,14 @@ pub fn respaced(direction: &LinearDirection, measured: LinearSpacing) -> Express
         Expression::Measure(value, unit) => {
             exact_quotient(*value, steps).map(|each| Expression::measure(each, *unit))
         }
+
         _ => None,
     };
     match (measured, &direction.spacing, divided) {
         (LinearSpacing::Total, Expression::Measure(value, unit), _) => {
             Expression::measure(value * steps, *unit)
         }
+
         (LinearSpacing::BetweenCopies, _, Some(each)) => each,
         (LinearSpacing::Total, spacing, _) => Expression::binary(
             BinaryOperator::Multiply,
@@ -174,6 +177,7 @@ fn undone_scaling(spacing: &Expression, measured: LinearSpacing, steps: f64) -> 
         {
             Some((**left).clone())
         }
+
         _ => None,
     }
 }
@@ -200,6 +204,7 @@ fn exact_quotient(value: f64, steps: f64) -> Option<f64> {
                 .parse()
                 .ok();
         }
+
         numerator = numerator.checked_mul(10)?;
     }
     None
@@ -314,6 +319,7 @@ impl Panel<'_> {
         if columns * rows < 2 {
             return;
         }
+
         widgets::caption(ui, INSTANCES);
 
         if columns * rows > MAX_PATTERN_INSTANCES {
@@ -334,6 +340,7 @@ impl Panel<'_> {
             for row in grid_order(rows, !rows_reversed) {
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing.x = ui.spacing().item_spacing.y;
+
                     for column in grid_order(columns, columns_reversed) {
                         let instance = [column, row];
                         let kept = !self.pattern.is_skipped(instance);
@@ -348,6 +355,7 @@ impl Panel<'_> {
                                 widgets::instance_toggle(ui, kept, &name, &hover)
                             })
                             .inner;
+
                         if response.clicked() {
                             toggled = Some(instance);
                         }
@@ -365,6 +373,7 @@ impl Panel<'_> {
             ui.label(widgets::muted(summary, ui));
         });
         ui.end_row();
+
         if let Some(pattern) = toggled.and_then(|instance| self.pattern.toggled(instance)) {
             let change = pattern_tools::change(self.model, self.id(), pattern);
 
@@ -377,10 +386,12 @@ impl Panel<'_> {
         let repeated = self.pattern.repeated.clone();
 
         widgets::caption(ui, REPEATS);
+
         if repeated.is_empty() {
             ui.label(WHOLE_BODY);
             ui.end_row();
         }
+
         for (index, feature) in repeated.iter().enumerate() {
             if index > 0 {
                 ui.label("");
@@ -395,11 +406,14 @@ impl Panel<'_> {
                     Some(name) => {
                         ui.label(name);
                     }
+
                     None => feature_fields::missing(ui, "Missing feature"),
                 }
+
                 dropped = widgets::icon_button(ui, icons::REMOVE, &hover).clicked();
             });
             ui.end_row();
+
             if dropped {
                 let kept = repeated
                     .iter()
@@ -434,6 +448,7 @@ impl Panel<'_> {
             .clicked();
 
         ui.end_row();
+
         if clicked && let Some((_, chosen)) = offered {
             let change = pattern_tools::repeating(self.model, self.id(), self.pattern, chosen);
 
@@ -682,6 +697,7 @@ impl Panel<'_> {
             (Reference::Second, Slot::PatternSecond),
             "Also repeat the rows along the selected edge, round face or axis",
         );
+
         if let Some(second) = second {
             let first = first.clone();
 
@@ -754,6 +770,7 @@ impl Panel<'_> {
                     self.actions,
                 );
             }
+
             if edit_sketch && let Some(sketch) = editable {
                 self.actions
                     .push(Action::Editing(EditingCommand::Enter(sketch)));
@@ -842,6 +859,7 @@ impl Panel<'_> {
         let chosen = feature_fields::segmented_row(ui, SPACED, &self.feature.name, segments);
 
         self.actions.extend(chosen);
+
         if curve.measured == CurveSpacing::Distance {
             self.expression(
                 ui,
@@ -915,8 +933,10 @@ impl Panel<'_> {
             };
 
             feature_fields::reference_picker(ui, model, picker, self.actions);
+
             if points.base != PointReference::Origin {
                 let button = widgets::small_button(ui, icons::ORIGIN, USE_ORIGIN);
+
                 if ui
                     .add(button)
                     .on_hover_text("Move the copies from the origin")
@@ -957,6 +977,7 @@ impl Panel<'_> {
             };
 
             ui.label(widgets::muted(summary, ui));
+
             if left_out > 0 {
                 let button = widgets::small_button(ui, icons::ADD, BRING_BACK);
 
@@ -967,6 +988,7 @@ impl Panel<'_> {
             }
         });
         ui.end_row();
+
         if brought_back {
             let change = pattern_tools::change(
                 self.model,
@@ -1020,6 +1042,7 @@ impl Panel<'_> {
 pub fn edges_words(document: &Document, path: &CurvePatternPath) -> String {
     match path {
         CurvePatternPath::Sketch(_) => NO_EDGES.to_owned(),
+
         CurvePatternPath::Edges { body, edges } => {
             let body = document
                 .body_label(*body)
@@ -1053,12 +1076,14 @@ pub fn show(
 
     widgets::properties(ui, ("pattern-properties", id), |ui| {
         panel.shape_row(ui);
+
         match &pattern.kind {
             PatternKind::Linear { first, second } => panel.linear_rows(ui, first, second.as_ref()),
             PatternKind::Circular(circular) => panel.circular_rows(ui, circular),
             PatternKind::Curve(curve) => panel.curve_rows(ui, curve),
             PatternKind::Points(points) => panel.points_rows(ui, points),
         }
+
         panel.instances_row(ui);
         panel.repeats_rows(ui);
         panel.result_row(ui);
@@ -1071,6 +1096,7 @@ pub fn show(
         PatternKind::Curve(_) => Some(CURVE_HINT),
         PatternKind::Points(_) => Some(POINTS_HINT),
     };
+
     if let Some(hint) = hint {
         feature_fields::info_callout(ui, hint);
     }

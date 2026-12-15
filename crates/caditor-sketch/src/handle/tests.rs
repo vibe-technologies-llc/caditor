@@ -53,6 +53,7 @@ fn holds(sketch: &Sketch, spline: EntityId) {
 
         assert!(curve.point_at(parameter).distance(*position) < EXACT);
     }
+
     for handle in sketch.spline_handles(spline) {
         let parameter = layout.parameter(handle.index).unwrap();
         let [slope, _] = curve.derivatives(parameter);
@@ -161,6 +162,7 @@ fn both_handles_on_two_points_make_the_bezier_leaving_along_them() {
     ];
 
     assert_eq!(curve.control_points().len(), 4);
+
     for (control, expected) in curve.control_points().iter().zip(expected) {
         assert!(control.distance(expected) < EXACT);
     }
@@ -258,6 +260,7 @@ fn a_mirrored_spline_takes_its_handle_with_it() {
     let solved = solve(&sketch);
     let original = solved.geometry.spline(spline).unwrap();
     let image = solved.geometry.spline(copy).unwrap();
+
     for step in 0..=20 {
         let point = original.point_at(f64::from(step) / 20.0);
         let mirrored = Point2::new(-point.x, point.y);
@@ -294,6 +297,7 @@ fn smooth_all_round(sketch: &Sketch, spline: EntityId) {
     assert!(curve.point_at(0.0).distance(curve.point_at(1.0)) < EXACT);
     assert!((start_slope - end_slope).length() < EXACT * start_slope.length().max(1.0));
     assert!((start_bend - end_bend).length() < 1e-5 * start_bend.length().max(1.0));
+
     for knot in curve
         .knots()
         .iter()
@@ -330,6 +334,7 @@ fn a_closed_spline_handle_starts_along_the_curve_and_holds_its_direction_and_pul
 
         holds(&sketch, spline);
         smooth_all_round(&sketch, spline);
+
         for step in 0..=40 {
             let at = f64::from(step) / 40.0;
 
@@ -438,6 +443,7 @@ fn a_mirrored_closed_spline_takes_its_handle_with_it() {
     let solved = solve(&sketch);
     let original = solved.geometry.spline(spline).unwrap();
     let image = solved.geometry.spline(copy).unwrap();
+
     for step in 0..=20 {
         let point = original.point_at(f64::from(step) / 20.0);
         let mirrored = Point2::new(-point.x, point.y);

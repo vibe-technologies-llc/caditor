@@ -28,6 +28,7 @@ impl SurfaceLadder {
         match failure {
             SurfaceFailure::Lost => SurfaceRepair::Recreate,
             SurfaceFailure::ReplacementLacksFormat => self.replace_device(),
+
             SurfaceFailure::Validation => {
                 self.validation_failures = self.validation_failures.saturating_add(1);
                 match self.validation_failures {

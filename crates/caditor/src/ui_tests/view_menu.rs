@@ -74,6 +74,7 @@ fn right_click(harness: &mut Harness, position: Pos2) {
         });
         harness.frame();
     }
+
     harness.frame();
     harness.frame();
 }
@@ -297,12 +298,14 @@ fn drag(harness: &mut Harness, from: Pos2, to: Pos2) {
         modifiers: Modifiers::NONE,
     });
     harness.frame();
+
     for step in 1..=4 {
         let position = from + (to - from) * (step as f32 / 4.0);
 
         harness.events.push(Event::PointerMoved(position));
         harness.frame();
     }
+
     harness.events.push(Event::PointerButton {
         pos: to,
         button: PointerButton::Secondary,
@@ -552,6 +555,7 @@ fn in_a_sketch_the_menu_constrains_the_curve_clicked_and_mid_shape_it_finishes_t
     if !has_entry(&harness, "Horizontal") {
         choose(&mut harness, view_menu::CONSTRAIN);
     }
+
     choose(&mut harness, "Horizontal");
     harness.settle();
 
@@ -609,6 +613,7 @@ fn the_menu_stays_on_screen_near_the_corner_at_the_largest_interface_size() {
 
     assert!(opened);
     assert!(!menus.is_empty());
+
     for shown in menus {
         assert!(visible.expand(0.5).contains_rect(shown), "{shown:?}");
     }

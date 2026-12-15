@@ -264,6 +264,7 @@ mod tests {
             Box::new(move |point| turn.rotate(point) * 2.0),
             Box::new(|point| Point2::new(-point.x, point.y) + Vector2::new(7.0, 3.0)),
         ];
+
         for transform in moves {
             let copy = nurbs(&transform);
             let found = cache

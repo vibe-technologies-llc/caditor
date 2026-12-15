@@ -188,6 +188,7 @@ impl Bore {
 
         for other in faces {
             let shape = solid.face(*other).map(|face| face.surface());
+
             if !matches!(shape, Some(Surface::Cylinder(_))) {
                 return Err(BoreError::NotCylinder(*other));
             }
@@ -242,6 +243,7 @@ impl Bore {
                 .filter(|neighbour| !faces.contains(neighbour))
                 .filter_map(|neighbour| face_normal(solid, neighbour, middle))
                 .any(|normal| normal.dot(outward) > FACING_OUT);
+
             if facing_out {
                 if at_high {
                     open_high = true;
@@ -351,10 +353,12 @@ fn face_edges(solid: &Solid, faces: &[FaceId]) -> Vec<(caditor_kernel::EdgeId, V
         let Some(definition) = solid.face(*face) else {
             continue;
         };
+
         for loop_id in definition.loops() {
             let Some(face_loop) = solid.face_loop(*loop_id) else {
                 continue;
             };
+
             for coedge in face_loop.coedges() {
                 let Some(edge_id) = solid.coedge(*coedge).map(|coedge| coedge.edge()) else {
                     continue;
@@ -434,6 +438,7 @@ impl Context<'_> {
         let body = self.body_name.clone();
         self.error(match resolution {
             Resolution::Tied(_) => ThreadCause::FaceTied { body },
+
             Resolution::One(_) | Resolution::Pieces(_) | Resolution::Missing => {
                 ThreadCause::FaceGone { body }
             }
@@ -533,17 +538,21 @@ impl ThreadCause {
             Self::DepthUnevaluable { error } => {
                 format!("The thread's depth cannot be evaluated: {error}.")
             }
+
             Self::DepthNotPositive => "The thread's depth must be more than 0 mm.".to_owned(),
             Self::FaceTied { body } => format!(
                 "The threaded face now matches several separate faces of the body of {body}."
             ),
+
             Self::FaceGone { body } => {
                 format!("The threaded face is no longer part of the body of {body}.")
             }
+
             Self::NotRound { face } => format!(
                 "{} is not cylindrical, so it cannot carry a thread.",
                 crate::datum::capitalized(face)
             ),
+
             Self::WrongClass { size, class, side } => {
                 let (what, wanted) = Self::kind_of(*side);
                 format!(
@@ -553,6 +562,7 @@ impl ThreadCause {
                     size.family().label()
                 )
             }
+
             Self::Misfit {
                 size,
                 side,
@@ -572,9 +582,11 @@ impl ThreadCause {
                     millimetres(limit)
                 )
             }
+
             Self::Unmodellable { size, face } => {
                 format!("The {} thread on {face} cannot be modelled.", size.label())
             }
+
             Self::Modelled {
                 size,
                 side,
@@ -590,20 +602,26 @@ impl ThreadCause {
                 EvalError::ParameterFailed { name, .. } => {
                     format!("Fix {name} under Parameters, or edit the depth.")
                 }
+
                 EvalError::WrongKind { .. } => {
                     "Edit the depth so it gives a length, such as 10 mm.".to_owned()
                 }
+
                 _ => "Edit the depth or the parameters it uses.".to_owned(),
             },
+
             Self::DepthNotPositive => {
                 "Enter a larger depth, or let the thread run the whole face.".to_owned()
             }
+
             Self::FaceTied { .. } | Self::FaceGone { .. } => {
                 "Choose the face to thread again, or undo the change that removed it.".to_owned()
             }
+
             Self::NotRound { .. } => {
                 "Choose a cylindrical face: a bore, a shaft or a boss.".to_owned()
             }
+
             Self::WrongClass { size, side, .. } => {
                 let (_, wanted) = Self::kind_of(*side);
                 let suggestion = size.family().default_class(*side).id();
@@ -613,6 +631,7 @@ impl ThreadCause {
                     format!("Choose a class for {wanted}, such as {suggestion}.")
                 }
             }
+
             Self::Misfit {
                 size,
                 side,
@@ -629,6 +648,7 @@ impl ThreadCause {
                     format!("Choose a thread of another standard, or change the {what}'s diameter.")
                 }
             }
+
             Self::Unmodellable { .. } => "Make the thread cosmetic.".to_owned(),
             Self::Modelled { side, error, .. } => Self::modelled_remedy(*side, error),
         }
@@ -671,6 +691,7 @@ impl ThreadCause {
                 "The modelled {size} thread on {face} would reach farther than {MAX_SIZE} mm \
                  from the origin."
             ),
+
             ThreadError::RootOutsideFace => {
                 let (what, too) = match side {
                     ThreadSide::Internal => ("bore", "wide"),
@@ -681,6 +702,7 @@ impl ThreadCause {
                      thread, so there is nothing to cut."
                 )
             }
+
             ThreadError::NonFinite
             | ThreadError::NoPitch
             | ThreadError::FlankAngle
@@ -689,12 +711,14 @@ impl ThreadCause {
             | ThreadError::CrestBeyondRoot => {
                 format!("The form of the {size} thread on {face} cannot be modelled.")
             }
+
             ThreadError::Geometry(_)
             | ThreadError::GrooveUnassembled
             | ThreadError::Groove(_)
             | ThreadError::Ring(_) => {
                 format!("The groove of the modelled {size} thread on {face} could not be built.")
             }
+
             ThreadError::Cut(_) => format!(
                 "The modelled {size} thread could not be cut into {face}: where it meets the \
                  faces around it, the result would not be a valid solid."
@@ -706,27 +730,33 @@ impl ThreadCause {
         let cosmetic = "or make the thread cosmetic";
         match error {
             ThreadError::Cancelled(_) => String::new(),
+
             ThreadError::TooShort { .. } => {
                 format!("Thread a longer length or choose a finer pitch, {cosmetic}.")
             }
+
             ThreadError::TooManyTurns { .. } => format!("Thread a shorter length, {cosmetic}."),
             ThreadError::TooLarge => format!("Move the body nearer the origin, {cosmetic}."),
+
             ThreadError::RootOutsideFace => {
                 let what = Self::bore_word(side);
                 format!("Choose another size or change the {what}'s diameter, {cosmetic}.")
             }
+
             ThreadError::NonFinite
             | ThreadError::NoPitch
             | ThreadError::FlankAngle
             | ThreadError::NoRootWidth
             | ThreadError::GrooveOverlaps
             | ThreadError::CrestBeyondRoot => format!("Choose another size, {cosmetic}."),
+
             ThreadError::Geometry(_)
             | ThreadError::GrooveUnassembled
             | ThreadError::Groove(_)
             | ThreadError::Ring(_) => {
                 format!("Change the thread's length or size slightly, {cosmetic}.")
             }
+
             ThreadError::Cut(_) => format!(
                 "Change the thread's length slightly or move what touches its ends, {cosmetic}."
             ),
@@ -770,9 +800,11 @@ pub(crate) fn part_name(part: u64) -> &'static str {
     let (_, side) = GROOVE_PARTS.turn_of(part);
     match side {
         side if side == GROOVE_PARTS.root => "thread root",
+
         side if side == GROOVE_PARTS.leading_flank || side == GROOVE_PARTS.trailing_flank => {
             "thread flank"
         }
+
         side if side == GROOVE_PARTS.far => "thread groove",
         _ => "thread end",
     }
@@ -874,6 +906,7 @@ fn thread_faces(solid: &Solid, part: &dyn Fn(FaceOrigin) -> Option<(u64, u64)>) 
         let Some(origin) = face.origin() else {
             continue;
         };
+
         if let Some((group, part)) = part(origin.original()) {
             grouped
                 .entry((origin.copy(), group))
@@ -933,9 +966,11 @@ pub(crate) fn evaluate(
     {
         return Err(context.wrong_class(side));
     }
+
     if !definition.size.fits(bore.diameter, side) {
         return Err(context.misfit(&bore));
     }
+
     if definition.is_modelled() {
         let face = faces.first().map_or_else(
             || "the threaded face".to_owned(),
@@ -1140,6 +1175,7 @@ fn hole_threads(
                 walls.entry(wall).or_default().push(id);
             }
         }
+
         for faces in modelled.values() {
             let Some((side, placement)) = modelled_placement(solid, faces, designation.size) else {
                 continue;
@@ -1155,6 +1191,7 @@ fn hole_threads(
                 modelled: true,
             });
         }
+
         for (wall, faces) in &walls {
             if modelled.contains_key(wall) {
                 continue;

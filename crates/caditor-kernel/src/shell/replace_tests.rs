@@ -48,6 +48,7 @@ fn lies_on(solid: &Solid, target: &Plane) -> bool {
             frame.normal().cross(target.normal()).length() < 1e-9
                 && target.signed_distance(frame.origin()).abs() < 1e-9
         }
+
         _ => false,
     })
 }
@@ -467,6 +468,7 @@ fn lies_on_round(solid: &Solid, target: &Surface) -> bool {
                 && apart.length() < 1e-9
                 && (found.radius() - wanted.radius()).abs() < 1e-9
         }
+
         _ => false,
     })
 }
@@ -861,9 +863,11 @@ fn round_faces_shifted_across_stay_valid_until_they_pass_the_body_s_edge() {
                 Ok(result) if clears => {
                     round_check(&name, &result, solid, &target, 2000.0 + raised);
                 }
+
                 Err(ReplaceError::Move(MoveError::Invalid { faces, .. })) if !clears => {
                     assert_eq!(faces.len(), 1, "{name}");
                 }
+
                 other => panic!("{name}: {:?}", other.map(|_| "a body")),
             }
         }
@@ -1005,6 +1009,7 @@ fn round_faces_tapered_across_a_range_of_angles_stay_valid_or_are_refused() {
                     2000.0 + frustum_volume(4.0, 3.0, top),
                 );
             }
+
             Err(ReplaceError::PastApex(face)) if top <= 0.0 => assert_eq!(face, boss),
             other => panic!("{name}: {:?}", other.map(|_| "a body")),
         }
@@ -1027,6 +1032,7 @@ fn round_faces_tapered_across_a_range_of_angles_stay_valid_or_are_refused() {
                     4000.0 - frustum_volume(10.0, bottom, top),
                 );
             }
+
             Err(ReplaceError::PastApex(face)) if top <= 0.0 => assert_eq!(face, bore),
             Err(ReplaceError::Move(_)) if top >= 10.0 => {}
             other => panic!("{name}: {:?}", other.map(|_| "a body")),
@@ -1215,6 +1221,7 @@ fn round_faces_shifted_and_tapered_at_once_stay_valid_or_are_refused() {
                         2000.0 + frustum_volume(4.0, 3.0, top),
                     );
                 }
+
                 Err(ReplaceError::PastApex(face)) if top <= 0.0 => assert_eq!(face, boss),
                 Err(ReplaceError::Move(_)) if !clears => {}
                 other => panic!("{name}: {:?}", other.map(|_| "a body")),
@@ -1241,6 +1248,7 @@ fn round_faces_shifted_and_tapered_at_once_stay_valid_or_are_refused() {
                         4000.0 - frustum_volume(10.0, 3.0, top),
                     );
                 }
+
                 Err(ReplaceError::PastApex(face)) if top <= 0.0 => assert_eq!(face, bore),
                 Err(ReplaceError::Move(_)) if !clears => {}
                 other => panic!("{name}: {:?}", other.map(|_| "a body")),

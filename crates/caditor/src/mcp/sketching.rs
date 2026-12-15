@@ -289,6 +289,7 @@ impl Pen<'_, '_> {
         for (point, other) in joints {
             self.constrain(Constraint::Coincident(point, other));
         }
+
         for (first, second) in tangents {
             self.constrain(Constraint::Tangent(first, second));
         }
@@ -320,6 +321,7 @@ impl ArcShape {
                     arc_ends(counter_clockwise, start, end),
                 ))
             }
+
             (None, Some(through)) => {
                 let through = point(through)?;
                 let circular =
@@ -333,6 +335,7 @@ impl ArcShape {
                     arc_ends(circular.counter_clockwise, start, end),
                 ))
             }
+
             _ => Err(SketchToolError::ArcMode.into()),
         }
     }
@@ -389,6 +392,7 @@ impl SlotShape {
             ],
         );
         pen.constrain(Constraint::Equal(first_end.curve, second_end.curve));
+
         if first.y == second.y {
             pen.constrain(Constraint::Horizontal(top.curve));
         } else if first.x == second.x {
@@ -464,6 +468,7 @@ impl PolygonShape {
         if !(MIN_SIDES..=MAX_SIDES).contains(&sides) {
             return Err(SketchToolError::Sides(sides).into());
         }
+
         if self.from.is_some() != self.to.is_some() {
             return Err(SketchToolError::PolygonMode.into());
         }
@@ -479,6 +484,7 @@ impl PolygonShape {
                 let corner = point(corner)?;
                 (center, polygon_corners(center, corner, sides), None)
             }
+
             (Some(center), None, Some(middle), None) => {
                 let center = point(center)?;
                 let middle = point(middle)?;
@@ -488,11 +494,13 @@ impl PolygonShape {
                     Some(middle),
                 )
             }
+
             (None, None, None, Some((from, to))) => {
                 let (center, corners) = polygon_on_side(point(from)?, point(to)?, sides)
                     .ok_or(SketchToolError::DegeneratePolygon)?;
                 (center, corners, None)
             }
+
             _ => return Err(SketchToolError::PolygonMode.into()),
         };
 
@@ -503,6 +511,7 @@ impl PolygonShape {
         if !sized(radius) {
             return Err(SketchToolError::DegeneratePolygon.into());
         }
+
         for corner in &corners {
             writing::coordinate(corner.x)?;
             writing::coordinate(corner.y)?;
@@ -523,6 +532,7 @@ impl PolygonShape {
 
             drawn.push(pen.free_line(*corner, next));
         }
+
         for (index, side) in drawn.iter().enumerate() {
             if let Some(next) = drawn.get((index + 1) % drawn.len()) {
                 pen.constrain(Constraint::Coincident(side.end, next.start));
@@ -533,6 +543,7 @@ impl PolygonShape {
 
         for side in &drawn {
             pen.constrain(Constraint::Coincident(side.start, circle));
+
             if let Some(first) = first
                 && side.curve != first
             {
@@ -550,6 +561,7 @@ impl PolygonShape {
                 pen.constrain(Constraint::Tangent(first, inscribed));
                 Some(inscribed)
             }
+
             _ => None,
         };
         let starts: Vec<EntityId> = drawn.iter().map(|side| side.start).collect();
@@ -585,6 +597,7 @@ impl SplineShape {
 
         let kind = match self.degree {
             None => kind,
+
             Some(degree) if form == "control" => {
                 let chosen = if self.closed {
                     SplineKind::graded_loop(degree, self.points.len())
@@ -593,6 +606,7 @@ impl SplineShape {
                 };
                 chosen.ok_or(SketchToolError::SplineDegree { degree })?
             }
+
             Some(degree) => return Err(SketchToolError::SplineDegree { degree }.into()),
         };
 
@@ -703,6 +717,7 @@ impl ConicShape {
         let (rho, held_by) = match &self.rho {
             None => (DEFAULT_RHO, None),
             Some(RhoValue::Number(rho)) => (*rho, None),
+
             Some(RhoValue::Expression(text)) => {
                 let parsed = amount(pen.session, "rho", text, Dimension::NONE)?;
                 let held =
@@ -716,9 +731,11 @@ impl ConicShape {
         if !(MIN_RHO..=MAX_RHO).contains(&rho) {
             return Err(SketchToolError::Rho(rho).into());
         }
+
         if chord.length() < DEGENERATE_LENGTH {
             return Err(SketchToolError::ConicEnds.into());
         }
+
         if chord.perp_dot(apex - start).abs() <= DEGENERATE_LENGTH * chord.length().max(1.0) {
             return Err(SketchToolError::ConicApex.into());
         }
@@ -748,6 +765,7 @@ impl TangentArcShape {
                 references::entity(pen.sketch_name, pen.shown, named)?,
                 pen.shown.clone(),
             )),
+
             (None, Some(index)) => {
                 let earlier = pen
                     .results
@@ -764,6 +782,7 @@ impl TangentArcShape {
                     .ok_or(SketchToolError::NoEarlierEnd { index })?;
                 Ok((EntityId::from_raw(end), pen.drawn_so_far()))
             }
+
             _ => Err(SketchToolError::TangentArcStart.into()),
         }
     }
@@ -827,12 +846,14 @@ pub fn add_sketch_on_datum(
     if asked.body.is_some() || asked.face.is_some() {
         return Err(SketchingError::BothPlaces.into());
     }
+
     session.evaluate(work)?;
 
     let document = session.document();
     let target = match (&asked.datum, &asked.frame, asked.plane) {
         (Some(_), Some(_), _) => return Err(SketchToolError::DatumAndFrame.into()),
         (Some(_), None, Some(_)) => return Err(SketchingError::BothPlaces.into()),
+
         (Some(named), None, None) => {
             let datum = references::feature(document, named)?;
 
@@ -844,6 +865,7 @@ pub fn add_sketch_on_datum(
             }
             DatumTarget::Plane(datum.id())
         }
+
         (None, Some(named), plane) => {
             let frame = references::feature(document, named)?;
 
@@ -860,6 +882,7 @@ pub fn add_sketch_on_datum(
                 plane: principal(plane),
             }
         }
+
         (None, None, _) => return Err(SketchingError::NoPlace.into()),
     };
 
@@ -910,9 +933,11 @@ pub fn remove(
     if asked.constraints.is_empty() && asked.entities.is_empty() {
         return Err(SketchingError::Nothing.into());
     }
+
     if asked.constraints.len() + asked.entities.len() > MOST_ITEMS {
         return Err(SketchingError::TooMany.into());
     }
+
     session.evaluate(work)?;
 
     let document = session.document();
@@ -964,6 +989,7 @@ pub fn remove(
         );
         sketch_edits::report_stored(&mut data, &sketch_before, remaining);
     }
+
     data.insert(
         "sketch_status".to_owned(),
         json!(SketchSummary::of(session.evaluation(), sketch).status_text()),
@@ -996,6 +1022,7 @@ pub fn edit_constraint(
     if asked.value.is_none() && asked.active.is_none() {
         return Err(SketchToolError::NothingToEdit.into());
     }
+
     session.evaluate(work)?;
 
     let document = session.document();
@@ -1007,6 +1034,7 @@ pub fn edit_constraint(
     let mut transaction = document.transaction(format!("Edit {description} in {}", feature.name));
 
     writing::settled(&mut transaction, session.evaluation(), sketch);
+
     if let Some(text) = &asked.value {
         let is_dimension = definition
             .constraint(id)
@@ -1036,10 +1064,12 @@ pub fn edit_constraint(
             text: text.clone(),
             reason: Box::new(reason.into()),
         })?;
+
         for edit in changed.edits() {
             transaction.edit(edit.clone());
         }
     }
+
     if let Some(active) = asked.active
         && definition.is_active(id) != active
     {
@@ -1060,6 +1090,7 @@ pub fn edit_constraint(
             json!(edited.describe_constraint(id)),
         );
         data.insert("active".to_owned(), json!(edited.is_active(id)));
+
         if let Some(expression) = edited
             .constraint(id)
             .and_then(|constraint| constraint.dimension())
@@ -1070,11 +1101,13 @@ pub fn edit_constraint(
             );
         }
     }
+
     if let Some(value) = up_to_date_result(session.evaluation(), sketch)
         .and_then(|result| result.solution.dimension(id))
     {
         data.insert("value".to_owned(), json!(value));
     }
+
     data.insert(
         "sketch_status".to_owned(),
         json!(SketchSummary::of(session.evaluation(), sketch).status_text()),

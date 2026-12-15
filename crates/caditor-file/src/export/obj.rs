@@ -43,6 +43,7 @@ fn replaceable(path: &Path) -> bool {
             let read = file.take(OWN_HEADER.len() as u64).read_to_end(&mut start);
             read.is_ok() && start == OWN_HEADER.as_bytes()
         }
+
         Err(error) => error.kind() == io::ErrorKind::NotFound,
     }
 }
@@ -72,6 +73,7 @@ fn write_objects(
     properties: &ModelProperties,
 ) -> fmt::Result {
     writeln!(text, "# {APPLICATION}, millimetres, Z up")?;
+
     for (property, value) in exported_properties(properties) {
         let line: String = value
             .chars()
@@ -86,6 +88,7 @@ fn write_objects(
 
         writeln!(text, "# {}: {line}", property.label())?;
     }
+
     if let Some(library) = library {
         writeln!(text, "mtllib {}", library.file_name)?;
     }
@@ -98,9 +101,11 @@ fn write_objects(
         .filter(|(_, body)| !body.triangles.is_empty())
     {
         writeln!(text, "o {}", Name(body.name))?;
+
         for thread in body.threads {
             writeln!(text, "# Thread: {}", thread.designation)?;
         }
+
         for position in &body.positions {
             writeln!(
                 text,
@@ -110,16 +115,19 @@ fn write_objects(
                 Coordinate(position.z)
             )?;
         }
+
         if library.is_some()
             && let Some(look) = body.look
         {
             writeln!(text, "usemtl {}", MaterialName { index, body, look })?;
         }
+
         for triangle in &body.triangles {
             let [a, b, c] = triangle.map(|index| first_vertex + index as usize);
 
             writeln!(text, "f {a} {b} {c}")?;
         }
+
         first_vertex += body.positions.len();
     }
     Ok(())
@@ -127,6 +135,7 @@ fn write_objects(
 
 fn write_library(text: &mut String, bodies: &[MeshBody<'_>]) -> fmt::Result {
     writeln!(text, "# {APPLICATION}, materials")?;
+
     for (index, body) in bodies.iter().enumerate() {
         let Some(look) = body.look else {
             continue;

@@ -29,6 +29,7 @@ fn every_save_keeps_a_version_that_can_be_restored_and_undone() {
     harness.wait_until("the model is saved", |harness| {
         harness.model.path().is_some() && !harness.model.is_saving()
     });
+
     for width in ["45 mm", "50 mm"] {
         harness.edit_width(width);
         harness.command(FileCommand::Save);
@@ -98,6 +99,7 @@ fn a_version_can_be_kept_from_the_history_and_stays_marked_in_the_file() {
     harness.wait_until("the model is saved", |harness| {
         harness.model.path().is_some() && !harness.model.is_saving()
     });
+
     for width in ["45 mm", "50 mm"] {
         harness.edit_width(width);
         harness.command(FileCommand::Save);

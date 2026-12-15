@@ -87,6 +87,7 @@ pub fn run(serving: &Serving) -> Result<ExitCode> {
     if let Err(error) = &served {
         log::error!("{error:#}");
     }
+
     logging.end();
     served.map(|()| ExitCode::SUCCESS)
 }
@@ -99,6 +100,7 @@ fn serve_stdio(
     let panic_flush = PanicFlush::default();
 
     crash::protect(&panic_flush, ending);
+
     if let Some(dir) = &state_dir {
         caditor_file::remember_checked_imports(dir);
     }

@@ -21,6 +21,7 @@ fn add_rectangle(sketch: &mut Sketch, min: (f64, f64), max: (f64, f64)) {
         Point2::new(max.0, max.1),
         Point2::new(min.0, max.1),
     ];
+
     for index in 0..4 {
         sketch.add_line(corners[index], corners[(index + 1) % 4]);
     }
@@ -48,6 +49,7 @@ fn top_face(solid: &Solid) -> FaceReference {
                 plane.frame().normal() * face.sense().sign() == Vector3::Z
                     && plane.frame().origin().z > 0.0
             }
+
             _ => false,
         })
         .unwrap();

@@ -130,6 +130,7 @@ fn an_assembly_comes_back_with_exactly_the_colours_and_opacities_of_its_parts() 
     assert!(text.contains("NULL_STYLE(.NULL.)"));
     assert!(model.notes.is_empty(), "{:?}", model.notes);
     assert_eq!(model.solids.len(), bodies.len());
+
     for body in &bodies {
         let read = model
             .solids
@@ -627,6 +628,7 @@ fn faces_of_a_body_imported_as_facets_keep_their_colours() {
     );
     assert_eq!(solid.colour, None);
     assert!(!solid.faces.is_empty());
+
     for look in &solid.faces {
         assert_eq!((look.colour, look.opacity), (Some(RED), None));
 

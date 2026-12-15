@@ -60,6 +60,7 @@ impl Stations {
         let mut intervals = initial.max(STATION_DEGREE + 1);
         loop {
             interrupt::check()?;
+
             if intervals > MAX_STATIONS {
                 return Err(PathSweepError::TooIntricate { segment });
             }
@@ -83,6 +84,7 @@ impl Stations {
             if stations.deviation(points, &finer, &finer_frames)? <= FIT_TOLERANCE {
                 return Ok(stations);
             }
+
             intervals *= 2;
         }
     }
@@ -99,6 +101,7 @@ impl Stations {
             interrupt::check()?;
 
             let trajectory = self.trajectory(*point)?;
+
             for (parameter, frame) in finer.iter().zip(finer_frames).skip(1).step_by(2) {
                 let gap = trajectory
                     .point(*parameter)
@@ -107,6 +110,7 @@ impl Stations {
                 if !gap.is_finite() {
                     return Err(GeometryError::NonFinite.into());
                 }
+
                 worst = worst.max(gap);
             }
         }
@@ -209,6 +213,7 @@ pub(super) fn sliding_surface(
 
     let weights = match (profile.weights(), path.weights()) {
         (None, None) => None,
+
         (across, along) => {
             let across: Vec<f64> = across.map_or_else(|| vec![1.0; width], <[f64]>::to_vec);
             let along: Vec<f64> =
@@ -266,6 +271,7 @@ pub(super) fn rotation_minimising(
     let mut frames = Vec::with_capacity(parameters.len());
 
     frames.push(start);
+
     for parameter in parameters.iter().skip(1) {
         interrupt::check()?;
 

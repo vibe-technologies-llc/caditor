@@ -131,6 +131,7 @@ fn trimming_the_middle_of_a_spline_leaves_two_splines_on_the_same_curve() {
     for kept in [spline, piece] {
         assert_lies_on(&sketch.spline(kept).unwrap(), &whole);
     }
+
     assert_solves_in_place(&sketch);
 }
 
@@ -686,6 +687,7 @@ fn a_closed_fit_spline_trimmed_open_keeps_exactly_the_curve_left_across_its_seam
                 );
                 assert!(has(&sketch, &Constraint::Coincident(point, post)), "{case}");
             }
+
             for point in points {
                 assert!(sketch.entity(point).is_none(), "{case}");
             }
@@ -869,6 +871,7 @@ fn an_open_spline_lying_along_part_of_another_cuts_it_where_they_part() {
     for constraint in on_the_line {
         sketch.remove_constraint(constraint).unwrap();
     }
+
     sketch.remove_unused_entity(across).unwrap();
 
     let parted = sketch.spline(short).unwrap().point_at(0.0);
@@ -1169,6 +1172,7 @@ fn cut_fit(sketch: &mut Sketch, fit: EntityId, cutting: Cutting) {
 
             assert_eq!(sketch.trim(fit, at(39.0, 0.0)), Ok(Trimmed::Shortened));
         }
+
         Cutting::Split => {
             let curve = sketch.spline(fit).unwrap();
             let cut = sketch.add_point(curve.point_at(0.8));
@@ -1178,6 +1182,7 @@ fn cut_fit(sketch: &mut Sketch, fit: EntityId, cutting: Cutting) {
                 .unwrap();
             sketch.split_at(fit, cut).unwrap();
         }
+
         Cutting::Break => {
             upright(sketch, 25.0);
 
@@ -1215,6 +1220,7 @@ fn a_fit_spline_cut_with_its_third_point_held_keeps_its_shape_and_the_hold() {
                         .unwrap();
                     lone
                 }
+
                 ThirdPoint::Handle => sketch.add_spline_handle(fit, held).unwrap().0,
             };
             let whole = sketch.spline(fit).unwrap();
@@ -1237,6 +1243,7 @@ fn a_fit_spline_cut_with_its_third_point_held_keeps_its_shape_and_the_hold() {
                         "{case}"
                     );
                 }
+
                 ThirdPoint::Handle => {
                     assert!(sketch.spline_handles(fit).is_empty(), "{case}");
                     assert!(has(&sketch, &Constraint::Tangent(holding, fit)), "{case}");
@@ -1273,6 +1280,7 @@ fn a_fit_spline_cut_with_its_third_point_held_keeps_its_shape_and_the_hold() {
 
                     assert!(apart < EXACT, "{case}");
                 }
+
                 ThirdPoint::Handle => {
                     assert!(tangent_off(&solved, fit, holding, held) < EXACT, "{case}");
                 }

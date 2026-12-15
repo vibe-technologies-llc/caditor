@@ -126,6 +126,7 @@ fn assert_closed(triangles: impl IntoIterator<Item = [u32; 3]>) {
             *directed.entry(edge).or_insert(0) += 1;
         }
     }
+
     for ((from, to), uses) in &directed {
         assert_eq!(*uses, 1, "edge {from}–{to} is used {uses} times one way");
         assert_eq!(
@@ -319,22 +320,26 @@ fn text_stl_solids(text: &str) -> Vec<(String, Vec<[Point3; 3]>)> {
         let mut words = line.split_whitespace();
         match words.next() {
             Some("solid") => solids.push((words.collect::<Vec<_>>().join(" "), Vec::new())),
+
             Some("vertex") => {
                 let values: Vec<f64> = words.map(|word| word.parse().unwrap()).collect();
 
                 corners.push(Point3::new(values[0], values[1], values[2]));
             }
+
             Some("endloop") => {
                 let facet: [Point3; 3] = std::mem::take(&mut corners).try_into().unwrap();
 
                 solids.last_mut().unwrap().1.push(facet);
             }
+
             Some("endsolid") => {
                 assert_eq!(
                     words.collect::<Vec<_>>().join(" "),
                     solids.last().unwrap().0
                 );
             }
+
             _ => {}
         }
     }
@@ -677,6 +682,7 @@ fn obj_objects(text: &str) -> Vec<(String, Vec<Point3>, Vec<[u32; 3]>)> {
                 before = objects.iter().map(|object| object.1.len() as u32).sum();
                 objects.push((rest.to_owned(), Vec::new(), Vec::new()));
             }
+
             "v" => {
                 let [x, y, z] = rest
                     .split(' ')
@@ -688,6 +694,7 @@ fn obj_objects(text: &str) -> Vec<(String, Vec<Point3>, Vec<[u32; 3]>)> {
 
                 objects.last_mut().unwrap().1.push(Point3::new(x, y, z));
             }
+
             "f" => {
                 let [a, b, c] = rest
                     .split(' ')
@@ -699,6 +706,7 @@ fn obj_objects(text: &str) -> Vec<(String, Vec<Point3>, Vec<[u32; 3]>)> {
 
                 objects.last_mut().unwrap().2.push([a, b, c]);
             }
+
             other => panic!("unexpected keyword {other}"),
         }
     }
@@ -1205,6 +1213,7 @@ fn a_glb_is_a_valid_binary_gltf_with_one_named_node_per_body_in_metres_with_y_up
                 "{found} vs {expected}"
             );
         }
+
         assert_closed(triangles.iter().copied());
         volume += signed_volume(
             &triangles
@@ -1702,6 +1711,7 @@ fn cancelling_stops_the_meshing_of_a_body_already_started() {
         threads: &[],
         faces: &[],
     }];
+
     for (format, name, allowed) in [
         (ExportFormat::Stl, "part.stl", 2),
         (ExportFormat::Step, "part.step", 0),
@@ -2399,12 +2409,14 @@ fn several_faces_go_into_one_drawing_side_by_side() {
             .flat_map(|curve| match curve {
                 crate::DrawingCurve::Point(point) => vec![*point],
                 crate::DrawingCurve::Line { start, end } => vec![*start, *end],
+
                 crate::DrawingCurve::Circle { center, radius } => {
                     vec![
                         *center - Vector2::splat(*radius),
                         *center + Vector2::splat(*radius),
                     ]
                 }
+
                 crate::DrawingCurve::Arc { center, start, .. } => {
                     let radius = center.distance(*start);
                     vec![
@@ -2412,8 +2424,10 @@ fn several_faces_go_into_one_drawing_side_by_side() {
                         *center + Vector2::splat(radius),
                     ]
                 }
+
                 crate::DrawingCurve::Spline { control_points } => control_points.clone(),
                 crate::DrawingCurve::FitSpline { fit_points, .. } => fit_points.clone(),
+
                 crate::DrawingCurve::Ellipse {
                     center,
                     major,
@@ -2467,6 +2481,7 @@ fn faces_are_drawn_as_seen_from_outside_with_z_or_y_up() {
         })
         .flatten()
         .collect();
+
     for corner in [
         Point2::new(0.0, 0.0),
         Point2::new(40.0, 0.0),
@@ -3159,6 +3174,7 @@ fn a_section_view_is_written_hatched_with_its_cutting_line_on_its_parent() {
             (caditor_document::DrawnView::Section(letter), Some(section)) => {
                 Some((letter, section.sheet_cut()))
             }
+
             _ => None,
         })
         .collect();
@@ -3245,6 +3261,7 @@ fn a_half_section_is_written_hatched_on_its_cut_half_with_its_symmetry_line_as_a
             (caditor_document::DrawnView::Section(letter), Some(section)) => {
                 Some((letter, section.sheet_cut()))
             }
+
             _ => None,
         })
         .collect();
@@ -3591,6 +3608,7 @@ fn detail_views_are_written_clipped_with_their_circles_and_labels() {
             scale: caditor_document::DetailScale::Ratio(caditor_document::ScaleRatio::new(5, 1)),
         },
     ];
+
     for detail in &drawing.details {
         let parent = lines
             .iter()
@@ -3611,6 +3629,7 @@ fn detail_views_are_written_clipped_with_their_circles_and_labels() {
             (caditor_document::DrawnView::Section(letter), Some(section)) => {
                 Some((letter, section.sheet_cut()))
             }
+
             _ => None,
         })
         .collect();
@@ -3692,6 +3711,7 @@ fn sheet_written(
             (caditor_document::DrawnView::Section(letter), Some(section)) => {
                 Some((letter, section.sheet_cut()))
             }
+
             _ => None,
         })
         .collect();
@@ -4103,6 +4123,7 @@ fn baseline_sets_are_written_as_dimensions_and_ordinate_sets_as_lines_and_values
                 let end = piece.curve.point(piece.range.end());
                 ((start.x - end.x).abs() < 1e-9).then_some((name, start.x))
             }
+
             _ => None,
         })
         .collect();
@@ -4244,6 +4265,7 @@ fn a_dimension_too_short_for_its_value_is_written_with_the_value_where_the_sheet
             {
                 Some(name)
             }
+
             _ => None,
         })
         .unwrap();
@@ -4490,6 +4512,7 @@ fn a_diameter_dimension_keeps_its_sign_in_the_pdf_sheet() {
             if ends.is_none_or(|ends| ends.distance(from) > 1e-9) {
                 loops += 1;
             }
+
             ends = Some(to);
         }
         loops

@@ -331,9 +331,11 @@ fn circles_and_arcs_get_the_drawn_geometry() {
 
     harness.click_at(center);
     harness.click_at(center + Vector2::new(10.0, 0.0));
+
     for step in [Vector2::new(7.0, 7.0), Vector2::new(0.0, 10.0)] {
         harness.point_at(center + step);
     }
+
     harness.click_at(center + Vector2::new(-4.0, 3.0));
 
     let turned = entities_of_kind(harness.sketch(feature), "Arc")[0];
@@ -350,9 +352,11 @@ fn circles_and_arcs_get_the_drawn_geometry() {
 
     harness.click_at(center);
     harness.click_at(center + Vector2::new(10.0, 0.0));
+
     for step in [Vector2::new(7.0, -7.0), Vector2::new(0.0, -10.0)] {
         harness.point_at(center + step);
     }
+
     harness.click_at(center + Vector2::new(-4.0, -3.0));
 
     let arcs = entities_of_kind(harness.sketch(feature), "Arc");
@@ -785,6 +789,7 @@ fn a_slot_has_round_ends_of_one_radius_tangent_to_its_sides() {
         assert!((arc.radius - radius).abs() < DRAWN, "{}", arc.radius);
         assert!((arc.sweep - PI).abs() < DRAWN, "{}", arc.sweep);
     }
+
     for length in line_lengths(&harness.shown(feature)) {
         assert!((length - 10f64.hypot(30.0)).abs() < DRAWN, "{length}");
     }
@@ -841,6 +846,7 @@ fn a_polygon_is_regular_with_as_many_sides_as_chosen() {
         harness.key(Key::OpenBracket, Modifiers::NONE);
         harness.frame();
     }
+
     harness.frame();
 
     assert!(harness.shows("Click the triangle's centre"));
@@ -930,6 +936,7 @@ fn a_polygons_sides_are_typed_as_a_count_or_scrubbed_with_shift_and_the_pointer(
 
     harness.hold(Modifiers::SHIFT);
     harness.point_at(Point2::new(35.0, 20.0));
+
     for (offset, sides) in [(48.0, 11), (-72.0, 6), (-96.0, 5), (150.0, 15)] {
         harness
             .events
@@ -941,6 +948,7 @@ fn a_polygons_sides_are_typed_as_a_count_or_scrubbed_with_shift_and_the_pointer(
             "{offset}"
         );
     }
+
     harness.hold(Modifiers::NONE);
     harness.point_at(Point2::new(30.0, 20.0));
 
@@ -1034,6 +1042,7 @@ fn every_way_of_drawing_is_a_command_in_the_palette_and_in_a_menu_on_its_button(
     let mut harness = Harness::new();
 
     harness.draw_on_new_sketch();
+
     for mode in ShapeMode::ALL {
         assert!(
             offer(&harness, Command::ShapeMode(mode))
@@ -1470,9 +1479,11 @@ fn a_polygon_drawn_from_one_side_lies_to_its_left() {
     let feature = harness.draw_on_new_sketch();
 
     run_from_palette(&mut harness, "Keep typed values as dimensions");
+
     for _ in 0..3 {
         harness.use_tool(Key::G);
     }
+
     harness.key(Key::OpenBracket, Modifiers::NONE);
     harness.frame();
 
@@ -1571,6 +1582,7 @@ fn an_arc_slot_follows_its_arc_with_round_ends_tangent_to_both_sides() {
     let feature = harness.draw_on_new_sketch();
 
     run_from_palette(&mut harness, "Keep typed values as dimensions");
+
     for _ in 0..3 {
         harness.use_tool(Key::U);
     }
@@ -1683,6 +1695,7 @@ fn a_typed_point_can_be_a_length_and_angle_or_a_length_toward_the_pointer() {
 
     assert!(alone_first);
     assert_eq!(ends.len(), expected.len());
+
     for (end, expected) in ends.iter().zip(expected) {
         assert!(near(*end, expected), "{end} is not {expected}");
     }
@@ -1709,6 +1722,7 @@ fn a_spline_takes_clicked_control_points_until_enter() {
     for point in clicked {
         harness.click_at(point);
     }
+
     harness.click_at(Point2::new(45.0, -30.0));
     harness.key(Key::Backspace, Modifiers::NONE);
     harness.frame();
@@ -1787,6 +1801,7 @@ fn a_control_point_spline_is_drawn_at_the_degree_chosen_before_drawing() {
         harness.key(Key::CloseBracket, Modifiers::ALT);
         harness.frame();
     }
+
     harness.frame();
 
     assert!(harness.shows_containing("(degree 5, which needs 6 points)"));
@@ -2002,9 +2017,11 @@ fn the_closed_control_point_way_draws_at_the_degree_chosen_and_it_changes_afterw
     let feature = harness.draw_on_new_sketch();
 
     harness.use_tool(Key::S);
+
     for _ in 0..3 {
         harness.use_tool(Key::S);
     }
+
     harness.frame();
 
     assert!(offer(&harness, Command::MoreDegree).availability.is_ok());
@@ -2070,6 +2087,7 @@ fn a_fit_point_spline_closes_on_its_first_point_and_passes_every_point() {
     for point in clicked {
         harness.click_at(point);
     }
+
     harness.click_at(clicked[0]);
 
     let sketch = harness.sketch(feature);
@@ -2081,6 +2099,7 @@ fn a_fit_point_spline_closes_on_its_first_point_and_passes_every_point() {
 
     assert_eq!(*kind, SplineKind::fit(true));
     assert_eq!(points.len(), 4);
+
     for expected in clicked {
         let at = sketch.closest_on_curve(spline, expected).unwrap();
 

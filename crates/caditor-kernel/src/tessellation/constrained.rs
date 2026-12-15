@@ -83,10 +83,12 @@ pub(super) fn outline(mapped: &[PlanePoint<f64>], loops: &[Vec<usize>]) -> Outli
             let Some(to) = indices.get((index + 1) % corners) else {
                 continue;
             };
+
             if from != to && seen.insert((*from.min(to), *from.max(to))) {
                 segments.push((*from, *to));
             }
         }
+
         ranges.push(start..segments.len());
     }
     Outline {
@@ -152,6 +154,7 @@ fn hole(
 
         let side = (along[0] * towards[1] - along[1] * towards[0]) * turning;
         let scale = along[0].hypot_libm(along[1]) * towards[0].hypot_libm(towards[1]);
+
         if side <= HOLE_CLEARANCE * scale || !side.is_finite() {
             return None;
         }
@@ -195,6 +198,7 @@ pub(super) fn build(
         let handle = cdt
             .insert(*helper)
             .map_err(|_| TessellationError::Triangulation(face))?;
+
         if handle.index() != inserted {
             return Err(TessellationError::Triangulation(face));
         }
@@ -221,6 +225,7 @@ pub(super) fn build(
         if handle.index() != helpers.len() + inserted || slot.is_some() {
             return Err(TessellationError::Triangulation(face));
         }
+
         *slot = Some(handle);
         inserted_members.push(*member);
     }
@@ -317,6 +322,7 @@ pub(super) fn inside_from_outside(cdt: &Cdt) -> Vec<bool> {
             }
 
             let inside = cdt.is_constraint_edge(edge.fix().as_undirected());
+
             if let Some(slot) = parity.get_mut(face.fix().index())
                 && slot.is_none()
             {
@@ -325,6 +331,7 @@ pub(super) fn inside_from_outside(cdt: &Cdt) -> Vec<bool> {
             }
         }
     }
+
     spread_parity(cdt, &mut parity, pending, |_| true);
     parity
         .into_iter()
@@ -345,6 +352,7 @@ pub(super) fn spread_parity(
             .copied()
             .flatten()
             .unwrap_or(false);
+
         for edge in face.adjacent_edges() {
             let Some(neighbour) = edge.rev().face().as_inner() else {
                 continue;
@@ -355,6 +363,7 @@ pub(super) fn spread_parity(
             }
 
             let crossing = cdt.is_constraint_edge(edge.fix().as_undirected());
+
             if let Some(slot) = parity.get_mut(neighbour.fix().index())
                 && slot.is_none()
             {

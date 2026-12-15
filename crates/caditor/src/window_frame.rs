@@ -181,11 +181,14 @@ pub fn commands(ctx: &Context, state: WindowState, commands: &mut CommandFrame<'
     if commands.invoke(Command::MaximizeWindow, &maximizable) {
         ctx.send_viewport_cmd(ViewportCommand::Maximized(!state.maximized));
     }
+
     if commands.available(Command::FullScreen) {
         ctx.send_viewport_cmd(ViewportCommand::Fullscreen(!state.fullscreen));
     }
+
     for step in WindowStep::ALL {
         let arranged = arranged(ctx, state, step);
+
         if commands.invoke(Command::Window(step), &arranged)
             && let Ok(command) = arranged
         {
@@ -202,6 +205,7 @@ fn arranged(
     if state.fullscreen {
         return Err(Unarrangeable::FullScreen);
     }
+
     if state.maximized {
         return Err(Unarrangeable::Maximized);
     }
@@ -253,6 +257,7 @@ pub fn apply_title_bar(ctx: &Context, applied: &mut Option<TitleBar>, wanted: Ti
         if applied.is_some() {
             ctx.send_viewport_cmd(ViewportCommand::Decorations(wanted.decorated()));
         }
+
         *applied = Some(wanted);
     }
 }
@@ -284,6 +289,7 @@ pub fn drags_window(
     } else if response.drag_started_by(PointerButton::Primary) {
         response.ctx.send_viewport_cmd(ViewportCommand::StartDrag);
     }
+
     response.context_menu(|ui| {
         widgets::fitted_menu(ui, |ui| window_menu(ui, chrome, commands, actions));
     });
@@ -326,6 +332,7 @@ fn window_menu(
         ui.ctx()
             .send_viewport_cmd(ViewportCommand::Fullscreen(!state.fullscreen));
     }
+
     ui.separator();
 
     let mut system = chrome.title_bar.decorated();
@@ -345,7 +352,9 @@ fn window_menu(
         )));
         ui.close();
     }
+
     ui.separator();
+
     if item(ui, icons::CLOSE, CLOSE, Some(Command::Quit)).clicked() {
         actions.push(Action::File(FileCommand::Quit));
     }
@@ -372,6 +381,7 @@ pub fn controls(
     if control(ui, icons::CLOSE, CLOSE, &close, Kind::Close).clicked() {
         actions.push(Action::File(FileCommand::Quit));
     }
+
     if state.fullscreen {
         let hover = commands.with_keys(Command::FullScreen, LEAVE_FULL_SCREEN);
 
@@ -387,6 +397,7 @@ pub fn controls(
             ui.ctx()
                 .send_viewport_cmd(ViewportCommand::Fullscreen(false));
         }
+
         return;
     }
 
@@ -396,6 +407,7 @@ pub fn controls(
         ui.ctx()
             .send_viewport_cmd(ViewportCommand::Maximized(!state.maximized));
     }
+
     if control(ui, icons::MINIMIZE, MINIMIZE, MINIMIZE, Kind::Plain).clicked() {
         ui.ctx().send_viewport_cmd(ViewportCommand::Minimized(true));
     }
@@ -544,6 +556,7 @@ pub fn frame(ctx: &Context, chrome: Chrome) {
         StrokeKind::Inside,
     );
     ctx.move_to_top(outline);
+
     for edge in Edge::ALL {
         let rect = edge.rect(screen);
         let id = Id::unique(("window-edge", edge));
@@ -563,6 +576,7 @@ pub fn frame(ctx: &Context, chrome: Chrome) {
                 let direction = direction_at(screen, pointer);
 
                 ctx.set_cursor_icon(cursor(direction));
+
                 if response.is_pointer_button_down_on()
                     && ctx.input(|input| input.pointer.primary_pressed())
                 {

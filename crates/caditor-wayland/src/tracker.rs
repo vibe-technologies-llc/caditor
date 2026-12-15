@@ -132,6 +132,7 @@ impl<O: Clone> Tracker<O> {
                 Step::Finish(hover.offer),
                 Step::Emit(DropEvent::Dropped(paths)),
             ],
+
             List::Reading(ticket) => {
                 self.landing.push(Landing {
                     offer: hover.offer,
@@ -139,6 +140,7 @@ impl<O: Clone> Tracker<O> {
                 });
                 Vec::new()
             }
+
             List::Unread => {
                 let ticket = self.ticket();
 
@@ -151,6 +153,7 @@ impl<O: Clone> Tracker<O> {
                     ticket,
                 }]
             }
+
             List::NotFiles => vec![Step::Discard(hover.offer)],
         }
     }
@@ -166,6 +169,7 @@ impl<O: Clone> Tracker<O> {
                     hover.list = List::Read(paths.clone());
                     vec![Step::Emit(DropEvent::Hovered(paths))]
                 }
+
                 Some(_) => {
                     hover.list = List::NotFiles;
                     vec![Step::Refuse {
@@ -173,6 +177,7 @@ impl<O: Clone> Tracker<O> {
                         serial: hover.serial,
                     }]
                 }
+
                 None => {
                     hover.list = List::Unread;
                     Vec::new()

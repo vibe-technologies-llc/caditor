@@ -83,6 +83,7 @@ fn a_closed_control_spline_takes_the_degree_chosen_for_it_and_stays_a_closed_loo
         assert!(sketch.entity(spline).unwrap().spline_ends().is_none());
         assert_eq!(sketch.entity(spline).unwrap().points(), points);
         assert!(curve.point_at(0.0).distance(curve.point_at(1.0)) < EXACT);
+
         if degree > 1 {
             let [start, _] = curve.derivatives(0.0);
             let [end, _] = curve.derivatives(1.0);
@@ -129,6 +130,7 @@ fn a_closed_spline_of_degree_one_is_the_polygon_of_its_control_points() {
 
         assert!(off < EXACT, "{corner} lies {off} off the polygon");
     }
+
     for index in 0..ring().len() {
         let next = ring()[(index + 1) % ring().len()];
         let middle = ring()[index].lerp(next, 0.5);
@@ -254,6 +256,7 @@ fn a_point_added_to_a_closed_spline_of_a_chosen_degree_keeps_its_curve_and_its_d
 
                 assert!(moved < EXACT, "degree {degree}: moved {moved} at {at}");
             }
+
             assert_solves_in_place(&sketch);
         }
     }
@@ -271,6 +274,7 @@ fn points_added_again_and_again_to_a_closed_spline_of_a_chosen_degree_keep_its_c
 
         sketch.insert_control_point(spline, Some(near)).unwrap();
     }
+
     sketch.insert_control_point(spline, None).unwrap();
 
     assert_eq!(point_count(&sketch, spline), ring().len() + 7);
@@ -341,6 +345,7 @@ fn a_closed_spline_with_points_added_at_a_chosen_degree_trims_along_its_own_curv
             .insert_control_point(spline, Some(whole.point_at(at)))
             .unwrap();
     }
+
     sketch.add_line(Point2::new(125.0, 60.0), Point2::new(125.0, 200.0));
     sketch.add_line(Point2::new(165.0, 60.0), Point2::new(165.0, 200.0));
 

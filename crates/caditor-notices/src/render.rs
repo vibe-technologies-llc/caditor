@@ -26,15 +26,18 @@ pub fn render(inventory: &Inventory) -> String {
     list(&mut output, "Rust libraries", &inventory.crates);
 
     output.push_str("Licence texts\n-------------\n");
+
     for block in blocks(inventory) {
         output.push('\n');
         output.push_str(RULE);
         output.push_str("\nApplies to:\n");
+
         for user in block.users {
             output.push_str("  - ");
             output.push_str(user);
             output.push('\n');
         }
+
         output.push_str(RULE);
         output.push_str("\n\n");
         output.push_str(block.text);
@@ -48,6 +51,7 @@ fn list(output: &mut String, title: &str, components: &[Component]) {
     output.push('\n');
     output.push_str(&"-".repeat(title.len()));
     output.push('\n');
+
     for component in components {
         let license = if component.license.is_empty() {
             "licence not stated"
@@ -57,6 +61,7 @@ fn list(output: &mut String, title: &str, components: &[Component]) {
 
         output.push_str(&format!("{} ({license})\n", component.name));
     }
+
     output.push('\n');
 }
 

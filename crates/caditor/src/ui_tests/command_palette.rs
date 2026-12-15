@@ -282,6 +282,7 @@ fn the_palette_lists_what_does_not_fit_the_context_last_with_the_reason() {
         if harness.shows(refusal) {
             break;
         }
+
         harness.key(Key::ArrowDown, Modifiers::NONE);
         harness.frame();
     }
@@ -444,6 +445,7 @@ fn highlighted_row_is_visible(harness: &Harness) -> bool {
 fn scrolls_to_the_highlight(harness: &mut Harness) -> bool {
     for _ in 0..MOST_SCROLL_FRAMES {
         harness.frame();
+
         if highlighted_row_is_visible(harness) {
             return true;
         }

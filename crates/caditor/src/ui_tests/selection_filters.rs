@@ -75,6 +75,7 @@ fn the_bodies_filter_selects_a_whole_body_by_a_click_or_a_box_and_the_priority_c
         .events
         .push(Event::ModifiersChanged(Modifiers::SHIFT));
     harness.frame();
+
     for pressed in [true, false] {
         harness.events.push(Event::PointerButton {
             pos: position,
@@ -84,6 +85,7 @@ fn the_bodies_filter_selects_a_whole_body_by_a_click_or_a_box_and_the_priority_c
         });
         harness.frame();
     }
+
     harness
         .events
         .push(Event::ModifiersChanged(Modifiers::NONE));

@@ -197,19 +197,24 @@ impl SheetTool {
             Self::Dimension { second, .. } if second.is_some() => *second = None,
             Self::Dimension { first, .. } if first.is_some() => *first = None,
             Self::Note { leader, .. } if leader.is_some() => *leader = None,
+
             Self::Note { at, text, .. } if at.is_some() => {
                 *at = None;
                 text.clear();
             }
+
             Self::Callout { pick } if pick.is_some() => *pick = None,
+
             Self::Set { members, .. } if !members.is_empty() => {
                 members.pop();
             }
+
             Self::Set {
                 origin,
                 extending: None,
                 ..
             } if origin.is_some() => *origin = None,
+
             Self::Dimension { .. }
             | Self::Note { .. }
             | Self::Centre
@@ -311,6 +316,7 @@ fn apply_or_say(
             actions.push(Action::Apply(transaction));
             true
         }
+
         Err(error) => {
             actions.push(Action::Inform(Notice::failure(format!(
                 "The drawing was not changed: {error}."
@@ -405,9 +411,11 @@ fn place_dimension(
     if !apply_or_say(built, actions) {
         return Clicked::Kept;
     }
+
     if replacing {
         return Clicked::Done;
     }
+
     *tool = SheetTool::dimension();
     Clicked::Placed(Annotation::Dimension(draft.id))
 }
@@ -453,6 +461,7 @@ pub fn clicked(
                 Err(refusal) => say(actions, format!("That cannot be dimensioned: {refusal}.")),
             },
         },
+
         SheetTool::Note {
             at: at @ None,
             focus_pending,
@@ -461,17 +470,21 @@ pub fn clicked(
             *at = Some(point);
             *focus_pending = true;
         }
+
         SheetTool::Note { leader, at, .. } => match context.pick(point, reach) {
             Some(pick) => *leader = Some(pick),
             None => *at = Some(point),
         },
         SheetTool::Centre => return place_centre(context, point, reach, actions),
         SheetTool::Set { .. } => return set_clicked(tool, context, point, reach, actions),
+
         SheetTool::Callout { pick: Some(_) } => {
             return place_callout(tool, context, point, actions);
         }
+
         SheetTool::Callout { pick } => match context.pick(point, reach) {
             None => say(actions, NO_EDGE.to_owned()),
+
             Some(found) => {
                 let model = context.model;
 
@@ -575,6 +588,7 @@ fn place_callout(
     if !apply_or_say(built, actions) {
         return Clicked::Kept;
     }
+
     *tool = SheetTool::callout();
     Clicked::Placed(Annotation::Callout(draft.id))
 }
@@ -617,6 +631,7 @@ pub fn draft_set(
             let place = view_place(placed, pointer);
             (SetAxis::from_place(&points, place), place)
         }
+
         None => {
             let middle = Aabb2::from_points(points.iter().copied())?.center();
             let axis = SetAxis::from_place(&points, middle);
@@ -685,9 +700,11 @@ pub fn finish_set(
     if !apply_or_say(built, actions) {
         return Clicked::Kept;
     }
+
     if extending {
         return Clicked::Done;
     }
+
     *tool = SheetTool::set(kind);
     Clicked::Placed(Annotation::DimensionSet(draft.id))
 }
@@ -723,6 +740,7 @@ fn set_clicked(
         },
         (Some(_), None) if members.is_empty() => say(actions, NO_EDGE.to_owned()),
         (Some(_), None) => return finish_set(tool, context, Some(point), actions),
+
         (Some(from), Some(pick)) => {
             let taken = |found: &SetPick| {
                 iter::once(from)
@@ -890,6 +908,7 @@ pub fn tool_row(
             }
         }
     }
+
     if let SheetTool::Note {
         at: Some(_),
         text,
@@ -903,22 +922,28 @@ pub fn tool_row(
         if std::mem::take(focus_pending) {
             ui.memory_mut(|memory| memory.request_focus(field_id));
         }
+
         ui.horizontal(|ui| {
             let (field, entered) = note_text_edit(ui, field_id, text, NOTE_FIELD);
 
             placed = entered;
+
             if widgets::escape_cancels(ui, &field) {
                 outcome = ToolRow::Stopped;
             }
+
             placed |= widgets::icon_button(ui, icons::DONE, PLACE_NOTE).clicked();
         });
+
         if placed && let Some(annotation) = place_note(tool, context, actions) {
             return ToolRow::Placed(annotation);
         }
     }
+
     ui.horizontal_wrapped(|ui| {
         let made = widgets::small_button(ui, icons::CLOSE, STOP_ADDING);
         let stop = ui.add(made);
+
         if stop.on_hover_text("Stop adding (Esc)").clicked() {
             outcome = ToolRow::Stopped;
         }

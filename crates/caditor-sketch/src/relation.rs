@@ -87,6 +87,7 @@ impl Relations {
         self.subjects
             .entry(sketch.subject(constraint))
             .or_insert(id);
+
         if let Some(opposed) = Opposed::of(sketch, constraint) {
             self.opposed.entry(opposed).or_insert(id);
         }
@@ -122,12 +123,15 @@ impl Sketch {
         match *constraint {
             Constraint::Horizontal(line) => Subject::Direction(Direction::Level, self.ends(line)),
             Constraint::Vertical(line) => Subject::Direction(Direction::Plumb, self.ends(line)),
+
             Constraint::HorizontalPoints(point, ref through) => {
                 level_subject(Direction::Level, point, through)
             }
+
             Constraint::VerticalPoints(point, ref through) => {
                 level_subject(Direction::Plumb, point, through)
             }
+
             Constraint::OnDirection {
                 point,
                 ref through,
@@ -139,12 +143,14 @@ impl Sketch {
                 line,
                 square,
             },
+
             Constraint::Centroid { point, ref corners } => {
                 let mut corners = corners.clone();
 
                 corners.sort_unstable();
                 Subject::Centre(point, corners)
             }
+
             Constraint::Coincident(a, b)
             | Constraint::Parallel(a, b)
             | Constraint::Perpendicular(a, b)
@@ -177,6 +183,7 @@ impl Sketch {
             | Constraint::Sweep { arc: point, .. }
             | Constraint::MinorRadius { ellipse: point, .. }
             | Constraint::Rho { conic: point, .. } => Subject::Single(kind, point),
+
             Constraint::Radius { entity, .. } | Constraint::Diameter { entity, .. } => {
                 Subject::Size(entity)
             }
@@ -216,12 +223,14 @@ fn canonical(target: &PointTarget) -> PointTarget {
             let [first, second] = ordered(*first, *second);
             PointTarget::Crossing(first, second)
         }
+
         PointTarget::Centroid(corners) => {
             let mut corners = corners.clone();
 
             corners.sort_unstable();
             PointTarget::Centroid(corners)
         }
+
         other => other.clone(),
     }
 }

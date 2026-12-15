@@ -40,6 +40,7 @@ impl Document {
                 });
             }
         }
+
         for feature in self.features() {
             if let FeatureKind::Sketch(sketch) = &feature.kind {
                 for (constraint, held) in sketch.sketch.constraints() {
@@ -51,6 +52,7 @@ impl Document {
                         });
                     }
                 }
+
                 for (text, held) in sketch.sketch.texts() {
                     if held.uses(id) {
                         let mut inlined = held.clone();
@@ -60,6 +62,7 @@ impl Document {
                                 *expression = inline(expression, &feature.name)?;
                             }
                         }
+
                         edits.push(Edit::SetSketchText {
                             feature: feature.id(),
                             id: text,
@@ -67,6 +70,7 @@ impl Document {
                         });
                     }
                 }
+
                 for (gear, held) in sketch.sketch.gears() {
                     if held.uses(id) {
                         let mut inlined = held.clone();
@@ -76,6 +80,7 @@ impl Document {
                                 *expression = inline(expression, &feature.name)?;
                             }
                         }
+
                         edits.push(Edit::SetSketchGear {
                             feature: feature.id(),
                             id: gear,
@@ -91,26 +96,31 @@ impl Document {
                         *expression = inline(expression, &feature.name)?;
                     }
                 }
+
                 edits.push(Edit::SetFeatureKind {
                     id: feature.id(),
                     kind,
                 });
             }
+
             if feature.appearance.uses_parameter(id) {
                 let mut appearance = feature.appearance.clone();
 
                 if let Some(density) = &mut appearance.density {
                     *density = inline(density, &feature.name)?;
                 }
+
                 edits.push(Edit::SetBodyAppearance {
                     id: feature.id(),
                     appearance,
                 });
             }
+
             for (key, look) in feature.piece_looks.appearances() {
                 let (Some(density), Some(piece)) = (&look.density, feature.id().piece(key)) else {
                     continue;
                 };
+
                 if density.uses(id) {
                     let appearance = BodyAppearance {
                         density: Some(inline(density, &feature.name)?),
@@ -124,6 +134,7 @@ impl Document {
                 }
             }
         }
+
         edits.extend(self.inlined_in_configurations(parameter)?);
         edits.extend(self.inlined_in_drawings(parameter)?);
         edits.push(Edit::RemoveParameter { id });
@@ -147,6 +158,7 @@ impl Document {
                 if !offset.uses(id) {
                     continue;
                 }
+
                 *offset = offset.inlining(id, &parameter.expression).map_err(|_| {
                     EditError::InliningTooLong {
                         name: parameter.name.clone(),
@@ -183,6 +195,7 @@ impl Document {
                 Some(Setting::Expression(expression)) => expression.clone(),
                 _ => parameter.expression.clone(),
             };
+
             for setting in row.settings.values_mut() {
                 if let Setting::Expression(expression) = setting
                     && expression.uses(id)
@@ -197,7 +210,9 @@ impl Document {
                 }
             }
         }
+
         table.values.retain(|value| *value != column);
+
         for row in &mut table.rows {
             row.settings.remove(&column);
         }
@@ -213,6 +228,7 @@ pub(crate) fn expressions_mut(kind: &mut FeatureKind) -> Vec<&mut Expression> {
             let mut expressions = match &mut extrude.extent {
                 ExtrudeExtent::Symmetric { distance } => vec![distance],
                 ExtrudeExtent::OneSide { end, .. } => end.expressions_mut(),
+
                 ExtrudeExtent::TwoSides { forward, backward } => {
                     let mut ends = forward.expressions_mut();
 
@@ -226,6 +242,7 @@ pub(crate) fn expressions_mut(kind: &mut FeatureKind) -> Vec<&mut Expression> {
             expressions.extend(extrude.wall.as_deref_mut().map(|wall| &mut wall.thickness));
             expressions
         }
+
         FeatureKind::Solid(SolidFeature::Revolve(revolve)) => {
             let mut expressions = revolve.extent.expressions_mut();
 
@@ -233,6 +250,7 @@ pub(crate) fn expressions_mut(kind: &mut FeatureKind) -> Vec<&mut Expression> {
             expressions.extend(revolve.wall.as_deref_mut().map(|wall| &mut wall.thickness));
             expressions
         }
+
         FeatureKind::Solid(SolidFeature::Sweep(sweep)) => sweep.expressions_mut(),
         FeatureKind::Blend(blend) => blend.expressions_mut(),
         FeatureKind::Shell(shell) => shell.expressions_mut(),

@@ -29,6 +29,7 @@ fn a_file_dialog_left_open_says_so_and_can_be_stopped_from_the_window() {
     for respond in late {
         respond(Ok(Some(PathBuf::from("/tmp/late.step"))));
     }
+
     harness.frame();
     harness.frame();
 

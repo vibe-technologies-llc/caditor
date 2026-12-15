@@ -93,6 +93,7 @@ impl Sketch {
             changes.insert(*id, change);
             poses.gears.insert(*id, (posed, after));
         }
+
         for (id, gear) in self.gears() {
             let Some(meshing) = &gear.meshing else {
                 continue;
@@ -131,12 +132,15 @@ impl Sketch {
             if self.text(id) != Some(&text) {
                 posed.replace_text(id, text)?;
             }
+
             posed.keep_text_size(id, size);
         }
+
         for (id, (gear, values)) in poses.gears {
             if self.gear(id) != Some(&gear) {
                 posed.replace_gear(id, gear)?;
             }
+
             posed.keep_gear_values(id, values);
         }
         Ok(Cow::Owned(posed))
@@ -157,6 +161,7 @@ impl Sketch {
             posed.height = literal_like(&text.height, to.height, Unit::Millimetre);
             after.height = to.height;
         }
+
         if is_free(&text.angle) && angle_between(size.angle, to.angle).abs() > UNCHANGED {
             posed.angle = literal_like(&text.angle, to.angle, Unit::Degree);
             after.angle = to.angle;
@@ -193,6 +198,7 @@ fn posed_gear(
         after.turn = to.turn;
         change.turned = angle_between(values.turn, to.turn);
     }
+
     if let GearShape::Spur(spur) = values.shape
         && is_free(&gear.module)
     {
@@ -205,19 +211,23 @@ fn posed_gear(
             };
 
             posed.module = literal_like(&gear.module, scaled.module, Unit::Millimetre);
+
             if is_free(&gear.root_fillet) {
                 scaled.root_fillet = spur.root_fillet * ratio;
                 posed.root_fillet =
                     literal_like(&gear.root_fillet, scaled.root_fillet, Unit::Millimetre);
             }
+
             if is_free(&gear.bore) {
                 scaled.bore = spur.bore * ratio;
                 posed.bore = literal_like(&gear.bore, scaled.bore, Unit::Millimetre);
             }
+
             if is_free(&gear.backlash) {
                 scaled.backlash = spur.backlash * ratio;
                 posed.backlash = literal_like(&gear.backlash, scaled.backlash, Unit::Millimetre);
             }
+
             scaled
                 .check()
                 .map_err(|error| GearValueError::Build(Box::new(error)))?;
@@ -243,10 +253,12 @@ fn posed_partner(
 
     if is_free(&meshing.direction) && change.turned.abs() > UNCHANGED {
         direction += change.turned;
+
         if let Some(posed) = &mut posed.meshing {
             posed.direction = literal_like(&meshing.direction, direction, Unit::Degree);
         }
     }
+
     if is_free(&gear.bore) && differs(change.ratio, 1.0) {
         bore *= change.ratio;
         posed.bore = literal_like(&gear.bore, bore, Unit::Millimetre);

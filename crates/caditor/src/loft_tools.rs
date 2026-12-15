@@ -116,6 +116,7 @@ fn picks(model: &Model, selection: &Selection) -> Vec<Pick> {
             (Pick::Face(known), Pick::Face(pick)) => *known == pick,
             (Pick::Sketch(_), Pick::Face(_)) | (Pick::Face(_), Pick::Sketch(_)) => false,
         });
+
         if !known {
             picks.push(pick);
         }
@@ -149,6 +150,7 @@ fn face_sketch(
         id: sketch,
         hidden: true,
     });
+
     for (source, edges) in &outline {
         transaction.add_projection(sketch, source.clone(), edges);
     }
@@ -160,6 +162,7 @@ fn face_sketch_name(document: &Document, loft: &str, numbered: &mut usize) -> St
         *numbered += 1;
 
         let name = format!("{loft} profile {numbered}");
+
         if document.features().all(|feature| feature.name != name) {
             return name;
         }
@@ -172,6 +175,7 @@ fn profile_of(model: &Model, pickable: Pickable) -> Option<ProfilePick> {
             sketch: feature,
             region: Some(region),
         }),
+
         Pickable::SketchEntity { feature, entity }
             if sweep_tools::is_path_curve(model.document(), feature, entity)
                 && has_regions(model.evaluation(), feature) =>
@@ -181,6 +185,7 @@ fn profile_of(model: &Model, pickable: Pickable) -> Option<ProfilePick> {
                 region: None,
             })
         }
+
         _ => None,
     }
 }
@@ -192,6 +197,7 @@ fn profile_picks(model: &Model, selection: &Selection) -> Vec<ProfilePick> {
         let Some(pick) = profile_of(model, pickable) else {
             continue;
         };
+
         if !picks.iter().any(|known| known.sketch == pick.sketch) {
             picks.push(pick);
         }
@@ -223,6 +229,7 @@ pub fn source(
         let known = profiles
             .iter()
             .any(|pick| matches!(pick, Pick::Sketch(existing) if existing.sketch == *row));
+
         if !known {
             profiles.push(Pick::Sketch(ProfilePick {
                 sketch: *row,
@@ -271,6 +278,7 @@ pub fn create(model: &Model, start: &LoftStart) -> Result<(Transaction, FeatureI
     for pick in &start.profiles {
         profiles.push(match pick {
             Pick::Sketch(pick) => captured(model.evaluation(), *pick)?,
+
             Pick::Face(face) => {
                 let named = face_sketch_name(document, &name, &mut faces);
                 LoftSection::whole(face_sketch(model, &mut transaction, (*face, index), named)?)
@@ -318,6 +326,7 @@ pub fn create_actions(model: &Model, start: &LoftStart) -> Vec<Action> {
             }
             actions
         }
+
         Err(reason) => vec![queued::refused(Command::Loft, TITLE, &reason)],
     }
 }
@@ -329,6 +338,7 @@ pub fn edit(document: &Document, feature: FeatureId, loft: Loft) -> Option<Trans
     if let Some(weight) = &loft.square_start {
         fields.push((loft_panel::START_WEIGHT, weight));
     }
+
     if let Some(weight) = &loft.square_end {
         fields.push((loft_panel::END_WEIGHT, weight));
     }
@@ -445,6 +455,7 @@ pub fn profile_change(
     let chosen = picks(model, selection);
     let pick = match chosen.as_slice() {
         [Pick::Sketch(pick)] => pick,
+
         [Pick::Face(face)] => {
             return with_picks(
                 model,
@@ -453,6 +464,7 @@ pub fn profile_change(
                 (loft.profiles.clone(), &[Pick::Face(*face)]),
             );
         }
+
         _ => return Err(LoftError::NotAProfile),
     };
     let mut profiles = loft.profiles.clone();
@@ -468,12 +480,15 @@ pub fn profile_change(
         {
             profiles.remove(index);
         }
+
         Some(index) => {
             let section = captured(model.evaluation(), *pick)?;
+
             if let Some(slot) = profiles.get_mut(index) {
                 *slot = section;
             }
         }
+
         None => profiles.push(captured(model.evaluation(), *pick)?),
     }
     change(
@@ -497,6 +512,7 @@ pub fn selected_change(
     if chosen.is_empty() {
         return Err(LoftError::NoProfileSelected);
     }
+
     if chosen.iter().any(|pick| matches!(pick, Pick::Face(_))) {
         return with_picks(model, feature, loft, (Vec::new(), &chosen));
     }
@@ -590,12 +606,14 @@ fn with_picks(
     for pick in chosen {
         profiles.push(match pick {
             Pick::Sketch(pick) => captured(model.evaluation(), *pick)?,
+
             Pick::Face(face) => {
                 let named = face_sketch_name(document, &name, &mut faces);
                 LoftSection::whole(face_sketch(model, &mut transaction, (*face, index), named)?)
             }
         });
     }
+
     transaction.edit(Edit::SetFeatureKind {
         id: feature,
         kind: FeatureKind::Loft(Loft {

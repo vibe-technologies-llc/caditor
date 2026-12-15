@@ -125,6 +125,7 @@ impl Sweep<'_> {
             points.push(self.at(corner, start + half, corner.radius / middle_weight));
             weights.push(middle_weight);
         }
+
         points.push(self.point(corner, piece.end()));
         weights.push(1.0);
         (points, weights)
@@ -183,6 +184,7 @@ pub(crate) fn helix_knots(spans: usize) -> Vec<f64> {
     for span in 1..spans {
         knots.extend([span as f64; 2]);
     }
+
     knots.extend([spans as f64; 3]);
     knots
 }
@@ -231,6 +233,7 @@ fn pieces(groove: &Groove) -> Vec<Piece> {
         let count = (to - from).ceil().max(1.0);
         let length = (to - from) / count;
         let spans = ((length * SPANS_PER_TURN as f64).ceil() as usize).max(1);
+
         for index in 0..count as usize {
             pieces.push(Piece {
                 start: TAU * (from + length * index as f64),
@@ -298,6 +301,7 @@ pub(super) fn tool(groove: &Groove, feature: u64) -> Result<Solid, ThreadError> 
 
             *slot = plan.line(pick(ring, corner)?, pick(ring, next(corner))?, edge_name)?;
         }
+
         lines.push(ring_lines);
     }
 
@@ -319,12 +323,14 @@ pub(super) fn tool(groove: &Groove, feature: u64) -> Result<Solid, ThreadError> 
                 EdgeName::between(before, after),
             );
         }
+
         helices.push(ring_helices);
     }
 
     for (turn, piece) in pieces.iter().enumerate() {
         let ring = ring_of(&helices, turn)?;
         let (starts, ends) = (ring_of(&lines, turn)?, ring_of(&lines, turn + 1)?);
+
         for corner in 0..CORNERS {
             let side = Side {
                 from: pick(&corners, corner)?,

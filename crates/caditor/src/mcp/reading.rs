@@ -143,9 +143,11 @@ impl StateWords {
 
     pub fn into_json(self, into: &mut Map<String, Value>) {
         into.insert("state".to_owned(), json!(self.state));
+
         if let Some(reason) = self.reason {
             into.insert("reason".to_owned(), json!(reason));
         }
+
         if let Some(remedy) = self.remedy {
             into.insert("remedy".to_owned(), json!(remedy));
         }
@@ -156,6 +158,7 @@ pub fn state_of(document: &Document, evaluation: &Evaluation, feature: &Feature)
     if feature.suppressed {
         return StateWords::plain("suppressed");
     }
+
     if document.is_rolled_back(feature.id()) {
         return StateWords::plain("below the rollback bar");
     }
@@ -246,9 +249,11 @@ pub fn model(session: &mut Session, work: &Work<'_>) -> Result<Map<String, Value
         "units".to_owned(),
         json!("lengths in mm, angles in degrees"),
     );
+
     if !session.load_issues().is_empty() {
         summary.insert("load_issues".to_owned(), json!(session.load_issues()));
     }
+
     if let Some(unprotected) = unprotected {
         summary.insert(
             "not_protected".to_owned(),
@@ -276,12 +281,15 @@ pub fn features(session: &mut Session, work: &Work<'_>) -> Result<Map<String, Va
             entry.insert("name".to_owned(), json!(feature.name));
             entry.insert("kind".to_owned(), json!(kind_word(feature)));
             state_of(document, evaluation, feature).into_json(&mut entry);
+
             if feature.hidden {
                 entry.insert("hidden".to_owned(), json!(true));
             }
+
             if let Some(group) = &feature.group {
                 entry.insert("folder".to_owned(), json!(group));
             }
+
             if feature.kind.sketch().is_some() {
                 let summary = SketchSummary::of(evaluation, feature.id());
 
@@ -312,15 +320,19 @@ pub fn parameters(session: &Session) -> Map<String, Value> {
                 "expression".to_owned(),
                 json!(document.expression_text(&parameter.expression)),
             );
+
             match values.get(parameter.id()) {
                 Some(Ok(value)) => {
                     entry.insert("value".to_owned(), json!(value.to_string()));
                 }
+
                 Some(Err(error)) => {
                     entry.insert("error".to_owned(), json!(error.to_string()));
                 }
+
                 None => {}
             }
+
             if !parameter.note.is_empty() {
                 entry.insert("note".to_owned(), json!(parameter.note));
             }
@@ -357,12 +369,15 @@ pub fn bodies(session: &mut Session, work: &Work<'_>) -> Result<Map<String, Valu
 
         entry.insert("id".to_owned(), json!(body.raw()));
         entry.insert("name".to_owned(), json!(label));
+
         if let Some(feature) = document.feature(last) {
             entry.insert("last_changed_by".to_owned(), feature_brief(feature));
         }
+
         if let Some(result) = bodies::shown(evaluation, body) {
             measure_body(result, work, &mut entry)?;
         }
+
         listed.push(Value::Object(entry));
     }
 
@@ -391,7 +406,9 @@ fn measure_body(
                 json!(matches!(mass.accuracy, Accuracy::Exact)),
             );
         }
+
         Err(MeasureError::Cancelled(_)) => return Err(Cancelled),
+
         Err(error) => {
             entry.insert(
                 "mass_properties".to_owned(),
@@ -399,12 +416,15 @@ fn measure_body(
             );
         }
     }
+
     match interruptible(work.interrupt(), || extent(&result.solid)) {
         Ok(Some(bounds)) => {
             entry.insert("bounding_box".to_owned(), bounding_box(&bounds));
         }
+
         Ok(None) => {}
         Err(MeasureError::Cancelled(_)) => return Err(Cancelled),
+
         Err(error) => {
             entry.insert(
                 "bounding_box".to_owned(),
@@ -412,6 +432,7 @@ fn measure_body(
             );
         }
     }
+
     if work.is_cancelled() {
         return Err(Cancelled);
     }
@@ -461,14 +482,17 @@ fn listed_faces(
             json!(bodies::describe_face_id(document, shown, face)),
         );
         describe_surface(shown, face, &mut entry);
+
         match interruptible(work.interrupt(), || face_area(&shown.solid, face)) {
             Ok(Some(area)) => {
                 entry.insert("area".to_owned(), rounded(area));
             }
+
             Ok(None) => {}
             Err(MeasureError::Cancelled(_)) => return Err(Cancelled.into()),
             Err(_) => {}
         }
+
         listed.push(Value::Object(entry));
     }
 
@@ -476,6 +500,7 @@ fn listed_faces(
 
     answer.insert("body".to_owned(), json!(body_label(document, body)));
     answer.insert("faces".to_owned(), Value::Array(listed));
+
     if total > MOST_FACES {
         answer.insert(
             "left_out".to_owned(),
@@ -506,6 +531,7 @@ fn describe_surface(
             entry.insert("axis_point".to_owned(), point3(axis.origin));
             entry.insert("axis_direction".to_owned(), vector3(axis.direction));
         }
+
         Ok(FaceForm::Cone {
             apex, half_angle, ..
         }) => {
@@ -513,11 +539,13 @@ fn describe_surface(
             entry.insert("apex".to_owned(), point3(apex));
             entry.insert("half_angle".to_owned(), rounded(half_angle.to_degrees()));
         }
+
         Ok(FaceForm::Sphere { center, radius }) => {
             entry.insert("surface".to_owned(), json!("sphere"));
             entry.insert("center".to_owned(), point3(center));
             entry.insert("radius".to_owned(), rounded(radius));
         }
+
         Ok(FaceForm::Torus {
             major_radius,
             minor_radius,
@@ -527,11 +555,13 @@ fn describe_surface(
             entry.insert("major_radius".to_owned(), rounded(major_radius));
             entry.insert("minor_radius".to_owned(), rounded(minor_radius));
         }
+
         Ok(FaceForm::Plane { normal, origin }) => {
             entry.insert("surface".to_owned(), json!("plane"));
             entry.insert("normal".to_owned(), vector3(normal));
             entry.insert("point".to_owned(), point3(origin));
         }
+
         Ok(FaceForm::Surface) | Err(_) => {
             entry.insert("surface".to_owned(), json!("freeform"));
         }
@@ -563,6 +593,7 @@ pub fn sketch(
         json!(lies_on(document, feature, definition)),
     );
     answer.insert("status".to_owned(), json!(summary.status_text()));
+
     if let Some(result) = result {
         answer.insert(
             "degrees_of_freedom".to_owned(),
@@ -579,12 +610,14 @@ pub fn sketch(
         if !redundant.is_empty() {
             answer.insert("redundant".to_owned(), json!(redundant));
         }
+
         if !result.open_ends.is_empty() {
             let ends: Vec<Value> = result.open_ends.iter().map(|id| entity_name(*id)).collect();
 
             answer.insert("open_ends".to_owned(), Value::Array(ends));
         }
     }
+
     if let Some(FeatureState::Failed(error)) =
         evaluation.feature(feature.id()).map(|status| &status.state)
     {
@@ -596,10 +629,12 @@ pub fn sketch(
             .iter()
             .map(|constraint| definition.describe_constraint(*constraint))
             .collect();
+
         if !conflicts.is_empty() {
             answer.insert("conflicting".to_owned(), json!(conflicts));
         }
     }
+
     answer.insert("entities".to_owned(), Value::Array(entities(shown)));
 
     let gears = gears(document, definition, shown);
@@ -613,9 +648,11 @@ pub fn sketch(
     if !texts.is_empty() {
         answer.insert("texts".to_owned(), Value::Array(texts));
     }
+
     if let Some(regions) = selection::sketch_regions(evaluation, feature.id()) {
         answer.insert("regions".to_owned(), Value::Array(regions_listed(regions)));
     }
+
     answer.insert(
         "constraints".to_owned(),
         Value::Array(constraints(
@@ -636,6 +673,7 @@ fn regions_listed(regions: &[SketchRegion]) -> Vec<Value> {
             if let Some(inside) = region.mesh.as_ref().and_then(RegionMesh::anchor) {
                 entry.insert("inside".to_owned(), point2(inside));
             }
+
             entry.insert("area".to_owned(), rounded(region.region.area()));
             entry.insert("holes".to_owned(), json!(region.region.holes().len()));
             Value::Object(entry)
@@ -665,9 +703,11 @@ fn gears(document: &Document, definition: &Sketch, shown: &Sketch) -> Vec<Value>
             entry.insert("id".to_owned(), json!(id.raw()));
             entry.insert("label".to_owned(), json!(definition.entity_label(id)));
             entry.insert("center".to_owned(), entity_name(gear.centre));
+
             if let Some(at) = shown.point(gear.centre) {
                 entry.insert("at".to_owned(), point2(at));
             }
+
             if let Some(chain) = gear.chain {
                 entry.insert("chain".to_owned(), json!(chain.designation));
             }
@@ -678,6 +718,7 @@ fn gears(document: &Document, definition: &Sketch, shown: &Sketch) -> Vec<Value>
                     ("bore", &gear.bore),
                     ("turn", &gear.turn),
                 ],
+
                 (None, None) => {
                     let partners: Vec<u64> = definition
                         .partners_of(id)
@@ -699,6 +740,7 @@ fn gears(document: &Document, definition: &Sketch, shown: &Sketch) -> Vec<Value>
                         ("turn", &gear.turn),
                     ]
                 }
+
                 (Some(meshing), _) => {
                     entry.insert("meshes_with".to_owned(), json!(meshing.driver.raw()));
                     vec![
@@ -712,6 +754,7 @@ fn gears(document: &Document, definition: &Sketch, shown: &Sketch) -> Vec<Value>
             for (name, expression) in expressions {
                 entry.insert(name.to_owned(), json!(document.expression_text(expression)));
             }
+
             if let Some(values) = shown.gear_values(id) {
                 let mut derived = match values.shape {
                     GearShape::Spur(spur) => json!({
@@ -724,6 +767,7 @@ fn gears(document: &Document, definition: &Sketch, shown: &Sketch) -> Vec<Value>
                         "bore": rounded(spur.bore),
                         "turn": rounded(values.turn),
                     }),
+
                     GearShape::Sprocket(sprocket) => {
                         let circles = sprocket.circles();
                         json!({
@@ -745,6 +789,7 @@ fn gears(document: &Document, definition: &Sketch, shown: &Sketch) -> Vec<Value>
                     );
                     map.insert("direction".to_owned(), json!(rounded(placement.direction)));
                 }
+
                 entry.insert("values".to_owned(), derived);
             }
             Value::Object(entry)
@@ -761,9 +806,11 @@ fn texts(document: &Document, definition: &Sketch, shown: &Sketch) -> Vec<Value>
             entry.insert("id".to_owned(), json!(id.raw()));
             entry.insert("label".to_owned(), json!(definition.entity_label(id)));
             entry.insert("anchor".to_owned(), entity_name(text.anchor));
+
             if let Some(at) = shown.point(text.anchor) {
                 entry.insert("at".to_owned(), point2(at));
             }
+
             entry.insert("content".to_owned(), json!(text.content));
             entry.insert(
                 "height".to_owned(),
@@ -783,6 +830,7 @@ fn texts(document: &Document, definition: &Sketch, shown: &Sketch) -> Vec<Value>
             };
 
             entry.insert("align".to_owned(), json!(align));
+
             if let Some(size) = shown.text_size(id) {
                 entry.insert(
                     "values".to_owned(),
@@ -802,34 +850,42 @@ fn entities(sketch: &Sketch) -> Vec<Value> {
 
             entry.insert("id".to_owned(), entity_name(id));
             entry.insert("label".to_owned(), json!(sketch.entity_label(id)));
+
             match entity {
                 Entity::Point(at) => {
                     entry.insert("kind".to_owned(), json!("point"));
                     entry.insert("at".to_owned(), point2(*at));
                 }
+
                 Entity::Line { start, end } => {
                     entry.insert("kind".to_owned(), json!("line"));
                     entry.insert("start".to_owned(), entity_name(*start));
                     entry.insert("end".to_owned(), entity_name(*end));
+
                     if let Some((from, to)) = sketch.line_endpoints(id) {
                         entry.insert("from".to_owned(), point2(from));
                         entry.insert("to".to_owned(), point2(to));
                     }
                 }
+
                 Entity::Circle { center, radius } => {
                     entry.insert("kind".to_owned(), json!("circle"));
                     entry.insert("center".to_owned(), entity_name(*center));
+
                     if let Some(at) = sketch.point(*center) {
                         entry.insert("at".to_owned(), point2(at));
                     }
+
                     entry.insert("radius".to_owned(), rounded(*radius));
                 }
+
                 Entity::Arc { center, start, end } => {
                     entry.insert("kind".to_owned(), json!("arc"));
                     entry.insert("center".to_owned(), entity_name(*center));
                     entry.insert("start".to_owned(), entity_name(*start));
                     entry.insert("end".to_owned(), entity_name(*end));
                 }
+
                 Entity::Spline { points, kind } => {
                     entry.insert("kind".to_owned(), json!("spline"));
 
@@ -848,12 +904,15 @@ fn entities(sketch: &Sketch) -> Vec<Value> {
                     };
 
                     entry.insert("form".to_owned(), json!(form));
+
                     if let Some(degree) = kind.degree_of(points_count) {
                         entry.insert("degree".to_owned(), json!(degree));
                     }
+
                     if let SplineKind::Conic { rho } = kind {
                         entry.insert("rho".to_owned(), rounded(*rho));
                     }
+
                     if let SplineKind::Fit { spacing, .. } = kind {
                         let spacing = match spacing {
                             FitSpacing::Even => "even",
@@ -863,6 +922,7 @@ fn entities(sketch: &Sketch) -> Vec<Value> {
                         entry.insert("spacing".to_owned(), json!(spacing));
                     }
                 }
+
                 Entity::Ellipse {
                     center,
                     major,
@@ -873,6 +933,7 @@ fn entities(sketch: &Sketch) -> Vec<Value> {
                     entry.insert("major".to_owned(), entity_name(*major));
                     entry.insert("minor_radius".to_owned(), rounded(*minor_radius));
                 }
+
                 Entity::EllipticalArc {
                     center,
                     major,
@@ -888,9 +949,11 @@ fn entities(sketch: &Sketch) -> Vec<Value> {
                     entry.insert("end".to_owned(), entity_name(*end));
                 }
             }
+
             if sketch.is_construction(id) {
                 entry.insert("construction".to_owned(), json!(true));
             }
+
             if sketch.is_projected(id) {
                 entry.insert("projected".to_owned(), json!(true));
             }
@@ -914,15 +977,18 @@ fn constraints(
                 "description".to_owned(),
                 json!(sketch.describe_constraint(id)),
             );
+
             if let Some(expression) = constraint.dimension() {
                 entry.insert(
                     "expression".to_owned(),
                     json!(document.expression_text(expression)),
                 );
+
                 if let Some(value) = solution.and_then(|solution| solution.dimension(id)) {
                     entry.insert("value".to_owned(), rounded(value));
                 }
             }
+
             if !sketch.is_active(id) {
                 entry.insert("active".to_owned(), json!(false));
             }

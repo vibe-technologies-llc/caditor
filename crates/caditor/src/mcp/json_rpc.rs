@@ -152,7 +152,9 @@ pub fn read_line(reader: &mut impl BufRead, limit: usize) -> io::Result<Line> {
                 line.extend_from_slice(piece);
             }
         }
+
         reader.consume(taken);
+
         if ending.is_some() {
             return Ok(if overflowed {
                 Line::TooLong
@@ -180,6 +182,7 @@ pub fn parse(line: &[u8]) -> Result<Option<Incoming>, Rejected> {
     let message = match value {
         Value::Object(message) => message,
         Value::Array(_) => return Err(Rejected::without_id(Rejection::Batch)),
+
         Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {
             return Err(Rejected::without_id(Rejection::NotAnObject));
         }

@@ -109,6 +109,7 @@ impl StyleTable {
     ) {
         for rect in texel_rows(start..start + texels.len() as u64, self.layout.columns) {
             bytes.clear();
+
             for word in texels
                 .get(rect.texels.clone())
                 .unwrap_or_default()
@@ -117,6 +118,7 @@ impl StyleTable {
             {
                 bytes.u32(*word);
             }
+
             rect.write(queue, &self.texture, bytes);
         }
     }

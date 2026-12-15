@@ -97,6 +97,7 @@ impl Panel<'_, '_> {
             } else {
                 ui.label(&listed.summary);
             }
+
             for (index, text) in listed.rows.iter().enumerate() {
                 let text = widgets::muted(text, ui);
                 let row = widgets::removable_row_hovered(ui, text, "Leave this face out");
@@ -112,6 +113,7 @@ impl Panel<'_, '_> {
                         })
                         .unwrap_or_default();
                 }
+
                 if row.removed {
                     self.actions.push(leave_out(model, feature, moving, index));
                 }
@@ -130,18 +132,22 @@ impl Panel<'_, '_> {
                     {
                         self.actions.push(Action::Apply(transaction));
                     }
+
                     self.actions
                         .push(Action::Editing(EditingCommand::OpenSolid(id)));
                 }
+
                 Some(ListChoosing::Stop) => self
                     .actions
                     .push(Action::Editing(EditingCommand::CloseSolid)),
                 None => {}
             }
         });
+
         if !previewed.is_empty() {
             cache.preview(previewed);
         }
+
         ui.end_row();
     }
 
@@ -252,9 +258,11 @@ pub fn show(ui: &mut Ui, row: &FacesRow<'_>, cache: &mut RowCache, actions: &mut
         panel.value_row(ui, Reference::Direction);
         panel.reference_row(ui, Reference::Direction);
         panel.reference_row(ui, Reference::Axis);
+
         if row.moving.axis.is_some() {
             panel.value_row(ui, Reference::Axis);
         }
+
         feature_fields::feature_row(ui, row.model.document(), "Body", row.moving.body);
     });
 }

@@ -29,6 +29,7 @@ fn the_graphics_card_indicator_shows_while_meshes_upload_and_not_otherwise() {
     let mut harness = Harness::new();
 
     harness.context.enable_accesskit();
+
     for _ in 0..SETTLING_FRAMES {
         harness.frame();
     }
@@ -58,6 +59,7 @@ fn the_graphics_card_indicator_asks_for_no_repaint_once_the_uploads_end() {
     let mut harness = Harness::new();
 
     harness.frame();
+
     for _ in 0..SETTLING_FRAMES {
         harness.frame();
     }
@@ -90,6 +92,7 @@ fn the_graphics_card_indicator_cancels_and_a_pill_offers_to_continue() {
     for _ in 0..SETTLING_FRAMES {
         harness.frame();
     }
+
     uploading(&mut harness, true);
 
     harness.hover("Cancel");

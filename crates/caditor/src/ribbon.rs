@@ -83,8 +83,10 @@ pub fn rows<G: Copy>(widths: &[(G, f32)], first: f32, rest: f32) -> Vec<Vec<G>> 
             rows.push(std::mem::take(&mut row));
             used = width;
         }
+
         row.push(group);
     }
+
     if !row.is_empty() {
         rows.push(row);
     }
@@ -99,6 +101,7 @@ pub fn row<G: Copy + Hash + Debug>(
 ) {
     let divider = Stroke::new(BORDER_WIDTH, appearance::tokens(ui).border_strong);
     let mut previous: Option<f32> = None;
+
     for &group in groups {
         if previous.is_some() {
             ui.add_space(DIVIDER_SPACE);
@@ -110,6 +113,7 @@ pub fn row<G: Copy + Hash + Debug>(
             ui.painter()
                 .vline((right + rect.left()) / 2.0, rect.y_range(), divider);
         }
+
         previous = Some(rect.right());
         widgets::remember_width(ui, width_id(ribbon, group), natural);
     }
@@ -298,6 +302,7 @@ pub fn menu_sections<S: AsRef<[Command]>>(
         if index > 0 {
             ui.separator();
         }
+
         for &command in section.as_ref() {
             entry(ui, entries, command);
         }

@@ -256,6 +256,7 @@ impl Traceable for Curve2 {
                 let s = offset.perp_dot(b.direction()) / cross;
                 vec![(a.point(s), false)]
             }
+
             (Curve2::Line(line), Curve2::Circle(circle))
             | (Curve2::Circle(circle), Curve2::Line(line)) => line_circle(
                 line.origin(),
@@ -263,6 +264,7 @@ impl Traceable for Curve2 {
                 circle.center(),
                 circle.radius(),
             ),
+
             (Curve2::Circle(a), Curve2::Circle(b)) => {
                 let apart = a.center().distance(b.center());
                 let (ra, rb) = (a.radius(), b.radius());
@@ -293,6 +295,7 @@ impl Traceable for Curve2 {
                     Vec::new()
                 }
             }
+
             _ => return None,
         };
         Some(
@@ -329,6 +332,7 @@ fn one_period(curve: &impl Traceable, range: Interval) -> Interval {
         Some(period) if range.length() > period => {
             Interval::new(range.start(), range.start() + period).unwrap_or(range)
         }
+
         _ => range,
     }
 }
@@ -433,6 +437,7 @@ fn general<C: Traceable>(pair: &Pair<C>) -> Result<Vec<Candidate>, IntersectionE
     while let Some((a, b, depth)) = pending.pop() {
         interrupt::check()?;
         visited += 1;
+
         if visited > MAX_PAIRS {
             return Err(IntersectionError::TooComplex(MAX_PAIRS));
         }
@@ -464,10 +469,12 @@ fn general<C: Traceable>(pair: &Pair<C>) -> Result<Vec<Candidate>, IntersectionE
                 pending.push((high, b, depth + 1));
                 pending.push((low, b, depth + 1));
             }
+
             Some((low, high)) => {
                 pending.push((a, high, depth + 1));
                 pending.push((a, low, depth + 1));
             }
+
             None => candidates.extend(solve_leaf(pair, a, b)),
         }
     }
@@ -498,6 +505,7 @@ fn solve_leaf<C: Traceable>(pair: &Pair<C>, a: Interval, b: Interval) -> Vec<Can
         }
 
         let [at, _, _] = pair.first.evaluate(s);
+
         if found
             .iter()
             .all(|(_, _, known)| known.distance_to(at) > TOLERANCE)
@@ -570,6 +578,7 @@ fn newton<C: Traceable>(
                 accepted = Some((ns, nt, value));
                 break;
             }
+
             scale *= 0.5;
         }
 
@@ -582,6 +591,7 @@ fn newton<C: Traceable>(
         s = ns;
         t = nt;
         current = value;
+
         if moved <= 1e-15 * (1.0 + s.abs() + t.abs()) {
             break;
         }
@@ -653,14 +663,17 @@ fn end_candidates<C: Traceable>(pair: &Pair<C>) -> Vec<Candidate> {
         let [point, _, _] = pair.first.evaluate(first);
         let second = pair.second.nearest(point, pair.second_range);
         let [other, _, _] = pair.second.evaluate(second);
+
         if point.distance_to(other) <= TOLERANCE {
             ends.push(Candidate::End { first, second });
         }
     }
+
     for second in [pair.second_range.start(), pair.second_range.end()] {
         let [point, _, _] = pair.second.evaluate(second);
         let first = pair.first.nearest(point, pair.first_range);
         let [other, _, _] = pair.first.evaluate(first);
+
         if point.distance_to(other) <= TOLERANCE {
             ends.push(Candidate::End { first, second });
         }
@@ -683,8 +696,10 @@ fn distinct<C: Traceable>(curve: &C, cluster: &[Candidate]) -> usize {
     for candidate in cluster {
         match candidate {
             Candidate::Along(_) => count += 1,
+
             Candidate::Pair { first, .. } => {
                 let [point, _, _] = curve.evaluate(*first);
+
                 if !spots
                     .iter()
                     .any(|spot| spot.distance_to(point) <= TOLERANCE)
@@ -693,6 +708,7 @@ fn distinct<C: Traceable>(curve: &C, cluster: &[Candidate]) -> usize {
                     count += 1;
                 }
             }
+
             Candidate::End { .. } => {}
         }
     }
@@ -717,6 +733,7 @@ fn exact_ends<C: Traceable>(
                     if second_end { *second } else { t },
                 )
             }
+
             _ => (s, t),
         })
 }
@@ -749,6 +766,7 @@ fn finish<C: Traceable>(
             {
                 cluster.push(candidate);
             }
+
             _ => clusters.push(vec![candidate]),
         }
     }
@@ -830,6 +848,7 @@ fn finish<C: Traceable>(
                     });
                 }
             }
+
             continue;
         }
 
@@ -851,6 +870,7 @@ fn finish<C: Traceable>(
                 Candidate::Pair { first, second, .. } | Candidate::End { first, second } => {
                     (*first, *second)
                 }
+
                 Candidate::Along(range) => {
                     let [point, _, _] = pair.first.evaluate(range.middle());
                     (
@@ -891,6 +911,7 @@ fn finish<C: Traceable>(
             .any(|overlap| overlap.first.contains(point.first))
     });
     result.points.sort_by(|a, b| a.first.total_cmp(&b.first));
+
     if full_period(pair.first, pair.first_range)
         && let (Some(first), Some(last)) = (result.points.first(), result.points.last())
         && result.points.len() > 1

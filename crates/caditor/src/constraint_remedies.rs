@@ -101,6 +101,7 @@ fn taken(
                 vec![Action::Editing(EditingCommand::Enter(feature)), select]
             }
         }
+
         Remedy::Disable => {
             let change = ActivityChange {
                 constraints: vec![constraint],
@@ -111,6 +112,7 @@ fn taken(
             };
             vec![Action::Apply(change.transaction(model, feature, sketch))]
         }
+
         Remedy::Delete => vec![Action::Apply(sketch_tools::remove_items(
             model,
             feature,

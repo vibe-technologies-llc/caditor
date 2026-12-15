@@ -102,6 +102,7 @@ impl Lines<'_> {
         for (sample, is_inside) in inside.iter().copied().chain([false]).enumerate() {
             match (is_inside, start) {
                 (true, None) => start = Some(sample),
+
                 (false, Some(first)) => {
                     let last = sample - 1;
                     let from = match first {
@@ -127,8 +128,10 @@ impl Lines<'_> {
                             span: run_span,
                         });
                     }
+
                     start = None;
                 }
+
                 _ => {}
             }
         }
@@ -205,8 +208,10 @@ mod tests {
             let runs = solid.isoparametric_runs(bottom, along, 3).unwrap();
 
             assert_eq!(runs.len(), 4, "{runs:?}");
+
             for run in &runs {
                 assert_eq!(run.along, along);
+
                 for end in [run.span.start(), run.span.end()] {
                     let point = surface.point_at(run.uv(end));
                     let on_hole = (point.distance(centre) - 2.0).abs() < 1e-6;

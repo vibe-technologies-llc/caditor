@@ -119,6 +119,7 @@ fn a_value_that_would_sit_on_a_views_visible_line_slides_along_its_span_off_it()
             ViewSource::Edge { solid, .. } if piece.curve.point(piece.range.start()).y > 19.0 => {
                 Some(solid)
             }
+
             _ => None,
         })
         .unwrap();
@@ -323,9 +324,11 @@ fn dragged_values(drawing: &Drawing, lines: &ViewLines, holding: bool) -> Vec<f6
         for other in [value_of(&plan, 0), laid_note(&plan, 2)] {
             assert!(gap_between(other, value) >= clearance() - 1e-9);
         }
+
         if holding {
             held = chosen;
         }
+
         values.push(value.at.x);
     }
     values
@@ -412,6 +415,7 @@ fn enters((from, to): (Point2, Point2), around: Aabb2) -> bool {
             if start <= least || start >= most {
                 return false;
             }
+
             continue;
         }
 
@@ -429,6 +433,7 @@ fn lines_at_height(laid: &SheetAnnotation, height: f64) -> Vec<(Point2, Point2)>
             SheetMark::Line(from, to) if near(from.y, height) && near(to.y, height) => {
                 Some((from, to))
             }
+
             _ => None,
         })
         .collect()
@@ -777,6 +782,7 @@ fn a_line_or_arc_through_a_turned_value_is_broken_at_its_grown_box() {
     assert_eq!((first_start, second_end), (FRAC_PI_4, 3.0 * FRAC_PI_4));
     assert!(first_end < FRAC_PI_2 + PI / 6.0 && second_start > first_end);
     assert!(on_rim(&text, on_arc(first_end)) && on_rim(&text, on_arc(second_start)));
+
     for step in 0..=100 {
         let share = f64::from(step) / 100.0;
 

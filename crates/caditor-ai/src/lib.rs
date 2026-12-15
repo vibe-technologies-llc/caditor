@@ -35,7 +35,9 @@ pub fn stream_turn(
         ApiProvider::Claude => {
             anthropic::stream(transport, config, messages, tools, cancel, on_event)
         }
+
         ApiProvider::Gemini => gemini::stream(transport, config, messages, tools, cancel, on_event),
+
         ApiProvider::OpenAi | ApiProvider::Custom => {
             openai::stream(transport, config, messages, tools, cancel, on_event)
         }

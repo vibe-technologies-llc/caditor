@@ -40,15 +40,19 @@ pub(super) fn checked_table(table: &[PitchStop], turns: f64) -> Result<(), Table
         if !stop.turns.is_finite() || !stop.pitch.is_finite() {
             return Err(TableFault::NonFinite);
         }
+
         if stop.pitch <= LINEAR_RESOLUTION {
             return Err(TableFault::NoPitch);
         }
+
         if stop.turns <= before + ROUNDING_SLACK {
             return Err(TableFault::Order { turns: stop.turns });
         }
+
         if stop.turns > turns + ROUNDING_SLACK {
             return Err(TableFault::Beyond { turns: stop.turns });
         }
+
         before = stop.turns;
     }
     Ok(())
@@ -149,6 +153,7 @@ impl PitchLaw {
         if body_end > held_to + BREAK_SLACK {
             stops.push(stop(body_end, last));
         }
+
         stops.extend([stop(turns - end_turns, end), stop(turns, end)]);
         Self { stops }
     }
@@ -193,6 +198,7 @@ impl PitchLaw {
         if turns <= first.turns {
             return first.pitch;
         }
+
         if turns >= last.turns {
             return last.pitch;
         }
@@ -220,6 +226,7 @@ impl PitchLaw {
 
             rise += 0.5 * (from.pitch + from.pitch_towards(to, until)) * (until - from.turns);
         }
+
         if turns > last.turns {
             rise += last.pitch * (turns - last.turns);
         }
@@ -243,6 +250,7 @@ impl PitchLaw {
 
                 return from.turns + into;
             }
+
             rise += spanned;
         }
         last.turns + (height - rise) / last.pitch

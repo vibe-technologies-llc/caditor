@@ -119,9 +119,11 @@ fn check_level(
                     entities: offset.entities(),
                 });
             }
+
             polygons.push(outline);
         }
     }
+
     if polygons_cross(&polygons) {
         return Err(WrapError::DraftCloses {
             entities: Vec::new(),
@@ -170,8 +172,10 @@ pub(super) fn leanings(
                 moved,
             });
         }
+
         offsets.push(loops);
     }
+
     for level in 0..2 {
         check_level(&offsets, level, tolerance)?;
     }

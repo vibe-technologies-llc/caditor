@@ -69,6 +69,7 @@ impl Surroundings {
                     .map(|channel| finite_at_least_zero(channel).min(1.0));
                 [red, green, blue, 1.0]
             }
+
             None => [0.0; 4],
         }
     }
@@ -101,6 +102,7 @@ impl LightDirection {
                     + Vector3::Z * elevation.sin())
                 .normalize_or(Vector3::Z)
             }
+
             Self::Model { azimuth, elevation } => {
                 let level = elevation.cos();
                 Vector3::new(
@@ -225,6 +227,7 @@ impl LightFrame {
             low = low.min(light);
             high = high.max(light);
         }
+
         if !(low.is_finite() && high.is_finite()) {
             return None;
         }
@@ -668,6 +671,7 @@ impl LightPass {
         if self.targets.is_some() {
             return LightPassReady::Ready;
         }
+
         if self.refused {
             return LightPassReady::Refused;
         }
@@ -690,6 +694,7 @@ impl LightPass {
                 self.rebind(device);
                 LightPassReady::Ready
             }
+
             Some(error) => {
                 log::warn!(
                     "the graphics device refused a {side}x{side} shadow map, so the rendered view has no shadows or bounced light: {error}"
@@ -713,6 +718,7 @@ impl LightPass {
             if rebound {
                 self.rebind(device);
             }
+
             return EnvironmentBound {
                 rebound,
                 newly_refused: false,
@@ -741,6 +747,7 @@ impl LightPass {
         if let Some(error) = error {
             log::warn!("the graphics device refused the environment picture: {error}");
         }
+
         self.refused_environment = newly_refused.then(|| Arc::clone(wanted));
         self.environment = views.map(|views| BoundEnvironment {
             source: Arc::clone(wanted),
@@ -1239,6 +1246,7 @@ mod tests {
 
             assert!((cross.length() - 1.0).abs() < 1e-9, "{sun} {cross}");
             assert!(cross.dot(sun) > 0.5, "{sun} {cross}");
+
             for wall in walls {
                 assert!(wall.dot(cross).abs() > 0.2, "{sun} {wall} {cross}");
             }

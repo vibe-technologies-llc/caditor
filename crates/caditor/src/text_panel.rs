@@ -157,8 +157,10 @@ pub fn show(
     if panel.closed {
         actions.push(Action::Editing(EditingCommand::SetTool(Tool::Select)));
     }
+
     match (panel.inner, &evaluation.lettering, editing) {
         (Some(Pressed::NewText), ..) => settings.stop_editing(),
+
         (Some(Pressed::Primary), Ok(lettering), Some(text)) => {
             actions.push(applied(texting::update(
                 context.model,
@@ -167,6 +169,7 @@ pub fn show(
                 lettering,
             )));
         }
+
         (Some(Pressed::Primary), Ok(lettering), None) => {
             let anchor = TextAnchor::Point(point.unwrap_or(EntityId::ORIGIN));
 
@@ -177,6 +180,7 @@ pub fn show(
                 anchor,
             )));
         }
+
         (Some(Pressed::Primary), Err(_), _) | (None, ..) => {}
     }
     actions
@@ -209,6 +213,7 @@ fn fields(
                         };
                         field::live_value(ui, model, text, &value)
                     }
+
                     None => {
                         let response = widgets::text_field(ui, |ui| {
                             ui.add(
@@ -231,11 +236,13 @@ fn fields(
                 widgets::error_row(ui, &refusal);
             }
         }
+
         widgets::property(ui, ALIGN, |ui| {
             let choices = ALIGNMENTS.map(|(_, label, hover)| (label, hover));
             let chosen = ALIGNMENTS
                 .iter()
                 .position(|(align, ..)| *align == settings.align());
+
             if let Some(index) = widgets::segmented(ui, &choices, chosen.unwrap_or(usize::MAX))
                 && let Some((align, ..)) = ALIGNMENTS.get(index)
             {
@@ -259,6 +266,7 @@ fn outcome(ui: &mut Ui, lettering: &Result<Lettering, LetteringProblem>) {
                 .placed(Point2::ZERO)
                 .map(|placed| placed.missing)
                 .unwrap_or_default();
+
             if !missing.is_empty() {
                 let letters: String = missing.iter().collect();
 
@@ -273,6 +281,7 @@ fn outcome(ui: &mut Ui, lettering: &Result<Lettering, LetteringProblem>) {
                 });
             }
         }
+
         Err(problem) => {
             widgets::callout(ui, Tone::Error, |ui| wrapped(ui, problem.to_string()));
         }

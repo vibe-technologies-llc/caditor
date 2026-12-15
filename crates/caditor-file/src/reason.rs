@@ -34,6 +34,7 @@ impl ReadFailure {
             if inner.is::<NotAFile>() {
                 return Self::NotAFile;
             }
+
             if inner.is::<TooLarge>() {
                 return Self::TooLarge;
             }
@@ -94,15 +95,18 @@ impl WriteFailure {
             if inner.is::<NotAFile>() {
                 return Self::NameTaken;
             }
+
             if let Some(not_read_back) = inner.downcast_ref::<NotReadBack>() {
                 return match not_read_back {
                     NotReadBack::Model => Self::NotReadBack,
                     NotReadBack::Version { .. } => Self::VersionNotReadBack,
                 };
             }
+
             if inner.is::<ReadOnly>() {
                 return Self::ReadOnly;
             }
+
             if inner.is::<KeptAside>() {
                 return Self::KeptAside;
             }

@@ -21,6 +21,7 @@ fn add_rectangle(sketch: &mut Sketch, min: (f64, f64), max: (f64, f64)) {
         Point2::new(max.0, max.1),
         Point2::new(min.0, max.1),
     ];
+
     for index in 0..4 {
         sketch.add_line(corners[index], corners[(index + 1) % 4]);
     }
@@ -149,6 +150,7 @@ fn flat_face(solid: &Solid, normal: Vector3, height: f64) -> FaceId {
                 plane.frame().normal() * face.sense().sign() == normal
                     && (plane.frame().origin().z - height).abs() < 1e-9
             }
+
             _ => false,
         })
         .map(|(id, _)| id)
@@ -1812,6 +1814,7 @@ fn facing(solid: &Solid, normal: Vector3) -> FaceId {
             Surface::Plane(plane) => {
                 (plane.frame().normal() * face.sense().sign() - normal).length() < 1e-9
             }
+
             _ => false,
         })
         .map(|(id, _)| id)

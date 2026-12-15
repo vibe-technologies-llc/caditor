@@ -121,6 +121,7 @@ impl Scene {
         {
             probe.cap(instance);
         }
+
         for instance in self
             .meshes
             .iter()
@@ -141,6 +142,7 @@ impl Scene {
                 probe.segment(id, [line.start, line.end], line.width, line.layer);
             }
         }
+
         for marker in reachable
             .iter()
             .flat_map(|batch| batch.lit_markers(&self.lit))
@@ -149,6 +151,7 @@ impl Scene {
                 probe.point(id, marker.position, marker.diameter, marker.layer);
             }
         }
+
         for fill in reachable.iter().flat_map(|batch| &batch.fills) {
             if let Some(id) = fill.pick {
                 for triangle in &fill.triangles {
@@ -228,6 +231,7 @@ impl Probe<'_> {
         if self.section.is_empty() || !instance.mesh.is_closed() {
             return;
         }
+
         if self.bounded && !self.crosses_placed(instance) {
             return;
         }
@@ -242,6 +246,7 @@ impl Probe<'_> {
                 .get(face)
                 .is_none_or(|style| style.color.alpha > 0.0)
         };
+
         for (face, corners, outward) in instance.mesh.oriented_triangles() {
             if !opaque(face) {
                 continue;
@@ -268,6 +273,7 @@ impl Probe<'_> {
 
             let flat = (b - a).cross(c - a) * outward;
             let back = flat.dot(self.ray.direction()) > 0.0;
+
             if back
                 && distance + reach > entry
                 && !self.is_cut_away(position, true)
@@ -282,6 +288,7 @@ impl Probe<'_> {
         if self.is_capped(&found) {
             return;
         }
+
         self.found
             .entry(id)
             .and_modify(|best| {
@@ -320,6 +327,7 @@ impl Probe<'_> {
         if !self.crosses_placed(instance) {
             return;
         }
+
         for (face, corners) in instance.mesh.face_triangles() {
             let Some(id) = picks(face) else {
                 continue;
@@ -364,6 +372,7 @@ impl Probe<'_> {
         if self.is_cut_away(position, sectioned) {
             return;
         }
+
         self.record(
             id,
             Found {
@@ -423,6 +432,7 @@ impl Probe<'_> {
         if self.is_cut_away(position, layer.is_sectioned()) {
             return;
         }
+
         self.record(
             id,
             Found {
@@ -468,6 +478,7 @@ impl Probe<'_> {
         if offset > PICK_RADIUS_POINTS {
             return;
         }
+
         self.record(
             id,
             Found {
@@ -528,6 +539,7 @@ fn crosses_box(ray: &Ray, bounds: &Aabb) -> bool {
             if start < min || start > max {
                 return false;
             }
+
             continue;
         }
 
@@ -535,6 +547,7 @@ fn crosses_box(ray: &Ray, bounds: &Aabb) -> bool {
 
         entry = entry.max(near.min(far));
         exit = exit.min(near.max(far));
+
         if entry > exit {
             return false;
         }
@@ -963,10 +976,12 @@ mod tests {
                 at.extend(view.project(line.start));
                 at.extend(view.project(line.end));
             }
+
             for marker in &batch.markers {
                 at.extend(view.project(marker.position));
             }
         }
+
         for instance in scene.meshes.iter().chain(&scene.flat_meshes) {
             let Some(bounds) = instance.mesh.bounds() else {
                 continue;

@@ -86,6 +86,7 @@ impl Drop for ToplevelExport {
     fn drop(&mut self) {
         self.exported.destroy();
         self.exporter.destroy();
+
         if let Err(error) = self.flush() {
             log::debug!("the window's export could not say goodbye: {error}");
         }

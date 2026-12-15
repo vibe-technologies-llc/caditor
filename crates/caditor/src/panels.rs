@@ -205,6 +205,7 @@ impl PanelState {
         if std::mem::replace(&mut self.layout_restored, true) {
             return;
         }
+
         widgets::set_section_open(ctx, FEATURES_SECTION, self.layout.features_open);
         widgets::set_section_open(ctx, PARAMETERS_SECTION, self.layout.parameters_open);
     }
@@ -252,6 +253,7 @@ impl PanelState {
             .copied()
             .filter(|id| document.feature(*id).is_some() || document.body_maker(*id).is_some())
             .collect();
+
         if remaining.len() != chosen.len() {
             self.choose_all(&remaining);
         }
@@ -274,6 +276,7 @@ impl PanelState {
             if self.selected.is_none() {
                 self.also_selected.clear();
             }
+
             self.selected.get_or_insert(feature);
             self.also_selected.push(feature);
             return;
@@ -307,6 +310,7 @@ impl PanelState {
         if self.view_selection == Some(basis) {
             return;
         }
+
         self.view_selection = Some(basis);
         self.bodies_in_view = selection.owners();
 
@@ -318,9 +322,11 @@ impl PanelState {
         if makers == self.in_view {
             return;
         }
+
         if let Some(first) = makers.difference(&self.in_view).next() {
             self.reveal(*first);
         }
+
         self.in_view = makers;
     }
 
@@ -413,9 +419,11 @@ impl PanelState {
 
     fn begin_frame(&mut self, user_acted: bool) {
         self.reference_rows.begin_frame();
+
         if user_acted {
             self.revealing = None;
         }
+
         self.revealing = self.revealing.and_then(|pending| {
             pending
                 .frames_left
@@ -475,6 +483,7 @@ pub fn show(
     if !pointer_held {
         state.dragging = None;
     }
+
     state.restore_layout(ui.ctx());
 
     let widths = layout::panel_widths(room, MIN_SIDE_WIDTH);
@@ -491,11 +500,14 @@ pub fn show(
         if state.wants_features() {
             widgets::reveal_section(ui.ctx(), FEATURES_SECTION);
         }
+
         if state.wants_parameters() {
             widgets::reveal_section(ui.ctx(), PARAMETERS_SECTION);
         }
+
         widgets::panel_scroll(ui, "model", |ui| {
             ui.add_space(SPACE_S);
+
             if editing.is_choosing_plane() {
                 new_sketch_panel::show(ui, model, actions);
                 ui.add_space(SPACE_L);
@@ -527,6 +539,7 @@ pub fn show(
             let adding = widgets::panel_section(ui, PARAMETERS_SECTION, header, |ui| {
                 parameter_table::show(ui, model, state, actions);
             });
+
             if adding {
                 parameter_table::add(model, state, actions);
             }
@@ -575,6 +588,7 @@ fn side_width_commands(state: &mut PanelState, commands: &mut CommandFrame<'_>) 
         ),
         (Command::NormalPanel, DEFAULT_SIDE_WIDTH, Ok(())),
     ];
+
     for (command, wanted, availability) in steps {
         if commands.invoke(command, &availability) && availability.is_ok() {
             state.pending_width = Some(wanted.clamp(MIN_SIDE_WIDTH, MAX_SIDE_WIDTH));

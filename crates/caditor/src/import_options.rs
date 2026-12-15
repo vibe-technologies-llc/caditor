@@ -112,6 +112,7 @@ impl UnitlessStart {
                 settings.set_text(UNITLESS_UNIT_KEY, unit_key(start.unit));
                 settings.set_number(UNITLESS_SCALE_KEY, start.scale);
             }
+
             None => {
                 settings.remove(UNITLESS_UNIT_KEY);
                 settings.remove(UNITLESS_SCALE_KEY);
@@ -155,11 +156,13 @@ impl StartingPlacement {
         } else {
             settings.remove(RECENTRE_KEY);
         }
+
         if self.plane == PlaneChoice::default() {
             settings.remove(PLANE_KEY);
         } else {
             settings.set_text(PLANE_KEY, self.plane.key());
         }
+
         UnitlessStart::write(self.unitless, settings);
     }
 
@@ -322,22 +325,27 @@ impl Arranging {
             ImportOptionsCommand::Scale(scale) => options.scale = scale,
             ImportOptionsCommand::Recentre(recentre) => options.recentre = recentre,
             ImportOptionsCommand::Plane(chosen) => *plane = chosen,
+
             ImportOptionsCommand::Layer {
                 layer,
                 included: true,
             } => {
                 options.left_out_layers.remove(&layer);
             }
+
             ImportOptionsCommand::Layer {
                 layer,
                 included: false,
             } => {
                 options.left_out_layers.insert(layer);
             }
+
             ImportOptionsCommand::AllLayers(true) => options.left_out_layers.clear(),
+
             ImportOptionsCommand::AllLayers(false) => {
                 options.left_out_layers = (0..layers).collect()
             }
+
             ImportOptionsCommand::Confirm | ImportOptionsCommand::Cancel => {}
         }
 
@@ -345,10 +353,12 @@ impl Arranging {
             ImportOptionsCommand::Unit(_)
             | ImportOptionsCommand::Scale(_)
             | ImportOptionsCommand::Recentre(_) => self.summarise(),
+
             ImportOptionsCommand::Layer { .. } | ImportOptionsCommand::AllLayers(_) => {
                 self.summarise();
                 self.count_chosen();
             }
+
             ImportOptionsCommand::Plane(_)
             | ImportOptionsCommand::Confirm
             | ImportOptionsCommand::Cancel => {}
@@ -371,6 +381,7 @@ fn unit_hover(unit: DrawingUnit) -> String {
         DrawingUnit::AsInFile => {
             "Use the unit the drawing names, or millimetres when it names none".to_owned()
         }
+
         other => format!("Read the drawing's numbers as {}", other.name()),
     }
 }
@@ -439,6 +450,7 @@ pub fn dialog(
             if let Some(scale) = field.committed {
                 command = Some(ImportOptionsCommand::Scale(scale));
             }
+
             if let Some(message) = &field.error {
                 widgets::error_row(ui, message);
             }
@@ -461,6 +473,7 @@ pub fn dialog(
                     .iter()
                     .map(|choice| (*choice, choice.label(), choice.hover()))
                     .collect();
+
                 if let Some(choice) = preferences::choice(ui, &planes, *plane) {
                     command = Some(ImportOptionsCommand::Plane(choice));
                 }
@@ -512,6 +525,7 @@ pub fn dialog(
             if import.clicked() {
                 command = Some(ImportOptionsCommand::Confirm);
             }
+
             if ui.add(widgets::button("Cancel")).clicked() {
                 command = Some(ImportOptionsCommand::Cancel);
             }
@@ -541,6 +555,7 @@ fn layers(ui: &mut Ui, arranging: &Arranging, command: &mut Option<ImportOptions
         if ui.add(widgets::button("Select all")).clicked() {
             *command = Some(ImportOptionsCommand::AllLayers(true));
         }
+
         if ui.add(widgets::button("Select none")).clicked() {
             *command = Some(ImportOptionsCommand::AllLayers(false));
         }
@@ -561,10 +576,12 @@ fn layers(ui: &mut Ui, arranging: &Arranging, command: &mut Option<ImportOptions
                     feature_tree::count(curves, "curve", "curves")
                 );
                 let mut included = !left_out.contains(&layer);
+
                 if widgets::checkbox(ui, &mut included, label).changed() {
                     *command = Some(ImportOptionsCommand::Layer { layer, included });
                 }
             }
+
             widgets::follow_keyboard_focus(ui);
         });
     });

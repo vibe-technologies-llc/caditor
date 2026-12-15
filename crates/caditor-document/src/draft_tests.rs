@@ -82,6 +82,7 @@ fn face_at(solid: &Solid, height: f64) -> FaceId {
                 plane.frame().normal().z.abs() > 0.999
                     && (plane.frame().origin().z - height).abs() < 1e-9
             }
+
             _ => false,
         })
         .map(|(id, _)| id)

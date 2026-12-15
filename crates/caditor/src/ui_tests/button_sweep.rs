@@ -22,6 +22,7 @@ fn prepared(state: State) -> Harness {
 
         harness.edit(sketch);
     }
+
     harness.settle();
     harness.context.enable_accesskit();
     harness.frame();
@@ -70,6 +71,7 @@ fn click_share(state: State, share: usize) -> usize {
         }));
 
         clicked += 1;
+
         if outcome.is_err() {
             failed.push(format!("{label} (number {index})"));
         }

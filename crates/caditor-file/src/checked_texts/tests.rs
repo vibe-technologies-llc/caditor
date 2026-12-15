@@ -52,6 +52,7 @@ fn a_damaged_file_forgets_every_text_rather_than_trusting_any() {
     if let Some(byte) = bytes.get_mut(MAGIC.len()) {
         *byte ^= 1;
     }
+
     std::fs::write(&path, &bytes).unwrap();
 
     let next = CheckedTexts::kept_in(dir.path());

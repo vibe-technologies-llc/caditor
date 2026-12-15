@@ -336,6 +336,7 @@ fn fitting_takes_the_largest_preferred_scale_the_sheet_holds() {
     assert_eq!(layout.scale, ScaleRatio::new(1, 1));
     assert!(layout.fits);
     assert_eq!((layout.width, layout.height), (420.0, 297.0));
+
     for view in &layout.views {
         let bounds = extents.get(&view.view).unwrap();
 
@@ -825,6 +826,7 @@ fn hatching_fills_the_cut_face_at_one_spacing_on_the_sheet() {
     assert!(lines.len() >= (diagonal / HATCH_SPACING) as usize);
     assert!(lines.len() <= (diagonal / HATCH_SPACING) as usize + 1);
     assert!(more.len() >= 2 * lines.len() - 1);
+
     for (start, end) in &lines {
         let direction = (*end - *start).normalize();
 
@@ -1436,6 +1438,7 @@ fn a_detail_clips_an_arc_at_the_circle_exactly() {
 
         assert!(on_circle || (end - seam).length() < 1e-9);
     }
+
     for piece in &lines.pieces {
         for step in 0..=20 {
             let at = piece.range.at(f64::from(step) / 20.0);
@@ -1586,6 +1589,7 @@ fn a_crop_cuts_a_circle_where_it_crosses_the_rectangle_by_bisection() {
             "{end}"
         );
     }
+
     for piece in &lines.pieces {
         for step in 0..=20 {
             let at = piece.range.at(f64::from(step) / 20.0);
@@ -1952,6 +1956,7 @@ fn a_view_placed_by_hand_stands_there_and_the_others_keep_the_automatic_layout()
         by_hand.view_area.center() + Point2::new(-120.0, 70.0)
     ));
     assert_eq!(by_hand.scale, automatic.scale);
+
     for view in [StandardView::Front, StandardView::Top, StandardView::Right] {
         assert_eq!(placed(&by_hand, view), placed(&automatic, view));
     }

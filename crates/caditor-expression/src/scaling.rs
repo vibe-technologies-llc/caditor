@@ -35,10 +35,12 @@ impl Results {
             order.push(node);
             match node {
                 Expression::Negate(inner) | Expression::WithUnit(inner, ..) => pending.push(inner),
+
                 Expression::Binary(_, left, right) => {
                     pending.push(left);
                     pending.push(right);
                 }
+
                 Expression::Call(_, arguments) => pending.extend(arguments),
                 Expression::Number(_)
                 | Expression::Measure(..)
@@ -102,12 +104,16 @@ where
             Expression::Number(value) if context != 0 => {
                 Expression::Number(value * self.times(context))
             }
+
             Expression::Number(_) => node.clone(),
+
             Expression::Measure(value, unit) => {
                 Expression::Measure(value * self.times(unit.dimension().length_power()), *unit)
             }
+
             Expression::Constant(_) | Expression::Parameter(_) => self.wrapped(node, context),
             Expression::Negate(inner) => Expression::Negate(Box::new(self.node(inner, context))),
+
             Expression::WithUnit(inner, unit, exponent) => {
                 let unit_power = unit.dimension().length_power().saturating_mul(*exponent);
                 let read_at = if self.is_plain(node) { context } else { 0 };
@@ -120,9 +126,11 @@ where
                 };
                 Expression::WithUnit(Box::new(scaled), *unit, *exponent)
             }
+
             Expression::Binary(operator, left, right) => {
                 self.binary(node, *operator, (left, right), context)
             }
+
             Expression::Call(Function::If, arguments) => Expression::Call(
                 Function::If,
                 arguments
@@ -133,6 +141,7 @@ where
                     })
                     .collect(),
             ),
+
             Expression::Call(function, arguments) if same_kind(*function) => {
                 let contexts = self.contexts(arguments.iter(), context);
                 Expression::Call(
@@ -144,6 +153,7 @@ where
                         .collect(),
                 )
             }
+
             Expression::Call(function, arguments) => {
                 let scaled = Expression::Call(
                     *function,
@@ -182,6 +192,7 @@ where
                     self.node(right, *right_context),
                 )
             }
+
             BinaryOperator::Less
             | BinaryOperator::LessOrEqual
             | BinaryOperator::Greater
@@ -197,6 +208,7 @@ where
                     self.node(right, *right_context),
                 )
             }
+
             BinaryOperator::Multiply | BinaryOperator::Divide
                 if context != 0 && self.is_plain(node) =>
             {
@@ -214,9 +226,11 @@ where
                         .times_number(self.times(context)),
                 }
             }
+
             BinaryOperator::Multiply | BinaryOperator::Divide => {
                 rebuilt(self.node(left, 0), self.node(right, 0))
             }
+
             BinaryOperator::Power => {
                 let scaled = rebuilt(self.node(left, 0), self.node(right, 0));
                 if context != 0 && self.is_plain(node) {
@@ -401,6 +415,7 @@ mod tests {
             if next.len() > limit {
                 return text;
             }
+
             text = next;
         }
     }

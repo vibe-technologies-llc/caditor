@@ -289,15 +289,18 @@ impl SketchHandles {
                 let (from, tip, direction) = self.arrow(grip)?;
                 Some(from.lerp(tip, 0.6) + direction * along)
             }
+
             SketchGrip::OnPlane => {
                 let corners = self.square()?;
                 Some(corners[0].lerp(corners[2], 0.5))
             }
+
             SketchGrip::Rotate => {
                 let ring = self.ring()?;
                 let index = (along.max(0.0) as usize).min(ring.len().saturating_sub(1));
                 ring.get(index).copied()
             }
+
             SketchGrip::Scale => self.scale_stem().map(|(_, tip)| tip),
         }
     }
@@ -339,8 +342,10 @@ impl SketchHandles {
                 self.colour(palette, SketchGrip::OnPlane, highlighted),
             );
         }
+
         if let Some(ring) = self.ring() {
             let colour = self.colour(palette, SketchGrip::Rotate, highlighted);
+
             for pair in ring.windows(2) {
                 if let [start, end] = pair {
                     batch.lines.push(Line {
@@ -355,6 +360,7 @@ impl SketchHandles {
                 }
             }
         }
+
         if let Some((start, tip)) = self.scale_stem() {
             let colour = self.colour(palette, SketchGrip::Scale, highlighted);
 
@@ -367,10 +373,12 @@ impl SketchHandles {
                 pick: None,
                 stroke: Stroke::Solid,
             });
+
             if let Some(corners) = self.scale_square() {
                 draw_square(batch, &corners, colour);
             }
         }
+
         for grip in ARROWS {
             let Some((from, tip, direction)) = self.arrow(grip) else {
                 continue;
@@ -484,6 +492,7 @@ impl SketchHandleDrag {
                 self.offset = offset;
                 drags
             }
+
             SketchGrip::AlongY => {
                 let raw = pointed.y - self.grabbed.y;
                 let offset = Vector2::new(0.0, step_value(raw, self.step, free));
@@ -492,6 +501,7 @@ impl SketchHandleDrag {
                 self.offset = offset;
                 drags
             }
+
             SketchGrip::OnPlane => {
                 let raw = pointed - self.grabbed;
                 let offset = Vector2::new(
@@ -503,6 +513,7 @@ impl SketchHandleDrag {
                 self.offset = offset;
                 drags
             }
+
             SketchGrip::Rotate => {
                 let angle = degrees_of(pointed - self.pivot)?;
 
@@ -518,6 +529,7 @@ impl SketchHandleDrag {
                 self.degrees = degrees;
                 drags
             }
+
             SketchGrip::Scale => {
                 let base = (self.grabbed - self.pivot).length();
 
@@ -540,6 +552,7 @@ impl SketchHandleDrag {
         if self.sent.as_ref() == Some(&drags) {
             return None;
         }
+
         self.sent = Some(drags.clone());
         Some(DragCommand::Move {
             feature: self.feature,
@@ -558,6 +571,7 @@ impl SketchHandleDrag {
             SketchGrip::AlongX | SketchGrip::AlongY | SketchGrip::OnPlane => {
                 self.offset.length() > UNCHANGED_LENGTH
             }
+
             SketchGrip::Rotate => self.degrees.abs() > UNCHANGED_DEGREES,
             SketchGrip::Scale => (self.scale - 1.0).abs() > UNCHANGED_SCALE,
         }
@@ -576,10 +590,12 @@ impl SketchHandleDrag {
                 signed_length(self.offset.x, units),
                 signed_length(self.offset.y, units)
             ),
+
             SketchGrip::Rotate => {
                 let sign = if self.degrees >= 0.0 { "+" } else { "" };
                 format!("Rotate {sign}{}", units.angle_readout(self.degrees))
             }
+
             SketchGrip::Scale => format!("Scale {:.2}×", self.scale),
         }
     }
@@ -651,16 +667,19 @@ pub fn apply_typed(
                 DragCommand::Finish { join: None },
             ])
         }
+
         SketchGrip::Rotate => {
             let degrees = typed_point::parse_transform(model, text, Transform::Rotate)?;
             let transforming = Transforming::of(sketch, feature, selected, Transform::Rotate)?;
             Ok(transforming.rotated(degrees)?)
         }
+
         SketchGrip::Scale => {
             let factor = typed_point::parse_transform(model, text, Transform::Scale)?;
             let transforming = Transforming::of(sketch, feature, selected, Transform::Scale)?;
             Ok(transforming.scaled(factor)?)
         }
+
         SketchGrip::OnPlane => Err(SketchHandleTypingError::NothingSelected),
     }
 }
@@ -699,6 +718,7 @@ pub fn preview_typed(
             );
             preview
         }
+
         SketchGrip::Rotate => Transforming::of(sketch, feature, selected, Transform::Rotate)
             .map(|transforming| {
                 let amount = text.and_then(|text| {
@@ -947,6 +967,7 @@ mod tests {
         for id in sketch.entity(line).unwrap().points() {
             sketch.set_projected(id, true).unwrap();
         }
+
         sketch.set_projected(line, true).unwrap();
 
         let both = [line, circle];

@@ -45,6 +45,7 @@ impl Shape {
                     slack: slack_of(accuracy),
                 }
             }
+
             FaceForm::Cylinder { radius, .. } => Self::Cylinder {
                 radius,
                 hole: !hole_faces(solid, &[face]).is_empty(),
@@ -172,15 +173,19 @@ impl Shape {
                 length(major),
                 length(minor)
             ),
+
             Self::Line { length: value, .. } | Self::Curve { length: value, .. } => {
                 format!("length {}", length(value))
             }
+
             Self::Circle { radius, sweep } if sweep >= TAU - FULL_TURN_SLACK => {
                 format!("radius {}", length(radius))
             }
+
             Self::Circle { radius, sweep } => {
                 format!("radius {} and sweep {}", length(radius), angle(sweep))
             }
+
             Self::Ellipse { major, minor } => {
                 format!("radii {} × {}", length(major), length(minor))
             }

@@ -35,15 +35,19 @@ pub(crate) fn poll_until<T>(
         if let Some(outcome) = finished() {
             return PolledUntil::Finished(outcome);
         }
+
         if let Err(error) = poll() {
             return PolledUntil::Failed(error);
         }
+
         if let Some(outcome) = finished() {
             return PolledUntil::Finished(outcome);
         }
+
         if Instant::now() >= deadline {
             return PolledUntil::TimedOut;
         }
+
         thread::sleep(POLL_INTERVAL);
     }
 }
@@ -138,6 +142,7 @@ pub async fn open_device(
             }
             Some(info)
         }
+
         Err(error) => {
             log::warn!("no preferred graphics adapter: {error}");
             None
@@ -152,6 +157,7 @@ pub async fn open_device(
         .collect();
 
     others.sort_by_key(|adapter| adapter_rank(&adapter.get_info()));
+
     for adapter in others {
         match request_device(adapter).await {
             Ok(opened) => return Ok(opened),
@@ -187,6 +193,7 @@ async fn request_device(adapter: wgpu::Adapter) -> Result<OpenedDevice, RenderEr
                     queue,
                 });
             }
+
             Err(error) => {
                 log::warn!(
                     "the graphics adapter {} refused a device with {} limits: {error}",
@@ -432,6 +439,7 @@ impl<const N: usize> Pack for Record<N> {
         if let Some(slot) = self.bytes.get_mut(self.at..end) {
             slot.copy_from_slice(bytes);
         }
+
         self.at = end;
         self
     }
@@ -461,6 +469,7 @@ pub fn write_records<const N: usize>(
         return;
     };
     let mut records = records.into_iter();
+
     for slot in view.slice(..).into_chunks::<N>().0 {
         slot.write(records.next().unwrap_or([0; N]));
     }
@@ -558,6 +567,7 @@ impl GrowableBuffer {
                 self.limit
             );
         }
+
         self.truncated = truncated;
     }
 

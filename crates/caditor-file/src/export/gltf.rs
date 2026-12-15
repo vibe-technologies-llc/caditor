@@ -68,6 +68,7 @@ pub(super) fn encode(
     for body in bodies.iter().filter(|body| !body.triangles.is_empty()) {
         add_body(&mut parts, body);
     }
+
     if parts.nodes.is_empty() {
         return Err(ExportError::Empty);
     }
@@ -185,6 +186,7 @@ fn add_body(parts: &mut Parts, body: &MeshBody<'_>) {
 
         fields.insert("extras".to_owned(), json!({ "threads": threads }));
     }
+
     parts.nodes.push(node);
 }
 
@@ -263,10 +265,13 @@ fn container(mut text: Vec<u8>, mut binary: Vec<u8>) -> Result<Vec<u8>, ExportEr
     for word in [MAGIC, VERSION, total, text_length, JSON_CHUNK] {
         bytes.extend_from_slice(&word.to_le_bytes());
     }
+
     bytes.extend_from_slice(&text);
+
     for word in [binary_length, BINARY_CHUNK] {
         bytes.extend_from_slice(&word.to_le_bytes());
     }
+
     bytes.extend_from_slice(&binary);
     Ok(bytes)
 }

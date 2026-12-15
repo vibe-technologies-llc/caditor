@@ -130,6 +130,7 @@ fn diagnose_part(
         Ok(Some(constraints)) => {
             return Ok(Diagnosed::Report(SketchError::Conflict { constraints }));
         }
+
         Ok(None) | Err(Stop::Exhausted) => diagnosis.whole_part_solved(&failure.component),
         Err(Stop::Cancelled) => Err(Stop::Cancelled),
     };
@@ -324,6 +325,7 @@ impl<'a> Diagnosis<'a> {
         loop {
             let found = match support.take() {
                 Some(support) if !self.solves_from(&support, Start::Drawn)? => support,
+
                 Some(_) | None => {
                     let found = self.conflict(&[], false, suspects)?;
 
@@ -339,6 +341,7 @@ impl<'a> Diagnosis<'a> {
                     conflict.sort_unstable();
                     return Ok(Some(conflict));
                 }
+
                 Verdict::Holds => {}
                 Verdict::Undecided => return Ok(None),
             }
@@ -354,6 +357,7 @@ impl<'a> Diagnosis<'a> {
         if just_added && !self.solves_with(kept)? {
             return Ok(Vec::new());
         }
+
         if candidates.len() <= 1 {
             return Ok(candidates.to_vec());
         }
@@ -409,6 +413,7 @@ impl<'a> Diagnosis<'a> {
 
                     strained = base.or(strained);
                 }
+
                 None => {
                     conflict = rest;
                     factored = self.factored(&conflict)?;
@@ -494,9 +499,11 @@ impl<'a> Diagnosis<'a> {
                 _ => return Ok(None),
             }
         }
+
         if !confirmed {
             return Ok(None);
         }
+
         for part in stepped {
             let end = gather(&values, &part.variables);
 
@@ -577,10 +584,12 @@ impl<'a> Diagnosis<'a> {
             .collect();
 
         ranked.sort_by(|a, b| a.0.total_cmp(&b.0));
+
         for (rank, (cost, witness)) in ranked.into_iter().enumerate() {
             if rank > 0 && cost >= lowest {
                 break;
             }
+
             overlay(&mut start, &self.variables, witness);
             match self.settle(&part, start.clone())? {
                 Settling::Short(cost) => lowest = lowest.min(cost),
@@ -611,6 +620,7 @@ impl<'a> Diagnosis<'a> {
                 *slot = MID_RANGE;
             }
         }
+
         if let Descent::Failed(settled) = self.budgeted_by(part, &mut start, &parameters, FROZEN)? {
             overlay(&mut start, &part.variables, &settled.end);
         }
@@ -621,6 +631,7 @@ impl<'a> Diagnosis<'a> {
         Ok(match self.budgeted(part, &mut start)? {
             Descent::Failed(settled) if settled.conclusive => Settling::Short(settled.cost),
             Descent::Failed(settled) => Settling::Unsure(settled.cost),
+
             Descent::Solved => {
                 let end = gather(&start, &part.variables);
 
@@ -684,6 +695,7 @@ impl<'a> Diagnosis<'a> {
         if known_to_fail {
             return Ok(false);
         }
+
         for part in parts {
             if self.probes.contains_key(&part.equations) {
                 continue;
@@ -693,6 +705,7 @@ impl<'a> Diagnosis<'a> {
             let holds = probe.holds;
 
             self.probes.insert(part.equations, probe);
+
             if !holds {
                 return Ok(false);
             }
@@ -720,6 +733,7 @@ impl<'a> Diagnosis<'a> {
                     from_drawn,
                 }
             }
+
             Descent::Failed(settled) => {
                 if !settled.pressed {
                     overlay(&mut self.settled, &variables, &settled.end);
@@ -779,6 +793,7 @@ impl<'a> Diagnosis<'a> {
                     self.work_left.set(left);
                     false
                 }
+
                 None => {
                     exhausted.set(true);
                     true

@@ -226,6 +226,7 @@ impl Document {
             if appearance.folder == folder {
                 continue;
             }
+
             edits.push(Edit::SetBodyAppearance {
                 id: body,
                 appearance: BodyAppearance {

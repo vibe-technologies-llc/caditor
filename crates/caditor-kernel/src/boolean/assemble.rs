@@ -132,6 +132,7 @@ pub(super) fn assemble_planned(
                 let piece = coedge.half_edge.piece;
                 let edge = match edges.get(&piece) {
                     Some(edge) => *edge,
+
                     None => {
                         let (curve, data) = arrangement
                             .curve(piece)
@@ -174,9 +175,11 @@ pub(super) fn assemble_planned(
                     PlanCoedge::given(edge, sense, coedge.pcurve)
                 });
             }
+
             if whole_loop(input.solid(face.key.operand), &originals) {
                 provenance.carried_loops.insert(position);
             }
+
             loops.push(coedges);
         }
 

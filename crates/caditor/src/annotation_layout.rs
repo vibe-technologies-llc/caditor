@@ -116,12 +116,14 @@ impl Reach {
         let mut points = match *measured {
             Measured::Points(a, b) => vec![a, b],
             Measured::Aligned { from, to, .. } => vec![from, to],
+
             Measured::PointToLine(point, line) => {
                 let mut points = line.ends();
 
                 points.extend([point, line.foot(point)]);
                 points
             }
+
             Measured::PointToCircle {
                 point,
                 center,
@@ -132,12 +134,15 @@ impl Reach {
                 points.push(point);
                 points
             }
+
             Measured::Angle(first, second, _) => {
                 first.ends().into_iter().chain(second.ends()).collect()
             }
+
             Measured::Radius { center, radius, .. } | Measured::Diameter { center, radius, .. } => {
                 around(center, radius)
             }
+
             Measured::AlongArc { arc, .. } => around(arc.center, arc.radius),
         };
 
@@ -413,6 +418,7 @@ impl Straight {
         let length = start.distance(end);
         let (side, within) = match lean {
             Lean::Reading => (reading_end(projector, start, direction), false),
+
             Lean::Toward(at) => {
                 let offset = (at - start).dot(direction);
 
@@ -502,6 +508,7 @@ impl Swept {
 
         let (side, within) = match lean {
             Lean::Reading => (SpanEnd::End, false),
+
             Lean::Toward(at) => {
                 let offset =
                     (((at - center).to_angle() - start) * turning).rem_euclid(TAU) * points;
@@ -584,12 +591,15 @@ pub fn layout(
     match (*measured, placed) {
         (Measured::Points(a, b), Some(at)) => placed_points_layout(screen, a, b, at, chip),
         (Measured::Points(a, b), None) => points_layout(screen, a, b, centre, offset, chip),
+
         (Measured::Aligned { from, to, along }, Some(at)) => {
             placed_aligned_layout(screen, from, to, along, at, chip)
         }
+
         (Measured::Aligned { from, to, along }, None) => {
             aligned_layout(screen, from, to, along, centre, offset, chip)
         }
+
         (Measured::PointToLine(point, line), placed) => led_to(
             point_to_line_layout(screen, point, line, centre, chip)?,
             screen,
@@ -607,9 +617,11 @@ pub fn layout(
             screen,
             placed,
         ),
+
         (Measured::Angle(first, second, reversed), placed) => {
             angle_layout(screen, first, second, reversed, placed, chip)
         }
+
         (
             Measured::Radius {
                 center,
@@ -626,6 +638,7 @@ pub fn layout(
             },
             placed,
         ) => diameter_layout(screen, center, radius, toward, placed),
+
         (Measured::AlongArc { arc, from_centre }, placed) => {
             along_arc_layout(screen, &arc, from_centre, placed, chip)
         }
@@ -650,6 +663,7 @@ pub fn turned_leaders(measured: &Measured) -> impl Iterator<Item = Measured> + u
         {
             Some(*measured)
         }
+
         _ => None,
     };
     turning.into_iter().flat_map(|measured| {
@@ -752,6 +766,7 @@ fn along_arc_layout(
     {
         strokes.push(projector.polyline(&reaching)?);
     }
+
     for fraction in [0.0, 1.0] {
         let outward = ray(fraction);
         let inner = if from_centre {
@@ -773,7 +788,9 @@ fn along_arc_layout(
         Some(_) if swept.within && swept.value_moved() => {
             (arc.center + bisector * radius, Vector2::ZERO)
         }
+
         Some(at) => (at, Vector2::ZERO),
+
         None => {
             let label_at = arc.center + bisector * radius;
             (label_at, projector.direction(label_at, bisector)?)
@@ -857,6 +874,7 @@ fn placed_points_layout(
 
     if reach.abs() > projector.units(EXTENSION_GAP) {
         let side = normal * reach.signum();
+
         for point in [a, b] {
             let foot = point + normal * reach;
 
@@ -866,7 +884,9 @@ fn placed_points_layout(
             ])?);
         }
     }
+
     strokes.push(run.line(&projector)?);
+
     if let Some(extension) = extended_to(start, end, at) {
         strokes.push(projector.polyline(&extension)?);
     }
@@ -940,6 +960,7 @@ fn placed_aligned_layout(
 
     for (point, foot) in [(from, start), (to, end)] {
         let length = (foot - point).dot(side);
+
         if length.abs() > projector.units(EXTENSION_GAP) {
             let outward = side * length.signum();
 
@@ -954,6 +975,7 @@ fn placed_aligned_layout(
     let run = Straight::new(&projector, (start, end), direction, chip, Lean::Toward(at));
 
     strokes.push(run.line(&projector)?);
+
     if let Some(extension) = extended_to(start, end, at) {
         strokes.push(projector.polyline(&extension)?);
     }
@@ -1079,11 +1101,13 @@ fn angle_layout(
     {
         strokes.push(projector.polyline(&reaching)?);
     }
+
     for (line, fraction) in [(first, 0.0), (second, 1.0)] {
         let end = vertex + ray(fraction) * radius;
         let nearest = line.closest(end);
 
         let outside = end - nearest;
+
         if outside.length() > projector.units(MIN_EXTENSION) {
             let beyond = end + outside.normalize() * projector.units(EXTENSION_OVERSHOOT);
 
@@ -1100,7 +1124,9 @@ fn angle_layout(
         Some(_) if swept.within && swept.value_moved() => {
             (vertex + bisector * radius, Vector2::ZERO)
         }
+
         Some(at) => (at, Vector2::ZERO),
+
         None => {
             let label_at = vertex + bisector * radius;
             (label_at, projector.direction(label_at, bisector)?)
@@ -1164,6 +1190,7 @@ fn radius_layout(
             farther(center, farther(center, at, on_curve), on_curve + stub),
             Vector2::ZERO,
         ),
+
         None => {
             let end = on_curve + toward * projector.units(RADIUS_OVERSHOOT);
             (end, projector.direction(end, toward)?)
@@ -1199,6 +1226,7 @@ fn diameter_layout(
             farther(center, farther(center, at, far), far + stub),
             Vector2::ZERO,
         ),
+
         None => {
             let end = far + toward * projector.units(RADIUS_OVERSHOOT);
             (end, projector.direction(end, toward)?)
@@ -1271,21 +1299,26 @@ pub fn glyphs_of(sketch: &Sketch, constraint: &Constraint) -> Vec<(EntityId, Gly
     match *constraint {
         Constraint::Horizontal(line) => vec![(line, GlyphKind::Horizontal)],
         Constraint::Vertical(line) => vec![(line, GlyphKind::Vertical)],
+
         Constraint::HorizontalPoints(point, ref through) => {
             held_with(GlyphKind::Horizontal, point, through)
         }
+
         Constraint::VerticalPoints(point, ref through) => {
             held_with(GlyphKind::Vertical, point, through)
         }
+
         Constraint::OnDirection { point, .. } => vec![(point, GlyphKind::Through)],
         Constraint::Centroid { point, .. } => vec![(point, GlyphKind::Centre)],
         Constraint::Midpoint { point, .. } => vec![(point, GlyphKind::Midpoint)],
         Constraint::OnMinorAxis { point, .. } => vec![(point, GlyphKind::Perpendicular)],
         Constraint::Concentric(a, b) => on_each(GlyphKind::Concentric, [a, b]),
         Constraint::Collinear(a, b) => on_each(GlyphKind::Collinear, [a, b]),
+
         Constraint::Symmetric { first, second, .. } => {
             on_each(GlyphKind::Symmetric, [first, second])
         }
+
         Constraint::Fix { point, .. } => vec![(point, GlyphKind::Fix)],
         Constraint::Parallel(a, b) => on_each(GlyphKind::Parallel, [a, b]),
         Constraint::Perpendicular(a, b) => on_each(GlyphKind::Perpendicular, [a, b]),
@@ -1293,6 +1326,7 @@ pub fn glyphs_of(sketch: &Sketch, constraint: &Constraint) -> Vec<(EntityId, Gly
         Constraint::Curvature(a, b) => on_each(GlyphKind::Curvature, [a, b]),
         Constraint::SplineHandle { line, .. } => vec![(line, GlyphKind::Tangent)],
         Constraint::Equal(a, b) => on_each(GlyphKind::Equal, [a, b]),
+
         Constraint::Coincident(a, b) => {
             let is_point = |entity| sketch.point(entity).is_some();
             let anchor = match (is_point(a), is_point(b)) {
@@ -1306,6 +1340,7 @@ pub fn glyphs_of(sketch: &Sketch, constraint: &Constraint) -> Vec<(EntityId, Gly
             };
             anchor.into_iter().collect()
         }
+
         Constraint::Distance { .. }
         | Constraint::HorizontalDistance { .. }
         | Constraint::VerticalDistance { .. }
@@ -1356,10 +1391,12 @@ impl GlyphSite {
         }
         match sketch.entity(entity)? {
             Entity::Point(position) => Some(Self::Point(*position)),
+
             Entity::Line { .. } => {
                 let (start, end) = sketch.line_endpoints(entity)?;
                 Some(Self::Segment(start, end))
             }
+
             Entity::Circle { .. } => {
                 let (center, radius) = sketch.circle(entity)?;
                 Some(Self::Curve {
@@ -1367,6 +1404,7 @@ impl GlyphSite {
                     at: center + CIRCLE_GLYPH_DIRECTION * radius,
                 })
             }
+
             Entity::Arc { .. } => {
                 let arc = sketch.arc(entity)?;
                 Some(Self::Curve {
@@ -1374,6 +1412,7 @@ impl GlyphSite {
                     at: arc.point_at(arc.start_angle + arc.sweep * ARC_GLYPH_FRACTION),
                 })
             }
+
             Entity::Ellipse { .. } | Entity::EllipticalArc { .. } => {
                 let shape = sketch.ellipse(entity)?;
                 Some(Self::Curve {
@@ -1381,6 +1420,7 @@ impl GlyphSite {
                     at: shape.point_at(shape.start + shape.sweep * ARC_GLYPH_FRACTION),
                 })
             }
+
             Entity::Spline { .. } => {
                 let points = sketch.polyline(entity, SPLINE_GLYPH_ANGLE)?;
                 let middle = points.len() / 2;
@@ -1399,6 +1439,7 @@ impl GlyphSite {
                 screen.to_screen(end)?,
             )),
             Self::Point(at) => screen.to_screen(at).map(GlyphAnchor::Point),
+
             Self::Curve { center, at } => {
                 let at = screen.to_screen(at)?;
                 Some(GlyphAnchor::Curve {
@@ -1406,6 +1447,7 @@ impl GlyphSite {
                     outward: (at - screen.to_screen(center)?).try_normalize()?,
                 })
             }
+
             Self::Along { before, at } => {
                 let at = screen.to_screen(at)?;
                 Some(GlyphAnchor::Curve {
@@ -1445,6 +1487,7 @@ pub fn place_glyphs(
 ) -> Option<Vec<Vector2>> {
     let most_covered = match thinning {
         Thinning::Never => f64::INFINITY,
+
         Thinning::WhenCrowded => {
             if neighbourhood(anchor, count, centre, half)
                 .is_some_and(|region| blocked.cells_covered_over(&region, FULL_CELL_SHARE))
@@ -1465,6 +1508,7 @@ pub fn place_glyphs(
 
     for placement in placements(anchor, count) {
         stack_into(&mut positions, anchor, count, centre, placement);
+
         if thinning == Thinning::WhenCrowded
             && bounds_of(&positions, half)
                 .is_some_and(|region| blocked.cells_covered_over(&region, FULL_CELL_SHARE))
@@ -1481,6 +1525,7 @@ pub fn place_glyphs(
         if overlapping <= 0.0 {
             return Some(positions);
         }
+
         best = Some((overlapping, positions.clone()));
     }
     best.map(|(_, positions)| positions)
@@ -1500,6 +1545,7 @@ fn overlap_within(
             center: *center,
             half,
         });
+
         if total > most_covered || least.is_some_and(|least| total >= least) {
             return None;
         }
@@ -1635,6 +1681,7 @@ pub fn within_view(anchor: GlyphAnchor, size: Vector2) -> Option<GlyphAnchor> {
     let inside = |point: Vector2| point.cmpge(low).all() && point.cmple(high).all();
     match anchor {
         GlyphAnchor::Point(at) | GlyphAnchor::Curve { at, .. } => inside(at).then_some(anchor),
+
         GlyphAnchor::Segment(start, end) => {
             let along = end - start;
             let mut enter: f64 = 0.0;
@@ -1647,6 +1694,7 @@ pub fn within_view(anchor: GlyphAnchor, size: Vector2) -> Option<GlyphAnchor> {
                     if from < low[axis] || from > high[axis] {
                         return None;
                     }
+
                     continue;
                 }
 
@@ -1681,6 +1729,7 @@ fn stack_into(
             let normal = toward(along.perp(), middle, centre) * side;
             (middle + normal * GLYPH_OFFSET, along * GLYPH_SPACING, along)
         }
+
         GlyphAnchor::Curve { at, outward } => {
             let step = outward.perp() * GLYPH_SPACING;
             (
@@ -1689,6 +1738,7 @@ fn stack_into(
                 step.try_normalize().unwrap_or(Vector2::ZERO),
             )
         }
+
         GlyphAnchor::Point(at) => {
             let quadrant = POINT_GLYPH_QUADRANTS
                 .get(placement.quadrant)
@@ -2276,6 +2326,7 @@ mod tests {
 
         for constraint in &constraints {
             let measured = measured(&sketch, constraint).unwrap();
+
             for lane in [0, 3] {
                 let near = Reach::of(&measured, label_frame(&measured))
                     .unwrap()

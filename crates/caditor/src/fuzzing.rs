@@ -41,8 +41,10 @@ pub fn mcp_lines(bytes: &[u8]) -> usize {
             .get("name")
             .and_then(Value::as_str)
             .and_then(Tool::named);
+
         if let (true, Some(tool)) = (method == "tools/call", tool) {
             let arguments = params.get("arguments").cloned().unwrap_or_default();
+
             if tool.decode(arguments).is_ok() {
                 decoded += 1;
             }

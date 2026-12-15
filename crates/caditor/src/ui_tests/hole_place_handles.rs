@@ -46,6 +46,7 @@ fn open_measured_hole(harness: &mut Harness, edges: &[[f64; 3]]) -> (FeatureId, 
         harness.click(hole_panel::MEASURE_SELECTED);
         harness.settle();
     }
+
     harness.select([]);
     harness.workspace.viewport.advance(CAMERA_SETTLE);
     harness.frame();

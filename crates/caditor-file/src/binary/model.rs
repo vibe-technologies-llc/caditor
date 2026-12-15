@@ -276,13 +276,17 @@ impl<'a> Parsed<'a> {
                     parsed.head = state_record(&chunk);
                     parsed.head_chunk = parsed.head.is_some().then_some(chunk);
                 }
+
                 Some(ChunkKind::Preview) if parsed.preview.is_none() => {
                     parsed.preview = Some(chunk);
                 }
+
                 Some(ChunkKind::Record) => parsed.records.push(chunk),
+
                 Some(ChunkKind::VersionInfo) => {
                     pending_info = state_record(&chunk).map(|record| StoredInfo { record, chunk });
                 }
+
                 Some(ChunkKind::VersionData) => {
                     parsed.versions.push(StoredVersion {
                         info,
@@ -290,6 +294,7 @@ impl<'a> Parsed<'a> {
                         after_damage: std::mem::take(&mut damage_since_data),
                     });
                 }
+
                 Some(ChunkKind::Padding) => pending_info = info,
                 Some(
                     ChunkKind::Head
@@ -303,6 +308,7 @@ impl<'a> Parsed<'a> {
                     | ChunkKind::RedoNext
                     | ChunkKind::RebasedSnapshot,
                 ) => {}
+
                 None => {
                     parsed.foreign.push(chunk);
                     pending_info = info;
@@ -355,6 +361,7 @@ impl<'a> Parsed<'a> {
             } else {
                 understood_digest(&content)
             };
+
             if let Some(key) = key {
                 prior.kept.insert(
                     key,
@@ -505,6 +512,7 @@ impl<'a> Parsed<'a> {
             {
                 return Err(NotReadBack::Version { index });
             }
+
             newer = content;
         }
         Ok(())
@@ -576,6 +584,7 @@ impl<'a> NewRecords<'a> {
                 let key = *blake3::hash(&record).as_bytes();
                 Ok::<_, ValueError>((record, key))
             });
+
             for encoded in encoded {
                 let (record, key) = encoded?;
 
@@ -604,9 +613,11 @@ impl<'a> NewRecords<'a> {
             let content = snapshot.get(record.content.clone()).unwrap_or_default();
             match prior_records.kept_content(&record.key) {
                 None => records.push(RecordToWrite::Fresh(record.content)),
+
                 Some((kept, stored)) if stored == content => {
                     records.push(RecordToWrite::Kept(kept.stored));
                 }
+
                 Some(_) => {
                     drop(records);
                     drop(snapshot);
@@ -636,6 +647,7 @@ impl<'a> NewRecords<'a> {
                     push_record(&mut new.snapshot, content)?;
                     new.records.push(RecordToWrite::Kept(kept.stored));
                 }
+
                 None => {
                     let content = push_record(&mut new.snapshot, &record)?;
 
@@ -650,11 +662,13 @@ impl<'a> NewRecords<'a> {
         for batch in self.records.chunks(PARALLEL_BATCH) {
             let packed = each_in_parallel(batch, |record| match record {
                 RecordToWrite::Kept(stored) => Ok(Cow::Borrowed(*stored)),
+
                 RecordToWrite::Fresh(content) => {
                     packed_record(self.snapshot.get(content.clone()).unwrap_or_default())
                         .map(Cow::Owned)
                 }
             });
+
             for chunk in packed {
                 let chunk: Result<Cow<'_, [u8]>, PackError> = chunk;
 
@@ -855,6 +869,7 @@ impl<'a> Section<'a> {
         };
 
         self.end_fresh()?;
+
         if let Some(Part::Kept {
             from: start,
             bytes: kept,
@@ -865,6 +880,7 @@ impl<'a> Section<'a> {
             *kept = joined;
             return Ok(());
         }
+
         self.parts
             .try_reserve(1)
             .map_err(|_| PackError::OutOfMemory)?;
@@ -902,6 +918,7 @@ impl<'a> Section<'a> {
 
             pad_to(bytes, from.wrapping_sub(before))?;
         }
+
         for part in self.parts {
             if let Some(from) = part.shareable_from(worth) {
                 pad_to(bytes, from)?;
@@ -1030,15 +1047,19 @@ pub(crate) fn encode_keeping(
     let mut bytes = start_file(&MODEL_MAGIC, FORMAT_VERSION);
 
     push_packed(&mut bytes, ChunkKind::Head, &value::to_bytes(&head)?)?;
+
     if let Some(preview) = preview.and_then(PreviewSlot::wait) {
         push_packed(&mut bytes, ChunkKind::Preview, preview.png())?;
     }
+
     new.push_chunks(&mut bytes)?;
+
     for foreign in prior.iter().flat_map(|prior| &prior.foreign) {
         if !foreign.must_understand() {
             append(&mut bytes, foreign.whole)?;
         }
     }
+
     if bytes.len() > largest_file() {
         return Err(EncodeError::ModelTooLarge {
             size: bytes.len(),
@@ -1066,11 +1087,13 @@ pub(crate) fn encode_keeping(
         if excess == 0 || written.kept.is_empty() {
             break (versions, written);
         }
+
         cut += oldest_holding(&written.kept, excess).max(1);
     };
     let mut shared = Vec::new();
 
     versions.place(&mut bytes, &mut shared)?;
+
     if bytes.len() > largest_file() {
         return Err(EncodeError::ModelTooLarge {
             size: bytes.len(),
@@ -1095,6 +1118,7 @@ fn oldest_holding(kept: &[usize], excess: usize) -> usize {
         if freed >= excess {
             break;
         }
+
         freed += size;
         count += 1;
     }
@@ -1162,6 +1186,7 @@ impl Candidate<'_, '_> {
     fn is_kept(&self) -> bool {
         match self {
             Self::Replaced { info, .. } => info.kept,
+
             Self::Stored { version, .. } => {
                 version.info.as_ref().is_some_and(|info| info.record.kept)
             }
@@ -1250,6 +1275,7 @@ fn needing_content(
             after_thinning = true;
             continue;
         }
+
         if let Candidate::Stored { index, version } = candidate
             && after_thinning
             && !version.is_keyframe()
@@ -1259,10 +1285,12 @@ fn needing_content(
                 .take(index.saturating_add(1))
                 .rposition(StoredVersion::is_keyframe)
                 .unwrap_or(0);
+
             for slot in needed.iter_mut().take(index.saturating_add(1)).skip(start) {
                 *slot = true;
             }
         }
+
         after_thinning = false;
     }
     needed
@@ -1320,6 +1348,7 @@ impl<'p> Rebuild<'p> {
                 self.starved = false;
                 Some(Content::Borrowed(snapshot))
             }
+
             Candidate::Stored { index, version } if self.needed.get(*index) == Some(&true) => {
                 let newer = self.newer.as_ref();
                 let held = self
@@ -1330,17 +1359,21 @@ impl<'p> Rebuild<'p> {
                         self.starved = false;
                         Some(Content::Decoded(Rc::new(content)))
                     }
+
                     Err(UnpackError::MissingNewer) => None,
+
                     Err(UnpackError::OverBudget | UnpackError::OutOfMemory) => {
                         self.starved = true;
                         None
                     }
+
                     Err(_) => {
                         self.starved = false;
                         None
                     }
                 }
             }
+
             Candidate::Stored { .. } => {
                 self.starved = false;
                 None
@@ -1365,6 +1398,7 @@ fn keep_what_cannot_be_rewritten<'p>(
 ) {
     let mut rebuild = Rebuild::new(stored, candidates, prior_head, snapshot);
     let mut dropped_from = None;
+
     for position in 0..candidates.len() {
         let Some((candidate, keep)) = candidates.get(position) else {
             break;
@@ -1380,6 +1414,7 @@ fn keep_what_cannot_be_rewritten<'p>(
         let Some(start) = dropped_from.take() else {
             continue;
         };
+
         if is_rewritten(candidate, true) && !rebuilt && rebuild.starved {
             for (_, keep) in candidates.get_mut(start..position).unwrap_or_default() {
                 *keep = true;
@@ -1434,16 +1469,19 @@ fn write_versions<'a>(
                 let bytes = section.fresh();
 
                 push_packed(bytes, ChunkKind::VersionInfo, &value::to_bytes(info)?)?;
+
                 if *whole {
                     push_packed(bytes, ChunkKind::VersionData, old)?;
                 } else {
                     push_packed_after(bytes, ChunkKind::VersionData, old, snapshot)?;
                 }
+
                 written.fresh.push(FreshVersion {
                     index,
                     digest: info.digest.clone(),
                 });
             }
+
             Candidate::Stored { version, .. } => {
                 if let Some(info) = &version.info {
                     section.keep(info.chunk.whole)?;
@@ -1466,6 +1504,7 @@ fn write_versions<'a>(
                             digest: digest(content.bytes()),
                         });
                     }
+
                     (true, Some(content), _) => {
                         push_packed(section.fresh(), ChunkKind::VersionData, content.bytes())?;
                         written.fresh.push(FreshVersion {
@@ -1473,13 +1512,16 @@ fn write_versions<'a>(
                             digest: digest(content.bytes()),
                         });
                     }
+
                     (true, None, _) if rebuild.starved => {
                         return Err(EncodeError::HistoryTooLarge);
                     }
+
                     (true, None, _) | (false, ..) => section.keep(version.data.whole)?,
                 }
             }
         }
+
         written.kept.push(section.len() - before);
         base = content;
         after_thinning = false;
@@ -1495,6 +1537,7 @@ pub(crate) fn file_from_records(version: u32, records: &[Vec<u8>]) -> Result<Vec
     let mut bytes = start_file(&MODEL_MAGIC, version);
 
     push_packed(&mut bytes, ChunkKind::Head, &value::to_bytes(&head)?)?;
+
     for record in records {
         push_packed(&mut bytes, ChunkKind::Record, record)?;
     }
@@ -1509,6 +1552,7 @@ pub(crate) fn decode_cancellable(bytes: &[u8], cancel: &CancelToken) -> Result<L
     if bytes.iter().all(u8::is_ascii_whitespace) {
         return Err(LoadError::Empty);
     }
+
     if bytes.starts_with(&EARLIER_BUILD_MODEL_MAGIC) {
         return Err(LoadError::FromEarlierBuild);
     }
@@ -1525,6 +1569,7 @@ pub(crate) fn decode_cancellable(bytes: &[u8], cancel: &CancelToken) -> Result<L
                 .to_owned(),
         ),
     }
+
     if parsed.foreign.iter().any(Chunk::must_understand) {
         issues.push(
             "This model holds something a newer version of caditor needs and this version cannot \
@@ -1532,11 +1577,13 @@ pub(crate) fn decode_cancellable(bytes: &[u8], cancel: &CancelToken) -> Result<L
                 .to_owned(),
         );
     }
+
     if parsed.damaged > 0 {
         issues.push(match parsed.damaged {
             1 => {
                 "A damaged part of the file was skipped; anything it held was left out.".to_owned()
             }
+
             count => format!(
                 "{count} damaged parts of the file were skipped; anything they held was left out."
             ),
@@ -1562,6 +1609,7 @@ pub(crate) fn decode_cancellable(bytes: &[u8], cancel: &CancelToken) -> Result<L
     if cancel.is_cancelled() {
         return Err(LoadError::Cancelled);
     }
+
     if parsed.damaged == 0 && digest.whole && !digest.matches(parsed.head.as_ref()) {
         issues.push(
             "The file ends early, probably because it was not copied or synced completely: \
@@ -1569,6 +1617,7 @@ pub(crate) fn decode_cancellable(bytes: &[u8], cancel: &CancelToken) -> Result<L
                 .to_owned(),
         );
     }
+
     issues.extend(record_issues);
 
     let document = assemble(parts, &mut issues);
@@ -1589,12 +1638,14 @@ fn read_records<'a>(
         let place = format!("Record {}", index + 1);
         match content.map(|content| value::from_bytes::<Lenient<Record>>(&content)) {
             Ok(Ok(Lenient::Read(record))) => parts.add(record),
+
             Ok(Ok(Lenient::Unreadable(value))) => {
                 let item = Unreadable(&value);
 
                 parts.remember_lost(&item);
                 issues.push(describe_unreadable_record(&place, &item));
             }
+
             Ok(Err(_)) => issues.push(format!("{place} is damaged and was left out.")),
             Err(error) => issues.push(describe_unpack_failure(&place, &error)),
         }
@@ -1663,9 +1714,11 @@ pub(crate) fn with_version_kept(
         Some(_) => {}
         None => return Err(KeepError::FileDamaged),
     }
+
     if parsed.foreign.iter().any(Chunk::must_understand) {
         return Err(KeepError::FromNewerVersion);
     }
+
     if parsed.is_damaged(&parsed.records_digest()) {
         return Err(KeepError::FileDamaged);
     }
@@ -1690,21 +1743,26 @@ pub(crate) fn with_version_kept(
     let mut rewritten = start_file(&MODEL_MAGIC, version);
 
     rewritten.extend_from_slice(head_chunk.whole);
+
     if let Some(preview) = parsed.preview {
         rewritten.extend_from_slice(preview.whole);
     }
+
     for record in &parsed.records {
         rewritten.extend_from_slice(record.whole);
     }
+
     for foreign in &parsed.foreign {
         rewritten.extend_from_slice(foreign.whole);
     }
+
     for (position, stored) in parsed.versions.iter().enumerate() {
         match &stored.info {
             Some(_) if position == index => rewritten.extend_from_slice(&changed_info),
             Some(info) => rewritten.extend_from_slice(info.chunk.whole),
             None => {}
         }
+
         rewritten.extend_from_slice(stored.data.whole);
     }
     Ok(Rewritten {
