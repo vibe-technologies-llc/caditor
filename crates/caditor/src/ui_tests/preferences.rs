@@ -169,7 +169,7 @@ fn a_preference_that_could_not_be_saved_is_shown_as_a_notice() {
 
 #[test]
 fn the_side_panel_opens_as_it_was_left_and_follows_changes_to_it() {
-    let left = crate::layout::PanelLayout {
+    let left = crate::placement::PanelLayout {
         side_width: 420.0,
         right_width: None,
         features_open: true,

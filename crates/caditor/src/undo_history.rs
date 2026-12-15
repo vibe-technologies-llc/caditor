@@ -32,7 +32,7 @@ pub fn dialog(ctx: &egui::Context, model: &Model) -> Option<Jump> {
         "undo-history",
         TITLE,
         DialogWidth::Medium,
-        Page::Undo,
+        &Page::Undo,
         |ui| {
             ui.label(widgets::muted(
                 "Choose a change to go to the model as it was just after it.",

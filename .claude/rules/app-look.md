@@ -1,20 +1,13 @@
 ---
 paths:
-  - "crates/caditor/src/fonts.rs"
-  - "crates/caditor/src/font_fallbacks.rs"
-  - "crates/caditor/src/appearance.rs"
+  - "crates/caditor-ui/**"
   - "crates/caditor/src/colour_vision.rs"
   - "crates/caditor/src/themes.rs"
   - "crates/caditor/src/files/themes.rs"
   - "crates/caditor/src/icons.rs"
-  - "crates/caditor/src/icon_font.rs"
-  - "crates/caditor/src/widgets.rs"
-  - "crates/caditor/src/dialog_parts.rs"
-  - "crates/caditor/src/canvas.rs"
   - "crates/caditor/src/start_card.rs"
-  - "crates/caditor/src/scene_palette.rs"
   - "crates/caditor/src/view_cube.rs"
-  - "crates/caditor/src/layout.rs"
+  - "crates/caditor/src/placement.rs"
   - "crates/caditor/src/menu_bar.rs"
   - "crates/caditor/src/view_menu.rs"
   - "crates/caditor/src/window_frame.rs"
@@ -402,7 +395,8 @@ paths:
     bodies, replaced files), `Medium` 240 (saved views, selection sets, delete dependents, the open
     report), `Tall` 360 (palette, messages, undo history, version history, shortcuts, parameter and
     configuration files). `widgets::dialog` centres below the window buttons
-    (`window_frame::controls_bottom`), which are drawn over dialogs, and lays out what its closure
+    (`layout::controls_bottom`, which the menu bar sets each frame through
+    `layout::remember_controls_row`), which are drawn over dialogs, and lays out what its closure
     adds under the title without scrolling it: the dialog's scrolling part is its
     `widgets::dialog_body` (or `DialogBody` with an id, a least height or a `ListHeight` cap), as
     tall as the window leaves once the title, what sits above the body and what came after it the
@@ -1068,13 +1062,13 @@ paths:
 
 ## Window and panel persistence
 
-- `layout.rs`: `Preferences` holds a `WindowPlacement` (logical size, maximised, and the outer
+- `placement.rs`: `Preferences` holds a `WindowPlacement` (logical size, maximised, and the outer
   position where the platform reports one, which Wayland never does) and a `PanelLayout` (side
   width, the right-hand panels' width `panels.right_width` once one was resized, open sections)
   under `window.*` and `panels.*`, read clamped to sane bounds. Startup fits the size to the largest
   monitor and uses a position only when it lies on one; size and position are recorded only while
   not maximised, so unmaximising returns to them. The window's minimum size is
-  `layout::MIN_WINDOW_WIDTH` by `MIN_WINDOW_HEIGHT`.
+  `placement::MIN_WINDOW_WIDTH` by `MIN_WINDOW_HEIGHT`.
 - Changes save through `Files::store_settings` shortly after they stop and on exit (`App::finish`
   waits for the jobs). An unreadable preferences file leaves the defaults in use and opens a notice
   at startup; a failed save becomes a notice and the next change writes everything it held.

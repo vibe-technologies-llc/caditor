@@ -17,7 +17,7 @@ use crate::{
     editing::{SketchEditing, Tool},
     files::{self, FileCommand, Files},
     history::HistoryCommand,
-    icons, logo,
+    icons, layout, logo,
     model::{Action, Model},
     preferences::PreferencesCommand,
     queued::QUEUE_ON_CLICK,
@@ -263,7 +263,7 @@ pub fn show(
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let built_in = context.chrome.built_in();
 
-                    window_frame::remember_controls_row(ui.ctx(), built_in.then(|| ui.max_rect()));
+                    layout::remember_controls_row(ui.ctx(), built_in.then(|| ui.max_rect()));
                     if built_in {
                         window_frame::controls(ui, context.chrome.state, commands, actions);
                         ui.add_space(SPACE_S);

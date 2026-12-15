@@ -49,7 +49,7 @@ fn a_dialog_s_help_button_closes_it_and_opens_its_page_of_the_guide() {
 
     let shown = harness.workspace.messages_open;
 
-    harness.click_button(&widgets::dialog_help_hover(Page::Window));
+    harness.click_button(&widgets::dialog_help_hover(&Page::Window));
     harness.frame();
     harness.frame();
 

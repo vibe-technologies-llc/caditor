@@ -5,6 +5,7 @@ use egui::Id;
 
 use crate::{
     analysis::Kind, commands::Command, editing::Tool, first_pick::FaceTool, variants::all_variants,
+    widgets::GuidePage,
 };
 
 const SNIPPET_BEFORE: usize = 40;
@@ -955,6 +956,16 @@ fn snippet(parsed: &Parsed, word: &str) -> String {
 
 fn asked_key() -> Id {
     Id::unique("guide-asked-page")
+}
+
+impl GuidePage for Page {
+    fn title(&self) -> &'static str {
+        Page::title(*self)
+    }
+
+    fn ask(&self, ctx: &egui::Context) {
+        ask(ctx, *self);
+    }
 }
 
 pub fn ask(ctx: &egui::Context, page: Page) {

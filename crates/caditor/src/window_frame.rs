@@ -13,9 +13,9 @@ use crate::{
     appearance::{self, BORDER_WIDTH, CONTROL_HEIGHT, FOCUS_WIDTH, SPACE_XS, WIDGET_RADIUS},
     commands::{Command, CommandFrame, Reason, WindowStep},
     files::FileCommand,
-    icons,
-    layout::{MAX_WINDOW_SIDE, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH},
+    icons, layout,
     model::Action,
+    placement::{MAX_WINDOW_SIDE, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH},
     preferences::{PreferenceChange, PreferencesCommand, TitleBar},
     widgets,
 };
@@ -34,7 +34,6 @@ const CORNER: f32 = 16.0;
 const CONTROL_SIZE: Vec2 = vec2(40.0, CONTROL_HEIGHT);
 const CONTROL_GAP: f32 = SPACE_XS;
 const BAR_RECT_KEY: &str = "title-bar-rect";
-const CONTROLS_ROW_KEY: &str = "title-bar-controls-row";
 const MAXIMIZE_BUTTON_KEY: &str = "title-bar-maximize-button";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -268,22 +267,6 @@ pub fn drag_region(ui: &Ui, chrome: Chrome) -> Option<Response> {
 
 pub fn remember_bar(ctx: &Context, rect: Rect) {
     ctx.data_mut(|data| data.insert_temp(Id::unique(BAR_RECT_KEY), rect));
-}
-
-pub fn remember_controls_row(ctx: &Context, rect: Option<Rect>) {
-    let key = Id::unique(CONTROLS_ROW_KEY);
-
-    ctx.data_mut(|data| match rect {
-        Some(rect) => {
-            data.insert_temp(key, rect);
-        }
-        None => data.remove::<Rect>(key),
-    });
-}
-
-pub fn controls_bottom(ctx: &Context) -> f32 {
-    ctx.data(|data| data.get_temp::<Rect>(Id::unique(CONTROLS_ROW_KEY)))
-        .map_or(0.0, |row| row.max.y)
 }
 
 pub fn drags_window(
@@ -526,8 +509,7 @@ pub fn over_dialogs(
 
             drags_window(&response, chrome, commands, actions);
 
-            let row = ctx
-                .data(|data| data.get_temp::<Rect>(Id::unique(CONTROLS_ROW_KEY)))
+            let row = layout::controls_row(ctx)
                 .unwrap_or_else(|| bar.shrink2(vec2(ui.spacing().item_spacing.x, 0.0)));
 
             ui.scope_builder(

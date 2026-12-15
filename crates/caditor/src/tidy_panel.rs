@@ -41,7 +41,7 @@ const HEADER: PanelTitle<'static> = PanelTitle {
     glyph: icons::AUTOMATIC_CONSTRAINTS,
     title: TITLE,
     close: CLOSE,
-    help: Some(Page::AutomaticConstraints),
+    help: Some(&Page::AutomaticConstraints),
 };
 const MAX_LISTED: usize = 40;
 

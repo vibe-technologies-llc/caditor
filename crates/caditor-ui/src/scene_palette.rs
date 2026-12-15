@@ -1,6 +1,6 @@
 use caditor_render::Color;
 
-use crate::{appearance, canvas, scene::opaque, selection::Axis};
+use crate::{appearance, canvas};
 
 const fn translucent(color: egui::Color32, alpha: u8) -> Color {
     Color::from_rgba8(color.r(), color.g(), color.b(), alpha)
@@ -401,7 +401,6 @@ pub enum SketchState {
 }
 
 impl SketchState {
-    #[cfg(test)]
     pub const ALL: [Self; 7] = [
         Self::UnderConstrained,
         Self::FullyConstrained,
@@ -584,19 +583,9 @@ impl ScenePalette {
             Weight::Heavy => self.heavy_curve_width,
         }
     }
-
-    pub fn axis(&self, axis: Axis) -> Color {
-        let [x, y, z] = self.axes;
-        match axis {
-            Axis::X => x,
-            Axis::Y => y,
-            Axis::Z => z,
-        }
-    }
-
-    pub fn axis_colour(&self, axis: Axis) -> egui::Color32 {
-        color32(self.axis(axis))
-    }
+}
+pub const fn opaque(color: egui::Color32) -> Color {
+    Color::from_rgb8(color.r(), color.g(), color.b())
 }
 
 const LINE_HIGHLIGHTS: Highlights = Highlights {
@@ -1121,16 +1110,14 @@ pub const WHITE_HIGH_CONTRAST: ScenePalette = ScenePalette {
 
 #[cfg(test)]
 mod tests {
-    use caditor_document::Rgb;
+    use caditor_document::DEFAULT_BODY_COLOUR;
     use egui::Color32;
 
     use super::*;
-    use crate::{
-        appearance::tests::contrast_ratio,
-        body_appearance::{DEFAULT_COLOUR, SWATCHES},
-    };
+    use crate::appearance::tests::contrast_ratio;
 
     const VISIBLE: f32 = 3.0;
+    const AXIS_NAMES: [&str; 3] = ["X axis", "Y axis", "Z axis"];
     const DIMMED_BODY_SEEN: f32 = 1.5;
 
     fn palettes_of(contrast: Contrast) -> impl Iterator<Item = (&'static ScenePalette, Canvas)> {
@@ -1155,9 +1142,9 @@ mod tests {
 
     fn body() -> Color32 {
         Color32::from_rgb(
-            DEFAULT_COLOUR.red,
-            DEFAULT_COLOUR.green,
-            DEFAULT_COLOUR.blue,
+            DEFAULT_BODY_COLOUR.red,
+            DEFAULT_BODY_COLOUR.green,
+            DEFAULT_BODY_COLOUR.blue,
         )
     }
 
@@ -1403,9 +1390,9 @@ mod tests {
             }
             for (what, color) in [
                 ("grid", palette.grid),
-                ("x axis", palette.axis(Axis::X)),
-                ("y axis", palette.axis(Axis::Y)),
-                ("z axis", palette.axis(Axis::Z)),
+                ("x axis", palette.axes[0]),
+                ("y axis", palette.axes[1]),
+                ("z axis", palette.axes[2]),
                 ("plane edge", palette.plane_edge),
                 ("datum", palette.datum_edge),
                 ("failed datum", palette.failed_datum_edge),
@@ -1435,9 +1422,9 @@ mod tests {
                 ("selected", palette.lines.selected),
                 ("origin", palette.origin),
                 ("preview curve", palette.preview_curve),
-                ("x axis", palette.axis(Axis::X)),
-                ("y axis", palette.axis(Axis::Y)),
-                ("z axis", palette.axis(Axis::Z)),
+                ("x axis", palette.axes[0]),
+                ("y axis", palette.axes[1]),
+                ("z axis", palette.axes[2]),
             ] {
                 assert_visible(what, color, canvas);
             }
@@ -1466,77 +1453,19 @@ mod tests {
                     ],
                     Contrast::High => vec![canvas.colour()],
                 };
-                for axis in Axis::ALL {
-                    assert_visible(axis.name(), palette.axis(axis), canvas.colour());
+                for (name, axis) in AXIS_NAMES.into_iter().zip(palette.axes) {
+                    assert_visible(name, axis, canvas.colour());
 
-                    let letter = palette.axis_colour(axis);
+                    let letter = color32(axis);
                     for below in &below {
                         let ratio = contrast_ratio(letter, below.blend(backdrop));
 
                         assert!(
                             ratio >= readable,
-                            "{} letter on the {contrast:?} {canvas:?} backdrop over {below:?} is {ratio:.2}:1",
-                            axis.name()
+                            "{name} letter on the {contrast:?} {canvas:?} backdrop over {below:?} is {ratio:.2}:1"
                         );
                     }
                 }
-            }
-        }
-    }
-
-    #[test]
-    fn high_contrast_edges_and_highlighted_faces_stand_out_on_a_body() {
-        let painted = std::iter::once(("Default", DEFAULT_COLOUR))
-            .chain(SWATCHES.iter().map(|swatch| (swatch.name, swatch.colour)))
-            .chain([
-                ("Black", Rgb::new(0, 0, 0)),
-                ("Dark grey", Rgb::new(40, 40, 40)),
-            ])
-            .map(|(name, colour)| {
-                (
-                    name,
-                    Color::from_rgb8(colour.red, colour.green, colour.blue),
-                )
-            });
-        for (palette, _) in high_contrast_palettes() {
-            let bodies = painted.clone().chain([
-                ("Outdated", palette.outdated_body),
-                ("Failed", palette.failed_body),
-            ]);
-
-            for (body_name, painted) in bodies {
-                let shown = opaque32(palette.body(painted));
-                for (what, color) in [
-                    ("edge", palette.body_edge),
-                    ("thread", palette.thread),
-                    ("hovered face", palette.faces.hovered),
-                    ("selected face", palette.faces.selected),
-                    ("hovered and selected face", palette.faces.hovered_selected),
-                ] {
-                    assert_visible(&format!("{what} on {body_name}"), color, shown);
-                }
-            }
-
-            assert_eq!(opaque32(palette.body(opaque(body()))), body());
-
-            assert_visible(
-                "edge on a drawing face",
-                palette.body_edge,
-                opaque32(palette.drawing_face),
-            );
-
-            assert!(palette.body_edge_width > STANDARD.body_edge_width);
-        }
-    }
-
-    #[test]
-    fn the_standard_palettes_draw_every_body_in_its_own_colour() {
-        for (palette, _) in standard_palettes() {
-            for swatch in &SWATCHES {
-                let colour =
-                    Color::from_rgb8(swatch.colour.red, swatch.colour.green, swatch.colour.blue);
-
-                assert_eq!(palette.body(colour), colour, "{}", swatch.name);
             }
         }
     }

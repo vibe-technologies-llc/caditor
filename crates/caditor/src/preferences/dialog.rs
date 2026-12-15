@@ -84,7 +84,7 @@ pub fn dialog(
         "preferences",
         "Preferences",
         DialogWidth::Wide,
-        Page::Preferences,
+        &Page::Preferences,
         |ui| {
             let mut command = None;
             let tabs = PreferencesTab::ALL.map(|tab| Tab {

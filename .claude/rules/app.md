@@ -18,7 +18,7 @@ paths:
   - "crates/caditor/src/cli.rs"
   - "crates/caditor/src/scene.rs"
   - "crates/caditor/src/scene_cache.rs"
-  - "crates/caditor/src/scene_palette.rs"
+  - "crates/caditor-ui/src/scene_palette.rs"
   - "crates/caditor/src/faceting.rs"
   - "crates/caditor/src/selection.rs"
   - "crates/caditor/src/measure.rs"
@@ -309,8 +309,9 @@ paths:
   Work them out (`BodyMesh::resume_mass`, which lets the next asking queue it again).
 - A body is drawn in its appearance colour, else the Body colour preference (`Appearance::body_on`
   the canvas in use, `body_appearance::DEFAULT_COLOUR` by default or when the canvas would hide the
-  chosen one), published per frame (`canvas::set_body`, `canvas::body_colour`) and handed to the
-  viewport (`ViewportState::set_default_body`) as `ViewAids::body`, so it joins the scene key; a
+  chosen one), published per frame (`body_appearance::set_body`, `body_appearance::body_colour`)
+  and handed to the viewport (`ViewportState::set_default_body`) as `ViewAids::body`, so it joins
+  the scene key; a
   face stored in `DEFAULT_COLOUR` on a body without its own colour (`released`) takes it too
   (`face_looks`, keyed by it in `KeptLooks`). The preference never enters the document: thumbnails,
   version previews and the headless PNG build with `ViewAids::default()`, and exports write only a
@@ -723,8 +724,8 @@ paths:
   first open side panel, else the edited sketch or plane choice, else the tree's selected row; with
   none, the contents with the search field focused. Run again on the page it would open, it closes
   the guide.
-- Each side panel's header has a help button (`guide_panel::help_button`); feature cards have none
-  (F1 opens their page). It asks through egui temp data (`guide::ask`, taken by
+- Each side panel's header has a help button (`widgets::help_button`, taking the page as the kit's
+  `GuidePage` trait, which `guide::Page` implements); feature cards have none (F1 opens their page). It asks through egui temp data (`guide::ask`, taken by
   `app::guide_commands` next frame). A new tool, feature kind or side panel gets a page (the
   exhaustive `Page::of_tool`, `of_feature` and `of_panel` fail to compile otherwise), and a change
   to what a tool does updates its page in the same commit.

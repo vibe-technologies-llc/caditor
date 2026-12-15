@@ -44,7 +44,7 @@ const HEADER: PanelTitle<'static> = PanelTitle {
     glyph: icons::ASSISTANT,
     title: TITLE,
     close: CLOSE,
-    help: Some(Page::Assistants),
+    help: Some(&Page::Assistants),
 };
 const STARTER_PROMPTS: [(&str, &str); 3] = [
     (

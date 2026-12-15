@@ -127,7 +127,7 @@ const HEADER: PanelTitle<'static> = PanelTitle {
     glyph: icons::DRAWINGS,
     title: TITLE,
     close: CLOSE,
-    help: Some(Page::Drawings),
+    help: Some(&Page::Drawings),
 };
 const DEFAULT_DETAIL_RADIUS: f64 = 10.0;
 const DETAIL_RADIUS_SHARE: f64 = 0.25;

@@ -43,7 +43,7 @@ const HEADER: PanelTitle<'static> = PanelTitle {
     glyph: icons::ISOCURVES,
     title: TITLE,
     close: CLOSE,
-    help: Some(Page::Isocurves),
+    help: Some(&Page::Isocurves),
 };
 const MAX_LISTED: usize = 12;
 const APPROXIMATELY: &str = "≈ ";

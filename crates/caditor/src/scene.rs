@@ -43,10 +43,6 @@ use crate::{
     visibility::{Drawn, PrincipalView},
 };
 
-pub const fn opaque(color: egui::Color32) -> Color {
-    Color::from_rgb8(color.r(), color.g(), color.b())
-}
-
 const CENTRE_OF_MASS_SCALE: f32 = 2.0;
 const CENTRE_OF_MASS_OUTLINE: f32 = 1.3;
 const CENTRE_OF_MASS_HOLE: f32 = 0.6;
@@ -2548,7 +2544,7 @@ impl<'a> Builder<'a> {
             let base = if failed {
                 self.palette.failed_datum_edge
             } else {
-                self.palette.axis(Axis::of(axis))
+                Axis::of(axis).colour(self.palette)
             };
 
             self.scene.lines.push(Line {
@@ -3637,7 +3633,7 @@ impl<'a> Builder<'a> {
 
     fn axis(&mut self, axis: Axis, size: f64, presence: PrincipalPresence) {
         let pickable = Pickable::Axis(axis);
-        let base = self.palette.axis(axis);
+        let base = axis.colour(self.palette);
 
         self.scene.lines.push(Line {
             start: Point3::ZERO,

@@ -1460,7 +1460,7 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   shown only while not zero. Nothing else is chosen in the view while it is open.
 - While a move is open (nothing being chosen) a manipulator stands at the centre of the moved body's
   box, following its preview (`move_manipulator.rs`): an arrow along each world axis in the axis colours
-  (`ScenePalette::axis`) and a square per plane, on the front layer in the overlay batch at a constant
+  (`selection::Axis::colour` from the palette's `axes`) and a square per plane, on the front layer in the overlay batch at a constant
   size in points (`ARROW_POINTS`); an arrow pointing at the eye or a square seen edge-on is left out.
   "At the eye" is judged against the ray from the eye to the arrow (`View::sight_at`, the camera's
   forward in orthographic), as every arrow's gate does (the reach and value arrows too), so an

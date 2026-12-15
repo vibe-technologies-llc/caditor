@@ -47,7 +47,7 @@ const HEADER: PanelTitle<'static> = PanelTitle {
     glyph: icons::MEASURE,
     title: TITLE,
     close: CLOSE,
-    help: Some(Page::Measure),
+    help: Some(&Page::Measure),
 };
 const MAX_MASS_CARDS: usize = 50;
 const MASS_SECTION: &str = "measure-mass";

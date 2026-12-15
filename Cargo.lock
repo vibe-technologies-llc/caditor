@@ -650,6 +650,7 @@ dependencies = [
  "caditor-lettering",
  "caditor-render",
  "caditor-sketch",
+ "caditor-ui",
  "caditor-wayland",
  "caditor-windows",
  "dunce",
@@ -852,6 +853,19 @@ dependencies = [
  "caditor-kernel",
  "log",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "caditor-ui"
+version = "0.1.0"
+dependencies = [
+ "caditor-document",
+ "caditor-lettering",
+ "caditor-render",
+ "egui",
+ "egui-phosphor",
+ "log",
+ "wgpu",
 ]
 
 [[package]]

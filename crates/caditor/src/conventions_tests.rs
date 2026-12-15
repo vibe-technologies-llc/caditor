@@ -240,9 +240,13 @@ fn statements(text: &str) -> Vec<(usize, String)> {
 
 #[test]
 fn buttons_outside_the_widget_kit_come_from_it() {
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let raw: Vec<String> = files_with_extension(&source, "rs")
+    let root = repository();
+    let raw: Vec<String> = files_with_extension(&root.join("crates/caditor/src"), "rs")
         .into_iter()
+        .chain(files_with_extension(
+            &root.join("crates/caditor-ui/src"),
+            "rs",
+        ))
         .filter(|path| {
             let name = path.file_name().unwrap().to_string_lossy();
             !KIT_FILES.contains(&name.as_ref())

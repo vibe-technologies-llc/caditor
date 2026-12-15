@@ -319,9 +319,9 @@ impl SketchHandles {
             return palette.handle_highlighted;
         }
         match grip {
-            SketchGrip::AlongX => palette.axis(Axis::X),
-            SketchGrip::AlongY => palette.axis(Axis::Y),
-            SketchGrip::Rotate => palette.axis(Axis::Z),
+            SketchGrip::AlongX => Axis::X.colour(palette),
+            SketchGrip::AlongY => Axis::Y.colour(palette),
+            SketchGrip::Rotate => Axis::Z.colour(palette),
             SketchGrip::OnPlane | SketchGrip::Scale => palette.handle,
         }
     }

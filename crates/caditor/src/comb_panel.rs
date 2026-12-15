@@ -33,7 +33,7 @@ const HEADER: PanelTitle<'static> = PanelTitle {
     glyph: icons::CURVATURE_COMB,
     title: TITLE,
     close: CLOSE,
-    help: Some(Page::CurvatureComb),
+    help: Some(&Page::CurvatureComb),
 };
 const MAX_LISTED: usize = 12;
 const APPROXIMATELY: &str = "≈ ";

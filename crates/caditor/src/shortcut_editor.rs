@@ -180,7 +180,7 @@ pub fn dialog(
         DIALOG_ID,
         TITLE,
         DialogWidth::Wide,
-        Page::Keyboard,
+        &Page::Keyboard,
         |ui| {
             ui.label(widgets::muted(
                 "Add… records the next keys you press, and the cross beside a shortcut removes it. \

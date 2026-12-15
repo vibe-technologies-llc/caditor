@@ -775,11 +775,11 @@ pub fn show_axis_triad(ui: &Ui, bottom_left: Pos2, orientation: Rotation3, palet
         );
         painter.line_segment(
             [projector.center, tip],
-            Stroke::new(TRIAD_STROKE, palette.axis_colour(*axis)),
+            Stroke::new(TRIAD_STROKE, axis.colour32(palette)),
         );
     }
     for (_, axis) in axes {
-        let color = palette.axis_colour(axis);
+        let color = axis.colour32(palette);
         let label = projector.project(axis.direction() * f64::from(TRIAD_LABEL_REACH));
 
         canvas::label(
@@ -1229,7 +1229,7 @@ mod tests {
                     .count();
                 let mut expected: Vec<Color32> = Axis::ALL
                     .into_iter()
-                    .map(|axis| palette.axis_colour(axis))
+                    .map(|axis| axis.colour32(palette))
                     .collect();
 
                 lines.sort_by_key(|colour| colour.to_array());

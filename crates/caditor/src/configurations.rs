@@ -231,7 +231,7 @@ pub fn dialog(ctx: &egui::Context, model: &Model, draft: &mut ConfigurationsDraf
         DIALOG_ID,
         TITLE,
         DialogWidth::Wide,
-        Page::Configurations,
+        &Page::Configurations,
         |ui| {
             ui.label(widgets::muted(EXPLANATION, ui));
             ui.add_space(SPACE_S);

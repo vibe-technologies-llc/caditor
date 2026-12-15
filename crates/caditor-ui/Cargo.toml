@@ -1,0 +1,24 @@
+[package]
+name = "caditor-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+caditor-lettering.workspace = true
+caditor-render.workspace = true
+
+egui.workspace = true
+egui-phosphor.workspace = true
+log.workspace = true
+wgpu.workspace = true
+
+[dev-dependencies]
+caditor-document.workspace = true

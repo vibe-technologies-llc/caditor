@@ -40,7 +40,7 @@ pub const NONE_CHOSEN: &str = "None chosen";
 pub const MISSING_BODY: &str = "Missing body";
 pub const MISSING_SKETCH: &str = "Missing sketch";
 pub const USE_SELECTED: &str = "Use selected";
-pub const CHOOSE_IN_VIEW: &str = "Choose in the view";
+pub use crate::widgets::CHOOSE_IN_VIEW;
 pub const STOP_CHOOSING: &str = "Stop choosing";
 pub const KEEPS_CHOOSING: &str = "Keeps choosing until Esc";
 const KEEPS_CHOOSING_HOVER: &str =

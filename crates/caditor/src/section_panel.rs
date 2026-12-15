@@ -43,7 +43,7 @@ const HEADER: PanelTitle<'static> = PanelTitle {
     glyph: icons::SECTION,
     title: TITLE,
     close: CLOSE,
-    help: Some(Page::SectionView),
+    help: Some(&Page::SectionView),
 };
 const PRINCIPAL: [(PrincipalPlane, &str); 3] = [
     (PrincipalPlane::Xy, "XY"),

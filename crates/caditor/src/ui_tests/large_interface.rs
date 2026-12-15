@@ -13,12 +13,12 @@ use crate::{
     commands::Command,
     export::ExportCommand,
     files::FileCommand,
-    interference_panel,
+    interference_panel, layout,
     model::Action,
     preferences::{PreferenceChange, PreferencesCommand},
     samples::Sample,
     selection::Pickable,
-    shortcut_editor, sketch_toolbar, window_frame,
+    shortcut_editor, sketch_toolbar,
 };
 
 const LARGEST: f32 = 2.0;
@@ -128,7 +128,7 @@ fn text_rect(harness: &Harness, label: &str) -> Rect {
 
 fn assert_clear_of_the_window_controls(harness: &Harness, title: &str, footer: &[&str]) {
     let screen = harness.context.content_rect();
-    let controls = window_frame::controls_bottom(&harness.context);
+    let controls = layout::controls_bottom(&harness.context);
 
     assert!(controls > 0.0);
     assert!(

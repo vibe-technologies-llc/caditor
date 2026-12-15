@@ -69,7 +69,7 @@ const HEADER: PanelTitle<'static> = PanelTitle {
     glyph: icons::ANALYSIS,
     title: TITLE,
     close: CLOSE,
-    help: Some(Page::FaceAnalysis),
+    help: Some(&Page::FaceAnalysis),
 };
 const SWATCH_SIDE: f32 = 14.0;
 const SWATCH_RADIUS: f32 = 3.0;

@@ -10,6 +10,7 @@ use caditor_document::{
 };
 use caditor_geometry::Vector3;
 use caditor_kernel::{EdgeName, RegionKey};
+use caditor_render::Color;
 use caditor_sketch::{ConstraintId, EntityId, Sketch};
 
 use crate::{
@@ -19,6 +20,7 @@ use crate::{
     editing::Context,
     feature_values::ValueSlot,
     helix_tools, image_tools,
+    scene_palette::{self, ScenePalette},
     variants::all_variants,
     visibility::{self, Drawn},
 };
@@ -173,6 +175,19 @@ pub enum Axis {
 
 impl Axis {
     pub const ALL: [Self; 3] = [Self::X, Self::Y, Self::Z];
+
+    pub fn colour(self, palette: &ScenePalette) -> Color {
+        let [x, y, z] = palette.axes;
+        match self {
+            Self::X => x,
+            Self::Y => y,
+            Self::Z => z,
+        }
+    }
+
+    pub fn colour32(self, palette: &ScenePalette) -> egui::Color32 {
+        scene_palette::color32(self.colour(palette))
+    }
 
     pub fn direction(self) -> Vector3 {
         match self {

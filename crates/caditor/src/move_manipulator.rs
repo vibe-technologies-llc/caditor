@@ -158,11 +158,12 @@ impl Handle {
 }
 
 fn axis_colour(palette: &ScenePalette, axis: MoveAxis) -> Color {
-    palette.axis(match axis {
+    match axis {
         MoveAxis::X => Axis::X,
         MoveAxis::Y => Axis::Y,
         MoveAxis::Z => Axis::Z,
-    })
+    }
+    .colour(palette)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

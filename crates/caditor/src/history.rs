@@ -261,7 +261,7 @@ pub fn dialog(
         "version-history",
         TITLE,
         DialogWidth::Wide,
-        Page::VersionHistory,
+        &Page::VersionHistory,
         |ui| {
             ui.label(widgets::muted(
                 format!(

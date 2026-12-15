@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use caditor_document::Rgb;
 use egui::{
     Align, Align2, Color32, CursorIcon, FontId, Galley, Id, Painter, Pos2, Rect, Response, Role,
     Sense, Shape, Stroke, StrokeKind, Ui, Vec2, WidgetInfo, accesskit::Live, vec2,
@@ -11,7 +10,6 @@ use crate::{
         self, BORDER_WIDTH, CONTROL_HEIGHT, FOCUS_GAP, SMALL_RADIUS, SPACE_L, SPACE_M, SPACE_S,
         SPACE_SM, SPACE_XL, SPACE_XS, WIDGET_RADIUS,
     },
-    body_appearance::DEFAULT_COLOUR,
     fonts, icons,
     scene_palette::{Canvas, Contrast},
     widgets,
@@ -20,7 +18,6 @@ use crate::{
 const CONTRAST_KEY: &str = "canvas-contrast";
 const CANVAS_KEY: &str = "canvas-lightness";
 const GRID_KEY: &str = "canvas-grid";
-const BODY_KEY: &str = "canvas-default-body";
 pub const CUBE_DIMMEST_LABELLED_FACING: f64 = 0.3;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -217,15 +214,6 @@ pub fn grid(ctx: &egui::Context) -> Option<Color32> {
         .flatten()
 }
 
-pub fn set_body(ctx: &egui::Context, body: Rgb) {
-    ctx.data_mut(|data| data.insert_temp(Id::unique(BODY_KEY), body));
-}
-
-pub fn body_colour(ctx: &egui::Context) -> Rgb {
-    ctx.data(|data| data.get_temp(Id::unique(BODY_KEY)))
-        .unwrap_or(DEFAULT_COLOUR)
-}
-
 pub fn chrome(ctx: &egui::Context) -> &'static Chrome {
     canvas(ctx).chrome()
 }
@@ -362,7 +350,6 @@ pub fn hint_parts(text: &str) -> Vec<HintPart<'_>> {
         .collect()
 }
 
-#[cfg(test)]
 pub fn hint_texts(text: &str) -> Vec<&str> {
     hint_parts(text)
         .into_iter()
@@ -525,7 +512,6 @@ impl HintList {
         }
     }
 
-    #[cfg(test)]
     pub fn texts(&self) -> Vec<&str> {
         self.0
             .iter()

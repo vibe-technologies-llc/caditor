@@ -101,7 +101,7 @@ pub fn show(
         glyph: icons::tool(Tool::Gear),
         title: TITLE,
         close: CLOSE,
-        help: Some(Page::Gear),
+        help: Some(&Page::Gear),
     };
 
     let panel = widgets::side_panel_parts(

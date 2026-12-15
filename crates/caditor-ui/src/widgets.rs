@@ -25,11 +25,8 @@ use crate::{
         ICON_SIZE, SECTION, SMALL_RADIUS, SMALL_SIZE, SPACE_L, SPACE_M, SPACE_S, SPACE_SM,
         SPACE_XS, TITLE_SIZE, TOOL_ICON_SIZE, Tokens, WIDGET_RADIUS,
     },
-    fonts,
-    guide::{self, Page},
-    guide_panel, icons,
-    layout::RightPanel,
-    window_frame,
+    fonts, icons,
+    layout::{self, RightPanel},
 };
 
 const DIALOG_EDGE: f32 = SPACE_M;
@@ -1225,11 +1222,19 @@ pub fn panel_header<R>(
     inner
 }
 
+pub const CHOOSE_IN_VIEW: &str = "Choose in the view";
+
+pub trait GuidePage {
+    fn title(&self) -> &'static str;
+
+    fn ask(&self, ctx: &egui::Context);
+}
+
 pub struct PanelTitle<'a> {
     pub glyph: &'a str,
     pub title: &'a str,
     pub close: &'a str,
-    pub help: Option<Page>,
+    pub help: Option<&'a dyn GuidePage>,
 }
 
 pub struct SidePanel<H, R> {
@@ -1266,7 +1271,7 @@ pub fn side_panel_parts<H, R>(
             let closed = icon_button(ui, icons::CLOSE, title.close).clicked();
 
             if let Some(page) = title.help {
-                guide_panel::help_button(ui, page);
+                help_button(ui, page);
             }
             (closed, actions(ui))
         });
@@ -1819,11 +1824,7 @@ pub fn note_text(ui: &mut Ui, text: &str) -> Response {
 }
 
 pub fn choose_in_view(ui: &mut Ui, hover: &str) -> bool {
-    let button = small_button(
-        ui,
-        icons::CHOOSE_IN_VIEW,
-        crate::feature_fields::CHOOSE_IN_VIEW,
-    );
+    let button = small_button(ui, icons::CHOOSE_IN_VIEW, CHOOSE_IN_VIEW);
     ui.add(button).on_hover_text(hover).clicked()
 }
 
@@ -2584,7 +2585,14 @@ fn take_help_asked(ui: &Ui) -> bool {
     top && asked
 }
 
-pub fn dialog_help_hover(page: Page) -> String {
+pub fn help_button(ui: &mut Ui, page: &dyn GuidePage) {
+    let hover = format!("Open “{}” in the user guide", page.title());
+    if icon_button(ui, icons::HELP, &hover).clicked() {
+        page.ask(ui.ctx());
+    }
+}
+
+pub fn dialog_help_hover(page: &dyn GuidePage) -> String {
     format!(
         "Close this dialog and open “{}” in the user guide",
         page.title()
@@ -2606,7 +2614,7 @@ pub fn helped_dialog<T>(
     id: &str,
     title: &str,
     width: DialogWidth,
-    page: Page,
+    page: &dyn GuidePage,
     add: impl FnOnce(&mut Ui) -> T,
 ) -> DialogResponse<T> {
     closable_dialog(ctx, id, title, width, Some(page), add)
@@ -2617,7 +2625,7 @@ fn closable_dialog<T>(
     id: &str,
     title: &str,
     width: DialogWidth,
-    help: Option<Page>,
+    help: Option<&dyn GuidePage>,
     add: impl FnOnce(&mut Ui) -> T,
 ) -> DialogResponse<T> {
     let mut closed = false;
@@ -2647,7 +2655,7 @@ fn closable_dialog<T>(
     );
 
     if let Some(page) = help.filter(|_| opened_help) {
-        guide::ask(ctx, page);
+        page.ask(ctx);
     }
 
     let close = closed || opened_help || dismissed_by_key(&response);
@@ -2691,7 +2699,7 @@ pub fn search_dialog<T>(
     add: impl FnOnce(&mut Ui) -> T,
 ) -> DialogResponse<T> {
     let id = Id::unique(id);
-    let top = TOP_DIALOG_OFFSET.max(window_frame::controls_bottom(ctx) + DIALOG_EDGE);
+    let top = TOP_DIALOG_OFFSET.max(layout::controls_bottom(ctx) + DIALOG_EDGE);
 
     let response = Modal::new(id)
         .area(Modal::default_area(id).anchor(Align2::CENTER_TOP, vec2(0.0, top)))
@@ -2752,7 +2760,7 @@ fn resized_dialog(ctx: &egui::Context, id: Id) -> Option<ResizedDialog> {
 }
 
 fn dialog_placement(ctx: &egui::Context, id: Id) -> (Align2, Vec2) {
-    let below_controls = window_frame::controls_bottom(ctx);
+    let below_controls = layout::controls_bottom(ctx);
 
     match resized_dialog(ctx, id) {
         Some(resized) => {
@@ -2927,7 +2935,7 @@ impl DialogBody {
 
 fn tallest_dialog(ctx: &egui::Context) -> f32 {
     let edges = 2.0 * (DIALOG_EDGE + f32::from(DIALOG_MARGIN));
-    ctx.content_rect().height() - window_frame::controls_bottom(ctx) - edges
+    ctx.content_rect().height() - layout::controls_bottom(ctx) - edges
 }
 
 pub fn fitting_width(ctx: &egui::Context, wanted: f32) -> f32 {

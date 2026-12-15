@@ -77,7 +77,7 @@ const HEADER: PanelTitle<'static> = PanelTitle {
     glyph: icons::LIGHTING,
     title: TITLE,
     close: CLOSE,
-    help: Some(Page::RenderedView),
+    help: Some(&Page::RenderedView),
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

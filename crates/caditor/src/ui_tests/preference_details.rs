@@ -13,8 +13,9 @@ use super::{
 };
 use crate::{
     app::{self, Workspace},
+    body_appearance,
     body_appearance::DEFAULT_COLOUR,
-    canvas, colour_selector,
+    colour_selector,
     export::OwnedLook,
     model::Action,
     onboarding::Onboarding,
@@ -251,7 +252,7 @@ fn a_chosen_body_colour_draws_bodies_without_their_own_refuses_an_unseen_one_and
         BodyColour::Custom(steel)
     );
     assert_eq!(drawn_body(&mut harness), drawn(steel));
-    assert_eq!(canvas::body_colour(&harness.context), steel);
+    assert_eq!(body_appearance::body_colour(&harness.context), steel);
 
     let appearance = &harness.document().feature(plate).unwrap().appearance;
 

@@ -948,7 +948,7 @@ pub fn dialog(
         DIALOG_ID,
         "Export",
         DialogWidth::Medium,
-        Page::Exporting,
+        &Page::Exporting,
         |ui| {
             let bodies = Exporter::bodies(model);
 

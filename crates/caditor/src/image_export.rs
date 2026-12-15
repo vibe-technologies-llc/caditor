@@ -551,7 +551,7 @@ pub fn dialog(
         "export-image",
         TITLE,
         DialogWidth::Medium,
-        Page::Exporting,
+        &Page::Exporting,
         |ui| {
             let mut command = None;
             let size = exporter

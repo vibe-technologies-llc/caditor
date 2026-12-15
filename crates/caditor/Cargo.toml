@@ -30,6 +30,7 @@ caditor-kernel.workspace = true
 caditor-lettering.workspace = true
 caditor-render.workspace = true
 caditor-sketch.workspace = true
+caditor-ui.workspace = true
 
 anyhow.workspace = true
 dunce.workspace = true

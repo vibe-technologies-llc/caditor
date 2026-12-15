@@ -33,7 +33,7 @@ use crate::{
     assistant::{Assistant, AssistantServices},
     assistant_panel,
     backdrop::Backdrop,
-    body_selection, canvas,
+    body_appearance, body_selection, canvas,
     cloud::{Cloud, CloudCommand, CloudServices, Refusal},
     cloud_dialog::{self, CloudDialog, DialogView},
     comb::CombTool,
@@ -59,11 +59,7 @@ use crate::{
     interference_panel::{self, InterferenceContext},
     isocurve_panel,
     isocurves::IsocurveTool,
-    last_values,
-    layout::{
-        self, LogicalSize, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, MonitorArea, PanelLayout, Position,
-        WindowPlacement,
-    },
+    last_values, layout,
     lighting::Lighting,
     lighting_panel::{self, LightingTool, SkyPicture},
     logo,
@@ -80,6 +76,10 @@ use crate::{
     palette::{self, Palette},
     panels::{self, Focus, PanelState, TreeContext},
     parameter_table,
+    placement::{
+        LogicalSize, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, MonitorArea, PanelLayout, Position,
+        WindowPlacement,
+    },
     preferences::{
         self, Appearance, AssistantPrefsView, ExportMemory, PreferenceChange, Preferences,
         PreferencesCommand, PreferencesTab, PreferencesView, Restored, StartingToggles, Startup,
@@ -1367,7 +1367,7 @@ pub fn show(
     canvas::set_contrast(ui.ctx(), contrast);
     viewport.set_canvas(canvas::canvas(ui.ctx()));
     viewport.set_grid(canvas::grid(ui.ctx()));
-    viewport.set_default_body(canvas::body_colour(ui.ctx()));
+    viewport.set_default_body(body_appearance::body_colour(ui.ctx()));
 
     let selection_before = viewport.selection().generation();
 
@@ -2131,7 +2131,7 @@ fn apply_appearance(
 
     canvas::set_canvas(ctx, skin.canvas);
     canvas::set_grid(ctx, skin.grid);
-    canvas::set_body(ctx, in_effect.body_on(skin.canvas));
+    body_appearance::set_body(ctx, in_effect.body_on(skin.canvas));
     if delayed || animated {
         Applied::Changed
     } else {

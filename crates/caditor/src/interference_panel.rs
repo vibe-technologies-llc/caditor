@@ -46,7 +46,7 @@ const HEADER: PanelTitle<'static> = PanelTitle {
     glyph: icons::INTERFERENCE,
     title: TITLE,
     close: CLOSE,
-    help: Some(Page::Interference),
+    help: Some(&Page::Interference),
 };
 const APPROXIMATELY: &str = "≈ ";
 

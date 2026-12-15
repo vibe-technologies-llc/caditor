@@ -11,7 +11,7 @@ use std::{
 
 use egui::FontData;
 
-use crate::model::Waker;
+pub type Waker = Box<dyn Fn() + Send>;
 
 const MAX_DEPTH: usize = 5;
 const MAX_ENTRIES: usize = 200_000;

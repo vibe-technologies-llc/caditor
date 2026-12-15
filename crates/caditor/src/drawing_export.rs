@@ -601,7 +601,7 @@ pub fn dialog(
         "export-drawing",
         title,
         DialogWidth::Medium,
-        Page::Exporting,
+        &Page::Exporting,
         |ui| {
             let mut command = None;
 

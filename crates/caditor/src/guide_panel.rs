@@ -318,13 +318,6 @@ pub fn command_text(named: &Named, keymap: &Keymap) -> String {
     }
 }
 
-pub fn help_button(ui: &mut Ui, page: Page) {
-    let hover = format!("Open “{}” in the user guide", page.title());
-    if widgets::icon_button(ui, icons::HELP, &hover).clicked() {
-        guide::ask(ui.ctx(), page);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

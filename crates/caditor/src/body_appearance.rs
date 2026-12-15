@@ -9,7 +9,7 @@ use egui::{Color32, Id, Ui, Widget};
 
 use crate::{
     appearance::SPACE_S,
-    bodies, canvas, colour_selector,
+    bodies, colour_selector,
     feature_fields::{self, Choice},
     field::{self, CheckError, Expected, ExpressionError},
     icons,
@@ -37,6 +37,7 @@ pub enum AppearanceError {
 
 pub const DEFAULT_COLOUR: Rgb = caditor_document::DEFAULT_BODY_COLOUR;
 pub const DEFAULT_COLOUR_NAME: &str = "Default colour";
+const BODY_KEY: &str = "canvas-default-body";
 pub const BODY_COLOUR_NAME: &str = "The body's colour";
 pub const CUSTOM_COLOUR_NAME: &str = "Custom colour";
 pub const CLEAR_FACE_COLOURS: &str = "Clear face colours";
@@ -281,6 +282,15 @@ pub fn with_finish(appearance: &BodyAppearance, finish: Option<Finish>) -> BodyA
     }
 }
 
+pub fn set_body(ctx: &egui::Context, body: Rgb) {
+    ctx.data_mut(|data| data.insert_temp(Id::unique(BODY_KEY), body));
+}
+
+pub fn body_colour(ctx: &egui::Context) -> Rgb {
+    ctx.data(|data| data.get_temp(Id::unique(BODY_KEY)))
+        .unwrap_or(DEFAULT_COLOUR)
+}
+
 pub fn color32(colour: Rgb) -> Color32 {
     Color32::from_rgb(colour.red, colour.green, colour.blue)
 }
@@ -491,7 +501,7 @@ impl Panel<'_> {
                 let mut chosen = None;
                 let default = widgets::swatch(
                     ui,
-                    color32(canvas::body_colour(ui.ctx())),
+                    color32(body_colour(ui.ctx())),
                     DEFAULT_COLOUR_NAME,
                     current.is_none(),
                 );
@@ -522,7 +532,7 @@ impl Panel<'_> {
                 (chosen, default.has_focus(), toggled)
             })
             .inner;
-        let shown = current.unwrap_or_else(|| canvas::body_colour(ui.ctx()));
+        let shown = current.unwrap_or_else(|| body_colour(ui.ctx()));
 
         if toggled {
             colour_selector::toggle(ui, selector, shown);
@@ -578,7 +588,7 @@ impl Panel<'_> {
                         color32(
                             self.appearance
                                 .colour
-                                .unwrap_or_else(|| canvas::body_colour(ui.ctx())),
+                                .unwrap_or_else(|| body_colour(ui.ctx())),
                         ),
                         &face_swatch_name(BODY_COLOUR_NAME),
                         shared == Some(None),
@@ -998,9 +1008,122 @@ pub fn finish_id(body: FeatureId) -> Id {
 
 #[cfg(test)]
 mod tests {
-    use caditor_document::{Finish, OPACITY_STEPS};
+    use caditor_document::{Finish, OPACITY_STEPS, Rgb};
+    use caditor_render::Color;
+    use egui::Color32;
 
-    use super::{FINISHES, MATERIALS, OPACITIES, surface};
+    use super::{DEFAULT_COLOUR, FINISHES, MATERIALS, OPACITIES, SWATCHES, surface};
+    use crate::{
+        appearance::contrast_ratio,
+        scene_palette::{Canvas, Contrast, STANDARD, ScenePalette, opaque},
+    };
+
+    const VISIBLE: f32 = 3.0;
+
+    fn palettes_of(contrast: Contrast) -> Vec<(&'static ScenePalette, Canvas)> {
+        Canvas::ALL
+            .into_iter()
+            .map(|canvas| (contrast.palette(canvas), canvas))
+            .collect()
+    }
+
+    fn high_contrast_palettes() -> Vec<(&'static ScenePalette, Canvas)> {
+        palettes_of(Contrast::High)
+    }
+
+    fn standard_palettes() -> Vec<(&'static ScenePalette, Canvas)> {
+        palettes_of(Contrast::Standard)
+    }
+
+    fn body() -> Color32 {
+        Color32::from_rgb(
+            DEFAULT_COLOUR.red,
+            DEFAULT_COLOUR.green,
+            DEFAULT_COLOUR.blue,
+        )
+    }
+
+    fn over(color: Color, below: Color32) -> Color32 {
+        let mix = |above: f32, under: u8| {
+            let above = above * 255.0;
+            (above * color.alpha + f32::from(under) * (1.0 - color.alpha)).round() as u8
+        };
+        Color32::from_rgb(
+            mix(color.red, below.r()),
+            mix(color.green, below.g()),
+            mix(color.blue, below.b()),
+        )
+    }
+
+    fn opaque32(color: Color) -> Color32 {
+        over(color.with_alpha(1.0), Color32::BLACK)
+    }
+
+    fn assert_visible(what: &str, color: Color, below: Color32) {
+        let ratio = contrast_ratio(over(color, below), below);
+
+        assert!(
+            ratio >= VISIBLE,
+            "{what} on {below:?} is {ratio:.2}:1, below {VISIBLE}:1"
+        );
+    }
+
+    #[test]
+    fn high_contrast_edges_and_highlighted_faces_stand_out_on_a_body() {
+        let painted = std::iter::once(("Default", DEFAULT_COLOUR))
+            .chain(SWATCHES.iter().map(|swatch| (swatch.name, swatch.colour)))
+            .chain([
+                ("Black", Rgb::new(0, 0, 0)),
+                ("Dark grey", Rgb::new(40, 40, 40)),
+            ])
+            .map(|(name, colour)| {
+                (
+                    name,
+                    Color::from_rgb8(colour.red, colour.green, colour.blue),
+                )
+            });
+        for (palette, _) in high_contrast_palettes() {
+            let bodies = painted.clone().chain([
+                ("Outdated", palette.outdated_body),
+                ("Failed", palette.failed_body),
+            ]);
+
+            for (body_name, painted) in bodies {
+                let shown = opaque32(palette.body(painted));
+                for (what, color) in [
+                    ("edge", palette.body_edge),
+                    ("thread", palette.thread),
+                    ("hovered face", palette.faces.hovered),
+                    ("selected face", palette.faces.selected),
+                    ("hovered and selected face", palette.faces.hovered_selected),
+                ] {
+                    assert_visible(&format!("{what} on {body_name}"), color, shown);
+                }
+            }
+
+            assert_eq!(opaque32(palette.body(opaque(body()))), body());
+
+            assert_visible(
+                "edge on a drawing face",
+                palette.body_edge,
+                opaque32(palette.drawing_face),
+            );
+
+            assert!(palette.body_edge_width > STANDARD.body_edge_width);
+        }
+    }
+
+    #[test]
+    fn the_standard_palettes_draw_every_body_in_its_own_colour() {
+        for (palette, _) in standard_palettes() {
+            for swatch in &SWATCHES {
+                let colour =
+                    Color::from_rgb8(swatch.colour.red, swatch.colour.green, swatch.colour.blue);
+
+                assert_eq!(palette.body(colour), colour, "{}", swatch.name);
+            }
+        }
+    }
 
     #[test]
     fn every_finish_is_offered_once_after_plain_and_metals_are_the_metallic_ones() {

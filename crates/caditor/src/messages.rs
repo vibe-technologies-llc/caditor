@@ -35,7 +35,7 @@ pub fn dialog(ctx: &egui::Context, model: &Model) -> bool {
         "messages",
         TITLE,
         DialogWidth::Medium,
-        Page::Window,
+        &Page::Window,
         |ui| {
             ui.label(widgets::muted(
                 "What caditor told you in the status bar, newest first, so a failed save is still \

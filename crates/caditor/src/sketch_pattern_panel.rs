@@ -93,7 +93,7 @@ pub fn show(
         glyph: icons::tool(kind.tool()),
         title: kind.tool().label(),
         close: &close,
-        help: Some(Page::SketchPatterns),
+        help: Some(&Page::SketchPatterns),
     };
     let mut chosen = Chosen::default();
 
