@@ -179,6 +179,41 @@ impl TransactionBuilder<'_> {
         self.edits = edits;
     }
 
+    pub fn detach_sketch(
+        &mut self,
+        feature: FeatureId,
+        plane: Plane,
+        last_solved: Option<&Sketch>,
+    ) -> &mut Self {
+        let Some(FeatureKind::Sketch(definition)) =
+            self.document.feature(feature).map(|owner| &owner.kind)
+        else {
+            return self;
+        };
+        let attached = definition.attachment.is_some();
+        let unfollowed = definition.projections_from_missing(self.document);
+
+        if !unfollowed.is_empty()
+            && let Some(solved) = last_solved
+        {
+            self.settle_sketch(feature, solved);
+        }
+        self.edits
+            .extend(unfollowed.into_iter().map(|id| Edit::SetSketchProjection {
+                feature,
+                id,
+                source: None,
+            }));
+        if attached {
+            self.edits.push(Edit::SetSketchPlacement {
+                feature,
+                plane,
+                attachment: None,
+            });
+        }
+        self
+    }
+
     pub fn settle_sketch(&mut self, feature: FeatureId, solved: &Sketch) -> &mut Self {
         let edits: Vec<Edit> = self
             .sketch(feature)

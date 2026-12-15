@@ -9,7 +9,7 @@ use caditor_sketch::{EntityId, Sketch};
 
 use crate::{
     datum::{DatumResult, PrincipalPlane},
-    document::{Feature, FeatureId},
+    document::{Document, Feature, FeatureId},
     failure::Cause,
     origins,
     projection::ProjectionSource,
@@ -251,6 +251,23 @@ impl SketchFeature {
                 .values()
                 .map(ProjectionSource::heap_size)
                 .sum::<usize>()
+    }
+
+    pub fn projections_from_missing(&self, document: &Document) -> Vec<EntityId> {
+        self.projections
+            .iter()
+            .filter(|(_, source)| {
+                source
+                    .features()
+                    .into_iter()
+                    .any(|feature| document.feature(feature).is_none())
+            })
+            .map(|(entity, _)| *entity)
+            .collect()
+    }
+
+    pub fn can_detach(&self, document: &Document) -> bool {
+        self.attachment.is_some() || !self.projections_from_missing(document).is_empty()
     }
 
     pub fn projected_bodies(&self) -> impl Iterator<Item = FeatureId> + '_ {

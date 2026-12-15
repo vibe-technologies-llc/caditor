@@ -653,7 +653,7 @@ impl Evaluator for Interfering {
             return Err(Failure::Cancelled);
         }
         Err(FeatureError::new(Upstream::Deleted {
-            sketch_attached: false,
+            sketch_detachable: false,
         })
         .into())
     }

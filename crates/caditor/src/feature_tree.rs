@@ -79,6 +79,11 @@ const FINISH_SKETCH_LABEL: &str = "Finish sketch";
 const PLACE_ON_PLANE_LABEL: &str = "Place on selected plane";
 const PLACE_ON_FACE_LABEL: &str = "Place on selected face";
 const DETACH_LABEL: &str = "Detach";
+pub const FOLLOWS_DELETED: &str = "Follows a feature that no longer exists";
+const DETACH_FROM_PLACE_HINT: &str =
+    "Keep the sketch where it is and stop following what it lies on";
+const DETACH_FROM_DELETED_HINT: &str =
+    "Keep the sketch's curves where they are and stop following what was deleted";
 const RECOMPUTE_LABEL: &str = "Recompute";
 const SHOW_PLACE_LABEL: &str = "Show where";
 const UPDATE_REFERENCES_LABEL: &str = "Update references";
@@ -161,7 +166,7 @@ pub enum TreeError {
     NotFromASketch { name: String },
     #[error("The sketch of {name} is no longer in the model")]
     SketchGone { name: String },
-    #[error("{name} does not lie on a face or datum plane")]
+    #[error("{name} does not lie on a face or datum plane, and nothing it follows was deleted")]
     NotAttached { name: String },
     #[error("{name} has no position yet; recompute the model first")]
     NoPosition { name: String },
@@ -2921,10 +2926,11 @@ fn not_of_kind(feature: &Feature, kind: &'static str) -> TreeError {
 fn detach_change(model: &Model, feature: &Feature) -> Result<Transaction, TreeError> {
     let name = &feature.name;
 
-    if feature.kind.sketch().is_none() {
+    let FeatureKind::Sketch(sketch) = &feature.kind else {
         return Err(not_of_kind(feature, "a sketch"));
-    }
-    if feature.kind.attachment().is_none() {
+    };
+
+    if !sketch.can_detach(model.document()) {
         return Err(TreeError::NotAttached { name: name.clone() });
     }
     sketch_placement::detach(model, feature.id())
@@ -3870,20 +3876,30 @@ fn placement(
     feature: &Feature,
     sketch: &SketchFeature,
 ) {
-    if let Some(attachment) = &sketch.attachment {
+    let follows = match &sketch.attachment {
+        Some(attachment) => Some((
+            format!(
+                "Lies on {}",
+                sketch_placement::describe(model.document(), attachment)
+            ),
+            DETACH_FROM_PLACE_HINT,
+        )),
+        None if sketch_placement::follows_what_was_deleted(model.document(), sketch) => {
+            Some((FOLLOWS_DELETED.to_owned(), DETACH_FROM_DELETED_HINT))
+        }
+        None => None,
+    };
+
+    if let Some((words, hint)) = follows {
         ui.horizontal_wrapped(|ui| {
             let muted = appearance::tokens(ui).text_muted;
 
             widgets::icon_label(ui, icons::ATTACHED, muted);
-            ui.label(format!(
-                "Lies on {}",
-                sketch_placement::describe(model.document(), attachment)
-            ));
+            ui.label(words);
             if let Some(transaction) = sketch_placement::detach(model, feature.id()) {
                 let detach = widgets::small_button(ui, icons::DETACH, DETACH_LABEL);
-                let detach = ui.add(detach).on_hover_text(
-                    "Keep the sketch where it is and stop following what it lies on",
-                );
+                let detach = ui.add(detach).on_hover_text(hint);
+
                 if detach.clicked() {
                     actions.push(Action::Apply(transaction));
                 }

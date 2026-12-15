@@ -249,7 +249,7 @@ impl FeatureError {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Upstream {
     Deleted {
-        sketch_attached: bool,
+        sketch_detachable: bool,
     },
     Suppressed {
         name: String,
@@ -368,10 +368,10 @@ impl Upstream {
     fn remedy(&self) -> String {
         match self {
             Self::Deleted {
-                sketch_attached: true,
+                sketch_detachable: true,
             } => "Detach the sketch to keep it where it is, or undo the deletion.".to_owned(),
             Self::Deleted {
-                sketch_attached: false,
+                sketch_detachable: false,
             } => "Undo the deletion, or delete this feature too.".to_owned(),
             Self::Suppressed { name } => {
                 format!("Unsuppress {name}, or suppress this feature too.")

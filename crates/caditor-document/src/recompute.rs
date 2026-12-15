@@ -2227,7 +2227,10 @@ fn missing_upstream(
     let (missing, _) = upstream.iter().find(|(_, result)| result.is_none())?;
     let Some(used) = document.feature(*missing) else {
         return Some(FeatureError::new(Upstream::Deleted {
-            sketch_attached: feature.kind.attachment().is_some(),
+            sketch_detachable: matches!(
+                &feature.kind,
+                FeatureKind::Sketch(sketch) if sketch.can_detach(document)
+            ),
         }));
     };
     let name = used.name.clone();

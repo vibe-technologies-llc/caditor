@@ -1,11 +1,12 @@
 use caditor_document::{
     BodyOperation, Combine, CombineOperation, Edit, Extrude, ExtrudeExtent, FeatureId, FeatureKind,
-    Move, RegionChoice, SolidFeature, Split, SplitAlong, Transaction, TransactionBuilder,
-    TurnCentre,
+    FeatureState, Move, ProjectionSource, RegionChoice, SolidFeature, Split, SplitAlong,
+    Transaction, TransactionBuilder, TurnCentre, edge_outline,
 };
 use caditor_expression::Expression;
 use caditor_geometry::{Plane, Point2, Point3, Vector3};
-use caditor_sketch::Sketch;
+use caditor_kernel::EdgeReference;
+use caditor_sketch::{EntityId, Sketch};
 use egui::{Id, Key, Modifiers};
 
 use super::{
@@ -15,6 +16,7 @@ use super::{
 use crate::{
     commands::Command,
     editing::EditingCommand,
+    feature_tree::FOLLOWS_DELETED,
     model::Action,
     selection::{Pickable, PrincipalPlane},
 };
@@ -348,7 +350,10 @@ fn a_sketch_is_placed_on_the_selected_face_and_detached_from_the_palette() {
     );
     assert_eq!(
         offer(&harness, Command::DetachSketch).availability,
-        Err("Loose does not lie on a face or datum plane".into())
+        Err(
+            "Loose does not lie on a face or datum plane, and nothing it follows was deleted"
+                .into()
+        )
     );
 
     harness.select([top]);
@@ -612,5 +617,155 @@ fn a_datum_on_a_corner_shared_by_the_pieces_of_a_cut_face_is_refused_saying_so()
         refusal.to_string(),
         "The selected corner is one of 2 corners between the same faces here, and nothing tells \
          them apart; select another corner"
+    );
+}
+
+fn projected_top_front_edge(harness: &mut Harness, body: FeatureId, sketch: FeatureId) -> EntityId {
+    let plane = harness.shown(sketch).plane();
+    let solid = harness.model.evaluation().body(body).unwrap();
+    let (edge, _) = solid
+        .edges()
+        .find(|(_, edge)| {
+            let middle = edge.curve().point(edge.interval().middle());
+            middle.distance(Point3::new(20.0, 0.0, 10.0)) < 1e-9
+        })
+        .unwrap();
+
+    let reference = EdgeReference::capture(solid, edge).unwrap();
+    let outline = edge_outline(solid, edge, &plane).unwrap();
+    let mut transaction = harness.document().transaction("Project");
+
+    let projected = transaction.add_projection(
+        sketch,
+        ProjectionSource::Edge {
+            body,
+            edge: reference,
+        },
+        &outline,
+    );
+
+    harness.perform(Action::Apply(transaction.finish()));
+    harness.settle();
+    projected
+}
+
+fn line_in_world(harness: &Harness, sketch: FeatureId, line: EntityId) -> [Point3; 2] {
+    let shown = harness.shown(sketch);
+    let (start, end) = shown.line_endpoints(line).unwrap();
+
+    [start, end].map(|point| shown.plane().to_world(point))
+}
+
+#[test]
+fn detaching_a_sketch_whose_body_was_deleted_keeps_its_projected_edges_where_they_were() {
+    let mut harness = Harness::new();
+
+    let (extrude, top) = extruded_plate(&mut harness);
+    let mut transaction = harness.document().transaction("Add sketch");
+    let mut loose = Sketch::new(Plane::XY);
+
+    rectangle(&mut loose, Point2::new(5.0, 5.0), Point2::new(15.0, 15.0));
+
+    let sketch = transaction.add_feature("Loose", FeatureKind::from(loose));
+
+    harness.perform(Action::Apply(transaction.finish()));
+    harness.settle();
+    harness.select([top]);
+    harness.click_button("Show details of Loose");
+    harness.click("Place on selected face");
+    harness.settle();
+
+    let projected = projected_top_front_edge(&mut harness, extrude, sketch);
+    let before = line_in_world(&harness, sketch, projected);
+    let deletion = harness.document().deletion(&[extrude], "Delete Extrude 1");
+
+    harness.perform(Action::Apply(deletion));
+    harness.settle();
+
+    let failed = matches!(
+        harness.model.evaluation().feature(sketch).unwrap().state,
+        FeatureState::Failed(_)
+    );
+    let advised = harness.shows("Detach the sketch to keep it where it is, or undo the deletion.");
+
+    harness.click("Detach");
+    harness.settle();
+
+    let definition = harness.document().feature(sketch).unwrap().kind.clone();
+    let FeatureKind::Sketch(detached) = definition else {
+        panic!("Loose is a sketch");
+    };
+    let after = line_in_world(&harness, sketch, projected);
+
+    assert!(failed);
+    assert!(advised);
+    assert_eq!(
+        harness.model.undo_label(),
+        Some("Detach Loose from its face")
+    );
+    assert_eq!(
+        harness.model.evaluation().feature(sketch).unwrap().state,
+        FeatureState::UpToDate
+    );
+    assert!(detached.attachment.is_none());
+    assert!(detached.projection(projected).is_none());
+    assert!(
+        before
+            .iter()
+            .zip(&after)
+            .all(|(was, is)| was.distance(*is) < 1e-9)
+    );
+}
+
+#[test]
+fn a_sketch_projecting_a_deleted_body_offers_to_detach_from_it_and_keeps_its_curves() {
+    let mut harness = Harness::new();
+
+    let (extrude, _) = extruded_plate(&mut harness);
+    let mut transaction = harness.document().transaction("Add sketch");
+
+    let lid = transaction.add_feature(
+        "Lid",
+        FeatureKind::from(Sketch::new(
+            Plane::new(Point3::new(0.0, 0.0, 10.0), Vector3::Z).unwrap(),
+        )),
+    );
+
+    harness.perform(Action::Apply(transaction.finish()));
+    harness.settle();
+
+    let projected = projected_top_front_edge(&mut harness, extrude, lid);
+    let before = line_in_world(&harness, lid, projected);
+    let deletion = harness.document().deletion(&[extrude], "Delete Extrude 1");
+
+    harness.perform(Action::Apply(deletion));
+    harness.settle();
+    harness.click_button("Show details of Lid");
+    harness.settle();
+
+    let offered = harness.shows(FOLLOWS_DELETED);
+    let advised = harness.shows("Detach the sketch to keep it where it is, or undo the deletion.");
+
+    harness.click("Detach");
+    harness.settle();
+
+    let after = line_in_world(&harness, lid, projected);
+
+    assert!(offered);
+    assert!(advised);
+    assert_eq!(
+        harness.model.undo_label(),
+        Some("Detach Lid from what was deleted")
+    );
+    assert_eq!(
+        harness.model.evaluation().feature(lid).unwrap().state,
+        FeatureState::UpToDate
+    );
+    assert!(!harness.shows(FOLLOWS_DELETED));
+    assert!(
+        before
+            .iter()
+            .zip(&after)
+            .all(|(was, is)| was.distance(*is) < 1e-9)
     );
 }

@@ -264,6 +264,17 @@ impl ProjectionSource {
         }
     }
 
+    pub fn features(&self) -> BTreeSet<FeatureId> {
+        self.bodies()
+            .into_iter()
+            .chain(self.sketch())
+            .chain(self.plane_datum())
+            .chain(self.axis_datum())
+            .chain(self.point_datum())
+            .map(FeatureId::maker)
+            .collect()
+    }
+
     pub fn body(&self) -> Option<FeatureId> {
         match self {
             Self::Edge { body, .. }

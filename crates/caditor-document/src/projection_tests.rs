@@ -1258,3 +1258,73 @@ fn a_midway_point_whose_corner_is_gone_fails_its_sketch_naming_both_items() {
         error.reason()
     );
 }
+
+#[test]
+fn detaching_a_sketch_from_a_deleted_datum_unlinks_its_projections_where_they_last_solved() {
+    let mut model = datums();
+    let mut engine = Recompute::default();
+
+    model
+        .document
+        .apply(Transaction::single(
+            "Move the spot",
+            Edit::SetFeatureKind {
+                id: model.point,
+                kind: FeatureKind::Datum(datum_point_at(&model.document, "25 mm")),
+            },
+        ))
+        .unwrap();
+    evaluate(&model.document, &mut engine);
+    model
+        .document
+        .apply(Transaction::single(
+            "Delete the post",
+            Edit::RemoveFeature { id: model.axis },
+        ))
+        .unwrap();
+
+    let deleted = evaluate(&model.document, &mut engine);
+    let error = failure(&deleted, model.sketch);
+    let last = solved(&deleted, model.sketch);
+    let mut transaction = model.document.transaction("Detach");
+
+    transaction.detach_sketch(model.sketch, last.plane(), Some(&last));
+    model.document.apply(transaction.finish()).unwrap();
+
+    let detached = evaluate(&model.document, &mut engine);
+    let kept = solved(&detached, model.sketch);
+    let [start, end] = ends(&kept, model.line);
+    let FeatureKind::Sketch(definition) = &model.document.feature(model.sketch).unwrap().kind
+    else {
+        panic!("Side is a sketch");
+    };
+
+    assert_eq!(
+        error.remedy(),
+        "Detach the sketch to keep it where it is, or undo the deletion."
+    );
+    assert_eq!(
+        detached.feature(model.sketch).unwrap().state,
+        FeatureState::UpToDate
+    );
+    assert!(definition.projection(model.line).is_none());
+    assert!(definition.projection(model.at_point).is_some());
+    assert!(!kept.is_projected(model.line));
+    assert!((world(&kept, start).x - 25.0).abs() < EXACT);
+    assert!((world(&kept, end).x - 25.0).abs() < EXACT);
+}
+
+#[test]
+fn a_sketch_whose_projections_all_still_stand_has_nothing_to_detach() {
+    let model = datums();
+    let FeatureKind::Sketch(definition) = &model.document.feature(model.sketch).unwrap().kind
+    else {
+        panic!("Side is a sketch");
+    };
+    let mut transaction = model.document.transaction("Detach");
+
+    transaction.detach_sketch(model.sketch, definition.sketch.plane(), None);
+
+    assert!(!definition.can_detach(&model.document));
+    assert!(transaction.finish().is_empty());
+}

@@ -2,9 +2,9 @@ use std::borrow::Cow;
 
 use caditor_document::{
     AttachmentError as Unresolved, Document, Edit, EditError, Evaluation, FaceAttachment, FaceTurn,
-    Feature, FeatureId, FeatureKind, FeatureState, PrincipalPlane, Resolution, SketchAttachment,
-    SketchFace, SketchFeature, Transaction, body_part, describe_plane, displayed_frame,
-    face_pieces, face_plane,
+    Feature, FeatureId, FeatureKind, FeatureResult, FeatureState, PrincipalPlane, Resolution,
+    SketchAttachment, SketchFace, SketchFeature, Transaction, body_part, describe_plane,
+    displayed_frame, face_pieces, face_plane,
 };
 use caditor_geometry::{Plane, Vector3};
 use caditor_kernel::{FaceId, FaceReference, Solid};
@@ -409,20 +409,32 @@ pub fn place(
 
 pub fn detach(model: &Model, sketch: FeatureId) -> Option<Transaction> {
     let document = model.document();
-    let what = match document.feature(sketch)?.kind.attachment()? {
-        SketchAttachment::Face(_) => "face",
-        SketchAttachment::Datum(_) | SketchAttachment::Frame { .. } => "plane",
+    let FeatureKind::Sketch(definition) = &document.feature(sketch)?.kind else {
+        return None;
+    };
+
+    let from = match &definition.attachment {
+        Some(SketchAttachment::Face(_)) => "its face",
+        Some(SketchAttachment::Datum(_) | SketchAttachment::Frame { .. }) => "its plane",
+        None if definition.can_detach(document) => "what was deleted",
+        None => return None,
     };
     let plane = scene::sketch_plane(document, model.evaluation(), sketch)?;
+    let last_solved = model
+        .evaluation()
+        .feature(sketch)
+        .and_then(|status| status.result.as_deref())
+        .and_then(FeatureResult::sketch)
+        .map(|result| &result.geometry);
     let name = feature_name(document, sketch);
-    Some(Transaction::single(
-        format!("Detach {name} from its {what}"),
-        Edit::SetSketchPlacement {
-            feature: sketch,
-            plane,
-            attachment: None,
-        },
-    ))
+    let mut transaction = document.transaction(format!("Detach {name} from {from}"));
+
+    transaction.detach_sketch(sketch, plane, last_solved);
+    Some(transaction.finish())
+}
+
+pub fn follows_what_was_deleted(document: &Document, sketch: &SketchFeature) -> bool {
+    sketch.attachment.is_none() && sketch.can_detach(document)
 }
 
 pub fn describe(document: &Document, attachment: &SketchAttachment) -> String {

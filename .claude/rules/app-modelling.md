@@ -1932,7 +1932,13 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   it: any of `Feature::bodies` (so the half a split makes off and a body an extrusion also cuts),
   or for a separate piece its making feature, so every face of a piece or a split half can take a
   sketch or a hole. A sketch's row says what it lies on and offers Detach and Place on the
-  selection.
+  selection. Detach (`sketch_placement::detach`, through `TransactionBuilder::detach_sketch`) also
+  unlinks every projection whose source names a feature no longer in the document
+  (`SketchFeature::projections_from_missing`), settled from the sketch's last result, so a sketch
+  left failing by a deleted body keeps its curves where they were shown and recomputes. An
+  unattached sketch with such projections (`SketchFeature::can_detach`) shows
+  `feature_tree::FOLLOWS_DELETED` with the same Detach ("Detach <sketch> from what was deleted"),
+  and its failure's remedy says to detach it (`Upstream::Deleted::sketch_detachable`).
 - The face's reference is resolved there through `caditor_document::face_pieces`, the one
   `Resolution` every feature takes: one face is captured afresh in that state; pieces of one face
   the reference cannot tell apart (both cut faces of half a split ring share name and neighbours)
