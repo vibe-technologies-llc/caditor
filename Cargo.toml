@@ -47,11 +47,11 @@ anyhow = "1.0.105"
 blake3 = { version = "1.8.9", features = ["pure"] }
 crc32fast = "1.5.6"
 dunce = "1.0.5"
-egui = { version = "0.38.0", features = ["default_fonts"] }
+egui = { version = "0.38.1", features = ["default_fonts"] }
 egui-phosphor = "0.15.0"
-egui-wgpu = { version = "0.38.0", default-features = false }
+egui-wgpu = { version = "0.38.1", default-features = false }
 egui-winit = {
-    version = "0.38.0",
+    version = "0.38.1",
     default-features = false,
     features = ["clipboard", "wayland", "x11"]
 }
