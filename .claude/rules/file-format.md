@@ -540,7 +540,8 @@ Bodies and solids:
   raised, each reported. A model or journal snapshot (`feature_records`) writes each picture's
   `data` once, in the first record of that digest in tree order (`share_picture`); later ones hold
   only the digest. Loading (`ImportTexts::pictures`, `Pictures`) gives every record of one digest
-  the same `Arc<Picture>`; a picture whose data does not decode as base64, is not a picture caditor
+  the same `Arc<Picture>`, unless a record's `pixels` differ from it: that record gets the same bytes
+  at its own size (`sized_as_recorded`), since a picture is its digest and size together; a picture whose data does not decode as base64, is not a picture caditor
   reads or has an impossible size, or a digest no earlier record carried, loads as
   `Picture::placeholder` (a grey square), reported, keeping the feature and its placement. The
   clipboard always writes `data`. An older reader not knowing the kind reports the feature as from a

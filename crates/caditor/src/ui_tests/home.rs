@@ -2323,8 +2323,7 @@ fn the_manager_sends_the_model_into_an_onshape_workspace() {
         harness.workspace.cloud.linked(Service::Onshape).is_some()
     });
     run_from_palette(&mut harness, "Cloud projects");
-    harness.frame();
-    harness.frame();
+    harness.wait_until("the projects are listed", |harness| harness.shows("Parts"));
     harness.click("Parts");
     harness.wait_until("the folder is listed", |harness| {
         harness.shows(cloud_dialog::SEND_HERE)
@@ -2361,8 +2360,7 @@ fn open_onshape_workspace(harness: &mut Harness) {
         harness.workspace.cloud.linked(Service::Onshape).is_some()
     });
     run_from_palette(harness, "Cloud projects");
-    harness.frame();
-    harness.frame();
+    harness.wait_until("the projects are listed", |harness| harness.shows("Parts"));
     harness.click("Parts");
     harness.wait_until("the folder is listed", |harness| {
         harness.shows(cloud_dialog::SEND_HERE)

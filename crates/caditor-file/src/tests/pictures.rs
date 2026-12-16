@@ -2,8 +2,8 @@ use std::{io::Cursor, sync::Arc};
 
 use caditor_document::{
     Calibration, DEFAULT_IMAGE_OPACITY_PERCENT, Document, Edit, Editor, FeatureId, FeatureKind,
-    ImagePlane, ImageSize, ImageSpot, Picture, PictureFormat, PlaneReference, PrincipalPlane,
-    ReferenceImage, Transaction,
+    ImagePlane, ImageSize, ImageSpot, Picture, PictureFormat, PixelSize, PlaneReference,
+    PrincipalPlane, ReferenceImage, Transaction,
 };
 use caditor_expression::{Expression, Unit};
 use image::{
@@ -285,6 +285,25 @@ fn a_reference_image_loads_back_with_each_picture_kept_once_in_the_file() {
     assert_eq!(loaded.document, document);
 }
 
+fn resized(picture: &Picture, width: u32, height: u32) -> Arc<Picture> {
+    Arc::new(Picture::new(picture.bytes().to_vec(), PixelSize { width, height }).unwrap())
+}
+
+#[test]
+fn images_sharing_a_pictures_bytes_at_different_sizes_load_back_each_at_its_own_size() {
+    let shared = picture(3);
+    let narrow = resized(&shared, 2, 9);
+
+    let (document, _) = with_images(&[shared, narrow]);
+
+    let lines = lines_of(&document);
+    let loaded = decode_lines(&lines);
+
+    assert_eq!(carried_pictures(&lines), 1);
+    assert!(loaded.issues.is_empty(), "{:?}", loaded.issues);
+    assert_eq!(loaded.document, document);
+}
+
 #[test]
 fn a_picture_kept_with_a_damaged_image_loads_as_a_grey_square_and_says_so() {
     let shared = picture(3);
@@ -416,6 +435,40 @@ fn a_rewritten_journal_keeps_the_pictures_of_its_base_and_entries_once_each() {
 
     assert_eq!(replayed.editor.document(), editor.document());
     assert!(bytes.len() < first.bytes().len() * 3 / 2);
+}
+
+#[test]
+fn a_journaled_change_to_another_size_of_the_same_picture_replays_at_that_size() {
+    let photo = picture(6);
+    let (base, features) = with_images(&[Arc::clone(&photo)]);
+    let mut editor = Editor::new(base.clone());
+
+    let change = Transaction::single(
+        "Edit",
+        Edit::SetFeatureKind {
+            id: features[0],
+            kind: FeatureKind::ReferenceImage(Box::new(image(resized(&photo, 31, 2)))),
+        },
+    );
+
+    editor.apply(change.clone()).unwrap();
+
+    let entries = [journal::Logged::Entry(JournalEntry::Apply(change))];
+    let head = journal::JournalHead {
+        file: None,
+        on_disk: None,
+        loaded_with_problems: false,
+        folded: 0,
+    };
+
+    let bytes = journal::encode_journal(&head, &base, &entries).unwrap();
+    let contents = journal::decode_journal(&bytes).unwrap();
+    let issues = contents.issues.clone();
+    let replayed = journal::replay(contents.base, contents.entries);
+
+    assert!(issues.is_empty(), "{issues:?}");
+    assert_eq!(replayed.editor.document(), editor.document());
+    assert!(bytes.len() < photo.bytes().len() * 3 / 2);
 }
 
 #[test]

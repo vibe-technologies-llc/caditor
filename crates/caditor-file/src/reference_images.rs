@@ -243,6 +243,18 @@ pub(crate) fn restore_reference_image(
     image
 }
 
+fn sized_as_recorded(shared: Arc<Picture>, [width, height]: [u32; 2]) -> Option<Arc<Picture>> {
+    let size = PixelSize { width, height };
+
+    if shared.size() == size {
+        return Some(shared);
+    }
+
+    Picture::new(shared.bytes().to_vec(), size)
+        .ok()
+        .map(Arc::new)
+}
+
 fn restore_picture(
     record: &ReferenceImageRecord,
     name: &str,
@@ -261,7 +273,9 @@ fn restore_picture(
                 .map(Arc::new)
         }
 
-        None => recorded.and_then(|digest| pictures.by_digest.get(&digest).cloned()),
+        None => recorded
+            .and_then(|digest| pictures.by_digest.get(&digest).cloned())
+            .and_then(|shared| sized_as_recorded(shared, record.pixels)),
     };
     match read {
         Some(picture) => {
@@ -276,8 +290,16 @@ fn restore_picture(
         }
 
         None => {
+            let shared_was_read = recorded.is_some_and(|digest| {
+                record.data.is_none() && pictures.by_digest.contains_key(&digest)
+            });
+
             issues.push(match &record.data {
                 Some(_) => format!(
+                    "The picture of “{name}” could not be read, so it shows as a grey square; \
+                     insert the picture again."
+                ),
+                None if shared_was_read => format!(
                     "The picture of “{name}” could not be read, so it shows as a grey square; \
                      insert the picture again."
                 ),
