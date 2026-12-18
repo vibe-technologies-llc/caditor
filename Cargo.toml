@@ -119,7 +119,7 @@ windows-sys = { version = "0.101.0", default-features = false }
 winit = "0.30.13"
 winresource = { version = "0.1.34", default-features = false }
 xattr = "1.7.0"
-zbus = { version = "6.6.0", default-features = false, features = ["default-rt", "proxy"] }
+zbus = { version = "6.7.0", default-features = false, features = ["default-rt", "proxy"] }
 xxhash-rust = { version = "0.8.21", features = ["xxh3"] }
 
 [profile.dev]
