@@ -416,7 +416,8 @@ impl Tool {
 
             Self::GetSketch => {
                 "Describes one sketch: its plane in model coordinates, what it lies on, its \
-                 entities with positions in sketch coordinates (mm), its constraints and \
+                 entities with positions in sketch coordinates (mm), its closed regions \
+                 with a point inside each, its stored gears and texts, its constraints and \
                  dimensions, the degrees of freedom left and any conflicting or redundant \
                  constraints named."
             }
@@ -475,10 +476,10 @@ impl Tool {
                  axes, datums and the origin into the sketch (following their source), \
                  intersect a body, face or plane with the sketch plane, switch curves to \
                  construction geometry and back, split a curve at a point, break curves at \
-                 their crossings, respace old fit-point splines, add a control point to a spline keeping its shape, set the degree of a control-point spline, draw a circle tangent to two \
+                 their crossings, respace old fit-point splines, add a control point to a spline keeping its shape, set the degree of a control-point spline, give a fit-point spline a tangent handle, draw a circle tangent to two \
                  or three curves, blend two curve ends with a spline, draw a spur gear, gear \
-                 pair or sprocket, or copy geometry (with its constraints) within a sketch or \
-                 from another. Lengths and angles are expressions with units and parameters. \
+                 pair or sprocket or change a stored one, write text or change it, or copy \
+                 geometry (with its constraints) within a sketch or from another. Lengths and angles are expressions with units and parameters. \
                  Returns the entities added and removed. One undo step."
             }
 
@@ -489,7 +490,7 @@ impl Tool {
             }
 
             Self::AddExtrusion => {
-                "Extrudes every closed region of a sketch, or the regions chosen by a point inside each, or a thin wall along its curves. Ends at a distance, through all, the next face, a plane or a curved face, on one side or both, square to the sketch or along an axis. With no operation, it decides like \
+                "Extrudes every closed region of a sketch, or the regions chosen by a point inside each, or a thin wall along its curves. Ends at a distance, through all, the next face, a plane, a curved face or where its profile leaves a body, on one side or both, square to the sketch or along an axis. With no operation, it decides like \
                  the app: a sketch on a face cuts into that body, otherwise it adds to the body \
                  it reaches or makes a new body. With an operation (new_body, add, remove, \
                  intersect) it does that; a cut from a sketch on the cut body's face runs into \
@@ -499,8 +500,8 @@ impl Tool {
             Self::AddHole => {
                 "Drills a hole at every free point and circle centre of a sketch, square to the \
                  sketch plane, into the body the sketch lies on (or the given body). Depth is an \
-                 expression or \"through all\". Plain, counterbored, countersunk or stepped, \
-                 round or slot, flat or drill point, sized by the diameter given or by the \
+                 expression or \"through all\", or the hole ends at the next face or a plane. \
+                 Plain, counterbored, countersunk or stepped, round or slot, flat or drill point, sized by the diameter given or by the \
                  circles drawn. One undo step."
             }
 
@@ -551,7 +552,7 @@ impl Tool {
             }
 
             Self::AddMirror => {
-                "Mirrors a body, or holes, cuts and bosses of one body, across a plane: a principal plane, a flat face or a datum plane. One undo step."
+                "Mirrors a body, holes, cuts and bosses of one body, or chosen faces of a body, across a plane: a principal plane, a flat face or a datum plane. One undo step."
             }
 
             Self::AddLinearPattern => {
@@ -579,7 +580,7 @@ impl Tool {
             }
 
             Self::AddDatumPoint => {
-                "Adds a datum point at a point (origin, a corner, a round edge's or sphere's centre, a sketch point, another datum point) with an offset, where two lines cross, where an axis meets a plane, where three planes meet, at a distance along an edge, at an edge's middle or at a face's centre. One undo step."
+                "Adds a datum point at a point (origin, a corner, a round edge's or sphere's centre, a sketch point, another datum point) with an offset, where two lines cross, where an axis meets a plane, where three planes meet, at a distance along an edge, at an edge's middle, at a face's centre or midway between two points. One undo step."
             }
 
             Self::AddCoordinateSystem => {
@@ -595,7 +596,7 @@ impl Tool {
             }
 
             Self::AddCurvePattern => {
-                "Repeats a body, or holes, cuts and bosses of one body, along the curves of a sketch joined end to end, spread evenly or a spacing apart, keeping or following the curve's turn. One undo step."
+                "Repeats a body, or holes, cuts and bosses of one body, along curves of a sketch or edges of a body joined end to end, spread evenly or a spacing apart, keeping or following the curve's turn. One undo step."
             }
 
             Self::AddPointPattern => {
@@ -619,7 +620,7 @@ impl Tool {
             }
 
             Self::AddLoft => {
-                "Lofts a solid through the closed regions of two or more sketches, in order, smoothly or ruled. One undo step."
+                "Lofts a solid through the closed regions of sketches, in order, smoothly or ruled: two or more, or a single one ending in a point. One undo step."
             }
 
             Self::AddCoil => {
@@ -655,7 +656,7 @@ impl Tool {
             }
 
             Self::AddReplaceFace => {
-                "Replaces flat faces of a body with a target plane (a principal, datum or coordinate system plane, or a flat face of any body), each face turned and moved onto it keeping the side it faces, the faces around them extending or trimming to meet it, as on an imported body with no history. One undo step."
+                "Replaces faces of a body with a target: flat faces with a plane (a principal, datum or coordinate system plane, or a flat face of any body), round faces with a round face about the same axis or, for a cylinder, one parallel to it. Each face is turned and moved onto the target keeping the side it faces, the faces around it extending or trimming to meet it, as on an imported body with no history. One undo step."
             }
 
             Self::AddSplit => {

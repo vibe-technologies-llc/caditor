@@ -89,11 +89,11 @@ pub fn system_prompt() -> String {
         "{INSTRUCTIONS}\n\n\
          You are running directly inside the caditor editor window on the user's open model. \
          Every tool call operates live on the open model, updates the 3D viewport immediately, \
-         and lands in the user's Undo history. Use list_resources and read_resource to consult \
-         the caditor user guide (caditor://guide/<page>) whenever you need details on a feature \
-         or constraint. After creating or editing geometry, check failing features and consider \
-         calling render_view to visually verify your work. Keep your final explanations concise \
-         and practical."
+         and lands in the user's Undo history. Read the user guide's resource pages \
+         (caditor://guide/<page>) when you need details on a feature or constraint. \
+         After creating or editing geometry, check failing features and consider calling \
+         render_view to visually verify your work. Keep your final explanations concise and \
+         practical."
     )
 }
 
@@ -121,8 +121,11 @@ pub fn all_tool_definitions() -> Vec<ToolDefinition> {
     });
     defs.push(ToolDefinition {
         name: READ_RESOURCE_TOOL.to_owned(),
-        description: "Reads an MCP resource by URI, such as caditor://guide/sketches or \
-                      caditor://model/summary."
+        description: "Reads one resource by its URI: caditor://model/summary or \
+                      caditor://model/parameters as JSON, or a user guide page such as \
+                      caditor://guide/sketches as Markdown, which explains what a feature, \
+                      constraint or option does. list_resources gives every URI; an unknown \
+                      one is refused."
             .to_owned(),
         input_schema: json!({
             "type": "object",

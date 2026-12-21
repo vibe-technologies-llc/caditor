@@ -32,10 +32,12 @@ pub const INSTRUCTIONS: &str = "This server works on one caditor model, a parame
                             features in a tree. Lengths are millimetres and angles degrees; \
                             values are expressions that take units and parameter names. Refer to \
                             features, bodies and sketch entities by the ids or names the list \
-                            tools give, and to faces by list_faces keys, never by position. Each \
-                            write is one undo step and answers with the features that fail \
-                            after it, in plain words. Nothing is written to disk until save or \
-                            export. The user guide pages are resources (caditor://guide/...).";
+                            tools give, to faces by list_faces keys and to edges by \
+                            list_edges keys, never by position. Each write \
+                            is one undo step and answers with the features that fail \
+                            after it, in plain words. Nothing is written to disk until \
+                            save, save_as or export. The user guide pages are resources \
+                            (caditor://guide/...).";
 
 #[derive(Clone, Default)]
 pub struct Cancellations(Arc<Mutex<BTreeMap<String, Arc<AtomicBool>>>>);

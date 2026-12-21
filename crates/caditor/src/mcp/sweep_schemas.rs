@@ -417,7 +417,7 @@ pub fn draft() -> Value {
     object(
         json!({
             "body": reference("The body, by id or name"),
-            "faces": keys("Flat face keys from list_faces"),
+            "faces": keys("Face keys from list_faces: flat faces, or cylinders and cones whose axis runs along the pull direction"),
             "angle": amount("The angle each face makes with the pull direction, narrowing the body toward it; negative widens it. 3 deg by default"),
             "neutral": {
                 "description": "The plane the faces keep their place on, as a plane: XY, XZ or YZ, a flat face {body, face}, a datum plane {datum} or {frame, plane}; by default the flat face beside the first face chosen, or the principal plane across it",
@@ -431,7 +431,7 @@ pub fn draft() -> Value {
             },
             "own_angles": {
                 "type": "array",
-                "description": "Flat faces drafted at an angle of their own instead of the draft angle (beyond the neutral plane they keep the angle beyond): replaces the earlier list, and [] drafts every face at the draft angle",
+                "description": "Faces, flat or round, drafted at an angle of their own instead of the draft angle (beyond the neutral plane they keep the angle beyond): replaces the earlier list, and [] drafts every face at the draft angle",
                 "items": {
                     "type": "object",
                     "properties": {
