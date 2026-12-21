@@ -312,7 +312,7 @@ paths:
   the distance to anything turns with no stationary point and the tangent jumps. So the starts
   also sample its knots (`corners_of`), a corner counts as stationary, and among starts equally
   near a corner wins (a side parallel to a line ties with its ends). A corner is a start where it
-  is an extremum of the samples within `TIE` of the polygon's size (`is_extremum`'s slack): along
+  is an extremum of the samples within `TIE` of the polygon's size (`extremum`'s slack): along
   a side lying on or parallel to a slanted line the distances differ by rounding alone, and an
   exact comparison left neither end of that side a start, so the gap was measured from another
   corner and solving moved the polygon by millimetres. A `Distance` from such a spline to a

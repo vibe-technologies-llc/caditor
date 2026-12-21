@@ -630,7 +630,8 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   the body across and from the plane past its near side, extruded under `SECTION_CUT`, taken away
   by a `Difference` boolean. The quarter's cap on the cutting plane is a `StartCap`/`EndCap` face
   of `SECTION_CUT`, so `is_cut_face` hatches it and nothing on the seen half; its face along the
-  symmetry line is a `Side` face, seen edge-on, and every edge bounding it (`bounds_symmetry_face`)
+  symmetry line is a `Side` face, seen edge-on, and every edge bounding it (`bounds_face` with
+  `is_symmetry_face`)
   is dropped from the view's pieces, since ISO 128-50 divides the halves by the centre line, not
   an outline. Hidden lines stay out of both halves as in any section. `SectionLines::symmetry`
   keeps the line; a detail carries it with its parent's `section`. `drawn_symmetry_line(lines,
@@ -652,7 +653,7 @@ content, worked out from the kernel's hidden lines, never a picture of the 3D vi
   dropped from the view's pieces: ISO 128-44 draws the planes as one, without the change of plane.
   One `HatchRegion` per body holds every run's caps, side by side, at the body's angle; a face
   flush with a run's plane is filled even-odd as for one plane, its boundary and that of the kept
-  faces on the plane clipped to the run's stretch (`CutBody::flush_edges`, `clipped_to_run`: the
+  faces on the plane clipped to the run's stretch (`CutBody::flush_edges`, `clipped_to`: the
   segments cut to the stretch and closed along each step line the face reaches past, by pairing
   its crossings of that line), so a tread reaching past a step is hatched where the plane cuts
   beside it and nowhere it is merely flush.

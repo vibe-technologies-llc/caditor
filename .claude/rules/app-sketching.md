@@ -538,7 +538,7 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   state in one form.
 - The status pill names the sketch's problem (conflict and redundancy never share a sketch: a
   conflict fails the solve); in high contrast the involved constraint marks also get a frame
-  (`annotations::paint_frame`): solid for conflicting, dashed for redundant.
+  (`annotations::frame_shapes`): solid for conflicting, dashed for redundant.
 
 ## Trim, extend, offset, mirror, patterns, gear, text, blend and sketch fillet
 
@@ -731,7 +731,7 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   values; a meshing gear opens as `GearKind::Meshing` with only Meshing teeth, Meshing bore and
   Direction, evaluated against its driver's values (`PartProblem::DriverBroken` when they cannot
   be worked out) as a `Part::Pair` whose update is `gearing::update_meshing`. A gear is drawn, picked and selected as one `SketchShape` under its id
-  (`scene::sketch_shapes`: its pieces and bore solid, its four circles dashed, coloured by its
+  (`scene::SketchShapes`: its pieces and bore solid, its four circles dashed, coloured by its
   centre's state), kept by the selection while the sketch has it (`Pickable::is_available`),
   included in box/lasso selection, Select all and Move/Rotate/Scale (`sketch_drag.rs`),
   deleted with Delete through `remove_sketch_items` (a first gear takes its meshing gears) and
@@ -757,7 +757,7 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   updated letters live at their anchor while leaving clicks inert, and the primary button "Update
   Text N" applies one "Edit text" `SetSketchText`
   keeping the anchor; "Write new text instead" drops the edit. A text is drawn, picked and selected
-  as one `SketchShape` under its id (`scene::sketch_shapes`, coloured by its anchor's state), kept by
+  as one `SketchShape` under its id (`scene::SketchShapes`, coloured by its anchor's state), kept by
   the selection while the sketch has it (`Pickable::is_available`), included in box/lasso selection,
   Select all and Move/Rotate/Scale (`sketch_drag.rs`), deleted with Delete through
   `remove_sketch_items`, and dragged by its anchor (`Grab::of` takes the text's id and moves its anchor).

@@ -133,7 +133,7 @@ paths:
     nearest gap between points. The widest gap (`gaps.rs`) is the radius of the largest empty disc
     centred inside the face, read from an occupancy grid of about one cell per point (chamfer
     distance), plus `CELL_ERROR` cells so it never falls short; it is computed beside the sort of
-    points along x (`parallel::both`).
+    points along x (`fan_out::both`).
   - Strips number one per `POINTS_PER_PIECE` points, at most `MAX_PIECES`, and no more than leave
     each core `STRIP_REACHES` reaches wide. A cut sits `CUT_SHARE` of the way between neighbouring
     points, not halfway: a mirror-symmetric face otherwise cuts on its axis, where circumcentres of
