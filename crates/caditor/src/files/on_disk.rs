@@ -179,30 +179,34 @@ pub fn show(ctx: &egui::Context, viewport: Rect, change: &OutsideChange) -> Opti
         .show(ctx, |ui| {
             widgets::dialog_frame(ctx)
                 .show(ui, |ui| {
+                    let mut choice = None;
+
                     ui.set_width(widgets::fitting_width(ctx, WIDTH));
                     widgets::callout(ui, Tone::Warning, |ui| {
                         let told = ui.add(Label::new(change.text()).wrap());
 
                         widgets::announced(ui, &told, false);
-                        ui.horizontal_wrapped(|ui| {
-                            if change.reloadable()
-                                && ui
-                                    .add(widgets::primary_button(ui, RELOAD))
-                                    .on_hover_text(
-                                        "Open the file as it is on disk now, in place of the \
-                                         model shown here",
-                                    )
+                        choice = ui
+                            .horizontal_wrapped(|ui| {
+                                if change.reloadable()
+                                    && ui
+                                        .add(widgets::primary_button(ui, RELOAD))
+                                        .on_hover_text(
+                                            "Open the file as it is on disk now, in place of the \
+                                             model shown here",
+                                        )
+                                        .clicked()
+                                {
+                                    return Some(DiskChoice::Reload);
+                                }
+                                ui.add(widgets::button(DISMISS))
+                                    .on_hover_text("Keep editing the model shown here")
                                     .clicked()
-                            {
-                                return Some(DiskChoice::Reload);
-                            }
-                            ui.add(widgets::button(DISMISS))
-                                .on_hover_text("Keep editing the model shown here")
-                                .clicked()
-                                .then_some(DiskChoice::Dismiss)
-                        })
-                        .inner
-                    })
+                                    .then_some(DiskChoice::Dismiss)
+                            })
+                            .inner;
+                    });
+                    choice
                 })
                 .inner
         })

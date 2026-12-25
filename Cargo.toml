@@ -134,22 +134,25 @@ opt-level = 3
 [profile.dev.package.caditor-sketch]
 opt-level = 3
 
-[profile.dev.package.caditor-document]
-opt-level = 3
-
-[profile.dev.package.caditor-file]
-opt-level = 3
-
 [profile.dev.package.caditor-geometry]
 opt-level = 3
 
+[profile.dev.package.caditor-document]
+opt-level = 1
+
+[profile.dev.package.caditor-file]
+opt-level = 1
+
 [profile.dev.package.caditor-expression]
-opt-level = 3
+opt-level = 1
 
 [profile.dev.package.caditor-step]
-opt-level = 3
+opt-level = 1
 
 [profile.dev.package.caditor-lettering]
+opt-level = 1
+
+[profile.dev.package.naga]
 opt-level = 3
 
 [profile.dev.package.nalgebra]

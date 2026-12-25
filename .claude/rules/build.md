@@ -16,13 +16,18 @@ below is measured; keep the measurements in mind before undoing one.
 - `dev` keeps `debug = "line-tables-only"` for workspace crates and `debug = false` for every
   dependency (`[profile.dev.package."*"]`): backtraces still name our lines, while objects stay
   smaller and links faster and lighter.
-- The workspace crates whose tests compute (geometry, expression, kernel, sketch, document, file,
-  step, lettering) build at `opt-level = 3` in `dev` (`[profile.dev.package.*]`), and so do the
-  dependencies their tests spend their time in: `nalgebra`, `spade`, `robust`; `egui`, `emath`,
-  `epaint` and its glyph stack (`skrifa`, `read-fonts`, `font-types`, `harfrust`, `vello_cpu`,
-  `vello_common`, `fearless_simd`, the Unicode tables); the PNG encoder (`png`, `fdeflate`,
-  `miniz_oxide`, `flate2`, `crc32fast`, `simd-adler32`). Unoptimised, font rasterising dominated
-  every UI test; a crate topping a profile of the UI tests joins the list.
+- The workspace crates whose tests do heavy geometry computation (`caditor-geometry`,
+  `caditor-kernel`, `caditor-sketch`) build at `opt-level = 3` in `dev` (`[profile.dev.package.*]`),
+  while the orchestration and format crates (`caditor-expression`, `caditor-document`,
+  `caditor-file`, `caditor-step`, `caditor-lettering`) build at `opt-level = 1`: dropping those five
+  from 3 to 1 cut `caditor-document` lib from 42 s to 26 s and `caditor-file` lib from 56 s to 36 s
+  on the test-build critical path while adding under a second across their 2,171 tests. Dependencies
+  that tests spend their time in also build at `opt-level = 3`: `nalgebra`, `spade`, `robust`;
+  `naga` (shader translation during `caditor-render`'s offscreen suite, cutting that binary from 50 s
+  to 28 s); `egui`, `emath`, `epaint` and its glyph stack (`skrifa`, `read-fonts`, `font-types`,
+  `harfrust`, `vello_cpu`, `vello_common`, `fearless_simd`, the Unicode tables); and the PNG encoder
+  (`png`, `fdeflate`, `miniz_oxide`, `flate2`, `crc32fast`, `simd-adler32`). Unoptimised, font
+  rasterising dominated every UI test; a crate topping a profile of the UI tests joins the list.
 - Measured: unoptimised, the kernel suite took 100 s and the whole workspace 209 s; at level 1, 10 s
   and 54 s; level 3 cut the test run's CPU time by another third (1,630 s to 1,100 s) and a pipe
   along a helix measured through the MCP server from 70 s to 14 s, for about 26 s more on a clean
@@ -58,8 +63,11 @@ below is measured; keep the measurements in mind before undoing one.
   `shown_submenu`, `ribbon::explained_by` and `CommandFrame::invoke_declined`,
   `cargo llvm-lines --release -p caditor --lib` fell from 6.97 to 6.12 million lines, and a release
   rebuild of the app from about 340 s to 288 s (lib 192 to 162 s, LTO and link 146 to 124 s,
-  means of rounds interleaved under load). `cargo llvm-lines` (`cargo install cargo-llvm-lines`)
-  lists the families worth the same treatment.
+  means of rounds interleaved under load). Further de-monomorphising `caditor-ui`'s container and
+  dialog shells (`widgets.rs`, `layout.rs`), `feature_fields::listing`, `field::NamedField`,
+  `preferences::dialog` and `tree_row` cut dev LLVM IR on `caditor --lib` from 8.07 million lines
+  (159,280 functions) to 7.27 million lines (147,361 functions). `cargo llvm-lines`
+  (`cargo install cargo-llvm-lines`) lists the families worth the same treatment.
 
 ## What a test build compiles
 
@@ -81,7 +89,11 @@ below is measured; keep the measurements in mind before undoing one.
   runs (`.github/run-ignored.sh`, the seed and corpus writers, screenshots) use it.
 - The `gpu` test group lets four tests at a time hold a device: the offscreen render tests, the
   interface screenshots and the import timing, so a run does not fight the desktop's compositor for
-  the GPU.
+  the GPU. Those overrides carry `priority = 100` and the slowest CPU modules carry `priority = 50`
+  so long GPU and kernel suites start at the beginning of a run instead of forming a solo tail at
+  the end (bringing a 7,697-test workspace run from 147 s wall / 1,749 s CPU down to 92 s wall /
+  1,356 s CPU alongside `naga` at level 3 and the test-harness speedups in `leaning_seam_tests`,
+  `blended_corner_tests`, `conventions_tests` and `snap_index`).
 - `slow-timeout` reports a test past a minute. A test that long holds back the whole run, since
   everything else finishes around it: split it into tests of a few cases each (the turned tori in
   `boolean/tests.rs` share `a_torus_and_its_turned_copies_combine`; the tapered box, pocket and

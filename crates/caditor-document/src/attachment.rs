@@ -79,10 +79,14 @@ impl FaceTurn {
     pub fn new(cos: f64, sin: f64) -> Option<Self> {
         let length = (cos * cos + sin * sin).sqrt();
 
-        (length.is_finite() && length > 0.0).then(|| Self {
-            cos: cos / length,
-            sin: sin / length,
-        })
+        if length.is_finite() && length > 0.0 {
+            Some(Self {
+                cos: cos / length,
+                sin: sin / length,
+            })
+        } else {
+            None
+        }
     }
 
     pub fn lining_up_with_the_world(face: &Plane) -> Option<Self> {

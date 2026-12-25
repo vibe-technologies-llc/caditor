@@ -337,10 +337,26 @@ pub fn section(
     note: Option<String>,
     rows: impl FnOnce(&mut Ui),
 ) {
-    section_card(ui, shown, section, |ui| {
-        widgets::properties(ui, section.id(), rows);
+    let mut rows = Some(rows);
 
-        if let Some(note) = note {
+    section_dyn(ui, shown, section, note, &mut |ui| {
+        if let Some(rows) = rows.take() {
+            rows(ui);
+        }
+    });
+}
+
+fn section_dyn(
+    ui: &mut Ui,
+    shown: &Shown<'_>,
+    section: Section,
+    note: Option<String>,
+    rows: &mut dyn FnMut(&mut Ui),
+) {
+    section_card_dyn(ui, shown, section, &mut |ui| {
+        widgets::properties(ui, section.id(), |ui| rows(ui));
+
+        if let Some(note) = note.as_deref() {
             ui.add_space(SPACE_S);
             ui.add(Label::new(widgets::muted(note, ui)).wrap());
         }
@@ -348,6 +364,21 @@ pub fn section(
 }
 
 fn section_card(ui: &mut Ui, shown: &Shown<'_>, section: Section, content: impl FnOnce(&mut Ui)) {
+    let mut content = Some(content);
+
+    section_card_dyn(ui, shown, section, &mut |ui| {
+        if let Some(content) = content.take() {
+            content(ui);
+        }
+    });
+}
+
+fn section_card_dyn(
+    ui: &mut Ui,
+    shown: &Shown<'_>,
+    section: Section,
+    content: &mut dyn FnMut(&mut Ui),
+) {
     if !section.matches(shown.query) {
         return;
     }
@@ -364,7 +395,7 @@ fn section_card(ui: &mut Ui, shown: &Shown<'_>, section: Section, content: impl 
     let id = format!("preferences-{}", section.id());
 
     let acted = widgets::section(ui, &id, section.title(), None, action, |ui| {
-        widgets::card(ui, content);
+        widgets::card(ui, |ui| content(ui));
     });
 
     if acted {

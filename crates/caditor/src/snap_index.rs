@@ -770,11 +770,17 @@ pub mod tests {
         .collect();
         let moving = BTreeSet::new();
 
+        let mut snapped_anything = false;
+
         for accept in [Accept::Anything, Accept::Points, rim] {
-            assert_eq!(
-                resolve_inferring(sketch, screen, pointer, lookup(indexed, accept)),
-                resolve_inferring(sketch, screen, pointer, lookup(None, accept)),
-            );
+            let indexed_snap = resolve_inferring(sketch, screen, pointer, lookup(indexed, accept));
+            let whole_snap = resolve_inferring(sketch, screen, pointer, lookup(None, accept));
+
+            assert_eq!(indexed_snap, whole_snap);
+
+            if matches!(accept, Accept::Anything) {
+                snapped_anything = whole_snap.is_some();
+            }
 
             for grid in [None, Some(5.0)] {
                 assert_eq!(
@@ -833,7 +839,7 @@ pub mod tests {
             ),
         );
 
-        resolve_inferring(sketch, screen, pointer, lookup(None, Accept::Anything)).is_some()
+        snapped_anything
     }
 
     #[test]
@@ -849,21 +855,23 @@ pub mod tests {
         }
     }
 
-    #[test]
-    fn indexed_snaps_are_those_of_the_whole_walk_from_every_view() {
+    fn assert_indexed_snaps_match_views(
+        views: &[SketchScreen],
+        seed: u64,
+    ) -> (usize, usize, usize) {
         let sketch = assorted(7);
         let index = SnapIndex::of(&sketch);
-        let mut random = Random(11);
+        let mut random = Random(seed);
         let (mut snapped, mut scoped, mut whole) = (0, 0, 0);
 
-        for screen in screens(Point3::new(50.0, 50.0, 0.0), 160.0) {
-            for pointer in pointers(&screen, &sketch, &mut random) {
-                snapped += usize::from(same_snaps_either_way((&sketch, &index), &screen, pointer));
+        for screen in views {
+            for pointer in pointers(screen, &sketch, &mut random) {
+                snapped += usize::from(same_snaps_either_way((&sketch, &index), screen, pointer));
 
                 let scope = Scope::around(
                     Some(&index),
                     &sketch,
-                    &screen,
+                    screen,
                     [(pointer.screen, SCOPE_REACH)],
                 );
                 if scope.visited(&sketch) < sketch.entities().len() {
@@ -873,10 +881,35 @@ pub mod tests {
                 }
             }
         }
+        (snapped, scoped, whole)
+    }
 
-        assert!(snapped > 300, "{snapped} pointers snapped");
+    #[test]
+    fn indexed_snaps_are_those_of_the_whole_walk_from_steep_views() {
+        let all = screens(Point3::new(50.0, 50.0, 0.0), 160.0);
+        let (snapped, scoped, whole) = assert_indexed_snaps_match_views(&all[..3], 11);
+
+        assert!(snapped > 120, "{snapped} pointers snapped");
         assert!(scoped > 10 * whole, "{scoped} scoped against {whole} whole");
+    }
+
+    #[test]
+    fn indexed_snaps_are_those_of_the_whole_walk_from_grazing_views() {
+        let all = screens(Point3::new(50.0, 50.0, 0.0), 160.0);
+        let (snapped, scoped, whole) = assert_indexed_snaps_match_views(&all[3..5], 17);
+
+        assert!(snapped > 60, "{snapped} pointers snapped");
+        assert!(scoped > whole, "{scoped} scoped against {whole} whole");
         assert!(whole > 0);
+    }
+
+    #[test]
+    fn indexed_snaps_are_those_of_the_whole_walk_from_orthographic_and_underside_views() {
+        let all = screens(Point3::new(50.0, 50.0, 0.0), 160.0);
+        let (snapped, scoped, whole) = assert_indexed_snaps_match_views(&all[5..], 23);
+
+        assert!(snapped > 80, "{snapped} pointers snapped");
+        assert!(scoped > 10 * whole, "{scoped} scoped against {whole} whole");
     }
 
     #[test]

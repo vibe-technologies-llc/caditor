@@ -1331,6 +1331,11 @@ pub enum NamedEditError<P, H> {
     },
 }
 
+enum NamedBuildError {
+    NotNameable,
+    Rejected(CheckError),
+}
+
 impl NamedField<'_> {
     pub fn transaction<P, H>(
         &self,
@@ -1338,15 +1343,14 @@ impl NamedField<'_> {
         parse: impl Fn(&str) -> Result<Expression, P>,
         hold: impl FnOnce(Expression) -> Result<Transaction, H>,
     ) -> Result<Transaction, NamedEditError<P, H>> {
-        let document = self.document;
-        let held = document.owned_parameter(&self.owner, self.current);
+        let held = self.document.owned_parameter(&self.owner, self.current);
         let parsed = |text: &str| parse(text).map_err(NamedEditError::Unparsed);
         match (Naming::split(text), held) {
             (None, None) => hold(parsed(text)?).map_err(NamedEditError::Unheld),
 
             (None, Some(parameter)) => {
                 let unnamed = hold(parsed(text)?).map_err(NamedEditError::Unheld)?;
-                checked(document, document.releasing(unnamed, [parameter.id()]))
+                self.release_owned(unnamed, parameter.id())
                     .map_err(NamedEditError::Rejected)
             }
 
@@ -1356,22 +1360,53 @@ impl NamedField<'_> {
                 let expression = self.with_unit(parsed(naming.expression)?);
                 let marker = naming_marker(expression.clone());
                 let holding = hold(marker.clone()).map_err(NamedEditError::Unheld)?;
-                let mut transaction = document.transaction(format!("Name {}", naming.name));
-
-                let id =
-                    transaction.add_owned_parameter(naming.name, expression, self.owner.clone());
-                let (holding, count) = holding.substituting(&marker, &Expression::Parameter(id));
-
-                if count == 0 {
-                    return Err(NamedEditError::NotNameable);
-                }
-
-                for edit in holding.edits() {
-                    transaction.edit(edit.clone());
-                }
-                checked(document, transaction.finish()).map_err(NamedEditError::Rejected)
+                self.name_new_parameter(naming.name, expression, &marker, holding)
             }
         }
+    }
+
+    fn release_owned(
+        &self,
+        unnamed: Transaction,
+        parameter: ParameterId,
+    ) -> Result<Transaction, CheckError> {
+        checked(self.document, self.document.releasing(unnamed, [parameter]))
+    }
+
+    fn name_new_parameter<P, H>(
+        &self,
+        name: &str,
+        expression: Expression,
+        marker: &Expression,
+        holding: Transaction,
+    ) -> Result<Transaction, NamedEditError<P, H>> {
+        match self.build_named_transaction(name, expression, marker, holding) {
+            Ok(transaction) => Ok(transaction),
+            Err(NamedBuildError::NotNameable) => Err(NamedEditError::NotNameable),
+            Err(NamedBuildError::Rejected(error)) => Err(NamedEditError::Rejected(error)),
+        }
+    }
+
+    fn build_named_transaction(
+        &self,
+        name: &str,
+        expression: Expression,
+        marker: &Expression,
+        holding: Transaction,
+    ) -> Result<Transaction, NamedBuildError> {
+        let mut transaction = self.document.transaction(format!("Name {name}"));
+
+        let id = transaction.add_owned_parameter(name, expression, self.owner.clone());
+        let (holding, count) = holding.substituting(marker, &Expression::Parameter(id));
+
+        if count == 0 {
+            return Err(NamedBuildError::NotNameable);
+        }
+
+        for edit in holding.edits() {
+            transaction.edit(edit.clone());
+        }
+        checked(self.document, transaction.finish()).map_err(NamedBuildError::Rejected)
     }
 
     pub fn through_reference<P, H>(
@@ -1408,22 +1443,30 @@ impl NamedField<'_> {
     ) -> Result<Transaction, NamedEditError<P, H>> {
         let expression =
             self.with_unit(parse(naming.expression).map_err(NamedEditError::Unparsed)?);
-        let id = parameter.id();
-        let renaming = (naming.name != parameter.name).then(|| Edit::RenameParameter {
-            id,
-            name: naming.name.to_owned(),
-        });
+        self.apply_parameter_edit(parameter, naming.name, expression)
+            .map_err(NamedEditError::Rejected)
+    }
 
+    fn apply_parameter_edit(
+        &self,
+        parameter: &Parameter,
+        name: &str,
+        expression: Expression,
+    ) -> Result<Transaction, CheckError> {
+        let id = parameter.id();
+        let renaming = (name != parameter.name).then(|| Edit::RenameParameter {
+            id,
+            name: name.to_owned(),
+        });
         let changing = (expression != parameter.expression)
             .then_some(Edit::SetParameterExpression { id, expression });
         checked(
             self.document,
             Transaction::new(
-                format!("Edit {}", naming.name),
+                format!("Edit {name}"),
                 renaming.into_iter().chain(changing).collect(),
             ),
         )
-        .map_err(NamedEditError::Rejected)
     }
 
     fn with_unit(&self, expression: Expression) -> Expression {

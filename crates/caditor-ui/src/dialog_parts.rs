@@ -26,13 +26,16 @@ pub fn confirm_footer(ui: &mut Ui, confirm: &str, keep: &str) -> Option<bool> {
 }
 
 pub fn undo_note(ui: &mut Ui, text: &str, hover: &str) -> bool {
+    let mut clicked = false;
+
     widgets::callout(ui, Tone::Success, |ui| {
         ui.horizontal_wrapped(|ui| {
             ui.label(text);
-            ui.add(widgets::button("Undo"))
+            clicked = ui
+                .add(widgets::button("Undo"))
                 .on_hover_text(hover)
-                .clicked()
-        })
-        .inner
-    })
+                .clicked();
+        });
+    });
+    clicked
 }

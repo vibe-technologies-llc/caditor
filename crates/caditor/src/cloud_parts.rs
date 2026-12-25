@@ -296,10 +296,13 @@ pub fn link_pill(ui: &mut Ui, link: &Link) {
 }
 
 pub fn failure_callout(ui: &mut Ui, tone: Tone, summary: &str, failure: &Failure) -> bool {
+    let mut retry = false;
+
     widgets::callout(ui, tone, |ui| {
         ui.add(Label::new(format!("{summary} {failure}")).wrap());
-        ui.add(widgets::button(TRY_AGAIN)).clicked()
-    })
+        retry = ui.add(widgets::button(TRY_AGAIN)).clicked();
+    });
+    retry
 }
 
 pub fn import_status(ui: &mut Ui, service: Service, linked: &Linked) -> Option<CloudCommand> {

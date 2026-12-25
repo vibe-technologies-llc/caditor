@@ -102,7 +102,11 @@ impl FaceLines {
 
     pub fn smallest_radius(&self, along: Along) -> Option<Option<f64>> {
         let greatest = self.greatest_curvature(along)?;
-        Some((greatest > FLAT_CURVATURE).then(|| 1.0 / greatest))
+        Some(if greatest > FLAT_CURVATURE {
+            Some(1.0 / greatest)
+        } else {
+            None
+        })
     }
 }
 

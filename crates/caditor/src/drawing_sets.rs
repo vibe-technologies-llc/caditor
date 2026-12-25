@@ -159,15 +159,16 @@ fn point_rows(
         });
 
         if let Some(Some(Err(problem))) = values.get(index) {
-            let response = widgets::callout(ui, Tone::Error, |ui| {
-                ui.label(format!(
+            widgets::announced_callout(
+                ui,
+                Tone::Error,
+                &format!(
                     "Point {ordinal} of {} lost what it measures: {problem}. Remove it and add \
                      the point again.",
                     name.to_lowercase()
-                ))
-            });
-
-            widgets::announced(ui, &response, false);
+                ),
+                false,
+            );
         }
     }
 }
@@ -236,14 +237,15 @@ pub fn set_rows(
         });
 
         if let Some(problem) = lost {
-            let response = widgets::callout(ui, Tone::Error, |ui| {
-                ui.label(format!(
+            widgets::announced_callout(
+                ui,
+                Tone::Error,
+                &format!(
                     "{name} lost its origin: {problem}. Delete the set and build it again from a \
                      point the view shows."
-                ))
-            });
-
-            widgets::announced(ui, &response, false);
+                ),
+                false,
+            );
         }
 
         settings(ui, model, drawing.id, set, actions);

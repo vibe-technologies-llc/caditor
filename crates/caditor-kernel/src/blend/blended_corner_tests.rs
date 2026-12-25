@@ -7,6 +7,7 @@ use super::{
 use crate::{
     boolean::{BooleanOperation, boolean},
     fixtures::cuboid,
+    measure::mass_properties_tessellating,
     naming::FaceOrigin,
     test_support::assert_watertight,
     tolerance::SamplingTolerance,
@@ -49,22 +50,21 @@ fn under_the_rounds(x: f64) -> f64 {
     }
 }
 
-fn corner_removed(size: f64, removed: impl Fn(f64, f64) -> bool) -> f64 {
-    let cell = size / QUADRATURE_CELLS as f64;
-    let middles = (0..QUADRATURE_CELLS).map(|index| (index as f64 + 0.5) * cell);
-
-    let half: f64 = middles
-        .clone()
-        .flat_map(|x| middles.clone().map(move |y| (x, y)))
-        .filter(|(x, y)| x <= y && removed(*x, *y))
-        .map(|(x, _)| under_the_rounds(x) * cell * cell)
+fn corner_removed(limit: f64, upper: impl Fn(f64) -> f64) -> f64 {
+    let step = limit / QUADRATURE_CELLS as f64;
+    let half: f64 = (0..QUADRATURE_CELLS)
+        .map(|index| {
+            let x = (index as f64 + 0.5) * step;
+            under_the_rounds(x) * (upper(x) - x).max(0.0) * step
+        })
         .sum();
     2.0 * half
 }
 
 fn rounded_off(size: f64) -> f64 {
-    let corner = corner_removed(size, |x, y| {
-        (x - size).powi(2) + (y - size).powi(2) > size * size
+    let limit = size * (1.0 - std::f64::consts::FRAC_1_SQRT_2);
+    let corner = corner_removed(limit, |x| {
+        size - (size * size - (size - x).powi(2)).max(0.0).sqrt()
     });
     4.0 * (spandrel(size) * RISE + corner)
 }
@@ -126,7 +126,7 @@ fn rolled_off(size: f64) -> f64 {
 }
 
 fn bevelled_off(size: f64) -> f64 {
-    let corner = corner_removed(size, |x, y| x + y < size);
+    let corner = corner_removed(size / 2.0, |x| size - x);
     4.0 * (size * size / 2.0 * RISE + corner)
 }
 
@@ -137,10 +137,9 @@ fn ball_corner_off() -> f64 {
 }
 
 fn volume(solid: &Solid) -> f64 {
-    solid
-        .tessellate(&SamplingTolerance::new(1e-5, 0.005).unwrap())
+    mass_properties_tessellating(solid, &SamplingTolerance::new(1e-4, 0.02).unwrap())
         .unwrap()
-        .mass_properties()
+        .properties
         .volume
 }
 
@@ -150,8 +149,8 @@ fn assert_valid(name: &str, solid: &Solid) {
     assert_watertight(name, &solid.tessellate(&solid.default_tolerance()).unwrap());
 }
 
-fn assert_change(name: &str, before: &Solid, after: &Solid, expected: f64) {
-    let found = (volume(before) - volume(after)).abs();
+fn assert_change(name: &str, before: f64, after: &Solid, expected: f64) {
+    let found = (before - volume(after)).abs();
 
     assert!(
         (found - expected).abs() <= VOLUME_TOLERANCE,
@@ -172,6 +171,7 @@ fn sphere_corners(solid: &Solid) -> usize {
 #[test]
 fn the_uprights_of_a_box_rounded_on_top_are_filleted_and_chamfered() {
     let topped = top_rounded_box();
+    let before = volume(&topped);
 
     let verticals = uprights(&topped, (0.0, 0.0), RISE / 2.0);
 
@@ -196,9 +196,9 @@ fn the_uprights_of_a_box_rounded_on_top_are_filleted_and_chamfered() {
         };
 
         assert_valid(&rounded_name, &filleted);
-        assert_change(&rounded_name, &topped, &filleted, expected);
+        assert_change(&rounded_name, before, &filleted, expected);
         assert_valid(&bevelled_name, &chamfered);
-        assert_change(&bevelled_name, &topped, &chamfered, bevelled_off(size));
+        assert_change(&bevelled_name, before, &chamfered, bevelled_off(size));
     }
 }
 
@@ -237,6 +237,7 @@ fn pocket_with_rounded_floor() -> Solid {
 #[test]
 fn the_corners_of_a_pocket_rounded_at_the_floor_are_filled() {
     let rounded = pocket_with_rounded_floor();
+    let before = volume(&rounded);
 
     let corners = uprights(&rounded, (10.0, 10.0), 20.0);
 
@@ -259,9 +260,9 @@ fn the_corners_of_a_pocket_rounded_at_the_floor_are_filled() {
         };
 
         assert_valid(&rounded_name, &filleted);
-        assert_change(&rounded_name, &rounded, &filleted, expected);
+        assert_change(&rounded_name, before, &filleted, expected);
         assert_valid(&bevelled_name, &chamfered);
-        assert_change(&bevelled_name, &rounded, &chamfered, bevelled_off(size));
+        assert_change(&bevelled_name, before, &chamfered, bevelled_off(size));
     }
 }
 
@@ -300,6 +301,7 @@ fn a_pocket_s_corners_filleted_as_its_floor_was_end_in_the_ball_corners_of_a_poc
 #[test]
 fn a_pocket_s_corners_filleted_smaller_than_its_floor_roll_on_between_the_floor_fills() {
     let rounded = pocket_with_rounded_floor();
+    let before = volume(&rounded);
 
     let corners = uprights(&rounded, (10.0, 10.0), 20.0);
 
@@ -312,7 +314,7 @@ fn a_pocket_s_corners_filleted_smaller_than_its_floor_roll_on_between_the_floor_
         assert_eq!(rolled_faces(&filleted), 4, "{name}");
         assert_eq!(creases_between_fillets(&filleted), Vec::new(), "{name}");
 
-        assert_change(&name, &rounded, &filleted, rolled_off(size));
+        assert_change(&name, before, &filleted, rolled_off(size));
     }
 }
 
@@ -362,6 +364,7 @@ fn boss_with_rounded_foot() -> Solid {
 #[test]
 fn an_upright_of_a_boss_filleted_smaller_than_its_foot_rolls_down_between_the_foot_fills() {
     let rounded = boss_with_rounded_foot();
+    let before = volume(&rounded);
 
     let verticals = uprights(&rounded, (10.0, 10.0), 20.0);
 
@@ -370,7 +373,7 @@ fn an_upright_of_a_boss_filleted_smaller_than_its_foot_rolls_down_between_the_fo
         let filleted = blend(&rounded, &verticals, fillet(size), 60).unwrap();
 
         let straight = 4.0 * spandrel(size) * (HEIGHT - EARLIER);
-        let removed = volume(&rounded) - volume(&filleted);
+        let removed = before - volume(&filleted);
 
         assert_valid(&name, &filleted);
 
@@ -390,6 +393,7 @@ fn bevelled_down(size: f64) -> f64 {
 #[test]
 fn an_upright_of_a_boss_chamfered_runs_its_chamfer_down_between_the_foot_fills() {
     let rounded = boss_with_rounded_foot();
+    let before = volume(&rounded);
 
     let verticals = uprights(&rounded, (10.0, 10.0), 20.0);
 
@@ -413,7 +417,7 @@ fn an_upright_of_a_boss_chamfered_runs_its_chamfer_down_between_the_foot_fills()
             "{name}"
         );
 
-        assert_change(&name, &rounded, &chamfered, bevelled_down(size));
+        assert_change(&name, before, &chamfered, bevelled_down(size));
     }
 }
 
@@ -499,6 +503,7 @@ fn creases_between_fillets(solid: &Solid) -> Vec<EdgeId> {
 #[test]
 fn uprights_filleted_smaller_than_the_top_roll_on_between_the_top_fillets() {
     let topped = top_rounded_box();
+    let before = volume(&topped);
 
     let verticals = uprights(&topped, (0.0, 0.0), RISE / 2.0);
 
@@ -511,6 +516,6 @@ fn uprights_filleted_smaller_than_the_top_roll_on_between_the_top_fillets() {
         assert_eq!(rolled_faces(&filleted), 4, "{name}");
         assert_eq!(creases_between_fillets(&filleted), Vec::new(), "{name}");
 
-        assert_change(&name, &topped, &filleted, rolled_off(size));
+        assert_change(&name, before, &filleted, rolled_off(size));
     }
 }

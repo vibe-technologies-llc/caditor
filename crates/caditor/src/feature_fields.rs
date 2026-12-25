@@ -660,40 +660,82 @@ pub fn principal_combo<T, E: Display>(
     chosen
 }
 
+struct ListedChoice {
+    label: String,
+    selected: bool,
+    refusal: Option<String>,
+}
+
 fn listing<T, E: Display>(
     ui: &mut Ui,
     id: Id,
     selected: impl Into<WidgetText>,
     choices: impl FnOnce() -> Vec<Choice<T, E>>,
 ) -> (Option<T>, bool) {
+    let mut choices = Some(choices);
     let mut chosen = None;
 
-    let shown = widgets::combo(id, selected).show(ui, |ui| {
-        for choice in choices() {
-            let enabled = choice.change.is_ok() || choice.selected;
-            let button = widgets::button(choice.label.clone()).selected(choice.selected);
+    let opened = shown_listing(ui, id, selected.into(), &mut |ui| {
+        let Some(choices) = choices.take() else {
+            return;
+        };
 
-            let response = ui.add_enabled(
-                enabled,
-                Named::new(button, choice.label.as_str()).selected(choice.selected),
-            );
-            let response = match &choice.change {
-                Err(reason) if !choice.selected => {
-                    response.on_disabled_hover_text(reason.to_string())
-                }
+        let items = choices();
+        let entries: Vec<ListedChoice> = items
+            .iter()
+            .map(|choice| ListedChoice {
+                label: choice.label.clone(),
+                selected: choice.selected,
+                refusal: match &choice.change {
+                    Err(reason) if !choice.selected => Some(reason.to_string()),
+                    Err(_) | Ok(_) => None,
+                },
+            })
+            .collect();
 
-                Err(_) | Ok(_) => response,
-            };
-
-            if response.clicked()
-                && !choice.selected
-                && let Ok(action) = choice.change
-            {
-                chosen = Some(action);
-            }
+        if let Some(index) = shown_listing_entries(ui, &entries)
+            && let Some(item) = items.into_iter().nth(index)
+            && let Ok(action) = item.change
+        {
+            chosen = Some(action);
         }
     });
-    (chosen, shown.inner.is_some())
+    (chosen, opened)
+}
+
+fn shown_listing(
+    ui: &mut Ui,
+    id: Id,
+    selected: WidgetText,
+    populate: &mut dyn FnMut(&mut Ui),
+) -> bool {
+    widgets::combo(id, selected)
+        .show(ui, populate)
+        .inner
+        .is_some()
+}
+
+fn shown_listing_entries(ui: &mut Ui, entries: &[ListedChoice]) -> Option<usize> {
+    let mut chosen = None;
+
+    for (index, entry) in entries.iter().enumerate() {
+        let enabled = entry.refusal.is_none();
+        let button = widgets::button(entry.label.clone()).selected(entry.selected);
+
+        let response = ui.add_enabled(
+            enabled,
+            Named::new(button, entry.label.as_str()).selected(entry.selected),
+        );
+        let response = match &entry.refusal {
+            Some(reason) => response.on_disabled_hover_text(reason.as_str()),
+            None => response,
+        };
+
+        if response.clicked() && !entry.selected && enabled {
+            chosen = Some(index);
+        }
+    }
+    chosen
 }
 
 pub fn operation_name(operation: BodyOperation) -> &'static str {

@@ -206,7 +206,11 @@ fn normal((ax, ay): Point, (bx, by): Point) -> Option<Point> {
     let (dx, dy) = (bx - ax, by - ay);
 
     let length = dx.hypot(dy);
-    (length > f32::EPSILON).then(|| (-dy / length * HALF_STROKE, dx / length * HALF_STROKE))
+    if length > f32::EPSILON {
+        Some((-dy / length * HALF_STROKE, dx / length * HALF_STROKE))
+    } else {
+        None
+    }
 }
 
 fn stroke(points: &[Point], closed: bool) -> Vec<Contour> {

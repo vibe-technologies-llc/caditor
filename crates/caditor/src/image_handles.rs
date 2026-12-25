@@ -86,7 +86,11 @@ fn values(model: &Model, feature: FeatureId, image: &ReferenceImage) -> Option<V
 
         ImageSize::Calibrated(calibration) => {
             let gap = calibration.spot_gap(image.picture.size().aspect());
-            (gap > LEAST_SPOT_GAP).then(|| size / gap)?
+            if gap > LEAST_SPOT_GAP {
+                Some(size / gap)
+            } else {
+                None
+            }?
         }
     };
     (turn.is_finite() && width.is_finite() && width > 0.0).then_some(Values {

@@ -430,9 +430,7 @@ pub fn show(
         }
 
         if let Some((tone, text)) = &summary {
-            let response = widgets::callout(ui, *tone, |ui| ui.label(text));
-
-            widgets::announced(ui, &response, *tone == Tone::Error);
+            widgets::announced_callout(ui, *tone, text, *tone == Tone::Error);
             ui.add_space(SPACE_S);
 
             if report.stopped {

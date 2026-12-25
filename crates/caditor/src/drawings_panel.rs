@@ -2121,15 +2121,16 @@ fn status(ui: &mut Ui, drawing: &Drawing, sheet: &SheetViews, plan: &SheetPlan) 
     }
 
     for (view, error) in sheet.failed() {
-        let response = widgets::callout(ui, Tone::Error, |ui| {
-            ui.label(format!(
+        widgets::announced_callout(
+            ui,
+            Tone::Error,
+            &format!(
                 "The {} could not be drawn: {}.",
                 view.describe(),
                 reason(error)
-            ))
-        });
-
-        widgets::announced(ui, &response, true);
+            ),
+            true,
+        );
         ui.add_space(SPACE_S);
     }
 
@@ -2769,14 +2770,15 @@ fn dimension_rows(
         });
 
         if let Some(problem) = problem {
-            let response = widgets::callout(ui, Tone::Error, |ui| {
-                ui.label(format!(
+            widgets::announced_callout(
+                ui,
+                Tone::Error,
+                &format!(
                     "Dimension {number} lost what it measures: {problem}. Re-attach it to edges \
                      or outlines of a view, or delete it."
-                ))
-            });
-
-            widgets::announced(ui, &response, false);
+                ),
+                false,
+            );
         }
 
         dimension_settings(ui, model, drawing.id, dimension, actions);
@@ -2822,14 +2824,15 @@ fn centre_rows(
         });
 
         if let Some(problem) = plan.annotation(annotation).and_then(|laid| laid.problem) {
-            let response = widgets::callout(ui, Tone::Error, |ui| {
-                ui.label(format!(
+            widgets::announced_callout(
+                ui,
+                Tone::Error,
+                &format!(
                     "{kind} {number} lost what it marks: {problem}. Delete it, then add centre \
                      marks to the view again."
-                ))
-            });
-
-            widgets::announced(ui, &response, false);
+                ),
+                false,
+            );
         }
     }
 }
@@ -2885,14 +2888,15 @@ fn callout_rows(
         });
 
         if let Some(problem) = plan.annotation(annotation).and_then(|laid| laid.problem) {
-            let response = widgets::callout(ui, Tone::Error, |ui| {
-                ui.label(format!(
+            widgets::announced_callout(
+                ui,
+                Tone::Error,
+                &format!(
                     "Callout {number} lost what it reads: {problem}. Delete it and call the hole \
                      out again."
-                ))
-            });
-
-            widgets::announced(ui, &response, false);
+                ),
+                false,
+            );
         }
     }
 }

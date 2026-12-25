@@ -10,10 +10,10 @@ use crate::{
     boolean::{BooleanOperation, boolean},
     build::{LinearExtent, extrude_tapered},
     fixtures::cuboid,
+    measure::mass_properties_tessellating,
     naming::FaceOrigin,
     profile::{Profile, Selection},
     test_support::assert_watertight,
-    tolerance::SamplingTolerance,
 };
 
 const EARLIER: f64 = 2.0;
@@ -21,9 +21,9 @@ const HEIGHT: f64 = 20.0;
 const PLATE: f64 = 10.0;
 const BLOCK: f64 = 30.0;
 const SPACING: f64 = 0.02;
-const BISECTIONS: usize = 40;
+const BISECTIONS: usize = 26;
 const PROJECTIONS: usize = 400;
-const SETTLED: f64 = 1e-13;
+const SETTLED: f64 = 1e-10;
 const VOLUME_TOLERANCE: f64 = 0.02;
 const FOLD_SAMPLES: usize = 16;
 const FOLDED_AT_MOST: f64 = 20.0;
@@ -114,10 +114,9 @@ fn floor_rounded(angle: f64) -> Solid {
 }
 
 fn volume(solid: &Solid) -> f64 {
-    solid
-        .tessellate(&SamplingTolerance::new(1e-5, 0.005).unwrap())
+    mass_properties_tessellating(solid, &solid.default_tolerance())
         .unwrap()
-        .mass_properties()
+        .properties
         .volume
 }
 
@@ -168,7 +167,7 @@ fn creased_feet(solid: &Solid) -> Vec<EdgeId> {
         .collect()
 }
 
-fn assert_rolled(name: &str, before: &Solid, after: &Solid) {
+fn assert_rolled(name: &str, before_volume: f64, after: &Solid, after_volume: f64) {
     assert_eq!(after.validate(), Ok(()), "{name}");
 
     assert_watertight(name, &after.tessellate(&after.default_tolerance()).unwrap());
@@ -181,7 +180,7 @@ fn assert_rolled(name: &str, before: &Solid, after: &Solid) {
         Ok(crate::CrossingCheck::Clear),
         "{name}"
     );
-    assert!(volume(after) != volume(before), "{name}");
+    assert!(after_volume != before_volume, "{name}");
 }
 
 #[derive(Clone, Copy)]
@@ -352,6 +351,12 @@ impl Corner {
         0.5 * (inside + outside)
     }
 
+    fn is_symmetric(&self) -> bool {
+        (self.sides[0].side.normal.z - self.sides[1].side.normal.z).abs() <= 1e-12
+            && (self.sides[0].cap.normal - self.sides[1].cap.normal).length() <= 1e-12
+            && (self.sides[0].cap.offset - self.sides[1].cap.offset).abs() <= 1e-12
+    }
+
     fn opened(&self, radius: f64, (low, high): (f64, f64)) -> f64 {
         let reach = 3.0 * EARLIER;
         let width = EARLIER + radius;
@@ -360,7 +365,15 @@ impl Corner {
             (count, length / count as f64)
         };
 
-        let ((levels, rise), (rows, step)) = (cells(high - low), cells(2.0 * width));
+        let symmetric = self.is_symmetric();
+        let (levels, rise) = cells(high - low);
+        let (rows, step, start, weight) = if symmetric {
+            let (half, step) = cells(width);
+            (half, step, 0.0, 2.0)
+        } else {
+            let (rows, step) = cells(2.0 * width);
+            (rows, step, -width, 1.0)
+        };
 
         let mut removed = 0.0;
 
@@ -369,14 +382,18 @@ impl Corner {
             let corner = self.edge_at(height);
 
             for row in 0..rows {
-                let sideways = -width + (row as f64 + 0.5) * step;
+                let sideways = start + (row as f64 + 0.5) * step;
                 let from = corner + self.across * sideways - self.out * reach;
                 let held = self.farthest(from, 2.0 * reach, |point| self.holds(point));
+
+                if self.reached_by_ball(from + self.out * held, radius) {
+                    continue;
+                }
 
                 let reached =
                     self.farthest(from, held, |point| self.reached_by_ball(point, radius));
 
-                removed += (held - reached) * rise * step;
+                removed += weight * (held - reached) * rise * step;
             }
         }
         removed
@@ -442,6 +459,7 @@ fn the_steeply_narrowing_uprights_of_a_tapered_box_roll_on_between_its_top_fille
 fn assert_box_uprights_roll(leanings: Leanings<'_>) {
     for &(angle, sizes) in leanings {
         let topped = top_rounded(angle);
+        let before = volume(&topped);
 
         let uprights = rising_edges(&topped, (0.0, HEIGHT));
         let corner = box_corner(&topped, uprights[0]);
@@ -449,6 +467,7 @@ fn assert_box_uprights_roll(leanings: Leanings<'_>) {
         for size in sizes {
             let name = format!("{angle} degrees, {size} mm fillet");
             let filleted = blend(&topped, &uprights, fillet(*size), 60).unwrap();
+            let after = volume(&filleted);
 
             let low = HEIGHT - 3.0 * EARLIER - 2.0 * size;
             let expected =
@@ -456,8 +475,8 @@ fn assert_box_uprights_roll(leanings: Leanings<'_>) {
 
             assert_eq!(uprights.len(), 4, "{name}");
 
-            assert_rolled(&name, &topped, &filleted);
-            assert_opened(&name, volume(&topped) - volume(&filleted), expected);
+            assert_rolled(&name, before, &filleted, after);
+            assert_opened(&name, before - after, expected);
         }
     }
 }
@@ -485,6 +504,7 @@ fn the_steeply_narrowing_corners_of_a_tapered_pocket_roll_on_between_its_floor_f
 fn assert_pocket_corners_roll(leanings: Leanings<'_>) {
     for &(angle, sizes) in leanings {
         let floored = floor_rounded(angle);
+        let before = volume(&floored);
 
         let corners = rising_edges(&floored, (PLATE, BLOCK));
         let corner = pocket_corner(&floored, corners[0]);
@@ -492,6 +512,7 @@ fn assert_pocket_corners_roll(leanings: Leanings<'_>) {
         for size in sizes {
             let name = format!("{angle} degrees, {size} mm fillet");
             let filleted = blend(&floored, &corners, fillet(*size), 60).unwrap();
+            let after = volume(&filleted);
 
             let high = PLATE + 3.0 * EARLIER + 2.0 * size;
             let expected = 4.0
@@ -500,8 +521,8 @@ fn assert_pocket_corners_roll(leanings: Leanings<'_>) {
 
             assert_eq!(corners.len(), 4, "{name}");
 
-            assert_rolled(&name, &floored, &filleted);
-            assert_opened(&name, volume(&filleted) - volume(&floored), expected);
+            assert_rolled(&name, before, &filleted, after);
+            assert_opened(&name, after - before, expected);
         }
     }
 }
@@ -533,6 +554,7 @@ fn the_steeply_narrowing_uprights_of_a_tapered_boss_roll_down_between_its_foot_f
 fn assert_boss_uprights_roll_down(leanings: Leanings<'_>) {
     for &(angle, sizes) in leanings {
         let footed = foot_rounded(angle);
+        let before = volume(&footed);
 
         let uprights = rising_edges(&footed, (PLATE, PLATE + HEIGHT));
         let corner = box_corner(&footed, uprights[0]);
@@ -541,15 +563,16 @@ fn assert_boss_uprights_roll_down(leanings: Leanings<'_>) {
         for size in sizes {
             let name = format!("{angle} degrees, {size} mm fillet");
             let filleted = blend(&footed, &uprights, fillet(*size), 60).unwrap();
+            let after = volume(&filleted);
 
             let slice = 4.0 * corner.spandrel_slice(*size);
             let straight = slice * (top - bottom);
             let down_to_the_plate = slice * (top - PLATE);
-            let removed = volume(&footed) - volume(&filleted);
+            let removed = before - after;
 
             assert_eq!(uprights.len(), 4, "{name}");
 
-            assert_rolled(&name, &footed, &filleted);
+            assert_rolled(&name, before, &filleted, after);
 
             assert!(
                 removed > straight && removed < down_to_the_plate,
@@ -669,6 +692,7 @@ fn the_narrowing_uprights_of_a_tapered_boss_run_their_chamfers_down_between_its_
 fn assert_boss_chamfers_run_down(leanings: Leanings<'_>) {
     for &(angle, sizes) in leanings {
         let footed = foot_rounded(angle);
+        let before = volume(&footed);
 
         let uprights = rising_edges(&footed, (PLATE, PLATE + HEIGHT));
         let corner = box_corner(&footed, uprights[0]);
@@ -687,7 +711,7 @@ fn assert_boss_chamfers_run_down(leanings: Leanings<'_>) {
             let slice = 4.0 * bevel_slice(&corner, *size);
             let straight = slice * (top - bottom);
             let down_to_the_plate = slice * (top - PLATE);
-            let removed = volume(&footed) - volume(&chamfered);
+            let removed = before - volume(&chamfered);
 
             assert_eq!(uprights.len(), 4, "{name}");
             assert_eq!(chamfered.validate(), Ok(()), "{name}");

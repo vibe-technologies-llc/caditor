@@ -30,7 +30,19 @@ pub struct RightPanel {
 }
 
 impl RightPanel {
-    pub fn show<R>(&self, ui: &mut Ui, room: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
+    pub fn show<R: Default>(&self, ui: &mut Ui, room: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
+        let mut add = Some(add);
+        let mut inner = None;
+
+        self.show_dyn(ui, room, &mut |ui| {
+            if let Some(add) = add.take() {
+                inner = Some(add(ui));
+            }
+        });
+        inner.unwrap_or_default()
+    }
+
+    fn show_dyn(&self, ui: &mut Ui, room: f32, add: &mut dyn FnMut(&mut Ui)) {
         let ctx = ui.ctx().clone();
         let id = ui.scope_id().with(self.id);
         let widths = panel_widths(room, MIN_RIGHT_WIDTH);
@@ -40,25 +52,40 @@ impl RightPanel {
             .resizable(true)
             .default_size(shared_right_width(&ctx).unwrap_or(RIGHT_WIDTH))
             .size_range(widths)
-            .show(ui, |ui| within_width(ui, add))
-            .inner
+            .show(ui, |ui| within_width_dyn(ui, add));
     }
 }
 
 pub fn within_width<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let (bounds, mut contents) = begin_within_width(ui);
+    let inner = add(&mut contents);
+
+    end_within_width(ui, bounds, &contents);
+    inner
+}
+
+fn within_width_dyn(ui: &mut Ui, add: &mut dyn FnMut(&mut Ui)) {
+    let (bounds, mut contents) = begin_within_width(ui);
+
+    add(&mut contents);
+    end_within_width(ui, bounds, &contents);
+}
+
+fn begin_within_width(ui: &mut Ui) -> (Rect, Ui) {
     let bounds = ui.max_rect();
-    let mut contents = ui.new_child(
+    let contents = ui.new_child(
         UiBuilder::new()
             .id_salt(CONTENTS)
             .max_rect(bounds)
             .layout(*ui.layout()),
     );
+    (bounds, contents)
+}
 
-    let inner = add(&mut contents);
+fn end_within_width(ui: &mut Ui, bounds: Rect, contents: &Ui) {
     let used = contents.min_rect();
 
     ui.advance_cursor_after_rect(Rect::from_x_y_ranges(bounds.x_range(), used.y_range()));
-    inner
 }
 
 pub fn share_right_width(ctx: &egui::Context, width: Option<f32>) {

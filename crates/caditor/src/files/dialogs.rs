@@ -88,7 +88,9 @@ pub(super) fn guard(ctx: &egui::Context, model: &Model, intent: &Intent) -> Opti
     let title = format!("Save changes to “{name}”?");
 
     let response = widgets::dialog(ctx, "unsaved-changes", &title, DialogWidth::Medium, |ui| {
-        widgets::dialog_body(ui, |ui| ui.label(consequence));
+        widgets::dialog_body(ui, |ui| {
+            ui.label(consequence);
+        });
         widgets::footer_split(
             ui,
             |ui| {
@@ -246,7 +248,7 @@ pub(super) fn confirm_replace(ctx: &egui::Context, replacement: &Replacement) ->
                 ui.label(format!(
                     "A {kind} named “{name}” already exists in “{folder}”. Replacing it \
                      overwrites what it holds."
-                ))
+                ));
             });
         } else {
             ui.label(format!(
@@ -286,7 +288,7 @@ pub(super) fn changed_on_disk(ctx: &egui::Context, path: &Path) -> Option<Outsid
                  another computer, saved over it. Replacing it keeps that version in the file's \
                  Version History, where you can restore it. Saving a copy leaves the file as it \
                  is."
-            ))
+            ));
         });
         widgets::footer_split(
             ui,
@@ -325,7 +327,7 @@ pub(super) fn reload_prompt(ctx: &egui::Context, path: &Path) -> Option<ReloadCh
                  over “{name}”. Reloading opens that version here, and the changes you have not \
                  saved are lost: they are not kept as a version or for recovery. Saving a copy \
                  keeps them in a file of their own first."
-            ))
+            ));
         });
         widgets::footer_split(
             ui,

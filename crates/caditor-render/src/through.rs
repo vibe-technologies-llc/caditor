@@ -213,7 +213,11 @@ impl Probe<'_> {
                 let start = section.plane.signed_distance(origin) - self.slack;
                 let approach =
                     section.plane.signed_distance(toward) - section.plane.signed_distance(origin);
-                (approach < 0.0).then(|| start / -approach)
+                if approach < 0.0 {
+                    Some(start / -approach)
+                } else {
+                    None
+                }
             })
             .filter(|entry| *entry > 0.0)
             .reduce(larger)

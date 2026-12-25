@@ -9,10 +9,16 @@ slow-timeout.period = "60s"
 [[profile.default.overrides]]
 filter = "package(caditor-render) & test(/^offscreen_tests::/)"
 test-group = "gpu"
+priority = 100
 
 [[profile.default.overrides]]
 filter = "package(caditor) & test(/^ui_tests::(screenshots|import_costs)::/)"
 test-group = "gpu"
+priority = 100
+
+[[profile.default.overrides]]
+filter = "(package(caditor-kernel) & test(/^(boolean::tests::a_torus_and_its_copy_turned|blend::(leaning_seam|blended_corner|lofted)_tests::)/)) | (package(caditor-checks) & test(/^document_tests::/)) | (package(caditor) & test(/^(snap_index::tests::|drawing::tests::a_line_end_hovered|ui_tests::(conformance|command_sweep|button_sweep)::)/))"
+priority = 50
 
 [profile.ci]
 fail-fast = false

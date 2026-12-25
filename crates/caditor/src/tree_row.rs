@@ -96,28 +96,40 @@ pub fn show<L, T>(
     leading: impl FnOnce(&mut Ui) -> L,
     trailing: impl FnOnce(&mut Ui) -> T,
 ) -> Shown<L, T> {
-    let tokens = appearance::tokens(ui);
+    let mut prepared = begin_row(ui);
+
+    let (leading, trailing) = Sides::new()
+        .shrink_left()
+        .truncate()
+        .height(CONTROL_HEIGHT)
+        .spacing(SPACE_S)
+        .show(&mut prepared.content_ui, leading, |ui| {
+            ui.spacing_mut().item_spacing.x = SPACE_XS;
+            trailing(ui)
+        });
+    let rect = end_row(ui, look, prepared);
+    Shown {
+        rect,
+        leading,
+        trailing,
+    }
+}
+
+fn begin_row(ui: &mut Ui) -> egui::frame::Prepared {
     let mut prepared = Frame::new()
         .corner_radius(CornerRadius::same(WIDGET_RADIUS))
         .inner_margin(ROW_MARGIN)
         .begin(ui);
 
-    let (leading, trailing) = {
-        let ui = &mut prepared.content_ui;
-        let spacing = ui.spacing_mut();
+    let spacing = prepared.content_ui.spacing_mut();
 
-        spacing.item_spacing.x = SPACE_S;
-        spacing.button_padding = Vec2::splat(SPACE_S);
-        Sides::new()
-            .shrink_left()
-            .truncate()
-            .height(CONTROL_HEIGHT)
-            .spacing(SPACE_S)
-            .show(ui, leading, |ui| {
-                ui.spacing_mut().item_spacing.x = SPACE_XS;
-                trailing(ui)
-            })
-    };
+    spacing.item_spacing.x = SPACE_S;
+    spacing.button_padding = Vec2::splat(SPACE_S);
+    prepared
+}
+
+fn end_row(ui: &mut Ui, look: Look, mut prepared: egui::frame::Prepared) -> Rect {
+    let tokens = appearance::tokens(ui);
     let rect = prepared.content_ui.min_rect() + ROW_MARGIN;
 
     prepared.frame.fill = if look.selected {
@@ -138,11 +150,7 @@ pub fn show<L, T>(
         ui.painter()
             .rect_filled(bar, CornerRadius::same(WIDGET_RADIUS), tokens.accent);
     }
-    Shown {
-        rect,
-        leading,
-        trailing,
-    }
+    rect
 }
 
 pub fn slot<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {

@@ -1292,7 +1292,7 @@ pub fn note_dialog(
         ui.add_space(SPACE_S);
 
         let field = widgets::dialog_body(ui, |ui| {
-            widgets::text_field(ui, |ui| {
+            Some(widgets::text_field(ui, |ui| {
                 ui.add(
                     TextEdit::multiline(&mut draft.text)
                         .id(Id::unique(NOTE_FIELD))
@@ -1300,14 +1300,16 @@ pub fn note_dialog(
                         .desired_rows(NOTE_ROWS)
                         .desired_width(f32::INFINITY),
                 )
-            })
+            }))
         });
 
-        widgets::named(field.clone(), &title);
-        widgets::leave_on_escape(ui, &field);
+        if let Some(field) = field {
+            widgets::named(field.clone(), &title);
+            widgets::leave_on_escape(ui, &field);
 
-        if std::mem::take(&mut draft.focus_pending) {
-            field.request_focus();
+            if std::mem::take(&mut draft.focus_pending) {
+                field.request_focus();
+            }
         }
         widgets::footer(ui, |ui| {
             if ui

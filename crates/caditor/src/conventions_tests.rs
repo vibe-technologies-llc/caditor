@@ -35,6 +35,10 @@ fn files_with_extension(root: &Path, extension: &str) -> Vec<PathBuf> {
 }
 
 fn first_rust_comment(source: &str) -> Option<usize> {
+    if !source.contains("//") && !source.contains("/*") {
+        return None;
+    }
+
     let characters: Vec<char> = source.chars().collect();
     let at = |index: usize| characters.get(index).copied();
     let mut line = 1;
@@ -545,7 +549,9 @@ fn bound_clock_name<'a>(
     let statement_end = after_statement(characters, named.end);
     let reads_clock = words
         .iter()
-        .filter(|inner| inner.start >= named.end && inner.start < statement_end)
+        .skip(at + 1)
+        .take_while(|inner| inner.start < statement_end)
+        .filter(|inner| inner.start >= named.end)
         .any(|inner| is_clock_word(&inner.text, bound));
 
     (!pattern && reads_clock).then_some(named.text.as_str())
@@ -649,6 +655,14 @@ fn comparison_before(characters: &[char], start: usize) -> bool {
 }
 
 fn first_clock_use(source: &str, compared: bool) -> Option<usize> {
+    let mentions_clock = source.contains(ELAPSED)
+        || (compared && source.contains("Duration"))
+        || DURATION_READS.iter().any(|read| source.contains(read));
+
+    if !mentions_clock {
+        return None;
+    }
+
     let characters: Vec<char> = source.chars().collect();
     let words = code_words(&characters);
 
@@ -1438,6 +1452,13 @@ fn first_text_error(source: &str) -> Option<String> {
 }
 
 fn text_error_in(source: &str, texts: &[&str]) -> Option<String> {
+    if !source.contains("Result")
+        && !source.contains("From")
+        && !texts.iter().any(|text| source.contains(text))
+    {
+        return None;
+    }
+
     let code = flattened(&without_test_items(&without_literals(source)));
     let string_result = code.match_indices("Result<").find_map(|(at, word)| {
         let preceded = code[..at]

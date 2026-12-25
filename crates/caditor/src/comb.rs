@@ -52,7 +52,11 @@ impl Combed {
 
     pub fn smallest_radius(&self) -> Option<f64> {
         let greatest = self.greatest_curvature();
-        (greatest > FLAT_CURVATURE).then(|| 1.0 / greatest)
+        if greatest > FLAT_CURVATURE {
+            Some(1.0 / greatest)
+        } else {
+            None
+        }
     }
 
     fn end(&self, end: End) -> Option<&Tooth> {

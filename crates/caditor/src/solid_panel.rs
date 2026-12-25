@@ -883,9 +883,11 @@ impl Panel<'_> {
     ) {
         ui.label("");
 
-        let through = widgets::callout(ui, widgets::Tone::Info, |ui| {
+        let mut through = false;
+
+        widgets::callout(ui, widgets::Tone::Info, |ui| {
             ui.add(egui::Label::new(FAR_PAST_THE_BODY).wrap());
-            ui.add(widgets::button(CUT_THROUGH_ALL)).clicked()
+            through = ui.add(widgets::button(CUT_THROUGH_ALL)).clicked();
         });
 
         ui.end_row();

@@ -1141,13 +1141,26 @@ pub fn key_cap(ui: &mut Ui, keys: &str) -> Response {
     .on_hover_text(keys)
 }
 
-pub fn empty_state<R>(
+pub fn empty_state<R: Default>(
     ui: &mut Ui,
     glyph: &str,
     text: &str,
     actions: impl FnOnce(&mut Ui) -> R,
 ) -> R {
+    let mut actions = Some(actions);
+    let mut inner = None;
+
+    empty_state_dyn(ui, glyph, text, &mut |ui| {
+        if let Some(actions) = actions.take() {
+            inner = Some(actions(ui));
+        }
+    });
+    inner.unwrap_or_default()
+}
+
+fn empty_state_dyn(ui: &mut Ui, glyph: &str, text: &str, actions: &mut dyn FnMut(&mut Ui)) {
     let tokens = appearance::tokens(ui);
+
     Frame::new()
         .inner_margin(EMPTY_STATE_MARGIN)
         .show(ui, |ui| {
@@ -1156,9 +1169,8 @@ pub fn empty_state<R>(
                 ui.add(Label::new(RichText::new(text).color(tokens.text_muted)).wrap());
             });
             ui.add_space(SPACE_S);
-            ui.horizontal_wrapped(actions).inner
-        })
-        .inner
+            ui.horizontal_wrapped(actions);
+        });
 }
 
 pub fn stepper(
@@ -1203,12 +1215,24 @@ pub fn stepper(
     step
 }
 
-pub fn panel_header<R>(
+pub fn panel_header<R: Default>(
     ui: &mut Ui,
     glyph: &str,
     title: &str,
     actions: impl FnOnce(&mut Ui) -> R,
 ) -> R {
+    let mut actions = Some(actions);
+    let mut inner = None;
+
+    panel_header_dyn(ui, glyph, title, &mut |ui| {
+        if let Some(actions) = actions.take() {
+            inner = Some(actions(ui));
+        }
+    });
+    inner.unwrap_or_default()
+}
+
+fn panel_header_dyn(ui: &mut Ui, glyph: &str, title: &str, actions: &mut dyn FnMut(&mut Ui)) {
     let tokens = appearance::tokens(ui);
     let width_id = ui.scope_id().with((PANEL_HEADER_WIDTH, title));
     let spacing = ui.spacing().item_spacing.x;
@@ -1221,24 +1245,22 @@ pub fn panel_header<R>(
         ui.min_rect().width()
     };
     let trailing = |ui: &mut Ui| {
-        let inner = actions(ui);
-        (inner, ui.min_rect().width())
+        actions(ui);
+        ui.min_rect().width()
     };
 
-    let (heading_width, (inner, actions_width)) =
-        if remembered_width(ui, width_id) <= ui.available_width() {
-            Sides::new().show(ui, heading, trailing)
-        } else {
-            let heading_width = ui.horizontal(heading).inner;
-            let row = vec2(ui.available_width(), ui.spacing().interact_size.y);
-            let actions = ui
-                .allocate_ui_with_layout(row, Layout::right_to_left(Align::Center), trailing)
-                .inner;
-            (heading_width, actions)
-        };
+    let (heading_width, actions_width) = if remembered_width(ui, width_id) <= ui.available_width() {
+        Sides::new().show(ui, heading, trailing)
+    } else {
+        let heading_width = ui.horizontal(heading).inner;
+        let row = vec2(ui.available_width(), ui.spacing().interact_size.y);
+        let actions_width = ui
+            .allocate_ui_with_layout(row, Layout::right_to_left(Align::Center), trailing)
+            .inner;
+        (heading_width, actions_width)
+    };
 
     remember_width(ui, width_id, heading_width + spacing + actions_width);
-    inner
 }
 
 pub const CHOOSE_IN_VIEW: &str = "Choose in the view";
@@ -1262,7 +1284,7 @@ pub struct SidePanel<H, R> {
     pub inner: R,
 }
 
-pub fn side_panel<H, R>(
+pub fn side_panel<H: Default, R: Default>(
     ui: &mut Ui,
     room: f32,
     panel: RightPanel,
@@ -1275,7 +1297,7 @@ pub fn side_panel<H, R>(
     })
 }
 
-pub fn side_panel_parts<H, R>(
+pub fn side_panel_parts<H: Default, R: Default>(
     ui: &mut Ui,
     room: f32,
     panel: RightPanel,
@@ -1283,32 +1305,78 @@ pub fn side_panel_parts<H, R>(
     actions: impl FnOnce(&mut Ui) -> H,
     add: impl FnOnce(&mut Ui) -> R,
 ) -> SidePanel<H, R> {
+    let mut actions = Some(actions);
+    let mut add = Some(add);
+    let mut action_result = None;
+    let mut inner = None;
+
+    let closed = side_panel_parts_dyn(
+        ui,
+        room,
+        panel,
+        title,
+        &mut |ui| {
+            if let Some(actions) = actions.take() {
+                action_result = Some(actions(ui));
+            }
+        },
+        &mut |ui| {
+            if let Some(add) = add.take() {
+                inner = Some(add(ui));
+            }
+        },
+    );
+    SidePanel {
+        closed,
+        actions: action_result.unwrap_or_default(),
+        inner: inner.unwrap_or_default(),
+    }
+}
+
+fn side_panel_parts_dyn(
+    ui: &mut Ui,
+    room: f32,
+    panel: RightPanel,
+    title: &PanelTitle<'_>,
+    actions: &mut dyn FnMut(&mut Ui),
+    add: &mut dyn FnMut(&mut Ui),
+) -> bool {
     panel.show(ui, room, |ui| {
         ui.add_space(SPACE_S);
 
-        let (closed, actions) = panel_header(ui, title.glyph, title.title, |ui| {
-            let closed = icon_button(ui, icons::CLOSE, title.close).clicked();
+        let mut closed = false;
+
+        panel_header_dyn(ui, title.glyph, title.title, &mut |ui| {
+            closed = icon_button(ui, icons::CLOSE, title.close).clicked();
 
             if let Some(page) = title.help {
                 help_button(ui, page);
             }
-            (closed, actions(ui))
-        });
 
+            actions(ui);
+        });
         ui.add_space(SPACE_S);
-        SidePanel {
-            closed,
-            actions,
-            inner: add(ui),
-        }
+        add(ui);
+        closed
     })
 }
 
-pub fn panel_footer<R>(ui: &mut Ui, id: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+pub fn panel_footer<R: Default>(ui: &mut Ui, id: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let mut add = Some(add);
+    let mut inner = None;
+
+    panel_footer_dyn(ui, id, &mut |ui| {
+        if let Some(add) = add.take() {
+            inner = Some(add(ui));
+        }
+    });
+    inner.unwrap_or_default()
+}
+
+fn panel_footer_dyn(ui: &mut Ui, id: &str, add: &mut dyn FnMut(&mut Ui)) {
     egui::Panel::bottom(Id::unique(id).with(PANEL_FOOTER))
         .show_separator_line(false)
-        .show(ui, add)
-        .inner
+        .show(ui, add);
 }
 
 pub fn follow_keyboard_focus(ui: &mut Ui) {
@@ -1338,11 +1406,15 @@ pub fn follow_keyboard_focus(ui: &mut Ui) {
     }
 }
 
-pub fn panel_scroll<R>(ui: &mut Ui, id_salt: impl AsIdSalt, add: impl FnOnce(&mut Ui) -> R) -> R {
+pub fn panel_scroll<R: Default>(
+    ui: &mut Ui,
+    id_salt: impl AsIdSalt,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> R {
     scrolled_panel(ui, ScrollArea::vertical().id_salt(id_salt), add)
 }
 
-pub fn panel_scroll_following_the_end<R>(
+pub fn panel_scroll_following_the_end<R: Default>(
     ui: &mut Ui,
     id_salt: impl AsIdSalt,
     add: impl FnOnce(&mut Ui) -> R,
@@ -1356,16 +1428,25 @@ pub fn panel_scroll_following_the_end<R>(
     )
 }
 
-fn scrolled_panel<R>(ui: &mut Ui, area: ScrollArea, add: impl FnOnce(&mut Ui) -> R) -> R {
+fn scrolled_panel<R: Default>(ui: &mut Ui, area: ScrollArea, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let mut add = Some(add);
+    let mut inner = None;
+
+    scrolled_panel_dyn(ui, area, &mut |ui| {
+        if let Some(add) = add.take() {
+            inner = Some(add(ui));
+        }
+    });
+    inner.unwrap_or_default()
+}
+
+fn scrolled_panel_dyn(ui: &mut Ui, area: ScrollArea, add: &mut dyn FnMut(&mut Ui)) {
     area.auto_shrink([false, true])
         .scroll_bar_visibility(ScrollBarVisibility::AlwaysVisible)
         .show(ui, |ui| {
-            let shown = add(ui);
-
+            add(ui);
             follow_keyboard_focus(ui);
-            shown
-        })
-        .inner
+        });
 }
 
 fn primary_action_key() -> Id {
@@ -1651,8 +1732,31 @@ fn pill_room(parts: &[Arc<Galley>], row_height: f32) -> Vec2 {
     vec2(width, height) + PILL_MARGIN.sum()
 }
 
-pub fn callout<R>(ui: &mut Ui, tone: Tone, add: impl FnOnce(&mut Ui) -> R) -> R {
+pub fn callout<R>(ui: &mut Ui, tone: Tone, add: impl FnOnce(&mut Ui) -> R) {
+    let mut add = Some(add);
+
+    callout_dyn(ui, tone, &mut |ui| {
+        if let Some(add) = add.take() {
+            let _ = add(ui);
+        }
+    });
+}
+
+pub fn announced_callout(ui: &mut Ui, tone: Tone, text: &str, urgent: bool) {
+    let mut response = None;
+
+    callout_dyn(ui, tone, &mut |ui| {
+        response = Some(ui.label(text));
+    });
+
+    if let Some(response) = response {
+        announced(ui, &response, urgent);
+    }
+}
+
+fn callout_dyn(ui: &mut Ui, tone: Tone, add: &mut dyn FnMut(&mut Ui)) {
     let tokens = appearance::tokens(ui);
+
     Frame::new()
         .fill(tone.fill(&tokens))
         .corner_radius(CornerRadius::same(WIDGET_RADIUS))
@@ -1661,44 +1765,63 @@ pub fn callout<R>(ui: &mut Ui, tone: Tone, add: impl FnOnce(&mut Ui) -> R) -> R 
             ui.set_width(ui.available_width());
             ui.horizontal_top(|ui| {
                 icon_label(ui, tone.icon(), tone.color(&tokens));
-                ui.vertical(add).inner
-            })
-            .inner
-        })
-        .inner
+                ui.vertical(add);
+            });
+        });
 }
 
 pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let mut prepared = begin_card(ui);
+
+    let inner = add(&mut prepared.content_ui);
+
+    prepared.end(ui);
+    inner
+}
+
+fn begin_card(ui: &mut Ui) -> egui::frame::Prepared {
     let tokens = appearance::tokens(ui);
     let fill = if ui.layer_id().order == Order::Background {
         tokens.raised
     } else {
         tokens.panel
     };
-    Frame::new()
+
+    let mut prepared = Frame::new()
         .fill(fill)
         .stroke(surface_edge(ui, &tokens))
         .corner_radius(CornerRadius::same(CARD_RADIUS))
         .inner_margin(CARD_MARGIN)
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            add(ui)
-        })
-        .inner
+        .begin(ui);
+
+    prepared
+        .content_ui
+        .set_width(prepared.content_ui.available_width());
+    prepared
 }
 
 pub fn well<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let mut prepared = begin_well(ui);
+
+    let inner = add(&mut prepared.content_ui);
+
+    prepared.end(ui);
+    inner
+}
+
+fn begin_well(ui: &mut Ui) -> egui::frame::Prepared {
     let tokens = appearance::tokens(ui);
-    Frame::new()
+    let mut prepared = Frame::new()
         .fill(tokens.sunken)
         .stroke(surface_edge(ui, &tokens))
         .corner_radius(CornerRadius::same(WIDGET_RADIUS))
         .inner_margin(WELL_MARGIN)
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            add(ui)
-        })
-        .inner
+        .begin(ui);
+
+    prepared
+        .content_ui
+        .set_width(prepared.content_ui.available_width());
+    prepared
 }
 
 fn surface_edge(ui: &Ui, tokens: &Tokens) -> Stroke {
@@ -1778,11 +1901,23 @@ pub fn section_title(text: &str) -> RichText {
     RichText::new(text).text_style(TextStyle::Name(SECTION.into()))
 }
 
-pub fn properties<R>(
+pub fn properties<R: Default>(
     ui: &mut Ui,
     id: impl std::hash::Hash + std::fmt::Debug,
     add: impl FnOnce(&mut Ui) -> R,
 ) -> R {
+    let mut add = Some(add);
+    let mut inner = None;
+
+    properties_dyn(ui, Id::unique(("properties", id)), &mut |ui| {
+        if let Some(add) = add.take() {
+            inner = Some(add(ui));
+        }
+    });
+    inner.unwrap_or_default()
+}
+
+fn properties_dyn(ui: &mut Ui, id: Id, add: &mut dyn FnMut(&mut Ui)) {
     let room_key = Id::unique(CAPTION_ROOM_KEY);
     let value_room = ui.available_width() - FIELD_WIDTH - PROPERTY_SPACING[0];
     let caption_room = value_room.max(CAPTION_WIDTH);
@@ -1799,12 +1934,11 @@ pub fn properties<R>(
 
     ui.style_mut().wrap_mode = Some(TextWrapMode::Wrap);
 
-    let inner = Grid::new(Id::unique(("properties", id)))
+    Grid::new(id)
         .num_columns(2)
         .spacing(PROPERTY_SPACING)
         .min_col_width(least_caption)
-        .show(ui, add)
-        .inner;
+        .show(ui, add);
 
     ui.style_mut().wrap_mode = outside;
     ui.data_mut(|data| match outer_room {
@@ -1814,7 +1948,6 @@ pub fn properties<R>(
 
         None => data.remove::<f32>(room_key),
     });
-    inner
 }
 
 pub fn property<R>(ui: &mut Ui, text: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
@@ -1891,7 +2024,13 @@ pub fn section(
         action,
         explanation: None,
     };
-    section_with(ui, id, header, body)
+    let mut body = Some(body);
+
+    section_with(ui, id, header, &mut |ui| {
+        if let Some(body) = body.take() {
+            body(ui);
+        }
+    })
 }
 
 pub fn panel_section(
@@ -1900,7 +2039,13 @@ pub fn panel_section(
     header: SectionHeader<'_>,
     body: impl FnOnce(&mut Ui),
 ) -> bool {
-    section_with(ui, id, header, body)
+    let mut body = Some(body);
+
+    section_with(ui, id, header, &mut |ui| {
+        if let Some(body) = body.take() {
+            body(ui);
+        }
+    })
 }
 
 pub struct SectionHeader<'a> {
@@ -1914,7 +2059,7 @@ fn section_with(
     ui: &mut Ui,
     id: &str,
     header: SectionHeader<'_>,
-    body: impl FnOnce(&mut Ui),
+    body: &mut dyn FnMut(&mut Ui),
 ) -> bool {
     let tokens = appearance::tokens(ui);
     let mut state =
@@ -2011,23 +2156,33 @@ pub fn menu_room(ui: &Ui) -> f32 {
     below.max(least).max(MIN_LIST_HEIGHT)
 }
 
-pub fn fitted_menu<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+pub fn fitted_menu<R: Default>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     measured_menu(ui, add).0
 }
 
-pub fn measured_menu<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> (R, f32) {
+pub fn measured_menu<R: Default>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> (R, f32) {
+    let mut add = Some(add);
+    let mut inner = None;
+
+    let height = measured_menu_dyn(ui, &mut |ui| {
+        if let Some(add) = add.take() {
+            inner = Some(add(ui));
+        }
+    });
+    (inner.unwrap_or_default(), height)
+}
+
+fn measured_menu_dyn(ui: &mut Ui, add: &mut dyn FnMut(&mut Ui)) -> f32 {
     let room = menu_room(ui);
 
     ui.set_max_height(room);
 
     let margins = ui.spacing().menu_margin.sum().y;
     let shown = ScrollArea::vertical().max_height(room).show(ui, |ui| {
-        let shown = add(ui);
-
+        add(ui);
         follow_keyboard_focus(ui);
-        shown
     });
-    (shown.inner, shown.content_size.y + margins)
+    shown.content_size.y + margins
 }
 
 pub fn menu_opening_down(
@@ -2640,7 +2795,7 @@ pub fn dialog_help_hover(page: &dyn GuidePage) -> String {
     )
 }
 
-pub fn dialog<T>(
+pub fn dialog<T: Default>(
     ctx: &egui::Context,
     id: &str,
     title: &str,
@@ -2650,7 +2805,7 @@ pub fn dialog<T>(
     closable_dialog(ctx, id, title, width, None, add)
 }
 
-pub fn helped_dialog<T>(
+pub fn helped_dialog<T: Default>(
     ctx: &egui::Context,
     id: &str,
     title: &str,
@@ -2661,7 +2816,7 @@ pub fn helped_dialog<T>(
     closable_dialog(ctx, id, title, width, Some(page), add)
 }
 
-fn closable_dialog<T>(
+fn closable_dialog<T: Default>(
     ctx: &egui::Context,
     id: &str,
     title: &str,
@@ -2669,6 +2824,28 @@ fn closable_dialog<T>(
     help: Option<&dyn GuidePage>,
     add: impl FnOnce(&mut Ui) -> T,
 ) -> DialogResponse<T> {
+    let mut add = Some(add);
+    let mut inner = None;
+
+    let close = closable_dialog_dyn(ctx, id, title, width, help, &mut |ui| {
+        if let Some(add) = add.take() {
+            inner = Some(add(ui));
+        }
+    });
+    DialogResponse {
+        inner: inner.unwrap_or_default(),
+        close,
+    }
+}
+
+fn closable_dialog_dyn(
+    ctx: &egui::Context,
+    id: &str,
+    title: &str,
+    width: DialogWidth,
+    help: Option<&dyn GuidePage>,
+    add: &mut dyn FnMut(&mut Ui),
+) -> bool {
     let mut closed = false;
     let mut opened_help = false;
 
@@ -2676,7 +2853,7 @@ fn closable_dialog<T>(
         ctx,
         id,
         width,
-        |ui| {
+        &mut |ui| {
             let by_key = help.is_some() && take_help_asked(ui);
 
             Sides::new().shrink_left().wrap().show(
@@ -2700,11 +2877,7 @@ fn closable_dialog<T>(
         page.ask(ctx);
     }
 
-    let close = closed || opened_help || dismissed_by_key(&response);
-    DialogResponse {
-        inner: response.inner,
-        close,
-    }
+    closed || opened_help || dismissed_by_key(&response)
 }
 
 fn dismissed_by_key<T>(response: &egui::ModalResponse<T>) -> bool {
@@ -2716,30 +2889,57 @@ fn dismissed_by_key<T>(response: &egui::ModalResponse<T>) -> bool {
             && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape)))
 }
 
-pub fn waiting_dialog<T>(
+pub fn waiting_dialog<T: Default>(
     ctx: &egui::Context,
     id: &str,
     title: &str,
     add: impl FnOnce(&mut Ui) -> T,
 ) -> T {
+    let mut add = Some(add);
+    let mut inner = None;
+
     titled_dialog(
         ctx,
         id,
         DialogWidth::Medium,
-        |ui| {
+        &mut |ui| {
             ui.heading(title);
         },
-        add,
-    )
-    .inner
+        &mut |ui| {
+            if let Some(add) = add.take() {
+                inner = Some(add(ui));
+            }
+        },
+    );
+    inner.unwrap_or_default()
 }
 
-pub fn search_dialog<T>(
+pub fn search_dialog<T: Default>(
     ctx: &egui::Context,
     id: &str,
     width: DialogWidth,
     add: impl FnOnce(&mut Ui) -> T,
 ) -> DialogResponse<T> {
+    let mut add = Some(add);
+    let mut inner = None;
+
+    let close = search_dialog_dyn(ctx, id, width, &mut |ui| {
+        if let Some(add) = add.take() {
+            inner = Some(add(ui));
+        }
+    });
+    DialogResponse {
+        inner: inner.unwrap_or_default(),
+        close,
+    }
+}
+
+fn search_dialog_dyn(
+    ctx: &egui::Context,
+    id: &str,
+    width: DialogWidth,
+    add: &mut dyn FnMut(&mut Ui),
+) -> bool {
     let id = Id::unique(id);
     let top = TOP_DIALOG_OFFSET.max(layout::controls_bottom(ctx) + DIALOG_EDGE);
 
@@ -2748,22 +2948,18 @@ pub fn search_dialog<T>(
         .frame(dialog_frame(ctx))
         .show(ctx, |ui| {
             ui.set_width(fitting_width(ctx, width.points()));
-            add(ui)
+            add(ui);
         });
-    let close = response.should_close();
-    DialogResponse {
-        inner: response.inner,
-        close,
-    }
+    response.should_close()
 }
 
-fn titled_dialog<T>(
+fn titled_dialog(
     ctx: &egui::Context,
     id: &str,
     width: DialogWidth,
-    heading: impl FnOnce(&mut Ui),
-    add: impl FnOnce(&mut Ui) -> T,
-) -> egui::ModalResponse<T> {
+    heading: &mut dyn FnMut(&mut Ui),
+    add: &mut dyn FnMut(&mut Ui),
+) -> egui::ModalResponse<()> {
     let id = Id::unique(id);
 
     ctx.data_mut(|data| data.remove::<Id>(primary_action_key()));
@@ -2780,10 +2976,9 @@ fn titled_dialog<T>(
             heading(ui);
             ui.add_space(ui.spacing().item_spacing.y);
 
-            let inner = arrange_dialog(ui, id, add);
+            arrange_dialog(ui, id, add);
 
             focus_primary_action(ui.ctx());
-            inner
         })
 }
 
@@ -2817,7 +3012,7 @@ fn dialog_placement(ctx: &egui::Context, id: Id) -> (Align2, Vec2) {
     }
 }
 
-fn arrange_dialog<T>(ui: &mut Ui, id: Id, add: impl FnOnce(&mut Ui) -> T) -> T {
+fn arrange_dialog(ui: &mut Ui, id: Id, add: &mut dyn FnMut(&mut Ui)) {
     let top = ui.cursor().min.y;
     let heading = top - ui.min_rect().min.y;
 
@@ -2833,7 +3028,8 @@ fn arrange_dialog<T>(ui: &mut Ui, id: Id, add: impl FnOnce(&mut Ui) -> T) -> T {
 
     ui.data_mut(|data| data.insert_temp(key, open));
 
-    let inner = add(ui);
+    add(ui);
+
     let finished = ui.data(|data| data.get_temp::<OpenDialog>(key));
 
     ui.data_mut(|data| data.remove::<OpenDialog>(key));
@@ -2861,7 +3057,6 @@ fn arrange_dialog<T>(ui: &mut Ui, id: Id, add: impl FnOnce(&mut Ui) -> T) -> T {
                 .request_discard("what follows a dialog's body changed height");
         }
     }
-    inner
 }
 
 fn below_body(ui: &Ui, id: Id) -> f32 {
@@ -2909,7 +3104,7 @@ pub struct DialogBody {
     max_height: Option<f32>,
 }
 
-pub fn dialog_body<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+pub fn dialog_body<R: Default>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     DialogBody::default().show(ui, add)
 }
 
@@ -2932,7 +3127,19 @@ impl DialogBody {
         }
     }
 
-    pub fn show<R>(self, ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    pub fn show<R: Default>(self, ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+        let mut add = Some(add);
+        let mut inner = None;
+
+        self.show_dyn(ui, &mut |ui| {
+            if let Some(add) = add.take() {
+                inner = Some(add(ui));
+            }
+        });
+        inner.unwrap_or_default()
+    }
+
+    fn show_dyn(self, ui: &mut Ui, add: &mut dyn FnMut(&mut Ui)) {
         let key = Id::unique(OPEN_DIALOG_KEY);
         let open = ui.data(|data| data.get_temp::<OpenDialog>(key));
         let room = open.map_or_else(
@@ -2950,20 +3157,17 @@ impl DialogBody {
         });
 
         let body_start = ui.cursor().min.y;
-        let inner = ScrollArea::vertical()
+
+        ScrollArea::vertical()
             .id_salt(id_salt)
             .max_height(room)
             .min_scrolled_height(room)
             .auto_shrink([false, true])
             .show(ui, |ui| {
                 ui.set_min_height(least);
-
-                let shown = add(ui);
-
+                add(ui);
                 follow_keyboard_focus(ui);
-                shown
-            })
-            .inner;
+            });
 
         if let Some(open) = open {
             let body_end = ui.cursor().min.y;
@@ -2976,7 +3180,6 @@ impl DialogBody {
 
             ui.data_mut(|data| data.insert_temp(key, extent));
         }
-        inner
     }
 }
 
@@ -3024,18 +3227,31 @@ pub fn dialog_frame(ctx: &egui::Context) -> Frame {
         .inner_margin(Margin::same(DIALOG_MARGIN))
 }
 
-pub fn footer<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    ui.add_space(DIALOG_FOOTER_GAP);
-    footer_row(ui, Layout::right_to_left(Align::Center), add).inner
+pub fn footer<R: Default>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let mut add = Some(add);
+    let mut inner = None;
+
+    footer_dyn(ui, &mut |ui| {
+        if let Some(add) = add.take() {
+            inner = Some(add(ui));
+        }
+    });
+    inner.unwrap_or_default()
 }
 
-fn footer_row<R>(ui: &mut Ui, layout: Layout, add: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
+fn footer_dyn(ui: &mut Ui, add: &mut dyn FnMut(&mut Ui)) {
+    ui.add_space(DIALOG_FOOTER_GAP);
+    footer_row_dyn(ui, Layout::right_to_left(Align::Center), add);
+}
+
+fn footer_row_dyn(ui: &mut Ui, layout: Layout, add: &mut dyn FnMut(&mut Ui)) -> Response {
     let row = vec2(
         ui.available_size_before_wrap().x,
         ui.spacing().interact_size.y,
     );
 
     ui.allocate_ui_with_layout(row, layout.with_main_wrap(true), add)
+        .response
 }
 
 pub fn footer_split<T>(
@@ -3043,34 +3259,56 @@ pub fn footer_split<T>(
     start: impl FnOnce(&mut Ui) -> Option<T>,
     end: impl FnOnce(&mut Ui) -> Option<T>,
 ) -> Option<T> {
+    let mut start = Some(start);
+    let mut end = Some(end);
+    let mut started = None;
+    let mut ended = None;
+
+    footer_split_dyn(
+        ui,
+        &mut |ui| {
+            if let Some(start) = start.take() {
+                started = start(ui);
+            }
+        },
+        &mut |ui| {
+            if let Some(end) = end.take() {
+                ended = end(ui);
+            }
+        },
+    );
+    ended.or(started)
+}
+
+fn footer_split_dyn(ui: &mut Ui, start: &mut dyn FnMut(&mut Ui), end: &mut dyn FnMut(&mut Ui)) {
     let width_id = ui.scope_id().with(FOOTER_START_WIDTH);
     let start_width = remembered_width(ui, width_id);
-    let mut start = Some(start);
+    let mut room = 0.0;
+    let mut beside = None;
 
-    let (ended, room, beside) = footer(ui, |ui| {
-        let ended = end(ui);
-        let room = ui.available_size_before_wrap().x;
-        let beside = start
-            .take_if(|_| start_width <= room)
-            .map(|start| ui.with_layout(Layout::left_to_right(Align::Center), start));
-        (ended, room, beside)
-    });
-    let placed_beside = beside.is_some();
-    let started = beside
-        .or_else(|| start.map(|start| footer_row(ui, Layout::left_to_right(Align::Center), start)));
+    footer_dyn(ui, &mut |ui| {
+        end(ui);
+        room = ui.available_size_before_wrap().x;
 
-    let started = started.map(|started| {
-        let width = started.response.rect.width();
-
-        ui.data_mut(|data| data.insert_temp(width_id, width));
-
-        if (width <= room) != placed_beside {
-            ui.ctx()
-                .request_discard("a footer's far-left buttons changed rows");
+        if start_width <= room {
+            beside = Some(
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| start(ui))
+                    .response,
+            );
         }
-        started.inner
     });
-    ended.or(started.flatten())
+
+    let placed_beside = beside.is_some();
+    let response =
+        beside.unwrap_or_else(|| footer_row_dyn(ui, Layout::left_to_right(Align::Center), start));
+    let width = response.rect.width();
+
+    ui.data_mut(|data| data.insert_temp(width_id, width));
+
+    if (width <= room) != placed_beside {
+        ui.ctx()
+            .request_discard("a footer's far-left buttons changed rows");
+    }
 }
 
 fn with_box_look<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
@@ -3116,23 +3354,23 @@ pub fn unlabelled_radio(ui: &mut Ui, selected: bool, name: &str) -> Response {
     response
 }
 
-pub struct Combo<H> {
-    id_salt: H,
+pub struct Combo {
+    id: Id,
     selected: WidgetText,
     width: Option<f32>,
     hover: Option<String>,
 }
 
-pub fn combo<H: AsIdSalt>(id_salt: H, selected: impl Into<WidgetText>) -> Combo<H> {
+pub fn combo(id_salt: impl AsIdSalt, selected: impl Into<WidgetText>) -> Combo {
     Combo {
-        id_salt,
+        id: Id::unique(id_salt),
         selected: selected.into(),
         width: None,
         hover: None,
     }
 }
 
-impl<H: AsIdSalt> Combo<H> {
+impl Combo {
     pub fn width(mut self, width: f32) -> Self {
         self.width = Some(width);
         self
@@ -3144,7 +3382,19 @@ impl<H: AsIdSalt> Combo<H> {
     }
 
     pub fn show<R>(self, ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> InnerResponse<Option<R>> {
-        let mut combo = ComboBox::from_id_salt(self.id_salt)
+        let mut add = Some(add);
+        let mut inner = None;
+
+        let response = self.show_dyn(ui, &mut |ui| {
+            if let Some(add) = add.take() {
+                inner = Some(add(ui));
+            }
+        });
+        InnerResponse::new(inner, response)
+    }
+
+    fn show_dyn(self, ui: &mut Ui, add: &mut dyn FnMut(&mut Ui)) -> Response {
+        let mut combo = ComboBox::from_id_salt(self.id)
             .selected_text(self.selected)
             .height(list_height(ui.ctx(), COMBO_HEIGHT))
             .wrap_mode(TextWrapMode::Truncate);
@@ -3157,8 +3407,8 @@ impl<H: AsIdSalt> Combo<H> {
 
         tie_to_caption(ui, &shown.response);
         match self.hover {
-            Some(hover) => InnerResponse::new(shown.inner, shown.response.on_hover_text(hover)),
-            None => shown,
+            Some(hover) => shown.response.on_hover_text(hover),
+            None => shown.response,
         }
     }
 }

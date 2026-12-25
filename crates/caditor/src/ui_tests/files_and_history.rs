@@ -37,10 +37,9 @@ fn offered(harness: &Harness, command: Command) -> Result<(), Cow<'static, str>>
         .last_offers
         .iter()
         .find(|offer| offer.command == command)
-        .map_or_else(
-            || Err(Cow::Borrowed("not offered")),
-            |offer| offer.availability.clone(),
-        )
+        .map_or(Err(Cow::Borrowed("not offered")), |offer| {
+            offer.availability.clone()
+        })
 }
 
 fn offer_title(harness: &Harness, command: Command) -> Option<String> {
