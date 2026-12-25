@@ -1,7 +1,7 @@
 # How constrained a sketch is
 
-Every sketch shows how much of it can still move. The pill under its name in the sketch ribbon,
-and in its row in the tree, reads one of:
+Every sketch shows how much of it can still move. The pill at the top of its settings, beside
+the view or in its row in the tree, reads one of:
 
 - **N degrees of freedom left**: that many independent ways the geometry can still move or
   change size. Add [constraints](constraints) or [dimensions](dimensions) until none are left.
@@ -16,9 +16,8 @@ and in its row in the tree, reads one of:
 - **Below the rollback bar**: the sketch comes after the rollback bar in the tree, so it is not
   solved until the bar moves past it.
 
-Beside it, counts say what else needs a look. In the sketch ribbon they are small icons with a
-number beside the sketch's name, so the ribbon keeps its height; hover one for its words. In the
-tree they are written out:
+Beside it, counts say what else needs a look. In a window too narrow for the settings panel
+the sketch bar shows them as small icons with a number; hover one for its words:
 
 - **Redundant constraints** repeat what others already say. They do no harm but are best removed:
   click the count to select them, then delete them.

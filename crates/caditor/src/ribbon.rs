@@ -5,13 +5,14 @@ use std::{
 };
 
 use egui::{
-    Frame, Galley, Id, Label, Margin, Popup, Rect, RectAlign, Response, RichText, Sense, Style,
-    TextStyle, TextWrapMode, Ui, WidgetText, pos2, vec2,
+    Frame, Galley, Id, Label, Margin, Popup, Rect, RectAlign, Response, RichText, Sense, TextStyle,
+    TextWrapMode, Ui, WidgetText, pos2, vec2,
 };
 
 use crate::{
     appearance::{self, CONTROL_HEIGHT, SPACE_L, SPACE_M, SPACE_S, SPACE_XS},
     commands::Command,
+    island,
     menu_bar::MenuEntries,
     widgets::{self, ArrowMenu},
 };
@@ -31,8 +32,12 @@ pub const MOST_LABELLED_SHARE: f32 = 0.2;
 const CAPTION_REACH: f32 = CONTROL_HEIGHT;
 const WIDTH_TOLERANCE: f32 = 0.5;
 
-pub fn bar_frame(style: &Style) -> Frame {
-    Frame::side_top_panel(style).inner_margin(BAR_MARGIN)
+pub fn bar_frame() -> Frame {
+    Frame::new().inner_margin(BAR_MARGIN)
+}
+
+pub fn island_frame(ui: &Ui) -> Frame {
+    island::frame(ui, island::Place::Top).inner_margin(BAR_MARGIN)
 }
 
 pub fn labelled_too_tall(ui: &Ui, rows: usize) -> bool {
@@ -149,8 +154,9 @@ pub fn captioned(
 ) -> (Rect, f32) {
     let galley = caption.map(|caption| caption_galley(ui, caption));
     captioned_by(ui, galley, show_caption, content, |ui, rect, galley| {
+        let middle = rect.top() + CAPTION_REACH.max(rect.height()) / 2.0;
         let label = Rect::from_min_size(
-            pos2(rect.left(), rect.center().y - galley.size().y / 2.0),
+            pos2(rect.left(), middle - galley.size().y / 2.0),
             vec2(rect.width(), galley.size().y),
         );
 

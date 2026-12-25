@@ -41,6 +41,8 @@ const DETAILS_WIDTH: f32 = 280.0;
 const WAYS_TO_DRAW: &str = "Ways to draw shapes";
 const SKETCH_ONLY: &str = "Only while a sketch is being edited";
 const NOT_HERE: &str = "Not available right now";
+const NOTHING_TO_UNDO: &str = "Nothing to undo";
+const NOTHING_TO_REDO: &str = "Nothing to redo";
 const NOT_SAVED: &str = "Save the model to start keeping its versions";
 const MODEL_SHAPING: [&[Command]; 1] = [&[
     Command::Fillet,
@@ -200,8 +202,8 @@ pub fn show(
 ) {
     let trailing_id = Id::unique("menu-bar-trailing");
     let panel = egui::Panel::top("menu-bar")
-        .frame(ribbon::bar_frame(ui.style()))
-        .show_separator_line(true)
+        .frame(ribbon::bar_frame())
+        .show_separator_line(false)
         .show(ui, |ui| {
             if let Some(drag) = window_frame::drag_region(ui, context.chrome) {
                 window_frame::drags_window(&drag, context.chrome, commands, actions);
@@ -261,6 +263,9 @@ pub fn show(
                         .into_iter()
                         .map(|index| Action::Preferences(PreferencesCommand::SelectSet(index))),
                 );
+                ui.add_space(SPACE_S);
+                history_buttons(ui, model, commands, actions);
+
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let built_in = context.chrome.built_in();
 
@@ -288,6 +293,49 @@ pub fn show(
         });
 
     window_frame::remember_bar(ui.ctx(), panel.response.rect);
+}
+
+fn history_buttons(
+    ui: &mut Ui,
+    model: &Model,
+    commands: &mut CommandFrame<'_>,
+    actions: &mut Vec<Action>,
+) {
+    let steps = [
+        (
+            Command::Undo,
+            model.undo_label(),
+            Action::Undo,
+            NOTHING_TO_UNDO,
+        ),
+        (
+            Command::Redo,
+            model.redo_label(),
+            Action::Redo,
+            NOTHING_TO_REDO,
+        ),
+    ];
+
+    for (command, step, action, idle) in steps {
+        let invoked = commands.invoke(command, &step.ok_or(idle));
+        let verb = command.title();
+        let hover = match step {
+            Some(step) => commands.with_keys(command, &format!("{verb} {step}")),
+            None => commands.with_keys(command, idle),
+        };
+
+        let clicked = ui
+            .add_enabled_ui(step.is_some(), |ui| {
+                widgets::icon_button_for(ui, icons::command(command), &hover, &verb)
+            })
+            .inner
+            .on_disabled_hover_text(&hover)
+            .clicked();
+
+        if clicked || invoked {
+            actions.push(action);
+        }
+    }
 }
 
 fn trailing(

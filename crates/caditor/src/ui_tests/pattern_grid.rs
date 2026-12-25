@@ -1,9 +1,11 @@
 use caditor_document::{FeatureId, Pattern};
 use caditor_geometry::Point3;
-use egui::{Id, Pos2};
+use egui::{Id, Key, Modifiers, Pos2};
 
-use super::{CAMERA_SETTLE, Harness, extruded_plate, pattern_of, run_from_palette};
-use crate::selection::Axis;
+use super::{
+    CAMERA_SETTLE, Harness, extruded_plate, pattern_of, properties_panel, run_from_palette,
+};
+use crate::{editing::EditingCommand, model::Action, selection::Axis};
 
 const SPACING: f64 = 48.0;
 const PLATE_CENTRE: Point3 = Point3::new(20.0, 20.0, 5.0);
@@ -291,4 +293,36 @@ fn a_pattern_over_the_limit_draws_a_warning_in_place_of_its_instances_grid() {
 
     assert!(!harness.shows_containing("Lower the counts to choose which copies to leave out"));
     assert!(has_box(&mut harness, [2, 2]));
+}
+
+fn overflowing(harness: &Harness) -> Vec<String> {
+    let panel = properties_panel(harness).expect("the settings panel is open");
+    harness
+        .texts
+        .iter()
+        .filter(|(_, rect)| panel.contains(rect.left_center()) && rect.right() > panel.right())
+        .map(|(text, _)| text.clone())
+        .collect()
+}
+
+#[test]
+fn the_settings_panel_keeps_every_control_inside_its_edge() {
+    let mut harness = Harness::new();
+
+    let grid = open_grid(&mut harness, (false, false));
+
+    harness.type_into_field(Id::unique(("pattern-field", "count", grid.pattern)), "11");
+    harness.settle();
+
+    assert!(has_box(&mut harness, [10, 0]));
+    assert_eq!(overflowing(&harness), Vec::<String>::new());
+
+    harness.perform(Action::Editing(EditingCommand::OpenSolid(grid.plate)));
+    harness.settle();
+    harness.key(Key::I, Modifiers::NONE);
+    harness.frame();
+    harness.frame();
+
+    assert!(harness.shows(crate::solid_panel::CLEAR_REGIONS));
+    assert_eq!(overflowing(&harness), Vec::<String>::new());
 }

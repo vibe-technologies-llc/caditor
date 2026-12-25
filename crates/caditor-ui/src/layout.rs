@@ -1,22 +1,29 @@
 use egui::{Id, PanelState, Rangef, Rect, Ui, UiBuilder};
 
+use crate::island;
+
 const SHARED_RIGHT_WIDTH: &str = "right-panel-width";
 const SEEN_RIGHT_WIDTH: &str = "right-panel-seen-width";
 const CONTENTS: &str = "panel-contents";
 const CONTROLS_ROW_KEY: &str = "title-bar-controls-row";
-pub const DEFAULT_SIDE_WIDTH: f32 = 330.0;
-pub const MIN_SIDE_WIDTH: f32 = 270.0;
+pub const DEFAULT_SIDE_WIDTH: f32 = 330.0 + island::GUTTER;
+pub const MIN_SIDE_WIDTH: f32 = 270.0 + island::GUTTER;
 pub const SIDE_WIDTH_STEP: f32 = 24.0;
 pub const MAX_SIDE_WIDTH: f32 = 1_600.0;
 const MAX_PANELS_SHARE: f32 = 0.6;
-const RIGHT_WIDTH: f32 = 320.0;
+const RIGHT_WIDTH: f32 = 320.0 + island::GUTTER;
 pub const MIN_RIGHT_WIDTH: f32 = 240.0;
+const LEAST_PROPERTIES_ROOM: f32 = 300.0;
 const CAPPED_SLACK: f32 = 1.0;
 const RESIZED_BY: f32 = 0.5;
 
 pub fn panel_room(window: f32, open_panels: usize) -> f32 {
     let open = open_panels.max(1) as f32;
-    (window * MAX_PANELS_SHARE / open).max(0.0)
+    ((window - 2.0 * island::GUTTER) * MAX_PANELS_SHARE / open).max(0.0)
+}
+
+pub fn holds_properties(window: f32) -> bool {
+    panel_room(window, 2) >= LEAST_PROPERTIES_ROOM
 }
 
 pub fn panel_widths(room: f32, least: f32) -> Rangef {
@@ -52,6 +59,8 @@ impl RightPanel {
             .resizable(true)
             .default_size(shared_right_width(&ctx).unwrap_or(RIGHT_WIDTH))
             .size_range(widths)
+            .show_separator_line(false)
+            .frame(island::frame(ui, island::Place::Right))
             .show(ui, |ui| within_width_dyn(ui, add));
     }
 }

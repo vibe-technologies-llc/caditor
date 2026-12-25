@@ -17,8 +17,8 @@ use tempfile::TempDir;
 
 use super::{
     CAMERA_SETTLE, Harness, Painted, Wheel, add_block, add_peg, combine_nearly_touching_blocks,
-    dimension_labels::crowded_round_the_radius_label, edit_free_sketch, entity_pickables,
-    extruded_plate, run_from_palette, top_edge_along_x,
+    dimension_labels::crowded_round_the_radius_label, edit_free_sketch, entities_of_kind,
+    entity_pickables, extruded_plate, run_from_palette, top_edge_along_x,
 };
 use crate::{
     app::Workspace,
@@ -693,7 +693,42 @@ fn screenshots() {
             model.edit(sketch);
             shoot(&mut model, &gpu, &out, "sketch", look);
 
-            for group in ["Draw", "Modify", "Constrain"] {
+            let lines = entities_of_kind(model.sketch(sketch), "Line");
+            let dimension = model
+                .sketch(sketch)
+                .constraints()
+                .find(|(_, constraint)| constraint.dimension().is_some())
+                .map(|(constraint, _)| Pickable::SketchConstraint {
+                    feature: sketch,
+                    constraint,
+                });
+
+            for (picked, scene) in [
+                (
+                    entity_pickables(sketch, lines.get(..1).unwrap_or_default()),
+                    "sketch-one-line",
+                ),
+                (
+                    entity_pickables(sketch, lines.get(..2).unwrap_or_default()),
+                    "sketch-two-lines",
+                ),
+                (dimension.into_iter().collect(), "sketch-one-dimension"),
+            ] {
+                model.select(picked);
+                model.frame();
+                model.frame();
+                shoot(&mut model, &gpu, &out, scene, look);
+            }
+
+            model.select([]);
+            model.workspace.panels.every_constraint_shown = true;
+            model.frame();
+            model.frame();
+            shoot(&mut model, &gpu, &out, "sketch-every-constraint", look);
+            model.workspace.panels.every_constraint_shown = false;
+            model.frame();
+
+            for group in ["Draw", "Modify", "Dimension"] {
                 model.click_button(&sketch_toolbar::group_menu_name(group));
                 model.frame();
 

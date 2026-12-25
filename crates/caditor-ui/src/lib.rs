@@ -5,6 +5,7 @@ pub mod font_fallbacks;
 pub mod fonts;
 pub mod icon_font;
 pub mod icons;
+pub mod island;
 pub mod layout;
 pub mod scene_palette;
 pub mod widgets;

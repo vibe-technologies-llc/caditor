@@ -157,62 +157,66 @@ pub fn show(
 
     let trailing_id = Id::unique("status-trailing");
     let hovers = Hovers::of(commands);
-    let frame = ribbon::bar_frame(ui.style());
+    let frame = ribbon::bar_frame();
 
-    let shown = egui::Panel::bottom("status").frame(frame).show(ui, |ui| {
-        let notice_width = notice_width(ui, model);
-        let mut trailing_wrapped = false;
-        let mut notice_wrapped = false;
+    let shown = egui::Panel::bottom("status")
+        .frame(frame)
+        .show_separator_line(false)
+        .show(ui, |ui| {
+            let notice_width = notice_width(ui, model);
+            let mut trailing_wrapped = false;
+            let mut notice_wrapped = false;
 
-        ui.horizontal(|ui| {
-            recompute_status(ui, model, panels, &hovers, actions);
-            divided(ui, |ui| {
-                files::activity(ui, model, context.files, commands, actions);
-                feature_clipboard::activity(ui, model, commands, actions);
-                outlining::activity(ui, model, commands, actions);
-                queued::note(ui, model, actions);
-                upload_note(ui, context, actions);
+            ui.horizontal(|ui| {
+                recompute_status(ui, model, panels, &hovers, actions);
+                divided(ui, |ui| {
+                    files::activity(ui, model, context.files, commands, actions);
+                    feature_clipboard::activity(ui, model, commands, actions);
+                    outlining::activity(ui, model, commands, actions);
+                    queued::note(ui, model, actions);
+                    upload_note(ui, context, actions);
+                });
+
+                let fixed = widgets::remembered_width(ui, trailing_id) + selection_icon_room(ui);
+                let available = ui.available_width();
+
+                trailing_wrapped = available < fixed + MIN_SELECTION_WIDTH;
+
+                let inline_notice = notice_width.filter(|width| {
+                    !trailing_wrapped && available >= fixed + MIN_SELECTION_WIDTH + width
+                });
+
+                notice_wrapped = notice_width.is_some() && inline_notice.is_none();
+
+                if !trailing_wrapped {
+                    let room = TrailingRoom {
+                        id: trailing_id,
+                        selection: available - fixed - inline_notice.unwrap_or(0.0),
+                        with_notice: inline_notice.is_some(),
+                    };
+
+                    trailing(ui, model, context, &room, &hovers, actions);
+                }
             });
 
-            let fixed = widgets::remembered_width(ui, trailing_id) + selection_icon_room(ui);
-            let available = ui.available_width();
+            if trailing_wrapped {
+                ui.horizontal(|ui| {
+                    let fixed =
+                        widgets::remembered_width(ui, trailing_id) + selection_icon_room(ui);
+                    let room = TrailingRoom {
+                        id: trailing_id,
+                        selection: ui.available_width() - fixed,
+                        with_notice: false,
+                    };
 
-            trailing_wrapped = available < fixed + MIN_SELECTION_WIDTH;
+                    trailing(ui, model, context, &room, &hovers, actions);
+                });
+            }
 
-            let inline_notice = notice_width.filter(|width| {
-                !trailing_wrapped && available >= fixed + MIN_SELECTION_WIDTH + width
-            });
-
-            notice_wrapped = notice_width.is_some() && inline_notice.is_none();
-
-            if !trailing_wrapped {
-                let room = TrailingRoom {
-                    id: trailing_id,
-                    selection: available - fixed - inline_notice.unwrap_or(0.0),
-                    with_notice: inline_notice.is_some(),
-                };
-
-                trailing(ui, model, context, &room, &hovers, actions);
+            if notice_wrapped {
+                ui.horizontal(|ui| notice(ui, model, (context.edited, &hovers), actions, true));
             }
         });
-
-        if trailing_wrapped {
-            ui.horizontal(|ui| {
-                let fixed = widgets::remembered_width(ui, trailing_id) + selection_icon_room(ui);
-                let room = TrailingRoom {
-                    id: trailing_id,
-                    selection: ui.available_width() - fixed,
-                    with_notice: false,
-                };
-
-                trailing(ui, model, context, &room, &hovers, actions);
-            });
-        }
-
-        if notice_wrapped {
-            ui.horizontal(|ui| notice(ui, model, (context.edited, &hovers), actions, true));
-        }
-    });
 
     widgets::remember_height(
         ui,

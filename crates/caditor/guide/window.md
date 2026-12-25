@@ -2,23 +2,24 @@
 
 ## Menus and ribbon
 
-The menu bar holds File, Edit, View, Model, Sketch and Help, with the model's name in the middle
+The menu bar holds File, Edit, View, Model, Sketch and Help, the Undo and Redo arrows, with the model's name in the middle
 and, at the right, the gear that opens Preferences and Search commands. Related commands sit
 together in submenus. Click the model's name for its details: where it is saved,
 Save, Version history and Model properties.
 
-The ribbon under it holds the most used tools in groups: History, Sketch, Solid, Modify, Pattern,
+The ribbon under it holds the most used tools in groups: Sketch, Solid, Modify, Pattern,
 Reference and Analyse. Hover a button to see what it does, its shortcut, or why it is not available
 now. Click a group's name, with the small arrow beside it, to open a menu of every command the group has,
 the ones without a button of their own included, each with its shortcut; choose one to run it as
 its button would. Escape or a click elsewhere closes the menu, and with the keyboard the arrow keys
 move through it and Enter runs the one highlighted. The Analyse group holds Measure, Check
 interference, the face analyses, the curvature comb, isocurves, the section view and the centres
-of mass, and its menu marks the ones that are open. While a sketch is edited a second ribbon holds
-the sketch tools in History, Select, Draw, Modify, Constrain and Dimension, with its own Undo and
-Redo. Its groups open menus the same way: every drawing tool and every way to draw a shape, every
-modify tool and sketch edit, every constraint, the dimension tools and constraining
-automatically, with the tool in use and the current way of each shape marked. A small arrow beside a button, a
+of mass, and its menu marks the ones that are open. While a sketch is edited the
+sketch bar takes the ribbon's place, with Select, Draw, Modify, Dimension and Solid (Extrude and
+Revolve the sketch) and Finish sketch at its right; the constraints are in the settings panel at
+the right of the view. Its groups open menus the same way: every drawing tool and every way to draw
+a shape, every modify tool and sketch edit, with the tool in use and the current way of each shape
+marked. In a window too narrow for that panel the bar holds the Constrain group as well. A small arrow beside a button, a
 target of its own, opens a menu of more tools or ways to draw; hover it to see what the menu
 holds. When the window is short for the interface size, the ribbons show their tools as icons
 alone, named on hover, so the view keeps its room, and each group's menu opens from a small arrow
@@ -41,7 +42,8 @@ system's own keys for moving the window do the rest.
 
 On the left, the model panel lists the Bodies, the Features and the Parameters. The
 [feature tree](feature-tree) shows every feature in the order it is built; opening one shows its
-settings under its row. [Parameters](parameters) are named values the model uses.
+settings in a panel at the right of the view, or under its row in a window too narrow for that
+panel. [Parameters](parameters) are named values the model uses.
 
 ## The 3D view
 

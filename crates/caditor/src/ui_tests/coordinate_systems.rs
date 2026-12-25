@@ -239,15 +239,7 @@ fn measure_reads_positions_and_offsets_in_the_chosen_coordinate_system() {
     });
     open_combo(&mut harness, crate::measure_panel::RELATIVE_TO);
 
-    let rightmost = harness
-        .texts
-        .iter()
-        .filter(|(shown, _)| shown == "Coordinate system 1")
-        .map(|(_, rect)| rect.center())
-        .max_by(|a, b| a.x.total_cmp(&b.x))
-        .expect("the coordinate system is offered");
-
-    harness.click_screen(rightmost);
+    harness.click_option("Coordinate system 1");
     harness.frame();
 
     assert_eq!(harness.workspace.measure.relative_to, Some(system));
@@ -294,7 +286,7 @@ fn a_move_in_a_coordinate_system_shifts_along_its_axes_from_the_panel_and_the_ar
     let movement = opened_move(&mut harness, top);
 
     open_combo(&mut harness, crate::move_panel::DIRECTIONS);
-    harness.click_lowest("Coordinate system 1");
+    harness.click_option("Coordinate system 1");
     harness.settle();
 
     assert_eq!(move_of(&harness, movement).frame, Some(system));
@@ -382,7 +374,7 @@ fn a_coordinate_system_origin_is_a_point_and_a_scale_centre_can_be_measured_in_i
         .expect("the scale is open");
 
     open_combo(&mut harness, crate::scale_panel::CENTRE_IN);
-    harness.click_lowest("Coordinate system 1");
+    harness.click_option("Coordinate system 1");
     harness.settle();
 
     let framed = harness

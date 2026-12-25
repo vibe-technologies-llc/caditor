@@ -14,7 +14,7 @@ use crate::{
     commands::Command,
     editing::SketchEditing,
     files::Files,
-    icons, logo,
+    icons, island, logo,
     model::{Model, display_name},
     onboarding::{folder_name, sample_icon},
     samples::Sample,
@@ -219,7 +219,7 @@ pub fn show(ctx: &egui::Context, area: Rect, view: &HomeView<'_>) -> Vec<Choice>
         .show(ctx, |ui| {
             ui.set_clip_rect(area);
             ui.allocate_rect(area, Sense::hover());
-            ui.painter().rect_filled(area, 0.0, tokens.panel);
+            ui.painter().rect_filled(area, island::RADIUS, tokens.panel);
             ui.interact(
                 area,
                 Id::unique("home page backdrop"),

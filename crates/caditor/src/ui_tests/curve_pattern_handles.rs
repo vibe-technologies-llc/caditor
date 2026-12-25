@@ -55,7 +55,7 @@ fn foot_of(harness: &Harness, measured: Measured) -> Point3 {
 
 #[test]
 fn a_curve_pattern_spread_over_its_curve_has_a_count_arrow_on_its_second_copy() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let pattern = open_curve_pattern(&mut harness, 60.0);
     let foot = foot_of(&harness, Measured::CurveCount);

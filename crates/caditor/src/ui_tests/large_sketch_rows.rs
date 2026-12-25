@@ -117,20 +117,20 @@ fn constraint_rows_far_out_of_view_are_not_laid_out() {
     harness.frame();
     harness.frame();
 
-    let delete_buttons = harness
+    let row_menus = harness
         .accessible
         .iter()
         .filter(|(_, node)| {
             node.role() == Role::Button
                 && node
                     .label()
-                    .is_some_and(|label| label.starts_with("Delete constraint "))
+                    .is_some_and(|label| label.starts_with("More actions for "))
         })
         .count();
 
     assert!(harness.shows(crate::feature_tree::CONSTRAINTS_TITLE));
-    assert!(delete_buttons > 0);
-    assert!(delete_buttons < 100, "{delete_buttons}");
+    assert!(row_menus > 0);
+    assert!(row_menus < 100, "{row_menus}");
 }
 
 #[test]
@@ -164,14 +164,14 @@ fn redundant_constraint_rows_far_out_of_view_are_not_laid_out_once_measured() {
     harness.frame();
     harness.frame();
 
-    let delete_buttons = harness
+    let row_menus = harness
         .accessible
         .iter()
         .filter(|(_, node)| {
             node.role() == Role::Button
                 && node
                     .label()
-                    .is_some_and(|label| label.starts_with("Delete constraint "))
+                    .is_some_and(|label| label.starts_with("More actions for "))
         })
         .count();
 
@@ -179,8 +179,8 @@ fn redundant_constraint_rows_far_out_of_view_are_not_laid_out_once_measured() {
         .map(|solution| solution.redundancies().len());
 
     assert_eq!(redundant, Some(200));
-    assert!(delete_buttons > 0);
-    assert!(delete_buttons < 100, "{delete_buttons}");
+    assert!(row_menus > 0);
+    assert!(row_menus < 100, "{row_menus}");
 }
 
 #[test]

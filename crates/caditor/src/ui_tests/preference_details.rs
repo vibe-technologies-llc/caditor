@@ -94,7 +94,7 @@ fn place_cube(harness: &mut Harness, placement: CubePlacement) {
 #[test]
 fn the_view_cube_takes_any_size_and_corner_with_the_overlays_clear_of_it_and_is_remembered() {
     let dir = TempDir::new().unwrap();
-    let mut harness = Harness::with_directories(Some(dir.path()));
+    let mut harness = Harness::roomy_with_directories(Some(dir.path()));
 
     harness.draw_on_new_sketch();
     harness.use_tool(Key::R);

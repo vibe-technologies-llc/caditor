@@ -905,5 +905,5 @@ fn icon_buttons_are_named_and_captions_label_their_fields_for_screen_readers() {
     harness.read_screen();
     assert_readable(&harness, "An edited sketch");
 
-    assert!(harness.accessible_named(Role::Button, "Horizontal"));
+    assert!(harness.accessible_named(Role::Button, "Constrain automatically"));
 }

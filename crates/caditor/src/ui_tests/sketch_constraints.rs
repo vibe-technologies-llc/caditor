@@ -11,7 +11,13 @@ use super::{
     edit_free_sketch, entities_of_kind, entity_pickables, line_ends, only_constraint,
 };
 use crate::{
-    annotations, canvas, editing::EditingCommand, model::Action, panels::Focus, selection::Pickable,
+    annotations, canvas,
+    constraint_names::{LineEnds, measured},
+    constraint_palette,
+    editing::EditingCommand,
+    model::Action,
+    panels::Focus,
+    selection::Pickable,
 };
 
 #[test]
@@ -19,13 +25,17 @@ fn clicking_a_constraint_in_the_tree_edits_its_sketch_and_selects_it() {
     let mut harness = Harness::new();
 
     let base = harness.document().features().next().unwrap().id();
-    let (constraint, _) = harness
+    let (constraint, definition) = harness
         .sketch(base)
         .constraints()
         .find(|(_, constraint)| constraint.dimension().is_some())
         .unwrap();
 
-    let description = harness.sketch(base).describe_constraint(constraint);
+    let mut ends = LineEnds::default();
+
+    ends.refresh(base, 0, harness.sketch(base));
+
+    let subject = measured(harness.sketch(base), &ends, definition);
 
     harness.edit(base);
     harness.perform(Action::Editing(EditingCommand::Finish));
@@ -37,7 +47,7 @@ fn clicking_a_constraint_in_the_tree_edits_its_sketch_and_selects_it() {
     harness.click_button(&format!("Show details of {name}"));
     harness.settle();
 
-    harness.click_leftmost(&description);
+    harness.click_leftmost(&subject);
     harness.settle();
 
     assert_eq!(finished, None);
@@ -566,6 +576,7 @@ fn a_constraint_button_explains_what_to_select_when_it_cannot_apply() {
         entity: start,
     }]);
 
+    harness.click(constraint_palette::SHOW_ALL);
     harness.click_button("Parallel");
 
     assert_eq!(harness.sketch(feature).constraints().len(), 0);

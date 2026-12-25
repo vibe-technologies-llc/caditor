@@ -422,7 +422,7 @@ fn a_point_placed_at_the_centre_of_an_outline_with_an_arc_side_is_held_at_the_mi
 
 #[test]
 fn a_point_level_with_the_centre_of_an_outline_with_an_arc_side_follows_it() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
     let mut sketch = Sketch::new(Plane::XY);
 
     let (corners, pieces) = bulging_triangle(&mut sketch);
@@ -470,7 +470,7 @@ fn a_point_level_with_the_centre_of_an_outline_with_an_arc_side_follows_it() {
 
 #[test]
 fn a_point_level_with_the_top_of_a_circle_follows_the_circle() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::wide();
     let mut sketch = Sketch::new(Plane::XY);
 
     let circle = sketch.add_circle(Point2::new(30.0, 20.0), 10.0);

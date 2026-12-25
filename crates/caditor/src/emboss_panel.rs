@@ -275,7 +275,7 @@ fn regions_row(ui: &mut Ui, row: &FacesRow<'_>, actions: &mut Vec<Action>) {
             None => {}
         }
 
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if !all {
                 let chosen = format!("{} chosen", count(chosen_count, "region", "regions"));
 

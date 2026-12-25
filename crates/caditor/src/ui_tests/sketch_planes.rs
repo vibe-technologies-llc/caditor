@@ -19,6 +19,7 @@ use crate::{
     feature_tree::FOLLOWS_DELETED,
     model::Action,
     selection::{Pickable, PrincipalPlane},
+    sketch_toolbar,
 };
 
 #[test]
@@ -74,13 +75,13 @@ fn a_new_sketch_on_the_selected_plane_is_edited_until_finished() {
 
     harness.settle();
 
-    assert!(harness.shows("Editing Sketch 1"));
+    assert!(harness.shows(sketch_toolbar::FINISH_LABEL));
     assert!(harness.shows("Fully constrained"));
 
     harness.click("Finish sketch");
 
     assert_eq!(harness.editing(), None);
-    assert!(!harness.shows("Editing Sketch 1"));
+    assert!(!harness.shows(sketch_toolbar::FINISH_LABEL));
     assert_eq!(harness.document().features().len(), 2);
     assert!(harness.shows("Removed the empty Sketch 1; Redo brings it back."));
 

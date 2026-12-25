@@ -26,6 +26,8 @@ paths:
   - "crates/caditor/src/tracking.rs"
   - "crates/caditor/src/sketch_tools.rs"
   - "crates/caditor/src/sketch_toolbar.rs"
+  - "crates/caditor/src/constraint_names.rs"
+  - "crates/caditor/src/constraint_palette.rs"
   - "crates/caditor/src/sketch_status.rs"
   - "crates/caditor/src/display.rs"
   - "crates/caditor/src/annotations.rs"
@@ -432,7 +434,7 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
   group's menu and Sketch › Ways to draw shapes. Line's ways have no arrow beside its button
   (`sketch_toolbar::WAYS_OFF_RIBBON`; `request_invoked_way` still takes their commands): one there
   wraps the Modify group off the sketch bar's first row at the usual size
-  (`interface_fit::the_sketch_bar_wraps_into_arrowed_rows_at_the_usual_size_and_names_every_button`).
+  (`interface_fit::the_sketch_bar_is_one_captioned_row_at_the_usual_size_and_names_every_button`).
   The canvas names the next way with the key (`ShapeMode::hint`) for every shape but Line, so
   Line's four key hints stay whole without a More keys chip (`a_short_list_of_keys_shows_whole_without_a_chip`);
   its prompt says which way it is drawing, and its button's hover names the next way.
@@ -793,8 +795,9 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
 - Sketch chamfer (`Tool::Chamfer`) is the same tool cutting the corner (`filleting::CornerCut`): the
   pointer sets one distance for both sides (`distance_through`) and the field "Chamfer" reads `5`
   (both curves), `5, 3` (a distance on each, in the corner's curve order) or `5 < 45` (a distance on
-  the first curve and the cut's angle from it) as a `ChamferSize` (`sketch.md`). Its compact button
-  sits beside Sketch fillet's in the Modify group.
+  the first curve and the cut's angle from it) as a `ChamferSize` (`sketch.md`). It is in
+  Sketch fillet's arrow menu beside the settings panel (`sketch_toolbar::CORNER_TOOLS`), and a compact
+  button beside it in a narrower window.
 - Tools without a button (`sketch_toolbar::OFF_RIBBON`) sit in the arrow menu beside a partner's
   compact button (`sketch_toolbar::Partners`, `widgets::arrow_button`): Offset with
   Tangent circle and Blend curve (`CURVE_FROM_GEOMETRY_TOOLS`), Mirror with both patterns
@@ -1090,8 +1093,9 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
 ## Constraint tools
 
 - `sketch_tools.rs` turns the selection into candidates checked by `Sketch::check_constraint`;
-  `sketch_toolbar.rs` offers them as buttons and commands, disabled with what to select
-  (`app-look.md`). Candidates are kept in `PanelState::constraint_offers` and recomputed only when the
+  `constraint_palette.rs` offers those that fit in the settings panel's card, and
+  `sketch_toolbar.rs` all of them as commands and, in a window too narrow for the panel, as buttons
+  disabled with what to select (`app-look.md`). Candidates are kept in `PanelState::constraint_offers` and recomputed only when the
   selection, revision, evaluation, displayed sketches or units change
   (`sketch_toolbar::ConstraintOffers`).
 - Curvature (`ConstraintTool::Curvature`) takes a spline and the line, arc or spline at one of its
@@ -1254,8 +1258,8 @@ the sketch ribbon's group menus (`app-look.md`) and, for off-ribbon tools, a par
 ## Status pills
 
 - `sketch_status::show` (the sketch's card in the tree) draws the status pill and, in words, a pill
-  each for redundant constraints, open ends and points beyond their curves. The sketch bar's header
-  keeps one height whatever the status: the title on its first line with the counts at the right end
+  each for redundant constraints, open ends and points beyond their curves, at the top of the settings
+  panel too. The sketch bar's header, drawn only in a window too narrow for that panel, keeps one height whatever the status: the title on its first line with the counts at the right end
   as `widgets::count_pill`s (an icon per kind, `icons::REDUNDANT`, `OPEN_ENDS`, `BEYOND`, and the
   number; words in the hover and accessible name; `sketch_status::counts_from_the_right`), the title
   truncating to leave room, and the status pill alone on the second line, the header at least as wide

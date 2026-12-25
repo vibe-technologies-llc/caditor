@@ -7,7 +7,7 @@ use super::{DRAWN, Harness, edit_free_sketch, line_ends, run_from_palette};
 use crate::{model::Action, selection::Pickable, sketch_toolbar, typed_point};
 
 #[test]
-fn the_sketch_bar_selects_everything_and_moves_it_to_a_typed_point() {
+fn the_sketch_bar_s_menus_select_everything_and_move_it_to_a_typed_point() {
     let mut harness = Harness::new();
     let mut sketch = Sketch::new(Plane::XY);
 
@@ -19,19 +19,14 @@ fn the_sketch_bar_selects_everything_and_moves_it_to_a_typed_point() {
         entity: line,
     };
 
-    harness.hover_button(sketch_toolbar::MOVE_LABEL);
-
-    assert!(harness.shows(
-        "Move, rotate or scale the selected geometry with handles, or type a position or offset. \
-         Select sketch geometry to move it (M)"
-    ));
-
-    harness.click_button(sketch_toolbar::SELECT_ALL_LABEL);
+    harness.click_button(&sketch_toolbar::group_menu_name("Select"));
+    harness.click_option("Select all sketch geometry");
     harness.frame();
 
     assert!(harness.workspace.viewport.selection().contains(pickable));
 
-    harness.click_button(sketch_toolbar::MOVE_LABEL);
+    harness.click_button(&sketch_toolbar::group_menu_name("Modify"));
+    harness.click_option("Move selected sketch geometry");
     harness.frame();
 
     assert!(harness.shows(typed_point::MOVE_LABEL));

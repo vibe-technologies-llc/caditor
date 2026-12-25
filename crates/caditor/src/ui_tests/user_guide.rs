@@ -19,7 +19,7 @@ fn click_link(harness: &mut Harness, text: &str) {
 
 #[test]
 fn f1_opens_the_page_of_the_tool_in_use_and_its_links_and_back_lead_on() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     harness.draw_on_new_sketch();
     harness.use_tool(Key::L);

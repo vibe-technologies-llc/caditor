@@ -48,7 +48,7 @@ fn sweep_has_a_button_in_the_solid_group_and_a_row_in_the_model_menu() {
 }
 
 #[test]
-fn the_sketch_bar_undoes_and_redoes_the_last_change() {
+fn the_title_bar_undoes_and_redoes_the_last_change_of_a_sketch() {
     let mut harness = Harness::new();
 
     let feature = harness.draw_on_new_sketch();
@@ -58,20 +58,15 @@ fn the_sketch_bar_undoes_and_redoes_the_last_change() {
     harness.settle();
 
     let points = |harness: &Harness| entities_of_kind(harness.sketch(feature), "Point").len();
-    let bar = sketch_bar(&harness);
 
     assert_eq!(points(&harness), 1);
 
-    let undo = button_in(&mut harness, bar, "Undo");
-
-    harness.click_screen(undo.center());
+    harness.click_button("Undo");
     harness.settle();
 
     assert_eq!(points(&harness), 0);
 
-    let redo = button_in(&mut harness, bar, "Redo");
-
-    harness.click_screen(redo.center());
+    harness.click_button("Redo");
     harness.settle();
 
     assert_eq!(points(&harness), 1);
@@ -79,7 +74,7 @@ fn the_sketch_bar_undoes_and_redoes_the_last_change() {
 }
 
 #[test]
-fn sketch_chamfer_has_its_own_button_beside_sketch_fillet() {
+fn sketch_chamfer_is_chosen_from_the_arrow_beside_sketch_fillet() {
     let mut harness = Harness::new();
 
     harness.draw_on_new_sketch();
@@ -87,12 +82,15 @@ fn sketch_chamfer_has_its_own_button_beside_sketch_fillet() {
     let bar = sketch_bar(&harness);
 
     let fillet = button_in(&mut harness, bar, Tool::Fillet.label());
-    let chamfer = button_in(&mut harness, bar, Tool::Chamfer.label());
+    let ways = button_in(&mut harness, bar, sketch_toolbar::CORNER_TOOLS.name);
 
-    assert!((fillet.top() - chamfer.top()).abs() < 0.5);
-    assert!(chamfer.left() >= fillet.right());
+    assert!((fillet.center().y - ways.center().y).abs() < 1.0);
+    assert!(ways.left() >= fillet.right());
 
-    harness.click_screen(chamfer.center());
+    harness.click_screen(ways.center());
+    harness.frame();
+    harness.frame();
+    harness.click(Tool::Chamfer.label());
     harness.frame();
 
     assert_eq!(harness.tool(), Some(Tool::Chamfer));
@@ -129,8 +127,7 @@ fn ribbon(harness: &Harness) -> Rect {
         .outer_rect
 }
 
-const RIBBON_GROUPS: [(&str, &[&str]); 7] = [
-    ("History", &["Undo", "Redo"]),
+const RIBBON_GROUPS: [(&str, &[&str]); 6] = [
     ("Sketch", &[toolbar::NEW_SKETCH_LABEL]),
     ("Solid", &["Extrude", "Revolve", sweep_tools::TITLE, "Hole"]),
     (
@@ -192,9 +189,8 @@ fn every_ribbon_group_is_captioned_under_its_buttons() {
         );
     }
 
-    harness.hover("Undo");
+    harness.hover_button("Undo");
 
-    assert_eq!(harness.count_shown("Undo"), 2);
     assert!(harness.shows("Nothing to undo (Ctrl+Z)"));
 }
 

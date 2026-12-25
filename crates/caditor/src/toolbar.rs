@@ -3,7 +3,7 @@ use std::{convert::Infallible, fmt::Display};
 use caditor_document::{
     BlendKind, Datum, Document, HelixKind, PrimitiveKind, RegionChoice, describe_axis,
 };
-use egui::{Id, Response, Ui, Vec2};
+use egui::{Id, Ui, Vec2};
 
 use crate::{
     analysis::{AnalysisCommand, Kind},
@@ -57,7 +57,7 @@ const INTERFERENCE_HOVER: &str = "Find where bodies overlap or touch, with the v
 const CLICK_AFTER_FIXING: &str = ", then click here.";
 const RIBBON: &str = "main-ribbon";
 const COMPACT_RIBBON: &str = "main-ribbon-compact";
-const COMPACT_KEY: &str = "main-ribbon-is-compact";
+const SIZE_KEY: &str = "main-ribbon-size";
 pub const SWEEP_HOVER: &str =
     "Carry the closed regions of a sketch along a path of sketch curves or body edges";
 
@@ -85,9 +85,27 @@ pub struct ToolbarContext<'a> {
     pub toggles: ToggleStates,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Size {
+    #[default]
+    Named,
+    Compact,
+    OffersOnly,
+}
+
+impl Size {
+    fn of(ui: &Ui) -> Self {
+        ui.data(|data| data.get_temp(Id::unique(SIZE_KEY)))
+            .unwrap_or_default()
+    }
+
+    fn keep(self, ui: &Ui) {
+        ui.data_mut(|data| data.insert_temp(Id::unique(SIZE_KEY), self));
+    }
+}
+
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 enum Group {
-    History,
     Sketch,
     Solid,
     Modify,
@@ -97,8 +115,7 @@ enum Group {
 }
 
 impl Group {
-    const ALL: [Self; 7] = [
-        Self::History,
+    const ALL: [Self; 6] = [
         Self::Sketch,
         Self::Solid,
         Self::Modify,
@@ -109,7 +126,6 @@ impl Group {
 
     fn caption(self) -> &'static str {
         match self {
-            Self::History => "History",
             Self::Sketch => "Sketch",
             Self::Solid => "Solid",
             Self::Modify => "Modify",
@@ -132,12 +148,6 @@ impl Group {
 
     fn sections(self) -> &'static [&'static [Command]] {
         match self {
-            Self::History => &[&[
-                Command::Undo,
-                Command::Redo,
-                Command::RepeatLast,
-                Command::UndoHistory,
-            ]],
             Self::Sketch => &[&[
                 Command::NewSketch,
                 Command::EditSketch,
@@ -238,84 +248,98 @@ pub fn show(
     commands: &mut CommandFrame<'_>,
     actions: &mut Vec<Action>,
 ) -> Vec<Command> {
-    let frame = ribbon::bar_frame(ui.style());
+    if context.editing.active().is_some() {
+        Size::OffersOnly.keep(ui);
+
+        for group in Group::ALL {
+            group_buttons(ui, group, model, context, commands, actions);
+        }
+
+        return Vec::new();
+    }
+
+    let frame = ribbon::island_frame(ui);
     let keymap = commands.keymap();
     let mut chosen = Vec::new();
 
-    egui::Panel::top("toolbar").frame(frame).show(ui, |ui| {
-        ui.spacing_mut().item_spacing = Vec2::splat(ribbon::TOOL_GAP);
+    egui::Panel::top("toolbar")
+        .frame(frame)
+        .show_separator_line(false)
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing = Vec2::splat(ribbon::TOOL_GAP);
 
-        let full = ui.available_width();
-        let widths = ribbon::remembered_widths(ui, RIBBON, &Group::ALL);
+            let full = ui.available_width();
+            let widths = ribbon::remembered_widths(ui, RIBBON, &Group::ALL);
 
-        let single = ribbon::rows(&widths, full, full);
-        let labelled = if single.len() == 1 {
-            single
-        } else {
-            ribbon::rows(&ribbon::with_arrows(&widths, |_| true), full, full)
-        };
-        let compact = ribbon::labelled_too_tall(ui, labelled.len());
+            let single = ribbon::rows(&widths, full, full);
+            let labelled = if single.len() == 1 {
+                single
+            } else {
+                ribbon::rows(&ribbon::with_arrows(&widths, |_| true), full, full)
+            };
+            let compact = ribbon::labelled_too_tall(ui, labelled.len());
 
-        let (ribbon_name, rows) = if compact {
-            let widths = ribbon::remembered_widths(ui, COMPACT_RIBBON, &Group::ALL);
-            (
-                COMPACT_RIBBON,
-                ribbon::rows(&ribbon::with_arrows(&widths, |_| true), full, full),
-            )
-        } else {
-            (RIBBON, labelled)
-        };
+            let (ribbon_name, rows) = if compact {
+                let widths = ribbon::remembered_widths(ui, COMPACT_RIBBON, &Group::ALL);
+                (
+                    COMPACT_RIBBON,
+                    ribbon::rows(&ribbon::with_arrows(&widths, |_| true), full, full),
+                )
+            } else {
+                (RIBBON, labelled)
+            };
 
-        ui.data_mut(|data| data.insert_temp(Id::unique(COMPACT_KEY), compact));
+            if compact { Size::Compact } else { Size::Named }.keep(ui);
 
-        let captions = !compact && rows.len() == 1;
+            let captions = !compact && rows.len() == 1;
 
-        for (index, row) in rows.into_iter().enumerate() {
-            if index > 0 {
-                ui.add_space(ribbon::ROW_GAP);
-            }
+            for (index, row) in rows.into_iter().enumerate() {
+                if index > 0 {
+                    ui.add_space(ribbon::ROW_GAP);
+                }
 
-            ui.horizontal_top(|ui| {
-                ribbon::row(ui, ribbon_name, &row, |ui, group| {
-                    let title = (!compact).then(|| ribbon::caption_galley(ui, group.caption()));
-                    let name = group.menu_name();
-                    let contents = group.menu_contents();
+                ui.horizontal_top(|ui| {
+                    ribbon::row(ui, ribbon_name, &row, |ui, group| {
+                        let title = (!compact).then(|| ribbon::caption_galley(ui, group.caption()));
+                        let name = group.menu_name();
+                        let contents = group.menu_contents();
 
-                    let menu = GroupMenu {
-                        id: Id::unique(("ribbon-group-menu", group)),
-                        name: &name,
-                        contents: &contents,
-                    };
-                    let (shown, trigger) = ribbon::menu_group(ui, title, captions, &menu, |ui| {
-                        let tools = ui
-                            .horizontal_top(|ui| {
-                                group_buttons(ui, group, model, context, commands, actions);
-                            })
-                            .response
-                            .rect;
-                        tools.width()
+                        let menu = GroupMenu {
+                            id: Id::unique(("ribbon-group-menu", group)),
+                            name: &name,
+                            contents: &contents,
+                        };
+                        let (shown, trigger) =
+                            ribbon::menu_group(ui, title, captions, &menu, |ui| {
+                                let tools = ui
+                                    .horizontal_top(|ui| {
+                                        group_buttons(ui, group, model, context, commands, actions);
+                                    })
+                                    .response
+                                    .rect;
+                                tools.width()
+                            });
+
+                        if let Some(trigger) = trigger {
+                            let entries =
+                                MenuEntries::new(context.last_offers, context.toggles, keymap);
+
+                            chosen.extend(ribbon::group_menu(&trigger, entries, |ui, entries| {
+                                ribbon::menu_sections(
+                                    ui,
+                                    entries,
+                                    group.sections(),
+                                    |ui, entries, command| {
+                                        group_entry(ui, entries, command, model, context);
+                                    },
+                                );
+                            }));
+                        }
+                        shown
                     });
-
-                    if let Some(trigger) = trigger {
-                        let entries =
-                            MenuEntries::new(context.last_offers, context.toggles, keymap);
-
-                        chosen.extend(ribbon::group_menu(&trigger, entries, |ui, entries| {
-                            ribbon::menu_sections(
-                                ui,
-                                entries,
-                                group.sections(),
-                                |ui, entries, command| {
-                                    group_entry(ui, entries, command, model, context);
-                                },
-                            );
-                        }));
-                    }
-                    shown
                 });
-            });
-        }
-    });
+            }
+        });
     chosen
 }
 
@@ -356,7 +380,6 @@ fn group_buttons(
     actions: &mut Vec<Action>,
 ) {
     match group {
-        Group::History => history_buttons(ui, model, commands, actions),
         Group::Sketch => sketch_buttons(ui, model, context, commands, actions),
 
         Group::Solid => {
@@ -405,10 +428,20 @@ fn group_buttons(
 
 fn tool_button<'a>(ui: &Ui, glyph: &'a str, label: &'a str) -> ToolButton<'a> {
     let button = ToolButton::new(glyph, label);
-    let compact = ui
-        .data(|data| data.get_temp::<bool>(Id::unique(COMPACT_KEY)))
-        .unwrap_or(false);
-    if compact { button.compact() } else { button }
+    match Size::of(ui) {
+        Size::Compact => button.compact(),
+        Size::Named | Size::OffersOnly => button,
+    }
+}
+
+fn pressed<E: Display>(
+    ui: &mut Ui,
+    button: ToolButton<'_>,
+    label: &str,
+    help: &Result<String, E>,
+) -> bool {
+    Size::of(ui) != Size::OffersOnly
+        && ribbon::explained(ui.add_enabled(help.is_ok(), button), label, help).clicked()
 }
 
 fn measure_button(ui: &mut Ui, measuring: bool, commands: &mut CommandFrame<'_>) {
@@ -416,7 +449,7 @@ fn measure_button(ui: &mut Ui, measuring: bool, commands: &mut CommandFrame<'_>)
         tool_button(ui, icons::command(Command::Measure), MEASURE_LABEL).selected(measuring);
     let help = Ok::<_, Infallible>(commands.with_keys(Command::Measure, MEASURE_HOVER));
 
-    if ribbon::explained(ui.add(button), MEASURE_LABEL, &help).clicked() {
+    if pressed(ui, button, MEASURE_LABEL, &help) {
         commands.trigger(Command::Measure);
     }
 }
@@ -430,7 +463,7 @@ fn interference_button(ui: &mut Ui, checking: bool, commands: &mut CommandFrame<
     .selected(checking);
     let help = Ok::<_, Infallible>(commands.with_keys(Command::Interference, INTERFERENCE_HOVER));
 
-    if ribbon::explained(ui.add(button), INTERFERENCE_LABEL, &help).clicked() {
+    if pressed(ui, button, INTERFERENCE_LABEL, &help) {
         commands.trigger(Command::Interference);
     }
 }
@@ -441,27 +474,27 @@ fn tool<R: Display>(
     command: Command,
     label: &str,
     help: &Result<String, Blocked<R>>,
-) -> Response {
+) -> bool {
     let button = tool_button(ui, icons::command(command), label);
     match help {
         Err(blocked) if commands.awaits(command) => {
             let queued = Ok::<_, Infallible>(queued_help(&blocked.to_string()));
-            let response = ribbon::explained(ui.add(button), label, &queued);
+            let clicked = pressed(ui, button, label, &queued);
 
-            if response.clicked() {
+            if clicked {
                 commands.queue(command);
             }
-            response
+            clicked
         }
 
         Err(blocked) => {
             let reason = blocked.to_string();
             let refused =
                 Err::<String, _>(commands.with_keys(command, reason.trim_end_matches('.')));
-            ribbon::explained(ui.add_enabled(false, button), label, &refused)
+            pressed(ui, button, label, &refused)
         }
 
-        Ok(_) => ribbon::explained(ui.add(button), label, help),
+        Ok(_) => pressed(ui, button, label, help),
     }
 }
 
@@ -488,7 +521,7 @@ fn sketch_buttons(
             "{CHOOSE_PLANE_PROMPT}, or click here to stop choosing (Esc)"
         ));
 
-        let stopped = ribbon::explained(ui.add(button), NEW_SKETCH_LABEL, &help).clicked();
+        let stopped = pressed(ui, button, NEW_SKETCH_LABEL, &help);
 
         if commands.take(Command::NewSketch) || stopped {
             actions.push(Action::Editing(EditingCommand::CancelNewSketch));
@@ -534,9 +567,9 @@ fn sketch_buttons(
         Err(reason) => Err(Blocked::Refused(reason)),
     };
     let invoked = commands.invoke(Command::NewSketch, &target);
-    let response = tool(ui, commands, Command::NewSketch, NEW_SKETCH_LABEL, &help);
+    let clicked = tool(ui, commands, Command::NewSketch, NEW_SKETCH_LABEL, &help);
 
-    if (response.clicked() || invoked) && target.is_ok() {
+    if (clicked || invoked) && target.is_ok() {
         if matches!(target, Ok(SketchTarget::CurvedFace)) {
             actions.push(Action::Inform(Notice::info(
                 "Sketches need a flat face or plane; click one to start the sketch.",
@@ -573,10 +606,7 @@ fn solid_buttons(
     let lone_axis = context.selection.len() == 1 && !context.offers.model_axes.is_empty();
 
     for sweep in Sweep::ALL {
-        let command = match sweep {
-            Sweep::Extrude => Command::Extrude,
-            Sweep::Revolve => Command::Revolve,
-        };
+        let command = sweep.command();
         let may_guess = solid_tools::may_guess_sketch(sweep, context.selection, lone_axis);
         let source = solid_tools::sweep_source_with_rows(
             document,
@@ -647,9 +677,9 @@ fn solid_buttons(
 
             (None, Ok(None)) => Err(Blocked::Refused(missing.to_owned())),
         };
-        let response = tool(ui, commands, command, sweep.label(), &help);
+        let clicked = tool(ui, commands, command, sweep.label(), &help);
 
-        if !(response.clicked() || invoked) {
+        if !(clicked || invoked) {
             continue;
         }
 
@@ -667,7 +697,7 @@ fn solid_buttons(
 
         if sweep == Sweep::Extrude
             && invoked
-            && !response.clicked()
+            && !clicked
             && let Some(feature) = solid_tools::opened_solid(&created)
         {
             field::ask_focus(
@@ -703,9 +733,9 @@ fn hole_button(
             reason,
         }),
     };
-    let response = tool(ui, commands, Command::Hole, hole_tools::TITLE, &help);
+    let clicked = tool(ui, commands, Command::Hole, hole_tools::TITLE, &help);
 
-    if (response.clicked() || invoked)
+    if (clicked || invoked)
         && let Ok(source) = source
     {
         actions.extend(hole_tools::create_actions(model, source));
@@ -846,9 +876,9 @@ fn blend_buttons(
             }),
         };
 
-        let response = tool(ui, commands, command, kind.title(), &help);
+        let clicked = tool(ui, commands, command, kind.title(), &help);
 
-        if (response.clicked() || invoked)
+        if (clicked || invoked)
             && let Ok(source) = source
         {
             actions.extend(blend_tools::create_actions(
@@ -882,9 +912,9 @@ fn datum_buttons(
         )),
         Err(reason) => Err(Blocked::Sentence(*reason)),
     };
-    let response = tool(ui, commands, Command::DatumPlane, PLANE_LABEL, &help);
+    let clicked = tool(ui, commands, Command::DatumPlane, PLANE_LABEL, &help);
 
-    if (response.clicked() || invoked)
+    if (clicked || invoked)
         && let Ok(plane) = plane
     {
         actions.extend(datum_tools::create_actions(document, plane));
@@ -903,9 +933,9 @@ fn datum_buttons(
             reason,
         }),
     };
-    let response = tool(ui, commands, Command::DatumAxis, AXIS_LABEL, &help);
+    let clicked = tool(ui, commands, Command::DatumAxis, AXIS_LABEL, &help);
 
-    if (response.clicked() || invoked)
+    if (clicked || invoked)
         && let Ok(axis) = axis
     {
         actions.extend(datum_tools::create_actions(document, Datum::Axis(axis)));
@@ -926,9 +956,9 @@ fn datum_buttons(
             reason,
         }),
     };
-    let response = tool(ui, commands, Command::DatumPoint, POINT_LABEL, &help);
+    let clicked = tool(ui, commands, Command::DatumPoint, POINT_LABEL, &help);
 
-    if (response.clicked() || invoked)
+    if (clicked || invoked)
         && let Ok(point) = point
     {
         actions.extend(datum_tools::create_actions(document, point));
@@ -994,9 +1024,9 @@ fn shell_button(
             reason,
         }),
     };
-    let response = tool(ui, commands, Command::Shell, shell_tools::TITLE, &help);
+    let clicked = tool(ui, commands, Command::Shell, shell_tools::TITLE, &help);
 
-    if (response.clicked() || invoked)
+    if (clicked || invoked)
         && let Ok(source) = source
     {
         actions.extend(shell_tools::create_actions(
@@ -1024,9 +1054,9 @@ fn sweep_button(
             reason,
         }),
     };
-    let response = tool(ui, commands, Command::Sweep, sweep_tools::TITLE, &help);
+    let clicked = tool(ui, commands, Command::Sweep, sweep_tools::TITLE, &help);
 
-    if (response.clicked() || invoked)
+    if (clicked || invoked)
         && let Ok(source) = source
     {
         actions.extend(sweep_tools::create_actions(model, source));
@@ -1217,9 +1247,9 @@ fn move_button(
             reason,
         }),
     };
-    let response = tool(ui, commands, Command::Move, move_tools::TITLE, &help);
+    let clicked = tool(ui, commands, Command::Move, move_tools::TITLE, &help);
 
-    if (response.clicked() || invoked)
+    if (clicked || invoked)
         && let Ok(start) = start
     {
         actions.extend(move_tools::start_actions(model, start, false));
@@ -1265,9 +1295,9 @@ fn mirror_button(
             reason,
         }),
     };
-    let response = tool(ui, commands, Command::Mirror, mirror_tools::TITLE, &help);
+    let clicked = tool(ui, commands, Command::Mirror, mirror_tools::TITLE, &help);
 
-    if (response.clicked() || invoked)
+    if (clicked || invoked)
         && let Ok(start) = source
     {
         actions.extend(mirror_tools::start_actions(model, start));
@@ -1322,9 +1352,9 @@ fn scale_button(
             reason,
         }),
     };
-    let response = tool(ui, commands, Command::Scale, scale_tools::TITLE, &help);
+    let clicked = tool(ui, commands, Command::Scale, scale_tools::TITLE, &help);
 
-    if (response.clicked() || invoked)
+    if (clicked || invoked)
         && let Ok(body) = body
     {
         let created = scale_tools::create_actions(model, *body);
@@ -1350,7 +1380,7 @@ fn combine_button(
         let help = Ok::<_, Infallible>(combine_tools::STOP_CHOOSING_HOVER.to_owned());
         let invoked = commands.invoke(Command::Combine, &Ok::<_, &'static str>(()));
 
-        if ribbon::explained(ui.add(button), combine_tools::TITLE, &help).clicked() || invoked {
+        if pressed(ui, button, combine_tools::TITLE, &help) || invoked {
             actions.push(Action::Editing(EditingCommand::CancelCombine));
         }
 
@@ -1366,9 +1396,9 @@ fn combine_button(
             reason,
         }),
     };
-    let response = tool(ui, commands, Command::Combine, combine_tools::TITLE, &help);
+    let clicked = tool(ui, commands, Command::Combine, combine_tools::TITLE, &help);
 
-    if (response.clicked() || invoked)
+    if (clicked || invoked)
         && let Ok(start) = start
     {
         actions.extend(combine_tools::start_actions(model, start.clone()));
@@ -1427,9 +1457,9 @@ fn pattern_buttons(
             }),
         };
 
-        let response = tool(ui, commands, command, shape.title(), &help);
+        let clicked = tool(ui, commands, command, shape.title(), &help);
 
-        if (response.clicked() || invoked)
+        if (clicked || invoked)
             && let Ok(source) = source
         {
             actions.extend(pattern_tools::create_actions(model, shape, source));
@@ -1444,43 +1474,6 @@ fn pattern_buttons(
             && let Ok(source) = source
         {
             actions.extend(pattern_tools::create_actions(model, shape, source));
-        }
-    }
-}
-
-fn history_buttons(
-    ui: &mut Ui,
-    model: &Model,
-    commands: &mut CommandFrame<'_>,
-    actions: &mut Vec<Action>,
-) {
-    let buttons = [
-        (
-            model.undo_label(),
-            Command::Undo,
-            Action::Undo,
-            "Nothing to undo",
-        ),
-        (
-            model.redo_label(),
-            Command::Redo,
-            Action::Redo,
-            "Nothing to redo",
-        ),
-    ];
-
-    for (label, command, action, idle) in buttons {
-        let invoked = commands.invoke(command, &label.ok_or(idle));
-        let verb = command.title();
-        let help = match label {
-            Some(label) => Ok(commands.with_keys(command, &format!("{verb} {label}"))),
-            None => Err(Blocked::Refused(idle)),
-        };
-
-        let response = tool(ui, commands, command, &verb, &help);
-
-        if response.clicked() || invoked {
-            actions.push(action);
         }
     }
 }

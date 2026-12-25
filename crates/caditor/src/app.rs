@@ -57,6 +57,7 @@ use crate::{
     image_export::{ReadPixels, RenderedRows},
     interference::InterferenceTool,
     interference_panel::{self, InterferenceContext},
+    island::Surroundings,
     isocurve_panel,
     isocurves::IsocurveTool,
     last_values, layout,
@@ -85,6 +86,7 @@ use crate::{
         PreferencesCommand, PreferencesTab, PreferencesView, Restored, StartingToggles, Startup,
         TitleBar, TooltipDelay, Transitions,
     },
+    properties_panel,
     queued::{self, Rerun},
     reference_picking::{self, Slot},
     repeating::{Repeat, Repetition},
@@ -920,6 +922,8 @@ pub fn show(
         bodies: &bodies_to_export,
     };
 
+    let surroundings = Surroundings::begin(ui);
+
     menu_bar::show(ui, model, &menu, &mut commands, actions);
 
     let toolbar = ToolbarContext {
@@ -1110,6 +1114,7 @@ pub fn show(
     reference_picking::publish(ui.ctx(), editing.picking());
 
     let open_panels = 1
+        + usize::from(properties_panel::shown(ui.ctx(), editing).is_some())
         + usize::from(measure.open)
         + usize::from(interference.open)
         + usize::from(drawings.open)
@@ -1135,6 +1140,7 @@ pub fn show(
     };
 
     panels::show(ui, model, &tree_context, panels, room, actions);
+    properties_panel::show(ui, model, &tree_context, &commands, panels, room, actions);
     preferences.panels = panels.layout();
     deferred_commands.append(&mut panels.requested);
 
@@ -1472,6 +1478,7 @@ pub fn show(
         &mut commands,
         actions,
     );
+    surroundings.finish(ui, viewport.rect(), editing.active().is_some());
 
     if !home.is_open()
         && drawings.sheet_in_view()
@@ -2180,7 +2187,7 @@ const BUILT_IN: Resolved = Resolved {
             tokens: appearance::LIGHT,
             dark: false,
             high_contrast: false,
-            canvas: Canvas::Dark,
+            canvas: Canvas::Light,
             grid: None,
         },
     },

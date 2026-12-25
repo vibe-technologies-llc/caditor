@@ -164,7 +164,7 @@ fn double_clicking_a_dimension_label_selects_it_and_opens_its_field() {
 #[test]
 fn a_distance_too_short_for_its_arrows_shows_its_value_beyond_them_and_a_double_click_there_opens_its_field()
  {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
     let mut sketch = Sketch::new(Plane::XY);
 
     let short = sketch.add_line(Point2::ZERO, Point2::new(1.0, 0.0));
@@ -285,7 +285,7 @@ fn a_horizontal_distance_between_two_points_is_a_dimension_edited_on_the_canvas(
 
     assert!(((to.x - from.x) - 20.0).abs() < 1e-6, "{from} {to}");
     assert!(((to.y - from.y) - 12.0).abs() < 1e-6, "{from} {to}");
-    assert!(harness.shows("Horizontal distance between Point 0 and Point 1"));
+    assert!(harness.shows("Point 0, 1"));
 }
 
 #[test]
@@ -874,7 +874,7 @@ fn a_diameter_is_labelled_with_its_sign_and_sets_the_circle() {
     harness.settle();
 
     assert!(harness.shows("Ø 14"));
-    assert!(harness.shows("Diameter of Circle 1"));
+    assert!(harness.shows("Circle 1"));
 
     let (_, radius) = harness.shown(feature).circle(circle).unwrap();
 

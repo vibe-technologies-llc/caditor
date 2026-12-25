@@ -359,6 +359,8 @@ fn an_open_cut_shows_the_body_solid_and_only_the_material_it_removes_see_through
     );
 
     harness.key(Key::Enter, Modifiers::NONE);
+    harness.settle();
+    harness.key(Key::Enter, Modifiers::NONE);
     harness.frame();
     harness.frame();
 

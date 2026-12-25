@@ -350,11 +350,7 @@ impl Panel<'_> {
                             instance_hover(instance, kept, self.pattern.repeated.is_empty());
                         let original = instance == ORIGINAL_INSTANCE;
 
-                        let response = ui
-                            .add_enabled_ui(!original, |ui| {
-                                widgets::instance_toggle(ui, kept, &name, &hover)
-                            })
-                            .inner;
+                        let response = widgets::instance_toggle(ui, !original, kept, &name, &hover);
 
                         if response.clicked() {
                             toggled = Some(instance);

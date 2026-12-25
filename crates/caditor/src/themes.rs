@@ -109,7 +109,7 @@ impl Theme {
         };
         match self {
             Self::System | Self::Dark => Some(look(DARK, true, Canvas::Dark)),
-            Self::Light => Some(look(LIGHT, false, Canvas::Dark)),
+            Self::Light => Some(look(LIGHT, false, Canvas::Light)),
             Self::Midnight => Some(look(MIDNIGHT, true, Canvas::Dark)),
             Self::Graphite => Some(look(GRAPHITE, true, Canvas::Dark)),
             Self::Paper => Some(look(PAPER, false, Canvas::Light)),
@@ -513,7 +513,7 @@ impl Appearance {
                 light: self.skin_of(&Look {
                     tokens: LIGHT,
                     dark: false,
-                    canvas: Canvas::Dark,
+                    canvas: Canvas::Light,
                     grid: None,
                 }),
             }

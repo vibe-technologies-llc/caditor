@@ -3,7 +3,7 @@ use caditor_geometry::{Plane, Point2};
 use caditor_sketch::Sketch;
 use egui::{Key, Modifiers};
 
-use super::{CAMERA_SETTLE, Harness, extruded_plate, rectangle};
+use super::{CAMERA_SETTLE, Harness, extruded_plate, rectangle, run_from_palette};
 use crate::{model::Action, sketch_toolbar, status_bar};
 
 fn plate_sketch_being_edited(harness: &mut Harness) -> FeatureId {
@@ -101,7 +101,7 @@ fn the_context_switch_notice_s_undo_takes_back_what_the_switch_made_and_reopens_
 
     harness.select([]);
 
-    harness.click("Circular pattern");
+    run_from_palette(&mut harness, "circular pattern");
     harness.settle();
 
     let opened = harness.workspace.editing.solid();

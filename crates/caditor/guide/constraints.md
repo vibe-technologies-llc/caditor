@@ -1,8 +1,15 @@
 # Constraints
 
 Constraints hold geometry in relation to other geometry. Select the items, then choose a
-constraint from the Constrain group of the sketch ribbon, Sketch › Constraints or its Shift key.
-A disabled button says on hover what to select.
+constraint from the card at the foot of the settings panel, Sketch › Constraints or its Shift key.
+The card names what is selected and offers the constraints and dimensions that fit it; **Show all**
+lists the others too, and a disabled one says on hover what to select. With nothing selected it
+offers **Automatic**, which finds the constraints for you. In a window too narrow for the panel they
+are in the sketch bar's Constrain and Dimension groups.
+
+The panel lists the sketch's constraints and dimensions, one line each. Point at one to highlight
+its geometry, click it to select it, and use the **⋯** button or a right-click to disable or delete
+it.
 
 ## The constraints
 

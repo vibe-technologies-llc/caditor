@@ -14,18 +14,22 @@ use caditor_document::{
 use caditor_expression::{Dimension, Expression};
 use caditor_sketch::{Constraint, ConstraintId, Redundancy, Sketch, SketchSolution};
 use egui::{
-    Align, Align2, Area, Color32, CursorIcon, FontId, Frame, Id, Key, Label, Modifiers, Order,
-    Popup, Pos2, Rect, Response, RichText, Role, Sense, Sides, Stroke, TextEdit, TextStyle, Ui,
-    WidgetInfo, collapsing_header::CollapsingState, pos2, vec2,
+    Align, Align2, Area, Color32, CursorIcon, FontId, Frame, Id, Key, Label, Layout, Modifiers,
+    Order, Popup, Pos2, Rect, Response, RichText, Role, Sense, Shape, Sides, Stroke, TextEdit,
+    TextFormat, TextStyle, TextWrapMode, Ui, WidgetInfo, WidgetText,
+    collapsing_header::CollapsingState, pos2, text::LayoutJob, vec2,
 };
 
 use crate::{
-    appearance::{self, BORDER_WIDTH, CONTROL_HEIGHT, ICON_SIZE, SPACE_L, SPACE_M, SPACE_S},
+    appearance::{
+        self, BORDER_WIDTH, CONTROL_HEIGHT, ICON_SIZE, SPACE_L, SPACE_M, SPACE_S, SPACE_SM,
+        SPACE_XS, WIDGET_RADIUS,
+    },
     blend_panel,
     blend_tools::{self, FormChoice},
     bodies_tree, coil_panel, combine_panel,
     commands::{Command, CommandFrame, Keymap, Reason},
-    completion,
+    completion, constraint_names,
     constraint_remedies::{self, ConstraintRemedies},
     constraint_trial, datum_panel, delete_face_panel, draft_panel,
     drawing_export::{self, DrawingSource},
@@ -44,7 +48,7 @@ use crate::{
     pattern_tools::{self, Reference},
     pipe_panel,
     preferences::{DoubleClick, PreferencesCommand},
-    primitive_panel, principal_tree,
+    primitive_panel, principal_tree, properties_panel,
     reference_picking::{Picking, Slot},
     removal, replace_face_panel,
     reversing::{self, ReverseError},
@@ -74,7 +78,10 @@ const RELOAD_HINT: &str = "Read the file this body came from again, keeping what
 const RELOAD_HINT_SHORT: &str = "Read the file this body came from again, in place of this body";
 const NOTHING_OPEN: &str = "No feature is open; open one with Edit feature first";
 const MORE_HINT: &str = "Rename, move, suppress, roll back or delete (also on right-click)";
-const DIMENSION_FIELD_WIDTH: f32 = 150.0;
+const DIMENSION_NAME_SHARE: f32 = 0.32;
+const MOST_PREVIEW_WIDTH: f32 = 84.0;
+const LEAST_FIELD_WIDTH: f32 = 48.0;
+const CONSTRAINT_MORE: &str = "Disable or delete (also on right-click)";
 const FINISH_SKETCH_LABEL: &str = "Finish sketch";
 const PLACE_ON_PLANE_LABEL: &str = "Place on selected plane";
 const PLACE_ON_FACE_LABEL: &str = "Place on selected face";
@@ -96,7 +103,7 @@ pub const EMPTY_TREE: &str = "The model has no features yet.";
 pub const DIMENSIONS_TITLE: &str = "Dimensions";
 pub const CONSTRAINTS_TITLE: &str = "Constraints";
 const CARD_ROW_INDENT: f32 = SPACE_M;
-const CARD_ROW_GAP: f32 = SPACE_M;
+const CARD_ROW_GAP: f32 = SPACE_SM;
 pub const ROLLBACK_BAR_NAME: &str = "Rollback bar";
 pub const END_OF_MODEL: &str = "End of model";
 const ROLLBACK_BAR_HINT: &str = "Drag to roll the model back to any point: features below the \
@@ -385,19 +392,9 @@ fn rows(
         }
 
         let row = Row {
-            feature,
-            selection,
-            shown_bodies: Drawn::new(document, Some(context.isolated)),
-            keymap,
-            edited: editing.feature() == Some(id) || editing.solid() == Some(id),
-            opened: editing.opened().filter(|opened| opened.feature == id),
-            taking_regions: editing
-                .solid()
-                .and_then(|open| document.feature(open))
-                .filter(|open| open.kind.solid().is_some()),
             selected: chosen.contains(&id) || state.reads_selected(id),
-            rolled_back: index >= bar,
             grouped: group.is_some(),
+            ..Row::of(ui, document, context, feature, index)
         };
 
         drawn.push(id);
@@ -697,20 +694,48 @@ fn empty_tree(ui: &mut Ui, actions: &mut Vec<Action>) {
     });
 }
 
-struct Row<'a> {
-    feature: &'a Feature,
+pub struct Row<'a> {
+    pub feature: &'a Feature,
     selection: &'a Selection,
     shown_bodies: Drawn<'a>,
     keymap: &'a Keymap,
     edited: bool,
-    opened: Option<Opened>,
+    apart: bool,
+    pub opened: Option<Opened>,
     taking_regions: Option<&'a Feature>,
     selected: bool,
     rolled_back: bool,
     grouped: bool,
 }
 
-impl Row<'_> {
+impl<'a> Row<'a> {
+    pub fn of(
+        ui: &Ui,
+        document: &'a Document,
+        context: &TreeContext<'a>,
+        feature: &'a Feature,
+        index: usize,
+    ) -> Self {
+        let editing = context.editing;
+        let id = feature.id();
+        Self {
+            feature,
+            selection: context.selection,
+            shown_bodies: Drawn::new(document, Some(context.isolated)),
+            keymap: context.keymap,
+            edited: editing.feature() == Some(id) || editing.solid() == Some(id),
+            apart: properties_panel::shown(ui.ctx(), editing) == Some(id),
+            opened: editing.opened().filter(|opened| opened.feature == id),
+            taking_regions: editing
+                .solid()
+                .and_then(|open| document.feature(open))
+                .filter(|open| open.kind.solid().is_some()),
+            selected: false,
+            rolled_back: index >= document.bar_index(),
+            grouped: false,
+        }
+    }
+
     fn active(&self) -> bool {
         !self.rolled_back && !self.feature.suppressed
     }
@@ -1100,7 +1125,11 @@ fn feature_row(
         state.reveal(id);
     }
 
-    if state.focus_inside(id) || editing_started {
+    if row.apart {
+        if editing_started {
+            collapsing.set_open(false);
+        }
+    } else if state.focus_inside(id) || editing_started {
         collapsing.set_open(true);
     } else if state.finished_editing == Some(id) {
         state.finished_editing = None;
@@ -1197,57 +1226,27 @@ fn feature_row(
         }
     };
 
-    let state_shown = status.map(|status| &status.state);
-    let healing = status
-        .filter(|status| status.state == FeatureState::UpToDate)
-        .and_then(|status| status.healing.as_deref());
-
-    let has_callout = healing.is_some()
-        || matches!(
-            state_shown,
-            Some(FeatureState::Failed(_) | FeatureState::Waiting(_) | FeatureState::Outdated)
-        );
+    let has_callout = !row.apart && calls_out(model, id);
 
     if has_callout || collapsing.openness(ui.ctx()) > 0.0 {
         let below = tree_row::indented(ui, |ui| {
-            let callouts = ui.scope(|ui| {
-                match state_shown {
-                    Some(FeatureState::Failed(error)) => {
-                        failure(ui, model, state, actions, row, error);
-                    }
-
-                    Some(FeatureState::Waiting(missing)) => {
-                        waiting(ui, document, actions, row, *missing);
-                    }
-
-                    Some(FeatureState::Outdated) => outdated(ui, actions),
-                    Some(
-                        FeatureState::UpToDate
-                        | FeatureState::Suppressed
-                        | FeatureState::RolledBack,
-                    )
-                    | None => {}
-                }
-
-                if let Some(healing) = healing {
-                    let update = model
-                        .current_healing(id)
-                        .and_then(|current| current.update(document));
-
-                    healed(ui, actions, healing, update);
+            let shown = ui.scope(|ui| {
+                if has_callout {
+                    callouts(ui, model, state, actions, row);
                 }
             });
 
             if asked_to_focus && has_callout {
-                scroll_into_view(ui, row_rect.union(callouts.response.rect));
+                scroll_into_view(ui, row_rect.union(shown.response.rect));
             }
             collapsing.show_body_unindented(ui, |ui| {
                 widgets::card(ui, |ui| {
-                    if row.active() {
-                        body(ui, model, state, actions, row);
+                    if row.apart {
+                        ui.add(
+                            Label::new(widgets::muted(properties_panel::SHOWN_APART, ui)).wrap(),
+                        );
                     } else {
-                        inactive_note(ui, document, actions, row);
-                        ui.add_enabled_ui(false, |ui| body(ui, model, state, actions, row));
+                        settings(ui, model, state, actions, row);
                     }
                 });
             })
@@ -1268,6 +1267,64 @@ fn feature_row(
     ShownRow {
         rect: row_rect,
         range_to,
+    }
+}
+
+fn healing_of(status: Option<&FeatureStatus>) -> Option<&Healing> {
+    status
+        .filter(|status| status.state == FeatureState::UpToDate)
+        .and_then(|status| status.healing.as_deref())
+}
+
+pub fn calls_out(model: &Model, id: FeatureId) -> bool {
+    let status = model.evaluation().feature(id);
+    healing_of(status).is_some()
+        || matches!(
+            status.map(|status| &status.state),
+            Some(FeatureState::Failed(_) | FeatureState::Waiting(_) | FeatureState::Outdated)
+        )
+}
+
+pub fn callouts(
+    ui: &mut Ui,
+    model: &Model,
+    state: &mut PanelState,
+    actions: &mut Vec<Action>,
+    row: &Row<'_>,
+) {
+    let document = model.document();
+    let id = row.feature.id();
+    let status = model.evaluation().feature(id);
+
+    match status.map(|status| &status.state) {
+        Some(FeatureState::Failed(error)) => failure(ui, model, state, actions, row, error),
+        Some(FeatureState::Waiting(missing)) => waiting(ui, document, actions, row, *missing),
+        Some(FeatureState::Outdated) => outdated(ui, actions),
+        Some(FeatureState::UpToDate | FeatureState::Suppressed | FeatureState::RolledBack)
+        | None => {}
+    }
+
+    if let Some(healing) = healing_of(status) {
+        let update = model
+            .current_healing(id)
+            .and_then(|current| current.update(document));
+
+        healed(ui, actions, healing, update);
+    }
+}
+
+pub fn settings(
+    ui: &mut Ui,
+    model: &Model,
+    state: &mut PanelState,
+    actions: &mut Vec<Action>,
+    row: &Row<'_>,
+) {
+    if row.active() {
+        body(ui, model, state, actions, row);
+    } else {
+        inactive_note(ui, model.document(), actions, row);
+        ui.add_enabled_ui(false, |ui| body(ui, model, state, actions, row));
     }
 }
 
@@ -1499,7 +1556,11 @@ fn body(
                 actions,
                 feature,
                 &sketch.sketch,
-                row.edited,
+                Shown {
+                    selection: row.selection,
+                    edited: row.edited,
+                    apart: row.apart,
+                },
             );
         }
 
@@ -4120,18 +4181,27 @@ struct SketchCard<'a> {
     involved: BTreeSet<ConstraintId>,
     solution: Option<&'a SketchSolution>,
     busy: BTreeSet<ConstraintId>,
+    selection: &'a Selection,
     edited: bool,
 }
 
-fn sketch_body(
+#[derive(Clone, Copy)]
+struct Shown<'a> {
+    selection: &'a Selection,
+    edited: bool,
+    apart: bool,
+}
+
+pub fn sketch_state(
     ui: &mut Ui,
     model: &Model,
     state: &mut PanelState,
-    actions: &mut Vec<Action>,
     feature: &Feature,
-    sketch: &Sketch,
     edited: bool,
 ) {
+    let Some(sketch) = feature.kind.sketch() else {
+        return;
+    };
     let summary = SketchSummary::of(model.evaluation(), feature.id());
 
     ui.horizontal_wrapped(|ui| {
@@ -4147,6 +4217,28 @@ fn sketch_body(
             ui,
         ));
     });
+}
+
+fn sketch_body(
+    ui: &mut Ui,
+    model: &Model,
+    state: &mut PanelState,
+    actions: &mut Vec<Action>,
+    feature: &Feature,
+    sketch: &Sketch,
+    Shown {
+        selection,
+        edited,
+        apart,
+    }: Shown<'_>,
+) {
+    state
+        .line_ends
+        .refresh(feature.id(), model.revision(), sketch);
+
+    if !apart {
+        sketch_state(ui, model, state, feature, edited);
+    }
 
     let (dimensions, constraints): (Vec<_>, Vec<_>) = sketch
         .constraints()
@@ -4165,8 +4257,13 @@ fn sketch_body(
         involved: involved_constraints(model, feature),
         solution: sketch_status::up_to_date_solution(model.evaluation(), feature.id()),
         busy: field::busy(ui, fields),
+        selection,
         edited,
     };
+
+    state
+        .preview_column
+        .begin(feature.id(), model.revision(), ui);
 
     if dimensions.is_empty() && constraints.is_empty() {
         ui.label(widgets::muted("No constraints yet.", ui));
@@ -4363,54 +4460,111 @@ fn constraint_row(
         .solution
         .and_then(|solution| solution.redundancy(constraint));
 
-    let text = if card.involved.contains(&constraint) {
-        RichText::new(&description).color(ui.visuals().error_fg_color)
-    } else if redundancy.is_some() {
-        RichText::new(&description).color(ui.visuals().warn_fg_color)
-    } else {
-        RichText::new(&description)
-    };
     let active = sketch.is_active(constraint);
     let is_dimension = definition.dimension().is_some();
+    let tokens = appearance::tokens(ui);
 
-    let toggle_label = match (is_dimension, active) {
-        (true, true) => "Make reference",
-        (true, false) => "Make driving",
-        (false, true) => "Disable",
-        (false, false) => "Enable",
+    let colour = if card.involved.contains(&constraint) {
+        tokens.error
+    } else if redundancy.is_some() {
+        tokens.warn
+    } else if active {
+        tokens.text
+    } else {
+        tokens.text_muted
     };
-    let toggle_hover = match (is_dimension, active) {
-        (true, true) => "Turn this dimension into a reference that only reads the size",
-        (true, false) => "Make this dimension drive the sketch again",
-        (false, true) => "Disable this constraint without deleting it",
-        (false, false) => "Enable this constraint again",
-    };
-    let (row, (mut toggled, mut deleted)) = Sides::new().shrink_left().truncate().show(
-        ui,
-        |ui| widgets::link_label(ui, text),
-        |ui| {
-            let deleted = widgets::icon_button_for(
-                ui,
-                icons::DELETE,
-                "Delete this constraint",
-                &format!("Delete constraint {description}"),
-            )
-            .clicked();
-            let toggled = widgets::icon_button(
-                ui,
-                icons::command(Command::ToggleConstraintActive),
-                toggle_hover,
-            )
-            .clicked();
-            (toggled, deleted)
-        },
-    );
     let pickable = Pickable::SketchConstraint {
         feature: feature.id(),
         constraint,
     };
+    let selected = card.selection.contains(pickable);
+    let backdrop = ui.painter().add(Shape::Noop);
+    let mut problem = DimensionProblem::default();
 
-    if row.hovered() {
+    let shown = ui.horizontal(|ui| {
+        widgets::icon_label(ui, constraint_names::glyph(definition), tokens.text_muted);
+
+        let room = ui.available_width();
+        let width = if is_dimension {
+            room * DIMENSION_NAME_SHARE
+        } else {
+            room - CONTROL_HEIGHT - ui.spacing().item_spacing.x
+        };
+        let text = if is_dimension {
+            let subject = constraint_names::measured(sketch, &state.line_ends, definition);
+            let subject = if active {
+                subject
+            } else {
+                format!("({subject})")
+            };
+            constraint_text(ui, &subject, "", colour)
+        } else {
+            let kind = definition.kind_name();
+            match description.strip_prefix(kind) {
+                Some(rest) => constraint_text(ui, kind, rest, colour),
+                None => constraint_text(ui, &description, "", colour),
+            }
+        };
+
+        let name = ui
+            .allocate_ui_with_layout(
+                vec2(width.max(0.0), CONTROL_HEIGHT),
+                Layout::left_to_right(Align::Center),
+                |ui| {
+                    ui.set_min_width(width.max(0.0));
+                    ui.add(
+                        Label::new(text)
+                            .truncate()
+                            .selectable(false)
+                            .sense(Sense::click()),
+                    )
+                },
+            )
+            .inner;
+        let name = widgets::spoken_as(name, &description).on_hover_text(&description);
+
+        if let Some(expression) = definition.dimension() {
+            problem = dimension_field(
+                ui,
+                card,
+                state,
+                actions,
+                (constraint, definition.dimension_kind()),
+                expression,
+                name.id,
+            );
+        }
+
+        let more = widgets::icon_button_for(
+            ui,
+            icons::MORE,
+            CONSTRAINT_MORE,
+            &format!("More actions for {description}"),
+        );
+        let chosen = Popup::menu(&more)
+            .show(|ui| widgets::fitted_menu(ui, |ui| constraint_menu(ui, is_dimension, active)))
+            .and_then(|menu| menu.inner);
+        (name, chosen)
+    });
+    let (row, mut chosen) = shown.inner;
+    let area = shown.response.rect;
+    let hovered = ui.rect_contains_pointer(area);
+    let fill = if selected {
+        tokens.accent_subtle
+    } else if hovered {
+        tokens.stripe
+    } else {
+        Color32::TRANSPARENT
+    };
+
+    ui.painter().set(
+        backdrop,
+        Shape::rect_filled(area.expand2(vec2(SPACE_S, SPACE_XS)), WIDGET_RADIUS, fill),
+    );
+
+    problem.show(ui);
+
+    if hovered {
         state.hovered_in_tree = Some(pickable);
     }
 
@@ -4420,26 +4574,14 @@ fn constraint_row(
     }
 
     row.context_menu(|ui| {
-        if widgets::menu_item(
-            ui,
-            icons::command(Command::ToggleConstraintActive),
-            toggle_label,
-            None,
-        )
-        .on_hover_text(toggle_hover)
-        .clicked()
-        {
-            toggled = true;
-            ui.close();
-        }
-
-        if widgets::menu_item(ui, icons::DELETE, "Delete", None).clicked() {
-            deleted = true;
-            ui.close();
+        if let Some(choice) = constraint_menu(ui, is_dimension, active) {
+            chosen = Some(choice);
         }
     });
 
-    if toggled && let Some(change) = sketch_tools::ActivityChange::of(sketch, &[constraint]) {
+    if chosen == Some(ConstraintChoice::Toggle)
+        && let Some(change) = sketch_tools::ActivityChange::of(sketch, &[constraint])
+    {
         actions.push(Action::Apply(change.transaction(
             model,
             feature.id(),
@@ -4447,7 +4589,7 @@ fn constraint_row(
         )));
     }
 
-    if deleted {
+    if chosen == Some(ConstraintChoice::Delete) {
         actions.push(Action::Apply(sketch_tools::remove_items(
             model,
             feature.id(),
@@ -4469,8 +4611,6 @@ fn constraint_row(
         });
     }
 
-    let label = row.id;
-
     reveal_if_focused(
         state,
         row,
@@ -4479,17 +4619,108 @@ fn constraint_row(
             constraint,
         },
     );
+}
 
-    if let Some(expression) = definition.dimension() {
-        dimension_field(
-            ui,
-            card,
-            state,
-            actions,
-            (constraint, definition.dimension_kind()),
-            expression,
-            label,
-        );
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ConstraintChoice {
+    Toggle,
+    Delete,
+}
+
+fn constraint_menu(ui: &mut Ui, is_dimension: bool, active: bool) -> Option<ConstraintChoice> {
+    let (label, hover) = match (is_dimension, active) {
+        (true, true) => (
+            "Make reference",
+            "Turn this dimension into a reference that only reads the size",
+        ),
+        (true, false) => ("Make driving", "Make this dimension drive the sketch again"),
+        (false, true) => ("Disable", "Disable this constraint without deleting it"),
+        (false, false) => ("Enable", "Enable this constraint again"),
+    };
+    let toggle = icons::command(Command::ToggleConstraintActive);
+
+    let toggled = widgets::menu_item(ui, toggle, label, None)
+        .on_hover_text(hover)
+        .clicked();
+    let deleted = widgets::menu_item(ui, icons::DELETE, DELETE_LABEL, None).clicked();
+
+    let chosen = if toggled {
+        Some(ConstraintChoice::Toggle)
+    } else {
+        deleted.then_some(ConstraintChoice::Delete)
+    };
+
+    if chosen.is_some() {
+        ui.close();
+    }
+    chosen
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PreviewColumn {
+    feature: Option<FeatureId>,
+    revision: u64,
+    used: f32,
+    widest: f32,
+}
+
+impl PreviewColumn {
+    fn begin(&mut self, feature: FeatureId, revision: u64, ui: &Ui) {
+        if self.feature != Some(feature) {
+            *self = Self {
+                feature: Some(feature),
+                revision,
+                ..Self::default()
+            };
+            return;
+        }
+
+        if self.used != self.widest {
+            self.used = self.widest;
+            ui.ctx().request_repaint();
+        }
+
+        if self.revision != revision {
+            self.revision = revision;
+            self.widest = 0.0;
+        }
+    }
+
+    fn fitting(&mut self, width: f32) -> f32 {
+        self.widest = self.widest.max(width);
+        self.used.max(width)
+    }
+}
+
+fn constraint_text(ui: &Ui, strong: &str, rest: &str, colour: Color32) -> LayoutJob {
+    let font = TextStyle::Body.resolve(ui.style());
+    let muted = appearance::tokens(ui).text_muted;
+    let mut job = LayoutJob::default();
+
+    job.append(strong, 0.0, TextFormat::simple(font.clone(), colour));
+    job.append(rest, 0.0, TextFormat::simple(font, muted));
+    job
+}
+
+#[derive(Default)]
+struct DimensionProblem {
+    error: Option<String>,
+    problem: Option<field::Problem>,
+}
+
+impl DimensionProblem {
+    fn show(self, ui: &mut Ui) {
+        if let Some(error) = self.error {
+            ui.horizontal(|ui| {
+                ui.add_space(SPACE_L);
+                widgets::error_text(ui, &error);
+            });
+        } else if let Some(problem) = self.problem {
+            ui.horizontal(|ui| {
+                ui.add_space(SPACE_L);
+                problem.show(ui);
+            });
+        }
     }
 }
 
@@ -4501,7 +4732,7 @@ fn dimension_field(
     (constraint, dimension): (ConstraintId, Option<Dimension>),
     expression: &Expression,
     label: Id,
-) {
+) -> DimensionProblem {
     let SketchCard { model, feature, .. } = *card;
     let document = model.document();
     let focus = Focus::Dimension {
@@ -4512,65 +4743,72 @@ fn dimension_field(
         feature: feature.id(),
         constraint,
     };
-    let mut error = None;
-    let mut problem = None;
 
     if let Some(held) = document.owned_parameter(&target.owner(), expression) {
         completion::editing_parameter(ui, focus.field_id(), held.id());
     }
 
-    ui.horizontal(|ui| {
-        ui.add_space(SPACE_L);
-
-        let enter = |text: &str| {
-            field::dimension_transaction(document, model.parameters(), target, text, model.units())
-        };
-
-        let field = field::value_field(
+    let preview = field::value_preview(
+        model.parameters(),
+        field::shown_value(document, &target.owner(), expression),
+        dimension,
+        model.units(),
+    )
+    .map(|preview| {
+        WidgetText::from(widgets::muted(preview, ui)).into_galley(
             ui,
-            focus.field_id(),
-            &field::value_text(document, &target.owner(), expression),
-            DIMENSION_FIELD_WIDTH,
-            state.wants_focus(focus),
-            enter,
-        );
-
-        problem = field.problem(ui, document, enter);
-
-        field.response.clone().labelled_by(label);
-        state.focus_reached(focus, field.response.has_focus());
-
-        if let Some(transaction) = field.committed {
-            actions.push(Action::Trial(constraint_trial::editing_dimension(
-                feature.id(),
-                constraint,
-                transaction,
-            )));
-        }
-
-        if field.error.is_none()
-            && let Some(preview) = field::value_preview(
-                model.parameters(),
-                field::shown_value(document, &target.owner(), expression),
-                dimension,
-                model.units(),
-            )
-        {
-            ui.label(widgets::muted(preview, ui));
-        }
-
-        error = field.error;
+            Some(TextWrapMode::Truncate),
+            MOST_PREVIEW_WIDTH,
+            TextStyle::Body,
+        )
     });
-    if let Some(error) = error {
-        ui.horizontal(|ui| {
-            ui.add_space(SPACE_L);
-            widgets::error_text(ui, &error);
-        });
-    } else if let Some(problem) = problem {
-        ui.horizontal(|ui| {
-            ui.add_space(SPACE_L);
-            problem.show(ui);
-        });
+    let gap = ui.spacing().item_spacing.x;
+
+    let column = preview
+        .as_ref()
+        .map_or(0.0, |galley| state.preview_column.fitting(galley.size().x));
+    let kept = if preview.is_some() { column + gap } else { 0.0 };
+    let width = ui.available_width() - CONTROL_HEIGHT - gap - kept;
+
+    let enter = |text: &str| {
+        field::dimension_transaction(document, model.parameters(), target, text, model.units())
+    };
+
+    let field = field::value_field(
+        ui,
+        focus.field_id(),
+        &field::value_text(document, &target.owner(), expression),
+        width.max(LEAST_FIELD_WIDTH),
+        state.wants_focus(focus),
+        enter,
+    );
+    let problem = field.problem(ui, document, enter);
+
+    field.response.clone().labelled_by(label);
+    state.focus_reached(focus, field.response.has_focus());
+
+    if let Some(transaction) = field.committed {
+        actions.push(Action::Trial(constraint_trial::editing_dimension(
+            feature.id(),
+            constraint,
+            transaction,
+        )));
+    }
+
+    if let Some(preview) = preview {
+        ui.allocate_ui_with_layout(
+            vec2(column, CONTROL_HEIGHT),
+            Layout::left_to_right(Align::Center),
+            |ui| {
+                ui.set_min_width(column);
+                ui.add(Label::new(preview).selectable(false));
+            },
+        );
+    }
+
+    DimensionProblem {
+        error: field.error,
+        problem,
     }
 }
 
@@ -4665,7 +4903,11 @@ mod timing {
                         &mut actions,
                         feature,
                         definition,
-                        true,
+                        Shown {
+                            selection: &Selection::default(),
+                            edited: true,
+                            apart: false,
+                        },
                     );
                 });
             });

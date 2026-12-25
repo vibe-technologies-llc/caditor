@@ -270,6 +270,10 @@ impl Tool {
         matches!(self, Self::RectangularPattern | Self::CircularPattern)
     }
 
+    pub fn has_its_own_panel(self) -> bool {
+        self.patterns() || matches!(self, Self::Gear | Self::Text)
+    }
+
     pub fn trims(self) -> bool {
         matches!(self, Self::Trim | Self::Extend)
     }

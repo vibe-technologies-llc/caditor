@@ -656,7 +656,7 @@ fn a_hole_measured_from_two_edges_keeps_its_distances_when_the_plate_grows() {
 
 #[test]
 fn a_hole_centred_on_a_round_edge_follows_it_and_takes_further_holes_clicked_on_the_face() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let (plate, top) = extruded_plate(&mut harness);
     let first = open_hole_on(&mut harness, top);
@@ -996,7 +996,7 @@ fn a_hole_is_placed_by_axes_a_datum_point_the_origin_and_another_sketch_s_circle
 
 #[test]
 fn a_hole_on_a_round_face_drills_square_into_it_where_it_is_clicked() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
     let mut sketch = Sketch::new(Plane::XY);
 
     sketch.add_circle(Point2::new(0.0, 0.0), 20.0);

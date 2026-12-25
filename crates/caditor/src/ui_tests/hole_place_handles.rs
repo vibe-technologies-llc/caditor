@@ -295,7 +295,7 @@ fn an_edge_arrow_dragged_toward_its_edge_stops_one_step_short_of_it() {
 
 #[test]
 fn an_edge_arrow_keeps_a_named_distance_and_leaves_a_driven_one_alone() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let (_, hole) = open_measured_hole(&mut harness, &[FRONT]);
     let [from_front] = constraints_of(&harness, hole)[..] else {

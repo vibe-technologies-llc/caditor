@@ -105,7 +105,7 @@ fn a_shortcut_recorded_in_the_editor_runs_its_command_and_is_remembered() {
 
     harness.type_text("undo");
 
-    assert_eq!(harness.count_shown("Redo"), 1);
+    assert!(!harness.shows("Redo"));
 
     harness.click("Keyboard shortcuts");
 
@@ -167,7 +167,7 @@ fn a_shortcut_recorded_in_the_editor_runs_its_command_and_is_remembered() {
         caditor_file::Settings::load(&dir.path().join("config")).texts("keys.edit.undo")
             == Some(vec!["Ctrl+Z".to_owned(), "Alt+F9".to_owned()])
     });
-    harness.hover("Redo");
+    harness.hover_button("Redo");
 
     assert!(harness.shows("Redo Edit width (Ctrl+Shift+Z)"));
 }

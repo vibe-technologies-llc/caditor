@@ -59,6 +59,10 @@ const HIGH_CONTRAST_DISABLED_ALPHA: f32 = 0.7;
 const DISABLED_ALPHA: f32 = 0.5;
 const SKINS_KEY: &str = "appearance-skins";
 
+const SURROUNDINGS_SHADE_DARK: f32 = 0.45;
+const SURROUNDINGS_SHADE_LIGHT: f32 = 0.09;
+const SURROUNDINGS_STEPS: u8 = 6;
+
 pub const READABLE: f32 = 4.5;
 pub const HIGHLY_READABLE: f32 = 7.0;
 pub const VISIBLE_OUTLINE: f32 = 3.0;
@@ -289,29 +293,29 @@ impl Token {
 }
 
 pub const DARK: Tokens = Tokens {
-    panel: Color32::from_rgb(22, 24, 29),
-    raised: Color32::from_rgb(32, 35, 43),
-    sunken: Color32::from_rgb(15, 17, 21),
-    stripe: Color32::from_rgb(27, 30, 36),
-    button: Color32::from_rgb(41, 45, 55),
-    hover: Color32::from_rgb(50, 55, 67),
-    pressed: Color32::from_rgb(58, 64, 78),
-    border: Color32::from_rgb(42, 46, 55),
-    border_strong: Color32::from_rgb(70, 77, 91),
-    field_border: Color32::from_rgb(104, 112, 128),
-    text: Color32::from_rgb(230, 232, 236),
-    text_muted: Color32::from_rgb(155, 162, 174),
+    panel: Color32::from_rgb(31, 32, 36),
+    raised: Color32::from_rgb(42, 43, 49),
+    sunken: Color32::from_rgb(20, 21, 24),
+    stripe: Color32::from_rgb(37, 38, 43),
+    button: Color32::from_rgb(52, 54, 61),
+    hover: Color32::from_rgb(63, 65, 74),
+    pressed: Color32::from_rgb(74, 77, 87),
+    border: Color32::from_rgb(54, 56, 63),
+    border_strong: Color32::from_rgb(88, 91, 102),
+    field_border: Color32::from_rgb(122, 126, 139),
+    text: Color32::from_rgb(237, 238, 241),
+    text_muted: Color32::from_rgb(170, 173, 183),
     text_on_accent: Color32::WHITE,
     accent: Color32::from_rgb(47, 111, 224),
     accent_hover: Color32::from_rgb(40, 97, 204),
     accent_pressed: Color32::from_rgb(33, 83, 178),
     accent_text: Color32::from_rgb(122, 167, 255),
-    accent_subtle: Color32::from_rgb(32, 45, 70),
-    accent_surface: Color32::from_rgb(25, 30, 40),
+    accent_subtle: Color32::from_rgb(36, 54, 92),
+    accent_surface: Color32::from_rgb(34, 41, 56),
     focus: Color32::from_rgb(122, 167, 255),
     error: Color32::from_rgb(255, 123, 114),
     error_subtle: Color32::from_rgb(58, 31, 34),
-    danger: Color32::from_rgb(210, 48, 52),
+    danger: Color32::from_rgb(218, 56, 60),
     danger_hover: Color32::from_rgb(184, 38, 43),
     danger_pressed: Color32::from_rgb(150, 26, 32),
     warn: Color32::from_rgb(240, 181, 74),
@@ -322,14 +326,14 @@ pub const DARK: Tokens = Tokens {
 };
 
 pub const LIGHT: Tokens = Tokens {
-    panel: Color32::from_rgb(240, 242, 245),
+    panel: Color32::from_rgb(242, 243, 246),
     raised: Color32::WHITE,
     sunken: Color32::from_rgb(252, 252, 253),
-    stripe: Color32::from_rgb(233, 236, 240),
-    button: Color32::from_rgb(229, 232, 237),
-    hover: Color32::from_rgb(219, 223, 230),
-    pressed: Color32::from_rgb(207, 212, 221),
-    border: Color32::from_rgb(221, 224, 230),
+    stripe: Color32::from_rgb(236, 238, 241),
+    button: Color32::from_rgb(231, 233, 237),
+    hover: Color32::from_rgb(221, 224, 229),
+    pressed: Color32::from_rgb(208, 212, 219),
+    border: Color32::from_rgb(226, 228, 233),
     border_strong: Color32::from_rgb(170, 176, 188),
     field_border: Color32::from_rgb(128, 135, 148),
     text: Color32::from_rgb(26, 29, 35),
@@ -611,7 +615,7 @@ impl Skin {
             tokens: *Tokens::of(dark, high_contrast),
             dark,
             high_contrast,
-            canvas: Canvas::Dark,
+            canvas: Canvas::with_panels(dark),
             grid: None,
         }
     }
@@ -658,6 +662,33 @@ pub fn tokens_of(ctx: &egui::Context) -> Tokens {
 
 pub fn is_high_contrast(ui: &Ui) -> bool {
     skin_for(ui.ctx(), ui.visuals()).high_contrast
+}
+
+pub fn surroundings(tokens: &Tokens) -> Color32 {
+    let dark = luminance(tokens.panel) < luminance(tokens.text);
+    let share = if dark {
+        SURROUNDINGS_SHADE_DARK
+    } else {
+        SURROUNDINGS_SHADE_LIGHT
+    };
+    let steps = 0..=SURROUNDINGS_STEPS;
+
+    steps
+        .map(|step| {
+            let left = f32::from(SURROUNDINGS_STEPS - step) / f32::from(SURROUNDINGS_STEPS);
+            darkened(tokens.panel, share * left)
+        })
+        .find(|colour| contrast_ratio(tokens.text_muted, *colour) >= READABLE)
+        .unwrap_or(tokens.panel)
+}
+
+fn darkened(colour: Color32, share: f32) -> Color32 {
+    let channel = |value: u8| (f32::from(value) * (1.0 - share)).round() as u8;
+    Color32::from_rgb(
+        channel(colour.r()),
+        channel(colour.g()),
+        channel(colour.b()),
+    )
 }
 
 pub fn visuals(skin: &Skin) -> Visuals {

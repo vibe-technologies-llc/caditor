@@ -37,7 +37,7 @@ fn snapping_to_the_grid_places_free_points_on_its_crossings() {
 
 #[test]
 fn grid_snapping_applies_when_dragging_a_free_point_in_select() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::wide();
     let mut sketch = Sketch::new(Plane::XY);
     let from = Point2::new(15.0, 20.0);
 
@@ -131,7 +131,7 @@ fn grid_snapping_ignores_the_sub_grid_until_it_becomes_the_current_level() {
 
 #[test]
 fn holding_ctrl_places_a_point_where_the_pointer_is_instead_of_snapping_to_a_point() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
     let mut sketch = Sketch::new(Plane::XY);
 
     let target = sketch.add_point(Point2::new(40.0, 20.0));
@@ -550,7 +550,7 @@ fn a_line_started_on_the_origin_is_joined_to_it() {
 
 #[test]
 fn a_point_placed_where_two_lines_cross_is_held_on_both() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let feature = harness.draw_on_new_sketch();
 
@@ -600,7 +600,7 @@ fn a_point_placed_where_two_lines_cross_is_held_on_both() {
 
 #[test]
 fn undoing_the_second_curve_of_a_crossing_a_shape_started_at_steps_the_shape_back() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let feature = harness.draw_on_new_sketch();
 

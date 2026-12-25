@@ -10,10 +10,11 @@ use crate::{
     appearance::{SPACE_L, SPACE_S},
     bodies_tree,
     commands::{Command, CommandFrame},
+    constraint_names::LineEnds,
     editing::SketchEditing,
     feature_links::LinksCache,
-    feature_tree::{self, RowHeights, TreeOffers},
-    icons,
+    feature_tree::{self, PreviewColumn, RowHeights, TreeOffers},
+    icons, island,
     layout::{self, DEFAULT_SIDE_WIDTH, MAX_SIDE_WIDTH, MIN_SIDE_WIDTH, SIDE_WIDTH_STEP},
     model::{Action, Model},
     new_sketch_panel,
@@ -146,6 +147,9 @@ pub struct PanelState {
     pub plain_constraint_height: Option<f32>,
     pub plain_dimension_height: Option<f32>,
     pub varied_row_heights: RowHeights,
+    pub line_ends: LineEnds,
+    pub preview_column: PreviewColumn,
+    pub every_constraint_shown: bool,
     revealing: Option<PendingReveal>,
     layout: PanelLayout,
     layout_restored: bool,
@@ -490,6 +494,8 @@ pub fn show(
     let mut panel = egui::Panel::left("model")
         .resizable(true)
         .default_size(state.layout.side_width)
+        .show_separator_line(false)
+        .frame(island::frame(ui, island::Place::Left))
         .size_range(widths);
 
     if let Some(wanted) = state.pending_width.take() {

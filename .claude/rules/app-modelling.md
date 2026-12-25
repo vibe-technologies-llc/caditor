@@ -1,5 +1,6 @@
 ---
 paths:
+  - "crates/caditor/src/properties_panel.rs"
   - "crates/caditor/src/solid_tools.rs"
   - "crates/caditor/src/body_reach.rs"
   - "crates/caditor/src/extrusion_detection.rs"
@@ -345,7 +346,11 @@ Shell, Split face, Thread, Mirror faces, Datum plane). Panel rows, keys and word
   extrusion's Distance field (`field::ask_focus` with `solid_panel::field_id`, asked from
   `toolbar::solid_buttons` for the feature `solid_tools::opened_solid` finds among the actions), so
   a typed value replaces the default at once; an extrusion with no Distance field (Through all, Up
-  to face, Symmetric) takes no focus, and the request lapses after `ASKED_FOCUS_PASSES`.
+  to face, Symmetric) takes no focus, and the request lapses after `ASKED_FOCUS_PASSES`. While a
+  sketch is edited the sketch bar's Extrude and Revolve buttons run the command, so they focus it too:
+  the first Enter enters the distance, the next closes the feature.
+- An open feature's settings are in the panel at the right of the view, or under its row in the tree
+  in a window too narrow for it (`properties_panel.rs`, `app-look.md`, Settings panel).
 - Otherwise they take the edited sketch, else the selection's sketch (curves of two sketches refused,
   `SEVERAL_SKETCHES`); only with nothing selected (for Revolve, nothing but the axis) do they guess the
   open extrusion's sketch, else the last shown sketch, and only while it has an even-depth region no

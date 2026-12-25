@@ -247,6 +247,8 @@ mod welcome_and_about;
 mod zoom_box;
 
 const SCREEN: Rect = Rect::from_min_max(Pos2::ZERO, Pos2::new(1400.0, 1004.0));
+const ROOMY_SCREEN: Rect = Rect::from_min_max(Pos2::ZERO, Pos2::new(1840.0, 1004.0));
+const WIDE_SCREEN: Rect = Rect::from_min_max(Pos2::ZERO, Pos2::new(1840.0, 850.0));
 const RECOMPUTE_TIMEOUT: Duration = Duration::from_secs(60);
 const FRAME_SECONDS: f64 = 0.05;
 const ANIMATION_FRAMES: usize = 5;
@@ -416,6 +418,7 @@ fn counted_wakes(wakes: &Arc<AtomicUsize>) -> WakerFactory {
 }
 
 struct Harness {
+    screen: Rect,
     context: egui::Context,
     model: Model,
     wakes: Arc<AtomicUsize>,
@@ -481,6 +484,30 @@ impl Harness {
         Self::with_directories(None)
     }
 
+    fn roomy() -> Self {
+        Self::roomy_with_directories(None)
+    }
+
+    fn wide() -> Self {
+        Self::sized(
+            WIDE_SCREEN,
+            None,
+            sample_document().unwrap(),
+            Workspace::new(),
+            |_| {},
+        )
+    }
+
+    fn roomy_with_directories(dir: Option<&Path>) -> Self {
+        Self::sized(
+            ROOMY_SCREEN,
+            dir,
+            sample_document().unwrap(),
+            Workspace::new(),
+            |_| {},
+        )
+    }
+
     fn with_directories(dir: Option<&Path>) -> Self {
         Self::starting(dir, sample_document().unwrap(), Workspace::new())
     }
@@ -499,6 +526,16 @@ impl Harness {
     }
 
     fn starting_with(
+        dir: Option<&Path>,
+        document: Document,
+        workspace: Workspace,
+        prepare: impl FnOnce(&mut Files),
+    ) -> Self {
+        Self::sized(SCREEN, dir, document, workspace, prepare)
+    }
+
+    fn sized(
+        screen: Rect,
         dir: Option<&Path>,
         document: Document,
         workspace: Workspace,
@@ -534,6 +571,7 @@ impl Harness {
         files.start(None, &mut model);
 
         let mut harness = Self {
+            screen,
             context: egui::Context::default(),
             model,
             wakes,
@@ -638,7 +676,7 @@ impl Harness {
         let input = RawInput {
             screen_rect: Some(Rect::from_min_size(
                 Pos2::ZERO,
-                SCREEN.size() / self.context.zoom_factor(),
+                self.screen.size() / self.context.zoom_factor(),
             )),
             time: Some(self.time),
             events: std::mem::take(&mut self.events),
@@ -1466,6 +1504,22 @@ impl Harness {
         self.show_new_windows();
     }
 
+    fn click_option(&mut self, label: &str) {
+        let menus = open_menus(self);
+        let position = self
+            .texts
+            .iter()
+            .filter(|(shown, rect)| {
+                shown == label && menus.iter().any(|menu| menu.contains(rect.center()))
+            })
+            .map(|(_, rect)| rect.center())
+            .max_by(|a, b| a.y.total_cmp(&b.y))
+            .unwrap_or_else(|| lowest_in(self, chosen_from(self), label));
+
+        self.click_screen(position);
+        self.show_new_windows();
+    }
+
     fn position_of(&self, label: &str) -> Pos2 {
         self.find_position_of(label)
             .unwrap_or_else(|| panic!("'{label}' is not on screen"))
@@ -1488,7 +1542,7 @@ impl Harness {
     fn on_screen_text(&self, label: &str) -> bool {
         self.texts
             .iter()
-            .any(|(shown, rect)| shown == label && SCREEN.contains_rect(*rect))
+            .any(|(shown, rect)| shown == label && self.screen.contains_rect(*rect))
     }
 
     fn wheel_until_shown(&mut self, over: Pos2, label: &str, wheel: Wheel) {
@@ -2702,9 +2756,23 @@ fn open_solid(harness: &Harness) -> FeatureId {
 
 fn choose(harness: &mut Harness, current: &str, option: &str) {
     harness.hold_still();
-    harness.click_lowest(current);
-    harness.click_lowest(option);
+
+    let current = lowest_in(harness, chosen_from(harness), current);
+
+    harness.click_screen(current);
+    harness.show_new_windows();
+    harness.click_option(option);
     harness.settle();
+}
+
+fn chosen_from(harness: &Harness) -> Rect {
+    properties_panel(harness).unwrap_or(Rect::EVERYTHING)
+}
+
+fn properties_panel(harness: &Harness) -> Option<Rect> {
+    crate::properties_panel::shown(&harness.context, &harness.workspace.editing)?;
+    egui::containers::panel::PanelState::load(&harness.context, top_level_panel("properties"))
+        .map(|panel| panel.outer_rect)
 }
 
 fn open_combo(harness: &mut Harness, caption: &str) {

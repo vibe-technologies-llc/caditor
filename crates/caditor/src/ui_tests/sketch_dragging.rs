@@ -599,7 +599,7 @@ fn dragging_across_empty_space_selects_what_the_box_takes_in() {
 
 #[test]
 fn escape_during_a_drag_puts_the_geometry_back_and_changes_nothing() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
     let mut sketch = Sketch::new(Plane::XY);
 
     let circle = sketch.add_circle(Point2::new(20.0, 20.0), 10.0);

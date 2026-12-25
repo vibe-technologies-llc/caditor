@@ -61,7 +61,7 @@ fn press_and_move_through(harness: &mut Harness, from: Pos2, through: &[Point2])
 
 #[test]
 fn dragging_from_a_line_chains_last_point_draws_a_tangent_arc_and_lines_go_on() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let feature = line_then_corner(&mut harness);
 
@@ -148,7 +148,7 @@ fn dragging_back_onto_the_last_point_draws_no_arc_and_keeps_the_chain() {
 
 #[test]
 fn the_tangent_arc_key_turns_the_next_segment_of_a_line_chain_into_an_arc_and_back() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let feature = harness.draw_on_new_sketch();
 

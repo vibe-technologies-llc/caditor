@@ -244,7 +244,7 @@ fn the_cursor_readout_keeps_clear_of_dimension_labels_and_inside_the_view_at_twi
 
 #[test]
 fn crowded_sketch_marks_show_a_canvas_button_that_reveals_them_and_toggles_back() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
     let mut sketch = Sketch::new(Plane::XY);
     let mut lines = Vec::new();
 

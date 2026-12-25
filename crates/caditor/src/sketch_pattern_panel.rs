@@ -389,16 +389,13 @@ fn copies_row(ui: &mut Ui, sketch: Option<&Sketch>, spec: &Spec, patterning: &mu
 
                     for copy in row {
                         let kept = !patterning.is_left_out(copy);
-                        let response = ui
-                            .add_enabled_ui(!copy.is_original(), |ui| {
-                                widgets::instance_toggle(
-                                    ui,
-                                    kept,
-                                    &copy_name(copy),
-                                    &copy_about(copy, !kept),
-                                )
-                            })
-                            .inner;
+                        let response = widgets::instance_toggle(
+                            ui,
+                            !copy.is_original(),
+                            kept,
+                            &copy_name(copy),
+                            &copy_about(copy, !kept),
+                        );
 
                         if response.hovered() && !copy.is_original() {
                             hovered = Some(copy.clone());

@@ -29,7 +29,7 @@ use crate::{
     field::{self, ExpressionError},
     files::FileCommand,
     guide::Page,
-    icons,
+    icons, island,
     layout::RightPanel,
     model::{Action, Model, Notice},
     sheet_canvas::{self, SheetCanvas, SheetContext},
@@ -3179,7 +3179,7 @@ pub fn show_in_view(
         .show(ctx, |ui| {
             ui.set_clip_rect(area);
             ui.allocate_rect(area, Sense::hover());
-            ui.painter().rect_filled(area, 0.0, tokens.panel);
+            ui.painter().rect_filled(area, island::RADIUS, tokens.panel);
 
             let mut page = ui.new_child(
                 UiBuilder::new()

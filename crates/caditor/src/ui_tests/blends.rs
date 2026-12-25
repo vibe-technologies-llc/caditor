@@ -243,9 +243,7 @@ fn a_fillet_starts_from_the_selected_edge_and_takes_more_edges_clicked_in_the_vi
         Some("Leave an edge out of Fillet 1")
     );
 
-    harness.click_leftmost("Fillet");
-    harness.click_leftmost("Chamfer");
-    harness.settle();
+    choose(&mut harness, "Fillet", "Chamfer");
 
     assert_eq!(
         blend_of(&harness, fillet).kind,

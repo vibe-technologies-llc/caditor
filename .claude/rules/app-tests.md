@@ -12,6 +12,10 @@ paths:
   (`app-look.md`), so the 3D view keeps the height the camera-sensitive tests were written for;
   every test lives in a topic module under `ui_tests/` with the helpers only that topic uses, so
   parallel changes meet in a small file.
+- Beside the settings panel the 3D view is narrower and taller than those tests were written for, so
+  one whose aim points need the room starts with `Harness::roomy` (1840 by 1004) or, where the zoom
+  matters too, `Harness::wide` (1840 by 850). `click_option` clicks an entry of an open menu, else of
+  the settings panel; `choose` picks from a segmented control or its dropdown there.
 - Picking needs the GPU, so the harness answers pick requests as the renderer would: nothing under
   the cursor until a test hovers a chosen `Pickable` (`hover_pickable`); `picks_held` holds answers
   back like a slow GPU. It answers sharing the built scene's `PickTable`, never cloning the scene.

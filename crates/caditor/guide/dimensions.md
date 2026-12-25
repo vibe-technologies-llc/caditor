@@ -35,7 +35,8 @@ diameter and near its centre its sweep, so a radius or diameter can be placed on
 sweep. A live preview follows the pointer, and clicking places the dimension's label there. The prompt says what the click would add. Enter adds the dimension of a
 single pick, and Escape lets go of the picks; changing to another tool lets go of them too.
 
-The Dimension group of the ribbon also has each dimension on its own: Distance, Horizontal
+The card at the foot of the settings panel also adds each dimension on its own, once geometry it
+fits is selected: Distance, Horizontal
 distance, Vertical distance, Angle, Radius and Diameter. Horizontal and Vertical distance take two
 points, a line's ends, a point or circle and a line, or two circles or arcs (their centres); a line
 running the way the distance is measured is refused, since it never crosses the level or upright
@@ -44,8 +45,8 @@ through the other item.
 ## Changing a dimension
 
 Double-click its label to edit the value; drag the label to move it; right-click the label to switch between driving and reference, or delete it. Typing `name = value` names
-the value as a [parameter](parameters) that other values can use. The sketch's card in the
-[feature tree](feature-tree) lists every dimension too, with a button to toggle reference mode.
+the value as a [parameter](parameters) that other values can use. The sketch's
+settings list every dimension too, and the **⋯** button of each makes it a reference or deletes it.
 
 A dimension too short for its arrows has them drawn outside its extension lines, pointing in, each
 with a short stub of line beyond it; one too short for its value has the value beside an arrow, on

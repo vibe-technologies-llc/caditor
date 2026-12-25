@@ -216,7 +216,7 @@ fn a_mirror_and_a_new_sketch_list_the_datum_planes_made_before_them() {
         .expect("the mirror is open");
 
     open_combo(&mut harness, "Mirror across");
-    harness.click_lowest("Datum A");
+    harness.click_option("Datum A");
     harness.settle();
 
     let mirrored = harness

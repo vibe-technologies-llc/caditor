@@ -256,7 +256,7 @@ fn an_arrow_whose_distance_follows_another_parameter_says_so_and_does_not_drag()
 
 #[test]
 fn dragging_a_move_arrow_of_a_named_distance_keeps_the_name() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let (_, top) = extruded_plate(&mut harness);
 
@@ -901,7 +901,7 @@ fn clicking_undo_while_a_value_is_typed_undoes_the_step_and_leaves_it_to_redo() 
     harness.key(Key::A, Modifiers::COMMAND);
     harness.events.push(Event::Text("40 mm".to_owned()));
     harness.frame();
-    harness.click_lowest("Undo");
+    harness.click_button("Undo");
     harness.settle();
 
     let after = end_distance(&harness, extrude);
@@ -911,7 +911,7 @@ fn clicking_undo_while_a_value_is_typed_undoes_the_step_and_leaves_it_to_redo() 
     assert!(harness.model.redo_label().is_some());
     assert_eq!(harness.model.redo_label().map(str::to_owned), undone_label);
 
-    harness.click_lowest("Redo");
+    harness.click_button("Redo");
     harness.settle();
 
     assert_eq!(end_distance(&harness, extrude), typed);

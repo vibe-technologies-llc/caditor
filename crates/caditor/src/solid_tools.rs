@@ -18,7 +18,7 @@ use caditor_sketch::{Entity, EntityId, Reference, Sketch};
 use crate::{
     bodies::{self, FaceKey},
     body_reach, body_selection,
-    commands::Reason,
+    commands::{Command, Reason},
     editing::{self, EditingCommand, SketchEditing},
     emboss_tools, extrusion_detection,
     field::{self, CheckError},
@@ -136,6 +136,13 @@ impl Sweep {
         match self {
             Self::Extrude => "Extrude",
             Self::Revolve => "Revolve",
+        }
+    }
+
+    pub fn command(self) -> Command {
+        match self {
+            Self::Extrude => Command::Extrude,
+            Self::Revolve => Command::Revolve,
         }
     }
 

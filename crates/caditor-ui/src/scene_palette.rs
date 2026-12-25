@@ -132,6 +132,10 @@ impl Canvas {
         matches!(self, Self::Dark | Self::Grey)
     }
 
+    pub const fn with_panels(dark: bool) -> Self {
+        if dark { Self::Dark } else { Self::Light }
+    }
+
     pub fn background(self) -> wgpu::Color {
         match self {
             Self::Dark => caditor_render::BACKGROUND,

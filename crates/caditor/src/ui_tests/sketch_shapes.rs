@@ -12,6 +12,7 @@ use super::{
 };
 use crate::{
     commands::Command,
+    constraint_palette,
     drawing::Refusal,
     editing::Tool,
     model::Action,
@@ -63,7 +64,7 @@ fn chained_lines_are_joined_and_clicking_the_last_point_again_stops() {
 
 #[test]
 fn a_line_chain_goes_on_as_a_tangent_arc_and_back_to_lines_without_starting_over() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let feature = harness.draw_on_new_sketch();
 
@@ -1258,7 +1259,7 @@ fn a_rectangle_dragged_near_a_round_size_lands_on_it_from_its_corner_or_its_cent
 
 #[test]
 fn round_sizes_reach_a_circle_s_radius_until_they_are_turned_off() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let feature = harness.draw_on_new_sketch();
 
@@ -1893,7 +1894,7 @@ fn the_degree_changes_while_drawing_by_key_palette_or_typing_and_is_kept_for_the
 #[test]
 fn a_spline_with_too_few_points_for_the_degree_takes_the_most_they_carry_and_the_degree_has_limits()
 {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let feature = harness.draw_on_new_sketch();
 
@@ -2213,6 +2214,7 @@ fn tool_buttons_name_their_shortcuts() {
 
     assert_eq!(harness.tool(), Some(Tool::Circle));
 
+    harness.click(constraint_palette::SHOW_ALL);
     harness.hover_button("Parallel");
 
     assert!(harness.shows("Make lines parallel. Select two or more lines (Shift+P)"));

@@ -56,6 +56,7 @@ use crate::{
     image_tools::{self, CalibrationGuide},
     inference::Inferences,
     interference_panel::{Mark, MarkKind},
+    island,
     isocurves::IsocurveDrawing,
     look_at::{self, LookTarget},
     manipulator::{self, Manipulating, Manipulator},
@@ -1908,7 +1909,7 @@ impl ViewportState {
         let key_hints = KeyHints::new(commands, self.navigation.input_mode);
 
         egui::CentralPanel::no_frame().show(ui, |ui| {
-            let rect = ui.max_rect();
+            let rect = island::view_area(ui.ctx(), ui.max_rect());
 
             self.rect = Some(rect);
             self.pixels_per_point = ui.ctx().pixels_per_point();

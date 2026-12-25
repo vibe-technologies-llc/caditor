@@ -1,10 +1,10 @@
-use std::{borrow::Cow, sync::Arc};
+use std::{borrow::Cow, fmt::Display, sync::Arc};
 
 use caditor_document::{Feature, FeatureId, FeatureKind};
 use caditor_sketch::{Constraint, ConstraintId, EntityId, Sketch};
 use egui::{
-    Align, Align2, CornerRadius, FontId, Id, Label, Layout, Margin, Popup, Rect, RectAlign,
-    Response, RichText, Stroke, TextStyle, TextWrapMode, Ui, Vec2, WidgetText, vec2,
+    Align, Align2, CornerRadius, FontId, Id, Label, Layout, Popup, Rect, RectAlign, Response,
+    RichText, TextStyle, TextWrapMode, Ui, Vec2, WidgetText, vec2,
 };
 use thiserror::Error;
 
@@ -19,7 +19,7 @@ use crate::{
     constraint_trial::{ConstraintTrial, Intent},
     editing::{ActiveSketch, CancelRefusal, EditingCommand, SketchEditing, Tool},
     feature_tree::count,
-    fonts, icons,
+    fonts, icons, layout,
     menu_bar::MenuEntries,
     model::{Action, Model, Notice},
     panels::{Focus, PanelState},
@@ -35,6 +35,7 @@ use crate::{
         ConstructionChange, DegreeChange, DegreeStep, HandleChange, RespaceChange,
         SketchChangeError, SplinePointChange, SplitChange, UnlinkChange,
     },
+    solid_tools::Sweep,
     toggles::ToggleStates,
     units::Units,
     widgets::{self, ArrowMenu, ToolButton},
@@ -99,6 +100,7 @@ impl ToolGroup {
         self.tools.first() == Some(&tool)
     }
 }
+#[cfg(test)]
 pub const OFF_RIBBON: [Tool; 5] = [
     Tool::Intersect,
     Tool::RectangularPattern,
@@ -122,6 +124,17 @@ pub const MODEL_GEOMETRY_TOOLS: Partners = Partners {
     host: Tool::Project,
     others: &[Tool::Intersect],
     name: "Bring in model geometry",
+};
+
+pub const TRIMMING_TOOLS: Partners = Partners {
+    host: Tool::Trim,
+    others: &[Tool::Extend],
+    name: "Cut or lengthen curves",
+};
+pub const CORNER_TOOLS: Partners = Partners {
+    host: Tool::Fillet,
+    others: &[Tool::Chamfer],
+    name: "Round or cut a corner",
 };
 
 pub struct Partners {
@@ -170,23 +183,22 @@ pub const DISABLE_LABEL: &str = "Disable";
 pub const ENABLE_LABEL: &str = "Enable";
 const SELECT_KEY: &str = "Esc once nothing is being drawn or picked";
 const FINISH_KEYS: &str = "Esc with Select active and nothing selected";
-const DISABLE_HELP: &str = "A disabled constraint stays in the sketch but no longer holds; a disabled dimension shows the measured value instead";
+pub const DISABLE_HELP: &str = "A disabled constraint stays in the sketch but no longer holds; a disabled dimension shows the measured value instead";
 const ENABLE_HELP: &str = "Make the selected constraints hold again";
 pub const REFERENCE_ADDED: &str = "That size is already determined by the other constraints, so the dimension shows the measured value as a reference; enable it to make it drive instead";
+const SWEEP_HELP: &str = "Finish the sketch and make a solid from its closed regions";
 const DELETE_HELP: &str =
     "Delete the selected geometry and constraints, and the constraints on that geometry";
 const MOVE_HELP: &str =
     "Move, rotate or scale the selected geometry with handles, or type a position or offset";
 const SELECT_ALL_HELP: &str = "Select all of the sketch's geometry";
+pub const CONSTRUCTION_HELP: &str = "Make the selected curves construction geometry, or draw new curves as construction, which guides the sketch but makes no profile";
 const START_CONSTRUCTION: &str =
     "Draw construction geometry, which guides the sketch but makes no profile";
 const STOP_CONSTRUCTION: &str = "Draw ordinary geometry again";
 const MAKE_CONSTRUCTION: &str =
     "Make the selected curves construction geometry, which guides the sketch but makes no profile";
 const MAKE_ORDINARY: &str = "Make the selected curves ordinary geometry again";
-
-const NOTHING_TO_UNDO: &str = "Nothing to undo";
-const NOTHING_TO_REDO: &str = "Nothing to redo";
 
 const RIBBON: &str = "sketch-ribbon";
 const COMPACT_RIBBON: &str = "sketch-ribbon-compact";
@@ -199,14 +211,8 @@ const HEADER_COUNT_GAP: f32 = SPACE_XS;
 const BADGE_SIDE: f32 = CONTROL_HEIGHT;
 const FINISH_HEIGHT: f32 = CONTROL_HEIGHT;
 const FINISH_MARGIN: f32 = SPACE_XS;
-const ACCENT_LINE_WIDTH: f32 = 2.0;
-const BAR_MARGIN: Margin = Margin {
-    top: ribbon::BAR_MARGIN.top + ACCENT_LINE_WIDTH as i8,
-    ..ribbon::BAR_MARGIN
-};
 const GEOMETRIC_COLUMNS: usize = 6;
 const DIMENSION_COLUMNS: usize = 3;
-const HISTORY_MENU: &[&[Command]] = &[&[Command::CancelSketch]];
 const SELECT_MENU: &[&[Command]] = &[&[
     Command::SelectAll,
     Command::SelectFree,
@@ -286,16 +292,7 @@ fn menu_sections(group: Group) -> Vec<Vec<Command>> {
         .collect();
     let tool_commands = tools.iter().copied().map(Command::SketchTool);
     let (lead, rest): (Vec<Command>, &[&[Command]]) = match group {
-        Group::Header => return Vec::new(),
-        Group::History => (
-            vec![
-                Command::Undo,
-                Command::Redo,
-                Command::RepeatLast,
-                Command::UndoHistory,
-            ],
-            HISTORY_MENU,
-        ),
+        Group::Header | Group::Solid => return Vec::new(),
         Group::Select => (vec![Command::SketchTool(Tool::Select)], SELECT_MENU),
         Group::Draw => (tool_commands.collect(), DRAW_MENU),
         Group::Modify => (
@@ -573,7 +570,6 @@ pub fn show(
         .map(|_| ())
         .map_err(Unavailable::from);
 
-    let tokens = appearance::tokens(ui);
     let mut bar = Bar {
         model,
         feature,
@@ -628,21 +624,14 @@ pub fn show(
         escape_finishes: context.escape_finishes,
         request: Request::default(),
         compact: false,
+        beside_panel: layout::holds_properties(ui.ctx().content_rect().width()),
     };
-    let frame = ribbon::bar_frame(ui.style())
-        .fill(tokens.accent_surface)
-        .inner_margin(BAR_MARGIN);
+    let frame = ribbon::island_frame(ui);
 
-    let panel = egui::Panel::top("sketch-toolbar")
+    egui::Panel::top("sketch-toolbar")
         .frame(frame)
+        .show_separator_line(false)
         .show(ui, |ui| bar.show(ui));
-    let top = panel.response.rect.top() + ACCENT_LINE_WIDTH / 2.0;
-
-    ui.painter().hline(
-        panel.response.rect.x_range(),
-        top,
-        Stroke::new(ACCENT_LINE_WIDTH, tokens.accent_text),
-    );
 
     let request = bar.request;
 
@@ -803,7 +792,6 @@ pub fn show(
         actions.push(Action::Editing(EditingCommand::CancelSketch));
     }
 
-    actions.extend(request.history);
     request.chosen
 }
 
@@ -854,41 +842,51 @@ struct Request {
     delete: bool,
     finish: bool,
     cancel: bool,
-    history: Option<Action>,
     chosen: Vec<Command>,
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 enum Group {
     Header,
-    History,
     Select,
     Draw,
     Modify,
     Constrain,
     Dimension,
+    Solid,
 }
 
 impl Group {
-    const ALL: [Self; 7] = [
+    const ALONE: [Self; 7] = [
         Self::Header,
-        Self::History,
         Self::Select,
         Self::Draw,
         Self::Modify,
         Self::Constrain,
         Self::Dimension,
+        Self::Solid,
     ];
+    const BESIDE_THE_PANEL: [Self; 5] = [
+        Self::Select,
+        Self::Draw,
+        Self::Modify,
+        Self::Dimension,
+        Self::Solid,
+    ];
+
+    fn has_menu(self) -> bool {
+        !matches!(self, Self::Header | Self::Solid)
+    }
 
     fn caption(self) -> Option<&'static str> {
         match self {
             Self::Header => None,
-            Self::History => Some("History"),
             Self::Select => Some("Select"),
             Self::Draw => Some("Draw"),
             Self::Modify => Some("Modify"),
             Self::Constrain => Some("Constrain"),
             Self::Dimension => Some("Dimension"),
+            Self::Solid => Some("Solid"),
         }
     }
 }
@@ -925,6 +923,7 @@ struct Bar<'a, 'b> {
     escape_finishes: bool,
     request: Request,
     compact: bool,
+    beside_panel: bool,
 }
 
 struct Arrangement {
@@ -941,11 +940,19 @@ impl Arrangement {
 }
 
 impl Bar<'_, '_> {
+    fn groups(&self) -> &'static [Group] {
+        if self.beside_panel {
+            &Group::BESIDE_THE_PANEL
+        } else {
+            &Group::ALONE
+        }
+    }
+
     fn arrange(&self, ui: &Ui, compact: bool, full: f32, finish: f32) -> Arrangement {
         let ribbon = if compact { COMPACT_RIBBON } else { RIBBON };
         let header = self.header_width(ui, compact).min(full);
 
-        let widths: Vec<(Group, f32)> = ribbon::remembered_widths(ui, ribbon, &Group::ALL)
+        let widths: Vec<(Group, f32)> = ribbon::remembered_widths(ui, ribbon, self.groups())
             .into_iter()
             .map(|(group, width)| match group {
                 Group::Header => (group, header),
@@ -953,7 +960,9 @@ impl Bar<'_, '_> {
             })
             .collect();
         let beside_finish = full - finish - ribbon::GROUP_SPACE;
-        let finish_apart = beside_finish < header;
+        let least = if self.beside_panel { 0.0 } else { header };
+
+        let finish_apart = beside_finish < least;
 
         let first = if finish_apart { full } else { beside_finish };
         let single = ribbon::rows(&widths, first, full);
@@ -961,7 +970,7 @@ impl Bar<'_, '_> {
         let rows = if !compact && !finish_apart && single.len() == 1 {
             single
         } else {
-            let arrowed = ribbon::with_arrows(&widths, |group| group.caption().is_some());
+            let arrowed = ribbon::with_arrows(&widths, Group::has_menu);
             ribbon::rows(&arrowed, first, full)
         };
         Arrangement {
@@ -973,6 +982,12 @@ impl Bar<'_, '_> {
     }
 
     fn show(&mut self, ui: &mut Ui) {
+        self.offer_constraints();
+
+        if self.beside_panel {
+            let _ = self.offer_activity();
+        }
+
         ui.spacing_mut().item_spacing = Vec2::splat(ribbon::TOOL_GAP);
 
         let full = ui.available_width();
@@ -1033,6 +1048,15 @@ impl Bar<'_, '_> {
                 self.tools(ui, group, packing)
             });
         };
+
+        if !group.has_menu() {
+            let caption = (!self.compact).then_some(caption);
+
+            return ribbon::captioned(ui, caption, packing.captions, |ui| {
+                self.tools(ui, group, packing)
+            });
+        }
+
         let title = (!self.compact).then(|| ribbon::caption_galley(ui, caption));
         let name = group_menu_name(caption);
         let contents =
@@ -1064,7 +1088,6 @@ impl Bar<'_, '_> {
     fn tools(&mut self, ui: &mut Ui, group: Group, packing: Packing) -> f32 {
         match group {
             Group::Header => self.header(ui, packing),
-            Group::History => self.history_buttons(ui),
 
             Group::Select => {
                 let select = Tool::Select;
@@ -1073,8 +1096,17 @@ impl Bar<'_, '_> {
 
             Group::Draw => self.drawing_tools(ui),
             Group::Modify => self.edit_buttons(ui),
-            Group::Constrain => self.constraint_buttons(ui, false, GEOMETRIC_COLUMNS),
+            Group::Constrain => self.constraint_buttons(ui),
+
+            Group::Dimension if self.beside_panel => {
+                let dimension = Tool::Dimension;
+                self.tool_button(ui, dimension, dimension.label())
+                    .rect
+                    .width()
+            }
+
             Group::Dimension => self.dimension_buttons(ui),
+            Group::Solid => self.sweeping_buttons(ui),
         }
     }
 
@@ -1110,39 +1142,54 @@ impl Bar<'_, '_> {
         format!("Editing {}", self.feature.name)
     }
 
-    fn history_buttons(&mut self, ui: &mut Ui) -> f32 {
-        let steps = [
-            (
-                Command::Undo,
-                self.model.undo_label(),
-                Action::Undo,
-                NOTHING_TO_UNDO,
-            ),
-            (
-                Command::Redo,
-                self.model.redo_label(),
-                Action::Redo,
-                NOTHING_TO_REDO,
-            ),
-        ];
-        steps
-            .into_iter()
-            .map(|(command, step, action, idle)| {
-                let verb = command.title();
-                let help = match step {
-                    Some(step) => Ok(self.commands.with_keys(command, &format!("{verb} {step}"))),
-                    None => Err(self.commands.with_keys(command, idle)),
-                };
-                let button = ToolButton::new(icons::command(command), &verb).compact();
+    fn sweeping_buttons(&mut self, ui: &mut Ui) -> f32 {
+        ui.horizontal_top(|ui| {
+            for sweep in Sweep::ALL {
+                self.sweep_button(ui, sweep);
+            }
+        })
+        .response
+        .rect
+        .width()
+    }
 
-                let response = explained(ui.add_enabled(help.is_ok(), button), &verb, &help);
+    fn sweep_button(&mut self, ui: &mut Ui, sweep: Sweep) {
+        let command = sweep.command();
+        let refusal = self
+            .last_offers
+            .iter()
+            .find(|offer| offer.command == command)
+            .and_then(|offer| offer.availability.as_ref().err());
 
-                if response.clicked() {
-                    self.request.history = Some(action);
-                }
-                response.rect.width()
-            })
-            .fold(0.0, f32::max)
+        let help = match refusal {
+            None => Ok(self.commands.with_keys(command, SWEEP_HELP)),
+            Some(reason) => Err(self
+                .commands
+                .with_keys(command, &format!("{SWEEP_HELP}. {reason}"))),
+        };
+
+        if self
+            .named_button(ui, icons::command(command), sweep.label(), &help)
+            .clicked()
+        {
+            self.request.chosen.push(command);
+        }
+    }
+
+    fn named_button<E: Display>(
+        &self,
+        ui: &mut Ui,
+        glyph: &str,
+        label: &str,
+        help: &Result<String, E>,
+    ) -> Response {
+        let button = ToolButton::new(glyph, label);
+        let button = if self.compact {
+            button.compact()
+        } else {
+            button
+        };
+        explained(ui.add_enabled(help.is_ok(), button), label, help)
     }
 
     fn header_width(&self, ui: &Ui, compact: bool) -> f32 {
@@ -1260,7 +1307,15 @@ impl Bar<'_, '_> {
             (None, _) => description.to_owned(),
         };
         let active = self.active.tool == tool;
-        let button = ToolButton::new(icons::tool(tool), label).selected(active);
+        let shown = if label == tool.label() {
+            caption(tool)
+        } else {
+            label
+        };
+
+        let button = ToolButton::new(icons::tool(tool), label)
+            .captioned(shown)
+            .selected(active);
 
         let response = if self.compact {
             explained(
@@ -1350,13 +1405,23 @@ impl Bar<'_, '_> {
         response.rect
     }
 
+    fn small<'t>(&self, button: ToolButton<'t>) -> ToolButton<'t> {
+        if self.beside_panel && !self.compact {
+            button
+        } else {
+            button.compact()
+        }
+    }
+
     fn compact_tool_button(&mut self, ui: &mut Ui, tool: Tool) -> Rect {
         let command = Command::SketchTool(tool);
         let invoked = self.commands.available(command);
         let active = self.active.tool == tool;
-        let button = ToolButton::new(icons::tool(tool), tool.label())
-            .compact()
-            .selected(active);
+        let button = self.small(
+            ToolButton::new(icons::tool(tool), tool.label())
+                .captioned(caption(tool))
+                .selected(active),
+        );
         let mode = self.modes.of(tool);
         let description = mode.map_or(tool.description(), ShapeMode::description);
         let keys = self.commands.keys(command);
@@ -1395,6 +1460,11 @@ impl Bar<'_, '_> {
                 .filter(|tool| tools.contains(tool))
                 .unwrap_or(partners.host)
         };
+
+        for folded in tools.iter().copied().filter(|tool| *tool != shown_tool) {
+            self.off_ribbon_tool(folded);
+        }
+
         let button = self.compact_tool_button(ui, shown_tool);
         let active_mode = self.modes.of(shown_tool);
         let contents = menu_contents(&tools, Some(shown_tool));
@@ -1648,8 +1718,10 @@ impl Bar<'_, '_> {
             self.request.handling = true;
         }
 
-        for tool in OFF_RIBBON {
-            self.off_ribbon_tool(tool);
+        if self.beside_panel {
+            self.offer_construction();
+            self.offer_delete();
+            return self.named_edit_buttons(ui);
         }
 
         let first = ui.horizontal_top(|ui| {
@@ -1691,16 +1763,37 @@ impl Bar<'_, '_> {
             .max(second.response.rect.width())
     }
 
-    fn activity_button(&mut self, ui: &mut Ui) {
+    fn named_edit_buttons(&mut self, ui: &mut Ui) -> f32 {
+        ui.horizontal_top(|ui| {
+            self.partnered_tool_button(ui, &TRIMMING_TOOLS);
+            self.partnered_tool_button(ui, &CORNER_TOOLS);
+            self.partnered_tool_button(ui, &CURVE_FROM_GEOMETRY_TOOLS);
+            self.partnered_tool_button(ui, &COPYING_TOOLS);
+            self.partnered_tool_button(ui, &MODEL_GEOMETRY_TOOLS);
+        })
+        .response
+        .rect
+        .width()
+    }
+
+    fn offer_activity(&mut self) -> Result<(), Unavailable> {
         let availability = self
             .activity
             .map(|_| ())
             .ok_or(Unavailable::NothingToDisable);
         let detail = self.activity.map(|change| change.action_label().to_owned());
 
-        let invoked =
-            self.commands
-                .invoke_detailed(Command::ToggleConstraintActive, detail, &availability);
+        if self
+            .commands
+            .invoke_detailed(Command::ToggleConstraintActive, detail, &availability)
+        {
+            self.request.activity = true;
+        }
+        availability
+    }
+
+    fn activity_button(&mut self, ui: &mut Ui) {
+        let availability = self.offer_activity();
         let enabling = self.activity.is_some_and(|change| change.active);
         let (label, help) = if enabling {
             (ENABLE_LABEL, ENABLE_HELP)
@@ -1721,15 +1814,20 @@ impl Bar<'_, '_> {
             )),
         };
 
-        let response = explained(response, label, &described);
-
-        if response.clicked() || invoked {
+        if explained(response, label, &described).clicked() {
             self.request.activity = true;
         }
     }
 
+    fn offer_construction(&mut self) {
+        if self.commands.available(Command::Construction) {
+            self.request.construction = true;
+        }
+    }
+
     fn construction_button(&mut self, ui: &mut Ui) {
-        let invoked = self.commands.available(Command::Construction);
+        self.offer_construction();
+
         let description = match self.construction {
             Some(change) if change.construction => MAKE_CONSTRUCTION,
             Some(_) => MAKE_ORDINARY,
@@ -1743,9 +1841,7 @@ impl Bar<'_, '_> {
             self.commands.with_keys(Command::Construction, description),
         );
 
-        let response = explained(ui.add(button), CONSTRUCTION_LABEL, &help);
-
-        if response.clicked() || invoked {
+        if explained(ui.add(button), CONSTRUCTION_LABEL, &help).clicked() {
             self.request.construction = true;
         }
     }
@@ -1769,10 +1865,18 @@ impl Bar<'_, '_> {
         explained(response, label, &help).clicked()
     }
 
-    fn delete_button(&mut self, ui: &mut Ui) {
-        let invoked = self
+    fn offer_delete(&mut self) {
+        if self
             .commands
-            .invoke(Command::DeleteSelection, &self.deletable);
+            .invoke(Command::DeleteSelection, &self.deletable)
+        {
+            self.request.delete = true;
+        }
+    }
+
+    fn delete_button(&mut self, ui: &mut Ui) {
+        self.offer_delete();
+
         let enabled = self.deletable.is_ok();
         let button = ToolButton::new(icons::DELETE, DELETE_LABEL).compact();
 
@@ -1788,29 +1892,31 @@ impl Bar<'_, '_> {
             ))
         };
 
-        let response = explained(response, DELETE_LABEL, &help);
-
-        if response.clicked() || invoked {
+        if explained(response, DELETE_LABEL, &help).clicked() {
             self.request.delete = true;
         }
     }
 
-    fn constraint_buttons(&mut self, ui: &mut Ui, dimensions: bool, columns: usize) -> f32 {
+    fn offer_constraints(&mut self) {
         let offers = self.offers;
-        let (off_ribbon, offers): (Vec<&Offer>, Vec<&Offer>) = offers
-            .iter()
-            .filter(|(tool, _)| tool.is_dimension() == dimensions)
-            .partition(|(tool, _)| OFF_RIBBON_CONSTRAINTS.contains(tool));
 
-        for (tool, offer) in off_ribbon {
+        for (tool, offer) in offers {
             if self.commands.invoke(Command::Constraint(*tool), offer)
                 && let Ok(constraints) = offer
             {
                 self.request.constraints = Some((*tool, constraints.clone()));
             }
         }
+    }
+
+    fn constraint_buttons(&mut self, ui: &mut Ui) -> f32 {
+        let offers: Vec<&Offer> = self
+            .offers
+            .iter()
+            .filter(|(tool, _)| !tool.is_dimension() && !OFF_RIBBON_CONSTRAINTS.contains(tool))
+            .collect();
         offers
-            .chunks(columns.max(1))
+            .chunks(GEOMETRIC_COLUMNS)
             .map(|row| {
                 ui.horizontal_top(|ui| {
                     for (tool, offer) in row {
@@ -1855,7 +1961,6 @@ impl Bar<'_, '_> {
         offer: &Result<Vec<Constraint>, Unavailable>,
     ) -> Rect {
         let command = Command::Constraint(tool);
-        let invoked = self.commands.invoke(command, offer);
         let button = ToolButton::new(icons::constraint(tool), tool.label()).compact();
         let response = ui.add_enabled(offer.is_ok(), button);
         let help = match offer {
@@ -1867,7 +1972,7 @@ impl Bar<'_, '_> {
 
         let response = explained(response, tool.label(), &help);
 
-        if (response.clicked() || invoked)
+        if response.clicked()
             && let Ok(constraints) = offer
         {
             self.request.constraints = Some((tool, constraints.clone()));
@@ -1947,6 +2052,19 @@ impl Bar<'_, '_> {
             self.request.cancel = true;
         }
         response
+    }
+}
+
+fn caption(tool: Tool) -> &'static str {
+    match tool {
+        Tool::Fillet => "Fillet",
+        Tool::Chamfer => "Chamfer",
+        Tool::Dimension => "Dimension",
+        Tool::RectangularPattern => "Grid",
+        Tool::CircularPattern => "Circular",
+        Tool::TangentCircle => "Tangent",
+        Tool::BlendCurve => "Blend",
+        _ => tool.label(),
     }
 }
 

@@ -551,7 +551,7 @@ impl Panel<'_> {
                 None => {}
             }
 
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 if !all {
                     let chosen = format!("{} chosen", count(chosen_count, "region", "regions"));
 

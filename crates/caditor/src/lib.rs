@@ -41,6 +41,8 @@ mod commands;
 mod completion;
 mod configuration_export;
 mod configurations;
+mod constraint_names;
+mod constraint_palette;
 mod constraint_remedies;
 mod constraint_trial;
 mod contained;
@@ -181,6 +183,7 @@ mod primitive_panel;
 mod primitive_tools;
 mod principal_tree;
 mod projecting;
+mod properties_panel;
 mod queued;
 mod reach;
 mod reach_handles;
@@ -285,7 +288,7 @@ use caditor_desktop::{browser, portal, reveal, system_settings, window_export};
 use caditor_document::Document;
 use caditor_file::StorageConfig;
 use caditor_ui::{
-    appearance, canvas, dialog_parts, font_fallbacks, fonts, layout, scene_palette, widgets,
+    appearance, canvas, dialog_parts, font_fallbacks, fonts, island, layout, scene_palette, widgets,
 };
 use winit::event_loop::EventLoop;
 

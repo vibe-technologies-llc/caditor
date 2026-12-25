@@ -41,6 +41,7 @@ const WIDEST_CONTROL: f32 = 240.0;
 const PROPERTY_GRID_KEY: &str = "property-grid";
 const PROPERTY_SPACING: [f32; 2] = [SPACE_L, SPACE_M];
 const CAPTION_WIDTH: f32 = 84.0;
+const LEAST_COMBO_WIDTH: f32 = 72.0;
 const CARD_MARGIN: Margin = appearance::margin(SPACE_M, SPACE_M);
 const WELL_MARGIN: Margin = appearance::margin(SPACE_M, SPACE_S);
 const CALLOUT_MARGIN: Margin = appearance::margin(SPACE_M, SPACE_M);
@@ -50,6 +51,7 @@ const PILL_ICON_GAP: f32 = SPACE_S;
 const BUTTON_PILL_OUTLINE: f32 = 0.5;
 const TOOL_PADDING: Vec2 = vec2(SPACE_SM, SPACE_S);
 const TOOL_MIN_WIDTH: f32 = 46.0;
+const LEAST_TARGET: f32 = 24.0;
 const TOOL_LABEL_GAP: f32 = SPACE_XS;
 const DIVIDER_STRENGTH: f32 = 0.5;
 const SELECTED_WIDTH: f32 = 1.0;
@@ -686,14 +688,20 @@ fn paint_theme_sample(painter: &egui::Painter, rect: Rect, theme: &ThemeSample) 
     );
 }
 
-pub fn instance_toggle(ui: &mut Ui, kept: bool, name: &str, hover: &str) -> Response {
+pub fn instance_toggle(
+    ui: &mut Ui,
+    enabled: bool,
+    kept: bool,
+    name: &str,
+    hover: &str,
+) -> Response {
     let side = ui.spacing().interact_size.y;
     let glyph = if kept { icons::DONE } else { "" };
 
     let button = Button::new(icon(glyph))
         .selected(kept)
         .min_size(Vec2::splat(side));
-    ui.add(Named::new(button, name).selected(kept))
+    ui.add_enabled(enabled, Named::new(button, name).selected(kept))
         .on_hover_text(hover)
         .on_disabled_hover_text(hover)
 }
@@ -1525,7 +1533,8 @@ pub fn pill(ui: &mut Ui, tone: Tone, text: impl Into<String>) -> Response {
     let text = RichText::new(text)
         .text_style(TextStyle::Small)
         .color(tone.color(&tokens));
-    let room = pill_room(&[unwrapped(ui, text.clone(), TextStyle::Small)], 0.0);
+    let natural = pill_room(&[unwrapped(ui, text.clone(), TextStyle::Small)], 0.0);
+    let room = vec2(natural.x.min(ui.max_rect().width()), natural.y);
     ui.allocate_ui(room, |ui| {
         pill_frame(&tokens, tone)
             .show(ui, |ui| ui.add(Label::new(text).selectable(false)))
@@ -1983,6 +1992,13 @@ fn property_control_width(ui: &Ui) -> Option<f32> {
         .map(|_| control_width(ui))
 }
 
+fn width_beside_a_button(ui: &Ui) -> f32 {
+    let spacing = ui.spacing();
+    let room = ui.available_width() - spacing.interact_size.y - spacing.item_spacing.x;
+
+    room.clamp(LEAST_COMBO_WIDTH, spacing.combo_width)
+}
+
 fn paint_combo_caret(ui: &Ui, rect: Rect, visuals: &WidgetVisuals, _open: bool) {
     let caret = title_caret(ui);
 
@@ -2276,9 +2292,11 @@ pub struct ArrowMenu<'a> {
     pub on_selected: bool,
 }
 
-pub const ARROW_WIDTH: f32 = CONTROL_HEIGHT;
+pub const ARROW_WIDTH: f32 = LEAST_TARGET;
 
 pub fn arrow_button(ui: &mut Ui, height: f32, menu: &ArrowMenu<'_>) -> Response {
+    ui.add_space(-ui.spacing().item_spacing.x);
+
     let (rect, _) = ui.allocate_exact_size(vec2(ARROW_WIDTH, height), Sense::hover());
     arrow(ui, rect, menu)
 }
@@ -2433,9 +2451,87 @@ fn group_menu_trigger(ui: &Ui, response: &Response, rect: Rect, name: &str) -> b
     open
 }
 
+pub struct PaletteButton<'a> {
+    pub glyph: &'a str,
+    pub label: &'a str,
+    pub name: &'a str,
+    pub selected: bool,
+    pub width: f32,
+}
+
+impl Widget for PaletteButton<'_> {
+    fn ui(self, ui: &mut Ui) -> Response {
+        let tokens = appearance::tokens(ui);
+        let glyph = unwrapped(ui, icon(self.glyph), TextStyle::Body);
+        let room = self.width - 2.0 * TOOL_PADDING.x - ICON_SIZE - SPACE_S;
+        let label = WidgetText::from(RichText::new(self.label)).into_galley(
+            ui,
+            Some(TextWrapMode::Truncate),
+            room.max(0.0),
+            TextStyle::Body,
+        );
+        let (rect, response) =
+            ui.allocate_exact_size(vec2(self.width, CONTROL_HEIGHT), Sense::click());
+
+        response.widget_info(|| {
+            WidgetInfo::selected(Role::Button, ui.is_enabled(), self.selected, self.name)
+        });
+
+        if ui.is_rect_visible(rect) {
+            let enabled = ui.is_enabled();
+            let fill = if response.is_pointer_button_down_on() {
+                tokens.pressed
+            } else if self.selected {
+                tokens.accent_subtle
+            } else if response.hovered() && enabled {
+                tokens.hover
+            } else if enabled {
+                tokens.button
+            } else {
+                Color32::TRANSPARENT
+            };
+            let stroke = if response.has_focus() {
+                Stroke::new(FOCUS_WIDTH, tokens.focus)
+            } else if self.selected && appearance::is_high_contrast(ui) {
+                Stroke::new(SELECTED_WIDTH, tokens.accent_text)
+            } else {
+                Stroke::NONE
+            };
+            let colour = if self.selected {
+                tokens.accent_text
+            } else {
+                ui.style()
+                    .interact_selectable(&response, self.selected)
+                    .text_color()
+            };
+            let middle = rect.center().y;
+            let glyph_at = pos2(
+                rect.left() + TOOL_PADDING.x + (ICON_SIZE - glyph.size().x) / 2.0,
+                middle - glyph.size().y / 2.0,
+            );
+            let label_at = pos2(
+                rect.left() + TOOL_PADDING.x + ICON_SIZE + SPACE_S,
+                middle - label.size().y / 2.0,
+            );
+
+            ui.painter().rect(
+                rect,
+                CornerRadius::same(WIDGET_RADIUS),
+                fill,
+                stroke,
+                StrokeKind::Inside,
+            );
+            ui.painter().galley(glyph_at, glyph, colour);
+            ui.painter().galley(label_at, label, colour);
+        }
+        response
+    }
+}
+
 pub struct ToolButton<'a> {
     glyph: &'a str,
     label: &'a str,
+    caption: &'a str,
     selected: bool,
     compact: bool,
 }
@@ -2445,6 +2541,7 @@ impl<'a> ToolButton<'a> {
         Self {
             glyph,
             label,
+            caption: label,
             selected: false,
             compact: false,
         }
@@ -2452,6 +2549,11 @@ impl<'a> ToolButton<'a> {
 
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = selected;
+        self
+    }
+
+    pub fn captioned(mut self, caption: &'a str) -> Self {
+        self.caption = caption;
         self
     }
 
@@ -2496,7 +2598,7 @@ impl Widget for ToolButton<'_> {
         let label = (!self.compact).then(|| {
             unwrapped(
                 ui,
-                RichText::new(self.label).text_style(TextStyle::Small),
+                RichText::new(self.caption).text_style(TextStyle::Small),
                 TextStyle::Small,
             )
         });
@@ -3443,9 +3545,12 @@ impl Combo {
             .icon(paint_combo_caret)
             .wrap_mode(TextWrapMode::Truncate);
 
-        if let Some(width) = self.width.or_else(|| property_control_width(ui)) {
-            combo = combo.width(width);
-        }
+        let width = self
+            .width
+            .or_else(|| property_control_width(ui))
+            .unwrap_or_else(|| width_beside_a_button(ui));
+
+        combo = combo.width(width);
 
         let shown = combo.show_ui(ui, add);
 

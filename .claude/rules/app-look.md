@@ -1,5 +1,6 @@
 ---
 paths:
+  - "crates/caditor/src/properties_panel.rs"
   - "crates/caditor-ui/**"
   - "crates/caditor/src/colour_vision.rs"
   - "crates/caditor/src/themes.rs"
@@ -14,6 +15,7 @@ paths:
   - "crates/caditor/src/overlay.rs"
   - "crates/caditor/src/toolbar.rs"
   - "crates/caditor/src/sketch_toolbar.rs"
+  - "crates/caditor/src/constraint_palette.rs"
   - "crates/caditor/src/ribbon.rs"
   - "crates/caditor/src/status_bar.rs"
   - "crates/caditor/src/messages.rs"
@@ -473,8 +475,13 @@ paths:
 
 ## Menu bar, ribbon and status bar
 
-- The menu bar, the main ribbon and the status bar share one frame (`ribbon::bar_frame`,
-  `ribbon::BAR_MARGIN`); the sketch ribbon adds its accent line to the top margin.
+- The window is a neutral ground (`appearance::surroundings`) on which the ribbon, the side panels
+  and the 3D view float as islands (`caditor-ui`'s `island.rs`): rounded panels `island::GUTTER`
+  apart (`TIGHT_GUTTER` in a window under `ROOMY_WINDOW`), with no separator lines and, in high
+  contrast only, an outline. `island::Surroundings` begins before the panels and finishes after the
+  view, painting the ground around it, rounding its corners and ringing it in the accent while a
+  sketch is edited. The menu bar and status bar sit on the ground itself (`ribbon::bar_frame`,
+  `ribbon::BAR_MARGIN`); both ribbons take `ribbon::island_frame`.
 - The menu bar (File, Edit, View, Model, Sketch, Help) is built from the commands with their icons
   and shortcuts; every menu, File's included (`files::menu`, `templates::menu`), draws its command
   entries through `menu_bar::MenuEntries` (`entry`, `hinted`, `choice_with` for a hover hint or a
@@ -488,7 +495,9 @@ paths:
   wherever it sits (`Menus::item`), the open panels (Measure, Interference, each face analysis,
   comb, isocurves, Drawings, the drawing sheet in the view, Lighting, the AI assistant) and full
   screen included through `toggles::OpenPanels`, which the palette reads for its On and Off pills
-  too; the AI assistant is listed once, under View › Window and interface. Then come the model
+  too; the AI assistant is listed once, under View › Window and interface. Undo and Redo are icon
+  buttons after the menus (`menu_bar::history_buttons`, named "Undo" and "Redo", hovered with the
+  step they take); no ribbon has a History group. Then come the model
   title, a Preferences icon button (the gear; no menu entry) and the Search commands field (opens
   the palette on click; keys as `widgets::key_cap`s) and, with caditor's title bar, the logo
   (leading) and window buttons. Model keeps its creation tools (New sketch, Extrude, Revolve, Sweep,
@@ -524,9 +533,11 @@ paths:
   readers. Buttons explain themselves on hover with `ribbon::explained` (name, what it does or why
   it is unavailable, either followed by its shortcut, so a tool that cannot run now still teaches
   its keys).
-- The main ribbon (`toolbar.rs`) is `ToolButton`s in the groups of its `Group` enum: History,
+- The main ribbon (`toolbar.rs`) is `ToolButton`s in the groups of its `Group` enum:
   Sketch, Solid (Extrude, Revolve, Sweep, Hole), Modify, Pattern, Reference, Analyse (Measure,
-  Interference); compact through `toolbar::tool_button`. While a plane is being chosen for a new
+  Interference); compact through `toolbar::tool_button`. While a sketch is edited it is not drawn
+  (`toolbar::Size::OffersOnly` still runs its offers and keys, so commands stay available), the
+  sketch bar taking its place. While a plane is being chosen for a new
   sketch, New sketch shows selected and clicking it stops choosing (as Escape does), so the ribbon
   keeps its height.
 - Every captioned group of both ribbons opens a menu of all its commands, buttonless ones included,
@@ -538,8 +549,7 @@ paths:
   (`widgets::arrow_beside`): a caret `widgets::ARROW_WIDTH` (24 points) wide and as tall as the
   group, so the 24 point target size holds (`ui_tests/conformance.rs`) on every ribbon, the compact
   main ribbon included. The title with its caret (`widgets::group_title_width`) counts in the
-  group's natural width like the caption alone did; that widens only a group narrower than it (the
-  sketch ribbon's History column). Remembered widths are always the captioned ones; a layout that
+  group's natural width like the caption alone did; that widens only a group narrower than it. Remembered widths are always the captioned ones; a layout that
   shows no captions, the compact main ribbon included, adds the arrow's column to each
   (`ribbon::with_arrows`), so the choice between one captioned row and several arrowed ones never
   flips on its own result (`the_ribbons_settle_on_one_layout_at_every_interface_size`,
@@ -565,8 +575,8 @@ paths:
   of another group belongs to it, and it keeps two buttons because the ribbon already fills a
   1400-point window, so another button would wrap it into two rows and move the view of every test.
 - The sketch ribbon's menus are named "Sketch <group> commands" (`sketch_toolbar::group_menu_name`,
-  apart from the main ribbon's History and Modify) and listed by `sketch_toolbar::menu_sections`:
-  History (Undo, Redo, Repeat, Undo history; Cancel sketch), Select (the Select tool; Select all,
+  apart from the main ribbon's Modify) and listed by `sketch_toolbar::menu_sections`:
+  Select (the Select tool; Select all,
   what is still free, the open ends, the redundant constraints), Draw (every drawing tool and Spur
   gear; each shape's ways, one paragraph a shape; the drawing aids; typed dimensions, drawing
   symmetrically, slicing the bodies), Modify (Construction and every modify and projecting tool;
@@ -577,13 +587,18 @@ paths:
   fully from a datum point; Scale the whole sketch on its first dimension). The active tool,
   Construction while drawing construction and each shape's current way (`ShapeModes::of`) are
   marked; choosing the active tool again is dropped, so the menu never steps its way.
-- While a sketch is edited the sketch ribbon (`sketch_toolbar.rs`) sits under it on `accent_surface`
-  with an accent line along its top: a header without a caption (sketch badge, "Editing <name>"
+- While a sketch is edited the sketch bar (`sketch_toolbar.rs`) takes the main ribbon's place. In a
+  window with room for the settings panel (`layout::holds_properties`) it is one captioned row:
+  Select, Draw, Modify, Dimension (Smart dimension alone), Solid (Extrude and Revolve), then Finish
+  sketch with Cancel and Look at; the constraints, Construction and Delete are in the panel's card
+  (Settings panel, below) and the sketch's status at the panel's top, so the bar has no header. Extend
+  sits in Trim's arrow menu (`TRIMMING_TOOLS`) and Chamfer in Sketch fillet's (`CORNER_TOOLS`), Move
+  and Select all in the Modify and Select menus.
+- In a narrower window the bar holds everything: a header without a caption (sketch badge, "Editing <name>"
   truncating with the full name on hover, the sketch's counts as `count_pill`s at the right and its
   status pill under it, two lines whatever the status, width clamped to the title and at least the
   widest status so constraining never moves the groups or the view; `app-sketching.md`, Status
-  pills), then History (compact Undo over Redo, named for the step as the main ribbon's are, sending
-  `Action::Undo` and `Redo` without invoking the commands the main ribbon invokes), Select, Draw,
+  pills), then Select, Draw,
   Modify, Constrain and Dimension, each with its group menu. Compact (`Bar::compact`, at 200% in the
   screenshot window) the header drops its badge, Select and the Draw buttons go icon-only and Draw
   folds into `COMPACT_DRAW_ROWS` rows, so the bar packs into two rows; every button keeps its
@@ -600,14 +615,13 @@ paths:
   buttons carry one listing the tools without a button of their own, then the host's ways when it
   has some (Offset's). The caret is drawn in the text colour (accent while one of the tools is
   active), and each takes a `widgets::ArrowMenu` whose hover names the menu and lists what is inside
-  (`Partners::contents`, `sketch_toolbar::menu_contents`). The columns widen the Draw and Modify
-  groups, so at 1400 points the sketch bar takes two rows of arrowed groups, without captions, and
-  at 200% three rows of icons
-  (`the_sketch_bar_wraps_into_arrowed_rows_at_the_usual_size_and_names_every_button`,
-  `the_sketch_bar_folds_into_rows_of_named_icons_at_the_largest_size`). The compact main ribbon has
-  the same arrow column per group (its seven groups and their arrows need 700 points, more than the
-  684 a 200% window leaves, so it takes two rows there: the start card's tight layout, below, keeps
-  the card in the view), so no control is exempt from the target size in `ui_tests/conformance.rs`
+  (`Partners::contents`, `sketch_toolbar::menu_contents`). At 1400 points the bar beside the
+  settings panel is one captioned row
+  (`the_sketch_bar_is_one_captioned_row_at_the_usual_size_and_names_every_button`) and at 200% it
+  folds into rows of icons (`the_sketch_bar_folds_into_rows_of_named_icons_at_the_largest_size`).
+  The compact main ribbon has the same arrow column per group (where its groups and their arrows
+  need two rows at 200% the start card's tight layout, below, keeps the card in the view), so no
+  control is exempt from the target size in `ui_tests/conformance.rs`
   (`the_compact_ribbon_opens_each_group_from_a_column_of_at_least_24_points`).
 - Several tools share one Draw button showing the one last used or chosen, each keeping its own key
   and command, which the button handles whichever is shown: the three arcs (`ARC_TOOLS`), Spline,
@@ -694,6 +708,30 @@ paths:
   unit and size take their own row when last frame's needed width does not fit
   (`widgets::remembered_width`); the selection has a fixed truncating share (all of it on hover); a
   notice too long for the row takes its own and wraps.
+
+## Settings panel
+
+- The open feature or edited sketch shows its settings in a right-hand panel (`properties_panel.rs`,
+  `layout::RightPanel` "properties") while the window has room (`layout::holds_properties`,
+  `LEAST_PROPERTIES_ROOM` for each of two panels) and no drawing tool with a panel of its own is
+  active (`Tool::has_its_own_panel`); in a narrower window they stay under the row in the tree. A
+  feature's panel ends in a footer of Done and Cancel, a sketch's in the constrain card. The panel
+  never grows for its content, so everything in it wraps or shrinks: a row of several controls is
+  `horizontal_wrapped`, a control in one is added directly (a scope around it does not wrap), a combo
+  beside a button leaves the button its room (`width_beside_a_button`) and a pill wraps its words
+  when wider than its row (`the_settings_panel_keeps_every_control_inside_its_edge`).
+- The constrain card (`constraint_palette.rs`, pinned in `widgets::panel_footer`, at most
+  `MOST_OF_THE_PANEL` of the panel) names what is selected (`Selected`) and offers under Add
+  constraint and Add dimension the ones that fit it, then Construction and Delete; a selected
+  constraint gets Disable or Enable and Delete; with nothing selected it says what to do and offers
+  Automatic. Constraints that do not fit are left out until Show all
+  (`PanelState::every_constraint_shown`), then drawn disabled with what to select on hover.
+- A sketch's constraints and dimensions are one line each (`feature_tree::constraint_row`): the
+  kind's glyph (`constraint_names::glyph`, decorative), a short name (`constraint_names::measured`: a
+  distance between a line's ends is that line), a dimension's value field and preview in one column
+  (`PreviewColumn`), and a ⋯ menu that a right-click opens too, with Make reference or driving,
+  Disable or Enable, and Delete. The full description (`Sketch::describe_constraint`) is the row's
+  accessible name and hover; a dimension's problem goes on a line below.
 
 ## Side panel
 

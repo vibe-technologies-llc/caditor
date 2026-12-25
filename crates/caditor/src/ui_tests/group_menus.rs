@@ -10,7 +10,8 @@ use super::{Harness, SCREEN, Wheel, assert_readable, edit_free_sketch, lowest_in
 use crate::{
     analysis::AnalysisCommand,
     commands::Command,
-    editing::Tool,
+    editing::{EditingCommand, Tool},
+    layout,
     model::Action,
     preferences::{PreferenceChange, PreferencesCommand},
     section::SectionCommand,
@@ -19,8 +20,7 @@ use crate::{
     sketch_tools::ConstraintTool,
 };
 
-const GROUPS: [&str; 7] = [
-    "History",
+const GROUPS: [&str; 6] = [
     "Sketch",
     "Solid",
     "Modify",
@@ -255,7 +255,6 @@ fn a_click_outside_a_title_menu_closes_it_without_running_anything() {
 #[test]
 fn the_title_menus_open_and_stay_on_screen_from_75_to_200_percent() {
     let probes = [
-        ("History", Command::Undo, Command::UndoHistory),
         ("Sketch", Command::NewSketch, Command::LookAtSketch),
         ("Solid", Command::Extrude, Command::NewPrism),
         ("Modify", Command::Fillet, Command::MateAngle),
@@ -281,7 +280,7 @@ fn the_title_menus_open_and_stay_on_screen_from_75_to_200_percent() {
                 "{group} first at {scale}"
             );
 
-            let over = harness.position_of(&first_title);
+            let over = lowest_in(&harness, room, &first_title);
             let title = last.title();
 
             harness.wheel_until_shown(over, &title, Wheel::Down);
@@ -329,14 +328,12 @@ fn at_75_percent_the_captions_stay_and_choosing_from_a_title_still_runs_the_comm
     assert!(harness.workspace.analysis.open);
 }
 
-const SKETCH_GROUPS: [&str; 6] = [
-    "History",
-    "Select",
-    "Draw",
-    "Modify",
-    "Constrain",
-    "Dimension",
-];
+const SKETCH_GROUPS: [&str; 4] = ["Select", "Draw", "Modify", "Dimension"];
+const CONSTRAIN: &str = "Constrain";
+
+fn beside_the_panel(room: Rect) -> bool {
+    layout::holds_properties(room.width())
+}
 
 fn sketch_menu_name(group: &str) -> String {
     sketch_toolbar::group_menu_name(group)
@@ -366,6 +363,21 @@ fn choose(harness: &mut Harness, command: Command) {
     harness.frame();
 }
 
+fn assert_lists(harness: &mut Harness, group: &str, commands: &[Command]) {
+    open_sketch_menu(harness, group);
+
+    let over = commands
+        .first()
+        .map(|first| harness.position_of(&first.title()))
+        .expect("every list names a command");
+
+    for command in commands {
+        harness.wheel_until_shown(over, &command.title(), Wheel::Down);
+    }
+
+    close(harness);
+}
+
 fn sketch_with_a_lone_point(harness: &mut Harness) -> FeatureId {
     let mut sketch = Sketch::new(Plane::XY);
 
@@ -378,7 +390,7 @@ fn sketch_with_a_lone_point(harness: &mut Harness) -> FeatureId {
 }
 
 #[test]
-fn every_sketch_ribbon_group_has_a_title_button_named_apart_from_the_main_ribbon() {
+fn every_sketch_ribbon_group_has_a_title_button_and_the_bar_takes_the_main_ribbon_s_place() {
     let mut harness = Harness::new();
 
     harness.draw_on_new_sketch();
@@ -391,12 +403,40 @@ fn every_sketch_ribbon_group_has_a_title_button_named_apart_from_the_main_ribbon
         );
     }
 
+    assert!(!harness.accessible_named(Role::Button, &sketch_menu_name(CONSTRAIN)));
+
     for group in GROUPS {
         assert!(
-            harness.accessible_named(Role::Button, &menu_name(group)),
+            !harness.accessible_named(Role::Button, &menu_name(group)),
             "{group}"
         );
     }
+}
+
+#[test]
+fn a_window_without_room_for_the_sketch_panel_keeps_a_constrain_group_on_the_bar() {
+    let mut harness = Harness::new();
+
+    scaled(&mut harness, 2.0);
+    harness.draw_on_new_sketch();
+    harness.read_screen();
+
+    for group in SKETCH_GROUPS.into_iter().chain([CONSTRAIN]) {
+        assert!(
+            harness.accessible_named(Role::Button, &sketch_menu_name(group)),
+            "{group}"
+        );
+    }
+
+    assert_lists(
+        &mut harness,
+        CONSTRAIN,
+        &[
+            Command::Constraint(ConstraintTool::Coincident),
+            Command::Constraint(ConstraintTool::Curvature),
+            Command::CheckSketch,
+        ],
+    );
 }
 
 #[test]
@@ -404,14 +444,6 @@ fn each_sketch_group_menu_runs_a_command_that_has_no_button_of_its_own() {
     let mut harness = Harness::new();
 
     let feature = sketch_with_a_lone_point(&mut harness);
-
-    open_sketch_menu(&mut harness, "History");
-    choose(&mut harness, Command::UndoHistory);
-
-    assert!(harness.workspace.undo_history_open);
-
-    harness.perform(Action::Preferences(PreferencesCommand::CloseUndoHistory));
-    harness.frame();
 
     open_sketch_menu(&mut harness, "Select");
     choose(&mut harness, Command::SelectFree);
@@ -428,8 +460,11 @@ fn each_sketch_group_menu_runs_a_command_that_has_no_button_of_its_own() {
 
     assert_eq!(harness.tool(), Some(Tool::TangentCircle));
 
-    open_sketch_menu(&mut harness, "Constrain");
-    choose(&mut harness, Command::FindRelations);
+    harness.perform(Action::Editing(EditingCommand::SetTool(Tool::Select)));
+    harness.frame();
+    harness.click_button("Constrain automatically");
+    harness.frame();
+    harness.frame();
 
     assert_eq!(harness.workspace.tidying.feature(), Some(feature));
 
@@ -474,13 +509,6 @@ fn the_sketch_menus_list_every_command_of_their_kind_the_buttonless_ones_include
             ],
         ),
         (
-            "Constrain",
-            vec![
-                Command::Constraint(ConstraintTool::Curvature),
-                Command::CheckSketch,
-            ],
-        ),
-        (
             "Dimension",
             vec![
                 Command::SketchTool(Tool::Dimension),
@@ -490,18 +518,7 @@ fn the_sketch_menus_list_every_command_of_their_kind_the_buttonless_ones_include
     ];
 
     for (group, commands) in lists {
-        open_sketch_menu(&mut harness, group);
-
-        let over = commands
-            .first()
-            .map(|first| harness.position_of(&first.title()))
-            .expect("every list names a command");
-
-        for command in commands {
-            harness.wheel_until_shown(over, &command.title(), Wheel::Down);
-        }
-
-        close(&mut harness);
+        assert_lists(&mut harness, group, &commands);
     }
 
     assert!(harness.editing().is_some());
@@ -564,7 +581,6 @@ fn escape_closes_a_sketch_menu_without_leaving_the_sketch_and_opening_focuses_an
 #[test]
 fn the_sketch_menus_open_and_stay_on_screen_from_75_to_200_percent() {
     let probes = [
-        ("History", Command::UndoHistory, Command::CancelSketch),
         ("Select", Command::SelectFree, Command::SelectRedundant),
         (
             "Draw",
@@ -596,7 +612,11 @@ fn the_sketch_menus_open_and_stay_on_screen_from_75_to_200_percent() {
 
         let room = Rect::from_min_size(Pos2::ZERO, SCREEN.size() / scale);
 
-        for (group, first, last) in probes {
+        let probed = probes
+            .into_iter()
+            .filter(|(group, ..)| *group != CONSTRAIN || !beside_the_panel(room));
+
+        for (group, first, last) in probed {
             open_sketch_menu(&mut harness, group);
 
             let over = harness.position_of(&first.title());

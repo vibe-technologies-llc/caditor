@@ -154,7 +154,7 @@ fn move_shows_2d_handles_that_drag_along_x_y_and_plane_in_one_undoable_step() {
 
 #[test]
 fn sketch_handles_rotate_scale_cancel_with_escape_and_accept_typed_values() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
     let mut sketch = Sketch::new(Plane::XY);
 
     let line = sketch.add_line(Point2::new(10.0, 0.0), Point2::new(20.0, 0.0));

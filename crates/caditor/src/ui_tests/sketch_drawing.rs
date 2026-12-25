@@ -51,7 +51,7 @@ fn a_press_dragged_with_the_point_tool_places_one_point() {
 
 #[test]
 fn a_point_hovered_while_drawing_guides_later_points_into_line_with_it() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let feature = harness.draw_on_new_sketch();
 
@@ -112,7 +112,7 @@ fn a_point_hovered_while_drawing_guides_later_points_into_line_with_it() {
 
 #[test]
 fn a_line_drawn_to_the_side_of_one_circle_and_touching_another_keeps_both() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let feature = harness.draw_on_new_sketch();
 
@@ -229,7 +229,7 @@ fn an_arc_starting_level_with_its_centre_and_a_spline_point_above_the_last_stay_
 
 #[test]
 fn one_press_drag_release_draws_a_whole_line_rectangle_or_circle() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let feature = harness.draw_on_new_sketch();
 

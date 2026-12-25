@@ -330,7 +330,7 @@ fn holding_alt_pulls_a_point_onto_a_body_edge_beyond_the_ordinary_reach() {
 
 #[test]
 fn a_point_dragged_with_alt_held_is_pulled_onto_a_body_corner_and_joins_its_projection() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::wide();
     let corner = Point2::new(45.0, 25.0);
 
     extruded_block(&mut harness, corner);
@@ -747,7 +747,7 @@ fn grabbable_point(harness: &mut Harness, at: Point2) -> (FeatureId, EntityId, P
 #[test]
 fn a_point_grabbed_level_with_a_hovered_body_corner_is_held_level_with_its_projection_in_one_undo()
 {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
     let start = Point2::new(70.0, 60.0);
 
     extruded_plate(&mut harness);
@@ -788,7 +788,7 @@ fn a_point_grabbed_level_with_a_hovered_body_corner_is_held_level_with_its_proje
 
 #[test]
 fn a_grabbed_point_where_a_track_from_a_body_item_crosses_a_body_edge_keeps_both() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::wide();
 
     plate_beside_a_cylinder(&mut harness);
 
@@ -903,7 +903,7 @@ fn no_midway_is_offered_before_two_body_points_are_passed_over() {
 
 #[test]
 fn a_grabbed_point_dropped_midway_between_two_body_points_passed_over_is_held_there() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::wide();
 
     plate_beside_a_cylinder(&mut harness);
 

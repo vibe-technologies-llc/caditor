@@ -1616,6 +1616,10 @@ impl ActivityChange {
         }
     }
 
+    pub fn enables(action: &str) -> bool {
+        matches!(action, "Make driving" | "Enable")
+    }
+
     pub fn verb(&self) -> &'static str {
         if self.active { "Enable" } else { "Disable" }
     }

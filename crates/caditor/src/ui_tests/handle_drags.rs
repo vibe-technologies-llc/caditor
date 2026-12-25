@@ -75,7 +75,7 @@ fn a_move_being_typed_moves_the_drawn_body_before_it_is_entered() {
 
 #[test]
 fn dragging_a_move_arrow_moves_the_body_along_it_in_one_change() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let (plate, top) = extruded_plate(&mut harness);
 
@@ -151,7 +151,7 @@ fn dragging_a_move_arrow_moves_the_body_along_it_in_one_change() {
 
 #[test]
 fn dragging_an_extrusion_arrow_changes_its_distance_in_one_change() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
     let mut sketch = Sketch::new(Plane::XY);
 
     rectangle(&mut sketch, Point2::new(0.0, 0.0), Point2::new(40.0, 40.0));
@@ -1054,7 +1054,7 @@ fn an_extrusion_starting_at_a_face_shows_and_drags_its_arrow_where_it_ends() {
 
 #[test]
 fn a_revolve_starting_off_its_sketch_plane_shows_and_drags_its_angle_arrows_there() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
     let mut section = Sketch::new(Plane::XZ);
 
     rectangle(
@@ -1131,7 +1131,7 @@ fn length_or_angle(harness: &Harness, expression: &Expression) -> f64 {
 
 #[test]
 fn dragging_a_one_sided_revolve_s_arrow_back_past_its_sketch_reverses_it() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
     let mut section = Sketch::new(Plane::XZ);
 
     rectangle(

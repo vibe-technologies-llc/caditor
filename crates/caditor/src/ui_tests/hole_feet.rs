@@ -132,7 +132,7 @@ fn a_counterbored_hole_shows_arrows_on_its_shoulder_and_mouth() {
 
 #[test]
 fn dragging_a_counterbore_s_arrows_changes_its_diameter_and_depth_and_makes_the_size_custom() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let hole = open_plain_hole(&mut harness);
     let size = HoleStandard {
@@ -220,7 +220,7 @@ fn a_countersunk_hole_shows_arrows_at_its_mouth_and_where_the_cone_meets_the_bor
 
 #[test]
 fn a_slotted_hole_shows_arrows_at_the_tips_of_its_slot() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let hole = open_plain_hole(&mut harness);
 
@@ -292,14 +292,14 @@ fn a_tapped_hole_s_thread_depth_has_an_arrow_on_the_bore_and_keeps_the_size() {
 
     reshape(&mut harness, hole, |definition| {
         *definition = hole_tools::with_standard(definition, standard, LengthUnit::Millimetre);
-        definition.thread.depth = Some(millimetres(4.0));
+        definition.thread.depth = Some(millimetres(3.0));
     });
 
     let radius = length_of(&harness, &open_hole(&harness, hole).diameter) / 2.0;
     let foot = foot_of(&harness, Measured::ThreadDepth);
 
     assert!(
-        (foot - Point3::new(20.0 + radius * ROOT_HALF, 20.0 - radius * ROOT_HALF, 6.0)).length()
+        (foot - Point3::new(20.0 + radius * ROOT_HALF, 20.0 - radius * ROOT_HALF, 7.0)).length()
             < 1e-9,
         "{foot:?}"
     );
@@ -308,7 +308,7 @@ fn a_tapped_hole_s_thread_depth_has_an_arrow_on_the_bore_and_keeps_the_size() {
     let depth = open_hole(&harness, hole).thread.depth.unwrap();
 
     assert_eq!(harness.model.undo_label(), Some("Edit Hole 1"));
-    assert!((length_of(&harness, &depth) - 6.0).abs() <= step);
+    assert!((length_of(&harness, &depth) - 5.0).abs() <= step);
     assert_eq!(open_hole(&harness, hole).standard, Some(standard));
 }
 
@@ -457,7 +457,7 @@ fn a_stepped_hole_shows_a_diameter_and_a_depth_arrow_on_each_step() {
 
 #[test]
 fn dragging_a_step_s_arrows_changes_only_that_step_and_makes_the_size_custom() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let hole = open_plain_hole(&mut harness);
     let size = HoleStandard {
@@ -504,7 +504,7 @@ fn dragging_a_step_s_arrows_changes_only_that_step_and_makes_the_size_custom() {
 
 #[test]
 fn dragging_the_first_step_s_arrows_leaves_the_second_alone() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let hole = stepped(&mut harness);
     let before = steps_of(&harness, hole);
@@ -544,7 +544,7 @@ fn a_step_drag_never_goes_below_one_step_like_the_typed_field() {
 
 #[test]
 fn a_counterbore_in_a_hole_sized_by_circles_has_arrows_that_follow_the_circle() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let hole = counterbored_typed(
         &mut harness,
@@ -622,7 +622,7 @@ fn a_counterbore_in_a_hole_sized_by_circles_alone_keeps_its_typed_size_on_screen
 
 #[test]
 fn steps_in_a_hole_sized_by_circles_scale_with_the_circle() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let hole = open_circled_hole(&mut harness, HoleSizing::CirclesAndHeads);
 
@@ -669,7 +669,7 @@ fn steps_in_a_hole_sized_by_circles_scale_with_the_circle() {
 
 #[test]
 fn a_countersink_in_a_hole_sized_by_circles_has_arrows_at_the_scaled_mouth_and_cone_foot() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let hole = open_circled_hole(&mut harness, HoleSizing::CirclesAndHeads);
 
@@ -724,7 +724,7 @@ fn a_countersink_in_a_hole_sized_by_circles_has_arrows_at_the_scaled_mouth_and_c
 
 #[test]
 fn a_slot_in_a_hole_sized_by_circles_is_as_wide_as_the_circle() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let hole = open_circled_hole(&mut harness, HoleSizing::Circles);
 
@@ -826,7 +826,7 @@ fn hover_value_arrow(harness: &mut Harness, measured: Measured) {
 
 #[test]
 fn a_value_typed_over_a_step_arrow_sets_that_step_and_is_refused_where_its_field_would_be() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let hole = stepped(&mut harness);
     let before = steps_of(&harness, hole);

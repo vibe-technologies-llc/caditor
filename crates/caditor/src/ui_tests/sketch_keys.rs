@@ -205,7 +205,7 @@ fn delete_takes_back_the_last_point_and_one_hint_says_so() {
 
 #[test]
 fn a_new_way_keeps_a_first_point_meaning_the_same_and_refuses_otherwise() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let feature = harness.draw_on_new_sketch();
 

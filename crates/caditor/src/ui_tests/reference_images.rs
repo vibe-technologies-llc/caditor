@@ -101,7 +101,7 @@ fn a_picture_is_inserted_calibrated_shown_locked_traced_saved_and_undone() {
 
     write_photo(&photo);
 
-    let mut harness = Harness::with_directories(Some(dir.path()));
+    let mut harness = Harness::roomy_with_directories(Some(dir.path()));
 
     let image = insert(&mut harness, &photo);
 
@@ -377,7 +377,7 @@ fn calibrating_marks_the_first_point_and_a_band_with_its_length_follows_the_poin
 
     write_photo(&photo);
 
-    let mut harness = Harness::with_directories(Some(dir.path()));
+    let mut harness = Harness::roomy_with_directories(Some(dir.path()));
 
     let image = insert(&mut harness, &photo);
     let placed = image_tools::placed(harness.model.evaluation(), image).unwrap();

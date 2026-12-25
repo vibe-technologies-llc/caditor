@@ -205,7 +205,7 @@ fn dragging_a_thin_wall_s_arrow_changes_its_thickness() {
 
 #[test]
 fn dragging_an_extrusion_s_taper_arrow_sets_a_taper_from_none() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
     let mut sketch = Sketch::new(Plane::XY);
 
     rectangle(&mut sketch, Point2::new(0.0, 0.0), Point2::new(40.0, 40.0));

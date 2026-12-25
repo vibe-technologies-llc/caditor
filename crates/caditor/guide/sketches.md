@@ -22,7 +22,8 @@ in different places, with nothing to tell them apart, are refused, saying so.
 
 ## Editing a sketch
 
-The view turns to face the sketch, other features dim and the sketch ribbon appears. Double-click a
+The view turns to face the sketch, other features dim, the sketch bar takes the ribbon's place
+and the sketch's settings open at the right of the view. Double-click a
 sketch in the tree, or one of its curves, to edit it again later. {command:sketch.finish} or
 Escape ends editing, keeping everything; a new sketch left with nothing in it is removed then, and
 Redo or Undo brings it back. {command:sketch.cancel} (the cross beside Finish sketch, above Look at sketch) ends editing
@@ -33,16 +34,18 @@ the feature is built on the sketch, as an extrusion of it is, the status bar say
 "Finished Sketch 2 to edit Fillet 1", with an Undo button when that also created something, which
 takes it back and returns to the sketch.
 
-- Pick a tool from the sketch ribbon, by its key, or from {command:palette}. Escape steps back one
+- Pick a tool from the sketch bar, by its key, or from {command:palette}. Escape steps back one
   stage at a time and then returns to Select; holding it down takes only one step.
-- Click a group's name on the sketch ribbon (Draw, Modify, Constrain and the others, with the small
+- Click a group's name on the sketch bar (Draw, Modify and the others, with the small
   arrow beside them) for a menu of everything in that group, the tools and commands without a
-  button included: every way to draw each shape, Rotate and Scale, Copy and Paste, Curvature,
-  Add the relations the drawing shows, Dimension fully from a datum point and more. The tool in
+  button included: every way to draw each shape, Move, Rotate and Scale, Copy and Paste,
+  Dimension fully from a datum point and more. The tool in
   use and each shape's current way are marked.
-- A button with a small triangle in its corner holds more tools, such as Tangent circle under
-  Offset: click the triangle for the menu, or hover it to see what is inside. Undo and Redo sit
-  at the start of the sketch ribbon too.
+- A button with a small arrow beside it holds more tools, such as Tangent circle under Offset,
+  Extend under Trim and Chamfer under Fillet: click the arrow for the menu, or hover it to see what
+  is inside.
+- The panel at the right lists the sketch's dimensions and constraints. The card at its foot adds
+  [constraints](constraints) to what is selected, switches Construction and deletes the selection.
 - While a shape is half drawn, Backspace or Delete takes back the last point.
 - Changing how a shape is drawn halfway keeps its first point when it means the same in the new
   way, such as a rectangle's first corner or a circle's or polygon's centre; otherwise finish or

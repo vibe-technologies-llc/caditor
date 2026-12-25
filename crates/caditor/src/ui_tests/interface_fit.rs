@@ -18,16 +18,11 @@ use crate::{
     status_bar,
 };
 
-const GROUP_CAPTIONS: [&str; 6] = [
-    "History",
-    "Select",
-    "Draw",
-    "Modify",
-    "Constrain",
-    "Dimension",
-];
+const GROUP_CAPTIONS: [&str; 4] = ["Select", "Draw", "Modify", "Dimension"];
 
-fn sketch_bar_buttons() -> Vec<String> {
+const FOLDED_TOOLS: [Tool; 2] = [Tool::Extend, Tool::Chamfer];
+
+fn tool_buttons() -> impl Iterator<Item = &'static str> {
     Tool::ALL
         .into_iter()
         .filter(|tool| {
@@ -37,6 +32,39 @@ fn sketch_bar_buttons() -> Vec<String> {
                 && !matches!(tool, Tool::Gear | Tool::Text)
         })
         .map(Tool::label)
+}
+
+fn shared_buttons() -> impl Iterator<Item = String> {
+    [
+        sketch_toolbar::ARC_LABEL,
+        sketch_toolbar::ARC_WAYS_LABEL,
+        sketch_toolbar::CURVE_LABEL,
+        sketch_toolbar::CURVE_WAYS_LABEL,
+        sketch_toolbar::POLYGON_WAYS_LABEL,
+        sketch_toolbar::FINISH_LABEL,
+        sketch_toolbar::CURVE_FROM_GEOMETRY_TOOLS.name,
+        sketch_toolbar::COPYING_TOOLS.name,
+        sketch_toolbar::MODEL_GEOMETRY_TOOLS.name,
+    ]
+    .map(str::to_owned)
+    .into_iter()
+    .chain([Tool::Rectangle, Tool::Circle, Tool::Slot].map(sketch_toolbar::modes_label))
+}
+
+fn buttons_beside_the_panel() -> Vec<String> {
+    tool_buttons()
+        .filter(|label| !FOLDED_TOOLS.iter().any(|tool| tool.label() == *label))
+        .chain([
+            sketch_toolbar::TRIMMING_TOOLS.name,
+            sketch_toolbar::CORNER_TOOLS.name,
+        ])
+        .map(str::to_owned)
+        .chain(shared_buttons())
+        .collect()
+}
+
+fn buttons_without_the_panel() -> Vec<String> {
+    tool_buttons()
         .chain(
             ConstraintTool::ALL
                 .into_iter()
@@ -44,22 +72,13 @@ fn sketch_bar_buttons() -> Vec<String> {
                 .map(ConstraintTool::label),
         )
         .chain([
-            sketch_toolbar::ARC_LABEL,
-            sketch_toolbar::ARC_WAYS_LABEL,
-            sketch_toolbar::CURVE_LABEL,
-            sketch_toolbar::CURVE_WAYS_LABEL,
-            sketch_toolbar::POLYGON_WAYS_LABEL,
             sketch_toolbar::CONSTRUCTION_LABEL,
             sketch_toolbar::MOVE_LABEL,
             sketch_toolbar::SELECT_ALL_LABEL,
             sketch_toolbar::DELETE_LABEL,
-            sketch_toolbar::FINISH_LABEL,
-            sketch_toolbar::CURVE_FROM_GEOMETRY_TOOLS.name,
-            sketch_toolbar::COPYING_TOOLS.name,
-            sketch_toolbar::MODEL_GEOMETRY_TOOLS.name,
         ])
         .map(str::to_owned)
-        .chain([Tool::Rectangle, Tool::Circle, Tool::Slot].map(sketch_toolbar::modes_label))
+        .chain(shared_buttons())
         .collect()
 }
 
@@ -85,7 +104,7 @@ fn at_200_percent_the_side_panels_leave_the_view_a_usable_width() {
 }
 
 #[test]
-fn the_sketch_bar_wraps_into_arrowed_rows_at_the_usual_size_and_names_every_button() {
+fn the_sketch_bar_is_one_captioned_row_at_the_usual_size_and_names_every_button() {
     let mut harness = Harness::new();
 
     harness.context.enable_accesskit();
@@ -97,28 +116,21 @@ fn the_sketch_bar_wraps_into_arrowed_rows_at_the_usual_size_and_names_every_butt
     let line = entities_of_kind(harness.sketch(base), "Line")[0];
 
     let bar = sketch_bar(&harness);
-    let first_row = harness.button_rect("Line").center().y;
-    let second_row = harness.button_rect("Parallel").center().y;
+    let row = harness.button_rect("Line").center().y;
     let finish = harness.position_of(sketch_toolbar::FINISH_LABEL);
 
-    assert!(harness.shows("Editing Base sketch"));
     assert_eq!(sketch_bar_problems(&harness, SCREEN), Vec::<String>::new());
-    assert!((harness.button_rect("Select").center().y - first_row).abs() < 0.5);
-    assert!(
-        (harness
-            .button_rect(&sketch_toolbar::group_menu_name("Modify"))
-            .center()
-            .y
-            - first_row)
-            .abs()
-            < 0.5
-    );
-    assert!(second_row > first_row + CONTROL_HEIGHT);
-    assert!((finish.y - first_row).abs() < CONTROL_HEIGHT);
+    assert!((harness.button_rect("Select").center().y - row).abs() < 0.5);
+    assert!((harness.button_rect("Extrude").center().y - row).abs() < 0.5);
+    assert!((finish.y - row).abs() < CONTROL_HEIGHT);
+
+    for caption in GROUP_CAPTIONS {
+        assert!(harness.shows(caption), "{caption}");
+    }
 
     assert_readable(&harness, "The sketch bar");
 
-    for name in sketch_bar_buttons() {
+    for name in buttons_beside_the_panel() {
         assert!(harness.accessible_named(Role::Button, &name), "{name}");
     }
 
@@ -137,10 +149,6 @@ fn the_sketch_bar_wraps_into_arrowed_rows_at_the_usual_size_and_names_every_butt
 
     assert_eq!(sketch_bar(&harness), bar);
 
-    let delete = harness.button_rect(sketch_toolbar::DELETE_LABEL);
-
-    assert!(bar.contains_rect(delete));
-
     harness.perform(Action::Preferences(PreferencesCommand::Change(
         PreferenceChange::Scale(2.0),
     )));
@@ -158,7 +166,7 @@ fn the_sketch_bar_wraps_into_arrowed_rows_at_the_usual_size_and_names_every_butt
 
     assert_readable(&harness, "The sketch bar at 200%");
 
-    for name in sketch_bar_buttons() {
+    for name in buttons_without_the_panel() {
         assert!(harness.accessible_named(Role::Button, &name), "{name}");
     }
 }

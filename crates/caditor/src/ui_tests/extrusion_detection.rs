@@ -117,7 +117,7 @@ fn a_pocket_shallower_than_the_body_keeps_its_distance() {
 
 #[test]
 fn a_sketch_on_a_face_drawn_off_the_body_does_not_cut_it() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let (plate, top) = extruded_plate(&mut harness);
 
@@ -138,7 +138,7 @@ fn a_sketch_on_a_face_drawn_off_the_body_does_not_cut_it() {
 
 #[test]
 fn a_sketch_on_a_face_larger_than_it_adds_to_the_body_instead_of_cutting_it() {
-    let mut harness = Harness::new();
+    let mut harness = Harness::roomy();
 
     let (plate, top) = extruded_plate(&mut harness);
 
