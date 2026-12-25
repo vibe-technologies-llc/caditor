@@ -95,6 +95,12 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   the X shift again (`Invalid`: an edge used twice at one place in a face's domain) or a 1e-5 turn
   (`Split`), and polishing near-tangent contacts on one surface by the other's signed distance
   changed none of these.
+- [medium · easy] `same_surface` (`surface/coincidence.rs`) undersamples extruded and revolved
+  B-splines and tests unbounded surfaces only on `[-1, 1]`. `net` extracts Greville points only for
+  `Surface::BSpline`, leaving extruded and revolved splines checked at `PATCH_SAMPLES = 7` points;
+  unbounded `Plane`, `Extrusion` and `Revolution` surfaces clip to `PATCH_REACH = 1.0`, so surfaces
+  tilted by e.g. `5e-7` rad pass `LINEAR_RESOLUTION` on `[-1, 1]` despite diverging far past
+  resolution over real part extents.
 - [medium · hard] Near-tangent booleans can turn on the last bit of a result. The kernel and the
   geometry crate now take their maths from `libm`, so Linux and Windows agree bit for bit, but a
   plug 2e-6 off its bore's axis at 45 degrees and 3e-6 wider still fails as `Open` at the plate's
@@ -160,14 +166,19 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   widening so far that its rim is thinner than a quarter of the fillet's reach is `UnsupportedEnd`,
   the sunk tool having no room and the crease no end; and an upright in a lofted chain still falls
   back to the crease or the refusal.
+- [low · easy] `shell/draft.rs::heights` samples each loop edge at `HEIGHT_SAMPLES = 8` points
+  when testing whether a drafted cylinder or cone narrows to a point, so a curved intersection or
+  B-spline rim can cross the apex between samples and slip past the `NarrowsToPoint` pre-check.
 - [low · medium] Edge references now carry a placement-independent rank (`naming/rank.rs`), but
   names still number same-named edges by world-axis grid order: one feature rounding two edges of
   one group can swap its fillet faces' names when that order flips, the lit-edge highlighting
-  (`resolve_named`) goes by name alone, and blend-made planes built with `Plane::new` take their
-  frame's x axis from the world, so a turn can still reorder their edges unless they are pieces of
-  one split edge. Renaming cannot be migrated (the number is hashed into stored names and blend
-  faces are named from it, `kernel-naming.md`); a fix carries the rank further rather than
-  renumbering. Unreproduced in a real model.
+  (`resolve_named`) goes by name alone, blend-made planes built with `Plane::new` take their
+  frame's x axis from the world, and `naming/rank.rs::surface_frame` calls `derivatives.normal()`
+  at `(u_domain().clamp(0.0), v_domain().clamp(0.0))`, returning `None` at a pole or cusp (such as
+  a revolved profile touching its axis or a collapsed B-spline edge) and falling back to grid
+  order. Renaming cannot be migrated (the number is hashed into stored names and blend faces are
+  named from it, `kernel-naming.md`); a fix carries the rank further rather than renumbering.
+  Unreproduced in a real model.
 - [low · hard] The top rim of a tapered box whose slanted corner edges were filleted exactly as
   large as the rim fillet (within about 1e-4 mm of it) is refused as `TooLarge`, where an upright
   box rounds it and each corner becomes a point of the top face
@@ -187,6 +198,63 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   revolution whose profile is an intersection curve, between two rows where `n·d` shows no turn at
   them. A contour folding across a bounding edge between two samples is cut only where the slopes
   at both samples show the turn (`turning_points`), not where two folds share the gap.
+
+## Sketching and solver
+
+- [medium · medium] `Distance` constraints on an open spline (`solve/pair.rs::curves_gap`,
+  `solve/spline.rs::spline_contact`) unconditionally enforce tangent parallelism
+  (`Form::CurvesAlong` / `SplineAlongLine` / `SplineAcrossRadius`) alongside the foot and gap
+  equations, so when the true closest point lies at an open spline endpoint the constraint either
+  over-constrains the sketch or deforms the spline to become tangent.
+- [low · easy] `caditor-lettering` (`layout.rs::lay_line`) discards `\t` with zero advance because
+  `is_control()` runs before whitespace handling, collapsing tab-separated words together.
+  `Cut::stem` (`font.rs`) measures the full bounding width of `'I'` (over-thickening synthesised
+  engineering signs on serif fonts passed to `Typeface::parse`), `Cut::weight(NaN)` returns `0`
+  instead of clamping, and `Cut::slant` has no pole guard near `±90°`.
+- [low · easy] `caditor-expression` (`parse.rs`) reports a generic `Unexpected` syntax error on
+  `10 deg²` / `10 rad³` instead of `ParseErrorKind::UnitPower`, `Naming::split` accepts
+  digit-leading names (rejected downstream as `InvalidStart`), and `with_lengths_scaled`
+  (`scaling.rs`) can grow an expression's depth past `MAX_TREE_DEPTH` when wrapping maximally deep
+  trees.
+- [low · easy] `caditor-sketch` (`fillet.rs::first_root`) checks only strict sign changes
+  (`at_low * at_high < 0.0`) across `ELLIPSE_SAMPLES = 256`, missing roots landing exactly on a
+  sample or tangent touches.
+- [low · medium] `solve/ellipse.rs::stationary_parameters` searches a fixed 64-sample grid
+  (`TAU / 64`), so on high-eccentricity ellipses two distance extrema near a high-curvature end can
+  fall inside one step and be missed by `touching_parameter` and `ellipse_gap`.
+
+## Model and files
+
+- [high · easy] Valid parameter CSV imports fail with `EditError::Cycle`
+  (`caditor-document/src/parameter_import.rs::import_transaction`): `plan_parameter_import`
+  validates the final dependency graph, but `import_transaction` emits `SetParameterExpression` in
+  row order while `set_parameter_expression` checks cycles per edit, so swapping or rewiring
+  existing parameters hits a transient cycle (unlike `configurations.rs` and `document.rs`, which
+  clear changed expressions to `0.0` first). In the same file, `replace_existing == false` drops a
+  changed note when the expression differs, reports `Changed` with identical before/after when only
+  the note changed, and does not pre-check cycles introduced inside inactive configurations.
+- [high · medium] 3MF import (`caditor-file/src/import/zip_read.rs`) skips CRC-32 and uncompressed
+  size verification on both `STORED` and `DEFLATED` entries (silently importing bit-flipped
+  geometry) and lacks ZIP64 End-of-Central-Directory / extra-field parsing, even though caditor's
+  own ZIP writer emits ZIP64.
+- [medium · easy] Guarded saves with backup (`caditor-file/src/save.rs`) have a TOCTOU window
+  around `previous.restamp()`: if another program edits the target file in place between the
+  `untouched` check and `keep_backup`, `restamp()` adopts the modified file's stamp and lets
+  `ensure_unchanged` overwrite the external edit. Separately, `DiskStamp::of` (`save.rs`) omits
+  `ctime`, unlike `ChangeStamp` in `os/unix.rs`.
+- [medium · easy] `configuration_import` (`caditor-document/src/configuration_import.rs`) checks
+  evaluation errors only on parameters listed in `row.cells` (missing breakage of unchanged
+  dependent configured parameters such as `q = 1 / p`), and still reports `ColumnOutcome::Added`
+  for `new_values` when every row is refused and nothing is added.
+- [medium · easy] PDF drawing export (`caditor-file/src/export/pdf.rs`) fails the whole export with
+  `ExportError::Encoding` on any character missing from Inter (unlike DXF's `?` fallback), and sets
+  round line caps (`1 J`) globally without switching to butt caps (`0 J`) for dashed
+  `Hidden`/`Cutting`/`Centre` layers as `export/svg.rs` does.
+- [medium · medium] DXF export (`caditor-file/src/export/dxf.rs`) declares `AC1015` (AutoCAD 2000)
+  but omits required R2000 structures (entity handles, `$HANDSEED`, `BLOCK_RECORD`/`DIMSTYLE`
+  tables, `OBJECTS` section and `AcDb*` subclass markers on non-dimension entities) that strict
+  importers (AutoCAD, ODA, BricsCAD) can reject; anonymous dimension blocks also reference
+  `Layer::Sketch` even when the sheet omits that layer.
 
 ## STEP import
 
@@ -257,6 +325,12 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Viewer
 
+- [high · easy] 3D picking can stay permanently stuck (`caditor-render/src/picking.rs`,
+  `crates/caditor/src/app.rs::check_pick_fallback`): when `Awaited::wait` hits `WAIT_LIMIT` (5 s)
+  or `device.poll(PollType::Poll)` returns `Err`, `Picking::is_answered` returns `true` without
+  clearing `in_flight` or recording failure, while `Picking::poll` sees `outcome == None` and
+  returns `PickPoll::Pending`. `in_flight` stays `Stage::Mapping` forever, disabling all future
+  3D picking (`PickPrepared::Busy`) and rescheduling `PICK_FALLBACK` indefinitely.
 - [low · medium · blocked by: wgpu's GL backend] On GL and other devices without texture view
   formats the multisample resolve still averages in gamma space. A resolve of its own (a pass
   reading the samples through a `texture_multisampled_2d` and averaging them in linear light) was
@@ -264,3 +338,81 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   multisampled texture as `TEXTURE_2D` (`gles::Texture::get_info_from_desc` never chooses
   `TEXTURE_2D_MULTISAMPLE`), so every sample reads as zero there and the frame comes out black. It
   needs that fixed in wgpu, or a GL-only blit resolve into an sRGB texture.
+- [low · easy] `adapter_rank` fallback (`caditor-render/src/gpu.rs`) always prefers an integrated
+  GPU over a discrete GPU regardless of `AdapterPreference::Performance` when the preferred
+  adapter/device fails.
+
+## Interface
+
+- [high · easy] Windows Credential Manager (`caditor-desktop/src/keyring/credential_manager.rs`)
+  has an off-by-one at `MOST_PIECES` (64): `write_pieces` accepts `pieces.len() == MOST_PIECES`,
+  but `read_pieces` loops `0..MOST_PIECES` and returns `Err(KeyringError::TooManyPieces)` if no
+  `None` sentinel appears before index 64, so a 64-chunk secret writes cleanly and cannot be read
+  back.
+- [medium · easy] Pressing Escape in the Drawings sheet view or Home (`crates/caditor/src/app.rs`)
+  ignores open egui popups/combos/context menus, blocking file operations (`files.is_blocking()`),
+  and (for Home) `text_edit_focused()`, and consumes `Key::Escape` before `sheet_canvas` runs, so
+  Escape meant to dismiss a popup or text edit closes the sheet view or Home instead.
+- [medium · easy] `DrawingViews::done` (`crates/caditor/src/sheet_views.rs`) can accumulate
+  duplicate `ViewKey` entries: clearing `in_flight` on a ticket bump resubmits still-wanted views,
+  and `arrive()` pushes completed results unconditionally without deduplicating keys already in
+  `done`.
+- [low · easy] Platform integration edge cases: `portal/xdg.rs::local_path` checks `localhost`
+  case-sensitively and ignores the local nodename (unlike `caditor-wayland/src/uri_list.rs`);
+  `portal/windows.rs` skips `high_contrast()` and resets both accessibility flags to defaults if
+  `client_area_animations()` fails; `caditor-windows` (`maximize.rs`, `window.rs`) sets its
+  `OnceLock` callbacks before confirming `SetWindowLongPtrW` succeeded.
+
+## Assistant and cloud
+
+- [high · easy] TLS-downgrade / HTTPS-policy bypass in `caditor-ai` (`types.rs::endpoint_allows_http`,
+  `validate_endpoint`, `network.rs`): `endpoint_allows_http` splits on `/` and `:` without
+  stripping userinfo (`@`), query (`?`) or fragment (`#`), so `http://localhost@evil.com/v1` is
+  treated as loopback and sent over plaintext HTTP (with API key headers) via `self.loopback`,
+  which also allows up to 3 redirects without enforcing HTTPS on non-loopback targets.
+  `validate_endpoint` also accepts `https://?foo` and `https://#bar`.
+- [high · easy] Truncated or malformed LLM tool-call JSON silently executes with empty `{}`
+  arguments (`caditor-ai/src/anthropic.rs::finish_tool`, `openai.rs::stream`): JSON parse failures
+  fall back to `Value::Object(Map::new())`, Anthropic runs `finish_tool` on EOF even on
+  `StopReason::MaxTokens`, and OpenAI/Gemini unconditionally overwrite `stop_reason` with
+  `StopReason::ToolUse` whenever `tool_calls` is non-empty, masking `MaxTokens`.
+- [high · easy] CLI assistant session handling (`crates/caditor/src/assistant.rs`,
+  `assistant/cli_runner.rs`): `WorkerEvent::TurnFinished` unconditionally inserts returned
+  `session_id` under `CliTool::ClaudeCode` regardless of which CLI ran, and `build_command` passes
+  `session_id` only for Claude Code (dropping it for Gemini CLI and Codex CLI), so Gemini/Codex
+  runs overwrite Claude Code's session and lose conversation history on follow-up turns.
+- [high · easy] Assistant loopback bridge drops concurrent requests and double-applies commits
+  (`crates/caditor/src/assistant.rs::drain_bridge`, `mcp/bridge.rs`, `assistant/executor.rs`):
+  `pending_snapshot` and `pending_save` hold only a single `Option`, overwriting earlier callers on
+  concurrent connections; two `BridgeRequest::Commit` messages drained in one tick both pass the
+  same `model.revision() == expected_revision` check; `LoopbackBridge` reads the auth line without
+  a byte limit and ignores `notifications/cancelled`; `LiveMcpExecutor` reports tool panics as
+  `BridgeError::ModelUnavailable`, overwrites `self.exported` instead of merging across concurrent
+  calls, and always leaves `load_issues` empty in `ModelSnapshot`.
+- [high · medium] Fusion 360 upload (`caditor-cloud/src/fusion.rs::upload_bytes`) requests all S3
+  signed part URLs in one call (`?parts={parts.len()}&firstPart=1` at 5 MiB/part), exceeding
+  Autodesk OSS v2's 25-part-per-call limit past 125 MiB instead of paginating with `firstPart` and
+  `uploadKey`; part `PUT` and completion `POST` also bypass `rest::checked`, collapsing HTTP
+  401/403/429 (and `Retry-After`) into `Error::UploadIncomplete`.
+- [medium · easy] Codex CLI passes `CADITOR_MCP_TOKEN` on the command line (`cli_runner.rs`,
+  violating `assistant.md`'s env-only token rule) and `parse_cli_line` appends `agent_message` text
+  on both `item.updated` and `item.completed` with no deduplication, duplicating output in the
+  transcript.
+- [medium · easy] Switching documents (`assistant.rs::note_model_session`) leaves prior
+  `api_history`, `cli_sessions` and any in-flight turn running against the old model's IDs. In
+  `assistant_panel.rs`, the tool badge counts `Tool::ALL.len() + 2` for CLI backends even though
+  `LoopbackBridge` advertises only `Tool::ALL`, "Try again" on any earlier failed message replays
+  `last_prompt` instead of that message's prompt, `assistant/state.rs` shows raw Rust `ErrorKind`
+  debug variants in UI errors, and `inline_spans` aborts formatting on the rest of a line after an
+  unclosed marker.
+- [medium · easy] `caditor-ai` streaming and provider quirks: `network.rs` sets no
+  `timeout_recv_body` (stalled SSE bodies can hang the worker indefinitely) and `read_bounded_line`
+  splits lines over 4 MiB into two callbacks; `gemini.rs::normalize_schema` can clobber an existing
+  `anyOf` key when expanding `"type": [...]` and drops `ToolCall.id` and `thoughtSignature` across
+  turns; `openai.rs` sends `max_completion_tokens` unconditionally to `ApiProvider::Custom`
+  endpoints that expect `max_tokens`.
+- [medium · easy] Cloud pagination and token refresh (`caditor-cloud/src/fusion.rs`, `onshape.rs`,
+  `client.rs`): listings silently truncate at `MAX_PAGES = 20` (causing `Fusion::existing_item` to
+  miss existing items in large folders and create duplicates instead of versions), `fetch`,
+  `fetch_upload`, `send` and `send_part_studio` skip 401 refresh-and-retry, and
+  `cloud/downloads.rs` hashes `project` + `key` without `service`.

@@ -106,6 +106,12 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Sketching
 
+- [medium · easy] Sketch constraint coverage gaps: `Constraint::Distance` rejects `(Spline, Spline)`
+  even though `solve/pair.rs::curves_gap` already handles `Course::Spline` and `Tangent` supports
+  spline pairs; `Constraint::Angle` rejects non-line pairs (`(Arc, Arc)`, `(Arc, Spline)`,
+  `(EllipticalArc, Spline)`, `(Spline, Spline)`) in `sketch.rs::check_constraint` even though
+  `angle_direction` and `solve/system.rs::angle_ray` already compute tangent rays for them; and
+  `Constraint::Curvature` rejects `(Spline, Elliptic)` pairs.
 - [medium · medium] Regions are cut by body edges (`body_cuts.rs`) only on a sketch placed on a
   face, by the flat faces of that one body in its plane: a sketch on a datum or principal plane
   level with a face, or other bodies' faces in the plane, do not cut it (it would make every such
@@ -149,6 +155,10 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Drawing import and export
 
+- [low · medium] PDF drawing export (`caditor-file/src/export/pdf.rs`) outlines text into filled
+  polygons (non-searchable, non-selectable) with 8-step Bézier flattening and uncompressed content
+  streams (no `FlateDecode`), and both SVG and PDF export flatten splines to polylines where DXF
+  writes exact `SPLINE` entities.
 - [low · hard] SVG text comes in as outlines in Inter (upright and italic): vertical writing
   modes and shaping beyond pair kerning (ligatures, marks, right-to-left scripts) are not applied,
   which needs a shaping engine (rustybuzz) and bidirectional reordering rather than the per-letter
@@ -188,6 +198,11 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   - Stay quick on scans and printer files of millions of triangles, in the background with
     progress and Cancel, and keep the source mesh in the model so the conversion can be redone at
     another tolerance later without breaking what references its faces.
+- [low · easy] Mesh exchange parity (`caditor-file/src/export/{obj,three_mf,gltf}.rs`,
+  `import/mesh.rs`): OBJ, 3MF and glTF export drop body opacity/transparency, glTF omits vertex
+  normals and duplicates materials per body, 3MF emits `<object>`/`<build><item>` entries for
+  empty-triangle bodies, and OBJ import ignores `o`/`g` names, `usemtl`/`mtllib`, line
+  continuations (`\`) and `<3`-vertex faces.
 
 ## Technical drawings
 
@@ -204,6 +219,13 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
 
 ## Application
 
+- [medium · medium] The MCP server (`crates/caditor/src/mcp/tools.rs`) does not yet expose several
+  capabilities the document and UI already have: technical drawings (creating, editing and
+  exporting sheets/views/annotations), standalone `FeatureKind::Remove`, `ReferenceImage` and
+  stored `Measurement` features, configurations/variants, body appearances/colours, feature/body
+  groups and visibility toggles, and surface/model analysis tools (draft, overhang, curvature,
+  interference, thickness, section). Also `Assistant::backend_ready` (`assistant.rs`) does not
+  validate `custom_base_url` before reporting `ApiProvider::Custom` ready.
 - [low · medium] Onshape's folders are not browsed: the documented REST API lists documents only,
   by view (`/documents` with `filter`, `owner` and `parentId`), and a folder tree needs the
   web client's own `globaltreenodes` endpoints, which are not part of the published API.
