@@ -1242,7 +1242,7 @@ impl Panel<'_> {
 
         let mut change = None;
 
-        ui.horizontal_wrapped(|ui| {
+        ui.vertical(|ui| {
             let add = widgets::small_button(ui, icons::ADD, ADD_STEP);
 
             if ui

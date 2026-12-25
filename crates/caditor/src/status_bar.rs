@@ -336,7 +336,7 @@ fn trailing(
 fn divider(ui: &mut Ui) {
     let height = ui.text_style_height(&TextStyle::Body);
     let (rect, _) = ui.allocate_exact_size(vec2(DIVIDER_WIDTH, height), Sense::hover());
-    let stroke = Stroke::new(BORDER_WIDTH, appearance::tokens(ui).border_strong);
+    let stroke = widgets::divider_stroke(ui);
 
     ui.painter().vline(rect.center().x, rect.y_range(), stroke);
 }

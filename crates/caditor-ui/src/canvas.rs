@@ -31,7 +31,6 @@ pub struct Chrome {
     pub selected: Color32,
     pub error: Color32,
     pub warning: Color32,
-    pub prompt: Color32,
     pub snap: Color32,
     pub measure: Color32,
     pub focus: Color32,
@@ -64,7 +63,6 @@ pub const DARK_CHROME: Chrome = Chrome {
     selected: DARK_SELECTED,
     error: Color32::from_rgb(255, 128, 118),
     warning: Color32::from_rgb(242, 190, 80),
-    prompt: Color32::from_rgb(255, 214, 120),
     snap: DARK_SNAP,
     measure: DARK_SNAP,
     focus: DARK_SELECTED,
@@ -95,7 +93,6 @@ pub const LIGHT_CHROME: Chrome = Chrome {
     selected: LIGHT_SELECTED,
     error: Color32::from_rgb(160, 16, 16),
     warning: Color32::from_rgb(120, 70, 0),
-    prompt: Color32::from_rgb(110, 60, 0),
     snap: LIGHT_SNAP,
     measure: LIGHT_SNAP,
     focus: LIGHT_SELECTED,
@@ -226,6 +223,18 @@ pub fn paint_backdrop(painter: &Painter, rect: Rect) {
     painter.add(backdrop(painter.ctx(), rect));
 }
 
+pub fn paint_card(painter: &Painter, rect: Rect) {
+    let chrome = chrome(painter.ctx());
+
+    painter.rect(
+        rect,
+        HINT_RADIUS,
+        chrome.panel,
+        Stroke::new(EDGE_WIDTH, chrome.control_edge),
+        StrokeKind::Inside,
+    );
+}
+
 #[derive(Default)]
 pub struct Labels {
     shapes: Vec<Shape>,
@@ -301,6 +310,10 @@ impl Label {
     pub fn paint_at(self, painter: &Painter, anchor: Pos2, align: Align2) -> Rect {
         let rect = align.anchor_size(anchor, self.size());
         self.paint(painter, rect.min)
+    }
+
+    pub fn paint_on_card(self, painter: &Painter, min: Pos2) {
+        painter.galley(min + PADDING, self.galley, self.color);
     }
 }
 
@@ -832,17 +845,14 @@ impl Hints {
         }
 
         if self.padding != Vec2::ZERO {
-            let chrome = chrome(painter.ctx());
-
-            painter.rect(
-                rect,
-                HINT_RADIUS,
-                chrome.panel,
-                Stroke::new(EDGE_WIDTH, chrome.control_edge),
-                StrokeKind::Inside,
-            );
+            paint_card(painter, rect);
         }
 
+        self.paint_on_card(painter, min, look);
+        rect
+    }
+
+    pub fn paint_on_card(self, painter: &Painter, min: Pos2, look: ChipLook) {
         let placed = self.placed(min);
         let atoms = self
             .rows
@@ -853,7 +863,6 @@ impl Hints {
         for (atom_rect, atom) in placed.into_iter().zip(atoms) {
             paint_atom(painter, atom_rect, atom, look);
         }
-        rect
     }
 }
 
@@ -1047,7 +1056,7 @@ mod tests {
         [Color32::BLACK, Color32::WHITE, chrome.hovered]
     }
 
-    fn label_colours(chrome: &Chrome) -> [(&'static str, Color32); 10] {
+    fn label_colours(chrome: &Chrome) -> [(&'static str, Color32); 9] {
         [
             ("muted", chrome.muted),
             ("dimension", chrome.dimension),
@@ -1055,7 +1064,6 @@ mod tests {
             ("selected", chrome.selected),
             ("error", chrome.error),
             ("warning", chrome.warning),
-            ("prompt", chrome.prompt),
             ("snap", chrome.snap),
             ("measure", chrome.measure),
             ("focus", chrome.focus),

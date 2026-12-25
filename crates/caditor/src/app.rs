@@ -1455,7 +1455,7 @@ pub fn show(
     );
 
     viewport.set_contrast(contrast);
-    viewport.set_start_card(preferences.onboarding.start_card);
+    viewport.set_start_card(preferences.onboarding.start_card && !*welcome_open);
     viewport.cover(home.is_open() || drawings.sheet_in_view());
     canvas::set_contrast(ui.ctx(), contrast);
     viewport.set_canvas(canvas::canvas(ui.ctx()));

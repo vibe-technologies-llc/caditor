@@ -28,6 +28,8 @@ paths:
   `[target.'cfg(windows)'.dependencies]` (`rustix`, `xattr`, `signal-hook`, `zbus`,
   `caditor-wayland` on Unix; `caditor-windows`, `rfd` on Windows). A build dependency stays
   unconditional, since `cfg` there tests the host: `build.rs` checks `CARGO_CFG_TARGET_OS`.
+- `wgpu` and `naga` stay on the major `egui-wgpu` requires (30 for 0.38), since the overlay hands
+  its device to `egui_wgpu::Renderer` (`overlay.rs`); they move together once egui does.
 - `skrifa` (`std` only, through its `raw` re-export of `read-fonts`) reads outlines, the `wght` axis,
   cap height and GPOS kerning in `caditor-lettering` (SVG text and sketch text). It takes the latest
   release like every other dependency; epaint's glyph stack (`harfrust`) pins an older `skrifa` and

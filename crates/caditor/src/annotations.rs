@@ -1631,7 +1631,7 @@ impl Annotations {
         };
 
         let rect = label_rect(surface.rect, &layout, galley.size());
-        let color = canvas::chrome(ui.ctx()).prompt;
+        let color = canvas::chrome(ui.ctx()).text;
 
         paint_measure(&painter, surface.rect, &layout, color);
         labels.add(ui.ctx(), rect, galley, color);

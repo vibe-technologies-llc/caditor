@@ -357,6 +357,11 @@ Entries are tagged and ordered as `ROADMAP.md` describes.
   duplicate `ViewKey` entries: clearing `in_flight` on a ticket bump resubmits still-wanted views,
   and `arrive()` pushes completed results unconditionally without deduplicating keys already in
   `done`.
+- [low · medium] At 200% beside a right-hand panel, the label describing the gear being drawn covers
+  the first line of the prompt, both starting at the view's top left (`gear` scene of the
+  `ui-screenshots` skill, look `light-200`; `ViewportState::paint_pointer_labels`).
+- [low · medium] Feature panels other than the hole's steps still lay out cells of a property grid
+  with `horizontal_wrapped`; where the content wraps, its last line can run over the next row.
 - [low · easy] Platform integration edge cases: `portal/xdg.rs::local_path` checks `localhost`
   case-sensitively and ignores the local nodename (unlike `caditor-wayland/src/uri_list.rs`);
   `portal/windows.rs` skips `high_contrast()` and resets both accessibility flags to defaults if

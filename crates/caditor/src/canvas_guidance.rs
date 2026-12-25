@@ -25,6 +25,7 @@ const PIVOT_STROKE: f32 = 2.0;
 const PIVOT_HALO: f32 = 4.0;
 const PROMPT_MARGIN: f32 = 16.0;
 const PROMPT_MAX_WIDTH: f32 = 720.0;
+const CARD_PADDING: Vec2 = vec2(SPACE_S, SPACE_S);
 const MORE_KEYS_ID: &str = "more keys";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -367,35 +368,46 @@ pub fn show_prompt(
         painter,
         prompt.text,
         canvas::title(),
-        canvas::chrome(painter.ctx()).prompt,
+        canvas::chrome(painter.ctx()).text,
         width,
     );
     let hints = (!prompt.keys.is_empty())
         .then(|| Hints::folded(painter, prompt.keys, width, Align::Center, *more_keys));
     let hints_height = hints.as_ref().map_or(0.0, |hints| hints.size().y);
 
-    let reach = top - view.top() + title.size().y + canvas::MARGIN / 2.0 + hints_height;
+    let title_height = CARD_PADDING.y + title.size().y;
+    let hints_lead = title_height - canvas::PADDING.y;
+    let reach = top - view.top() + hints_lead + hints_height;
     let hints = hints.filter(|_| view.top() + reach <= view.bottom() - bottom_reserved);
     let hints_width = hints.as_ref().map_or(0.0, |hints| hints.size().x);
-    let half = title.size().x.max(hints_width) / 2.0;
+    let title_width = title.size().x;
+
+    let half = title_width.max(hints_width) / 2.0;
     let x = view
         .center()
         .x
         .min(band.right() - half)
         .max(band.left() + half);
-    let shown = title.paint_at(painter, pos2(x, top), Align2::CENTER_TOP);
-    let mut area = shown;
+    let card_height = hints
+        .as_ref()
+        .map_or(title_height + CARD_PADDING.y, |hints| {
+            hints_lead + hints.size().y
+        });
+    let card_width = (title_width + CARD_PADDING.x * 2.0).max(hints_width);
+
+    let area = Align2::CENTER_TOP.anchor_size(pos2(x, top), vec2(card_width, card_height));
+
+    canvas::paint_card(painter, area);
+    title.paint_on_card(painter, pos2(x - title_width / 2.0, top + CARD_PADDING.y));
 
     if let Some(hints) = hints {
-        let min = Align2::CENTER_TOP
-            .anchor_size(pos2(x, shown.bottom() + canvas::MARGIN / 2.0), hints.size())
-            .min;
+        let min = pos2(x - hints_width / 2.0, top + hints_lead);
         let look = hints
             .chip_rect(min)
             .map(|chip| more_keys_chip(ui, chip, more_keys))
             .unwrap_or_default();
 
-        area = area.union(hints.paint_with(painter, min, look));
+        hints.paint_on_card(painter, min, look);
     }
 
     let spoken = if prompt.keys.is_empty() {

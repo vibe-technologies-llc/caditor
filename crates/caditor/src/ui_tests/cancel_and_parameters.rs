@@ -10,6 +10,7 @@ use super::{
     Harness, add_parameters, extruded_plate, offer, run_from_palette, top_edge_along_x, vertex_at,
 };
 use crate::{
+    appearance::CONTROL_HEIGHT,
     commands::Command,
     editing::EditingCommand,
     measure_panel, measurement_tools,
@@ -999,4 +1000,22 @@ fn each_piece_of_an_edge_a_sketch_split_is_still_chosen_for_a_measurement() {
         "{:?}",
         chosen(27.5)
     );
+}
+
+#[test]
+fn what_an_expression_comes_to_stands_in_the_row_of_its_field() {
+    let mut harness = Harness::new();
+
+    let (extrude, _) = extruded_plate(&mut harness);
+
+    harness.perform(Action::Editing(EditingCommand::OpenSolid(extrude)));
+    harness.frame();
+    harness.type_into_field(distance_field(extrude), "6 mm * 2");
+    harness.settle();
+
+    let field = harness.position_of("6 mm * 2");
+    let preview = harness.position_of("= 12 mm");
+
+    assert!((field.y - preview.y).abs() < CONTROL_HEIGHT / 2.0);
+    assert!(field.x < preview.x);
 }

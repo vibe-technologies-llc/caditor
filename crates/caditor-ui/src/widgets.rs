@@ -16,6 +16,7 @@ use egui::{
     emath::lerp,
     pos2,
     scroll_area::ScrollBarVisibility,
+    style::WidgetVisuals,
     vec2,
 };
 
@@ -36,6 +37,8 @@ const COMBO_HEIGHT: ListHeight = ListHeight::Tall;
 const MIN_LIST_HEIGHT: f32 = 96.0;
 const MIN_MENU_SHARE: f32 = 0.5;
 pub const FIELD_WIDTH: f32 = 120.0;
+const WIDEST_CONTROL: f32 = 240.0;
+const PROPERTY_GRID_KEY: &str = "property-grid";
 const PROPERTY_SPACING: [f32; 2] = [SPACE_L, SPACE_M];
 const CAPTION_WIDTH: f32 = 84.0;
 const CARD_MARGIN: Margin = appearance::margin(SPACE_M, SPACE_M);
@@ -48,6 +51,7 @@ const BUTTON_PILL_OUTLINE: f32 = 0.5;
 const TOOL_PADDING: Vec2 = vec2(SPACE_SM, SPACE_S);
 const TOOL_MIN_WIDTH: f32 = 46.0;
 const TOOL_LABEL_GAP: f32 = SPACE_XS;
+const DIVIDER_STRENGTH: f32 = 0.5;
 const SELECTED_WIDTH: f32 = 1.0;
 const CHECK_MARK_WIDTH: f32 = 1.75;
 pub const COMPACT_TOOL_GAP: f32 = SPACE_XS;
@@ -1824,6 +1828,16 @@ fn begin_well(ui: &mut Ui) -> egui::frame::Prepared {
     prepared
 }
 
+pub fn divider_stroke(ui: &Ui) -> Stroke {
+    let edge = appearance::tokens(ui).border_strong;
+    let colour = if appearance::is_high_contrast(ui) {
+        edge
+    } else {
+        edge.gamma_multiply(DIVIDER_STRENGTH)
+    };
+    Stroke::new(BORDER_WIDTH, colour)
+}
+
 fn surface_edge(ui: &Ui, tokens: &Tokens) -> Stroke {
     if appearance::is_high_contrast(ui) {
         Stroke::new(BORDER_WIDTH, tokens.border)
@@ -1938,7 +1952,12 @@ fn properties_dyn(ui: &mut Ui, id: Id, add: &mut dyn FnMut(&mut Ui)) {
         .num_columns(2)
         .spacing(PROPERTY_SPACING)
         .min_col_width(least_caption)
-        .show(ui, add);
+        .show(ui, |ui| {
+            let grid = ui.unique_id().with(PROPERTY_GRID_KEY);
+
+            ui.data_mut(|data| data.insert_temp(grid, PropertyGrid));
+            add(ui);
+        });
 
     ui.style_mut().wrap_mode = outside;
     ui.data_mut(|data| match outer_room {
@@ -1948,6 +1967,30 @@ fn properties_dyn(ui: &mut Ui, id: Id, add: &mut dyn FnMut(&mut Ui)) {
 
         None => data.remove::<f32>(room_key),
     });
+}
+
+#[derive(Clone, Copy)]
+struct PropertyGrid;
+
+pub fn control_width(ui: &Ui) -> f32 {
+    ui.available_width().min(WIDEST_CONTROL)
+}
+
+fn property_control_width(ui: &Ui) -> Option<f32> {
+    let grid = ui.unique_id().with(PROPERTY_GRID_KEY);
+
+    ui.data(|data| data.get_temp::<PropertyGrid>(grid))
+        .map(|_| control_width(ui))
+}
+
+fn paint_combo_caret(ui: &Ui, rect: Rect, visuals: &WidgetVisuals, _open: bool) {
+    let caret = title_caret(ui);
+
+    ui.painter().galley_with_override_text_color(
+        rect.center() - caret.size() / 2.0,
+        caret,
+        visuals.fg_stroke.color,
+    );
 }
 
 pub fn property<R>(ui: &mut Ui, text: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
@@ -3397,9 +3440,10 @@ impl Combo {
         let mut combo = ComboBox::from_id_salt(self.id)
             .selected_text(self.selected)
             .height(list_height(ui.ctx(), COMBO_HEIGHT))
+            .icon(paint_combo_caret)
             .wrap_mode(TextWrapMode::Truncate);
 
-        if let Some(width) = self.width {
+        if let Some(width) = self.width.or_else(|| property_control_width(ui)) {
             combo = combo.width(width);
         }
 
@@ -3761,5 +3805,43 @@ mod tests {
 
         assert!(row.right() <= panel.right() + 0.5, "{row:?} in {panel:?}");
         assert!(row.height() > 2.0 * line, "{row:?}");
+    }
+
+    #[test]
+    fn combos_in_a_property_grid_share_one_width_whatever_they_say() {
+        let context = Context::default();
+
+        context.set_fonts(fonts::definitions_with(&[]));
+
+        let screen = Rect::from_min_size(pos2(0.0, 0.0), vec2(300.0, 200.0));
+        let mut shown = Vec::new();
+
+        for _ in 0..3 {
+            let input = RawInput {
+                screen_rect: Some(screen),
+                ..RawInput::default()
+            };
+
+            shown.clear();
+
+            let mut output = context.run_ui(input, |ui| {
+                properties(ui, "aligned", |ui| {
+                    for (caption, chosen) in [("Result", "One"), ("Start", "Sketch plane, offset")]
+                    {
+                        property(ui, caption, |ui| {
+                            shown.push(combo(caption, chosen).show(ui, |_| {}).response.rect);
+                        });
+                    }
+                });
+            });
+
+            output.textures_delta.clear();
+        }
+
+        let (first, second) = (shown[0], shown[1]);
+
+        assert!((first.left() - second.left()).abs() < 0.5, "{shown:?}");
+        assert!((first.right() - second.right()).abs() < 0.5, "{shown:?}");
+        assert!(first.right() <= screen.right(), "{shown:?}");
     }
 }

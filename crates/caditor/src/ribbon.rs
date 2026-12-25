@@ -5,12 +5,12 @@ use std::{
 };
 
 use egui::{
-    Frame, Galley, Id, Label, Margin, Popup, Rect, RectAlign, Response, RichText, Sense, Stroke,
-    Style, TextStyle, TextWrapMode, Ui, WidgetText, pos2, vec2,
+    Frame, Galley, Id, Label, Margin, Popup, Rect, RectAlign, Response, RichText, Sense, Style,
+    TextStyle, TextWrapMode, Ui, WidgetText, pos2, vec2,
 };
 
 use crate::{
-    appearance::{self, BORDER_WIDTH, CONTROL_HEIGHT, SPACE_L, SPACE_M, SPACE_S, SPACE_XS},
+    appearance::{self, CONTROL_HEIGHT, SPACE_L, SPACE_M, SPACE_S, SPACE_XS},
     commands::Command,
     menu_bar::MenuEntries,
     widgets::{self, ArrowMenu},
@@ -19,6 +19,7 @@ use crate::{
 pub const TOOL_GAP: f32 = widgets::COMPACT_TOOL_GAP;
 pub const DIVIDER_SPACE: f32 = SPACE_L;
 pub const GROUP_SPACE: f32 = DIVIDER_SPACE + TOOL_GAP;
+const DIVIDER_INSET: f32 = SPACE_S;
 pub const ROW_GAP: f32 = SPACE_XS;
 pub const BAR_MARGIN: Margin = Margin {
     left: SPACE_M as i8,
@@ -99,7 +100,7 @@ pub fn row<G: Copy + Hash + Debug>(
     groups: &[G],
     mut draw: impl FnMut(&mut Ui, G) -> (Rect, f32),
 ) {
-    let divider = Stroke::new(BORDER_WIDTH, appearance::tokens(ui).border_strong);
+    let divider = widgets::divider_stroke(ui);
     let mut previous: Option<f32> = None;
 
     for &group in groups {
@@ -110,8 +111,11 @@ pub fn row<G: Copy + Hash + Debug>(
         let (rect, natural) = draw(ui, group);
 
         if let Some(right) = previous {
-            ui.painter()
-                .vline((right + rect.left()) / 2.0, rect.y_range(), divider);
+            ui.painter().vline(
+                (right + rect.left()) / 2.0,
+                rect.y_range().shrink(DIVIDER_INSET),
+                divider,
+            );
         }
 
         previous = Some(rect.right());

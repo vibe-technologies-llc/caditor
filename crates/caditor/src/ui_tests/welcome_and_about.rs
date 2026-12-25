@@ -13,7 +13,24 @@ use crate::{
     model::Action,
     onboarding::Hint,
     preferences::{InputMode, PreferenceChange, PreferencesCommand},
+    start_card,
 };
+
+#[test]
+fn the_start_card_waits_until_the_welcome_is_closed() {
+    let dir = TempDir::new().unwrap();
+    let mut harness = Harness::first_run(dir.path());
+
+    harness.frame();
+
+    let beneath_the_welcome = harness.shows(start_card::TITLE);
+
+    harness.click("Start with an empty model");
+    harness.settle();
+
+    assert!(!beneath_the_welcome);
+    assert!(harness.shows(start_card::TITLE));
+}
 
 #[test]
 fn a_first_run_welcomes_opens_a_sample_and_offers_tips_until_they_are_hidden() {

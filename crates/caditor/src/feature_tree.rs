@@ -20,7 +20,7 @@ use egui::{
 };
 
 use crate::{
-    appearance::{self, CONTROL_HEIGHT, ICON_SIZE, SPACE_L, SPACE_M, SPACE_S},
+    appearance::{self, BORDER_WIDTH, CONTROL_HEIGHT, ICON_SIZE, SPACE_L, SPACE_M, SPACE_S},
     blend_panel,
     blend_tools::{self, FormChoice},
     bodies_tree, coil_panel, combine_panel,
@@ -107,7 +107,8 @@ pub const DELETE_WITH_DEPENDENTS: &str = "Delete with dependents";
 pub const KEEP_DEPENDENTS: &str = "Keep dependents";
 pub const CANCEL_DELETE: &str = "Cancel";
 const BAR_ROW_HEIGHT: f32 = CONTROL_HEIGHT;
-const BAR_THICKNESS: f32 = 3.0;
+const BAR_AT_REST: f32 = BORDER_WIDTH;
+const BAR_IN_USE: f32 = 3.0;
 const DROP_LINE_WIDTH: f32 = 2.0;
 const DROP_REASON_OFFSET: egui::Vec2 = vec2(18.0, 12.0);
 const DROP_REASON_WIDTH: f32 = 280.0;
@@ -824,10 +825,18 @@ fn rollback_bar(
 
     let emphasised =
         response.hovered() || response.has_focus() || state.dragging == Some(TreeRow::Bar);
-    let color = if emphasised {
-        tokens.accent
+    let (grip_color, line) = if emphasised {
+        (tokens.accent, Stroke::new(BAR_IN_USE, tokens.accent))
+    } else if below > 0 {
+        (
+            tokens.accent_text,
+            Stroke::new(BAR_IN_USE, tokens.accent_text),
+        )
     } else {
-        tokens.accent_text
+        (
+            tokens.text_muted,
+            Stroke::new(BAR_AT_REST, tokens.field_border),
+        )
     };
     let painter = ui.painter();
     let middle = rect.center().y;
@@ -837,7 +846,7 @@ fn rollback_bar(
         Align2::LEFT_CENTER,
         icons::ROLLBACK_BAR,
         FontId::new(ICON_SIZE, fonts::icons()),
-        color,
+        grip_color,
     );
     let caption = painter.text(
         pos2(grip.right() + SPACE_M, middle),
@@ -849,11 +858,7 @@ fn rollback_bar(
     let start = caption.right() + SPACE_M;
 
     if start < rect.right() {
-        painter.hline(
-            start..=rect.right(),
-            middle,
-            Stroke::new(BAR_THICKNESS, color),
-        );
+        painter.hline(start..=rect.right(), middle, line);
     }
 
     if response.has_focus() {

@@ -138,7 +138,7 @@ paths:
   (`canvas::set_grid`, `ViewportState::set_grid`); `SceneCache::set_grid` recolours the cached
   `Scene::grid` in place without a rebuild.
 - `canvas.rs` is the canvas chrome: a `Chrome` of every colour (backdrop, panel, text, hover,
-  selection, error, warning, prompt, snap, key caps, controls, view cube), `DARK_CHROME` and
+  selection, error, warning, snap, key caps, controls, view cube), `DARK_CHROME` and
   `LIGHT_CHROME`, read through `canvas::chrome(ctx)`. Its sizes are `appearance`'s scale (text and
   icon sizes, `WIDGET_RADIUS` for labels, controls and hints, `SMALL_RADIUS` for key caps, gaps and
   padding on the spacing steps), so a label in the view matches the panels' text; `HINT_SIZE` is the
@@ -185,6 +185,10 @@ paths:
   the More keys chip, a bordered chip resting on that panel colour (control-coloured when hovered or
   pressed, with the focus ring). Each key, "or" and action is its own text, so tests use
   `shows_hint`.
+- The prompt and its key hints share one card (`canvas_guidance::show_prompt`,
+  `canvas::paint_card`: the key hint panel's opaque fill, edge and radius), the prompt in the
+  chrome's text colour, never the warning's, since it instructs and nothing is wrong. A prompt
+  without hints, or whose hints do not fit, has the card to itself.
 - The display picker (`display_picker.rs`, `canvas::menu_button`: the style's icon, its
   `DisplayStyle::short_title` and a caret) sits at the top of the 3D view in the corner across from
   a top-left cube, else at the top left, named "Display style: <title>" for screen readers. A click
@@ -212,7 +216,8 @@ paths:
   screen-reader `Label`), cursor readout and navigation hints avoid each other as `app-input.md`
   says (`the_view_cube_takes_any_size_and_corner_with_the_overlays_clear_of_it_and_is_remembered`
   checks every size and corner).
-- The start card (`start_card.rs`, behaviour in `app-input.md`) is a panel, not canvas chrome: the
+- The start card is not shown while the welcome dialog is open. It
+  (`start_card.rs`, behaviour in `app-input.md`) is a panel, not canvas chrome: the
   dialog frame (`widgets::dialog_frame`: opaque window fill, border, shadow, `DIALOG_MARGIN`)
   holding the kit's widgets, so the theme's checked tokens hold whatever the canvas. A heading with
   a close icon button, a muted sentence laid out by `widgets::balanced_label` (the narrowest width
@@ -317,7 +322,8 @@ paths:
     rather than wrap it, is `COMBO_WIDTH` wide unless given a width, ties itself to the property
     caption before it (`tie_to_caption`) and can take its hover through `Combo::hover`. Its list is
     as tall as its entries up to `ListHeight::Tall` (`list_height`, so never over the window's
-    share) and scrolls beyond that, rather than egui's 200 points that cut a long list off.
+    share) and scrolls beyond that, rather than egui's 200 points that cut a long list off. Its
+    caret is the thin one every menu trigger has (`paint_combo_caret`).
   - Progress is one widget, `widgets::progress(label)`: a spinner, the label (a polite live region,
     the spinner hidden), an optional `count(shown, total)` in muted text, and a Cancel button only
     when the caller passes `cancel(hover)`; `show` returns whether Cancel was clicked. The button
@@ -352,8 +358,12 @@ paths:
     its value (`MIN_SLIDER_WIDTH`).
   - A `properties` grid wraps values and captions once they would leave the value column narrower
     than `FIELD_WIDTH`, never below `CAPTION_WIDTH`; in a grid narrower than a caption and a field
-    the caption column is as wide as its widest caption. A field's value preview wraps to the next
-    line rather than being squeezed. `panel_header` puts its actions on their own row once title and
+    the caption column is as wide as its widest caption. A combo standing directly in its value
+    column fills it up to `WIDEST_CONTROL` (`control_width`), and a feature's value field does too
+    less its preview and remove button (`feature_fields::FieldRoom`), so the controls of a panel end
+    on one edge. A preview that would leave the field under `LEAST_FIELD_WIDTH` goes on a row of its
+    own. A cell that may take several lines is laid out vertically, never with
+    `horizontal_wrapped`, whose wrapped lines run over the row below in a grid. `panel_header` puts its actions on their own row once title and
     actions no longer fit one row (`remembered_width`).
   - `pill` and `status_pill` measure their text and reserve that room before drawing, so a wrapped
     row moves one that does not fit to the next line instead of widening the side panel, which would
@@ -496,6 +506,8 @@ paths:
   `PopupKind::Menu` at the pointer drawing its entries through the menu bar's
   `menu_bar::MenuEntries` (`app-input.md`), so its submenus (`menu_bar::submenu`) work as the menu
   bar's do.
+- Dividers in the ribbons and the status bar are `widgets::divider_stroke`: `border_strong` at half
+  strength, whole in high contrast; in the ribbons they stop `DIVIDER_INSET` short of the group.
 - Both ribbons are built by `ribbon.rs`: whole groups packed into rows by last frame's natural
   widths (`remembered_width`), so widths never depend on the selection or active tool and selecting
   never moves the 3D view. Groups keep one rhythm on both: `DIVIDER_SPACE` with a divider between
@@ -935,6 +947,9 @@ paths:
   sketch is edited the view draws only the planes Intersect and the axes and origin Project offer
   (`PrincipalView::set_aside`), so the other rows' titles read muted (`PrincipalView::reads_drawn`)
   while their eyes, which read `reads_shown`, keep their setting and what a click does.
+- The rollback bar's line is thin and neutral (`BAR_AT_REST`, `field_border`) at the end of the
+  model, and thick in the accent (`BAR_IN_USE`) while it holds features back or is hovered, focused
+  or dragged.
 - The rollback bar is a row of its own (`feature_tree::rollback_bar`, named "Rollback bar"), at the
   end of the tree when nothing is rolled back, with a right-click menu (`Roll to end`,
   `Roll up one`, `Roll down one`) and an inline "Roll to end" button while rolled back. It and every

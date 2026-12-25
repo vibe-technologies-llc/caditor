@@ -10,7 +10,7 @@ use caditor_document::{
 };
 use caditor_expression::{Dimension, EvalError, Expression};
 use caditor_kernel::{LEAST_COIL_TURNS, MAX_COIL_TAPER_DEGREES, MAX_COIL_TURNS, MAX_TAPER_DEGREES};
-use egui::{Id, Label, RichText, TextWrapMode, Ui, WidgetText};
+use egui::{Id, Label, RichText, TextStyle, TextWrapMode, Ui, WidgetText};
 
 use crate::{
     appearance, completion, datum_tools,
@@ -22,7 +22,7 @@ use crate::{
     reference_picking::{self, Picking, Slot},
     selection::Selection,
     visibility::{self, Drawn, PrincipalSet},
-    widgets::{self, FIELD_WIDTH, Named, Tone},
+    widgets::{self, Named, Tone},
 };
 
 pub const ABOVE_ZERO: &str = "Enter a value above zero";
@@ -47,6 +47,7 @@ const KEEPS_CHOOSING_HOVER: &str =
     "Every click adds or leaves out; choosing goes on until you press Esc or Stop choosing";
 const STOP_LIST_HOVER: &str =
     "Stop choosing and close the feature, keeping its changes, as Esc does";
+const LEAST_FIELD_WIDTH: f32 = 96.0;
 const FULL_TURN_DEGREES: f64 = 360.0;
 const HALF_TURN_DEGREES: f64 = 180.0;
 const WHOLE_TOLERANCE: f64 = 1e-9;
@@ -324,14 +325,7 @@ pub fn expression_row_holding<E: Display>(
     quantity: Quantity<'_>,
     change: impl Fn(Expression) -> Result<Transaction, Pending<E>>,
 ) -> Drafting {
-    let row = expression_row_with(
-        ui,
-        model,
-        (caption, caption),
-        quantity,
-        &change,
-        &mut |_| false,
-    );
+    let row = expression_row_with(ui, model, (caption, caption), quantity, &change, None);
     row.drafting
 }
 
@@ -357,8 +351,38 @@ pub fn expression_row_removable<E: Display>(
         (caption, owned_as),
         quantity,
         &change,
-        &mut |ui| widgets::icon_button(ui, icons::REMOVE, remove_hover).clicked(),
+        Some(remove_hover),
     )
+}
+
+struct FieldRoom {
+    field: f32,
+    preview_beside: bool,
+}
+
+impl FieldRoom {
+    fn of(ui: &Ui, preview: Option<&str>, removable: bool) -> Self {
+        let buttons = if removable {
+            widgets::icon_buttons_width(ui, 1)
+        } else {
+            0.0
+        };
+        let alone = widgets::control_width(ui) - buttons;
+        let beside = preview.map_or(alone, |preview| {
+            let preview = WidgetText::from(preview).into_galley(
+                ui,
+                Some(TextWrapMode::Extend),
+                f32::INFINITY,
+                TextStyle::Body,
+            );
+            alone - preview.size().x - ui.spacing().item_spacing.x
+        });
+        let preview_beside = beside >= LEAST_FIELD_WIDTH;
+        Self {
+            field: if preview_beside { beside } else { alone },
+            preview_beside,
+        }
+    }
 }
 
 fn expression_row_with<E: Display>(
@@ -367,7 +391,7 @@ fn expression_row_with<E: Display>(
     (caption, owned_as): (&str, &str),
     quantity: Quantity<'_>,
     change: &dyn Fn(Expression) -> Result<Transaction, Pending<E>>,
-    trailing: &mut dyn FnMut(&mut Ui) -> bool,
+    remove_hover: Option<&str>,
 ) -> RemovableValue {
     widgets::caption(ui, caption);
 
@@ -405,28 +429,33 @@ fn expression_row_with<E: Display>(
         completion::editing_parameter(ui, quantity.id, held.id());
     }
 
-    let row = ui.horizontal_wrapped(|ui| {
+    let shown = field::shown_value(document, &owner, quantity.expression);
+    let preview = field::value_preview(parameters, shown, Some(quantity.dimension), unit);
+    let room = FieldRoom::of(ui, preview.as_deref(), remove_hover.is_some());
+
+    let row = ui.horizontal(|ui| {
         let field = field::value_field(
             ui,
             quantity.id,
             &field::value_text(document, &owner, quantity.expression),
-            FIELD_WIDTH,
+            room.field,
             false,
             validate,
         );
-        let shown = field::shown_value(document, &owner, quantity.expression);
 
         let problem = field.typing.as_deref().and_then(|typing| {
             field::typed_problem(document, field::naming_expression(typing), parse)
         });
 
-        if field.error.is_none()
-            && problem.is_none()
-            && let Some(preview) =
-                field::value_preview(parameters, shown, Some(quantity.dimension), unit)
-        {
-            ui.add(Label::new(widgets::muted(preview, ui)).wrap_mode(TextWrapMode::Extend));
-        }
+        let preview = preview.filter(|_| field.error.is_none() && problem.is_none());
+        let below = match preview {
+            Some(preview) if room.preview_beside => {
+                ui.add(Label::new(widgets::muted(preview, ui)).wrap_mode(TextWrapMode::Extend));
+                None
+            }
+
+            preview => preview,
+        };
 
         let edited = field.edited.is_some();
         let draft = match (field.committed.is_some(), field.left, field.edited) {
@@ -440,7 +469,8 @@ fn expression_row_with<E: Display>(
             (false, true, _) => Some(None),
             (false, false, Some(text)) => validate_draft(&text).ok().map(Some),
         };
-        let removed = trailing(ui);
+        let removed = remove_hover
+            .is_some_and(|hover| widgets::icon_button(ui, icons::REMOVE, hover).clicked());
         (
             field.committed,
             field.error,
@@ -448,10 +478,11 @@ fn expression_row_with<E: Display>(
             draft,
             removed,
             edited,
+            below,
         )
     });
     let hovered = row.response.contains_pointer();
-    let (mut committed, mut error, problem, draft, removed, edited) = row.inner;
+    let (mut committed, mut error, problem, draft, removed, edited, preview_below) = row.inner;
 
     let ctx = ui.ctx().clone();
     let held_id = quantity.id.with(HELD_COMMIT);
@@ -496,6 +527,10 @@ fn expression_row_with<E: Display>(
     }
 
     ui.end_row();
+
+    if let Some(preview) = preview_below {
+        description_row(ui, &preview);
+    }
 
     if held.is_some() {
         ui.label("");
